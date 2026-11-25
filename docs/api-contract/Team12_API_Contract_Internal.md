@@ -1,8 +1,8 @@
 # RoomScanner API Contract — Customer Portal (CP) · Internal endpoints
 
 **Status:** Negotiable skeleton — for team/squad discussion. **Not yet agreed with Provider Portal (PP).**
-**Owner:** _(?)_ · **Reviewer:** _(?)_
-**Last updated:** 2026-11-23 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
+**Last updated:** 2026-11-25 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -26,14 +26,15 @@ Legend for Tag: `[I]` Internal (CP only). All endpoints here are CP frontend ↔
 | 10 | Profile | [`POST /customers/me/avatar`](#ep-avatar) | [I] | image file → avatar URL; upload + auto-resize an avatar | REST · POST (multipart) | CP-PROFILE-M01 |
 | 11 | Premium | [`POST /subscriptions`](#ep-subscriptions) | [I] | payment token → PREMIUM status + period; buy the $100/yr membership | REST · POST | CP-SUB-S01/S02 |
 | 12 | Premium | [`GET /subscriptions/me`](#ep-subscriptions) | [I] | bearer token → current membership status/period; show entitlement | REST · GET | CP-SUB-S02 |
-| 13 | Events | [`POST /admin/events`](#ep-events) | [I] | event name, city, location, time → event id; admin creates a regional event | REST · POST | CP-EVENT-S01 |
-| 14 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) → event list; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
-| 15 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite; Premium favorites an event | REST · POST | CP-EVENT-M01 |
-| 16 | Reviews | [`POST /reviews`](#ep-reviews) | [I] | provider, booking ref, overall + subcategory stars/feedback → review id; write a review | REST · POST | CP-RATING-S01–S03, M01/M02 |
-| 17 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
-| 18 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + fields → updated review; edit own review | REST · PUT | CP-RATING-S02 |
-| 19 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → archived; soft-delete to archive, keep references | REST · DELETE | CP-RATING-S04 |
-| 20 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
+| 13 | Events | [`POST /admin/events`](#ep-events) | [I] | event name, city id, location, start/end time → event id; admin creates a regional event | REST · POST | CP-EVENT-S01 |
+| 14 | Events | [`GET /cities`](#ep-events) | [I] | — → squad-agreed city list (id, name, country, time zone); pick an event's city / search city | REST · GET | CP-EVENT-S01, CP-SEARCH-S01 |
+| 15 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) → event list; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
+| 16 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite; Premium favorites an event | REST · POST | CP-EVENT-M01 |
+| 17 | Reviews | [`POST /reviews`](#ep-reviews) | [I] | provider, booking ref, overall + subcategory stars/feedback → review id; write a review | REST · POST | CP-RATING-S01–S03, M01/M02 |
+| 18 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
+| 19 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + fields → updated review; edit own review | REST · PUT | CP-RATING-S02 |
+| 20 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → archived; soft-delete to archive, keep references | REST · DELETE | CP-RATING-S04 |
+| 21 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
 
 ---
 
@@ -88,8 +89,11 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 
 - JSON field names in `snake_case`.
 - Timestamps in ISO-8601, UTC (e.g. `2027-04-12T00:00:00Z`).
-- Money as integer **minor units** + ISO-4217 currency code. **VND is a zero-decimal currency**, so a
-  minor unit = 1 VND (e.g. `amount: 2500000` = 2,500,000 VND). Assumed currency: `VND` _(?)_.
+- Money as integer **minor units** + ISO-4217 currency code. Our two countries are **Australia and
+  Vietnam**: rooms are priced and charged in the **property's local currency** — `AUD` (2 decimals, so
+  `18900` = A$189.00) or `VND` (zero-decimal, so `1800000` = 1,800,000 ₫). **Premium** is fixed by the SRS at
+  **USD 100/year** = `{ "amount": 10000, "currency": "USD" }`. No conversion rates are stored; any
+  card-side conversion is handled by the payment gateway.
 - Auth: application JWT/JWE in `Authorization: Bearer <token>` for internal calls; partner-to-partner
   auth is an open item (see Cross-cutting).
 
@@ -107,8 +111,8 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 
 // Money
 {
-  "amount": "integer",         // minor units; VND is zero-decimal so amount = whole VND
-  "currency": "string"         // ISO-4217, e.g. "VND"
+  "amount": "integer",         // minor units: AUD/USD in cents (×100), VND in whole đồng (×1)
+  "currency": "string"         // ISO-4217: "AUD" | "VND" | "USD" (USD for Premium only)
 }
 
 // Page — wraps list responses
@@ -117,6 +121,13 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
   "next_cursor": "string|null",// pass back to fetch the next page
   "total": "integer|null"      // total count where cheap to compute
 }
+```
+
+```json
+// Example — Money (one per currency)
+{ "amount": 18900,   "currency": "AUD" }   // A$189.00 — a Sydney room per night
+{ "amount": 1800000, "currency": "VND" }   // 1,800,000 ₫ — a Ho Chi Minh City room per night
+{ "amount": 10000,   "currency": "USD" }   // US$100.00 — annual Premium membership
 ```
 
 ```json
@@ -478,7 +489,13 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 // Request
 { "payment_token": "string" }        // from the payment-sandbox widget
 // Response 200
-{ "membership_tier": "PREMIUM", "active_from": "date", "active_to": "date" }
+{
+  "membership_tier": "PREMIUM",
+  "active_from": "date",
+  "active_to": "date",
+  "price_paid": {},                  // Money — always { 10000, "USD" } (USD 100/year, CP-SUB-S01)
+  "payment_ref": "string"
+}
 // GET /subscriptions/me → current status (same shape)
 ```
 
@@ -491,18 +508,23 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 
 ```json
 // Response 200
-{ "membership_tier": "PREMIUM", "active_from": "2026-11-21", "active_to": "2027-11-21" }
+{
+  "membership_tier": "PREMIUM", "active_from": "2026-11-21", "active_to": "2027-11-21",
+  "price_paid": { "amount": 10000, "currency": "USD" }, "payment_ref": "pay_01HQsub01"
+}
 ```
 
 ### <a id="ep-events"></a>5b. Event admin & favorites  `[Internal]`  · S→M
 - `POST /admin/events` (admin only) — create/manage regional events with info + location (CP-EVENT-S01).
   Event content shown to **Premium customers only**.
 - `GET /events` — list events (Premium-gated).
+- `GET /cities` — the squad-agreed city list (id, name, country, time zone) used to pick an event's city
+  and by the search UI; the same `city_id`s are used with PP.
 - `POST /events/{event_id}/favorite` — active-Premium only; favorites are **events**, not cities
   (CP-EVENT-M01).
 
 **Protocol · direction:** REST · POST/GET · `[Internal]`
-**Data exchanged:** (create) event name, city, location, start time → `event_id`; (favorite) `event_id`
+**Data exchanged:** (create) event name, city id, location, start + end time → `event_id`; (favorite) `event_id`
 → saved favorite target.
 **Purpose:** Admins publish regional events; Premium customers browse and favorite individual events.
 **SRS:** CP-EVENT-S01, M01.
@@ -512,11 +534,16 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 ```jsonc
 // POST /admin/events — Request
 {
-  "name": "string", "city": "string", "location": "string",
+  "name": "string",
+  "city_id": "string",               // from GET /cities; same id PP uses, e.g. "VN-VTR"
+  "location": "string",              // venue / address within the city
   "starts_at": "date-time",          // ISO-8601 UTC
+  "ends_at": "date-time",            // ISO-8601 UTC, after starts_at — tells CP when an event is ongoing (CP-EVENT-U03)
   "description": "string"
 }
-// Response 201 → { event_id, ...echoed fields }
+// Response 201 → { event_id, version, time_zone, ...echoed fields }   // version increases on every edit
+// GET /cities — Response 200
+{ "cities": [ { "city_id": "string", "name": "string", "country_code": "AU|VN", "time_zone": "string" } ] }
 ```
 
 **Example**
@@ -524,8 +551,9 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 ```json
 // Request
 {
-  "name": "Hùng King's Temple Festival", "city": "Viet Tri City",
-  "location": "Hùng Temple, Phú Thọ", "starts_at": "2027-04-12T00:00:00Z",
+  "name": "Hùng King's Temple Festival", "city_id": "VN-VTR",
+  "location": "Hùng Temple, Phú Thọ",
+  "starts_at": "2027-04-11T17:00:00Z", "ends_at": "2027-04-14T17:00:00Z",
   "description": "Annual commemoration of the Hùng Kings."
 }
 ```
@@ -533,9 +561,23 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 ```json
 // Response 201
 {
-  "event_id": "evt_hung_king_2027", "name": "Hùng King's Temple Festival",
-  "city": "Viet Tri City", "location": "Hùng Temple, Phú Thọ",
-  "starts_at": "2027-04-12T00:00:00Z", "description": "Annual commemoration of the Hùng Kings."
+  "event_id": "evt_hung_king_2027", "version": 1, "name": "Hùng King's Temple Festival",
+  "city_id": "VN-VTR", "time_zone": "Asia/Ho_Chi_Minh", "location": "Hùng Temple, Phú Thọ",
+  "starts_at": "2027-04-11T17:00:00Z", "ends_at": "2027-04-14T17:00:00Z",
+  "description": "Annual commemoration of the Hùng Kings."
+}
+```
+_(`starts_at` 2027-04-11T17:00Z = 12 April 00:00 in Vietnam, matching the SRS example.)_
+
+```json
+// GET /cities — Response 200
+{
+  "cities": [
+    { "city_id": "VN-HCM", "name": "Ho Chi Minh City", "country_code": "VN", "time_zone": "Asia/Ho_Chi_Minh" },
+    { "city_id": "VN-VTR", "name": "Viet Tri City",    "country_code": "VN", "time_zone": "Asia/Ho_Chi_Minh" },
+    { "city_id": "AU-SYD", "name": "Sydney",           "country_code": "AU", "time_zone": "Australia/Sydney" },
+    { "city_id": "AU-MEL", "name": "Melbourne",        "country_code": "AU", "time_zone": "Australia/Melbourne" }
+  ]
 }
 ```
 
@@ -544,10 +586,12 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 ## §6. Customer reviews — internal CRUD  `[Internal]`
 SRS: CP-RATING-S01–S04, M01/M02. CP owns reviews (Primary Resource); customers write/list/edit/archive.
 
-> The **rating-statistics** service CP supplies to PP is in `Team12_API_Contract_External.md` §6.
+> The **rating-statistics** service CP supplies to PP, and the **review-eligibility** check CP asks PP for, are in `Team12_API_Contract_External.md` §6.
 
 ### <a id="ep-reviews"></a>6a. Review CRUD  `[Internal]`  · S→M
 Create from the **first day** of the booked stay; eligibility uses PP booking info (CP-RATING-S01).
+Before creating a review, CP calls **Review eligibility** (`Team12_API_Contract_External.md` §6c) and rejects it with `403 REVIEW_NOT_ELIGIBLE` (+ PP's reason) when `eligible` is false; PP's answer is stored with the review as evidence.
+Feedback option codes (18, by subcategory + star group) are listed in the **Feedback option catalogue** in `Team12_API_Contract_External.md` §6.
 
 **Protocol · direction:** REST · POST/GET/PUT/DELETE · `[Internal]`
 **Data exchanged:** provider id, booking ref, overall (1–5) + optional comment + subcategory
@@ -565,7 +609,7 @@ stars/feedback → `review_id`; list/edit/archive own reviews.
   "overall": "integer",              // 1..5, entered independently, no presets (CP-RATING-S02)
   "comment": "string|null",          // optional, <= 1000 words (CP-RATING-S03)
   "subcategories": {                 // M: CP-RATING-M01/M02
-    "service":      { "stars": "integer", "feedback_options": ["string"] }, // stars 1..5, 0-2 presets
+    "service":      { "stars": "integer", "feedback_options": ["string"] }, // stars 1..5; 0–2 codes from the matching star group (feedback catalogue)
     "friendliness": { "stars": "integer", "feedback_options": ["string"] },
     "room":         { "stars": "integer", "feedback_options": ["string"] }
   }
@@ -582,9 +626,9 @@ stars/feedback → `review_id`; list/edit/archive own reviews.
   "provider_id": "prov_sheraton", "booking_ref": "bkg_20270412_0007",
   "overall": 4, "comment": "Great stay, clean rooms by the river.",
   "subcategories": {
-    "service":      { "stars": 4, "feedback_options": ["SERVICE_EFFICIENT"] },
+    "service":      { "stars": 4, "feedback_options": ["SERVICE_HIGH_2"] },
     "friendliness": { "stars": 5, "feedback_options": [] },
-    "room":         { "stars": 4, "feedback_options": ["ROOM_CLEAN"] }
+    "room":         { "stars": 4, "feedback_options": ["ROOM_HIGH_1"] }
   }
 }
 ```
@@ -599,9 +643,9 @@ stars/feedback → `review_id`; list/edit/archive own reviews.
 ## §7. Booking history — internal  `[Internal]`
 SRS: CP-BOOK-S02. The customer-facing list of their own bookings.
 
-> **Booking create, payment and cancellation** (CP↔PP) are in `Team12_API_Contract_External.md` §7.
+> **Quote, payment, booking create, cancellation and booking outcomes** (CP↔PP) are in `Team12_API_Contract_External.md` §7.
 
-### <a id="ep-bookings-me"></a>7c. Booking display groups  · S
+### <a id="ep-bookings-me"></a>7f. Booking display groups  · S
 `GET /bookings/me` groups bookings as **Pending & Active**, **Not Reviewed**, **Past** (CP-BOOK-S02).
 
 **Protocol · direction:** REST · GET · `[Internal]`
