@@ -10,6 +10,17 @@ _Backfilled late — team busy with pipeline setup._
 - **Backend:** Ngọc Tài, Kiếm Minh
 - **Frontend:** Edward (Toàn), Nhật Anh
 
+## Stand-up (Did / Do / Blocks — TW-S04)
+
+_Table reconstructed on 26-11 from these notes; each member confirms or corrects their row._
+
+| Member | Did | Do | Blocks |
+|---|---|---|---|
+| Ngọc Tài | Drafted the API contract; reviewed it with the team | Backend container diagram + data model (with Kiếm Minh); confirm the lecturer meeting date; assign tasks on the board | Ultimo scope undecided; lecturer / API-contract date unconfirmed |
+| Kiếm Minh | Reviewed the API contract draft | Backend container diagram + data model (with Ngọc Tài) | Ultimo scope undecided; no shared draw.io yet |
+| Edward | Reviewed the API contract draft | Frontend container diagram (with Nhật Anh) | No shared draw.io yet |
+| Nhật Anh | Reviewed the API contract draft | Frontend container diagram (with Edward); set up the shared draw.io / task sheet / drive _(per #11)_ | — |
+
 ## Topics discussed
 
 - **API contract:** reviewed the contract, its formatting, and its limits/scope. _Ultimo scope (which Ultimo items to take) deferred — to be decided later._

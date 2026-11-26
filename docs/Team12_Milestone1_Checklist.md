@@ -1,6 +1,6 @@
 # Team 12 — RoomScanner Customer Portal · Milestone 1 Tracker
 
-_Working checklist for the CP team. Tick items as they land. Last reviewed: 2026-11-26 (15 cards on the board; Sprint Backlog column added; assignees, reviewers and target dates set — see §3a)._
+_Working checklist for the CP team. Tick items as they land. Last reviewed: 2026-11-26 (20 cards on the board — every M1 requirement now has a card; assignees, reviewers and target dates set — see §3a)._
 
 ## Key dates
 - **Milestone 1 submission:** 4 Dec 2026, 18:00
@@ -33,18 +33,20 @@ _Working checklist for the CP team. Tick items as they land. Last reviewed: 2026
 - [ ] 2 frontend **component diagrams** (ARCH-D03) — #17, in progress
 - [~] Complete **data model** (M1-P01) — drafted: 30 tables, ERD + data dictionary in `docs/data-model/` (#3); review + report pending
 - [ ] **6 quality-attribute** justifications: maintainability, extensibility, resilience, scalability, security, performance (M1-P03)
-- [ ] **Design report** assembled (M1-D01)
-- [ ] **Project Charter** submitted (TW-E04 / M1-D02)
-- [ ] Presentation materials ready (M1-P04)
+- [ ] **Design report** assembled (M1-D01) — #18, all four write sections, Ngọc Tài assembles
+- [ ] **Project Charter** submitted (TW-E04 / M1-D02) — #7
+- [ ] Presentation materials ready, incl. **2–3 feature workflow traces** through the container diagrams (M1-P02 / M1-P04) — #19
+- [ ] **UX/UI wireframes** for key CP pages (TW-S07 task 3) — #20, FE pair draws, BE pair gives feedback
 
 ## 3. GitHub Project board (teamwork) — project #2
 - [x] Board created; columns = Product Backlog · **Sprint Backlog** · In Progress · Review · Staging · Deployment · Done · Documentation
   - _Product Backlog_ = not yet in a sprint · _Sprint Backlog_ = committed to the current iteration, not started
-- [~] **Backlog populated** — 15 cards (design + Kafka + teamwork + docs); per-feature build cards (M2) still to come. #4/#5 split into BE/FE cards #14–#17 and closed as not planned
+- [~] **Backlog populated** — 20 cards (design + Kafka + teamwork + docs, incl. report #18, presentation #19, UX/UI #20, submission #21, peer review #22); per-feature build cards (M2) still to come. #4/#5 split into BE/FE cards #14–#17 and closed as not planned
 - [x] **Documentation column:** API-contract (#1), internal stand-up minutes (#2), sprint retro + squad↔lecturer (#13)
 - [x] Every task (once in an Iteration): **assignee + target date + size/effort** (TW-S03) — assignee, Size and **Target date** on all 15 cards; all sprint cards in Iteration 1 (deadlines in §3a)
 - [x] **Reviewer** named on every card (TW-M02) — in the `Owner · Reviewer` footer line (the project's Reviewers field only fills from PRs); reviewer ≠ doer
-- [x] **Definition-of-Done** checklist on every task (TW-U01) — every issue has its own **Acceptance criteria** + the shared **team DoD** (defined in #9)
+- [x] **Definition-of-Done** checklist on every task (TW-U01) — every issue has its own **Acceptance criteria** + the shared **team DoD** (defined in #9), incl. recording how reviewer feedback was addressed (TW-M02)
+- ⚠️ **Never skip a stage (TW-U02):** cards must go **Review → Staging → Done**; only *Deployment* is exempt in M1. A Done card that skipped Staging counts as invalid, and 10 % invalid fails TW-U02. For design work, Staging = merged into the report / synced with PP.
 - [~] **≥2 stand-ups/week** (TW-S04) — internal meeting #1 (21-11) logged & linked in #2; cadence **Wed & Sat**
 - [ ] Board kept frequently + accurately updated (TW-U03); invalid-Done < 10% (TW-U02)
 
@@ -62,12 +64,17 @@ Everything is due by **Thu 3 Dec**, so Fri 4 Dec (submission, 18:00) is left for
 | [#15](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/15) | Frontend container diagram | In Progress | Edward, Nhật Anh | each other | Sun 29 Nov |
 | [#7](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/7) | Project Charter | Sprint Backlog | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Mon 30 Nov |
 | [#8](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/8) | Kafka integration design | Sprint Backlog | Ngọc Tài | Kiếm Minh | Mon 30 Nov |
+| [#20](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/20) | UX/UI wireframes for key CP pages | Sprint Backlog | Edward, Nhật Anh | Ngọc Tài, Kiếm Minh | Mon 30 Nov |
 | [#16](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/16) | Backend component diagrams ×2 | In Progress | Ngọc Tài, Kiếm Minh | each other | Tue 1 Dec |
 | [#17](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/17) | Frontend component diagrams ×2 | In Progress | Edward, Nhật Anh | each other | Tue 1 Dec |
 | [#6](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/6) | 6 quality-attribute justifications | Sprint Backlog | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Wed 2 Dec |
 | [#10](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/10) | Contribution declaration | Sprint Backlog | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Thu 3 Dec |
 | [#13](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/13) | Sprint retro + squad↔lecturer minutes | Documentation | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Thu 3 Dec |
+| [#18](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/18) | Design report | Sprint Backlog | all four (by section) | each other | Thu 3 Dec |
+| [#19](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/19) | Presentation + feature workflow traces | Sprint Backlog | all four | each other | Thu 3 Dec |
 | [#2](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/2) | Internal meeting minutes (recurring) | Documentation | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Fri 4 Dec |
+| [#21](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/21) | Publish repos + submit M1 (repos public no earlier than Thu 3 Dec 18:00) | Sprint Backlog | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Fri 4 Dec |
+| [#22](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/22) | Peer review (TW-S08), **Iteration 2** | Product Backlog | all four | Ngọc Tài (collects) | Sun 6 Dec, 18:00 |
 
 _Status as of 2026-11-26. The board is the source of truth — update this table when a date moves._
 
@@ -85,11 +92,11 @@ _Status as of 2026-11-26. The board is the source of truth — update this table
 _(Design-only for M1 — implementation is M2; use this to track what's modelled/diagrammed now.)_
 
 ## 5. Contribution & records (teamwork)
-- [ ] Each member contributes to all TW-S07 tasks (data model, architecture, UX/UI, report, dev)
-- [ ] **Contribution declaration** (TW-S09)
-- [ ] **Peer review** — 1 A4 page/member, within 48h after deadline (TW-S08)
-- [ ] GitHub usernames mapped to full names (TW-E01)
-- [ ] Repos set public ≤24h before submission for contribution evidence (TW-E02)
+- [ ] Each member contributes to all TW-S07 tasks (data model, architecture, UX/UI, report, dev) — UX/UI #20, report #18
+- [ ] **Contribution declaration** (TW-S09) — #10
+- [ ] **Peer review** — 1 A4 page/member, within 48h after deadline (TW-S08) — #22, by Sun 6 Dec 18:00
+- [ ] GitHub usernames mapped to full names (TW-E01) — in the contribution declaration, #10
+- [ ] Repos set public ≤24h before submission for contribution evidence (TW-E02) — #21, not before Thu 3 Dec 18:00
 
 ## 📝 Notes / blockers
 - _(add standup blockers, open questions for PP, lecturer clarifications here)_

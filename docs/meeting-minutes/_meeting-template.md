@@ -4,6 +4,17 @@
 **Present:** _names_
 **Logged by:** _name_
 
+## Stand-up — required (TW-S04)
+
+Every record must state **each member's** completed work (Did), ongoing work (Do) and blockers (Blocks). Upload to the board's Documentation column within 24 h of the meeting.
+
+| Member | Did | Do | Blocks |
+|--------|-----|----|--------|
+| Ngọc Tài |  |  |  |
+| Kiếm Minh |  |  |  |
+| Edward |  |  |  |
+| Nhật Anh |  |  |  |
+
 ## Topics discussed
 
 -
@@ -23,14 +34,6 @@ Roles — **Owner** = who assigned/delegated the task · **Assignee(s)** = who d
 ## Action items (progress updated at the next meeting)
 
 - [ ] _item — who_
-
----
-
-_Optional — quick stand-up format (Did / Do / Blocks), for short sync meetings:_
-
-| Member | Did | Do | Blocks |
-|--------|-----|----|--------|
-|  |  |  |  |
 
 ---
 
