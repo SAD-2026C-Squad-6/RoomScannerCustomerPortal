@@ -1,7 +1,7 @@
 # RoomScanner Customer Portal — Data Model & Data Dictionary
 
 **Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-11-26 · Diagram: [`CP-ERD.drawio`](CP-ERD.drawio)
-**Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh
+**Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
 **Aligned with:** `docs/api-contract/` (commit 5c23982) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026.
 
 **Size:** 22 core tables + 8 review-shard tables = **30 CP tables**, plus 4 Provider Portal reference boxes · **248 columns** · **48 relationships**.

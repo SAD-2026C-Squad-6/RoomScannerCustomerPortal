@@ -4,7 +4,7 @@ _Working checklist for the CP team. Tick items as they land. Last reviewed: 2026
 
 ## Key dates
 - **Milestone 1 submission:** 4 Dec 2026, 18:00
-- **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06) — **️ confirm the exact Friday with the lecturer**. Counting two weeks back from Fri 4 Dec gives **Fri 20 Nov, which has already passed** — #12 must confirm whether it was moved.
+- **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06) — **confirm the exact Friday with the lecturer**. Counting two weeks back from Fri 4 Dec gives **Fri 20 Nov, which has already passed** — #12 must confirm whether it was moved.
 - **Peer review (TW-S08):** within 48h *after* the milestone deadline
 - **Iterations configured:** Iter 1 = 22 Nov · Iter 2 = 6 Dec · Iter 3 = 20 Dec
 
@@ -32,7 +32,7 @@ _Working checklist for the CP team. Tick items as they land. Last reviewed: 2026
 - [ ] 2 backend **component diagrams** (ARCH-D02) — #16, in progress
 - [ ] 2 frontend **component diagrams** (ARCH-D03) — #17, in progress
 - [~] Complete **data model** (M1-P01) — drafted: 30 tables, ERD + data dictionary in `docs/data-model/` (#3); review + report pending
-- [ ] **6 quality-attribute** justifications: maintainability, extensibility, resilience, scalability, security, performance (M1-P03)
+- [ ] **6 quality-attribute** justifications: maintainability, extensibility, resilience, scalability, security, performance — **2 advantages + 2 limitations each**, with concrete examples (M1-P03) — #6
 - [ ] **Design report** assembled (M1-D01) — #18, all four write sections, Ngọc Tài assembles
 - [ ] **Project Charter** submitted (TW-E04 / M1-D02) — #7
 - [ ] Presentation materials ready, incl. **2–3 feature workflow traces** through the container diagrams (M1-P02 / M1-P04) — #19
@@ -43,15 +43,15 @@ _Working checklist for the CP team. Tick items as they land. Last reviewed: 2026
   - _Product Backlog_ = not yet in a sprint · _Sprint Backlog_ = committed to the current iteration, not started
 - [~] **Backlog populated** — 20 cards (design + Kafka + teamwork + docs, incl. report #18, presentation #19, UX/UI #20, submission #21, peer review #22); per-feature build cards (M2) still to come. #4/#5 split into BE/FE cards #14–#17 and closed as not planned
 - [x] **Documentation column:** API-contract (#1), internal stand-up minutes (#2), sprint retro + squad↔lecturer (#13)
-- [x] Every task (once in an Iteration): **assignee + target date + size/effort** (TW-S03) — assignee, Size and **Target date** on all 15 cards; all sprint cards in Iteration 1 (deadlines in §3a)
+- [x] Every task (once in an Iteration): **assignee + target date + size/effort** (TW-S03) — assignee, Size and **Target date** on all 20 cards; sprint cards in Iteration 1, peer review #22 in Iteration 2 (deadlines in §3a)
 - [x] **Reviewer** named on every card (TW-M02) — in the `Owner · Reviewer` footer line (the project's Reviewers field only fills from PRs); reviewer ≠ doer
 - [x] **Definition-of-Done** checklist on every task (TW-U01) — every issue has its own **Acceptance criteria** + the shared **team DoD** (defined in #9), incl. recording how reviewer feedback was addressed (TW-M02)
 - ⚠️ **Never skip a stage (TW-U02):** cards must go **Review → Staging → Done**; only *Deployment* is exempt in M1. A Done card that skipped Staging counts as invalid, and 10 % invalid fails TW-U02. For design work, Staging = merged into the report / synced with PP.
-- [~] **≥2 stand-ups/week** (TW-S04) — internal meeting #1 (21-11) logged & linked in #2; cadence **Wed & Sat**
+- [~] **≥2 stand-ups/week** (TW-S04) — internal meeting #1 (21-11) logged & linked in #2; cadence **Wed & Sat**. Every record must have the **Did / Do / Blocks** table for each member (now a required section in `_meeting-template.md`)
 - [ ] Board kept frequently + accurately updated (TW-U03); invalid-Done < 10% (TW-U02)
 
 ## 3a. Sprint deadlines (Iteration 1: 22 Nov – 5 Dec)
-Everything is due by **Thu 3 Dec**, so Fri 4 Dec (submission, 18:00) is left for assembling the report. Reviews fall on the internal meetings (**Sat 28 Nov**, **Wed 2 Dec**). Order follows dependencies: data model → container diagrams → component diagrams → quality attributes. Dates live in each issue's **Target date** field.
+All design and report work is due by **Thu 3 Dec**, so Fri 4 Dec (submission, 18:00) is left for assembling the report; only the meeting minutes (#2) and submission (#21) are due on 4 Dec, and peer review (#22) on Sun 6 Dec. Reviews fall on the internal meetings (**Sat 28 Nov**, **Wed 2 Dec**). Order follows dependencies: data model → container diagrams → component diagrams → quality attributes. Dates live in each issue's **Target date** field.
 
 | # | Card | Status | Assignee(s) | Reviewer(s) | Target date |
 |---|---|---|---|---|---|
@@ -102,7 +102,8 @@ _(Design-only for M1 — implementation is M2; use this to track what's modelled
 - _(add standup blockers, open questions for PP, lecturer clarifications here)_
 - **2026-11-23 — board seeded.** 12 starter issues created on project #2 (design-only, M1). #3 (data model / DB schema) and #4 (container diagrams, wireframe) placed in **Iteration 1 / In Progress**; rest in Product Backlog; #1–2 in Documentation. Each issue has a DoD checklist.
 - **From meeting 1 (21/11) — still to do:** create shared draw.io + task sheet + shared drive (#11); confirm lecturer meeting date + API-contract Friday deadline (#12); agree DoD criteria (#9); agree contribution format (#10).
-- **Later:** link `docs/api-contract/` in issue #1. The repo auto-adds new issues to the board.
+- ~~**Later:** link `docs/api-contract/` in issue #1~~ — done 26-11. The repo auto-adds new issues to the board.
 - **2026-11-24 — updates.** Added issue **#13** (sprint retro / squad↔lecturer, TW-S05) in Documentation. Logged **internal meeting #1 (21-11)** and linked it in **#2**. Generalized the meeting template → `_meeting-template.md`. API-contract **Owner = Ngọc Tài**, **Reviewers = rest of team**. PP agreement set for the **25/11 Wed squad meeting**.
 - **2026-11-26 — board reorganized.** Added **Sprint Backlog** status. Roles agreed: **Assignee** = who does the work · **Reviewer** = who checks it (not the doer) · **Owner** = who assigned it (Ngọc Tài on all cards). Split #4 → #14 (BE container) / #15 (FE container) and #5 → #16 (BE components) / #17 (FE components); BE pair Ngọc Tài ↔ Kiếm Minh, FE pair Edward ↔ Nhật Anh, each reviewing the other. Every issue now has Acceptance criteria + team DoD. Layout: Sprint Backlog #6 #7 #8 #10 · In Progress #3 #14–#17 · Review #9 #11 #12 · Documentation #1 #2 #13.
-- **Open:** #12 is in Review with nothing ticked, but the lecturer date / contract Friday is still unconfirmed (see Key dates). `docs/data-model/CP-data-dictionary.md` header lists reviewers Kiếm Minh, Edward, Nhật Anh, but #3 says Ngọc Tài ↔ Kiếm Minh — align one of them. Ngọc Tài is the only assignee on #6, #7, #8, #10, #12, #13 — spread work for TW-S07 contribution evidence if possible.
+- **2026-11-26 — M1 coverage check.** Added #18 design report, #19 presentation + feature traces, #20 UX/UI wireframes, #21 publish repos + submit, #22 peer review. Tightened acceptance criteria to the rubric wording (#2, #6, #10, #14–#17); team DoD now records how reviewer feedback was addressed and forbids skipping Staging. Board now: Product Backlog #22 · Sprint Backlog #6 #7 #8 #10 #18 #19 #20 #21 · In Progress #3 #14–#17 · Review #9 #11 #12 · Documentation #1 #2 #13. Synced the updated API contract to `SharedDocumentation`; data-dictionary reviewers aligned with #3.
+- **Open:** #12 is in Review with nothing ticked, but the lecturer date / contract Friday is still unconfirmed (see Key dates). Minutes for the **25/11 squad meeting** (→ #13) and the **Wed 25/11 internal stand-up** (→ #2) still to be written; then update §1 "Agree with Provider Portal" and data dictionary §6 with what was agreed. Ngọc Tài is the only assignee on #6, #7, #8, #10, #12, #13, #21 — spread work for TW-S07 contribution evidence if possible.
