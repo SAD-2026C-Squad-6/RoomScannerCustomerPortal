@@ -1,6 +1,6 @@
 # Team 12 — RoomScanner Customer Portal · Milestone 1 Tracker
 
-_Working checklist for the CP team. Tick items as they land. Last reviewed: 2026-11-24 (13 issues on the board; meeting #1 logged)._
+_Working checklist for the CP team. Tick items as they land. Last reviewed: 2026-11-26 (15 cards on the board; Sprint Backlog column added; assignees + reviewers set)._
 
 ## Key dates
 - **Milestone 1 submission:** 4 Dec 2026, 18:00
@@ -28,22 +28,23 @@ _Working checklist for the CP team. Tick items as they land. Last reviewed: 2026
 - [~] **Committed & pushed** to the squad org repo — updated & committed **regularly**
 
 ## 2. Design deliverables (report + C4) — M1-D01/P01–P04
-- [ ] 1 backend + 1 frontend **container diagram** (ARCH-D01)
-- [ ] 2 backend **component diagrams** (ARCH-D02)
-- [ ] 2 frontend **component diagrams** (ARCH-D03)
-- [ ] Complete **data model** (M1-P01)
+- [ ] 1 backend + 1 frontend **container diagram** (ARCH-D01) — #14 (BE), #15 (FE), in progress
+- [ ] 2 backend **component diagrams** (ARCH-D02) — #16, in progress
+- [ ] 2 frontend **component diagrams** (ARCH-D03) — #17, in progress
+- [~] Complete **data model** (M1-P01) — drafted: 30 tables, ERD + data dictionary in `docs/data-model/` (#3); review + report pending
 - [ ] **6 quality-attribute** justifications: maintainability, extensibility, resilience, scalability, security, performance (M1-P03)
 - [ ] **Design report** assembled (M1-D01)
 - [ ] **Project Charter** submitted (TW-E04 / M1-D02)
 - [ ] Presentation materials ready (M1-P04)
 
 ## 3. GitHub Project board (teamwork) — project #2
-- [x] Board created; columns = Product Backlog · In Progress · Review · Staging · Deployment · Done · Documentation
-- [~] **Backlog populated** — 13 starter issues seeded (design + Kafka + teamwork, incl. #13 sprint retro/squad); per-feature build cards still to come
+- [x] Board created; columns = Product Backlog · **Sprint Backlog** · In Progress · Review · Staging · Deployment · Done · Documentation
+  - _Product Backlog_ = not yet in a sprint · _Sprint Backlog_ = committed to the current iteration, not started
+- [~] **Backlog populated** — 15 cards (design + Kafka + teamwork + docs); per-feature build cards (M2) still to come. #4/#5 split into BE/FE cards #14–#17 and closed as not planned
 - [x] **Documentation column:** API-contract (#1), internal stand-up minutes (#2), sprint retro + squad↔lecturer (#13)
-- [~] Every task (once in an Iteration): **assignee + target date + size/effort** (TW-S03) — Size set on seeded issues; assignee + target date still pending
-- [ ] **Reviewer** assigned on Review-stage tasks (TW-M02) — nothing in Review yet
-- [x] **Definition-of-Done** checklist on every task (TW-U01) — in every issue body
+- [~] Every task (once in an Iteration): **assignee + target date + size/effort** (TW-S03) — assignee + Size on all 15 cards, all sprint cards in Iteration 1; **target dates still pending**
+- [x] **Reviewer** named on every card (TW-M02) — in the `Owner · Reviewer` footer line (the project's Reviewers field only fills from PRs); reviewer ≠ doer
+- [x] **Definition-of-Done** checklist on every task (TW-U01) — every issue has its own **Acceptance criteria** + the shared **team DoD** (defined in #9)
 - [~] **≥2 stand-ups/week** (TW-S04) — internal meeting #1 (21-11) logged & linked in #2; cadence **Wed & Sat**
 - [ ] Board kept frequently + accurately updated (TW-U03); invalid-Done < 10% (TW-U02)
 
@@ -73,3 +74,5 @@ _(Design-only for M1 — implementation is M2; use this to track what's modelled
 - **From meeting 1 (21/11) — still to do:** create shared draw.io + task sheet + shared drive (#11); confirm lecturer meeting date + API-contract Friday deadline (#12); agree DoD criteria (#9); agree contribution format (#10).
 - **Later:** link `docs/api-contract/` in issue #1. The repo auto-adds new issues to the board.
 - **2026-11-24 — updates.** Added issue **#13** (sprint retro / squad↔lecturer, TW-S05) in Documentation. Logged **internal meeting #1 (21-11)** and linked it in **#2**. Generalized the meeting template → `_meeting-template.md`. API-contract **Owner = Ngọc Tài**, **Reviewers = rest of team**. PP agreement set for the **25/11 Wed squad meeting**.
+- **2026-11-26 — board reorganized.** Added **Sprint Backlog** status. Roles agreed: **Assignee** = who does the work · **Reviewer** = who checks it (not the doer) · **Owner** = who assigned it (Ngọc Tài on all cards). Split #4 → #14 (BE container) / #15 (FE container) and #5 → #16 (BE components) / #17 (FE components); BE pair Ngọc Tài ↔ Kiếm Minh, FE pair Edward ↔ Nhật Anh, each reviewing the other. Every issue now has Acceptance criteria + team DoD. Layout: Sprint Backlog #6 #7 #8 #10 · In Progress #3 #14–#17 · Review #9 #11 #12 · Documentation #1 #2 #13.
+- **Open:** #12 is in Review with nothing ticked, but the lecturer date / contract Friday is still unconfirmed (see Key dates). `docs/data-model/CP-data-dictionary.md` header lists reviewers Kiếm Minh, Edward, Nhật Anh, but #3 says Ngọc Tài ↔ Kiếm Minh — align one of them. Ngọc Tài is the only assignee on #6, #7, #8, #10, #12, #13 — spread work for TW-S07 contribution evidence if possible.
