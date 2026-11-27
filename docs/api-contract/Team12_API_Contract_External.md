@@ -2,7 +2,7 @@
 
 **Status:** Negotiable skeleton — for team/squad discussion. **Not yet agreed with Provider Portal (PP).**
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-11-25 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-11-26 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -154,7 +154,7 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
   "city_id": "string",                               // required · agreed city id, e.g. "VN-HCM", "AU-SYD"
   "term": "string",                                  // case-insensitive substring (CP-SEARCH-S01)
   "room_type": "BUNK|SINGLE_TWIN|DOUBLE|null",       // optional
-  "services": ["string"],                            // >=4 filter values, e.g. "FREE_WIFI" (S02)
+  "services": ["string"],                            // 0+ of PP's four amenities: FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED (CP-SEARCH-S02 needs >= 4; PP-ROOM-S06)
   "check_in": "date",
   "check_out": "date",
   "guests": "integer",
@@ -186,10 +186,10 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
 **Example**
 
 ```json
-// CP → PP request  (GET /search?city_id=VN-HCM&term=he&room_type=SINGLE_TWIN&services=FREE_WIFI)
+// CP → PP request  (GET /search?city_id=VN-HCM&term=he&room_type=SINGLE_TWIN&services=FREE_WIFI,KITCHEN)
 {
   "city_id": "VN-HCM", "term": "he", "room_type": "SINGLE_TWIN",
-  "services": ["FREE_WIFI", "PRIVATE_BATHROOM"],
+  "services": ["FREE_WIFI", "KITCHEN"],
   "check_in": "2027-04-10", "check_out": "2027-04-14", "guests": 2, "cursor": null
 }
 ```
@@ -228,7 +228,7 @@ Room listings for a selected provider; open a room's details (CP-SEARCH-S03).
   "rooms": [
     { "room_id": "string", "name": "string", "quantity_available": "integer",
       "price_per_night": {} /* Money */, "images": ["string"],
-      "amenities": ["string"] }  // FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED
+      "amenities": ["string"] }  // FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED (PP-ROOM-S06; same codes as the search filter)
   ]
 }
 ```
@@ -242,7 +242,7 @@ Room listings for a selected provider; open a room's details (CP-SEARCH-S03).
       "room_id": "room_twin_01", "name": "Deluxe Twin", "quantity_available": 3,
       "price_per_night": { "amount": 1800000, "currency": "VND" },
       "images": ["https://cdn.roomscanner.example/rooms/room_twin_01_1.jpg"],
-      "amenities": ["FREE_WIFI", "PRIVATE_BATHROOM"]
+      "amenities": ["FREE_WIFI", "KITCHEN"]
     }
   ]
 }
@@ -323,9 +323,9 @@ Ultimo, notify immediately if the event is ongoing or within 2 months, else at t
     { "provider_id": "prov_muong", "name": "Muong Thanh Hotel",
       "logo_url": "https://cdn.roomscanner.example/logos/muong.png", "type": "Hotel",
       "overall_rating": 4.7, "price_per_night": { "amount": 1200000, "currency": "VND" } },
-    { "provider_id": "prov_saigon", "name": "Saigon Riverside",
-      "logo_url": "https://cdn.roomscanner.example/logos/saigon.png", "type": "Hotel",
-      "overall_rating": 4.6, "price_per_night": { "amount": 1500000, "currency": "VND" } }
+    { "provider_id": "prov_vtr_riverside", "name": "Viet Tri Riverside Hotel",
+      "logo_url": "https://cdn.roomscanner.example/logos/vtr_riverside.png", "type": "Hotel",
+      "overall_rating": 4.6, "price_per_night": { "amount": 950000, "currency": "VND" } }
   ]
 }
 ```
@@ -714,6 +714,8 @@ amount + exact `failure_reason`.
 
 ```jsonc
 // POST /payments — Request
+// Header: Idempotency-Key: <uuid> — required; one key per payment attempt. A retry with the same key (e.g. after a
+//         timeout) returns the first result and never charges twice. A new attempt after FAILED uses a new key.
 {
   "order_id": "string",              // CP checkout order holding the quote (7a)
   "payment_token": "string"          // from the payment-sandbox widget
@@ -731,7 +733,7 @@ amount + exact `failure_reason`.
 **Example**
 
 ```json
-// Request
+// Request  ·  Idempotency-Key: 0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e
 { "order_id": "ord_01HQd8Q2", "payment_token": "tok_sandbox_visa_4242" }
 ```
 
@@ -792,7 +794,8 @@ receptionist approval. Approval confirms the booking **without a second charge**
   "inventory": { "reserved": "integer" }
 }
 // PP → CP response 409 — Error "INSUFFICIENT_AVAILABILITY": rooms became unavailable after payment.
-//   PP returns the paid amount through a return payout and reports its status via 7e.
+//   No booking is created. PP returns the paid amount through a return payout and reports it via 7e
+//   as an outcome with booking_status "REJECTED" and booking_ref null.
 ```
 
 **Example**
@@ -885,7 +888,8 @@ return-payout status (ref, amount, failure cause).
 
 ### <a id="ep-booking-outcome"></a>7e. Booking outcome  `[Partner — PP→CP]`  · S→M
 `POST /booking-outcomes` — PP pushes every booking state change to CP: receptionist **confirmation**,
-receptionist **cancellation**, and **return-payout status updates** (PENDING → SUCCEEDED/FAILED). CP updates
+receptionist **cancellation**, **rejection of a paid order** (rooms gone after payment, 7c 409), and
+**return-payout status updates** (PENDING → SUCCEEDED/FAILED). CP updates
 the booking, shows a **real-time in-app notification** (CP-MONEY-M02) and emails the customer on
 confirmation (CP-MONEY-S01).
 
@@ -901,11 +905,12 @@ return payout (if any) → acknowledgement with duplicate detection.
 // PP → CP request
 {
   "outcome_id": "string",               // unique per update; CP ignores a repeated id (duplicate)
-  "booking_ref": "string",
-  "cp_order_id": "string",
-  "version": "integer",                 // CP ignores an update older than the version it already has
-  "booking_status": "PENDING_APPROVAL|CONFIRMED|CANCELLED",
+  "booking_ref": "string|null",         // null when PP rejected the paid order (no booking was created)
+  "cp_order_id": "string",              // always present — CP matches the outcome to its order by this id
+  "version": "integer",                 // per cp_order_id; CP ignores an update older than the one it has
+  "booking_status": "PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",  // REJECTED = refused after payment (7c 409)
   "cancelled_by": "CUSTOMER|RECEPTIONIST|null",
+  "rejection_reason": "string|null",    // REJECTED only, e.g. "INSUFFICIENT_AVAILABILITY"
   "original_payment_ref": "string",
   "return_payout": {                    // null when no money is being returned
     "payout_ref": "string|null",
@@ -925,7 +930,7 @@ return payout (if any) → acknowledgement with duplicate detection.
 // PP → CP request — receptionist approved (no second charge)
 {
   "outcome_id": "out_01HQe001", "booking_ref": "bkg_20270412_0007", "cp_order_id": "ord_01HQd8Q2",
-  "version": 2, "booking_status": "CONFIRMED", "cancelled_by": null,
+  "version": 2, "booking_status": "CONFIRMED", "cancelled_by": null, "rejection_reason": null,
   "original_payment_ref": "pay_01HQd90X", "return_payout": null,
   "occurred_at": "2027-03-05T06:30:00Z"
 }
@@ -935,13 +940,28 @@ return payout (if any) → acknowledgement with duplicate detection.
 // PP → CP request — return payout completed after a cancellation
 {
   "outcome_id": "out_01HQf9ZZ", "booking_ref": "bkg_20270412_0007", "cp_order_id": "ord_01HQd8Q2",
-  "version": 4, "booking_status": "CANCELLED", "cancelled_by": "CUSTOMER",
+  "version": 4, "booking_status": "CANCELLED", "cancelled_by": "CUSTOMER", "rejection_reason": null,
   "original_payment_ref": "pay_01HQd90X",
   "return_payout": {
     "payout_ref": "po_01HQf3AB", "status": "SUCCEEDED",
     "amount": { "amount": 3240000, "currency": "VND" }, "failure_reason": null
   },
   "occurred_at": "2027-03-21T09:00:00Z"
+}
+```
+
+```json
+// PP → CP request — paid order rejected (rooms sold out after payment); money goes back by return payout
+{
+  "outcome_id": "out_01HQd9R1", "booking_ref": null, "cp_order_id": "ord_01HQd8Q3",
+  "version": 1, "booking_status": "REJECTED", "cancelled_by": null,
+  "rejection_reason": "INSUFFICIENT_AVAILABILITY",
+  "original_payment_ref": "pay_01HQd92Z",
+  "return_payout": {
+    "payout_ref": null, "status": "PENDING",
+    "amount": { "amount": 18900, "currency": "AUD" }, "failure_reason": null
+  },
+  "occurred_at": "2027-03-05T04:00:03Z"
 }
 ```
 
@@ -966,8 +986,8 @@ _(Escrow, CP-MONEY-U04, is out of scope.)_
   "request_id": "req_booking_7a1", "reply_channel": "cp.booking.response",
   "sent_at": "2027-03-05T04:00:00Z",
   "payload": {
-    "cp_order_id": "ord_01HQd8Q2", "customer_id": "cus_01HQ8Z3M7K", "membership_tier": "PREMIUM",
-    "room_id": "room_twin_01", "quantity": 1, "adults": 2, "children": 0,
+    "cp_order_id": "ord_01HQd8Q2", "quote_id": "qte_01HQd7K1", "customer_id": "cus_01HQ8Z3M7K",
+    "membership_tier": "PREMIUM", "room_id": "room_twin_01", "quantity": 1, "adults": 2, "children": 0,
     "check_in": "2027-04-12", "check_out": "2027-04-14",
     "payment": { "payment_ref": "pay_01HQd90X",
                  "amount": { "amount": 3240000, "currency": "VND" }, "paid_at": "2027-03-05T03:59:12Z" }
@@ -992,10 +1012,12 @@ _(Escrow, CP-MONEY-U04, is out of scope.)_
 **To agree with PP:**
 - Quote: path, validity window (`expires_at`), and that PP honours a quote paid before it expires.
 - Booking-create path and exact request fields, incl. `quote_id`, the `payment` block and `cp_order_id` idempotency.
-- What happens when rooms become unavailable **after** payment (409 + return payout of the paid amount).
-- Booking status enum (`PENDING_APPROVAL | CONFIRMED | CANCELLED`) and return-payout status enum
+- What happens when rooms become unavailable **after** payment (409 + return payout of the paid amount, reported
+  through 7e as `REJECTED` with `booking_ref: null`).
+- Booking status enum (`PENDING_APPROVAL | CONFIRMED | CANCELLED | REJECTED`) and return-payout status enum
   (`PENDING | SUCCEEDED | FAILED`), incl. payout failure causes.
-- Outcome delivery (7e): `outcome_id` de-duplication and `version` ordering.
+- Outcome delivery (7e): `outcome_id` de-duplication and `version` ordering per `cp_order_id`.
+- `Idempotency-Key` on payments is CP-internal, but PP should treat a repeated `cp_order_id` in 7c as the same booking.
 - Medium payment provider (Stripe vs. PayPal) and how the provider's payout account is set up.
 
 **Out of scope — skipped Ultimo** _(documented, not implemented)_

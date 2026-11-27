@@ -2,7 +2,7 @@
 
 **Status:** Negotiable skeleton — for team/squad discussion. **Not yet agreed with Provider Portal (PP).**
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-11-25 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-11-26 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -27,14 +27,19 @@ Legend for Tag: `[I]` Internal (CP only). All endpoints here are CP frontend ↔
 | 11 | Premium | [`POST /subscriptions`](#ep-subscriptions) | [I] | payment token → PREMIUM status + period; buy the $100/yr membership | REST · POST | CP-SUB-S01/S02 |
 | 12 | Premium | [`GET /subscriptions/me`](#ep-subscriptions) | [I] | bearer token → current membership status/period; show entitlement | REST · GET | CP-SUB-S02 |
 | 13 | Events | [`POST /admin/events`](#ep-events) | [I] | event name, city id, location, start/end time → event id; admin creates a regional event | REST · POST | CP-EVENT-S01 |
-| 14 | Events | [`GET /cities`](#ep-events) | [I] | — → squad-agreed city list (id, name, country, time zone); pick an event's city / search city | REST · GET | CP-EVENT-S01, CP-SEARCH-S01 |
-| 15 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) → event list; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
-| 16 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite; Premium favorites an event | REST · POST | CP-EVENT-M01 |
-| 17 | Reviews | [`POST /reviews`](#ep-reviews) | [I] | provider, booking ref, overall + subcategory stars/feedback → review id; write a review | REST · POST | CP-RATING-S01–S03, M01/M02 |
-| 18 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
-| 19 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + fields → updated review; edit own review | REST · PUT | CP-RATING-S02 |
-| 20 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → archived; soft-delete to archive, keep references | REST · DELETE | CP-RATING-S04 |
-| 21 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
+| 14 | Events | [`PUT /admin/events/{id}`](#ep-events) | [I] | event id + version + changed fields / CANCELLED → saved event; admin manages or cancels an event | REST · PUT | CP-EVENT-S01, U03 |
+| 15 | Events | [`GET /cities`](#ep-events) | [I] | — → squad-agreed city list (id, name, country, time zone); pick an event's city / search city | REST · GET | CP-EVENT-S01, CP-SEARCH-S01 |
+| 16 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) + city/date filters → page of events; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
+| 17 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite + notification due time; Premium favorites an event | REST · POST | CP-EVENT-M01 |
+| 18 | Events | [`DELETE /events/{id}/favorite`](#ep-events) | [I] | event id → 204; Premium removes a favorite | REST · DELETE | CP-EVENT-M01 |
+| 19 | Reviews | [`POST /reviews`](#ep-reviews) | [I] | provider, booking ref, overall + subcategory stars/feedback → review id; write a review | REST · POST | CP-RATING-S01–S03, M01/M02 |
+| 20 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
+| 21 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + version + changed fields → updated review (409 on a stale version); edit own review | REST · PUT | CP-RATING-S02 |
+| 22 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → 204; move to the archive, keep references | REST · DELETE | CP-RATING-S04 |
+| 23 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
+| 24 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
+| 25 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
+| 26 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → each new notification pushed as it is created; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
 
 ---
 
@@ -486,6 +491,8 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 **Schema**
 
 ```jsonc
+// Header: Idempotency-Key: <uuid> — required; one key per purchase attempt. A retry with the same key
+//         returns the first result and never charges twice.
 // Request
 { "payment_token": "string" }        // from the payment-sandbox widget
 // Response 200
@@ -502,7 +509,7 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 **Example**
 
 ```json
-// Request
+// Request  ·  Idempotency-Key: 6f1c2a9e-1b7d-4c3e-9a51-2f0d8c7b4e10
 { "payment_token": "tok_sandbox_visa_4242" }
 ```
 
@@ -515,19 +522,25 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 ```
 
 ### <a id="ep-events"></a>5b. Event admin & favorites  `[Internal]`  · S→M
-- `POST /admin/events` (admin only) — create/manage regional events with info + location (CP-EVENT-S01).
-  Event content shown to **Premium customers only**.
-- `GET /events` — list events (Premium-gated).
+- `POST /admin/events` (admin only) — create a regional event with its information and location (CP-EVENT-S01).
+- `PUT /admin/events/{event_id}` (admin only) — **manage** an event: edit its fields or cancel it
+  (`status: "CANCELLED"`). Send the `version` you last read; a stale one gets `409 VERSION_CONFLICT`. Events are
+  cancelled, never hard-deleted, so favorites and sent notifications keep their reference. A changed `starts_at`
+  re-schedules the favorites' 2-month notification (CP-EVENT-U03).
+- `GET /events` — list published events. **Active Premium only** (`403 PREMIUM_REQUIRED` otherwise).
 - `GET /cities` — the squad-agreed city list (id, name, country, time zone) used to pick an event's city
   and by the search UI; the same `city_id`s are used with PP.
 - `POST /events/{event_id}/favorite` — active-Premium only; favorites are **events**, not cities
-  (CP-EVENT-M01).
+  (CP-EVENT-M01). Favoriting an event twice returns the existing favorite.
+- `DELETE /events/{event_id}/favorite` — remove the favorite. Notifications already sent stay in the
+  customer's history. **204**.
 
-**Protocol · direction:** REST · POST/GET · `[Internal]`
-**Data exchanged:** (create) event name, city id, location, start + end time → `event_id`; (favorite) `event_id`
-→ saved favorite target.
-**Purpose:** Admins publish regional events; Premium customers browse and favorite individual events.
-**SRS:** CP-EVENT-S01, M01.
+**Protocol · direction:** REST · POST/PUT/GET/DELETE · `[Internal]`
+**Data exchanged:** (create/manage) event name, city id, location, start + end time, status, version → the saved
+event; (list) city/date filters → Premium event list; (favorite) `event_id` → saved favorite + when its
+notification is due; (unfavorite) `event_id` → 204.
+**Purpose:** Admins publish and manage regional events; Premium customers browse, favorite and unfavorite individual events.
+**SRS:** CP-EVENT-S01, M01, U03.
 
 **Schema**
 
@@ -541,7 +554,51 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
   "ends_at": "date-time",            // ISO-8601 UTC, after starts_at — tells CP when an event is ongoing (CP-EVENT-U03)
   "description": "string"
 }
-// Response 201 → { event_id, version, time_zone, ...echoed fields }   // version increases on every edit
+// Response 201 → Event (status "PUBLISHED", version 1)
+
+// PUT /admin/events/{event_id} — Request · send only the fields being changed, plus version
+{
+  "version": "integer",              // required · the version you last read (optimistic lock)
+  "name": "string",
+  "city_id": "string",
+  "location": "string",
+  "starts_at": "date-time",
+  "ends_at": "date-time",
+  "description": "string",
+  "status": "PUBLISHED|CANCELLED"    // CANCELLED = cancel the event
+}
+// Response 200 → Event (version + 1) · Response 409 → Error "VERSION_CONFLICT"
+
+// Event — returned by the admin calls and listed by GET /events
+{
+  "event_id": "string",
+  "version": "integer",              // increases on every edit
+  "name": "string",
+  "city_id": "string",
+  "time_zone": "string",             // IANA zone of the city
+  "location": "string",
+  "starts_at": "date-time",
+  "ends_at": "date-time",
+  "description": "string",
+  "status": "PUBLISHED|CANCELLED",
+  "is_favorite": "boolean"           // GET /events only — has the caller favorited it
+}
+
+// GET /events?city_id=&from=&cursor= — Response 200 → Page of Event (published only)
+// Response 403 → Error "PREMIUM_REQUIRED"
+
+// POST /events/{event_id}/favorite — no body · Response 201 (200 when already favorited)
+{
+  "favorite_id": "string",
+  "event_id": "string",
+  "favorited_at": "date-time",
+  "notify_at": "date-time"           // when the suggestion notification is due: now if the event is ongoing or
+                                     // starts within 2 months, else starts_at − 2 months (CP-EVENT-U03)
+}
+// Response 403 → Error "PREMIUM_REQUIRED"
+
+// DELETE /events/{event_id}/favorite — Response 204
+
 // GET /cities — Response 200
 { "cities": [ { "city_id": "string", "name": "string", "country_code": "AU|VN", "time_zone": "string" } ] }
 ```
@@ -549,7 +606,7 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
 **Example**
 
 ```json
-// Request
+// POST /admin/events — Request
 {
   "name": "Hùng King's Temple Festival", "city_id": "VN-VTR",
   "location": "Hùng Temple, Phú Thọ",
@@ -564,10 +621,37 @@ success; persist period and expire at annual end (CP-SUB-S01/S02).
   "event_id": "evt_hung_king_2027", "version": 1, "name": "Hùng King's Temple Festival",
   "city_id": "VN-VTR", "time_zone": "Asia/Ho_Chi_Minh", "location": "Hùng Temple, Phú Thọ",
   "starts_at": "2027-04-11T17:00:00Z", "ends_at": "2027-04-14T17:00:00Z",
-  "description": "Annual commemoration of the Hùng Kings."
+  "description": "Annual commemoration of the Hùng Kings.", "status": "PUBLISHED"
 }
 ```
 _(`starts_at` 2027-04-11T17:00Z = 12 April 00:00 in Vietnam, matching the SRS example.)_
+
+```json
+// PUT /admin/events/evt_hung_king_2027 — Request (move the location; version 1 was last read)
+{ "version": 1, "location": "Hùng Temple, Phú Thọ (main gate)" }
+```
+
+```json
+// GET /events?city_id=VN-VTR — Response 200
+{
+  "items": [
+    { "event_id": "evt_hung_king_2027", "version": 2, "name": "Hùng King's Temple Festival",
+      "city_id": "VN-VTR", "time_zone": "Asia/Ho_Chi_Minh", "location": "Hùng Temple, Phú Thọ (main gate)",
+      "starts_at": "2027-04-11T17:00:00Z", "ends_at": "2027-04-14T17:00:00Z",
+      "description": "Annual commemoration of the Hùng Kings.", "status": "PUBLISHED", "is_favorite": false }
+  ],
+  "next_cursor": null, "total": 1
+}
+```
+
+```json
+// POST /events/evt_hung_king_2027/favorite — Response 201 (favorited on 20 Jan; the event is more than
+// 2 months away, so the notification is due at starts_at − 2 months)
+{
+  "favorite_id": "fav_01HQe5F0", "event_id": "evt_hung_king_2027",
+  "favorited_at": "2027-01-20T08:30:00Z", "notify_at": "2027-02-11T17:00:00Z"
+}
+```
 
 ```json
 // GET /cities — Response 200
@@ -614,14 +698,45 @@ stars/feedback → `review_id`; list/edit/archive own reviews.
     "room":         { "stars": "integer", "feedback_options": ["string"] }
   }
 }
-// Response 201 → { review_id }
-// Also: GET /reviews/me (list own), PUT /reviews/{id} (edit), DELETE /reviews/{id} (archive, CP-RATING-S04)
+// Response 201 → Review (version 1)
+// Response 403 → Error "REVIEW_NOT_ELIGIBLE" (+ PP's reason) · 409 → Error "REVIEW_EXISTS" (one active review per booking)
+
+// PUT /reviews/{review_id} — Request · own review only; send the fields being changed, plus version
+{
+  "version": "integer",              // required · the version you last read
+  "overall": "integer",
+  "comment": "string|null",
+  "subcategories": {}                // same shape as POST; when sent, all three subcategories are replaced
+}
+// Response 200 → Review (version + 1) · 409 → Error "VERSION_CONFLICT" (edited elsewhere — reload and retry)
+
+// DELETE /reviews/{review_id} — own review only · Response 204
+// The review moves to the archive: it leaves GET /reviews/me and the rating statistics (CP-RATING-S04)
+
+// GET /reviews/me?cursor= — Response 200 → Page of Review (active reviews only)
+
+// Review
+{
+  "review_id": "string",
+  "version": "integer",              // increases on every edit
+  "provider_id": "string",
+  "booking_ref": "string",
+  "overall": "integer",
+  "comment": "string|null",
+  "subcategories": {
+    "service":      { "stars": "integer", "feedback_options": ["string"] },
+    "friendliness": { "stars": "integer", "feedback_options": ["string"] },
+    "room":         { "stars": "integer", "feedback_options": ["string"] }
+  },
+  "created_at": "date-time",
+  "updated_at": "date-time"
+}
 ```
 
 **Example**
 
 ```json
-// Request
+// POST /reviews — Request
 {
   "provider_id": "prov_sheraton", "booking_ref": "bkg_20270412_0007",
   "overall": 4, "comment": "Great stay, clean rooms by the river.",
@@ -635,7 +750,43 @@ stars/feedback → `review_id`; list/edit/archive own reviews.
 
 ```json
 // Response 201
-{ "review_id": "rev_01HQc12P" }
+{
+  "review_id": "rev_01HQc12P", "version": 1, "provider_id": "prov_sheraton", "booking_ref": "bkg_20270412_0007",
+  "overall": 4, "comment": "Great stay, clean rooms by the river.",
+  "subcategories": {
+    "service":      { "stars": 4, "feedback_options": ["SERVICE_HIGH_2"] },
+    "friendliness": { "stars": 5, "feedback_options": [] },
+    "room":         { "stars": 4, "feedback_options": ["ROOM_HIGH_1"] }
+  },
+  "created_at": "2027-04-13T10:00:00Z", "updated_at": "2027-04-13T10:00:00Z"
+}
+```
+
+```json
+// PUT /reviews/rev_01HQc12P — Request (raise Overall; version 1 was last read)
+{ "version": 1, "overall": 5, "comment": "Great stay, clean rooms by the river. Lovely breakfast too." }
+```
+
+```json
+// PUT — Response 409 (someone saved a newer version first)
+{ "code": "VERSION_CONFLICT", "message": "This review was changed elsewhere. Reload it and try again.", "details": [] }
+```
+
+```json
+// GET /reviews/me — Response 200
+{
+  "items": [
+    { "review_id": "rev_01HQc12P", "version": 2, "provider_id": "prov_sheraton", "booking_ref": "bkg_20270412_0007",
+      "overall": 5, "comment": "Great stay, clean rooms by the river. Lovely breakfast too.",
+      "subcategories": {
+        "service":      { "stars": 4, "feedback_options": ["SERVICE_HIGH_2"] },
+        "friendliness": { "stars": 5, "feedback_options": [] },
+        "room":         { "stars": 4, "feedback_options": ["ROOM_HIGH_1"] }
+      },
+      "created_at": "2027-04-13T10:00:00Z", "updated_at": "2027-04-14T08:12:00Z" }
+  ],
+  "next_cursor": null, "total": 1
+}
 ```
 
 ---
@@ -653,16 +804,156 @@ SRS: CP-BOOK-S02. The customer-facing list of their own bookings.
 **Purpose:** Show the customer their bookings in the three required UI groups.
 **SRS:** CP-BOOK-S02.
 
+**Schema**
+
+```jsonc
+// GET /bookings/me — Response 200
+{
+  "pending_active": [],   // BookingSummary — paid and before the final booking date (check-out), incl. awaiting approval
+  "not_reviewed":   [],   // BookingSummary — confirmed, stay has started, no active review yet
+  "past":           []    // BookingSummary — reviewed and after the final booking date; cancelled/rejected orders also land here
+}
+// A booking can appear in both pending_active and not_reviewed (during the stay, before a review is written).
+
+// BookingSummary
+{
+  "order_id": "string",
+  "booking_ref": "string|null",          // null while PP has not answered yet, or when PP rejected the order
+  "provider_id": "string",
+  "provider_name": "string",             // copy taken at order time
+  "room_name": "string",
+  "check_in": "date",
+  "check_out": "date",
+  "quantity": "integer",
+  "total": {},                           // Money charged
+  "status": "AWAITING_PP|PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",
+  "return_payout_status": "PENDING|SUCCEEDED|FAILED|null",
+  "review_id": "string|null"             // set once the customer has reviewed this booking
+}
+```
+
 **Example**
 
 ```json
 // Response 200
 {
-  "pending_active": [ { "booking_ref": "bkg_20270412_0007", "provider_name": "Sheraton Hotel",
-                        "check_in": "2027-04-12", "check_out": "2027-04-14", "status": "CONFIRMED" } ],
-  "not_reviewed":   [ { "booking_ref": "bkg_20270101_0003", "provider_name": "Muong Thanh Hotel" } ],
-  "past":           [ { "booking_ref": "bkg_20260901_0001", "provider_name": "Saigon Riverside" } ]
+  "pending_active": [
+    { "order_id": "ord_01HQd8Q2", "booking_ref": "bkg_20270412_0007", "provider_id": "prov_sheraton",
+      "provider_name": "Sheraton Hotel", "room_name": "Deluxe Twin", "check_in": "2027-04-12", "check_out": "2027-04-14",
+      "quantity": 1, "total": { "amount": 3240000, "currency": "VND" }, "status": "CONFIRMED",
+      "return_payout_status": null, "review_id": null }
+  ],
+  "not_reviewed": [
+    { "order_id": "ord_01HQ7Z10", "booking_ref": "bkg_20270101_0003", "provider_id": "prov_muong",
+      "provider_name": "Muong Thanh Hotel", "room_name": "Superior Double", "check_in": "2027-01-01", "check_out": "2027-01-03",
+      "quantity": 1, "total": { "amount": 2400000, "currency": "VND" }, "status": "CONFIRMED",
+      "return_payout_status": null, "review_id": null }
+  ],
+  "past": [
+    { "order_id": "ord_01HQ1A01", "booking_ref": "bkg_20260901_0001", "provider_id": "prov_bondi",
+      "provider_name": "Bondi Beach House", "room_name": "Ocean Double", "check_in": "2026-09-01", "check_out": "2026-09-04",
+      "quantity": 1, "total": { "amount": 56700, "currency": "AUD" }, "status": "CONFIRMED",
+      "return_payout_status": null, "review_id": "rev_01HQ2B02" }
+  ]
 }
 ```
+
+---
+
+## §9. Customer notifications  `[Internal]`
+SRS: CP-EVENT-M03, U02, U03; CP-MONEY-S01, M02; CP-SUB-S02. One inbox for every notification CP shows the
+customer — event suggestions, booking outcomes and membership — plus a live push channel so they appear in
+real time. No partner: PP's messages arrive through §5c and §7e, and CP turns them into notifications here.
+
+### <a id="ep-notifications"></a>9a. Notification inbox & real-time push  `[Internal]`  · M
+- `GET /notifications` — the customer's notifications, newest first (paged).
+- `POST /notifications/{notification_id}/read` — mark one as read. **204**.
+- `WS /ws/notifications` — WebSocket; CP pushes each new notification the moment it is created
+  (the "real-time in-app notification" of CP-EVENT-M03 and CP-MONEY-M02). If the socket is down, nothing is
+  lost — the frontend reloads `GET /notifications` on reconnect.
+- **Emails** (booking confirmed — CP-MONEY-S01; Premium expiry — CP-SUB-S02) are sent by the CP backend and
+  need no endpoint.
+
+**Protocol · direction:** REST · GET/POST + WebSocket push · `[Internal]`
+**Data exchanged:** bearer token (+ `unread_only`, `cursor`) → page of notifications; notification id → read;
+socket → each new notification as it is created.
+**Purpose:** Show customers event suggestions and booking/payout outcomes in real time, and keep them as a history.
+**SRS:** CP-EVENT-M03, U02, U03; CP-MONEY-S01, M02; CP-SUB-S02.
+
+**Schema**
+
+```jsonc
+// GET /notifications?unread_only=false&cursor=… — Response 200 → Page of Notification
+// POST /notifications/{notification_id}/read — no body · Response 204 (own notifications only)
+// WS /ws/notifications — connect with the access token; server → client message:
+{ "type": "notification.created", "notification": {} }   // Notification
+
+// Notification
+{
+  "notification_id": "string",
+  "kind": "EVENT|BOOKING|SUBSCRIPTION",
+  "title": "string",
+  "body": "string",
+  "created_at": "date-time",
+  "read_at": "date-time|null",
+  "event": {                         // kind = EVENT only (CP-EVENT-M03): brief info + location
+    "event_id": "string", "name": "string", "city_id": "string",
+    "location": "string", "starts_at": "date-time"
+  },
+  "suggestions": [                   // kind = EVENT only: the top-2 providers PP returned (CP-EVENT-M02)
+    { "provider_id": "string", "name": "string", "logo_url": "string", "type": "string",
+      "overall_rating": "number", "price_per_night": {} /* Money */ }
+  ],
+  "search_link": "string|null",      // kind = EVENT: opens CP search for the event city
+  "booking": {                       // kind = BOOKING only
+    "order_id": "string", "booking_ref": "string|null",
+    "booking_status": "PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",
+    "return_payout_status": "PENDING|SUCCEEDED|FAILED|null"
+  },
+  "subscription": {                  // kind = SUBSCRIPTION only
+    "active_to": "date"
+  }
+}
+// Fields for other kinds are omitted.
+```
+
+**Example**
+
+```json
+// GET /notifications — Response 200
+{
+  "items": [
+    {
+      "notification_id": "ntf_01HQg2AA", "kind": "BOOKING",
+      "title": "Booking cancelled", "body": "Your Sheraton Hotel booking was cancelled. Your return payout is on its way.",
+      "created_at": "2027-03-20T02:10:05Z", "read_at": null,
+      "booking": { "order_id": "ord_01HQd8Q2", "booking_ref": "bkg_20270412_0007",
+                   "booking_status": "CANCELLED", "return_payout_status": "PENDING" }
+    },
+    {
+      "notification_id": "ntf_01HQf0EV", "kind": "EVENT",
+      "title": "Hùng King's Temple Festival is coming up", "body": "Two top-rated places to stay in Viet Tri City.",
+      "created_at": "2027-02-11T17:00:02Z", "read_at": "2027-02-12T01:00:00Z",
+      "event": { "event_id": "evt_hung_king_2027", "name": "Hùng King's Temple Festival", "city_id": "VN-VTR",
+                 "location": "Hùng Temple, Phú Thọ", "starts_at": "2027-04-11T17:00:00Z" },
+      "suggestions": [
+        { "provider_id": "prov_muong", "name": "Muong Thanh Hotel", "logo_url": "https://cdn.roomscanner.example/logos/muong.png",
+          "type": "Hotel", "overall_rating": 4.7, "price_per_night": { "amount": 1200000, "currency": "VND" } },
+        { "provider_id": "prov_vtr_riverside", "name": "Viet Tri Riverside Hotel", "logo_url": "https://cdn.roomscanner.example/logos/vtr_riverside.png",
+          "type": "Hotel", "overall_rating": 4.6, "price_per_night": { "amount": 950000, "currency": "VND" } }
+      ],
+      "search_link": "/search?city_id=VN-VTR"
+    }
+  ],
+  "next_cursor": null, "total": 2
+}
+```
+
+```json
+// WS /ws/notifications — server → client
+{ "type": "notification.created", "notification": { "notification_id": "ntf_01HQg2AA", "kind": "BOOKING", "title": "Booking cancelled" } }
+```
+
+**To agree with PP:** nothing — internal only.
 
 > **Companion:** the graded external contract → [`Team12_API_Contract_External.md`](Team12_API_Contract_External.md)

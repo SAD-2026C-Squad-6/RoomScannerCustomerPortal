@@ -1,0 +1,246 @@
+# Customer Portal: walkthrough with tables
+
+**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-11-27 · **Companion to:** [`CP-ERD.drawio`](CP-ERD.drawio), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`../api-contract/`](../api-contract/)
+
+This file follows one customer, Liv, through the app from sign-up to review, and names **every table each step reads or writes**. Use it next to the ERD to see why each table exists.
+
+How to read it:
+- **Bold** names are CP tables.
+- *pp_ names in italics* are PP's own data. CP only stores their IDs.
+- "→" means "a row is written here".
+
+---
+
+## 0. Reference data (exists before anyone signs up)
+
+These tables are filled at setup and then mostly read.
+
+- **country**: every country a customer can pick as residence (VN, AU, TW…). The registration dropdown reads it through `GET /countries`.
+- **city**: the squad-agreed city list (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`). Each city belongs to a **country** and has a time zone such as `Asia/Ho_Chi_Minh`. Events and search use these IDs.
+- **currency**: AUD, VND, USD with their decimals (AUD 2, VND 0, USD 2). Every money column points here, so `18900` AUD is A$189.00 and `1800000` VND is 1,800,000 ₫.
+- **rating_category**: the three review sub-categories SERVICE, FRIENDLINESS, ROOM. Copied onto every review shard.
+- **feedback_option**: the 18 preset feedback phrases, 2 per star group (LOW, MID, HIGH) per category, e.g. `ROOM_HIGH_1` "Room was clean and comfortable". Also copied onto every shard.
+
+---
+
+## 1. Sign up and log in
+
+**Liv registers with email and password.** In one transaction (all or nothing):
+1. → **account**: her login identity: `email_normalized` and `phone_e164` (both unique, so either finds exactly one account), `password_hash`, `auth_method = LOCAL`, `role = CUSTOMER`, `status = PENDING_ACTIVATION`.
+2. → **customer**: her profile, sharing the account's ID. Holds `residence_country_code` (→ **country**), birthday, encrypted passport number, and later her avatar.
+3. → **activation_token**: only a hash of the emailed link, with an expiry time.
+
+**She clicks the activation link:**
+- **activation_token** gets `consumed_at`, so the link can't be reused.
+- **account** becomes `ACTIVE`, with `activated_at` set.
+
+**Or she signs up with Google:**
+- → **account** with `auth_method = SSO` and no password.
+- → **sso_identity**: links the account to Google's ID for her (the `sub` claim), not to her email.
+
+**She logs in:**
+- CP reads **account** and checks the password.
+- Wrong attempts are counted in **Auth Redis** (`login-fail:{account_id}`). After 5 in 60 seconds a lock key is set.
+- She gets a short-lived access token, and → **refresh_token** (stored as a hash).
+- Each refresh replaces the old row; the old row's `replaced_by_id` points to the new one. If an old token is reused, the whole chain is revoked.
+
+**She logs out:** the access token's ID goes into **Auth Redis** (`revoked:{jti}`) until it would have expired anyway.
+
+**Admins** are also in **account** (`role = ADMIN`), with no **customer** row.
+
+---
+
+## 2. Profile
+
+- Viewing or editing reads and updates **customer**, plus **account** for the phone number.
+- Uploading an avatar: the image is resized, stored in **object storage**, and its key saved in `customer.avatar_object_key`.
+
+---
+
+## 3. Search for somewhere to stay
+
+CP writes almost nothing here. It passes Liv's search (city ID, dates, filters) to PP. PP searches *pp_provider* (hotels) and *pp_room* (rooms), and CP displays the answer.
+
+- At Ultimo the request goes over Kafka and → **kafka_request**: `request_id`, topic `cp.search.request`, reply topic, attempt count, next retry time.
+- When PP's reply arrives with the same `request_id`, the row becomes `REPLIED`. If no reply comes, a worker resends it.
+
+---
+
+## 4. Becoming Premium
+
+1. → **premium_subscription**: `amount_minor = 10000`, currency USD (→ **currency**), `purchase_status = PENDING_PAYMENT`. The client's `Idempotency-Key` is stored as `purchase_key`, so a double-click doesn't create two purchases.
+2. → **payment_attempt**: the charge sent to the gateway, linked to this subscription, with its own idempotency key.
+3. When the gateway confirms:
+   - **payment_attempt** becomes `SUCCEEDED`, with `gateway_payment_ref`.
+   - **premium_subscription** becomes `PAID`, with `starts_at` (now) and `ends_at` (one year later).
+
+"Is Liv Premium?" means "is there a PAID row covering today?". There is no flag to forget to switch off. Renewing adds a new row starting where the last one ends.
+
+Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIPTION` (see §11).
+
+---
+
+## 5. Regional events (Premium only)
+
+**The admin creates the festival:**
+- → **regional_event**: `city_id = VN-VTR` (→ **city**), name, location, `starts_at`, `ends_at`, `status = PUBLISHED`, `version = 1`, `created_by_account_id` (→ the admin's **account**).
+- Editing or cancelling bumps `version`. Cancelling sets `status = CANCELLED`; the row is never deleted.
+
+**Liv favourites it:**
+- → **event_favorite**: her **customer** ID, the **regional_event** ID, and `notify_at`: "now" if the event is within 2 months, otherwise `starts_at − 2 months`. Also `scheduled_event_version`, the event version that date was calculated from.
+- If the admin later moves the date, unsent favourites get a new `notify_at`.
+- At Ultimo the "favourited" message to PP → **kafka_request** (topic `cp.event.favorited`).
+
+**When notify_at arrives:**
+1. A scheduler finds the favourite (not yet sent, time has come).
+2. CP checks Liv is still Premium.
+3. CP asks PP for the two top-rated hotels in Viet Tri.
+4. If the reply comes over Kafka, it first lands in → **inbox_message**, which records each PP message once. A repeated message ID is ignored.
+5. → **notification**, `kind = EVENT`, linked to the **regional_event**, with `favorite_instance_id` pointing to the **event_favorite**.
+6. → **notification_suggestion**: two rows (rank 1 and 2), each with a hotel's `provider_id` (→ *pp_provider*), name, logo, rating, and nightly price with its **currency**.
+7. **event_favorite** gets `notified_at`, so it is never sent twice.
+
+**Liv unfavourites:** the **event_favorite** row is deleted. The notification she already got keeps its `favorite_instance_id`, so her history stays intact.
+
+---
+
+## 6. Booking and paying: pay first, then book
+
+**1. Quote.** CP asks PP for the price. PP creates *pp_quote* for the *pp_room*, applying any Premium discount.
+
+**2. CP creates the order:** → **booking_order**, `status = DRAFT`, holding:
+- links to **customer**, `provider_id` (*pp_provider*), `room_id` (*pp_room*), `quote_id` (*pp_quote*, unique, so one quote serves one order)
+- dates, the property's time zone, quantity, adults and children (the database checks rooms ≤ people)
+- `membership_at_quote`
+- `subtotal_minor`, `discount_minor`, `total_minor` with **currency** (the database checks total = subtotal − discount)
+- `room_snapshot`: hotel name, room name and photos as they were at order time
+
+**3. She pays:** → **payment_attempt** linked to the order, with the client's `Idempotency-Key` and `amount_minor = total_minor`.
+- **Card declined:** `status = FAILED`, with the exact cause in `failure_reason`. She can retry; each try is a new row with a new key.
+- **Success:** `SUCCEEDED`, with `gateway_payment_ref`. The order becomes `PAID` and its fields are frozen.
+
+**4. CP sends the booking to PP:**
+- → **booking_command**, `kind = CREATE`, `status = QUEUED`. The database refuses this row unless the order has a successful payment.
+- The send is written to → **core_outbox** in the same transaction, so even after a crash a worker still sends it.
+- At Ultimo it goes over Kafka and → **kafka_request** (topic `cp.booking.request`), linked from `booking_command.request_id`.
+- If the reply times out, the command becomes `UNKNOWN` and is retried with the same `cp_order_id`. PP treats a repeat as the same booking, so no duplicate appears.
+
+**5. PP reserves the room:**
+- PP creates *pp_booking* and replies with a `booking_ref`.
+- → **booking_mirror**: CP's copy, with `booking_ref` (→ *pp_booking*), `order_id`, `booking_status = PENDING_APPROVAL`, `partner_version = 1`, `original_payment_ref`.
+- **booking_command** becomes `ACCEPTED`; **booking_order** becomes `ACCEPTED`.
+
+**6. The receptionist approves.** PP pushes an outcome to CP:
+1. → **inbox_message**, recorded once by `outcome_id`.
+2. **booking_mirror** becomes `CONFIRMED`, with `confirmed_at`. Applied only if the outcome's version is newer than `partner_version`, so a late, older message can't undo it.
+3. → **notification**, `kind = BOOKING`, linked to the **booking_order** and pushed live.
+4. → **core_outbox**: a "send confirmation email" job.
+
+**Edge case: rooms gone after payment.**
+- PP refuses the booking, so there is no *pp_booking* and no **booking_mirror**.
+- **booking_command** becomes `REJECTED` with `failure_code = INSUFFICIENT_AVAILABILITY`; **booking_order** becomes `REJECTED`.
+- PP's outcome creates → **return_payout**, pointing to the original **payment_attempt** with **no** `booking_ref`, plus a **notification**.
+
+---
+
+## 7. Cancellation and getting the money back
+
+**Liv cancels:**
+- → **booking_command**, `kind = CANCEL`. Only one open cancel per order is allowed.
+- Sent to PP via **core_outbox** (and **kafka_request** at Ultimo).
+- PP cancels *pp_booking*; **booking_mirror** becomes `CANCELLED`, with `cancelled_at` and `cancelled_by = CUSTOMER`.
+- If a receptionist cancels instead, PP pushes the outcome through **inbox_message** and the result is `cancelled_by = RECEPTIONIST`.
+
+**The money comes back:**
+- → **return_payout**, `status = PENDING`, linked to the original **payment_attempt** and the **booking_mirror**, with amount and **currency**.
+- Later outcomes set it to `SUCCEEDED` (with `payout_ref`) or `FAILED` (with `failure_reason`), again only if the version is newer.
+- Each change → **notification**.
+- Only one active payout per payment is allowed, so money can't be returned twice.
+
+---
+
+## 8. "My bookings"
+
+Nothing is written here. The three groups are worked out each time from:
+- **booking_order**: dates, total, `room_snapshot` (hotel and room name)
+- **booking_mirror**: status
+- **return_payout**: payout status
+- **review_locator**: "has she reviewed this yet?"
+
+The groups:
+- **Pending & Active:** paid, not cancelled, before check-out.
+- **Not Reviewed:** confirmed, stay has started, no active **review_locator** row.
+- **Past:** reviewed and after check-out. Cancelled and rejected orders also go here.
+
+---
+
+## 9. Writing a review
+
+Reviews live on **shards**: separate databases picked by the hotel's `provider_id`, so all of one hotel's reviews sit together.
+
+1. CP asks PP for eligibility (her booking, confirmed, stay has started).
+2. On the hotel's shard:
+   - → **provider_review_state**: one row per hotel, created on its first review. Holds `statistics_version`, which goes up on every review change.
+   - → **review**: `overall_stars`, comment, `customer_id` (→ **customer** in the core database), `booking_ref` (→ **booking_mirror**), and `eligibility_snapshot`, PP's answer saved as proof. Only one active review per booking is allowed.
+   - → **review_score**: exactly 3 rows, one per **rating_category**, each with stars and a computed `star_group` (LOW 1–2★, MID 3★, HIGH 4–5★).
+   - → **review_feedback**: 0–2 rows per score, each pointing to a **feedback_option**. The keys force the phrase to match the score's star group, so a 5★ Room score can't carry "Room was dirty".
+   - → **review_outbox**: a "tell core about this review" message, saved with the review.
+3. A worker delivers it to the core database → **review_locator**: `review_id`, `provider_id`, `shard_no`, **customer**, **booking_mirror**, state `ACTIVE`. Now "my reviews" knows which shards to look in instead of searching all of them.
+
+**Editing:** the request carries the review's `record_version`. A stale version is rejected (409), so two tabs can't overwrite each other. Scores and feedback are replaced; `statistics_version` goes up.
+
+**Deleting**, in one shard transaction:
+- → **review_archive**: a full frozen copy of the review, scores and feedback.
+- The active rows are removed and `statistics_version` goes up.
+- → **review_outbox**; **review_locator** becomes `ARCHIVED`.
+
+---
+
+## 10. Ratings shown on PP
+
+- PP asks CP for a hotel's statistics.
+- CP reads that hotel's shard: **review**, **review_score**, and **review_feedback** joined to **feedback_option** for the labels.
+- CP computes the averages and the percentage per phrase.
+- The result is cached in **Cache Redis** under `rating:{provider_id}:{statistics_version}`. When a review changes, the version changes, so the old cache entry is never used again.
+
+---
+
+## 11. Notifications inbox
+
+- Every **notification** row belongs to exactly one thing: a **regional_event**, a **booking_order** or a **premium_subscription** (the database checks this).
+- Each row has a `channel` (IN_APP or EMAIL), a `content_snapshot` of what was shown, a `dedupe_key` so the same thing can't notify twice, a `delivery_status`, and `read_at`.
+- Event notifications carry their two **notification_suggestion** rows.
+- `GET /notifications` lists them, "mark read" sets `read_at`, and the WebSocket pushes new ones live.
+- Emails are queued through **core_outbox**.
+
+---
+
+## 12. The plumbing tables
+
+These keep CP reliable while talking to PP and the gateway.
+
+| Table | Job | Used in |
+|---|---|---|
+| **core_outbox** | Saves "do this next" (send to PP, send an email, push a notification) in the same transaction as the business change. A worker delivers it, so nothing is lost in a crash. | §6, §7, §11 |
+| **inbox_message** | Records each incoming PP message once. A repeat is ignored; the same ID with different content is quarantined. | §5, §6, §7 |
+| **kafka_request** | Tracks each Kafka request CP sends: correlation ID, reply topic, retries, backoff. | §3, §5, §6, §7 |
+| **review_outbox** | Same job as **core_outbox**, but on each review shard. | §9 |
+
+---
+
+## Checklist: every table and where it appears
+
+| Where it lives | Table | Section |
+|---|---|---|
+| Core · identity | **account**, **customer**, **activation_token**, **sso_identity**, **refresh_token** | §1, §2 |
+| Core · reference | **country**, **city**, **currency** | §0 (+ §1, §5, §6) |
+| Core · membership | **premium_subscription** | §4 |
+| Core · events | **regional_event**, **event_favorite** | §5 |
+| Core · notifications | **notification**, **notification_suggestion** | §5, §6, §7, §11 |
+| Core · booking | **booking_order**, **payment_attempt**, **booking_command**, **booking_mirror**, **return_payout** | §4, §6, §7, §8 |
+| Core · review routing | **review_locator** | §8, §9 |
+| Core · integration | **core_outbox**, **inbox_message**, **kafka_request** | §3, §5–§7, §12 |
+| Review shard | **provider_review_state**, **rating_category**, **feedback_option**, **review**, **review_score**, **review_feedback**, **review_archive**, **review_outbox** | §0, §9, §10 |
+| PP (reference only) | *pp_provider*, *pp_room*, *pp_quote*, *pp_booking* | §3, §5, §6, §7 |
+
+22 core + 8 shard = the 30 CP tables in the ERD, plus the 4 PP boxes.

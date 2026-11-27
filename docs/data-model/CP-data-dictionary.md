@@ -2,7 +2,7 @@
 
 **Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-11-26 · Diagram: [`CP-ERD.drawio`](CP-ERD.drawio)
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
-**Aligned with:** `docs/api-contract/` (commit 5c23982) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026.
+**Aligned with:** `docs/api-contract/` (revision of 2026-11-26) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026. Items still to agree with PP: [`PP-agreement-notes.md`](../api-contract/PP-agreement-notes.md).
 
 **Size:** 22 core tables + 8 review-shard tables = **30 CP tables**, plus 4 Provider Portal reference boxes · **248 columns** · **48 relationships**.
 
@@ -12,7 +12,7 @@
 3. [Key rules](#3-key-rules)
 4. [Tables](#4-tables)
 5. [Relationship register](#5-relationship-register) — incl. [How the tables connect](#how-the-tables-connect)
-6. [Open items for the 25/11 squad meeting](#6-open-items-for-the-2511-squad-meeting)
+6. [Open items to agree with PP](#6-open-items-to-agree-with-pp)
 7. [Deliberately out of scope](#7-deliberately-out-of-scope)
 
 ---
@@ -52,8 +52,8 @@
 ## 3. Key rules
 
 - **Review sharding (BE-M07, CP-RATING-U02).** `bucket = sha256(provider_id) mod 128`; a versioned bucket map assigns buckets to shard 0 or shard 1. All review tables carry `provider_id`, so a provider's reviews, scores, feedback, archive and statistics stay on one shard. `review_locator` (core) lets "my reviews" query only the shards that hold the customer's reviews — no scanning all shards.
-- **Booking flow (contract §7).** 1) PP quote → `booking_order` (DRAFT) · 2) `payment_attempt` SUCCEEDED → order PAID · 3) `booking_command` CREATE (+ `kafka_request`) → PP reply creates `booking_mirror` (PENDING_APPROVAL) · 4) PP outcomes (via `inbox_message`) update `booking_mirror` / `return_payout` only when their version is newer · 5) each outcome creates a `notification` (real-time + confirmation email).
-- **Booking display groups (CP-BOOK-S02).** Derived, not stored. **Pending & Active** = paid, not cancelled, today < check_out · **Not Reviewed** = confirmed, stay started, no ACTIVE `review_locator` row · **Past** = reviewed and today > check_out. Cancelled bookings are listed separately.
+- **Booking flow (contract §7).** 1) PP quote → `booking_order` (DRAFT) · 2) `payment_attempt` SUCCEEDED → order PAID · 3) `booking_command` CREATE (+ `kafka_request`) → PP reply creates `booking_mirror` (PENDING_APPROVAL) · 4) PP outcomes (via `inbox_message`) update `booking_mirror` / `return_payout` only when their version is newer; a REJECTED outcome (paid order refused, no `booking_ref`) sets the order REJECTED and creates a `return_payout` with no `booking_ref` · 5) each outcome creates a `notification` (real-time + confirmation email).
+- **Booking display groups (CP-BOOK-S02).** Derived, not stored. **Pending & Active** = paid, not cancelled, today < check_out · **Not Reviewed** = confirmed, stay started, no ACTIVE `review_locator` row · **Past** = reviewed and today > check_out; cancelled and rejected orders are also shown here (team decision — the SRS groups do not cover them).
 - **Event notification timing (CP-EVENT-U03).** `notify_at = max(favorited_at, starts_at − 2 months)`. If the event is ongoing or starts within 2 months, notify immediately; otherwise a scheduler sends it at `notify_at`. Editing other event fields does not retrigger; `notified_at` prevents repeats. Recipients must still be active Premium and still favoriting.
 - **Rating statistics (CP-RATING-M03).** Overall and each subcategory: average + count (+ 1–5 histogram). Per feedback code: `percent = reviews selecting it ÷ reviews with that subcategory × 100`; reviews selecting nothing still count. Archived reviews are excluded. Cached in Redis by `statistics_version`.
 - **Review deletion (CP-RATING-S04).** One shard transaction: copy review + scores + feedback into `review_archive`, delete the active rows, bump `statistics_version`, write a `review_outbox` event so core marks the locator ARCHIVED.
@@ -201,7 +201,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 |---|---|---|---|---|
 | `subscription_id` | `uuid` | PK |  | gen_random_uuid() |
 | `customer_id` | `uuid` | FK |  | → customer |
-| `purchase_key` | `uuid` | UQ |  | client checkout key; a retried request returns the same purchase |
+| `purchase_key` | `uuid` | UQ |  | Idempotency-Key header of POST /subscriptions; a retry returns the same purchase |
 | `amount_minor` | `bigint` |  |  | 10000 (USD 100) |
 | `currency` | `char(3)` | FK |  | → currency; 'USD' |
 | `purchase_status` | `text` |  |  | 'PENDING_PAYMENT' | 'PAID' | 'FAILED' |
@@ -229,7 +229,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 | `location` | `text` |  |  | venue / address within the city |
 | `starts_at` | `timestamptz` |  |  | UTC instant |
 | `ends_at` | `timestamptz` |  |  | UTC; tells whether the event is ongoing (EVENT-U03) |
-| `status` | `text` |  |  | 'DRAFT' | 'PUBLISHED' | 'CANCELLED' |
+| `status` | `text` |  |  | 'PUBLISHED' | 'CANCELLED' (PUT /admin/events cancels; never hard-deleted) |
 | `version` | `bigint` |  |  | default 1; +1 on every edit |
 | `created_at` | `timestamptz` |  |  | now() |
 | `updated_at` | `timestamptz` |  |  | now() |
@@ -238,7 +238,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 
 **Indexes:** `(city_id, starts_at) WHERE status = 'PUBLISHED'`
 
-**Enforced by:** Service: ADMIN-only writes; Premium-only reads.
+**Enforced by:** Service: ADMIN-only writes; Premium-only reads; PUT requires the current version (409 VERSION_CONFLICT); a changed starts_at recomputes notify_at on unsent favorites.
 
 #### `event_favorite`
 *Events* — A Premium customer favoriting one event (favorites are events, not cities). Also holds the EVENT-U03 notification schedule.  
@@ -256,11 +256,11 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 
 **Indexes:** `(notify_at) WHERE notified_at IS NULL — scheduler scan`
 
-**Enforced by:** Service: requires active Premium at favorite time and again at delivery.
+**Enforced by:** Service: requires active Premium at favorite time and again at delivery. DELETE /events/{id}/favorite deletes the row; sent notifications keep favorite_instance_id (R17).
 
 #### `notification`
 *Notifications* — Persistent in-app / email notifications. Exactly one business subject: an event, a booking order or a subscription.  
-**Requirements:** CP-EVENT-M03, U02; CP-MONEY-S01, M02; CP-SUB-S02 (expiry emails)
+**Requirements:** CP-EVENT-M03, U02; CP-MONEY-S01, M02; CP-SUB-S02 (expiry emails); contract §9 (GET /notifications, WS push)
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
@@ -329,7 +329,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 | `discount_minor` | `bigint` |  |  | 0 when no package |
 | `total_minor` | `bigint` |  |  | amount charged |
 | `currency` | `char(3)` | FK |  | → currency; property currency (AUD/VND) |
-| `room_snapshot` | `jsonb` |  |  | room name/type/images at order time |
+| `room_snapshot` | `jsonb` |  |  | provider name + room name/type/images at order time (shown by GET /bookings/me) |
 | `status` | `text` |  |  | 'DRAFT' | 'PAID' | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
 | `created_at` | `timestamptz` |  |  | now() |
 | `updated_at` | `timestamptz` |  |  | now() |
@@ -351,7 +351,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 | `subscription_id` | `uuid` | FK | yes | → premium_subscription |
 | `gateway` | `text` |  |  | e.g. 'STRIPE_SANDBOX' |
 | `gateway_payment_ref` | `text` | UQ | yes | payment_ref sent to PP |
-| `idempotency_key` | `uuid` | UQ |  | sent to the gateway |
+| `idempotency_key` | `uuid` | UQ |  | booking: Idempotency-Key header of POST /payments; Premium: derived from purchase_key. Forwarded to the gateway |
 | `amount_minor` | `bigint` |  |  | = order total / 10000 USD |
 | `currency` | `char(3)` | FK |  | → currency |
 | `status` | `text` |  |  | 'CREATED' | 'PENDING' | 'UNKNOWN' | 'SUCCEEDED' | 'FAILED' |
@@ -469,7 +469,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 
 #### `inbox_message`
 *Integration* — Incoming PP messages (booking outcomes, event notifications, replies) recorded once; a repeated id is answered as a duplicate.  
-**Requirements:** CP-MONEY-M02 (outcomes, contract 7e); CP-EVENT-U02; INT-U02
+**Requirements:** CP-MONEY-M02 (outcomes incl. REJECTED-after-payment, contract 7e); CP-EVENT-U02; INT-U02
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
@@ -574,9 +574,11 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 | `review_id` | `uuid` | PK,FK |  | → review |
 | `category_code` | `text` | PK,FK |  | → rating_category |
 | `stars` | `smallint` |  |  | 1–5 |
-| `star_group` | `text` | UQ1 |  | generated: LOW (1–2) / MID (3) / HIGH (4–5) |
+| `star_group` | `text` |  |  | generated: LOW (1–2) / MID (3) / HIGH (4–5) |
 
 **Rules:** `stars BETWEEN 1 AND 5` · `deferred trigger: exactly 3 scores per review`
+
+**Indexes:** `UNIQUE (provider_id, review_id, category_code, star_group) — target of the review_feedback FK (R34)`
 
 #### `review_feedback`
 *Reviews* — Feedback options a customer picked: 0–2 per subcategory, only from the star group of that subcategory (enforced by the composite FKs).  
@@ -739,7 +741,7 @@ The same 48 relationships, grouped by area and explained in plain words.
 #### Reference data and events
 | # | Connection | Meaning |
 |---|---|---|
-| R06 | country 1 → 0..\* customer | A customer's country of residence must be AU or VN. |
+| R06 | country 1 → 0..\* customer | The customer's country of residence, picked from the country list (any country; it is not the phone code or the accommodation's country, CP-REG-S04). Only cities and room currencies are limited to AU/VN. |
 | R07 | country 1 → 0..\* city | Each city belongs to one country. |
 | R08 | city 1 → 0..\* regional_event | Each event takes place in one city (the contract's `city_id`). |
 | R09 | account 1 → 0..\* regional_event | Records which admin created the event. |
@@ -790,10 +792,10 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 |---|---|---|
 | R29 | provider_review_state 1 → 0..\* review | Reviews are grouped by provider, and `provider_id` is the shard key. The state row holds that provider's statistics and their version. |
 | R30 | provider_review_state 1 → 0..\* review_archive | Archived reviews stay on the same shard as the provider. |
-| R31 | review 1 → 3 review_score | Each review has exactly 3 scores (service, cleanliness, room). Deleting the review deletes its scores. |
+| R31 | review 1 → 3 review_score | Each review has exactly 3 scores (service, friendliness, room). Deleting the review deletes its scores. |
 | R32 | rating_category 1 → 0..\* review_score | Which category each score is for. |
 | R33 | rating_category 1 → 6 feedback_option | Each category has 6 feedback options (3 categories × 6 = the 18 codes). |
-| R34 | review_score 1 → 0..2 review_feedback | A customer can tick up to 2 feedback options per score. The key includes `star_group`, so the options must match the score's star group (low or high). |
+| R34 | review_score 1 → 0..2 review_feedback | A customer can tick up to 2 feedback options per score. The key includes `star_group`, so the options must match the score's star group (LOW 1–2★, MID 3★ or HIGH 4–5★). |
 | R35 | feedback_option 1 → 0..\* review_feedback | Which of the 18 codes was ticked. |
 
 #### Provider Portal references (PP owns these tables; CP only stores their IDs)
@@ -815,9 +817,9 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 ---
 
-## 6. Open items for the 25/11 squad meeting
+## 6. Open items to agree with PP
 
-Conflicts between our scope/contract and the Provider Portal (Group 10) draft. The model works for our contract; these need agreement.
+Conflicts between our scope/contract and the Provider Portal (Group 10) draft. Not yet discussed with PP. The model works for our contract either way; the full list with options and our proposal is in [`PP-agreement-notes.md`](../api-contract/PP-agreement-notes.md).
 
 - **Escrow.** Group 10 assumes CP does escrow (`CAPTURED_HELD`, `payment.action`/`payment.result`). We implement the Medium direct payment + separate return payout (escrow is a bonus item, 19 Nov announcement). The payment tables can be extended later if needed.
 - **PMS customer context (their R19).** They expect CP to answer it; cross-ecosystem PMS is out of our scope.
