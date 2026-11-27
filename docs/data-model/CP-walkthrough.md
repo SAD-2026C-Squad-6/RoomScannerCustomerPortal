@@ -1,6 +1,6 @@
 # Customer Portal: walkthrough with tables
 
-**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-11-27 · **Companion to:** [`CP-ERD.drawio`](CP-ERD.drawio), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`../api-contract/`](../api-contract/)
+**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-11-27 (PP decisions applied) · **Companion to:** [`CP-ERD.drawio`](CP-ERD.drawio), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`../api-contract/`](../api-contract/)
 
 This file follows one customer, Liv, through the app from sign-up to review, and names **every table each step reads or writes**. Use it next to the ERD to see why each table exists.
 
@@ -16,7 +16,7 @@ How to read it:
 These tables are filled at setup and then mostly read.
 
 - **country**: every country a customer can pick as residence (VN, AU, TW…). The registration dropdown reads it through `GET /countries`.
-- **city**: the squad-agreed city list (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`). Each city belongs to a **country** and has a time zone such as `Asia/Ho_Chi_Minh`. Events and search use these IDs.
+- **city**: CP's copy of PP's city list (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL` …), fetched from PP because providers can add branches in new cities. Each city belongs to a **country** and has a time zone such as `Asia/Ho_Chi_Minh`. Events and search use these IDs.
 - **currency**: AUD, VND, USD with their decimals (AUD 2, VND 0, USD 2). Every money column points here, so `18900` AUD is A$189.00 and `1800000` VND is 1,800,000 ₫.
 - **rating_category**: the three review sub-categories SERVICE, FRIENDLINESS, ROOM. Copied onto every review shard.
 - **feedback_option**: the 18 preset feedback phrases, 2 per star group (LOW, MID, HIGH) per category, e.g. `ROOM_HIGH_1` "Room was clean and comfortable". Also copied onto every shard.
@@ -61,7 +61,7 @@ These tables are filled at setup and then mostly read.
 
 CP writes almost nothing here. It passes Liv's search (city ID, dates, filters) to PP. PP searches *pp_provider* (hotels) and *pp_room* (rooms), and CP displays the answer.
 
-- At Ultimo the request goes over Kafka and → **kafka_request**: `request_id`, topic `cp.search.request`, reply topic, attempt count, next retry time.
+- At Ultimo the request goes over Kafka and → **kafka_request**: `request_id` (sent as `correlationId`), topic `rs.{squad}.v1.pp.requests`, operation `catalogue.search`, reply topic, attempt count, next retry time.
 - When PP's reply arrives with the same `request_id`, the row becomes `REPLIED`. If no reply comes, a worker resends it.
 
 ---
@@ -89,13 +89,12 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 **Liv favourites it:**
 - → **event_favorite**: her **customer** ID, the **regional_event** ID, and `notify_at`: "now" if the event is within 2 months, otherwise `starts_at − 2 months`. Also `scheduled_event_version`, the event version that date was calculated from.
 - If the admin later moves the date, unsent favourites get a new `notify_at`.
-- At Ultimo the "favourited" message to PP → **kafka_request** (topic `cp.event.favorited`).
 
 **When notify_at arrives:**
 1. A scheduler finds the favourite (not yet sent, time has come).
 2. CP checks Liv is still Premium.
-3. CP asks PP for the two top-rated hotels in Viet Tri.
-4. If the reply comes over Kafka, it first lands in → **inbox_message**, which records each PP message once. A repeated message ID is ignored.
+3. CP sends `event.favorited` to PP (→ **kafka_request**, operation `event.favorited`) asking for the two top-rated hotels in Viet Tri.
+4. PP publishes `event.notification` on CP's event topic. It first lands in → **inbox_message**, which records each PP message once. A repeated message ID is ignored.
 5. → **notification**, `kind = EVENT`, linked to the **regional_event**, with `favorite_instance_id` pointing to the **event_favorite**.
 6. → **notification_suggestion**: two rows (rank 1 and 2), each with a hotel's `provider_id` (→ *pp_provider*), name, logo, rating, and nightly price with its **currency**.
 7. **event_favorite** gets `notified_at`, so it is never sent twice.
@@ -106,7 +105,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 
 ## 6. Booking and paying: pay first, then book
 
-**1. Quote.** CP asks PP for the price. PP creates *pp_quote* for the *pp_room*, applying any Premium discount.
+**1. Quote.** CP asks PP for the price. PP creates *pp_quote* for the *pp_room*, applying any Premium discount. The quote is valid 15 minutes; AUD is rounded to the cent and VND to the nearest 1,000 ₫.
 
 **2. CP creates the order:** → **booking_order**, `status = DRAFT`, holding:
 - links to **customer**, `provider_id` (*pp_provider*), `room_id` (*pp_room*), `quote_id` (*pp_quote*, unique, so one quote serves one order)
@@ -122,7 +121,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 **4. CP sends the booking to PP:**
 - → **booking_command**, `kind = CREATE`, `status = QUEUED`. The database refuses this row unless the order has a successful payment.
 - The send is written to → **core_outbox** in the same transaction, so even after a crash a worker still sends it.
-- At Ultimo it goes over Kafka and → **kafka_request** (topic `cp.booking.request`), linked from `booking_command.request_id`.
+- At Ultimo it goes over Kafka and → **kafka_request** (operation `booking.create`), linked from `booking_command.request_id`.
 - If the reply times out, the command becomes `UNKNOWN` and is retried with the same `cp_order_id`. PP treats a repeat as the same booking, so no duplicate appears.
 
 **5. PP reserves the room:**

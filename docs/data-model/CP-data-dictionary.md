@@ -1,10 +1,10 @@
 # RoomScanner Customer Portal — Data Model & Data Dictionary
 
-**Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-11-26 · Diagram: [`CP-ERD.drawio`](CP-ERD.drawio)
+**Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-11-27 · Diagram: [`CP-ERD.drawio`](CP-ERD.drawio)
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
-**Aligned with:** `docs/api-contract/` (revision of 2026-11-26) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026. Items still to agree with PP: [`PP-agreement-notes.md`](../api-contract/PP-agreement-notes.md).
+**Aligned with:** `docs/api-contract/` (revision of 2026-11-27) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026. Decisions agreed with PP: [`PP-agreement-notes.md`](../api-contract/PP-agreement-notes.md).
 
-**Size:** 22 core tables + 8 review-shard tables = **30 CP tables**, plus 4 Provider Portal reference boxes · **248 columns** · **48 relationships**.
+**Size:** 22 core tables + 8 review-shard tables = **30 CP tables**, plus 4 Provider Portal reference boxes · **249 columns** · **48 relationships**.
 
 ## Contents
 1. [Decision log](#1-decision-log)
@@ -12,7 +12,7 @@
 3. [Key rules](#3-key-rules)
 4. [Tables](#4-tables)
 5. [Relationship register](#5-relationship-register) — incl. [How the tables connect](#how-the-tables-connect)
-6. [Open items to agree with PP](#6-open-items-to-agree-with-pp)
+6. [Decisions with PP and open items](#6-decisions-with-pp-and-open-items)
 7. [Deliberately out of scope](#7-deliberately-out-of-scope)
 
 ---
@@ -31,8 +31,9 @@
 | D8 | **Membership is derived** from PAID `premium_subscription` periods, not stored as a flag. | No expiry job; the entitlement check is `starts_at <= now < ends_at` (CP-SUB-S02). |
 | D9 | **Google SSO + refresh tokens** (`sso_identity`, `refresh_token`); access-token revocation and lockout stay in Redis. | Locked scope: CP-REG-U01/U02, CP-LOGIN-U01/U02; CP-LOGIN-M04 needs a dedicated Redis. |
 | D10 | **Durable messaging:** `kafka_request` (correlation + resend), `inbox_message` (dedupe incoming), `core_outbox` / `review_outbox` (same-transaction delivery). | INT-U01–U03 Kafka evidence; nothing is lost or double-applied on crashes or retries. |
-| D11 | **City IDs** (`VN-HCM`, `AU-SYD` …) from one squad-agreed `city` list; events have **`ends_at`** and a **`version`**. | Shared with PP search/events; `ends_at` tells whether an event is ongoing (CP-EVENT-U03). |
+| D11 | **City IDs** (`VN-HCM`, `AU-SYD` …): `city` is a copy of PP's city list; events have **`ends_at`** and a **`version`**. | Shared with PP search/events; `ends_at` tells whether an event is ongoing (CP-EVENT-U03). |
 | D12 | **18 fixed feedback codes** (`SERVICE_HIGH_1` …) seeded on each shard, same as the contract catalogue. | CP-RATING-M02; composite FKs stop a low-star option being attached to a high-star score. |
+| D13 | **Wire format follows Group 10:** camelCase JSON and one Kafka topic pair per portal (`kafka_request.operation` says what was asked). Database columns stay snake_case. | Decision A9 with PP; the API contract is renamed, the tables are not. |
 
 ---
 
@@ -183,8 +184,8 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 **Rules:** `minor_unit_exponent BETWEEN 0 AND 3`
 
 #### `city`
-*Reference* — Squad-agreed city list (GET /cities). The same city_id is used by events, search and PP branches.  
-**Requirements:** CP-EVENT-S01, M02; CP-SEARCH-S01; contract §5b
+*Reference* — Copy of Provider Portal's city list (PP GET /cities, decision B1); PP owns it because providers add branches in new cities. The same city_id is used by events, search and PP branches.  
+**Requirements:** CP-EVENT-S01, M02; CP-SEARCH-S01; PP-ROOM-S01; contract §4 (GET /cities → PP), §5b
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
@@ -273,7 +274,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 | `favorite_instance_id` | `uuid` | REF | yes | event_favorite.favorite_id that triggered it |
 | `event_version` | `bigint` |  | yes | event version shown |
 | `channel` | `text` |  |  | 'IN_APP' | 'EMAIL' |
-| `content_snapshot` | `jsonb` |  |  | title, body, city search link (/search?city_id=…) |
+| `content_snapshot` | `jsonb` |  |  | title, body, city search link (/search?cityId=…) |
 | `dedupe_key` | `text` | UQ |  | e.g. outcome_id or favorite_id + event_version |
 | `delivery_status` | `text` |  |  | 'PENDING' | 'SENT' | 'FAILED' | 'SUPPRESSED' |
 | `created_at` | `timestamptz` |  |  | now() |
@@ -474,7 +475,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `source_system` | `text` | PK |  | 'PP' | 'GATEWAY' |
-| `source_event_id` | `text` | PK |  | outcome_id / message id |
+| `source_event_id` | `text` | PK |  | PP outcomeId, or the envelope messageId |
 | `payload_hash` | `bytea` |  |  | same id + different hash → QUARANTINED |
 | `payload` | `jsonb` |  |  |  |
 | `status` | `text` |  |  | 'RECEIVED' | 'PROCESSED' | 'QUARANTINED' |
@@ -492,9 +493,10 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
-| `request_id` | `uuid` | PK |  | echoed in the response envelope |
-| `topic` | `text` |  |  | e.g. 'cp.booking.request' |
-| `reply_topic` | `text` |  |  | e.g. 'cp.booking.response' |
+| `request_id` | `uuid` | PK |  | sent as correlationId; echoed in the response |
+| `topic` | `text` |  |  | e.g. 'rs.{squad}.v1.pp.requests' |
+| `reply_topic` | `text` |  |  | e.g. 'rs.{squad}.v1.pp.responses' |
+| `operation` | `text` |  |  | e.g. 'booking.create' (one topic pair per portal; this says what was asked) |
 | `aggregate_type` | `text` |  |  | 'BOOKING_ORDER' | 'EVENT_FAVORITE' | 'SEARCH' … |
 | `aggregate_key` | `text` |  |  |  |
 | `payload` | `jsonb` |  |  | request body |
@@ -553,7 +555,7 @@ Columns are NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign
 | `booking_ref` | `text` | REF,UQ1 |  | UNIQUE (provider_id, booking_ref) |
 | `overall_stars` | `smallint` |  |  | 1–5, entered independently, no presets |
 | `comment` | `text` |  | yes | ≤ 1000 words |
-| `eligibility_snapshot` | `jsonb` |  |  | PP's 6c answer: eligible, eligible_from, time_zone, checked_at |
+| `eligibility_snapshot` | `jsonb` |  |  | PP's 6c answer as received: eligible, eligibleFrom, timeZone, checkedAt |
 | `record_version` | `bigint` |  |  | default 1; optimistic edits |
 | `created_at` | `timestamptz` |  |  | now() |
 | `updated_at` | `timestamptz` |  |  | now() |
@@ -743,7 +745,7 @@ The same 48 relationships, grouped by area and explained in plain words.
 |---|---|---|
 | R06 | country 1 → 0..\* customer | The customer's country of residence, picked from the country list (any country; it is not the phone code or the accommodation's country, CP-REG-S04). Only cities and room currencies are limited to AU/VN. |
 | R07 | country 1 → 0..\* city | Each city belongs to one country. |
-| R08 | city 1 → 0..\* regional_event | Each event takes place in one city (the contract's `city_id`). |
+| R08 | city 1 → 0..\* regional_event | Each event takes place in one city (the contract's `cityId`). |
 | R09 | account 1 → 0..\* regional_event | Records which admin created the event. |
 | R10 | customer 1 → 0..\* event_favorite | The customer who saved the event as a favourite. |
 | R11 | regional_event 1 → 0..\* event_favorite | The event that was favourited. `event_favorite` is the many-to-many link between customers and events, and it also holds `notify_at`. |
@@ -813,20 +815,28 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 - **currency:** every `currency` column is a foreign key to `currency.code` (see the note above). The lines are left out so the diagram stays readable.
 - **core_outbox, inbox_message, review_outbox:** these message tables refer to rows by `aggregate_type` + `aggregate_key`, so they can point at any table and have no fixed parent. `kafka_request` is connected only through R23.
 
-**To confirm with PP:** R26 (a payout with no booking when PP rejects after payment), R42 (one quote per order) and R43/R44 (PP's `booking_ref` and `provider_id` stay stable).
+**Agreed with PP:** R26 (a payout with no booking when PP rejects after payment, A4), R42 (one quote per order, A3) and R43/R44 (PP's `booking_ref` and `provider_id` stay stable, B8).
 
 ---
 
-## 6. Open items to agree with PP
+## 6. Decisions with PP and open items
 
-Conflicts between our scope/contract and the Provider Portal (Group 10) draft. Not yet discussed with PP. The model works for our contract either way; the full list with options and our proposal is in [`PP-agreement-notes.md`](../api-contract/PP-agreement-notes.md).
+Shared decisions agreed between Team 12 and Group 10 on 2026-11-27. Full list with SRS references: [`PP-agreement-notes.md`](../api-contract/PP-agreement-notes.md).
 
-- **Escrow.** Group 10 assumes CP does escrow (`CAPTURED_HELD`, `payment.action`/`payment.result`). We implement the Medium direct payment + separate return payout (escrow is a bonus item, 19 Nov announcement). The payment tables can be extended later if needed.
-- **PMS customer context (their R19).** They expect CP to answer it; cross-ecosystem PMS is out of our scope.
-- **Event scheduling.** They propose PP runs the two-month scheduler (`event.schedule`); our model schedules on the CP side (`event_favorite.notify_at`). Either works — agree one owner.
-- **Cancellation window.** They allow customer cancellation only before the first stay day (property time zone). Affects the cancel rule, not the tables.
-- **Naming and topics.** They use camelCase, one request/response topic pair per portal and namespaced IDs (`sea:customer:…`); our contract uses snake_case and a topic per feature. CP stores UUIDs either way.
-- **City ID list.** Agree the final `city` list (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL` …) shared by both teams.
+**Agreed (affects the model):**
+
+- **No escrow** on either side (A1). The payment tables stay Medium: `payment_attempt` + `return_payout`.
+- **Rejected after payment** (A4): `return_payout.booking_ref` stays nullable (R26).
+- **Event timing** (B3): CP owns `event_favorite.notify_at`; PP publishes when CP sends `event.favorited`.
+- **City list** (B1): PP owns it; `city` is CP's synced copy.
+- **Naming** (A9): camelCase on the wire, snake_case in the database; `kafka_request.operation` added for the per-portal topics.
+- **Cancellation window** (A8): before the first stay day — a service rule, no table change.
+- **PMS (their R19)** (B11): skipped; PP mocks the data.
+
+**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, tie → more reviews; a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../api-contract/CP-PP-Agreement.md).
+
+**Still open:** the error format (B9), the provider's Stripe payout setup, the squad code and both base URLs. None of them changes a table.
+
 
 ---
 
