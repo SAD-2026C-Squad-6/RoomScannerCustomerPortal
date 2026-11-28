@@ -24,7 +24,7 @@ _Working checklist for the CP team. Tick items as they land. Last reviewed: 2026
 - [x] Canonical copy in `SharedDocumentation` (squad org) + reference copy in `RoomScannerCustomerPortal/docs`
 - [x] **Owner & Reviewer assigned** (TW-M02) — Owner: **Ngọc Tài** · Reviewers: **the rest of the team** (Kiếm Minh, Edward, Nhật Anh)
 - [x] **Repo decided** — `SharedDocumentation` is the **official squad copy**; `RoomScannerCustomerPortal/docs` is **our team's working copy**. We update ours first, then contact PP and sync changes to `SharedDocumentation` if they persist.
-- [~] **Agree with Provider Portal** (PP half + shared IDs / auth / Kafka topic names) — shared decisions agreed with Group 10 on 27/11, summarised in `docs/api-contract/CP-PP-Agreement.md`; synced to `SharedDocumentation` 27/11. **Next:** re-sync the 28/11 update (E7 returns the property `timeZone`)
+- [~] **Agree with Provider Portal** (PP half + shared IDs / auth / Kafka topic names) — shared decisions agreed with Group 10 on 27/11, summarised in `docs/api-contract/CP-PP-Agreement.md`; synced to `SharedDocumentation` 27/11, re-synced 28/11 (E7 returns the property `timeZone`; Stripe sandbox on both sides)
 - [~] **Committed & pushed** to the squad org repo — updated & committed **regularly**
 
 ## 2. Design deliverables (report + C4) — M1-D01/P01–P04
