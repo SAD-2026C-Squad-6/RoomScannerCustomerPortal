@@ -372,7 +372,8 @@ top-2 providers in that city (name, logo, type, rating, price). CP adds the sear
 **SRS:** CP-EVENT-M02, M03, U01–U03 / PP-EVENT-S02, M01, U01, U02.
 
 **Who does what (decision B3).** **CP decides when:** it stores `notifyAt` on the favorite — immediately if the
-event is ongoing or starts within 2 months, otherwise 2 months before it starts — re-checks active Premium at that
+event is ongoing or the 2-month mark has passed, otherwise at 00:00 city time on the day before the 2-month mark
+(start date − 2 calendar months − 1 day: 12 April → 11 February, as in the SRS example) — re-checks active Premium at that
 time, then sends `event.favorited`. **PP decides how it publishes:** on receiving it, PP picks the top 2 providers
 and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT-U03, PP-EVENT-U02).
 

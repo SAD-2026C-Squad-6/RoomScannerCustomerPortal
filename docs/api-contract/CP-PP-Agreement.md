@@ -1,6 +1,6 @@
 # CP ↔ PP API — agreed ground rules and endpoints
 
-**Between:** Team 12 (Customer Portal) and Group 10 (Provider Portal) · **Agreed:** 2026-11-27 · **Updated:** 2026-11-28 — E7 now also returns the property's `timeZone`; both sides use the Stripe sandbox (G1)
+**Between:** Team 12 (Customer Portal) and Group 10 (Provider Portal) · **Agreed:** 2026-11-27 · **Updated:** 2026-11-28 — E7 now also returns the property's `timeZone`; both sides use the Stripe sandbox (G1); event trigger day matches the SRS example (R8)
 **Full contract:** `Team12_API_Contract_External.md` (typed schemas + example JSON for every endpoint below). The SRS column shows the requirements each endpoint covers. CP-only endpoints (login, profile, CP's own payment call, notifications) are not listed because they don't involve PP.
 
 **SRS codes:** `CP-…` = our SRS (`CustomerPortalSRS_v1.0`), `PP-…` = your SRS (`ProviderPortalSRS_v1.0`), `INT-…` / `BE-…` = Common Requirements. Written as *CP codes / PP codes*.
@@ -111,7 +111,7 @@ Your convention. The REST endpoints in the sections below are the Medium version
 
 **Decisions**
 
-- **R8 — Event timing:** CP decides **when**: immediately if the event is ongoing or starts within 2 months, otherwise 2 months before it starts. CP sends `event.favorited` at that moment, and PP publishes the 2 providers **straight away**. PP runs no scheduler. The notification links to CP's own search page `/search?cityId={cityId}` (a CP frontend route; nothing for PP to do). *SRS: CP-EVENT-U03 / PP-EVENT-U02.*
+- **R8 — Event timing:** CP decides **when**: immediately if the event is ongoing or the 2-month mark has passed, otherwise at 00:00 city time on the day before the 2-month mark (start date − 2 calendar months − 1 day: 12 April → 11 February, as in the SRS example). CP sends `event.favorited` at that moment, and PP publishes the 2 providers **straight away**. PP runs no scheduler. The notification links to CP's own search page `/search?cityId={cityId}` (a CP frontend route; nothing for PP to do). *SRS: CP-EVENT-U03 / PP-EVENT-U02.*
 - **R9 — Top 2 for events:** the 2 providers in the event's city with the highest `overallRating`; a tie goes to the one with more reviews. *SRS: CP-EVENT-M02 / PP-EVENT-S02 ("two most highly rated").*
 
 ---

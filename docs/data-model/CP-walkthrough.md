@@ -87,7 +87,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 - Editing or cancelling bumps `version`. Cancelling sets `status = CANCELLED`; the row is never deleted.
 
 **Liv favourites it:**
-- → **event_favorite**: her **customer** ID, the **regional_event** ID, and `notify_at`: "now" if the event is within 2 months, otherwise `starts_at − 2 months`. Also `scheduled_event_version`, the event version that date was calculated from.
+- → **event_favorite**: her **customer** ID, the **regional_event** ID, and `notify_at`: "now" if the event is ongoing or the 2-month mark has passed, otherwise 00:00 city time on the day before the 2-month mark (start date − 2 calendar months − 1 day, so 12 April → 11 February as in the SRS example). Also `scheduled_event_version`, the event version that date was calculated from.
 - If the admin later moves the date, unsent favourites get a new `notify_at`.
 
 **When notify_at arrives:**

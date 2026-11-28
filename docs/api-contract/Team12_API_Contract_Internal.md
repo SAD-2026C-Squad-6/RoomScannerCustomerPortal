@@ -624,7 +624,8 @@ notification is due; (unfavorite) `eventId` → 204.
   "eventId": "string",
   "favoritedAt": "date-time",
   "notifyAt": "date-time"           // when the suggestion notification is due: now if the event is ongoing or
-                                     // starts within 2 months, else startsAt − 2 months (CP-EVENT-U03)
+                                     // the 2-month mark has passed, else 00:00 city time on
+                                     // (start date − 2 calendar months − 1 day) (CP-EVENT-U03)
 }
 // Response 403 → Error "PREMIUM_REQUIRED"
 
@@ -677,10 +678,10 @@ _(`startsAt` 2027-04-11T17:00Z = 12 April 00:00 in Vietnam, matching the SRS exa
 
 ```json
 // POST /events/evt_hung_king_2027/favorite — Response 201 (favorited on 20 Jan; the event is more than
-// 2 months away, so the notification is due at startsAt − 2 months)
+// 2 months away; it starts 12 Apr, so the notification is due at 00:00 Hồ Chí Minh time on 11 Feb)
 {
   "favoriteId": "fav_01HQe5F0", "eventId": "evt_hung_king_2027",
-  "favoritedAt": "2027-01-20T08:30:00Z", "notifyAt": "2027-02-11T17:00:00Z"
+  "favoritedAt": "2027-01-20T08:30:00Z", "notifyAt": "2027-02-10T17:00:00Z"
 }
 ```
 

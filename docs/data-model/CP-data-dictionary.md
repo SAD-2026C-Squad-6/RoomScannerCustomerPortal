@@ -306,7 +306,7 @@
 
 **Rules**
 
-- **Event notification timing (CP-EVENT-U03).** `notify_at = max(favorited_at, starts_at − 2 months)`. If the event is ongoing or starts within 2 months, notify immediately; otherwise a scheduler sends it at `notify_at`. Editing other event fields does not retrigger; `notified_at` prevents repeats. Recipients must still be active Premium and still favoriting.
+- **Event notification timing (CP-EVENT-U03).** `notify_at = max(favorited_at, trigger)`, where `trigger` = 00:00 in the event city time zone (`city.time_zone`) on (local start date − 2 calendar months − 1 day), clamped at month ends. This follows the SRS example: an event on 12 April 2027 triggers on 11 February 2027, so Tim (favourited 15 Feb) is notified immediately and Andy (favourited 12 Dec) on 11 Feb. If the event is ongoing or the trigger has passed, notify immediately; otherwise a scheduler sends it at `notify_at`. Editing other event fields does not retrigger; `notified_at` prevents repeats. Recipients must still be active Premium and still favoriting.
 
 **Tables in this group**
 
@@ -345,7 +345,7 @@
 | `customer_id` | `uuid` | FK,UQ1 |  | → customer |
 | `event_id` | `uuid` | FK,UQ1 |  | → regional_event |
 | `created_at` | `timestamptz` |  |  | now() |
-| `notify_at` | `timestamptz` |  |  | max(created_at, starts_at − 2 months) — EVENT-U03 |
+| `notify_at` | `timestamptz` |  |  | max(created_at, trigger); trigger = 00:00 city time on start date − 2 months − 1 day — EVENT-U03 |
 | `notified_at` | `timestamptz` |  | yes | set once the suggestion notification is sent |
 | `scheduled_event_version` | `bigint` |  |  | event version notify_at was computed from |
 
@@ -511,7 +511,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `created_at` | `timestamptz` |  |  | now() |
 | `succeeded_at` | `timestamptz` |  | yes |  |
 
-**Rules:** `num_nonnulls(order_id, subscription_id) = 1` · `status <> 'SUCCEEDED' OR (gateway_payment_ref IS NOT NULL AND succeeded_at IS NOT NULL)`
+**Rules:** `num_nonnulls(order_id, subscription_id) = 1` · `status <> 'SUCCEEDED' OR (gateway_payment_ref IS NOT NULL AND succeeded_at IS NOT NULL)` · `(amount_minor, currency) = the order's (total_minor, currency), or (10000, 'USD') for Premium — copied server-side, never from the client`
 
 **Indexes:** `UNIQUE (order_id) WHERE status IN ('CREATED','PENDING','UNKNOWN','SUCCEEDED')` · `UNIQUE (subscription_id) WHERE status IN ('CREATED','PENDING','UNKNOWN','SUCCEEDED')`
 
@@ -526,7 +526,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `command_id` | `uuid` | PK |  | gen_random_uuid() |
 | `order_id` | `uuid` | FK |  | → booking_order |
 | `kind` | `text` |  |  | 'CREATE' | 'CANCEL' |
-| `request_id` | `uuid` | FK | yes | → kafka_request (Ultimo transport) |
+| `request_id` | `uuid` | FK,UQ | yes | → kafka_request (Ultimo transport); UNIQUE makes R23 one-to-one |
 | `status` | `text` |  |  | 'QUEUED' | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
 | `response_snapshot` | `jsonb` |  | yes | PP's reply |
 | `failure_code` | `text` |  | yes | e.g. INSUFFICIENT_AVAILABILITY |
