@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-11-27 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-11-28 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -23,7 +23,7 @@ Legend for Tag: `[P]` Partner (crosses to PP). Direction: `CP→PP` CP calls PP 
 | 5 | Premium | [Premium discount inside room details](#ep-discount) | [P] CP→PP | returned in `GET /providers/{id}/rooms` (no separate call): the room's Premium package (type, value); display only — the charged price comes from the quote | REST · GET (U: Kafka, with room details) | CP §3 Discounts, CP-MONEY-M01 / PP-DISCOUNT-S01/S02 |
 | 6 | Reviews | [`GET /providers/{id}/rating-stats`](#ep-rating-stats) | [P] PP→CP | provider id → CP-calculated Overall + subcategory stats + feedback %; PP displays stats | REST · GET (U: Kafka) | CP-RATING-M03, U01/U02 / PP-RATING-S01/M01/U01 |
 | 7 | Reviews | [Review eligibility → PP](#ep-review-eligibility) | [P] CP→PP | booking ref + customer id → provider, eligible flag, first stay day, time zone, reason; allow reviews only from the first day of a confirmed stay | REST · GET (U: Kafka) | CP-RATING-S01 / PP-BOOK-S01, PP-RATING-S01 |
-| 8 | Booking | [`POST /quotes` → PP](#ep-booking-quote) | [P] CP→PP | room, dates, qty, tourist counts, membership → quote id + subtotal/discount/total + policy + expiry; fix the price to charge before payment | REST · POST (U: Kafka) | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S01/S02, PP-BOOK-S01 |
+| 8 | Booking | [`POST /quotes` → PP](#ep-booking-quote) | [P] CP→PP | room, dates, qty, tourist counts, membership → quote id + subtotal/discount/total + policy + property time zone + expiry; fix the price to charge before payment | REST · POST (U: Kafka) | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S01/S02, PP-BOOK-S01 |
 | 9 | Payment | [`POST /payments`](#ep-payments) | [I] CP→gateway | CP order id + payment token → SUCCEEDED/FAILED + payment ref + exact cause; pay first — the ref is passed to PP in the booking order | REST · POST | CP-MONEY-S01/M01 / PP-MONEY-M01 |
 | 10 | Booking | [`POST /bookings` → PP](#ep-booking-create) | [P] CP→PP | CP order id, customer, membership, room, qty, tourist counts, dates **+ payment ref** → booking ref + PENDING_APPROVAL; reserve rooms only after a successful payment | REST · POST (U: Kafka) | CP-BOOK-S01/S02, CP-MONEY-M01 / PP-BOOK-S01/S02, PP-MONEY-M01 |
 | 11 | Booking | [`POST /bookings/{ref}/cancel`](#ep-booking-cancel) | [P] CP→PP | booking ref → cancelled booking + original payment ref + **return-payout** status (separate provider→customer payout, not a refund) | REST · POST (U: Kafka) | CP-MONEY-M02/M03 / PP-MONEY-M02/M03 |
@@ -661,11 +661,12 @@ room's Premium discount policy and returns a **quote** it promises to honour unt
 exactly the quote's `total` (7b) and sends the `quoteId` with the booking order (7c), so the charged amount
 and the reserved price always match. CP never calculates the discount itself (PP-DISCOUNT-S02). A quote is valid
 for **15 minutes**, and amounts are rounded as in Conventions — AUD/USD to the cent, VND to the nearest 1,000 ₫
-(decision A3).
+(decision A3). The quote also returns the property's `timeZone`; CP stores it with the order to apply the
+customer cancellation window (R7) and the booking groups.
 
 **Protocol · direction:** REST · POST · `[Partner]` CP→PP  (Ultimo: Kafka operation `booking.quote.create`)
 **Data exchanged:** room id, dates, quantity, adult/child counts, membership tier → `quoteId`, subtotal,
-discount, total, applied discount policy (id + version), available quantity, expiry.
+discount, total, applied discount policy (id + version), available quantity, the property's time zone, expiry.
 **Purpose:** Fix the price to charge before payment, honouring PP-owned Premium discount packages.
 **SRS:** CP-BOOK-S01, CP-MONEY-M01 (discount honoured), CP §3 "Premium room discounts" / PP-DISCOUNT-S01,
 S02, PP-BOOK-S01.
@@ -689,6 +690,7 @@ S02, PP-BOOK-S01.
   "quoteId": "string",
   "roomId": "string",
   "providerId": "string",
+  "timeZone": "string",                   // IANA zone of the property (its branch); CP stores it with the order
   "nights": "integer",
   "availableQuantity": "integer",
   "price": {
@@ -719,7 +721,7 @@ S02, PP-BOOK-S01.
 // PP → CP response 201 (Premium 10% package applied)
 {
   "quoteId": "qte_01HQd7K1", "roomId": "room_twin_01", "providerId": "prov_sheraton",
-  "nights": 2, "availableQuantity": 3,
+  "timeZone": "Asia/Ho_Chi_Minh", "nights": 2, "availableQuantity": 3,
   "price": {
     "subtotal": { "amount": 3600000, "currency": "VND" },
     "discount": { "amount": 360000, "currency": "VND" },
@@ -1069,12 +1071,12 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
 - Status enums: booking `PENDING_APPROVAL | CONFIRMED | CANCELLED | REJECTED`; return payout
   `PENDING | SUCCEEDED | FAILED` with the gateway's cause when FAILED (A6).
 - Customer cancellation only before the first stay day, in the property's time zone (A8).
-- Payment gateway: **Stripe** sandbox (B10).
+- Payment gateway: **Stripe** sandbox on both sides (B10): CP takes the payment (7b), PP sends the return payout (7d/7e).
 
 - Booking create path: **`POST /bookings`**.
 
-**Still to agree with PP:**
-- How the provider's Stripe payout account is set up.
+**Still to agree with PP:** nothing for this section. How Group 10 sets up its own Stripe sandbox to send return
+payouts is PP's internal setup, not part of the exchange.
 
 **Out of scope — skipped Ultimo** _(documented, not implemented)_
 

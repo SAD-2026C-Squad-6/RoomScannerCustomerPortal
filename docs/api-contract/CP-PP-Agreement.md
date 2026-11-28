@@ -1,6 +1,6 @@
 # CP ↔ PP API — agreed ground rules and endpoints
 
-**Between:** Team 12 (Customer Portal) and Group 10 (Provider Portal) · **Agreed:** 2026-11-27
+**Between:** Team 12 (Customer Portal) and Group 10 (Provider Portal) · **Agreed:** 2026-11-27 · **Updated:** 2026-11-28 — E7 now also returns the property's `timeZone`; both sides use the Stripe sandbox (G1)
 **Full contract:** `Team12_API_Contract_External.md` (typed schemas + example JSON for every endpoint below). The SRS column shows the requirements each endpoint covers. CP-only endpoints (login, profile, CP's own payment call, notifications) are not listed because they don't involve PP.
 
 **SRS codes:** `CP-…` = our SRS (`CustomerPortalSRS_v1.0`), `PP-…` = your SRS (`ProviderPortalSRS_v1.0`), `INT-…` / `BE-…` = Common Requirements. Written as *CP codes / PP codes*.
@@ -55,21 +55,21 @@ Your convention. The REST endpoints in the sections below are the Medium version
 
 | # | Who calls | Endpoint · Kafka operation | Request | Response | SRS (CP / PP) |
 |---|---|---|---|---|---|
-| E7 | CP → PP | `POST /quotes` · `booking.quote.create` | `customerId`, `membershipTier` (`STANDARD \| PREMIUM`), `roomId`, `quantity`, `adults`, `children`, `checkIn`, `checkOut` | **201:** `quoteId`, `roomId`, `providerId`, `nights`, `availableQuantity`, `price` {`subtotal`, `discount`, `total`}, `discountPolicy` {`packageId`, `version`} or null, `expiresAt`. **409** `INSUFFICIENT_AVAILABILITY`. | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S02, PP-BOOK-S01 |
+| E7 | CP → PP | `POST /quotes` · `booking.quote.create` | `customerId`, `membershipTier` (`STANDARD \| PREMIUM`), `roomId`, `quantity`, `adults`, `children`, `checkIn`, `checkOut` | **201:** `quoteId`, `roomId`, `providerId`, `timeZone` (the property's IANA zone), `nights`, `availableQuantity`, `price` {`subtotal`, `discount`, `total`}, `discountPolicy` {`packageId`, `version`} or null, `expiresAt`. **409** `INSUFFICIENT_AVAILABILITY`. | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S02, PP-BOOK-S01 |
 | E8 | CP → PP | `POST /bookings` · `booking.create` | `cpOrderId`, `quoteId`, `customerId`, `membershipTier`, `roomId`, `quantity`, `adults`, `children`, `checkIn`, `checkOut`, `payment` {`paymentRef`, `amount`, `paidAt`} — the payment has **already succeeded** | **201:** `bookingRef`, `cpOrderId`, `bookingStatus: PENDING_APPROVAL`, `paymentRef`, `version: 1`, `inventory` {`reserved`}. **409** `INSUFFICIENT_AVAILABILITY` (see R3). | CP-BOOK-S01–S02, CP-MONEY-M01, U01 / PP-BOOK-S01–S02, PP-MONEY-M01 |
 | E9 | CP → PP | `POST /bookings/{bookingRef}/cancel` · `booking.cancel` | `bookingRef` (path), `reason` (optional) | **200:** `bookingRef`, `bookingStatus: CANCELLED`, `cancelledBy` (`CUSTOMER \| RECEPTIONIST`), `cancelledAt`, `originalPaymentRef`, `version`, `returnPayout` {`payoutRef` (null until issued), `status`, `amount`, `failureReason`} | CP-MONEY-M03, U03 / PP-MONEY-M02–M03 |
 | E11 | PP → CP | `POST /booking-outcomes` · `booking.outcome.record` | Every booking change: `outcomeId`, `bookingRef` (null when rejected), `cpOrderId`, `version`, `bookingStatus`, `cancelledBy`, `rejectionReason`, `originalPaymentRef`, `returnPayout` (or null), `occurredAt` | `recorded`, `duplicate` | CP-MONEY-S01, M02, U02 / PP-MONEY-S01, M03 |
 
 **Decisions**
 
-- **G1 — No escrow on either side.** Medium payment: the customer pays the provider directly through the **Stripe** sandbox **before** CP sends the booking. When money goes back, the provider sends a **separate return payout**, not a refund of the original charge. *SRS: CP-MONEY-M01, M03 (escrow CP-MONEY-U04 skipped) / PP-MONEY-M01, M02 (escrow PP-MONEY-U01 skipped).*
+- **G1 — No escrow on either side.** Medium payment: the customer pays the provider directly through the **Stripe** sandbox **before** CP sends the booking. When money goes back, the provider sends a **separate return payout**, not a refund of the original charge. Both legs use the **Stripe** sandbox: CP takes the payment, PP sends the return payout from its own Stripe sandbox. *SRS: CP-MONEY-M01, M03 (escrow CP-MONEY-U04 skipped) / PP-MONEY-M01, M02 (escrow PP-MONEY-U01 skipped).*
 - **G10 — Status values:** booking `PENDING_APPROVAL | CONFIRMED | CANCELLED | REJECTED`; return payout `PENDING | SUCCEEDED | FAILED`, with the gateway's failure cause when FAILED. *SRS: CP-MONEY-U02 / PP-MONEY-M03.*
 - **R1 — Flow order:** quote (E7) → CP charges the customer through Stripe → CP sends the booking with the payment proof (E8) → the receptionist approves **without charging again**. *SRS: CP-MONEY-M01, CP-MONEY-M02 (Simplex: no second capture) / PP-MONEY-M01.*
 - **R2 — Quotes:** PP calculates the price including the Premium discount; CP never does. A quote is valid **15 minutes**, and PP honours a quote that was paid before it expired. *SRS: CP-MONEY-M03 ("the selected discount is honored") / PP-DISCOUNT-S02.*
 - **R3 — Rooms gone after payment:** PP answers `409 INSUFFICIENT_AVAILABILITY`, creates no booking, returns the money by return payout, and reports it through E11 as `bookingStatus: "REJECTED"` with `bookingRef: null`. *SRS: CP-MONEY-M01 / PP-MONEY-M01, M02, M03 (the SRS does not cover this case directly).*
 - **R4 — PP calls E11 on every change:** receptionist confirmation, receptionist cancellation, rejection, and each return-payout status change. Each call has a unique `outcomeId` (CP ignores repeats) and a `version` that goes up for each `cpOrderId` (CP ignores older updates that arrive late). *SRS: CP-MONEY-S01, M02, U02 / PP-MONEY-S01, M03.*
 - **R5 —** A repeated `cpOrderId` in E8 (a retry after a timeout) is the **same booking**, never a second reservation. *SRS: CP-BOOK-S01, INT-U03 / PP-BOOK-S01.*
-- **R7 — Customer cancellation:** we follow your rule — only before the first stay day, in the property's time zone. *SRS: CP-MONEY-M03 / PP-MONEY-S01, PP-BOOK-S02.*
+- **R7 — Customer cancellation:** we follow your rule — only before the first stay day, in the property's time zone (CP gets it from the quote, E7). *SRS: CP-MONEY-M03 / PP-MONEY-S01, PP-BOOK-S02.*
 - **R13 — Booking rules on your side:** requested room quantity ≤ adults + children; a pending booking stays reserved with **no automatic expiry**; only the receptionist approves. *SRS: CP-BOOK-S02 / PP-BOOK-S02, PP-MONEY-S01.*
 - **R14 — References are kept:** after a cancellation PP still reports the original `paymentRef` and the `payoutRef`. *SRS: CP-MONEY-U02 / PP-MONEY-M03.*
 - **R17 — Stable entry points:** CP always calls PP's booking operations through your normal base URL and Kafka topics, never a specific server, so your backup booking service can take over without any change on our side. *SRS: PP-BOOK-U01.*
@@ -122,11 +122,10 @@ Your convention. The REST endpoints in the sections below are the Medium version
 
 ---
 
-## 9. Three things we need from you
+## 9. Two things we need from you
 
-1. How your provider's Stripe account is set up to send return payouts (your side of G1). *SRS: PP-MONEY-M02.*
-2. The squad code that replaces `{squad}` in the topic names. *SRS: INT-U01.*
-3. Your base URL for the REST calls, before the Milestone 2 deployment; we'll send ours too. No URL versioning — Kafka is already versioned (`v1` topics, `schemaVersion`). *SRS: INT-M01.*
+1. The squad code that replaces `{squad}` in the topic names. *SRS: INT-U01.*
+2. Your base URL for the REST calls, before the Milestone 2 deployment; we'll send ours too. No URL versioning — Kafka is already versioned (`v1` topics, `schemaVersion`). *SRS: INT-M01.*
 
 ---
 

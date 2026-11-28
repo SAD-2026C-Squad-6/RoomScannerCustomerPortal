@@ -6,7 +6,7 @@ This file follows one customer, Liv, through the app from sign-up to review, and
 
 How to read it:
 - **Bold** names are CP tables.
-- *pp_ names in italics* are PP's own data. CP only stores their IDs.
+- *pp_ names in italics* are PP's own data (grey boxes in the ERD, with the API's camelCase field names). CP only stores their IDs, and PP stores a few of ours.
 - "→" means "a row is written here".
 
 ---
@@ -16,7 +16,7 @@ How to read it:
 These tables are filled at setup and then mostly read.
 
 - **country**: every country a customer can pick as residence (VN, AU, TW…). The registration dropdown reads it through `GET /countries`.
-- **city**: CP's copy of PP's city list (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL` …), fetched from PP because providers can add branches in new cities. Each city belongs to a **country** and has a time zone such as `Asia/Ho_Chi_Minh`. Events and search use these IDs.
+- **city**: CP's copy of PP's city list, *pp_city* (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL` …), fetched from PP because providers can add branches (*pp_branch*) in new cities. Each city belongs to a **country** and has a time zone such as `Asia/Ho_Chi_Minh`. Events and search use these IDs.
 - **currency**: AUD, VND, USD with their decimals (AUD 2, VND 0, USD 2). Every money column points here, so `18900` AUD is A$189.00 and `1800000` VND is 1,800,000 ₫.
 - **rating_category**: the three review sub-categories SERVICE, FRIENDLINESS, ROOM. Copied onto every review shard.
 - **feedback_option**: the 18 preset feedback phrases, 2 per star group (LOW, MID, HIGH) per category, e.g. `ROOM_HIGH_1` "Room was clean and comfortable". Also copied onto every shard.
@@ -59,7 +59,7 @@ These tables are filled at setup and then mostly read.
 
 ## 3. Search for somewhere to stay
 
-CP writes almost nothing here. It passes Liv's search (city ID, dates, filters) to PP. PP searches *pp_provider* (hotels) and *pp_room* (rooms), and CP displays the answer.
+CP writes almost nothing here. It passes Liv's search (city ID, dates, filters) to PP. PP searches *pp_provider* (hotels), their *pp_branch* properties in that city and their *pp_room* rooms, and CP displays the answer. Each room can carry its Premium package (*pp_discount_package*), shown on the room page.
 
 - At Ultimo the request goes over Kafka and → **kafka_request**: `request_id` (sent as `correlationId`), topic `rs.{squad}.v1.pp.requests`, operation `catalogue.search`, reply topic, attempt count, next retry time.
 - When PP's reply arrives with the same `request_id`, the row becomes `REPLIED`. If no reply comes, a worker resends it.
@@ -105,11 +105,11 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 
 ## 6. Booking and paying: pay first, then book
 
-**1. Quote.** CP asks PP for the price. PP creates *pp_quote* for the *pp_room*, applying any Premium discount. The quote is valid 15 minutes; AUD is rounded to the cent and VND to the nearest 1,000 ₫.
+**1. Quote.** CP asks PP for the price. PP creates *pp_quote* for the *pp_room*, applying the room's Premium package (*pp_discount_package*) if Liv is Premium. The quote is valid 15 minutes; AUD is rounded to the cent and VND to the nearest 1,000 ₫.
 
 **2. CP creates the order:** → **booking_order**, `status = DRAFT`, holding:
-- links to **customer**, `provider_id` (*pp_provider*), `room_id` (*pp_room*), `quote_id` (*pp_quote*, unique, so one quote serves one order)
-- dates, the property's time zone, quantity, adults and children (the database checks rooms ≤ people)
+- links to **customer**, `provider_id` (*pp_provider*), `room_id` (*pp_room*), `quote_id` (*pp_quote*, unique, so one quote serves one order), `discount_package_id` (*pp_discount_package*, when one applied)
+- dates, the property's time zone (from the quote), quantity, adults and children (the database checks rooms ≤ people)
 - `membership_at_quote`
 - `subtotal_minor`, `discount_minor`, `total_minor` with **currency** (the database checks total = subtotal − discount)
 - `room_snapshot`: hotel name, room name and photos as they were at order time
@@ -125,7 +125,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 - If the reply times out, the command becomes `UNKNOWN` and is retried with the same `cp_order_id`. PP treats a repeat as the same booking, so no duplicate appears.
 
 **5. PP reserves the room:**
-- PP creates *pp_booking* and replies with a `booking_ref`.
+- PP creates *pp_booking* and replies with a `booking_ref`. *pp_booking* keeps three of our IDs: `cpOrderId` (→ **booking_order**), `customerId` (→ **customer**) and `paymentRef` (Stripe's reference from **payment_attempt**).
 - → **booking_mirror**: CP's copy, with `booking_ref` (→ *pp_booking*), `order_id`, `booking_status = PENDING_APPROVAL`, `partner_version = 1`, `original_payment_ref`.
 - **booking_command** becomes `ACCEPTED`; **booking_order** becomes `ACCEPTED`.
 
@@ -151,7 +151,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 - If a receptionist cancels instead, PP pushes the outcome through **inbox_message** and the result is `cancelled_by = RECEPTIONIST`.
 
 **The money comes back:**
-- → **return_payout**, `status = PENDING`, linked to the original **payment_attempt** and the **booking_mirror**, with amount and **currency**.
+- The provider issues the payout on its side (*pp_return_payout*). CP keeps a copy: → **return_payout**, `status = PENDING`, linked to the original **payment_attempt** and the **booking_mirror**, with amount and **currency**.
 - Later outcomes set it to `SUCCEEDED` (with `payout_ref`) or `FAILED` (with `failure_reason`), again only if the version is newer.
 - Each change → **notification**.
 - Only one active payout per payment is allowed, so money can't be returned twice.
@@ -240,6 +240,6 @@ These keep CP reliable while talking to PP and the gateway.
 | Core · review routing | **review_locator** | §8, §9 |
 | Core · integration | **core_outbox**, **inbox_message**, **kafka_request** | §3, §5–§7, §12 |
 | Review shard | **provider_review_state**, **rating_category**, **feedback_option**, **review**, **review_score**, **review_feedback**, **review_archive**, **review_outbox** | §0, §9, §10 |
-| PP (reference only) | *pp_provider*, *pp_room*, *pp_quote*, *pp_booking* | §3, §5, §6, §7 |
+| PP (reference only) | *pp_city*, *pp_branch*, *pp_provider*, *pp_room*, *pp_discount_package*, *pp_quote*, *pp_booking*, *pp_return_payout* | §0, §3, §5, §6, §7 |
 
-22 core + 8 shard = the 30 CP tables in the ERD, plus the 4 PP boxes.
+22 core + 8 shard = the 30 CP tables in the ERD, plus the 8 PP boxes.
