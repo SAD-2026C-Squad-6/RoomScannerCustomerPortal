@@ -1,6 +1,6 @@
 # <Internal | Squad> Meeting #N — DD Mon YYYY (Day)
 
-**Type:** Internal CP team meeting (TW-S04)  —  or  —  Squad ↔ lecturer (TW-S05)
+**Type:** Sprint planning  —  or  —  Internal CP team meeting (TW-S04)  —  or  —  Squad ↔ lecturer (TW-S05)
 **Present:** _names_
 **Logged by:** _name_
 
@@ -37,4 +37,4 @@ Roles — **Owner** = who assigned/delegated the task · **Assignee(s)** = who d
 
 ---
 
-_File naming: `internal meeting #N (dd-mm).md` (internal / stand-up) · `squad meeting #N (dd-mm).md` (squad ↔ lecturer, TW-S05). One file per meeting._
+_Three record types (lecturer, squad meeting #1): `sprint planning #N (dd-mm).md` (start of each sprint: goal, sprint backlog, risks) · `internal meeting #N (dd-mm).md` (stand-up, Did / Do / Blocks) · `squad meeting #N (dd-mm).md` (squad ↔ lecturer, TW-S05). One file per meeting._

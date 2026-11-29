@@ -17,9 +17,9 @@ _Table reconstructed on 26-11 from these notes; each member confirms or corrects
 | Member | Did | Do | Blocks |
 |---|---|---|---|
 | Ngọc Tài | Drafted the API contract; reviewed it with the team | Backend container diagram + data model (with Kiếm Minh); confirm the lecturer meeting date; assign tasks on the board | Ultimo scope undecided; lecturer / API-contract date unconfirmed |
-| Kiếm Minh | Reviewed the API contract draft | Backend container diagram + data model (with Ngọc Tài) | Ultimo scope undecided; no shared draw.io yet |
-| Edward | Reviewed the API contract draft | Frontend container diagram (with Nhật Anh) | No shared draw.io yet |
-| Nhật Anh | Reviewed the API contract draft | Frontend container diagram (with Edward); set up the shared draw.io / task sheet / drive _(per #11)_ | — |
+| Kiếm Minh | Reviewed the API contract draft; reviewed the team scope; split into backend (Ngọc Tài, Kiếm Minh) and frontend (Edward, Nhật Anh) teams | Backend container diagram + data model (with Ngọc Tài) | Ultimo scope undecided; no shared draw.io yet |
+| Edward | Reviewed the team scope; split into backend (Ngọc Tài, Kiếm Minh) and frontend (Edward, Nhật Anh) teams | Frontend container diagram (with Nhật Anh) | No shared draw.io yet |
+| Nhật Anh | Reviewed the team scope; split into backend (Ngọc Tài, Kiếm Minh) and frontend (Edward, Nhật Anh) teams | Frontend container diagram (with Edward); set up the shared draw.io / task sheet / drive _(per #11)_ | No shared draw.io yet |
 
 ## Topics discussed
 
