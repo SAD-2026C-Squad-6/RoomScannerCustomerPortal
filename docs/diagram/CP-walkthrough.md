@@ -1,6 +1,6 @@
 # Customer Portal: walkthrough with tables
 
-**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-11-27 (PP decisions applied) · **Companion to:** [`CP-ERD.drawio`](CP-ERD.drawio), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`../api-contract/`](../api-contract/)
+**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-11-27 (PP decisions applied) · **Companion to:** [`CP-diagram.drawio`](CP-diagram.drawio), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`../api-contract/`](../api-contract/)
 
 This file follows one customer, Liv, through the app from sign-up to review, and names **every table each step reads or writes**. Use it next to the ERD to see why each table exists.
 

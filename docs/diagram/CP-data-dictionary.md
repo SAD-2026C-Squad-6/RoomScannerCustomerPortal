@@ -1,8 +1,8 @@
 # RoomScanner Customer Portal — Data Model & Data Dictionary
 
-**Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-11-28 · Diagram: [`CP-ERD.drawio`](CP-ERD.drawio)
+**Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-11-28 · Diagram: [`CP-diagram.drawio`](CP-diagram.drawio)
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
-**Aligned with:** `docs/api-contract/` (revision of 2026-11-28) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026. Decisions agreed with PP: [`PP-agreement-notes.md`](../api-contract/PP-agreement-notes.md).
+**Aligned with:** `docs/api-contract/` (revision of 2026-11-28) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026. Decisions agreed with PP: [`PP-agreement-notes.md`](../api-contract/PP-Agreement/PP-agreement-notes.md).
 
 **Size:** 22 core tables + 8 review-shard tables = **30 CP tables**, plus 8 Provider Portal reference boxes · **249 columns** · **61 relationships**.
 
@@ -842,7 +842,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 ## <a id="g-pp"></a>12. Provider Portal reference boxes (Group 10)
 
-**SRS:** The agreed API contract: endpoints E1–E11 in [`CP-PP-Agreement.md`](../api-contract/CP-PP-Agreement.md)  
+**SRS:** The agreed API contract: endpoints E1–E11 in [`CP-PP-Agreement.md`](../api-contract/PP-Agreement/CP-PP-Agreement.md)  
 **ERD colour:** dark slate · **Decisions:** [D2](#2-decision-log), [D14](#2-decision-log)
 
 **Tables:** [`pp_city`](#tbl-pp_city) · [`pp_branch`](#tbl-pp_branch) · [`pp_provider`](#tbl-pp_provider) · [`pp_room`](#tbl-pp_room) · [`pp_discount_package`](#tbl-pp_discount_package) · [`pp_quote`](#tbl-pp_quote) · [`pp_booking`](#tbl-pp_booking) · [`pp_return_payout`](#tbl-pp_return_payout)
@@ -1016,7 +1016,7 @@ PP owns these; they are not our tables. Each box lists what crosses the API, usi
 
 ## 13. Decisions with PP and open items
 
-Shared decisions agreed between Team 12 and Group 10 on 2026-11-27. Full list with SRS references: [`PP-agreement-notes.md`](../api-contract/PP-agreement-notes.md).
+Shared decisions agreed between Team 12 and Group 10 on 2026-11-27. Full list with SRS references: [`PP-agreement-notes.md`](../api-contract/PP-Agreement/PP-agreement-notes.md).
 
 **Agreed (affects the model):**
 
@@ -1028,7 +1028,7 @@ Shared decisions agreed between Team 12 and Group 10 on 2026-11-27. Full list wi
 - **Cancellation window** (A8): before the first stay day — a service rule, no table change.
 - **PMS (their R19)** (B11): skipped; PP mocks the data.
 
-**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, tie → more reviews; a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../api-contract/CP-PP-Agreement.md).
+**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, tie → more reviews; a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../api-contract/PP-Agreement/CP-PP-Agreement.md).
 
 **Still open:** the error format (B9), the squad code and both base URLs. None of them changes a table.
 

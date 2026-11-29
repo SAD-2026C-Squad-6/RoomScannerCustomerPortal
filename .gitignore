@@ -1,2 +1,3 @@
-docs/data-model/.$CP-ERD.drawio.dtmp
-docs/data-model/.$CP-ERD.drawio.bkp
+# draw.io temp and backup files
+.$*.drawio.dtmp
+.$*.drawio.bkp

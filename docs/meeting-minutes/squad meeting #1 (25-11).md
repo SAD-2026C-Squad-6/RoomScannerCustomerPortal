@@ -29,7 +29,7 @@ _The squad meeting with the lecturer happens **only once per assignment, one wee
 | Feedback | What we did | When |
 |---|---|---|
 | Recheck the ERD | ERD rechecked against the SRS and the API contract; Provider Portal side added | 26–28 Nov |
-| Align both teams | CP–PP agreement recorded (`docs/api-contract/CP-PP-Agreement.md`) and synced to SharedDocumentation; suggested ERD adjustments prepared for Group 10 (`PP-ERD-adjustments.md`) | 27–29 Nov |
+| Align both teams | CP–PP agreement recorded (`docs/api-contract/PP-Agreement/CP-PP-Agreement.md`) and synced to SharedDocumentation; suggested ERD adjustments prepared for Group 10 (`PP-Agreement/PP-ERD-adjustments.md`) | 27–29 Nov |
 | Backend → frontend arrow | To do on the container diagrams (#14, #15) | open |
 | Sprint Backlog stage, reviewers | Sprint Backlog stage added; roles fixed as Owner (assigns) · Assignee (does) · Reviewer (checks, never the doer); reviewers rechecked on every card | 26 Nov, rechecked 29 Nov |
 | Assignee + deadline | Every card has an assignee, target date and estimate (TW-S03) | 26 Nov |

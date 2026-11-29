@@ -24,14 +24,15 @@ _Working checklist for the CP team. Tick items as they land. Last reviewed: 2026
 - [x] Canonical copy in `SharedDocumentation` (squad org) + reference copy in `RoomScannerCustomerPortal/docs`
 - [x] **Owner & Reviewer assigned** (TW-M02) — Owner: **Ngọc Tài** · Reviewers: **the rest of the team** (Kiếm Minh, Edward, Nhật Anh)
 - [x] **Repo decided** — `SharedDocumentation` is the **official squad copy**; `RoomScannerCustomerPortal/docs` is **our team's working copy**. We update ours first, then contact PP and sync changes to `SharedDocumentation` if they persist.
-- [~] **Agree with Provider Portal** (PP half + shared IDs / auth / Kafka topic names) — shared decisions agreed with Group 10 on 27/11, summarised in `docs/api-contract/CP-PP-Agreement.md`; synced to `SharedDocumentation` 27/11, re-synced 28/11 (E7 returns the property `timeZone`; Stripe sandbox on both sides; event trigger day matches the SRS example, R8)
+- [~] **Agree with Provider Portal** (PP half + shared IDs / auth / Kafka topic names) — shared decisions agreed with Group 10 on 27/11, summarised in `docs/api-contract/PP-Agreement/CP-PP-Agreement.md`; synced to `SharedDocumentation` 27/11, re-synced 28/11 (E7 returns the property `timeZone`; Stripe sandbox on both sides; event trigger day matches the SRS example, R8)
 - [~] **Committed & pushed** to the squad org repo — updated & committed **regularly**
 
 ## 2. Design deliverables (report + C4) — M1-D01/P01–P04
-- [ ] 1 backend + 1 frontend **container diagram** (ARCH-D01) — #14 (BE) in progress, #15 (FE) in review
+- [ ] 1 backend + 1 frontend **container diagram** (ARCH-D01) — #14 (BE) v2 drawn (`docs/diagram/CP-diagram.drawio`, sheet "BE Container v2"; notes in `CP-backend-container.md`), in review, #15 (FE) in review
+  - [ ] **Link later, once the BE container is final:** add the v1 image to `docs/diagram/` and link it from `CP-backend-container.md`; link the page + sheet in #14
 - [ ] 2 backend **component diagrams** (ARCH-D02) — #16, in progress
 - [ ] 2 frontend **component diagrams** (ARCH-D03) — #17, in progress
-- [~] Complete **data model** (M1-P01) — drafted: 30 tables, ERD + data dictionary in `docs/data-model/` (#3); review + report pending
+- [~] Complete **data model** (M1-P01) — drafted: 30 tables, ERD + data dictionary in `docs/diagram/` (#3); review + report pending
 - [ ] **6 quality-attribute** justifications: maintainability, extensibility, resilience, scalability, security, performance — **2 advantages + 2 limitations each**, with concrete examples (M1-P03) — #6
 - [ ] **Design report** assembled (M1-D01) — #18, all four write sections, Ngọc Tài assembles
 - [ ] **Project Charter** submitted (TW-E04 / M1-D02) — #7

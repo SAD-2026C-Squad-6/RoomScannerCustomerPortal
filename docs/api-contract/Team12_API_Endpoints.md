@@ -1,6 +1,6 @@
 # RoomScanner API Contract — Customer Portal (CP)
 
-**Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-agreement-notes.md).
+**Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
 **Last updated:** 2026-11-28 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
@@ -1918,7 +1918,7 @@ socket → each new notification as it is created.
 
 ## Cross-cutting items to agree with PP
 
-_Agreed between Team 12 and Group 10 — see [`PP-agreement-notes.md`](PP-agreement-notes.md)._
+_Agreed between Team 12 and Group 10 — see [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md)._
 
 - **Inter-subsystem auth (INT-M03) — decided (A10):** every partner call carries the shared squad secret in an
   `X-Service-Auth` header. Both subsystems validate it on each partner request and **reject untrusted callers**.
