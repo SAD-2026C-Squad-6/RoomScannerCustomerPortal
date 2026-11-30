@@ -29,7 +29,8 @@ v1 already had the right overall shape: one modular-monolith application, busine
 | 1 | **Backend stack** | Node.js / JavaScript; modules "[JavaScript module]" | **Spring Boot / Java**, one deployable application in a Docker container; modules "[Spring Boot module]"; each support box names its Spring part (Spring Security, Spring Web MVC + WebSocket, Spring Kafka, Spring Mail, `@Scheduled` workers) | The team's chosen stack. ARCH-D05 asks for the applied technology on every box |
 | 2 | **Provider Portal connection** | Kafka **plus** a separate REST line "Discount policy · HTTPS / REST" | **Kafka only** — the REST line is removed | The Premium discount comes inside the room details (agreement item E5, `premiumDiscount`), so there is no separate discount call. Common Requirements §7: Ultimo integration uses Kafka *instead of* duplicate REST interactions |
 | 3 | **Frontend ↔ backend** | One double-headed line "REST + live notifications · HTTPS / WSS" | **Two one-way arrows:** frontend → backend "REST / JSON · HTTPS (JWE access token)" and **backend → frontend "Live notifications · WebSocket (WSS)"** | Lecturer feedback (squad meeting #1): show the arrow from the backend to the frontend. Separate arrows also show who starts each conversation |
-| 4 | **Notifications** | Inside the Event module ("Admin events, favorites and notices") | New **Notification module**: in-app inbox, live push, emails | Not only events notify: booking outcomes (CP-MONEY-S01/M02) and Premium expiry (CP-SUB-S02) do too. The data model already has its own Notifications group (`notification`, `notification_suggestion`), so it gets its own bounded context (BE-M01) |
+| 4 | **Events and notifications** | Event module "Admin events, favorites and notices" | **Events & notifications module**: admin events, favourites, 2-month reminders, in-app inbox, live push, emails | Same grouping as v1, with a wider job: booking outcomes (CP-MONEY-S01/M02) and Premium expiry (CP-SUB-S02) notify customers too, and Booking & payment and Premium reach it only through its external service interface (BE-M03). Kept as one module because the SRS defines the real-time notification under the Event feature (CP-EVENT-M03/U02), and because ARCH-D02 needs a module that reaches both the Provider Portal (event suggestions) and an external system (Mailtrap) |
+| 4b | **Booking and payment** | Separate Booking and Payment modules | One **Booking & payment module** | Payment only exists for a booking (and for the Premium fee, which Premium requests through this module's external interface). The data dictionary already groups them (§9 Booking and payment), so they are one bounded context (BE-M01: "a related feature group"). It also gives one module that talks to both the Provider Portal (Kafka) and Stripe, as ARCH-D02 asks |
 | 5 | **External vendors** | Payment gateway, Email service, File storage all "vendor TBD" | **Stripe** (payment sandbox, decision B10) · **Mailtrap** (SMTP sandbox) · **MinIO** (S3-compatible object storage) | ARCH-D05 needs the technology named. Stripe was already agreed with Group 10; Mailtrap and MinIO are sandbox defaults that run free in development and can be swapped later |
 | 6 | **Message broker** | "CP–PP request and response topics" | "Request / response topic pair per portal + CP events topic" (topic names in the hover text) | Matches agreement item K1: `rs.{squad}.v1.pp.requests/responses`, `rs.{squad}.v1.cp.requests/responses`, `rs.{squad}.v1.cp.events` |
 | 7 | **Data stores** | Security store · Rating cache · Review databases · Core database | **Auth Redis** (revoked JWE, failed-login counters) · **Cache Redis** (rating statistics, 60 s TTL, versioned keys) · **Review shards** (PostgreSQL × 2, routed by `provider_id`) · **Core database** (now also lists payments, notifications, review index, outbox / inbox) | Names now match the data dictionary, so the diagram and the ERD can be explained together |
@@ -39,15 +40,16 @@ v1 already had the right overall shape: one modular-monolith application, busine
 
 ### What moved on the sheet
 
-- The **Notification module** sits in **row 1 left**, next to Premium and Event, which notify it, and close to Request handling, which pushes to the browser.
-- The **Account module** moved to **row 3 left**. Its line to Google Identity runs around the outside of the backend box.
-- Everything below row 1 moved down 40 px, so the event-reminder line can run above the modules without touching the header text.
-- The space to the right of the Payment module stays empty on purpose: the Payment → Stripe line runs through it.
-- The only line crossing on the sheet (Booking outcomes × Pay subscription) is drawn with a jump.
+- **Row 1:** Events & notifications (left) · Premium · Search. Events & notifications sits on the left, below the start of Request handling, so its "Push to browser" line does not run through the right-aligned header text.
+- **Row 2:** Account · Booking & payment · Review. Account's line to Google Identity runs around the outside of the backend box.
+- **Booking & payment** is twice as tall (rows 2 and 3), so its Stripe line runs straight out of its lower half, under the Review module.
+- "Pay subscription" now runs straight down from Premium into Booking & payment, beside "Check entitlement".
+- Everything below row 1 moved down 40 px (in the first v2 layout) so a line can run above the modules without touching the header text; "Check Premium" uses that lane.
+- No lines cross on the sheet.
 
 ### What stayed the same
 
-Layout style and colours, the backend / business modules / shared support boundaries, Security and Request handling, Partner client, Background jobs, Email & file clients, the Review → shards / cache lines, Booking ↔ Review eligibility, Event and Booking → Premium entitlement checks, and Premium / Booking → Payment.
+Layout style and colours, the backend / business modules / shared support boundaries, Security and Request handling, Partner client, Background jobs, Email & file clients, the Review → shards / cache lines, Booking ↔ Review eligibility, the Premium entitlement checks from Events and Booking, and Premium paying through the payment part.
 
 ---
 
@@ -59,7 +61,7 @@ Layout style and colours, the backend / business modules / shared support bounda
 - **Why:** our backend level is **Medium**, whose required style is a *modular monolith* (Common Requirements §5.2). Microservices (Ultimo backend) were not chosen; our Ultimo scope is Kafka integration, Google SSO, the event timing and the review shards.
 - **How the rules show on the diagram:**
   - Every module is a box inside **Business Modules**, with its own Controller → Service → Repository layers (BE-M02).
-  - Modules talk only through each other's **external service interface** (BE-M03 / BE-M04), e.g. "Check entitlement", "Pay / check result".
+  - Modules talk only through each other's **external service interface** (BE-M03 / BE-M04), e.g. "Check entitlement", "Pay subscription", "Booking outcomes".
   - Frontend responses use DTOs; internal DTOs stay inside their module (BE-M05 / BE-M06).
   - Each module reads and writes only its **own tables** in the core database ("Owned tables · SQL (JDBC)").
 
@@ -71,12 +73,17 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
 |---|---|---|---|
 | Account | Registration + activation, local login, Google SSO, profile, avatar | CP-REG, CP-LOGIN, CP-PROFILE | §4 Identity |
 | Premium | USD 100 annual subscription, entitlement, expiry | CP-SUB | §6 Premium |
-| Event | Admin events, Premium favourites, 2-month reminder timing | CP-EVENT | §7 Events |
-| Notification | Inbox, live push, notification emails | CP-EVENT-M03/U02, CP-MONEY-S01/M02, CP-SUB-S02 | §8 Notifications |
+| Events & notifications | Admin events, Premium favourites, 2-month reminder timing; inbox, live push, notification emails | CP-EVENT; CP-MONEY-S01/M02, CP-SUB-S02 (notices) | §7 Events + §8 Notifications |
 | Search | Room search, provider details, city list copy | CP-SEARCH | §5 Reference data |
-| Booking | Quote → order, booking after payment, cancellation, PP outcomes | CP-BOOK, CP-MONEY | §9 Booking and payment |
-| Payment | Stripe charges for bookings and Premium | CP-MONEY-M01, CP-SUB-S01 | §9 Booking and payment |
+| Booking & payment | Quote → order, Stripe charge, booking after payment, cancellation, PP outcomes; the Premium fee charge | CP-BOOK, CP-MONEY, CP-SUB-S01 (charge) | §9 Booking and payment |
 | Review | Reviews (Primary Resource), archive, rating statistics | CP-RATING | §10 Reviews |
+
+**Why two of the modules combine two features.** BE-M01 allows a module per "business feature or related feature group".
+
+- **Booking & payment:** a payment exists only for a booking or the Premium fee, and both live in the same data group (§9).
+- **Events & notifications:** the SRS defines the real-time notification as part of the Event feature (CP-EVENT-M03/U02).
+- Other modules still reach them only through their external service interfaces (BE-M03), for example Premium → "Pay subscription" and Booking & payment → "Booking outcomes".
+- These two are also the modules zoomed into by the two backend component diagrams (ARCH-D02): each reaches the Provider Portal (Kafka) **and** an external system (Stripe; Mailtrap).
 
 **Shared support** is not a business feature, so it sits in its own boundary:
 - **Partner client:** the only place that talks to Kafka.
@@ -139,26 +146,26 @@ Each step names the box it passes through, so the flow can be followed on the sh
 
 ### 3.2 Booking a room (pay first, then book)
 
-1. **Frontend → Request handling → Booking module** — the customer chooses a room. Booking asks the **Premium module** for the membership tier ("Check entitlement").
-2. **Booking → Partner client → Message broker → Provider Portal** — `booking.quote.create` · Kafka. PP's quote comes back the same way and Booking saves the order.
-3. **Booking → Payment module → Stripe** — charge the quote total · HTTPS. Stripe confirms with a signed webhook to **Request handling → Payment module**.
-4. Only after a successful payment: **Booking → Partner client → Kafka → Provider Portal** — `booking.create` with the payment reference. PP replies `PENDING_APPROVAL`.
-5. When the receptionist confirms or cancels, **Provider Portal → Kafka → Partner client → Booking module** — `booking.outcome.record`.
-6. **Booking → Notification module** ("Booking outcomes") → **Request handling → Frontend** — live notification · WebSocket (WSS); plus a confirmation email via **Email & file clients → Mailtrap** · SMTP.
+1. **Frontend → Request handling → Booking & payment module** — the customer chooses a room. The module asks the **Premium module** for the membership tier ("Check entitlement").
+2. **Booking & payment → Partner client → Message broker → Provider Portal** — `booking.quote.create` · Kafka. PP's quote comes back the same way and the module saves the order.
+3. **Booking & payment → Stripe** — charge the quote total · HTTPS. Stripe confirms with a signed webhook to **Request handling → Booking & payment**.
+4. Only after a successful payment: **Booking & payment → Partner client → Kafka → Provider Portal** — `booking.create` with the payment reference. PP replies `PENDING_APPROVAL`.
+5. When the receptionist confirms or cancels, **Provider Portal → Kafka → Partner client → Booking & payment** — `booking.outcome.record`.
+6. **Booking & payment → Events & notifications** ("Booking outcomes") → **Request handling → Frontend** — live notification · WebSocket (WSS); plus a confirmation email via **Email & file clients → Mailtrap** · SMTP.
 7. If PP fails to reply, **Background jobs** resend the request through the **Partner client** with the same `correlationId`.
 
 ### 3.3 Event reminder with provider suggestions
 
-1. **Frontend → Request handling → Event module** — a Premium customer favourites an event; Event asks **Premium** ("Check Premium").
-2. Event stores the reminder time: 00:00 city time on (start date − 2 months − 1 day), or immediately if that moment has passed.
-3. At that time, **Background jobs → Event module → Partner client → Kafka → Provider Portal** — `event.favorited`.
-4. **Provider Portal → Kafka (`cp.events`) → Partner client → Event module** — `event.notification` with the top 2 providers.
-5. **Event → Notification module** ("Event reminders + PP suggestions") → **Request handling → Frontend** · WebSocket.
+1. **Frontend → Request handling → Events & notifications module** — a Premium customer favourites an event; the module asks **Premium** ("Check Premium").
+2. The module stores the reminder time: 00:00 city time on (start date − 2 months − 1 day), or immediately if that moment has passed.
+3. At that time, **Background jobs → Events & notifications → Partner client → Kafka → Provider Portal** — `event.favorited` (Premium is checked again first).
+4. **Provider Portal → Kafka (`cp.events`) → Partner client → Events & notifications** — `event.notification` with the top 2 providers, received by a dedicated consumer (CP-EVENT-U02).
+5. Inside the same module, the suggestion becomes an inbox notification → **Request handling → Frontend** ("Push to browser") · WebSocket.
 
 ### 3.4 Writing a review, and PP reading rating statistics
 
 1. **Frontend → Request handling → Review module** — submit a review.
-2. **Review → Booking module** ("Eligibility") **→ Partner client → Kafka → Provider Portal** — `booking.eligibility.get`; reviewing is allowed from the first stay day.
+2. **Review → Booking & payment** ("Eligibility") **→ Partner client → Kafka → Provider Portal** — `booking.eligibility.get`; reviewing is allowed from the first stay day.
 3. **Review → Review shards** — write the review to the shard chosen by `provider_id` · SQL; the review index row goes to the core database.
 4. Later, PP asks for statistics: **Provider Portal → Kafka → Partner client → Review module** — `rating.stats.get`.
 5. **Review → Cache Redis** first (cache-aside); on a miss, **Review → Review shards**, then store the result for 60 s. The answer goes back through **Partner client → Kafka**.
@@ -167,7 +174,8 @@ Each step names the box it passes through, so the flow can be followed on the sh
 
 ## Open points
 
-- **Kiếm Minh's component diagrams (#16)** need the same stack change (Node.js → Spring Boot).
+- **Component diagrams (#16)** will zoom into **Booking & payment** and **Events & notifications**, and use the Spring Boot stack (not Node.js).
+- **Contract gaps found while planning them:** the frontend → CP booking endpoints (create the quote + order, cancel) are not in the Internal contract yet, and neither is the Stripe webhook endpoint.
 - **The frontend container diagram (#15)** should use the same two arrows: REST down to the backend, WebSocket up to the frontend.
 - **Mailtrap and MinIO** are development defaults; replacing them later changes only the Email & file clients box.
 - **v1 is not kept in `CP-diagram.drawio`** — its sheet was removed before it was committed. This page is the record of what changed.
