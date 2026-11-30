@@ -175,7 +175,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 ## Open points
 
 - **Component diagrams (#16)** will zoom into **Booking & payment** and **Events & notifications**, and use the Spring Boot stack (not Node.js).
-- **Contract gaps found while planning them:** the frontend → CP booking endpoints (create the quote + order, cancel) are not in the Internal contract yet, and neither is the Stripe webhook endpoint.
+- The plan for both is in [BE-component-diagrams.md](BE-component-diagrams.md). The frontend booking endpoints it needs (`POST /orders`, `POST /orders/{orderId}/cancel`) and the Stripe webhook (`POST /webhooks/stripe`) were added to the Internal contract (§7g – 7i) on 30/11.
 - **The frontend container diagram (#15)** should use the same two arrows: REST down to the backend, WebSocket up to the frontend.
 - **Mailtrap and MinIO** are development defaults; replacing them later changes only the Email & file clients box.
 - **v1 is not kept in `CP-diagram.drawio`** — its sheet was removed before it was committed. This page is the record of what changed.

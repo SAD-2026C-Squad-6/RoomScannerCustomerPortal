@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-11-27 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-11-30 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -37,9 +37,12 @@ Legend for Tag: `[I]` Internal (CP only). All endpoints here are CP frontend ↔
 | 21 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + version + changed fields → updated review (409 on a stale version); edit own review | REST · PUT | CP-RATING-S02 |
 | 22 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → 204; move to the archive, keep references | REST · DELETE | CP-RATING-S04 |
 | 23 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
-| 24 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
-| 25 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
-| 26 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → each new notification pushed as it is created; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
+| 24 | Booking | [`POST /orders`](#ep-orders) | [I] | room, dates, qty, tourist counts → order id + DRAFT + quoted price (subtotal/discount/total) + expiry; CP gets the quote from PP (7a) and keeps it in its own order | REST · POST | CP-BOOK-S01/S02, CP-MONEY-M01 |
+| 25 | Booking | [`POST /orders/{id}/cancel`](#ep-order-cancel) | [I] | order id (+ reason) → 202 REQUESTED; CP checks the cancellation window, then cancels at PP (7d); the result arrives via 7d / 7e | REST · POST | CP-MONEY-M02/M03 |
+| 26 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe payment event → 200; the final payment status when the 7b / 5a call did not get it | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
+| 27 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
+| 28 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
+| 29 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → each new notification pushed as it is created; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
 
 ---
 
@@ -823,10 +826,13 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 
 ---
 
-## §7. Booking history — internal  `[Internal]`
-SRS: CP-BOOK-S02. The customer-facing list of their own bookings.
+## §7. Booking — internal endpoints  `[Internal]`
+SRS: CP-BOOK-S01/S02, CP-MONEY-M01–M03, CP-SUB-S01. The customer-facing booking calls (start checkout, cancel,
+the booking list) and the Stripe webhook.
 
 > **Quote, payment, booking create, cancellation and booking outcomes** (CP↔PP) are in `Team12_API_Contract_External.md` §7.
+> The calls below are how the frontend starts them: `POST /orders` → 7a quote · `POST /payments` (7b) → 7c booking ·
+> `POST /orders/{orderId}/cancel` → 7d. Stripe confirms late payment results through `POST /webhooks/stripe`.
 
 ### <a id="ep-bookings-me"></a>7f. Booking display groups  · S
 `GET /bookings/me` groups bookings as **Pending & Active**, **Not Reviewed**, **Past** (CP-BOOK-S02).
@@ -887,6 +893,189 @@ SRS: CP-BOOK-S02. The customer-facing list of their own bookings.
       "quantity": 1, "total": { "amount": 56700, "currency": "AUD" }, "status": "CONFIRMED",
       "returnPayoutStatus": null, "reviewId": "rev_01HQ2B02" }
   ]
+}
+```
+
+### <a id="ep-orders"></a>7g. Start checkout — quote + draft order  `[Internal]`  · M
+`POST /orders` — the customer has chosen a room, dates, quantity and tourist counts. CP asks PP for the quote
+(7a) and creates its own **draft order** holding it, so the customer sees the exact price before paying.
+Nothing is reserved yet: rooms are booked only after a successful payment (7b → 7c). A draft that is not paid
+before `expiresAt` expires; the customer starts again with a new order.
+
+**Protocol · direction:** REST · POST · `[Internal]` CP frontend → CP backend (CP then sends 7a to PP; Ultimo:
+Kafka `booking.quote.create`, waiting for the correlated reply)
+**Data exchanged:** room id, dates, quantity, adult/child counts → `orderId` + `DRAFT` + price (subtotal,
+discount, total) + property time zone + `expiresAt`. The customer and the membership tier come from the access
+token and the Premium module, never from the request.
+**Purpose:** Fix the exact amount to pay and give the payment (7b) an `orderId` to charge.
+**SRS:** CP-BOOK-S01, S02 (quantity ≤ adults + children), CP-MONEY-M01 / PP-DISCOUNT-S02.
+
+**Schema**
+
+```jsonc
+// POST /orders — Request
+{
+  "roomId": "string",
+  "checkIn": "date",
+  "checkOut": "date",                  // after checkIn
+  "quantity": "integer",               // quantity <= adults + children (CP-BOOK-S02)
+  "adults": "integer",
+  "children": "integer"
+}
+// Response 201 — Order
+{
+  "orderId": "string",                 // CP-minted; PP stores it as cpOrderId
+  "status": "DRAFT",
+  "providerId": "string",
+  "providerName": "string",            // copy taken at order time
+  "roomId": "string",
+  "roomName": "string",                // copy taken at order time
+  "checkIn": "date",
+  "checkOut": "date",
+  "nights": "integer",
+  "quantity": "integer",
+  "adults": "integer",
+  "children": "integer",
+  "timeZone": "string",                // the property's IANA zone, from the quote — used for the cancellation window
+  "membershipAtQuote": "STANDARD|PREMIUM",
+  "price": {
+    "subtotal": {},                    // Money
+    "discount": {},                    // Money — the Premium package PP applied; 0 otherwise
+    "total": {}                        // Money — exactly what 7b charges
+  },
+  "expiresAt": "date-time"             // pay before this time (a quote is valid 15 minutes)
+}
+// Response 400 → Error "VALIDATION_FAILED" (e.g. quantity > adults + children, checkOut not after checkIn)
+// Response 409 → Error "INSUFFICIENT_AVAILABILITY" (from PP's quote)
+// Response 504 → Error "PARTNER_TIMEOUT" (PP did not answer in time; no order was created — try again)
+```
+
+**Example**
+
+```json
+// Request
+{ "roomId": "room_twin_01", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1, "adults": 2, "children": 0 }
+```
+
+```json
+// Response 201 (Premium customer; PP applied the 10% package — same quote as the 7a example)
+{
+  "orderId": "ord_01HQd8Q2", "status": "DRAFT",
+  "providerId": "prov_sheraton", "providerName": "Sheraton Hotel",
+  "roomId": "room_twin_01", "roomName": "Deluxe Twin",
+  "checkIn": "2027-04-12", "checkOut": "2027-04-14", "nights": 2,
+  "quantity": 1, "adults": 2, "children": 0,
+  "timeZone": "Asia/Ho_Chi_Minh", "membershipAtQuote": "PREMIUM",
+  "price": {
+    "subtotal": { "amount": 3600000, "currency": "VND" },
+    "discount": { "amount": 360000, "currency": "VND" },
+    "total":    { "amount": 3240000, "currency": "VND" }
+  },
+  "expiresAt": "2027-03-05T04:05:00Z"
+}
+```
+
+### <a id="ep-order-cancel"></a>7h. Cancel a booking  `[Internal]`  · M
+`POST /orders/{orderId}/cancel` — the customer cancels a booking from their booking list. CP checks the rules
+below, then sends the cancellation to PP (7d) with the order's `bookingRef`, so the frontend only ever needs
+CP's own `orderId`. The result (cancelled, and the return payout's status) comes back from PP (7d reply, 7e
+outcomes) and shows in `GET /bookings/me` (7f) and as a notification (§9).
+
+**Protocol · direction:** REST · POST · `[Internal]` CP frontend → CP backend (CP then sends 7d to PP; Ultimo:
+Kafka `booking.cancel`)
+**Data exchanged:** `orderId` (+ optional reason) → `202 Accepted`, cancellation `REQUESTED`.
+**Rules checked by CP before anything is sent to PP:**
+- the order belongs to the caller;
+- PP has accepted it (it has a `bookingRef`) and it is `PENDING_APPROVAL` or `CONFIRMED`;
+- it is still before the first stay day in the property's time zone (agreement R7);
+- no other cancellation is open for this order.
+
+**Purpose:** Let the customer cancel with CP's own order id; PP decides the cancellation and the return payout.
+**SRS:** CP-MONEY-M02, M03 / PP-MONEY-M02, M03, PP-BOOK-S02.
+
+**Schema**
+
+```jsonc
+// POST /orders/{orderId}/cancel — Request  ·  orderId is in the path
+{ "reason": "string|null" }            // optional note, passed to PP
+// Response 202
+{
+  "orderId": "string",
+  "bookingRef": "string",
+  "cancellationStatus": "REQUESTED"    // the booking keeps its status until PP replies; the result shows in 7f and §9
+}
+// Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
+// Response 409 → Error "NOT_CANCELLABLE" (not accepted by PP yet, already cancelled or rejected, or a cancellation is already open)
+// Response 409 → Error "CANCELLATION_WINDOW_CLOSED" (the first stay day has started in the property's time zone)
+```
+
+**Example**
+
+```json
+// POST /orders/ord_01HQd8Q2/cancel — Request
+{ "reason": "Change of plans" }
+```
+
+```json
+// Response 202
+{ "orderId": "ord_01HQd8Q2", "bookingRef": "bkg_20270412_0007", "cancellationStatus": "REQUESTED" }
+```
+
+### <a id="ep-stripe-webhook"></a>7i. Stripe webhook  `[Internal]`  · M
+`POST /webhooks/stripe` — Stripe tells CP the final result of a payment. `POST /payments` (7b) and
+`POST /subscriptions` (5a) already return the result when Stripe answers at once; the webhook covers the cases
+where it does not, for example a timeout (the attempt is `UNKNOWN`) or a card check that finishes later. CP
+applies each event only once, by Stripe's event id, and never charges again.
+
+**Protocol · direction:** REST · POST · `[Internal]` Stripe (payment sandbox) → CP backend. No bearer token:
+the request is accepted only if its `Stripe-Signature` header verifies against CP's webhook signing secret.
+**Data exchanged:** Stripe event `payment_intent.succeeded` / `payment_intent.payment_failed` → `200` (acknowledged).
+**Purpose:** Keep the payment status right on the server, so a booking order (7c) or a Premium activation
+follows only a confirmed success.
+**SRS:** CP-MONEY-M01, CP-SUB-S01.
+
+**Schema** — only the fields CP reads; Stripe's field names are kept as Stripe sends them.
+
+```jsonc
+// POST /webhooks/stripe — Request (Stripe's event format)
+// Header: Stripe-Signature: t=…,v1=… — verified with the webhook signing secret; otherwise 400 and nothing changes
+{
+  "id": "string",                      // Stripe event id — an event already applied is acknowledged and ignored
+  "type": "payment_intent.succeeded|payment_intent.payment_failed",
+  "data": {
+    "object": {
+      "id": "string",                  // PaymentIntent id = the paymentRef CP stores and passes to PP (7c)
+      "amount": "integer",             // minor units — must equal the stored attempt's amount
+      "currency": "string",            // lower-case in Stripe, e.g. "vnd"
+      "metadata": {                    // set by CP when it creates the payment
+        "purpose": "BOOKING|PREMIUM",
+        "orderId": "string|null",      // BOOKING only
+        "idempotencyKey": "string"     // the attempt's Idempotency-Key (7b / 5a)
+      },
+      "last_payment_error": {          // payment_failed only → failureReason "code: decline_code" (as in 7b)
+        "code": "string",
+        "decline_code": "string|null",
+        "message": "string"
+      }
+    }
+  }
+}
+// Response 200 — {} (also for an event already applied)
+// Response 400 — bad or missing signature
+```
+
+**Example**
+
+```json
+// Request — the payment succeeded after the 7b call timed out
+// (real Stripe ids start with "evt_" / "pi_"; the PaymentIntent id reuses the 7b placeholder)
+{
+  "id": "evt_01HQd9A1",
+  "type": "payment_intent.succeeded",
+  "data": { "object": {
+    "id": "pay_01HQd90X", "amount": 3240000, "currency": "vnd",
+    "metadata": { "purpose": "BOOKING", "orderId": "ord_01HQd8Q2", "idempotencyKey": "0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e" }
+  } }
 }
 ```
 

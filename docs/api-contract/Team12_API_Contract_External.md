@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-11-28 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-11-30 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -655,6 +655,8 @@ PP-MONEY-S01/M01–M03. PP owns reservations/bookings; CP is the payer/customer 
    (PP-MONEY-M02).
 6. **7e** PP reports every outcome (confirmation, cancellation, return-payout status) back to CP, which
    shows it to the customer in real time.
+
+**Frontend calls that drive this flow** (internal, `Team12_API_Contract_Internal.md` §7g–7i): `POST /orders` starts steps 1–2 (quote + draft order) · `POST /payments` is step 3, after which CP sends 7c by itself · `POST /orders/{orderId}/cancel` starts 7d · Stripe reports late payment results to `POST /webhooks/stripe`.
 
 ### <a id="ep-booking-quote"></a>7a. Booking quote → PP  · M
 Before the customer pays, CP asks PP for the **exact, final price** of the selected booking. PP applies the
