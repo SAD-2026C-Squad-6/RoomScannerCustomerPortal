@@ -21,20 +21,20 @@
 9. [Booking and payment](#g-booking) — CP SRS §2.7 · `booking_order`, `payment_attempt`, `booking_command`, `booking_mirror`, `return_payout`
 10. [Reviews and rating statistics](#g-reviews) — CP SRS §2.6 · `review_locator`, `provider_review_state`, `rating_category`, `feedback_option`, `review`, `review_score`, `review_feedback`, `review_archive`, `review_outbox`
 11. [Integration (Kafka, outbox, inbox)](#g-integration) — Common Req §7 · `core_outbox`, `inbox_message`, `kafka_request`
-12. [Provider Portal reference boxes (Group 10)](#g-pp) — CP-PP agreement · `pp_city`, `pp_branch`, `pp_provider`, `pp_room`, `pp_discount_package`, `pp_quote`, `pp_booking`, `pp_return_payout`
+12. [Provider Portal tables (Group 10)](#g-pp) — CP-PP agreement · PP `City`, PP `Branch`, PP `Provider Account`, PP `Room Identity`, PP `Discount Package`, PP `Quote`, PP `Booking`, PP `Return Payout`
 
 13. [Decisions with PP and open items](#13-decisions-with-pp-and-open-items)
 14. [Deliberately out of scope](#14-deliberately-out-of-scope)
-- [Appendix: relationship index (R01–R61)](#appendix-relationship-index)
+- [Appendix: relationship index (R01–R64)](#appendix-relationship-index)
 
 ---
 
 ## 1. How to read this document
 
-- **Feature groups.** Sections 4–12 follow the ERD's colours, which group the tables by feature. Each section starts with its SRS section, its ERD colour, the decisions that shaped it and quick links to its tables. It then lists its relationships in plain words, its rules, and every table in full.
+- **Feature groups.** Sections 4–12 group the tables by feature. Each section starts with its SRS section, the colour its tables have on the shared ERD (the "Shared ERD v2" sheet, where colour = component), the decisions that shaped it and quick links to its tables. It then lists its relationships in plain words, its rules, and every table in full.
 - **Columns.** NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign key (same database) · **UQ** unique · **UQ1** grouped unique (columns marked UQ1 are unique together) · **REF** logical reference, no SQL FK. ★ = added for our locked scope.
 - **Lines in the ERD.** A **solid line** is a real foreign key: both tables are in the same database, so Postgres rejects bad references. A **dashed line** means the child only stores the other table's ID, because that table is in another database (a review shard) or belongs to the Provider Portal; our services keep these consistent. "1 → 0..\*" means each parent row can have zero or more child rows, and each child row has exactly one parent.
-- **Relationship IDs.** R01–R61 match the labels on the ERD lines. Each one is explained in its feature group; the [appendix](#appendix-relationship-index) lists all of them with their exact columns.
+- **Relationship IDs.** R01–R64 number the relationships. The shared ERD doesn't label its lines, so each ID names its tables and columns, which identify the line on the sheet. Each one is explained in its feature group; the [appendix](#appendix-relationship-index) lists all of them with their exact columns.
 
 ---
 
@@ -55,7 +55,7 @@
 | D11 | **City IDs** (`VN-HCM`, `AU-SYD` …): `city` is a copy of PP's city list; events have **`ends_at`** and a **`version`**. | Shared with PP search/events; `ends_at` tells whether an event is ongoing (CP-EVENT-U03). |
 | D12 | **18 fixed feedback codes** (`SERVICE_HIGH_1` …) seeded on each shard, same as the contract catalogue. | CP-RATING-M02; composite FKs stop a low-star option being attached to a high-star score. |
 | D13 | **Wire format follows Group 10:** camelCase JSON and one Kafka topic pair per portal (`kafka_request.operation` says what was asked). Database columns stay snake_case. | Decision A9 with PP; the API contract is renamed, the tables are not. |
-| D14 | **Provider Portal boxes show the agreed API, not PP's database.** Eight dark-slate boxes (`pp_city`, `pp_branch`, `pp_provider`, `pp_room`, `pp_discount_package`, `pp_quote`, `pp_booking`, `pp_return_payout`) use the contract's camelCase names and list what crosses the API plus the IDs each side keeps. | Shows every CP↔PP link (R40–R61), including our IDs that PP stores (R52–R54), without guessing PP's internal schema. `pp_branch.address` is the only PP-only field, kept for context. |
+| D14 | **Provider Portal tables come from Group 10.** The shared ERD draws Group 10's real tables in place of our eight earlier reference boxes (`pp_city` … `pp_return_payout`). §12 maps each box to its real table and keeps only the fields that cross the API. | Every CP↔PP link (R40–R64) points at a real PP table, including our IDs that PP stores (R52–R54), and nobody has to guess PP's schema. |
 
 ---
 
@@ -65,7 +65,7 @@
 |---|---|---|
 | **Core DB** | PostgreSQL (Supabase dev / Docker deploy) | [§4 Identity and login](#g-identity): [`account`](#tbl-account), [`sso_identity`](#tbl-sso_identity), [`customer`](#tbl-customer), [`activation_token`](#tbl-activation_token), [`refresh_token`](#tbl-refresh_token)<br>[§5 Reference data](#g-reference): [`country`](#tbl-country), [`currency`](#tbl-currency), [`city`](#tbl-city)<br>[§6 Premium membership](#g-membership): [`premium_subscription`](#tbl-premium_subscription)<br>[§7 Regional events](#g-events): [`regional_event`](#tbl-regional_event), [`event_favorite`](#tbl-event_favorite)<br>[§8 Notifications](#g-notifications): [`notification`](#tbl-notification), [`notification_suggestion`](#tbl-notification_suggestion)<br>[§9 Booking and payment](#g-booking): [`booking_order`](#tbl-booking_order), [`payment_attempt`](#tbl-payment_attempt), [`booking_command`](#tbl-booking_command), [`booking_mirror`](#tbl-booking_mirror), [`return_payout`](#tbl-return_payout)<br>[§10 Reviews and rating statistics](#g-reviews): [`review_locator`](#tbl-review_locator)<br>[§11 Integration (Kafka, outbox, inbox)](#g-integration): [`core_outbox`](#tbl-core_outbox), [`inbox_message`](#tbl-inbox_message), [`kafka_request`](#tbl-kafka_request) |
 | **Review shard 0 and shard 1** | PostgreSQL, identical schema on each shard | [§10 Reviews and rating statistics](#g-reviews): [`provider_review_state`](#tbl-provider_review_state), [`rating_category`](#tbl-rating_category), [`feedback_option`](#tbl-feedback_option), [`review`](#tbl-review), [`review_score`](#tbl-review_score), [`review_feedback`](#tbl-review_feedback), [`review_archive`](#tbl-review_archive), [`review_outbox`](#tbl-review_outbox) |
-| **Provider Portal (Group 10)** | Their database — shown only as reference boxes | [§12 Provider Portal reference boxes (Group 10)](#g-pp): [`pp_city`](#tbl-pp_city), [`pp_branch`](#tbl-pp_branch), [`pp_provider`](#tbl-pp_provider), [`pp_room`](#tbl-pp_room), [`pp_discount_package`](#tbl-pp_discount_package), [`pp_quote`](#tbl-pp_quote), [`pp_booking`](#tbl-pp_booking), [`pp_return_payout`](#tbl-pp_return_payout) |
+| **Provider Portal (Group 10)** | Their database — Group 10's real tables on the shared ERD; §12 lists the fields CP uses | [§12 Provider Portal tables (Group 10)](#g-pp): [PP `City`](#tbl-pp_city), [PP `Branch`](#tbl-pp_branch), [PP `Provider Account`](#tbl-pp_provider), [PP `Room Identity`](#tbl-pp_room), [PP `Discount Package`](#tbl-pp_discount_package), [PP `Quote`](#tbl-pp_quote), [PP `Booking`](#tbl-pp_booking), [PP `Return Payout`](#tbl-pp_return_payout) |
 | **Auth Redis** (dedicated) | Redis | `revoked:{jti}`, `login-fail:{account_id}`, `login-lock:{account_id}` — [§4 Identity and login](#g-identity) |
 | **Cache Redis** | Redis | `rating:{provider_id}:{statistics_version}`, 60 s TTL — [§10 Reviews and rating statistics](#g-reviews) |
 | **Object storage** | S3-compatible | resized avatars, `customer.avatar_object_key` — [§4 Identity and login](#g-identity) |
@@ -75,7 +75,7 @@
 ## <a id="g-identity"></a>4. Identity and login
 
 **SRS:** CP SRS §2.1 Customer registration, §2.2 Login and session, §2.3 Profile (CP-REG, CP-LOGIN, CP-PROFILE)  
-**ERD colour:** blue · **Decisions:** [D4](#2-decision-log), [D9](#2-decision-log)
+**ERD colour:** blue (Identity & account) · **Decisions:** [D4](#2-decision-log), [D9](#2-decision-log)
 
 **Tables:** [`account`](#tbl-account) · [`sso_identity`](#tbl-sso_identity) · [`customer`](#tbl-customer) · [`activation_token`](#tbl-activation_token) · [`refresh_token`](#tbl-refresh_token)
 
@@ -92,7 +92,7 @@
 | R05 | refresh_token → refresh_token (`replaced_by_id`) | FK | Rotation chain: each refresh token points to the token that replaced it. If an old token in the chain is reused, the whole chain can be revoked. |
 | R06 | country 1 → 0..\* customer | FK | The customer's country of residence, picked from the country list (any country; it is not the phone code or the accommodation's country, CP-REG-S04). Only cities and room currencies are limited to AU/VN. |
 
-**Also linked from other groups:** R09 `account` → `regional_event` ([§7 Regional events](#g-events)) · R10 `customer` → `event_favorite` ([§7 Regional events](#g-events)) · R12 `customer` → `premium_subscription` ([§6 Premium membership](#g-membership)) · R13 `customer` → `notification` ([§8 Notifications](#g-notifications)) · R19 `customer` → `booking_order` ([§9 Booking and payment](#g-booking)) · R27 `customer` → `review_locator` ([§10 Reviews and rating statistics](#g-reviews)) · R39 `customer` → `review` ([§10 Reviews and rating statistics](#g-reviews)) · R54 `customer` → `pp_booking` ([§12 Provider Portal reference boxes (Group 10)](#g-pp))
+**Also linked from other groups:** R09 `account` → `regional_event` ([§7 Regional events](#g-events)) · R10 `customer` → `event_favorite` ([§7 Regional events](#g-events)) · R12 `customer` → `premium_subscription` ([§6 Premium membership](#g-membership)) · R13 `customer` → `notification` ([§8 Notifications](#g-notifications)) · R19 `customer` → `booking_order` ([§9 Booking and payment](#g-booking)) · R27 `customer` → `review_locator` ([§10 Reviews and rating statistics](#g-reviews)) · R39 `customer` → `review` ([§10 Reviews and rating statistics](#g-reviews)) · R54 `customer` → PP `Booking` ([§12 Provider Portal tables (Group 10)](#g-pp))
 
 **Tables in this group**
 
@@ -193,7 +193,7 @@
 ## <a id="g-reference"></a>5. Reference data
 
 **SRS:** CP SRS §2.1 (country of residence, CP-REG-S04), §2.4 and §2.5 (cities for search and events); contract conventions (money)  
-**ERD colour:** yellow · **Decisions:** [D5](#2-decision-log), [D11](#2-decision-log)
+**ERD colour:** grey (Location & reference) · **Decisions:** [D5](#2-decision-log), [D11](#2-decision-log)
 
 **Tables:** [`country`](#tbl-country) · [`currency`](#tbl-currency) · [`city`](#tbl-city)
 
@@ -205,7 +205,7 @@
 |---|---|---|---|
 | R07 | country 1 → 0..\* city | FK | Each city belongs to one country. |
 
-**Also linked from other groups:** R06 `country` → `customer` ([§4 Identity and login](#g-identity)) · R08 `city` → `regional_event` ([§7 Regional events](#g-events)) · R49 `pp_city` → `city` ([§12 Provider Portal reference boxes (Group 10)](#g-pp))
+**Also linked from other groups:** R06 `country` → `customer` ([§4 Identity and login](#g-identity)) · R08 `city` → `regional_event` ([§7 Regional events](#g-events)) · R49 PP `City` → `city` ([§12 Provider Portal tables (Group 10)](#g-pp))
 
 **Tables in this group**
 
@@ -248,7 +248,7 @@
 ## <a id="g-membership"></a>6. Premium membership
 
 **SRS:** CP SRS §2.5 Premium membership (CP-SUB-S01, CP-SUB-S02)  
-**ERD colour:** purple · **Decisions:** [D8](#2-decision-log)
+**ERD colour:** magenta (Membership, events & subscription) · **Decisions:** [D8](#2-decision-log)
 
 **Tables:** [`premium_subscription`](#tbl-premium_subscription)
 
@@ -289,7 +289,7 @@
 ## <a id="g-events"></a>7. Regional events
 
 **SRS:** CP SRS §2.5 Regional events (CP-EVENT-S01–U03)  
-**ERD colour:** pink · **Decisions:** [D11](#2-decision-log)
+**ERD colour:** magenta (Membership, events & subscription) · **Decisions:** [D11](#2-decision-log)
 
 **Tables:** [`regional_event`](#tbl-regional_event) · [`event_favorite`](#tbl-event_favorite)
 
@@ -358,7 +358,7 @@
 ## <a id="g-notifications"></a>8. Notifications
 
 **SRS:** CP SRS §2.5 event reminders (CP-EVENT-M03, U02) and §2.7 booking outcomes (CP-MONEY-S01, M02)  
-**ERD colour:** red
+**ERD colour:** magenta (Membership, events & subscription)
 
 **Tables:** [`notification`](#tbl-notification) · [`notification_suggestion`](#tbl-notification_suggestion)
 
@@ -375,7 +375,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | R17 | event_favorite → notification (dashed) | REF | The favourite that triggered the reminder. Deliberately not a foreign key, so the notification stays in the history after the customer removes the favourite. |
 | R18 | notification 1 → 0..2 notification_suggestion | FK | An event reminder suggests up to 2 nearby providers. |
 
-**Also linked from other groups:** R45 `pp_provider` → `notification_suggestion` ([§12 Provider Portal reference boxes (Group 10)](#g-pp))
+**Also linked from other groups:** R45 PP `Provider Account` → `notification_suggestion` ([§12 Provider Portal tables (Group 10)](#g-pp))
 
 **Tables in this group**
 
@@ -430,7 +430,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 ## <a id="g-booking"></a>9. Booking and payment
 
 **SRS:** CP SRS §2.7 Booking requests, payment and outcomes (CP-BOOK-S01–S02, CP-MONEY-S01–U03)  
-**ERD colour:** orange · **Decisions:** [D6](#2-decision-log), [D7](#2-decision-log)
+**ERD colour:** orange (Quote, booking & payment); `return_payout` is purple (Booking outcome & return payout) · **Decisions:** [D6](#2-decision-log), [D7](#2-decision-log)
 
 **Tables:** [`booking_order`](#tbl-booking_order) · [`payment_attempt`](#tbl-payment_attempt) · [`booking_command`](#tbl-booking_command) · [`booking_mirror`](#tbl-booking_mirror) · [`return_payout`](#tbl-return_payout)
 
@@ -447,7 +447,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | R25 | payment_attempt 1 → 0..\* return_payout | FK | Each return payout points back to the original payment (PP-MONEY-M03). |
 | R26 | booking_mirror 0..1 → 0..\* return_payout | FK | The cancelled booking the payout belongs to. Empty when PP rejected the booking after payment (409), because no booking was ever created. |
 
-**Also linked from other groups:** R15 `booking_order` → `notification` ([§8 Notifications](#g-notifications)) · R28 `booking_mirror` → `review_locator` ([§10 Reviews and rating statistics](#g-reviews)) · R38 `booking_mirror` → `review` ([§10 Reviews and rating statistics](#g-reviews)) · R40 `pp_provider` → `booking_order` ([§12 Provider Portal reference boxes (Group 10)](#g-pp)) · R41 `pp_room` → `booking_order` ([§12 Provider Portal reference boxes (Group 10)](#g-pp)) · R42 `pp_quote` → `booking_order` ([§12 Provider Portal reference boxes (Group 10)](#g-pp)) · R43 `pp_booking` → `booking_mirror` ([§12 Provider Portal reference boxes (Group 10)](#g-pp)) · R50 `pp_discount_package` → `booking_order` ([§12 Provider Portal reference boxes (Group 10)](#g-pp)) · R51 `pp_return_payout` → `return_payout` ([§12 Provider Portal reference boxes (Group 10)](#g-pp)) · R52 `booking_order` → `pp_booking` ([§12 Provider Portal reference boxes (Group 10)](#g-pp)) · R53 `payment_attempt` → `pp_booking` ([§12 Provider Portal reference boxes (Group 10)](#g-pp))
+**Also linked from other groups:** R15 `booking_order` → `notification` ([§8 Notifications](#g-notifications)) · R28 `booking_mirror` → `review_locator` ([§10 Reviews and rating statistics](#g-reviews)) · R38 `booking_mirror` → `review` ([§10 Reviews and rating statistics](#g-reviews)) · R40 PP `Provider Account` → `booking_order` ([§12 Provider Portal tables (Group 10)](#g-pp)) · R41 PP `Room Identity` → `booking_order` ([§12 Provider Portal tables (Group 10)](#g-pp)) · R42 PP `Quote` → `booking_order` ([§12 Provider Portal tables (Group 10)](#g-pp)) · R43 PP `Booking` → `booking_mirror` ([§12 Provider Portal tables (Group 10)](#g-pp)) · R50 PP `Discount Package` → `booking_order` ([§12 Provider Portal tables (Group 10)](#g-pp)) · R51 PP `Return Payout` → `return_payout` ([§12 Provider Portal tables (Group 10)](#g-pp)) · R52 `booking_order` → PP `Booking Request` ([§12 Provider Portal tables (Group 10)](#g-pp)) · R53 `payment_attempt` → PP `Booking Request` ([§12 Provider Portal tables (Group 10)](#g-pp))
 
 **Rules**
 
@@ -585,7 +585,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 ## <a id="g-reviews"></a>10. Reviews and rating statistics
 
 **SRS:** CP SRS §2.6 Reviews and rating statistics, our Primary Resource (CP-RATING-S01–U02); sharding BE-M07  
-**ERD colour:** green · **Decisions:** [D3](#2-decision-log), [D12](#2-decision-log)
+**ERD colour:** teal (Reviews & rating statistics) · **Decisions:** [D3](#2-decision-log), [D12](#2-decision-log)
 
 **Tables:** [`review_locator`](#tbl-review_locator) · [`provider_review_state`](#tbl-provider_review_state) · [`rating_category`](#tbl-rating_category) · [`feedback_option`](#tbl-feedback_option) · [`review`](#tbl-review) · [`review_score`](#tbl-review_score) · [`review_feedback`](#tbl-review_feedback) · [`review_archive`](#tbl-review_archive) · [`review_outbox`](#tbl-review_outbox)
 
@@ -611,7 +611,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | R38 | booking_mirror 1 → 0..1 review (dashed) | REF | At most one active review per booking. |
 | R39 | customer 1 → 0..\* review (dashed) | REF | The review's author, stored in the shard as an ID only. |
 
-**Also linked from other groups:** R44 `pp_provider` → `provider_review_state` ([§12 Provider Portal reference boxes (Group 10)](#g-pp))
+**Also linked from other groups:** R44 PP `Provider Account` → `provider_review_state` ([§12 Provider Portal tables (Group 10)](#g-pp))
 
 **Rules**
 
@@ -761,17 +761,25 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 ## <a id="g-integration"></a>11. Integration (Kafka, outbox, inbox)
 
 **SRS:** Common Requirements §7.3 Kafka request and response (INT-U01–U03)  
-**ERD colour:** teal · **Decisions:** [D10](#2-decision-log), [D13](#2-decision-log)
+**ERD colour:** grey (Kafka messaging) · **Decisions:** [D10](#2-decision-log), [D13](#2-decision-log)
 
 **Tables:** [`core_outbox`](#tbl-core_outbox) · [`inbox_message`](#tbl-inbox_message) · [`kafka_request`](#tbl-kafka_request)
 
-**Not drawn in the ERD:** `core_outbox`, `inbox_message` and `review_outbox` refer to rows by `aggregate_type` + `aggregate_key`, so they can point at any table and have no fixed parent. `kafka_request` is connected only through R23.
+**Not drawn in the ERD:** `core_outbox`, `inbox_message` and `review_outbox` refer to rows by `aggregate_type` + `aggregate_key`, so they can point at any table and have no fixed parent.
 
 **Also linked from other groups:** R23 `kafka_request` → `booking_command` ([§9 Booking and payment](#g-booking))
 
+**Relationships**
+
+| # | Connection | Kind | Meaning |
+|---|---|---|---|
+| R62 | core_outbox 1 → 0..1 PP Processed Message | REF | A command we send to PP carries this row's `message_id` as its `messageId`; PP records it to ignore a repeat. |
+| R63 | kafka_request 1 → 0..1 PP Processed Message | REF | PP records our `request_id` as the request's `correlationId` and echoes it in the reply. |
+| R64 | PP Pending Outgoing Message 1 → 0..1 inbox_message | REF | We record PP's `messageId` (or a booking outcome's `outcomeId`) to ignore a repeat. |
+
 **Rules**
 
-- **Retries and duplicates (INT-U02/U03).** Outgoing Kafka requests are tracked in `kafka_request` and resent until a correlated reply arrives. Incoming PP messages are recorded in `inbox_message`; a repeated id is acknowledged as `duplicate`. Payments reuse their `idempotency_key`, so a retry never charges twice.
+- **Retries and duplicates (INT-U02/U03).** Outgoing Kafka requests are tracked in `kafka_request` and resent until a correlated reply arrives. Commands to PP carry `core_outbox.message_id` as their `messageId`, so PP ignores one that arrives twice. Incoming PP messages are recorded in `inbox_message`; a repeated id is acknowledged as `duplicate`. Payments reuse their `idempotency_key`, so a retry never charges twice.
 
 **Tables in this group**
 
@@ -781,7 +789,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
-| `message_id` | `uuid` | PK |  | gen_random_uuid() |
+| `message_id` | `uuid` | PK |  | gen_random_uuid(); sent as messageId on commands to PP |
 | `aggregate_type` | `text` | UQ1 |  | e.g. 'BOOKING_ORDER', 'REVIEW' |
 | `aggregate_key` | `text` | UQ1 |  |  |
 | `aggregate_version` | `bigint` | UQ1 |  |  |
@@ -840,16 +848,28 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 ---
 
-## <a id="g-pp"></a>12. Provider Portal reference boxes (Group 10)
+## <a id="g-pp"></a>12. Provider Portal tables (Group 10)
 
 **SRS:** The agreed API contract: endpoints E1–E11 in [`CP-PP-Agreement.md`](../api-contract/PP-Agreement/CP-PP-Agreement.md)  
-**ERD colour:** dark slate · **Decisions:** [D2](#2-decision-log), [D14](#2-decision-log)
+**ERD colour:** each PP table has its component's colour · **Decisions:** [D2](#2-decision-log), [D14](#2-decision-log)
 
-**Tables:** [`pp_city`](#tbl-pp_city) · [`pp_branch`](#tbl-pp_branch) · [`pp_provider`](#tbl-pp_provider) · [`pp_room`](#tbl-pp_room) · [`pp_discount_package`](#tbl-pp_discount_package) · [`pp_quote`](#tbl-pp_quote) · [`pp_booking`](#tbl-pp_booking) · [`pp_return_payout`](#tbl-pp_return_payout)
+**Tables:** [PP `City`](#tbl-pp_city) · [PP `Branch`](#tbl-pp_branch) · [PP `Provider Account`](#tbl-pp_provider) · [PP `Room Identity`](#tbl-pp_room) · [PP `Discount Package`](#tbl-pp_discount_package) · [PP `Quote`](#tbl-pp_quote) · [PP `Booking`](#tbl-pp_booking) · [PP `Return Payout`](#tbl-pp_return_payout)
 
-PP owns these; they are not our tables. Each box lists what crosses the API, using the contract's camelCase names, plus the IDs each side keeps. Types are API types (`string`, `integer`, `Money` = amount + currency, `string[]`).
+PP owns these; they are not our tables. The shared ERD shows Group 10's real tables with all their columns, so this section only maps our earlier reference boxes to those tables and keeps, for each, the fields that cross the API (the contract's camelCase names) plus the IDs each side keeps. Types are API types (`string`, `integer`, `Money` = amount + currency, `string[]`).
 
-**Not drawn in the ERD:** repeated IDs in the PP boxes (`providerId` on `pp_quote` and `pp_booking`, `customerId` on `pp_quote`, `cpOrderId` / `paymentRef` on `pp_return_payout`). Another line already shows each of these links.
+| Earlier box | Group 10's table on the shared ERD |
+|---|---|
+| `pp_city` | City |
+| `pp_branch` | Branch |
+| `pp_provider` | Provider Account / Profile / Sign-in |
+| `pp_room` | Room Identity (the room id and its branch) and Room Listing (name, price, quantity, package) |
+| `pp_discount_package` | Discount Package |
+| `pp_quote` | Quote |
+| `pp_booking` | Booking, plus Booking Request, which keeps our order id and Stripe's payment ref (R52, R53) |
+| `pp_return_payout` | Return Payout |
+| (none) | Processed Message and Pending Outgoing Message, PP's Kafka tables, linked to ours by R62–R64 ([§11](#g-integration)) |
+
+**Not drawn in the ERD:** R46 and R60 (see the table below). Group 10's own links between their tables are on the shared ERD.
 
 **Agreed with PP:** R26 (a payout with no booking when PP rejects after payment, A4), R42 (one quote per order, A3), R43/R44 and R52–R54 (IDs stay stable once issued, B8) and R49 (PP owns the city list, B1).
 
@@ -857,32 +877,32 @@ PP owns these; they are not our tables. Each box lists what crosses the API, usi
 
 | # | Connection | Kind | Meaning |
 |---|---|---|---|
-| R40 | pp_provider 1 → 0..\* booking_order | REF | The provider being booked. |
-| R41 | pp_room 1 → 0..\* booking_order | REF | The room being booked. |
-| R42 | pp_quote 1 → 0..1 booking_order | REF | The PP quote the order's price came from. A quote is used by one order at most. |
-| R43 | pp_booking 1 → 0..1 booking_mirror | REF | Our copy of PP's booking. |
-| R44 | pp_provider 1 → 0..1 provider_review_state | REF | Creates a provider's review data the first time they are reviewed. |
-| R45 | pp_provider 1 → 0..\* notification_suggestion | REF | The provider suggested in an event reminder. |
-| R46 | pp_provider 1 → 0..\* pp_room | REF | A provider's rooms. |
-| R47 | pp_room 1 → 0..\* pp_booking | REF | The room a booking reserves. |
-| R48 | pp_room 1 → 0..\* pp_quote | REF | The room a quote prices. |
-| R49 | pp_city 1 → 0..1 city | REF | Our `city` table is a copy of PP's city list (E3). |
-| R50 | pp_discount_package 0..1 → 0..\* booking_order | REF | The Premium package the quote applied (`discount_package_id`); empty when none applied. |
-| R51 | pp_return_payout 0..1 → 0..1 return_payout | REF | Our copy of the payout the provider sends back. Linked once Stripe issues the payout reference. |
-| R52 | booking_order 1 → 0..1 pp_booking | REF | PP stores our order id (`cpOrderId`); a repeated id is the same booking, never a second one. |
-| R53 | payment_attempt 1 → 0..1 pp_booking | REF | PP stores Stripe's payment reference (`paymentRef`) as proof the customer has paid. |
-| R54 | customer 1 → 0..\* pp_booking | REF | PP stores our customer id (`customerId`). |
-| R55 | pp_city 1 → 0..\* pp_branch | REF | Each branch is in one city. |
-| R56 | pp_provider 1 → 0..\* pp_branch | REF | A provider can have several branches (properties). |
-| R57 | pp_branch 1 → 0..\* pp_room | REF | Rooms belong to a branch, which gives them their city and time zone. |
-| R58 | pp_discount_package 0..1 → 0..\* pp_room | REF | The package the receptionist selected for the room. |
-| R59 | pp_quote 1 → 0..1 pp_booking | REF | The quote a booking was made from. |
-| R60 | pp_booking 0..1 → 0..\* pp_return_payout | REF | Payouts for a booking. A rejected paid order has a payout but no booking. |
-| R61 | pp_discount_package 0..1 → 0..\* pp_quote | REF | The package a quote applied. |
+| R40 | PP Provider Account 1 → 0..\* booking_order | REF | The provider being booked. |
+| R41 | PP Room Identity 1 → 0..\* booking_order | REF | The room being booked. |
+| R42 | PP Quote 1 → 0..1 booking_order | REF | The PP quote the order's price came from. A quote is used by one order at most. |
+| R43 | PP Booking 1 → 0..1 booking_mirror | REF | Our copy of PP's booking. |
+| R44 | PP Provider Account 1 → 0..1 provider_review_state | REF | Creates a provider's review data the first time they are reviewed. |
+| R45 | PP Provider Account 1 → 0..\* notification_suggestion | REF | The provider suggested in an event reminder. |
+| R46 | PP Provider Account 1 → 0..\* PP Room Identity | REF | A provider's rooms. No line on the shared ERD: PP links a room to its provider through its branch (R56, R57). |
+| R47 | PP Room Identity 1 → 0..\* PP Booking | REF | The room a booking reserves. |
+| R48 | PP Room Identity 1 → 0..\* PP Quote | REF | The room a quote prices. |
+| R49 | PP City 1 → 0..1 city | REF | Our `city` table is a copy of PP's city list (E3). |
+| R50 | PP Discount Package 0..1 → 0..\* booking_order | REF | The Premium package the quote applied (`discount_package_id`); empty when none applied. |
+| R51 | PP Return Payout 0..1 → 0..1 return_payout | REF | Our copy of the payout the provider sends back. Linked once Stripe issues the payout reference. |
+| R52 | booking_order 1 → 0..1 PP Booking Request | REF | PP stores our order id (`cpOrderId`); a repeated id is the same booking, never a second one. |
+| R53 | payment_attempt 1 → 0..1 PP Booking Request | REF | PP stores Stripe's payment reference (`paymentRef`) as proof the customer has paid. |
+| R54 | customer 1 → 0..\* PP Booking | REF | PP stores our customer id (`customerId`). |
+| R55 | PP City 1 → 0..\* PP Branch | REF | Each branch is in one city. |
+| R56 | PP Provider Account 1 → 0..\* PP Branch | REF | A provider can have several branches (properties). |
+| R57 | PP Branch 1 → 0..\* PP Room Identity | REF | Rooms belong to a branch, which gives them their city and time zone. |
+| R58 | PP Discount Package 0..1 → 0..\* PP Room Listing | REF | The package the receptionist selected for the room. |
+| R59 | PP Quote 1 → 0..1 PP Booking | REF | The quote a booking was made from. |
+| R60 | PP Booking 0..1 → 0..\* PP Return Payout | REF | Payouts for a booking. A rejected paid order has a payout but no booking. No line on the shared ERD: PP links a payout to its booking through its Booking Outcome. |
+| R61 | PP Discount Package 0..1 → 0..\* PP Quote | REF | The package a quote applied. |
 
 **Tables in this group**
 
-#### <a id="tbl-pp_city"></a>`pp_city`
+#### <a id="tbl-pp_city"></a>PP City · fields CP uses (was `pp_city`)
 *Provider Portal (not ours)* — PP's city list. PP owns it because providers add branches in new cities; our `city` table is a copy (R49).  
 **Requirements:** PP-ROOM-S01, PP-EVENT-S01 / CP-SEARCH-S01, CP-EVENT-S01 · E3 `GET /cities`
 
@@ -893,19 +913,19 @@ PP owns these; they are not our tables. Each box lists what crosses the API, usi
 | `countryCode` | `string` |  |  | 'AU' | 'VN' · E3 |
 | `timeZone` | `string` |  |  | IANA zone, e.g. 'Asia/Ho_Chi_Minh' · E3 |
 
-#### <a id="tbl-pp_branch"></a>`pp_branch`
+#### <a id="tbl-pp_branch"></a>PP Branch · fields CP uses (was `pp_branch`)
 *Provider Portal (not ours)* — One property of a provider, at one address in one city (PP-ROOM-S01). Rooms belong to a branch.  
 **Requirements:** PP-ROOM-S01 · E2 (`branchId`)
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `branchId` | `string` | PK |  | sent with each room · E2 |
-| `providerId` | `string` | FK |  | → pp_provider (R56) |
-| `cityId` | `string` | FK |  | → pp_city (R55) |
+| `providerId` | `string` | FK |  | → PP Provider Account (R56) |
+| `cityId` | `string` | FK |  | → PP City (R55) |
 | `address` | `string` |  |  | PP-only; not sent to CP |
 | `timeZone` | `string` |  |  | the property's time zone; reaches CP as `timeZone` in E7 and E6 |
 
-#### <a id="tbl-pp_provider"></a>`pp_provider`
+#### <a id="tbl-pp_provider"></a>PP Provider Account · fields CP uses (was `pp_provider`)
 *Provider Portal (not ours)* — PP-owned accommodation provider (not in CP's database).  
 **Requirements:** PP-SEARCH-S01–S02, PP-EVENT-S02 · E1, E4
 
@@ -919,24 +939,24 @@ PP owns these; they are not our tables. Each box lists what crosses the API, usi
 | `amenities` | `string[]` |  |  | PP's four codes · E1 |
 | `roomTypes` | `string[]` |  |  | 'BUNK' | 'SINGLE_TWIN' | 'DOUBLE' · E1 |
 
-#### <a id="tbl-pp_room"></a>`pp_room`
+#### <a id="tbl-pp_room"></a>PP Room Identity + Room Listing · fields CP uses (was `pp_room`)
 *Provider Portal (not ours)* — PP-owned room listing (a room with a quantity).  
 **Requirements:** PP-ROOM-S02–S06, PP-SEARCH-S03 · E1, E2
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `roomId` | `string` | PK |  | E1, E2 |
-| `providerId` | `string` | FK |  | → pp_provider (R46) |
-| `branchId` | `string` | FK |  | → pp_branch (R57) · E2 |
+| `providerId` | `string` | FK |  | → PP Provider Account (R46) |
+| `branchId` | `string` | FK |  | → PP Branch (R57) · E2 |
 | `name` | `string` |  |  | E2 |
 | `roomType` | `string` |  |  | 'BUNK' | 'SINGLE_TWIN' | 'DOUBLE' · E1 |
 | `pricePerNight` | `Money` |  |  | AUD or VND · E1, E2 |
 | `quantityAvailable` | `integer` |  |  | E1, E2 |
 | `images` | `string[]` |  |  | image URLs · E2 |
 | `amenities` | `string[]` |  |  | FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED · E2 |
-| `packageId` | `string` | FK | yes | → pp_discount_package (R58); sent as `premiumDiscount` · E2, E5 |
+| `packageId` | `string` | FK | yes | → PP Discount Package (R58); sent as `premiumDiscount` · E2, E5 |
 
-#### <a id="tbl-pp_discount_package"></a>`pp_discount_package`
+#### <a id="tbl-pp_discount_package"></a>PP Discount Package · fields CP uses (was `pp_discount_package`)
 *Provider Portal (not ours)* — Premium discount package set by the receptionist. One package per room, no stacking; display only — the charged price comes from the quote.  
 **Requirements:** PP-DISCOUNT-S01–S02 · E5 (inside E2), E7
 
@@ -950,15 +970,15 @@ PP owns these; they are not our tables. Each box lists what crosses the API, usi
 | `currency` | `string` |  | yes | FIXED only · E5 |
 | `effectiveUntil` | `date` |  | yes | null = until the programme is cancelled · E5 |
 
-#### <a id="tbl-pp_quote"></a>`pp_quote` ★
+#### <a id="tbl-pp_quote"></a>PP Quote · fields CP uses (was `pp_quote`) ★
 *Provider Portal (not ours)* — PP-issued price quote. PP calculates the price incl. the Premium discount and honours it for 15 minutes.  
 **Requirements:** PP-DISCOUNT-S02, PP-BOOK-S01 · E7
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `quoteId` | `string` | PK |  | E7 |
-| `roomId` | `string` | FK |  | → pp_room (R48) |
-| `providerId` | `string` | FK |  | → pp_provider (not drawn) |
+| `roomId` | `string` | FK |  | → PP Room Identity (R48) |
+| `providerId` | `string` | FK |  | → PP Provider Account (not drawn) |
 | `timeZone` | `string` |  |  | the property's IANA zone · E7 |
 | `customerId` | `string` | REF |  | our customer id (not drawn) |
 | `membershipTier` | `string` |  |  | 'STANDARD' | 'PREMIUM' · E7 |
@@ -971,11 +991,11 @@ PP owns these; they are not our tables. Each box lists what crosses the API, usi
 | `subtotal` | `Money` |  |  | E7 `price` |
 | `discount` | `Money` |  |  | E7 `price` |
 | `total` | `Money` |  |  | the amount CP charges · E7 |
-| `packageId` | `string` | FK | yes | → pp_discount_package (R61) · `discountPolicy` |
+| `packageId` | `string` | FK | yes | → PP Discount Package (R61) · `discountPolicy` |
 | `packageVersion` | `integer` |  | yes | `discountPolicy.version` |
 | `expiresAt` | `date-time` |  |  | 15 minutes after it is issued |
 
-#### <a id="tbl-pp_booking"></a>`pp_booking`
+#### <a id="tbl-pp_booking"></a>PP Booking · fields CP uses (was `pp_booking`)
 *Provider Portal (not ours)* — PP-owned reservation (PP's Primary Resource). A paid order PP refuses never becomes a booking; that REJECTED outcome exists only in E11.  
 **Requirements:** PP-BOOK-S01–S02, PP-MONEY-M01, M03 · E8, E9, E11
 
@@ -983,10 +1003,10 @@ PP owns these; they are not our tables. Each box lists what crosses the API, usi
 |---|---|---|---|---|
 | `bookingRef` | `string` | PK |  | E8 |
 | `cpOrderId` | `string` | REF |  | our `booking_order.order_id` (R52); a repeat is the same booking |
-| `quoteId` | `string` | FK |  | → pp_quote (R59) |
+| `quoteId` | `string` | FK |  | → PP Quote (R59) |
 | `customerId` | `string` | REF |  | our customer id (R54) |
-| `roomId` | `string` | FK |  | → pp_room (R47) |
-| `providerId` | `string` | FK |  | → pp_provider (not drawn) |
+| `roomId` | `string` | FK |  | → PP Room Identity (R47) |
+| `providerId` | `string` | FK |  | → PP Provider Account (not drawn) |
 | `quantity` | `integer` |  |  | ≤ adults + children (PP-BOOK-S02) |
 | `adults` | `integer` |  |  |  |
 | `children` | `integer` |  |  |  |
@@ -998,14 +1018,14 @@ PP owns these; they are not our tables. Each box lists what crosses the API, usi
 | `paymentRef` | `string` | REF |  | Stripe's payment ref passed on by CP (R53) · E8 |
 | `version` | `integer` |  |  | goes up on every change · E11 |
 
-#### <a id="tbl-pp_return_payout"></a>`pp_return_payout`
+#### <a id="tbl-pp_return_payout"></a>PP Return Payout · fields CP uses (was `pp_return_payout`)
 *Provider Portal (not ours)* — The provider's separate payout that returns the customer's money after a cancellation or a rejection (PP-MONEY-M02). Our `return_payout` is a copy of its status (R51).  
 **Requirements:** PP-MONEY-M02–M03 · E9, E11
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `payoutRef` | `string` | PK |  | Stripe's payout ref; E9/E11 report null until it is issued |
-| `bookingRef` | `string` | FK | yes | → pp_booking (R60); null when the paid order was rejected |
+| `bookingRef` | `string` | FK | yes | → PP Booking (R60); null when the paid order was rejected |
 | `cpOrderId` | `string` | REF |  | our order id (not drawn) |
 | `paymentRef` | `string` | REF |  | the original payment it returns (not drawn) |
 | `amount` | `Money` |  |  | E9, E11 |
@@ -1091,26 +1111,29 @@ Every relationship with its exact columns. Read as: one **parent** row relates t
 | R37 | `review_locator` (review_id) | `review_archive` (review_id) | 0..1 | 0..1 | REF | [§10](#g-reviews) | cross-store |
 | R38 | `booking_mirror` (booking_ref) | `review` (booking_ref) | 1 | 0..1 | REF | [§10](#g-reviews) | cross-store; one active review per booking |
 | R39 | `customer` (customer_id) | `review` (customer_id) | 1 | 0..* | REF | [§10](#g-reviews) | cross-store |
-| R40 | `pp_provider` (providerId) | `booking_order` (provider_id) | 1 | 0..* | REF | [§12](#g-pp) | PP-owned |
-| R41 | `pp_room` (roomId) | `booking_order` (room_id) | 1 | 0..* | REF | [§12](#g-pp) | PP-owned |
-| R42 | `pp_quote` (quoteId) | `booking_order` (quote_id) | 1 | 0..1 | REF | [§12](#g-pp) | PP-owned |
-| R43 | `pp_booking` (bookingRef) | `booking_mirror` (booking_ref) | 1 | 0..1 | REF | [§12](#g-pp) | PP-owned |
-| R44 | `pp_provider` (providerId) | `provider_review_state` (provider_id) | 1 | 0..1 | REF | [§12](#g-pp) | shard key |
-| R45 | `pp_provider` (providerId) | `notification_suggestion` (provider_id) | 1 | 0..* | REF | [§12](#g-pp) |  |
-| R46 | `pp_provider` (providerId) | `pp_room` (providerId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
-| R47 | `pp_room` (roomId) | `pp_booking` (roomId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
-| R48 | `pp_room` (roomId) | `pp_quote` (roomId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
-| R49 | `pp_city` (cityId) | `city` (city_id) | 1 | 0..1 | REF | [§12](#g-pp) | our copy of PP's city list (E3) |
-| R50 | `pp_discount_package` (packageId) | `booking_order` (discount_package_id) | 0..1 | 0..* | REF | [§12](#g-pp) | package the quote applied (E7) |
-| R51 | `pp_return_payout` (payoutRef) | `return_payout` (payout_ref) | 0..1 | 0..1 | REF | [§12](#g-pp) | our copy of the payout status (E9, E11) |
-| R52 | `booking_order` (order_id) | `pp_booking` (cpOrderId) | 1 | 0..1 | REF | [§12](#g-pp) | PP keeps our order id (E8) |
-| R53 | `payment_attempt` (gateway_payment_ref) | `pp_booking` (paymentRef) | 1 | 0..1 | REF | [§12](#g-pp) | proof of payment (E8) |
-| R54 | `customer` (customer_id) | `pp_booking` (customerId) | 1 | 0..* | REF | [§12](#g-pp) | PP keeps our customer id (E8) |
-| R55 | `pp_city` (cityId) | `pp_branch` (cityId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
-| R56 | `pp_provider` (providerId) | `pp_branch` (providerId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
-| R57 | `pp_branch` (branchId) | `pp_room` (branchId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
-| R58 | `pp_discount_package` (packageId) | `pp_room` (packageId) | 0..1 | 0..* | REF | [§12](#g-pp) | inside PP; the room's package |
-| R59 | `pp_quote` (quoteId) | `pp_booking` (quoteId) | 1 | 0..1 | REF | [§12](#g-pp) | inside PP |
-| R60 | `pp_booking` (bookingRef) | `pp_return_payout` (bookingRef) | 0..1 | 0..* | REF | [§12](#g-pp) | inside PP; null when rejected |
-| R61 | `pp_discount_package` (packageId) | `pp_quote` (packageId) | 0..1 | 0..* | REF | [§12](#g-pp) | inside PP |
+| R40 | PP `Provider Account` (providerId) | `booking_order` (provider_id) | 1 | 0..* | REF | [§12](#g-pp) | PP-owned |
+| R41 | PP `Room Identity` (roomId) | `booking_order` (room_id) | 1 | 0..* | REF | [§12](#g-pp) | PP-owned |
+| R42 | PP `Quote` (quoteId) | `booking_order` (quote_id) | 1 | 0..1 | REF | [§12](#g-pp) | PP-owned |
+| R43 | PP `Booking` (bookingRef) | `booking_mirror` (booking_ref) | 1 | 0..1 | REF | [§12](#g-pp) | PP-owned |
+| R44 | PP `Provider Account` (providerId) | `provider_review_state` (provider_id) | 1 | 0..1 | REF | [§12](#g-pp) | shard key |
+| R45 | PP `Provider Account` (providerId) | `notification_suggestion` (provider_id) | 1 | 0..* | REF | [§12](#g-pp) |  |
+| R46 | PP `Provider Account` (providerId) | PP `Room Identity` (providerId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP; no line on the shared ERD |
+| R47 | PP `Room Identity` (roomId) | PP `Booking` (roomId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
+| R48 | PP `Room Identity` (roomId) | PP `Quote` (roomId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
+| R49 | PP `City` (cityId) | `city` (city_id) | 1 | 0..1 | REF | [§12](#g-pp) | our copy of PP's city list (E3) |
+| R50 | PP `Discount Package` (packageId) | `booking_order` (discount_package_id) | 0..1 | 0..* | REF | [§12](#g-pp) | package the quote applied (E7) |
+| R51 | PP `Return Payout` (payoutRef) | `return_payout` (payout_ref) | 0..1 | 0..1 | REF | [§12](#g-pp) | our copy of the payout status (E9, E11) |
+| R52 | `booking_order` (order_id) | PP `Booking Request` (cpOrderId) | 1 | 0..1 | REF | [§12](#g-pp) | PP keeps our order id (E8) |
+| R53 | `payment_attempt` (gateway_payment_ref) | PP `Booking Request` (paymentRef) | 1 | 0..1 | REF | [§12](#g-pp) | proof of payment (E8) |
+| R54 | `customer` (customer_id) | PP `Booking` (customerId) | 1 | 0..* | REF | [§12](#g-pp) | PP keeps our customer id (E8) |
+| R55 | PP `City` (cityId) | PP `Branch` (cityId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
+| R56 | PP `Provider Account` (providerId) | PP `Branch` (providerId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
+| R57 | PP `Branch` (branchId) | PP `Room Identity` (branchId) | 1 | 0..* | REF | [§12](#g-pp) | inside PP |
+| R58 | PP `Discount Package` (packageId) | PP `Room Listing` (packageId) | 0..1 | 0..* | REF | [§12](#g-pp) | inside PP; the room's package |
+| R59 | PP `Quote` (quoteId) | PP `Booking` (quoteId) | 1 | 0..1 | REF | [§12](#g-pp) | inside PP |
+| R60 | PP `Booking` (bookingRef) | PP `Return Payout` (bookingRef) | 0..1 | 0..* | REF | [§12](#g-pp) | inside PP; no line on the shared ERD; null when rejected |
+| R61 | PP `Discount Package` (packageId) | PP `Quote` (policyId) | 0..1 | 0..* | REF | [§12](#g-pp) | inside PP |
+| R62 | `core_outbox` (message_id) | PP `Processed Message` (messageId) | 1 | 0..1 | REF | [§11](#g-integration) | cross-portal; PP ignores a repeated messageId |
+| R63 | `kafka_request` (request_id) | PP `Processed Message` (correlationId) | 1 | 0..1 | REF | [§11](#g-integration) | cross-portal; echoed in the reply |
+| R64 | PP `Pending Outgoing Message` (messageId) | `inbox_message` (source_event_id) | 1 | 0..1 | REF | [§11](#g-integration) | cross-portal; we ignore a repeated id |
 
