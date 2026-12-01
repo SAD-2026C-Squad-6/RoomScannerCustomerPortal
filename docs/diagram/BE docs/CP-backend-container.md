@@ -1,7 +1,7 @@
 # Customer Portal — Backend Container Diagram (v2)
 
-**Team 12 · Milestone 1 (ARCH-D01, ARCH-D05, ARCH-D06, M1-P02)** · Last updated: 2026-11-29
-**Diagram:** [`CP-diagram.drawio`](CP-diagram.drawio), sheet **"BE Container v2"** · **Related:** [data dictionary](CP-data-dictionary.md) · [data walkthrough](CP-walkthrough.md) · [API contract](../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../api-contract/PP-Agreement/CP-PP-Agreement.md)
+**Team 12 · Milestone 1 (ARCH-D01, ARCH-D05, ARCH-D06, M1-P02)** · Last updated: 2026-12-02
+**Diagram:** [`CP-diagram.drawio`](../CP-diagram.drawio), sheet **"BE Container v2"** · **Related:** [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md)
 
 This page does two things:
 1. **What changed from v1** (the first backend container draft) and why.
@@ -47,6 +47,33 @@ v1 already had the right overall shape: one modular-monolith application, busine
 - Everything below row 1 moved down 40 px (in the first v2 layout) so a line can run above the modules without touching the header text; "Check Premium" uses that lane.
 - No lines cross on the sheet.
 
+### Review fixes (1 Dec 2026)
+
+Made after checking v2 against the component diagrams and the Common Requirements:
+
+| # | Change | Why |
+|---|---|---|
+| 1 | The Stripe line is now one-way, **Booking & payment → Stripe "Create / confirm payment · HTTPS / REST"**, plus a new line **Stripe → Request handling "Signed webhook · HTTPS"** | Stripe's webhook calls our `POST /webhooks/stripe` endpoint, which lives in Request handling, as the Booking & payment component diagram shows |
+| 2 | New line **Events & notifications → Search "City time zone"** | The reminder time is 00:00 in the event city's time zone; the Events & notifications component diagram already has this call, so the container shows it too (ARCH-D06) |
+| 3 | **Partner client** and **Email & file clients** are purple, like Background jobs | They are shared support, not business modules; the key now reads "Blue = request handling and business modules · Purple = security and shared support" |
+| 4 | Shared support's use of the core database is in the hover text of the "Owned tables" line, the Partner client and Background jobs | Modules write outbox and Kafka request rows in their own transaction; the Partner client and Background jobs then read and update those rows. A separate line would cross three others, so it is described rather than drawn |
+| 5 | "Dispatch to module" is one-way, and "Schedule / execute" became **Background jobs → modules "Run due jobs"** | The key says the arrow is the direction of the call. Background jobs call the modules' external interfaces; modules schedule work by saving rows, not by calling Background jobs. "Partner operations" and "Eligibility / review status" stay two-way because both directions are real calls |
+| 6 | New line **Security → Account "Load account"** | Security needs the account (status, role, `auth_version`) to check a password at sign-in and that a token is still valid; workflow 3.1 step 3 uses this line |
+| 7 | The Booking & payment → Premium line reads **"Check entitlement / Activate Premium"** | When Stripe confirms a Premium payment only later, by webhook (7i), Booking & payment tells Premium to activate, so Premium activates only after a confirmed success. The Booking & payment component diagram draws this as Payment service → Premium "Activate Premium" |
+| 8 | The key reads **"Grey = the frontend, external systems and the partner"** | The frontend box is grey, but the key only listed external systems and the partner. Both component diagrams' keys say the same |
+
+### Frontend alignment (1 Dec 2026, later)
+
+The frontend diagrams use Stripe's hosted checkout page and Google's authorization-code flow, so the API contract and this sheet were changed to match them (details in [FE-diagram-conflicts.md](../FE%20docs/FE-diagram-conflicts.md)). Text only; no box or line moved.
+
+| # | Change | Why |
+|---|---|---|
+| 1 | Booking & payment → Stripe reads **"Create checkout session · HTTPS / REST"** (it was "Create / confirm payment", review fix 1) | The customer pays on Stripe's hosted page; the backend only creates the session and closes it when the quote expires. The result still comes only from the signed webhook |
+| 2 | Account → Google Identity reads **"Exchange code, verify ID token · HTTPS (OIDC)"** | Google sends the browser back with a one-time code; the backend swaps it for Google's tokens and verifies the ID token, so the browser never holds Google's tokens |
+| 3 | The frontend box reads **"[React · Vite]"** | The frontend diagrams name React and Vite |
+| 4 | The Booking & payment module says "Stripe checkout"; the hover text of "Check entitlement / Activate Premium" no longer says "only later" | With the hosted page, every Premium payment is confirmed by the webhook, so Premium is always activated that way (review fix 7) |
+| 5 | Auth Redis also lists "Google sign-in tickets", and Security → Auth Redis reads **"Revocation, lockout, sign-in tickets · Redis"** (2 Dec) | The Google sign-in keeps its state and the one-time ticket in Auth Redis for 10 minutes, as the contract says; Security already owns the line to that store |
+
 ### What stayed the same
 
 Layout style and colours, the backend / business modules / shared support boundaries, Security and Request handling, Partner client, Background jobs, Email & file clients, the Review → shards / cache lines, Booking ↔ Review eligibility, the Premium entitlement checks from Events and Booking, and Premium paying through the payment part.
@@ -75,7 +102,7 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
 | Premium | USD 100 annual subscription, entitlement, expiry | CP-SUB | §6 Premium |
 | Events & notifications | Admin events, Premium favourites, 2-month reminder timing; inbox, live push, notification emails | CP-EVENT; CP-MONEY-S01/M02, CP-SUB-S02 (notices) | §7 Events + §8 Notifications |
 | Search | Room search, provider details, city list copy | CP-SEARCH | §5 Reference data |
-| Booking & payment | Quote → order, Stripe charge, booking after payment, cancellation, PP outcomes; the Premium fee charge | CP-BOOK, CP-MONEY, CP-SUB-S01 (charge) | §9 Booking and payment |
+| Booking & payment | Quote → order, Stripe checkout, booking after payment, cancellation, PP outcomes; the Premium payment | CP-BOOK, CP-MONEY, CP-SUB-S01 (payment) | §9 Booking and payment |
 | Review | Reviews (Primary Resource), archive, rating statistics | CP-RATING | §10 Reviews |
 
 **Why two of the modules combine two features.** BE-M01 allows a module per "business feature or related feature group".
@@ -98,7 +125,7 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
 |---|---|---|
 | Core database | PostgreSQL | All non-review data; one transaction can change an order and write its outbox message together, so nothing is lost if the app crashes |
 | Review shards | PostgreSQL × 2 | Reviews are our Primary Resource and must be sharded (BE-M07). The shard key is `provider_id`, so one provider's reviews, scores, archive and statistics stay on one shard and rating queries touch only one shard |
-| Auth Redis | Redis, dedicated instance | CP-LOGIN-M04 requires a *dedicated* Redis for JWE revocation; it also holds the 5-failures-in-60-s lockout counters (CP-LOGIN-M02) |
+| Auth Redis | Redis, dedicated instance | CP-LOGIN-M04 requires a *dedicated* Redis for JWE revocation; it also holds the 5-failures-in-60-s lockout counters (CP-LOGIN-M02) and, for Google sign-in, the sign-in state and one-time tickets (10 minutes each) |
 | Cache Redis | Redis | BE-M08 caching: rating statistics are cached for 60 s under a key that includes `statistics_version`, so a new or edited review makes the old entry unused immediately |
 | MinIO | S3-compatible object storage | Avatars are files, not table data; the database keeps only the object key (`customer.avatar_object_key`) |
 
@@ -116,8 +143,8 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
 
 | System | Used for | Protocol on the diagram |
 |---|---|---|
-| Google Identity | Google sign-in (CP-REG-U01, CP-LOGIN-U01) | Verify ID token · HTTPS (OIDC) |
-| Stripe | Booking and Premium payments; sandbox mode only (B10) | Charge · status · signed webhooks · HTTPS / REST |
+| Google Identity | Google sign-in with the authorization-code flow (CP-REG-U01, CP-LOGIN-U01) | Exchange code, verify ID token · HTTPS (OIDC) |
+| Stripe | Booking and Premium payments on Stripe's hosted checkout page; sandbox mode only (B10) | Create checkout session · HTTPS / REST; Stripe → Request handling: signed webhook · HTTPS |
 | Mailtrap | Activation, booking and Premium emails | Send email · SMTP / TLS |
 | MinIO | Resized avatar images | Read / write avatars · S3 API (HTTPS) |
 
@@ -140,7 +167,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 1. **Frontend → Request handling** — `POST /auth/login` · REST / HTTPS.
 2. **Request handling → Security** — check the request; Security reads **Auth Redis** for the failed-login counter (lockout after 5 failures in 60 s).
 3. **Security → Account module** — check email/phone + password against the core database.
-   - *Google:* the frontend sends `POST /auth/sso` instead; **Account module → Google Identity** — verify the ID token · HTTPS (OIDC).
+   - *Google:* the browser opens `GET /auth/sso/google` and signs in on Google's page; Google sends it back to `GET /auth/sso/google/callback` in **Request handling**. **Account module → Google Identity** — swap the code for Google's tokens and verify the ID token · HTTPS (OIDC). The backend sends the browser to the frontend's sign-in result page with a one-time ticket (**Security** keeps it in **Auth Redis** for 10 minutes, with the sign-in state), which the frontend exchanges with `POST /auth/sso/session` (existing account) or `POST /auth/sso/register` (new account).
 4. **Account module** issues a JWE access token + refresh token; the response goes back through **Request handling → Frontend**.
 5. Later requests carry the JWE; **Security** rejects tokens listed as revoked in **Auth Redis** (logout, CP-LOGIN-M03).
 
@@ -148,7 +175,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 
 1. **Frontend → Request handling → Booking & payment module** — the customer chooses a room. The module asks the **Premium module** for the membership tier ("Check entitlement").
 2. **Booking & payment → Partner client → Message broker → Provider Portal** — `booking.quote.create` · Kafka. PP's quote comes back the same way and the module saves the order.
-3. **Booking & payment → Stripe** — charge the quote total · HTTPS. Stripe confirms with a signed webhook to **Request handling → Booking & payment**.
+3. **Booking & payment → Stripe** — `POST /payments` creates a checkout session for the quote total · HTTPS / REST. The browser pays on Stripe's hosted page and returns to the frontend's result page. Only Stripe's signed webhook settles the payment: **Stripe → Request handling → Booking & payment** (`POST /webhooks/stripe`). The result page reads `GET /orders/{orderId}`.
 4. Only after a successful payment: **Booking & payment → Partner client → Kafka → Provider Portal** — `booking.create` with the payment reference. PP replies `PENDING_APPROVAL`.
 5. When the receptionist confirms or cancels, **Provider Portal → Kafka → Partner client → Booking & payment** — `booking.outcome.record`.
 6. **Booking & payment → Events & notifications** ("Booking outcomes") → **Request handling → Frontend** — live notification · WebSocket (WSS); plus a confirmation email via **Email & file clients → Mailtrap** · SMTP.
@@ -157,7 +184,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 ### 3.3 Event reminder with provider suggestions
 
 1. **Frontend → Request handling → Events & notifications module** — a Premium customer favourites an event; the module asks **Premium** ("Check Premium").
-2. The module stores the reminder time: 00:00 city time on (start date − 2 months − 1 day), or immediately if that moment has passed.
+2. The module asks the **Search module** for the event city's time zone ("City time zone") and stores the reminder time: 00:00 city time on (start date − 2 months − 1 day), or immediately if that moment has passed.
 3. At that time, **Background jobs → Events & notifications → Partner client → Kafka → Provider Portal** — `event.favorited` (Premium is checked again first).
 4. **Provider Portal → Kafka (`cp.events`) → Partner client → Events & notifications** — `event.notification` with the top 2 providers, received by a dedicated consumer (CP-EVENT-U02).
 5. Inside the same module, the suggestion becomes an inbox notification → **Request handling → Frontend** ("Push to browser") · WebSocket.
@@ -174,8 +201,8 @@ Each step names the box it passes through, so the flow can be followed on the sh
 
 ## Open points
 
-- **Component diagrams (#16)** will zoom into **Booking & payment** and **Events & notifications**, and use the Spring Boot stack (not Node.js).
-- The plan for both is in [BE-component-diagrams.md](BE-component-diagrams.md). The frontend booking endpoints it needs (`POST /orders`, `POST /orders/{orderId}/cancel`) and the Stripe webhook (`POST /webhooks/stripe`) were added to the Internal contract (§7g – 7i) on 30/11.
-- **The frontend container diagram (#15)** should use the same two arrows: REST down to the backend, WebSocket up to the frontend.
+- **Component diagrams (#16)** are drawn: sheets "BE - Booking and Payment" and "BE-Noti & Event", both on the Spring Boot stack. Kiếm Minh still has to review Booking & payment.
+- The plan and the as-drawn notes for both are in [BE-component-diagrams.md](BE-component-diagrams.md). The frontend booking endpoints it needs (`POST /orders`, `POST /orders/{orderId}/cancel`) and the Stripe webhook (`POST /webhooks/stripe`) were added to the Internal contract (§7g – 7i) on 30/11. `GET /orders/{orderId}` (7j) and the Google sign-in endpoints followed on 1/12, to match the frontend diagrams.
+- **The frontend container diagram (#15)** uses the same two arrows: HTTPS / JSON down to the backend, WebSocket up to the frontend (checked 1 Dec).
 - **Mailtrap and MinIO** are development defaults; replacing them later changes only the Email & file clients box.
 - **v1 is not kept in `CP-diagram.drawio`** — its sheet was removed before it was committed. This page is the record of what changed.

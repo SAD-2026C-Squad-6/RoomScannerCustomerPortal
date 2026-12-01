@@ -5,6 +5,17 @@
 **Applied with two small adjustments:** the caption (#20) also moved 50 px down, because the PP frame had moved 50 px down and its bottom edge would otherwise cut through the text; the last bend of the line in #10 moved 2.5 px so the line meets the centre of the `correlationId` row.
 **Checked against:** our data dictionary, what the two teams agreed for the API and Kafka, and a layout check (overlaps, lines through tables or notes, loose line ends)
 
+> **Now superseded by sheets "Shared ERD v3" and "Shared ERD v4" (2 Dec 2026).** v3 is v2 with every fix below. It differs from v2 in these ways:
+>
+> - The Discount Package → Quote line (`policyId`) is settled: it is now green, like its component, and has no "A2: confirm" label.
+> - Five lines were re-routed: three from Provider Account and the two from our `customer` into PP Quote and PP Booking Request.
+> - Our CP Redis note lists the Google sign-in keys (`sso-state:{state}` and `sso-ticket:{ticket}`, 10 minutes each).
+> - Every one of the 84 lines carries a relationship name (italic, in the line colour), read from the one end to the many end. The key legend explains this.
+>
+> **Sheet "Shared ERD v4" is the copy to submit.** It is v3 with every relationship name written as a sentence: first table, *relationship*, second table, e.g. customer *places* booking_order. The data dictionary's relationship index uses the same sentences.
+>
+> The names on Group 10's lines are our proposal, for Group 10 to check.
+
 Most of the sheet is right (see "Checked and fine" at the end). There are 23 fixes, grouped by who owns them.
 
 ## How to apply

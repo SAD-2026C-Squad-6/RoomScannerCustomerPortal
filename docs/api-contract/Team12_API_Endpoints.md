@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-11-30 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-01 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
 > This file documents the Customer Portal subsystem's API surface, organized **feature by feature
@@ -25,44 +25,48 @@ Legend for Tag: `[I]` Internal (CP only) · `[P]` Partner (crosses to PP). Direc
 | 1 | Registration | [`POST /auth/register`](#ep-register) | [I] | email, phone, country, birthday, password → customer id + PENDING_ACTIVATION; create a local account | REST · POST | CP-REG-S01/S02, M01–M04 |
 | 2 | Registration | [`GET /auth/activate`](#ep-activate) | [I] | activation token → ACTIVE status; enable login after email activation | REST · GET | CP-REG-S03 |
 | 3 | Registration | [`GET /countries`](#ep-countries) | [I] | — → country code/name list; populate the country-of-residence selector | REST · GET | CP-REG-S04 |
-| 4 | Registration | [`POST /auth/sso/register`](#ep-sso-register) | [I] | Google idToken + missing fields → SSO customer id; register via Google | REST · POST | CP-REG-U01/U02 |
-| 5 | Login | [`POST /auth/login`](#ep-login) | [I] | email or phone + password → access token (JWS→JWE) + role; authenticate a local account | REST · POST | CP-LOGIN-S01/S02, M01/M02 |
-| 6 | Login | [`POST /auth/logout`](#ep-logout) | [I] | bearer token → 204; revoke the token in Redis | REST · POST | CP-LOGIN-M03/M04 |
-| 7 | Login | [`POST /auth/refresh`](#ep-refresh) | [I] | refresh token → new access token; keep the session alive without re-login | REST · POST | CP-LOGIN-U01/U02 |
-| 8 | Profile | [`GET /customers/me`](#ep-profile-get) | [I] | bearer token → own profile incl. membership tier; show account/contact info | REST · GET | CP-PROFILE-S01 |
-| 9 | Profile | [`PUT /customers/me`](#ep-profile-put) | [I] | changed fields (phone, country) → saved profile; edit own account info | REST · PUT | CP-PROFILE-S01 |
-| 10 | Profile | [`POST /customers/me/avatar`](#ep-avatar) | [I] | image file → avatar URL; upload + auto-resize an avatar | REST · POST (multipart) | CP-PROFILE-M01 |
-| 11 | Room search | [`GET /search`](#ep-search) | [P] CP→PP | city, term, room type, services, dates → matching providers + room summaries; find accommodation | REST · GET (U: Kafka) | CP-SEARCH-S01–M03 / PP-SEARCH-S01–U02 |
-| 12 | Room search | [`GET /providers/{id}/rooms`](#ep-provider-rooms) | [P] CP→PP | provider id → room listings (price, qty, images, amenities, Premium discount); show a provider's rooms | REST · GET | CP-SEARCH-S03 / PP-SEARCH-S03 |
-| 13 | Room search | [`GET /cities` → PP](#ep-pp-cities) | [P] CP→PP | — → PP's city list (id, name, country, time zone); the same city ids in search, events and PP branches | REST · GET (U: Kafka) | CP-SEARCH-S01, CP-EVENT-S01 / PP-ROOM-S01, PP-EVENT-S01 |
-| 14 | Premium | [`POST /subscriptions`](#ep-subscriptions) | [I] | payment token → PREMIUM status + period; buy the $100/yr membership | REST · POST | CP-SUB-S01/S02 |
-| 15 | Premium | [`GET /subscriptions/me`](#ep-subscriptions) | [I] | bearer token → current membership status/period; show entitlement | REST · GET | CP-SUB-S02 |
-| 16 | Events | [`POST /admin/events`](#ep-events) | [I] | event name, city id, location, start/end time → event id; admin creates a regional event | REST · POST | CP-EVENT-S01 |
-| 17 | Events | [`PUT /admin/events/{id}`](#ep-events) | [I] | event id + version + changed fields / CANCELLED → saved event; admin manages or cancels an event | REST · PUT | CP-EVENT-S01, U03 |
-| 18 | Events | [`GET /cities`](#ep-events) | [I] | — → CP's copy of PP's city list (id, name, country, time zone); pick an event's city / search city | REST · GET | CP-EVENT-S01, CP-SEARCH-S01 |
-| 19 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) + city/date filters → page of events; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
-| 20 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite + notification due time; Premium favorites an event | REST · POST | CP-EVENT-M01 |
-| 21 | Events | [`DELETE /events/{id}/favorite`](#ep-events) | [I] | event id → 204; Premium removes a favorite | REST · DELETE | CP-EVENT-M01 |
-| 22 | Events | [Event → provider suggestions](#ep-event-suggestions) | [P] CP→PP, PP→CP | event id + city → top-2 providers in that city; suggest stays for a favorited event | Kafka (REST fallback) | CP-EVENT-M02/M03, U01–U03 / PP-EVENT-S02/M01/U01-02 |
-| 23 | Premium | [Premium discount inside room details](#ep-discount) | [P] CP→PP | returned in `GET /providers/{id}/rooms` (no separate call): the room's Premium package (type, value); display only — the charged price comes from the quote | REST · GET (U: Kafka, with room details) | CP §3 Discounts, CP-MONEY-M01 / PP-DISCOUNT-S01/S02 |
-| 24 | Reviews | [`POST /reviews`](#ep-reviews) | [I] | provider, booking ref, overall + subcategory stars/feedback → review id; write a review | REST · POST | CP-RATING-S01–S03, M01/M02 |
-| 25 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
-| 26 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + version + changed fields → updated review (409 on a stale version); edit own review | REST · PUT | CP-RATING-S02 |
-| 27 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → 204; move to the archive, keep references | REST · DELETE | CP-RATING-S04 |
-| 28 | Reviews | [`GET /providers/{id}/rating-stats`](#ep-rating-stats) | [P] PP→CP | provider id → CP-calculated Overall + subcategory stats + feedback %; PP displays stats | REST · GET (U: Kafka) | CP-RATING-M03, U01/U02 / PP-RATING-S01/M01/U01 |
-| 29 | Reviews | [Review eligibility → PP](#ep-review-eligibility) | [P] CP→PP | booking ref + customer id → provider, eligible flag, first stay day, time zone, reason; allow reviews only from the first day of a confirmed stay | REST · GET (U: Kafka) | CP-RATING-S01 / PP-BOOK-S01, PP-RATING-S01 |
-| 30 | Booking | [`POST /quotes` → PP](#ep-booking-quote) | [P] CP→PP | room, dates, qty, tourist counts, membership → quote id + subtotal/discount/total + policy + property time zone + expiry; fix the price to charge before payment | REST · POST (U: Kafka) | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S01/S02, PP-BOOK-S01 |
-| 31 | Payment | [`POST /payments`](#ep-payments) | [I] CP→gateway | CP order id + payment token → SUCCEEDED/FAILED + payment ref + exact cause; pay first — the ref is passed to PP in the booking order | REST · POST | CP-MONEY-S01/M01 / PP-MONEY-M01 |
-| 32 | Booking | [`POST /bookings` → PP](#ep-booking-create) | [P] CP→PP | CP order id, customer, membership, room, qty, tourist counts, dates **+ payment ref** → booking ref + PENDING_APPROVAL; reserve rooms only after a successful payment | REST · POST (U: Kafka) | CP-BOOK-S01/S02, CP-MONEY-M01 / PP-BOOK-S01/S02, PP-MONEY-M01 |
-| 33 | Booking | [`POST /bookings/{ref}/cancel`](#ep-booking-cancel) | [P] CP→PP | booking ref → cancelled booking + original payment ref + **return-payout** status (separate provider→customer payout, not a refund) | REST · POST (U: Kafka) | CP-MONEY-M02/M03 / PP-MONEY-M02/M03 |
-| 34 | Booking | [`POST /booking-outcomes`](#ep-booking-outcome) | [P] PP→CP | outcome id + version, booking status, payment ref, return payout → ack; PP reports confirmation / cancellation / payout status, CP notifies the customer in real time | REST · POST (U: Kafka) | CP-MONEY-S01/M02/M03 / PP-MONEY-S01/M02/M03 |
-| 35 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
-| 36 | Booking | [`POST /orders`](#ep-orders) | [I] | room, dates, qty, tourist counts → order id + DRAFT + quoted price (subtotal/discount/total) + expiry; CP gets the quote from PP (7a) and keeps it in its own order | REST · POST | CP-BOOK-S01/S02, CP-MONEY-M01 |
-| 37 | Booking | [`POST /orders/{id}/cancel`](#ep-order-cancel) | [I] | order id (+ reason) → 202 REQUESTED; CP checks the cancellation window, then cancels at PP (7d); the result arrives via 7d / 7e | REST · POST | CP-MONEY-M02/M03 |
-| 38 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe payment event → 200; the final payment status when the 7b / 5a call did not get it | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
-| 39 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
-| 40 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
-| 41 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → each new notification pushed as it is created; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
+| 4 | Registration | [`GET /auth/sso/google`](#ep-sso-google) | [I] | — → redirect to Google's sign-in page; start a Google registration or login | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
+| 5 | Registration | [`GET /auth/sso/google/callback`](#ep-sso-google) | [I] Google→CP | code + state → ID token verified; redirect to the frontend with a one-time ticket + next step (LOGIN / REGISTER) | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
+| 6 | Registration | [`POST /auth/sso/register`](#ep-sso-register) | [I] | one-time ticket + missing fields → SSO customer id + session (access + refresh token); register via Google | REST · POST | CP-REG-U01/U02 |
+| 7 | Login | [`POST /auth/login`](#ep-login) | [I] | email or phone + password → access token (JWS→JWE) + refresh token + role; authenticate a local account | REST · POST | CP-LOGIN-S01/S02, M01/M02 |
+| 8 | Login | [`POST /auth/sso/session`](#ep-sso-session) | [I] | one-time ticket → access token (JWE) + refresh token + role; log in with a Google-linked account | REST · POST | CP-LOGIN-U01/U02 |
+| 9 | Login | [`POST /auth/logout`](#ep-logout) | [I] | bearer token → 204; revoke the token in Redis and end the login session (its refresh token stops working) | REST · POST | CP-LOGIN-M03/M04 |
+| 10 | Login | [`POST /auth/refresh`](#ep-refresh) | [I] | refresh token → new access token + new refresh token (rotated); keep the session alive without re-login | REST · POST | CP-LOGIN-U01/U02 |
+| 11 | Profile | [`GET /customers/me`](#ep-profile-get) | [I] | bearer token → own profile incl. membership tier; show account/contact info | REST · GET | CP-PROFILE-S01 |
+| 12 | Profile | [`PUT /customers/me`](#ep-profile-put) | [I] | changed fields (phone, country) → saved profile; edit own account info | REST · PUT | CP-PROFILE-S01 |
+| 13 | Profile | [`POST /customers/me/avatar`](#ep-avatar) | [I] | image file → avatar URL; upload + auto-resize an avatar | REST · POST (multipart) | CP-PROFILE-M01 |
+| 14 | Room search | [`GET /search`](#ep-search) | [P] CP→PP | city, term, room type, services, dates → matching providers + room summaries; find accommodation | REST · GET (U: Kafka) | CP-SEARCH-S01–M03 / PP-SEARCH-S01–U02 |
+| 15 | Room search | [`GET /providers/{id}/rooms`](#ep-provider-rooms) | [P] CP→PP | provider id → room listings (price, qty, images, amenities, Premium discount); show a provider's rooms | REST · GET | CP-SEARCH-S03 / PP-SEARCH-S03 |
+| 16 | Room search | [`GET /cities` → PP](#ep-pp-cities) | [P] CP→PP | — → PP's city list (id, name, country, time zone); the same city ids in search, events and PP branches | REST · GET (U: Kafka) | CP-SEARCH-S01, CP-EVENT-S01 / PP-ROOM-S01, PP-EVENT-S01 |
+| 17 | Premium | [`POST /subscriptions`](#ep-subscriptions) | [I] | Idempotency-Key → PENDING_PAYMENT purchase + Stripe checkout page; buy the $100/yr membership, activated when Stripe's webhook confirms the payment | REST · POST | CP-SUB-S01/S02 |
+| 18 | Premium | [`GET /subscriptions/me`](#ep-subscriptions) | [I] | bearer token → current membership status/period + latest purchase status; show entitlement and the Premium payment result | REST · GET | CP-SUB-S02 |
+| 19 | Events | [`POST /admin/events`](#ep-events) | [I] | event name, city id, location, start/end time → event id; admin creates a regional event | REST · POST | CP-EVENT-S01 |
+| 20 | Events | [`PUT /admin/events/{id}`](#ep-events) | [I] | event id + version + changed fields / CANCELLED → saved event; admin manages or cancels an event | REST · PUT | CP-EVENT-S01, U03 |
+| 21 | Events | [`GET /cities`](#ep-events) | [I] | — → CP's copy of PP's city list (id, name, country, time zone); pick an event's city / search city | REST · GET | CP-EVENT-S01, CP-SEARCH-S01 |
+| 22 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) + city/date filters → page of events; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
+| 23 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite + notification due time; Premium favorites an event | REST · POST | CP-EVENT-M01 |
+| 24 | Events | [`DELETE /events/{id}/favorite`](#ep-events) | [I] | event id → 204; Premium removes a favorite | REST · DELETE | CP-EVENT-M01 |
+| 25 | Events | [Event → provider suggestions](#ep-event-suggestions) | [P] CP→PP, PP→CP | event id + city → top-2 providers in that city; suggest stays for a favorited event | Kafka (REST fallback) | CP-EVENT-M02/M03, U01–U03 / PP-EVENT-S02/M01/U01-02 |
+| 26 | Premium | [Premium discount inside room details](#ep-discount) | [P] CP→PP | returned in `GET /providers/{id}/rooms` (no separate call): the room's Premium package (type, value); display only — the charged price comes from the quote | REST · GET (U: Kafka, with room details) | CP §3 Discounts, CP-MONEY-M01 / PP-DISCOUNT-S01/S02 |
+| 27 | Reviews | [`POST /reviews`](#ep-reviews) | [I] | provider, booking ref, overall + subcategory stars/feedback → review id; write a review | REST · POST | CP-RATING-S01–S03, M01/M02 |
+| 28 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
+| 29 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + version + changed fields → updated review (409 on a stale version); edit own review | REST · PUT | CP-RATING-S02 |
+| 30 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → 204; move to the archive, keep references | REST · DELETE | CP-RATING-S04 |
+| 31 | Reviews | [`GET /providers/{id}/rating-stats`](#ep-rating-stats) | [P] PP→CP | provider id → CP-calculated Overall + subcategory stats + feedback %; PP displays stats | REST · GET (U: Kafka) | CP-RATING-M03, U01/U02 / PP-RATING-S01/M01/U01 |
+| 32 | Reviews | [Review eligibility → PP](#ep-review-eligibility) | [P] CP→PP | booking ref + customer id → provider, eligible flag, first stay day, time zone, reason; allow reviews only from the first day of a confirmed stay | REST · GET (U: Kafka) | CP-RATING-S01 / PP-BOOK-S01, PP-RATING-S01 |
+| 33 | Booking | [`POST /quotes` → PP](#ep-booking-quote) | [P] CP→PP | room, dates, qty, tourist counts, membership → quote id + subtotal/discount/total + policy + property time zone + expiry; fix the price to charge before payment | REST · POST (U: Kafka) | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S01/S02, PP-BOOK-S01 |
+| 34 | Payment | [`POST /payments`](#ep-payments) | [I] CP→gateway | CP order id → PENDING + Stripe checkout page; pay first — Stripe's webhook confirms the payment, then the payment ref is passed to PP in the booking order | REST · POST | CP-MONEY-S01/M01 / PP-MONEY-M01 |
+| 35 | Booking | [`POST /bookings` → PP](#ep-booking-create) | [P] CP→PP | CP order id, customer, membership, room, qty, tourist counts, dates **+ payment ref** → booking ref + PENDING_APPROVAL; reserve rooms only after a successful payment | REST · POST (U: Kafka) | CP-BOOK-S01/S02, CP-MONEY-M01 / PP-BOOK-S01/S02, PP-MONEY-M01 |
+| 36 | Booking | [`POST /bookings/{ref}/cancel`](#ep-booking-cancel) | [P] CP→PP | booking ref → cancelled booking + original payment ref + **return-payout** status (separate provider→customer payout, not a refund) | REST · POST (U: Kafka) | CP-MONEY-M02/M03 / PP-MONEY-M02/M03 |
+| 37 | Booking | [`POST /booking-outcomes`](#ep-booking-outcome) | [P] PP→CP | outcome id + version, booking status, payment ref, return payout → ack; PP reports confirmation / cancellation / payout status, CP notifies the customer in real time | REST · POST (U: Kafka) | CP-MONEY-S01/M02/M03 / PP-MONEY-S01/M02/M03 |
+| 38 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
+| 39 | Booking | [`POST /orders`](#ep-orders) | [I] | room, dates, qty, tourist counts → order id + DRAFT + quoted price (subtotal/discount/total) + expiry; CP gets the quote from PP (7a) and keeps it in its own order | REST · POST | CP-BOOK-S01/S02, CP-MONEY-M01 |
+| 40 | Booking | [`POST /orders/{id}/cancel`](#ep-order-cancel) | [I] | order id (+ reason) → 202 REQUESTED; CP checks the cancellation window, then cancels at PP (7d); the result arrives via 7d / 7e | REST · POST | CP-MONEY-M02/M03 |
+| 41 | Booking | [`GET /orders/{id}`](#ep-order-get) | [I] | order id → one order: booking fields + payment status, exact failure cause, expiry; payment result page and booking details | REST · GET | CP-BOOK-S02, CP-MONEY-M01 |
+| 42 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe checkout / payment event → 200; the only source of a payment's final result (booking and Premium) | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
+| 43 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
+| 44 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
+| 45 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → each new notification pushed as it is created; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
 
 ---
 
@@ -292,13 +296,61 @@ Selectable country-of-residence list (CP-REG-S04; not the phone code or accommod
 { "countries": [ { "code": "VN", "name": "Vietnam" }, { "code": "TW", "name": "Taiwan" } ] }
 ```
 
+### <a id="ep-sso-google"></a>`GET /auth/sso/google` and `GET /auth/sso/google/callback`  · U
+Google sign-in uses Google's **authorization-code flow**: the browser goes to Google's sign-in page and comes back
+to the CP backend, which talks to Google directly. The browser never holds Google's tokens. One flow serves both a
+first Google registration (CP-REG-U01/U02) and a later Google login (CP-LOGIN-U01).
+
+**Protocol · direction:** REST · GET (browser redirects) · `[Internal]` CP frontend → CP backend → Google (OpenID Connect)
+**Data exchanged:** no body. `GET /auth/sso/google` → `302` to Google's sign-in page. Google → `GET
+/auth/sso/google/callback?code=…&state=…` → CP swaps the code for Google's tokens, verifies the ID token, and sends
+`302` to the frontend's sign-in result page with a one-time `ticket` and `next = LOGIN | REGISTER`.
+**Purpose:** Prove the customer's Google identity on the server, then give the frontend a short-lived ticket it
+exchanges for a CP session (`POST /auth/sso/session`) or a new account (`POST /auth/sso/register`).
+**SRS:** CP-REG-U01, U02; CP-LOGIN-U01.
+
+**Steps**
+
+1. The frontend sends the browser to `GET /auth/sso/google`. CP creates a random `state` and a PKCE verifier, keeps
+   them for 10 minutes, and redirects to Google with `scope=openid email profile`.
+2. Google sends the browser to `GET /auth/sso/google/callback`. CP checks `state`, swaps `code` (with the PKCE
+   verifier and the client secret, which stays on the backend) for Google's tokens, and verifies the ID token
+   (signature, `iss`, `aud`, `exp`).
+3. CP looks up `sso_identity` by Google's `sub`: found → `next=LOGIN`; not found → `next=REGISTER`.
+4. CP keeps a one-time `ticket` in Auth Redis (Google `sub`, email, name; valid **10 minutes**, deleted on first
+   use) and redirects the browser to the frontend.
+
+**Schema**
+
+```jsonc
+// GET /auth/sso/google — no parameters
+// Response 302 → Location: https://accounts.google.com/o/oauth2/v2/auth?client_id=…&redirect_uri=…/auth/sso/google/callback
+//                &response_type=code&scope=openid%20email%20profile&state=…&code_challenge=…&code_challenge_method=S256
+
+// GET /auth/sso/google/callback — query parameters from Google
+{ "code": "string", "state": "string" }     // or { "error": "string", "state": "string" } when the customer cancels at Google
+// Response 302 → Location: {frontend}/auth/sso/result?ticket=…&next=LOGIN|REGISTER   (the frontend's sign-in result page)
+// Response 302 → Location: {frontend}/auth/sso/result?error=SSO_FAILED                (cancelled at Google, bad state, or the ID token failed the check)
+```
+
+**Example**
+
+```http
+GET /auth/sso/google/callback?code=4/0AeanS0b...&state=st_7f3a9c
+→ 302 Location: https://app.roomscanner.example/auth/sso/result?ticket=sso_01HQ9AB222&next=REGISTER
+```
+
+**Setup:** the callback address is registered in the Google Cloud console as an authorized redirect URI; the client
+secret stays on the backend.
+
 ### <a id="ep-sso-register"></a>`POST /auth/sso/register`  · U
 Register via **Google** SSO, prompt missing fields, **no local-password access**, no local email
-validation (CP-REG-U01/U02). _(Account sharding, CP-REG-U03, is out of scope — see Level strategy.)_
+validation (CP-REG-U01/U02). The frontend calls it when the sign-in result page gets `next=REGISTER`.
+_(Account sharding, CP-REG-U03, is out of scope — see Level strategy.)_
 
 **Protocol · direction:** REST · POST · `[Internal]`
-**Data exchanged:** Google `idToken` + any prompted missing fields → `customerId`,
-`ACTIVE`, `authMethod: "SSO"`.
+**Data exchanged:** the one-time `ticket` from the Google sign-in + the prompted fields → `customerId`, `ACTIVE`,
+`authMethod: "SSO"` + a CP session (access token, refresh token + role), so the customer is signed in straight away.
 **Purpose:** Create a persistent SSO account via Google without a local password.
 **SRS:** CP-REG-U01, U02.
 
@@ -307,24 +359,30 @@ validation (CP-REG-U01/U02). _(Account sharding, CP-REG-U03, is out of scope —
 ```jsonc
 // Request
 {
-  "provider": "GOOGLE",                     // SSO provider chosen by the squad
-  "idToken": "string",                     // Google ID token the backend verifies
+  "ticket": "string",                      // one-time ticket from GET /auth/sso/google/callback (next=REGISTER)
   "countryOfResidence": "string",         // prompted if missing from the provider profile
   "birthday": "date"                        // prompted if missing
 }
-// Response 201 → { customerId, status, authMethod: "SSO" }
+// Response 201 → { customerId, status, authMethod: "SSO", accessToken, tokenType, expiresIn, refreshToken, role }
+//   the session fields are the same as in POST /auth/login
+// Response 401 → Error "SSO_TICKET_INVALID" (unknown, already used or older than 10 minutes — sign in with Google again)
+// Response 409 → Error "SSO_ALREADY_REGISTERED" (this Google account already has a CP account — use POST /auth/sso/session)
 ```
 
 **Example**
 
 ```json
 // Request
-{ "provider": "GOOGLE", "idToken": "ya29.A0ARrda...", "countryOfResidence": "VN", "birthday": "2001-04-06" }
+{ "ticket": "sso_01HQ9AB222", "countryOfResidence": "VN", "birthday": "2001-04-06" }
 ```
 
 ```json
 // Response 201
-{ "customerId": "cus_01HQ9AA111", "status": "ACTIVE", "authMethod": "SSO" }
+{
+  "customerId": "cus_01HQ9AA111", "status": "ACTIVE", "authMethod": "SSO",
+  "accessToken": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...", "tokenType": "Bearer", "expiresIn": 900,
+  "refreshToken": "rt_01HQ9AD444...", "role": "CUSTOMER"
+}
 ```
 
 **To agree with PP:** nothing — internal only.
@@ -344,7 +402,7 @@ Authenticate an activated local account by **email or phone** + password (CP-LOG
 
 **Protocol · direction:** REST · POST · `[Internal]`
 **Data exchanged:** `identifier` (email or phone) + optional `callingCode` + `password` → `accessToken`
-(JWS at Simplex, **JWE** at Medium) + `role` (or `423` when locked).
+(JWS at Simplex, **JWE** at Medium) + `refreshToken` (U02) + `role` (or `423` when locked).
 **Purpose:** Prove identity and issue the session token used on every authenticated call.
 **SRS:** CP-LOGIN-S01, S02; JWE M01; lockout M02.
 
@@ -357,7 +415,9 @@ Authenticate an activated local account by **email or phone** + password (CP-LOG
   "callingCode": "string|null",     // required when identifier is a phone (CP-LOGIN-S01)
   "password": "string"               // required
 }
-// Response 200 → { accessToken, tokenType, role } · S: JWS, M: JWE (CP-LOGIN-S02/M01)
+// Response 200 → { accessToken, tokenType, expiresIn, refreshToken, role } · S: JWS, M: JWE (CP-LOGIN-S02/M01)
+//   accessToken: short-lived, valid expiresIn seconds (900)
+//   refreshToken: valid 7 days, one per login session, rotated by POST /auth/refresh (CP-LOGIN-U02)
 // Response 423 → account locked: 5 fails / 60s, email+phone combined (CP-LOGIN-M02)
 ```
 
@@ -375,29 +435,73 @@ Authenticate an activated local account by **email or phone** + password (CP-LOG
 
 ```json
 // Response 200
-{ "accessToken": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...", "tokenType": "Bearer", "role": "CUSTOMER" }
+{
+  "accessToken": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...", "tokenType": "Bearer", "expiresIn": 900,
+  "refreshToken": "rt_01HQb77Z...", "role": "CUSTOMER"
+}
+```
+
+### <a id="ep-sso-session"></a>`POST /auth/sso/session`  · U
+Log in with an existing Google-linked account (CP-LOGIN-U01). The frontend calls it when the sign-in result page
+gets `next=LOGIN` (see [`GET /auth/sso/google`](#ep-sso-google)).
+
+**Protocol · direction:** REST · POST · `[Internal]`
+**Data exchanged:** the one-time `ticket` from the Google sign-in → the same session as `POST /auth/login`
+(application JWE, refresh token + role).
+**Purpose:** Turn a verified Google identity into a CP session without the browser ever holding Google's tokens.
+**SRS:** CP-LOGIN-U01 (SSO app-JWE), U02.
+
+**Schema**
+
+```jsonc
+// Request
+{ "ticket": "string" }                  // one-time ticket from GET /auth/sso/google/callback (next=LOGIN)
+// Response 200 → { accessToken, tokenType, expiresIn, refreshToken, role } — same as POST /auth/login
+// Response 401 → Error "SSO_TICKET_INVALID" (unknown, already used or older than 10 minutes — sign in with Google again)
+// Response 404 → Error "SSO_NOT_REGISTERED" (no CP account for this Google account — use POST /auth/sso/register)
+```
+
+**Example**
+
+```json
+// Request
+{ "ticket": "sso_01HQ9AC333" }
+```
+
+```json
+// Response 200
+{
+  "accessToken": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...", "tokenType": "Bearer", "expiresIn": 900,
+  "refreshToken": "rt_01HQ9AE555...", "role": "CUSTOMER"
+}
 ```
 
 ### <a id="ep-logout"></a>`POST /auth/logout`  · M
 
 **Protocol · direction:** REST · POST · `[Internal]`
 **Data exchanged:** bearer token (header) → `204` no content.
-**Purpose:** Revoke/invalidate the JWE so the token can't be reused (checked in a dedicated Redis).
+**Purpose:** Revoke/invalidate the JWE so the token can't be reused (checked in a dedicated Redis), and end the
+login session so its refresh token stops working too.
 **SRS:** CP-LOGIN-M03, M04.
 
 Revoke/invalidate the JWE; revoked/expired tokens are rejected (M03), checked via a dedicated Redis
-instance (M04). Send the token in the `Authorization` header. **Response 204** (no body).
+instance (M04). The access token carries its login session id, so the session's refresh tokens are revoked as
+well and the session can't be refreshed after logout. Send the token in the `Authorization` header.
+**Response 204** (no body).
 
 ### <a id="ep-refresh"></a>`POST /auth/refresh`  · U
 
 **Protocol · direction:** REST · POST · `[Internal]`
-**Data exchanged:** `refreshToken` → new short-lived `accessToken` (JWE) + `expiresIn`.
+**Data exchanged:** `refreshToken` → new short-lived `accessToken` (JWE) + `expiresIn` + a new `refreshToken`
+(rotation).
 **Purpose:** Keep a session alive without re-entering credentials; SSO sessions use the same flow.
 **SRS:** CP-LOGIN-U01 (SSO app-JWE), U02 (access/refresh).
 
 Short-lived access + longer-lived refresh tokens; access tokens carrying identity use JWE
 (CP-LOGIN-U02). SSO (Google) login returns an application JWE with provider-derived identity + user id +
-role (U01). _(Shard routing U03/U04 and the login circuit breaker U06 are out of scope — see Level
+role (U01). Every refresh **rotates** the refresh token: the old one stops working, and reusing an old one
+ends the whole login session, so the customer must log in again.
+_(Shard routing U03/U04 and the login circuit breaker U06 are out of scope — see Level
 strategy.)_
 
 **Schema**
@@ -405,7 +509,9 @@ strategy.)_
 ```jsonc
 // Request
 { "refreshToken": "string" }
-// Response 200 → { accessToken, tokenType, expiresIn }
+// Response 200 → { accessToken, tokenType, expiresIn, refreshToken }   // the new refresh token replaces the old one
+// Response 401 → Error "REFRESH_TOKEN_INVALID" (unknown, expired, revoked or already used; an already-used
+//                token also ends its login session — log in again)
 ```
 
 **Example**
@@ -417,7 +523,7 @@ strategy.)_
 
 ```json
 // Response 200
-{ "accessToken": "eyJhbGciOiJkaXIi...", "tokenType": "Bearer", "expiresIn": 900 }
+{ "accessToken": "eyJhbGciOiJkaXIi...", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "rt_01HQc88Y..." }
 ```
 
 **To agree with PP:** nothing — internal only.
@@ -723,43 +829,66 @@ SRS: CP-SUB-S01–S02, CP-EVENT-S01, M01–M03, U01–U03. Mixed internal + part
 
 ### <a id="ep-subscriptions"></a>5a. Premium subscription  `[Internal]`  · S
 `POST /subscriptions` — buy the $100/yr Premium via a third-party payment sandbox; activate only on
-success; persist period and expire at annual end (CP-SUB-S01/S02).
+success; persist period and expire at annual end (CP-SUB-S01/S02). The customer pays on **Stripe's hosted checkout
+page**, as for a booking (7b). Premium is activated only when Stripe's signed webhook (7i) confirms the payment.
 
 **Protocol · direction:** REST · POST · `[Internal]` (+ `GET /subscriptions/me`)
-**Data exchanged:** `paymentToken` → `PREMIUM` tier + `activeFrom`/`activeTo`.
+**Data exchanged:** no body (Idempotency-Key header) → `PENDING_PAYMENT` purchase + Stripe `checkoutUrl`. After the
+webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions/me`.
 **Purpose:** Sell and activate the annual Premium membership and expose its status.
 **SRS:** CP-SUB-S01, S02.
 
 **Schema**
 
 ```jsonc
-// Header: Idempotency-Key: <uuid> — required; one key per purchase attempt. A retry with the same key
-//         returns the first result and never charges twice.
-// Request
-{ "paymentToken": "string" }        // from the payment-sandbox widget
-// Response 200
+// POST /subscriptions
+// Header: Idempotency-Key: <uuid> — required; one key per purchase attempt, forwarded to Stripe. A retry with the
+//         same key returns the same purchase and checkout page and never charges twice.
+// Request — no body (the price is fixed: USD 100/year)
+// Response 201
 {
-  "membershipTier": "PREMIUM",
-  "activeFrom": "date",
-  "activeTo": "date",
-  "pricePaid": {},                  // Money — always { 10000, "USD" } (USD 100/year, CP-SUB-S01)
-  "paymentRef": "string"
+  "subscriptionId": "string",
+  "purchaseStatus": "PENDING_PAYMENT",
+  "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
+  "checkoutExpiresAt": "date-time"  // 30 minutes (Stripe's shortest page lifetime); unpaid by then → FAILED
 }
-// GET /subscriptions/me → current status (same shape)
+// Response 409 → Error "PAYMENT_IN_PROGRESS" (another purchase is still waiting for payment — resend its key)
+// Stripe sends the browser back to {frontend}/premium/result, or to {frontend}/premium/result?cancelled=true when the
+// customer leaves Stripe's page. That page reads GET /subscriptions/me while lastPurchase.purchaseStatus is
+// PENDING_PAYMENT, with the same timing and buttons as the booking result page (7b); the browser coming back is
+// never taken as proof of payment.
+
+// GET /subscriptions/me — Response 200
+{
+  "membershipTier": "STANDARD|PREMIUM",
+  "activeFrom": "date|null",
+  "activeTo": "date|null",
+  "pricePaid": {},                  // Money — always { 10000, "USD" } (USD 100/year, CP-SUB-S01); null when not Premium
+  "paymentRef": "string|null",
+  "lastPurchase": {                 // the latest POST /subscriptions; null if there is none
+    "subscriptionId": "string",
+    "purchaseStatus": "PENDING_PAYMENT|PAID|FAILED",   // PENDING_PAYMENT until Stripe's webhook (7i) settles it
+    "failureReason": "string|null"  // exact gateway cause when FAILED
+  }
+}
 ```
 
 **Example**
 
 ```json
-// Request  ·  Idempotency-Key: 6f1c2a9e-1b7d-4c3e-9a51-2f0d8c7b4e10
-{ "paymentToken": "tok_sandbox_visa_4242" }
+// POST /subscriptions · Idempotency-Key: 6f1c2a9e-1b7d-4c3e-9a51-2f0d8c7b4e10 — Response 201
+{
+  "subscriptionId": "sub_01HQsub01", "purchaseStatus": "PENDING_PAYMENT",
+  "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_b5C6d7E8...", "checkoutExpiresAt": "2026-11-21T09:30:00Z"
+}
 ```
 
 ```json
-// Response 200
+// GET /subscriptions/me — Response 200, after Stripe's webhook confirmed the payment
 {
   "membershipTier": "PREMIUM", "activeFrom": "2026-11-21", "activeTo": "2027-11-21",
-  "pricePaid": { "amount": 10000, "currency": "USD" }, "paymentRef": "pay_01HQsub01"
+  "pricePaid": { "amount": 10000, "currency": "USD" }, "paymentRef": "pay_01HQsub01",
+  "lastPurchase": { "subscriptionId": "sub_01HQsub01", "purchaseStatus": "PAID", "failureReason": null }
 }
 ```
 
@@ -1311,7 +1440,8 @@ PP-MONEY-S01/M01–M03. PP owns reservations/bookings; CP is the payer/customer 
 2. Customer confirms → CP creates its own **order** (`orderId`) holding the quote, room, dates, quantity
    and tourist counts.
 3. **7b** CP charges exactly the quote total through the payment-gateway sandbox (direct customer → provider
-   payment). On failure, the exact cause is shown and **no booking order is sent**.
+   payment), on Stripe's hosted checkout page; Stripe's signed webhook (7i) confirms the result. On failure, the
+   exact cause is shown and **no booking order is sent**.
 4. **7c** Only after a successful payment, CP sends the booking order to PP **with the quote id and payment
    reference**. PP reserves the rooms pending receptionist approval.
 5. Receptionist approval confirms the booking **without charging again**. Any cancellation (**7d**) is
@@ -1320,7 +1450,7 @@ PP-MONEY-S01/M01–M03. PP owns reservations/bookings; CP is the payer/customer 
 6. **7e** PP reports every outcome (confirmation, cancellation, return-payout status) back to CP, which
    shows it to the customer in real time.
 
-**Frontend calls that drive this flow** (internal, 7g–7i below): `POST /orders` starts steps 1–2 (quote + draft order) · `POST /payments` is step 3, after which CP sends 7c by itself · `POST /orders/{orderId}/cancel` starts 7d · Stripe reports late payment results to `POST /webhooks/stripe`.
+**Frontend calls that drive this flow** (internal, 7g–7j below): `POST /orders` starts steps 1–2 (quote + draft order) · `POST /payments` opens Stripe's checkout page for step 3; once Stripe's webhook (`POST /webhooks/stripe`) confirms the payment, CP sends 7c by itself · `GET /orders/{orderId}` shows the payment result and one booking · `POST /orders/{orderId}/cancel` starts 7d.
 
 ### <a id="ep-booking-quote"></a>7a. Booking quote → PP  · M
 Before the customer pays, CP asks PP for the **exact, final price** of the selected booking. PP applies the
@@ -1403,59 +1533,86 @@ S02, PP-BOOK-S01.
 - **S:** CP issues a simulated transaction order (no third party); PP issues completion/cancellation;
   CP emails the customer on confirmation (CP-MONEY-S01).
 - **M:** CP charges the order via a third-party sandbox (**Stripe**, decision B10) as a **direct customer →
-  provider payment**. The booking order (7c) is sent **only after** a successful payment; a failure reports
-  the exact gateway cause (CP-MONEY-M01).
+  provider payment**, on **Stripe's hosted checkout page** (card details go only to Stripe). The booking order
+  (7c) is sent **only after** a successful payment; a failure reports the exact gateway cause (CP-MONEY-M01).
 
 **Protocol · direction:** REST · POST · `[Internal]` CP frontend → CP backend → payment-gateway sandbox
 (PP is **not** called here; the resulting `paymentRef` is passed to PP in 7c)
-**Data exchanged:** CP `orderId` + `paymentToken` → `paymentRef` + `SUCCEEDED/FAILED` + charged
-amount + exact `failureReason`.
+**Data exchanged:** CP `orderId` → a Stripe checkout page: `checkoutUrl` + `PENDING` + `checkoutExpiresAt`. The
+result (`paymentRef`, `SUCCEEDED/FAILED`, exact `failureReason`) arrives later through Stripe's webhook (7i) and is
+read with `GET /orders/{orderId}` (7j).
 **Purpose:** Take the payment before any reservation exists, so a booking order only follows a successful charge.
 **SRS:** CP-MONEY-S01, M01 / PP-MONEY-M01.
+
+**How the payment runs**
+
+1. The frontend calls `POST /payments` and sends the browser to `checkoutUrl` (Stripe's page).
+2. The customer pays on Stripe's page. A declined card can be retried there with another card; CP keeps the last
+   decline cause.
+3. Stripe sends the browser back to the frontend's payment result page: `{frontend}/payment/result?orderId=…`
+   after paying, or `{frontend}/payment/result?orderId=…&cancelled=true` when the customer leaves Stripe's page.
+   The browser coming back is **never** taken as proof of payment.
+4. Stripe's signed webhook (7i) settles the attempt: `SUCCEEDED`, after which CP sends 7c by itself, or `FAILED`
+   when the checkout page expires unpaid.
+5. CP closes the checkout page at the order's `expiresAt` (the quote's 15 minutes), so nobody pays for an expired
+   quote. Stripe's own shortest page lifetime is 30 minutes, so CP expires the page itself.
+
+**The payment result page**
+
+- While `paymentStatus` is `PENDING`, the page asks `GET /orders/{orderId}` (7j) again: every **2 seconds** for the
+  first 30 seconds, then every **5 seconds**, for at most **2 minutes**. It stops as soon as the status is
+  `SUCCEEDED` or `FAILED`. Stripe's webhook usually arrives within a few seconds.
+- After 2 minutes it stops asking and says the payment is still being confirmed, with a **Check again** button.
+  Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
+- While the browser tab is hidden it pauses, and asks once when the tab is shown again.
+- With `cancelled=true` the page does not ask again. **Back to payment** resends `POST /payments` with the **same**
+  Idempotency-Key, which returns the same open checkout page; a new key gets `409 PAYMENT_IN_PROGRESS` while that
+  page is open. After `FAILED`, **Try again** uses a new key.
+- The Premium result page (5a) follows the same rules with `GET /subscriptions/me` and `POST /subscriptions`.
 
 **Schema**
 
 ```jsonc
 // POST /payments — Request
-// Header: Idempotency-Key: <uuid> — required; one key per payment attempt. A retry with the same key (e.g. after a
-//         timeout) returns the first result and never charges twice. A new attempt after FAILED uses a new key.
+// Header: Idempotency-Key: <uuid> — required; one key per payment attempt, forwarded to Stripe. A retry with the same
+//         key (e.g. after a timeout, or after the customer left Stripe's page) returns the same checkout page and
+//         never charges twice. A new attempt after FAILED uses a new key.
 {
-  "orderId": "string",              // CP checkout order holding the quote (7a)
-  "paymentToken": "string"          // from the payment-sandbox widget
+  "orderId": "string"               // CP checkout order holding the quote (7a)
 }                                    // amount = the quote total, read server-side, never from the client
-// Response 200
+// Response 201
 {
   "orderId": "string",
-  "paymentRef": "string",           // gateway payment reference, passed to PP in 7c
-  "status": "SUCCEEDED|FAILED",
-  "amount": {},                      // Money actually charged
-  "failureReason": "string|null"    // exact gateway cause on failure (CP-MONEY-M01)
+  "paymentStatus": "PENDING",       // the result arrives by webhook (7i); read it with GET /orders/{orderId} (7j)
+  "amount": {},                      // Money to be charged = the quote total
+  "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
+  "checkoutExpiresAt": "date-time"  // = the order's expiresAt; the page is closed after this
 }
+// Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
+// Response 409 → Error "ORDER_EXPIRED" (past the order's expiresAt — start again with POST /orders)
+// Response 409 → Error "ALREADY_PAID" (the order already has a successful payment)
+// Response 409 → Error "PAYMENT_IN_PROGRESS" (an attempt with another key is still open — resend that key to get its page back)
 ```
 
 **Example**
 
 ```json
 // Request  ·  Idempotency-Key: 0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e
-{ "orderId": "ord_01HQd8Q2", "paymentToken": "tok_sandbox_visa_4242" }
+{ "orderId": "ord_01HQd8Q2" }
 ```
 
 ```json
-// Response 200 (success)
+// Response 201
 {
-  "orderId": "ord_01HQd8Q2", "paymentRef": "pay_01HQd90X", "status": "SUCCEEDED",
-  "amount": { "amount": 3240000, "currency": "VND" }, "failureReason": null
-}
-```
-
-```json
-// Response 200 (failure — exact cause; no booking order is sent)
-{
-  "orderId": "ord_01HQd8Q2", "paymentRef": "pay_01HQd91Y", "status": "FAILED",
+  "orderId": "ord_01HQd8Q2", "paymentStatus": "PENDING",
   "amount": { "amount": 3240000, "currency": "VND" },
-  "failureReason": "card_declined: insufficient_funds"
+  "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_a1B2c3D4...",
+  "checkoutExpiresAt": "2027-03-05T04:05:00Z"
 }
 ```
+
+The final result (`SUCCEEDED` with `paymentRef`, or `FAILED` with the exact cause, e.g.
+`"card_declined: insufficient_funds"`) is shown by `GET /orders/{orderId}` (7j) once Stripe's webhook (7i) arrives.
 
 ### <a id="ep-booking-create"></a>7c. Create booking → PP, `POST /bookings` (after successful payment)  · S→M
 
@@ -1741,6 +1898,9 @@ return payout (if any) → acknowledgement with duplicate detection.
 Nothing is reserved yet: rooms are booked only after a successful payment (7b → 7c). A draft that is not paid
 before `expiresAt` expires; the customer starts again with a new order.
 
+**Frontend terms:** the frontend's "booking draft" is this draft order (`orderId`, total, `expiresAt`). Its
+"booking order" is the booking CP sends to PP after the payment (7c, `booking.create`).
+
 **Protocol · direction:** REST · POST · `[Internal]` CP frontend → CP backend (CP then sends 7a to PP; Ultimo:
 Kafka `booking.quote.create`, waiting for the correlated reply)
 **Data exchanged:** room id, dates, quantity, adult/child counts → `orderId` + `DRAFT` + price (subtotal,
@@ -1861,17 +2021,27 @@ Kafka `booking.cancel`)
 ```
 
 ### <a id="ep-stripe-webhook"></a>7i. Stripe webhook  `[Internal]`  · M
-`POST /webhooks/stripe` — Stripe tells CP the final result of a payment. `POST /payments` (7b) and
-`POST /subscriptions` (5a) already return the result when Stripe answers at once; the webhook covers the cases
-where it does not, for example a timeout (the attempt is `UNKNOWN`) or a card check that finishes later. CP
-applies each event only once, by Stripe's event id, and never charges again.
+`POST /webhooks/stripe` — Stripe tells CP the result of a checkout page opened by `POST /payments` (7b) or
+`POST /subscriptions` (5a). It is the **only** source of a payment's final result: the browser coming back from
+Stripe is never taken as proof. CP applies each event only once, by Stripe's event id, and never charges again.
 
 **Protocol · direction:** REST · POST · `[Internal]` Stripe (payment sandbox) → CP backend. No bearer token:
 the request is accepted only if its `Stripe-Signature` header verifies against CP's webhook signing secret.
-**Data exchanged:** Stripe event `payment_intent.succeeded` / `payment_intent.payment_failed` → `200` (acknowledged).
+**Data exchanged:** Stripe event `checkout.session.completed` / `checkout.session.expired` /
+`payment_intent.payment_failed` → `200` (acknowledged).
+**What CP does with each event:**
+- `checkout.session.completed` with `payment_status = "paid"` → the attempt is `SUCCEEDED` and `paymentRef` is the
+  PaymentIntent id. A booking is then sent to PP (7c); a Premium purchase becomes `PAID` and the membership starts.
+- `payment_intent.payment_failed` → CP keeps the decline cause as `failureReason`. The attempt stays `PENDING`,
+  because the customer can try another card on Stripe's page.
+- `checkout.session.expired` → the attempt is `FAILED`, with the last decline cause or `checkout_expired`; a Premium
+  purchase becomes `FAILED`. No booking is sent.
+
 **Purpose:** Keep the payment status right on the server, so a booking order (7c) or a Premium activation
 follows only a confirmed success.
 **SRS:** CP-MONEY-M01, CP-SUB-S01.
+**Local development:** Stripe cannot reach `localhost`; run `stripe listen --forward-to localhost:<port>/webhooks/stripe`
+(Stripe CLI) and use the signing secret it prints.
 
 **Schema** — only the fields CP reads; Stripe's field names are kept as Stripe sends them.
 
@@ -1880,18 +2050,21 @@ follows only a confirmed success.
 // Header: Stripe-Signature: t=…,v1=… — verified with the webhook signing secret; otherwise 400 and nothing changes
 {
   "id": "string",                      // Stripe event id — an event already applied is acknowledged and ignored
-  "type": "payment_intent.succeeded|payment_intent.payment_failed",
+  "type": "checkout.session.completed|checkout.session.expired|payment_intent.payment_failed",
   "data": {
-    "object": {
-      "id": "string",                  // PaymentIntent id = the paymentRef CP stores and passes to PP (7c)
-      "amount": "integer",             // minor units — must equal the stored attempt's amount
+    "object": {                        // a Checkout Session for checkout.session.*, a PaymentIntent for payment_intent.*
+      "id": "string",                  // the session id (cs_…) or the PaymentIntent id (pi_…)
+      "payment_intent": "string|null", // session only — the PaymentIntent id = the paymentRef CP stores and passes to PP (7c)
+      "payment_status": "paid|unpaid", // session only — CP records SUCCEEDED only on "paid"
+      "amount_total": "integer",       // session only, minor units — must equal the stored attempt's amount
       "currency": "string",            // lower-case in Stripe, e.g. "vnd"
-      "metadata": {                    // set by CP when it creates the payment
+      "metadata": {                    // set by CP on the checkout session and on its PaymentIntent
         "purpose": "BOOKING|PREMIUM",
         "orderId": "string|null",      // BOOKING only
+        "subscriptionId": "string|null", // PREMIUM only
         "idempotencyKey": "string"     // the attempt's Idempotency-Key (7b / 5a)
       },
-      "last_payment_error": {          // payment_failed only → failureReason "code: decline_code" (as in 7b)
+      "last_payment_error": {          // payment_intent.payment_failed only → failureReason "code: decline_code" (as in 7j)
         "code": "string",
         "decline_code": "string|null",
         "message": "string"
@@ -1906,15 +2079,76 @@ follows only a confirmed success.
 **Example**
 
 ```json
-// Request — the payment succeeded after the 7b call timed out
-// (real Stripe ids start with "evt_" / "pi_"; the PaymentIntent id reuses the 7b placeholder)
+// Request — the customer paid on Stripe's checkout page
+// (real Stripe ids start with "evt_" / "cs_" / "pi_"; the PaymentIntent id reuses the 7c placeholder)
 {
   "id": "evt_01HQd9A1",
-  "type": "payment_intent.succeeded",
+  "type": "checkout.session.completed",
   "data": { "object": {
-    "id": "pay_01HQd90X", "amount": 3240000, "currency": "vnd",
-    "metadata": { "purpose": "BOOKING", "orderId": "ord_01HQd8Q2", "idempotencyKey": "0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e" }
+    "id": "cs_test_a1B2c3D4", "payment_intent": "pay_01HQd90X", "payment_status": "paid",
+    "amount_total": 3240000, "currency": "vnd",
+    "metadata": { "purpose": "BOOKING", "orderId": "ord_01HQd8Q2", "subscriptionId": null,
+                  "idempotencyKey": "0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e" }
   } }
+}
+```
+
+### <a id="ep-order-get"></a>7j. One order — payment result and booking details  `[Internal]`  · M
+`GET /orders/{orderId}` — one of the customer's own orders. The payment result page reads it after Stripe sends the
+browser back, and again while the payment is `PENDING` (timing in 7b); the booking detail view reads it to show one
+booking.
+
+**Protocol · direction:** REST · GET · `[Internal]` CP frontend → CP backend (no call to PP: CP answers from its own
+order and its copy of PP's booking)
+**Data exchanged:** `orderId` → the same fields as one booking in `GET /bookings/me` (7f) + `paymentStatus`,
+`failureReason`, `expiresAt`.
+**Purpose:** Show the payment result without trusting the browser's return from Stripe, and show one booking's details.
+**SRS:** CP-BOOK-S02, CP-MONEY-M01.
+
+**Schema**
+
+```jsonc
+// GET /orders/{orderId} — Response 200  ·  orderId is in the path
+{
+  "orderId": "string",
+  "bookingRef": "string|null",          // null until PP accepts the booking
+  "providerId": "string",
+  "providerName": "string",             // copy taken at order time
+  "roomName": "string",
+  "checkIn": "date",
+  "checkOut": "date",
+  "quantity": "integer",
+  "total": {},                           // Money — the quote total (charged once paid)
+  "status": "DRAFT|AWAITING_PP|PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",  // as in 7f, plus DRAFT = not paid yet
+  "returnPayoutStatus": "PENDING|SUCCEEDED|FAILED|null",
+  "reviewId": "string|null",
+  "paymentStatus": "NOT_STARTED|PENDING|SUCCEEDED|FAILED",  // the latest attempt; PENDING until Stripe's webhook (7i) settles it
+  "failureReason": "string|null",       // exact gateway cause when FAILED (CP-MONEY-M01)
+  "expiresAt": "date-time"              // pay before this time; a DRAFT past it has expired — start again with POST /orders
+}
+// Response 404 → Error "ORDER_NOT_FOUND" (no such order, or it belongs to another customer)
+```
+
+**Example**
+
+```json
+// Response 200 — paid; CP has sent the booking to PP and waits for its answer
+{
+  "orderId": "ord_01HQd8Q2", "bookingRef": null, "providerId": "prov_sheraton", "providerName": "Sheraton Hotel",
+  "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1,
+  "total": { "amount": 3240000, "currency": "VND" }, "status": "AWAITING_PP", "returnPayoutStatus": null,
+  "reviewId": null, "paymentStatus": "SUCCEEDED", "failureReason": null, "expiresAt": "2027-03-05T04:05:00Z"
+}
+```
+
+```json
+// Response 200 — the checkout page expired after a declined card; no booking was sent
+{
+  "orderId": "ord_01HQd8R3", "bookingRef": null, "providerId": "prov_sheraton", "providerName": "Sheraton Hotel",
+  "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1,
+  "total": { "amount": 3240000, "currency": "VND" }, "status": "DRAFT", "returnPayoutStatus": null,
+  "reviewId": null, "paymentStatus": "FAILED", "failureReason": "card_declined: insufficient_funds",
+  "expiresAt": "2027-03-05T04:20:00Z"
 }
 ```
 

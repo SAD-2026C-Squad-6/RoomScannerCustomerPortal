@@ -1,8 +1,8 @@
 # Customer Portal — Backend Component Diagrams (plan)
 
-**Team 12 · Milestone 1 (ARCH-D02, ARCH-D04 – D06) · Board card #16** · Last updated: 2026-11-30
-**Status:** plan — not drawn yet. **Due:** Tue 1 Dec 2026.
-**Related:** [container diagram write-up](CP-backend-container.md) (sheet "BE Container v2" in [`CP-diagram.drawio`](CP-diagram.drawio)) · [API contract — internal](../api-contract/Team12_API_Contract_Internal.md) · [API contract — external](../api-contract/Team12_API_Contract_External.md) · [data dictionary](CP-data-dictionary.md)
+**Team 12 · Milestone 1 (ARCH-D02, ARCH-D04 – D06) · Board card #16** · Last updated: 2026-12-01
+**Status:** both drawn in [`CP-diagram.drawio`](../CP-diagram.drawio). Diagram 1 (Booking & payment) is on sheet "BE - Booking and Payment" (drawn 1 Dec, waiting for review); Diagram 2 (Events & notifications) is on sheet "BE-Noti & Event" (reviewed and fixed 1 Dec). **Due:** Tue 1 Dec 2026.
+**Related:** [container diagram write-up](CP-backend-container.md) (sheet "BE Container v2" in [`CP-diagram.drawio`](../CP-diagram.drawio)) · [API contract — internal](../../api-contract/Team12_API_Contract_Internal.md) · [API contract — external](../../api-contract/Team12_API_Contract_External.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md)
 
 This page plans the two backend component diagrams: which module each one zooms into, who draws it, which components go inside, which boxes sit around it, and which lines to draw. Draw from this page; if something here turns out wrong while drawing, fix it here too.
 
@@ -40,9 +40,9 @@ Both chosen modules combine two related features. BE-M01 allows that ("a busines
 |---|---|---|
 | Draws | **Booking & payment** | **Events & notifications** |
 | Reviews | Minh's diagram | Tài's diagram |
-| File | `docs/diagram/CP-component-booking-payment.drawio` | `docs/diagram/CP-component-events-notifications.drawio` |
+| Sheet in [`CP-diagram.drawio`](../CP-diagram.drawio) | "BE - Booking and Payment" | "BE-Noti & Event" |
 
-Reviewer ≠ doer (TW-M02). One file each, so two people never edit the same drawio file at the same time.
+Reviewer ≠ doer (TW-M02). Both diagrams are sheets in the same drawio file, so only one person edits that file at a time: save and close draw.io before someone else opens it.
 
 ## 3. Rules for both diagrams
 
@@ -82,15 +82,15 @@ The two diagrams must look like a pair and match the container diagram (ARCH-D06
 
 | Band | Component [technology] | Does |
 |---|---|---|
-| Presentation | **Booking controller** [Spring @RestController] | `POST /orders` (quote + draft order), `POST /orders/{orderId}/cancel`, `GET /bookings/me` |
-| | **Payment controller** [Spring @RestController] | `POST /payments` with the Idempotency-Key header |
+| Presentation | **Booking controller** [Spring @RestController] | `POST /orders` (quote + draft order), `GET /orders/{orderId}` (one order with its payment status), `POST /orders/{orderId}/cancel`, `GET /bookings/me` |
+| | **Payment controller** [Spring @RestController] | `POST /payments` with the Idempotency-Key header; returns the address of Stripe's checkout page |
 | | **Stripe webhook controller** [Spring @RestController] | `POST /webhooks/stripe` — checks the Stripe signature, records the final payment status |
 | | **Booking outcome handler** [Spring @Component] | Called by the Partner client for `booking.outcome.record` from PP; each outcome is recorded once (inbox) |
 | Business | **Booking & payment API** [Java interface — external] | For other modules: Premium → "Pay subscription"; Review → "Check eligibility" |
 | | **Booking service** [Java interface — internal + @Service] | Quote → draft order → paid → sent → accepted; cancellation window in the property's time zone; booking groups |
-| | **Payment service** [Java interface — internal + @Service] | Charges exactly the quote total (or USD 100 for Premium), never twice, keeps the exact failure cause |
+| | **Payment service** [Java interface — internal + @Service] | Opens Stripe's checkout page for exactly the quote total (or USD 100 for Premium), never twice, keeps the exact failure cause; only the webhook settles a payment |
 | | **Outcome service** [@Service] | Applies PP outcomes only when their version is newer; keeps CP's copy of the return payout |
-| | **Stripe adapter** [Stripe Java SDK] | Creates and confirms the PaymentIntent |
+| | **Stripe adapter** [Stripe Java SDK] | Creates the checkout session, and closes it when the order's quote expires |
 | Data access | **Order repository** [Spring Data JPA] | `booking_order`, `booking_command`, `booking_mirror`, `return_payout` |
 | | **Payment repository** [Spring Data JPA] | `payment_attempt` |
 
@@ -106,7 +106,7 @@ Customer Portal frontend · Request handling · Premium module · Review module 
 | 2 | Controllers → Booking service / Payment service | via the internal interface |
 | 3 | Booking service → Premium module | Check entitlement (membership tier for the quote) |
 | 4 | Booking service → Partner client → Message broker → **Provider Portal** | `booking.quote.create` · `booking.create` · `booking.cancel` · Kafka |
-| 5 | Payment service → Stripe adapter → **Stripe** | Charge · status · HTTPS / REST |
+| 5 | Payment service → Stripe adapter → **Stripe** | Checkout session · HTTPS / REST |
 | 6 | Stripe → Request handling → Stripe webhook controller | Signed webhook · HTTPS |
 | 7 | Payment service → Booking service | Payment succeeded → send the booking order (pay first, then book) |
 | 8 | Provider Portal → Message broker → Partner client → Booking outcome handler → Outcome service | `booking.outcome.record` · Kafka |
@@ -114,15 +114,28 @@ Customer Portal frontend · Request handling · Premium module · Review module 
 | 10 | Premium module → Booking & payment API → Payment service | Pay subscription |
 | 11 | Review module → Booking & payment API → Booking service → Partner client | Check eligibility → `booking.eligibility.get` · Kafka |
 | 12 | Order repository / Payment repository → Core database | SQL (JDBC) |
+| 13 | Payment service → Premium module | Activate Premium (when the Stripe webhook confirms a Premium payment) |
+| 14 | Booking controller → Payment internal API | Payment status (`GET /orders/{orderId}` reads the order's latest payment attempt) |
 
 Line 4 is drawn as one line. Mention in its hover text that `booking.create` and `booking.cancel` go out through the outbox, so nothing is lost after a crash, and that unanswered requests are resent with the same `correlationId`.
 
+### As drawn (1 Dec) — differences from the plan above
+
+- **Interfaces are their own green boxes,** as on Diagram 2: *Payment internal API*, *Booking internal API*, and the external *Booking & payment API* ("MODULE ENTRY"). The services implement them.
+- **The module has two groups,** *Payment* (left, next to Stripe) and *Booking* (right, next to the Partner client), with *Presentation / Business / Data access* labels beside the rows.
+- **Line 6 is drawn as two lines:** Stripe → Request handling "Signed webhook · HTTPS", then Request handling → Stripe webhook controller "Webhook events".
+- **One extra line:** Booking service → Review module "Own-review status". `GET /bookings/me` (7f) returns each booking's `reviewId`, and the container already shows Booking & payment ↔ Review both ways.
+- **Two crossings, drawn as line jumps:** Booking service → Partner client jumps Booking internal API → Outcome service; Booking service → Premium ("Check entitlement") jumps Review → Booking & payment API.
+- **Line 13 was added after the first drawing:** when Stripe's signed webhook (7i) confirms a Premium payment, the Payment service tells Premium the result, so Premium activates only after a confirmed success. Premium and Review swapped places at the bottom (Premium now sits below the Payment group), so this line needs no crossing. The container's Booking & payment → Premium line now reads "Check entitlement / Activate Premium".
+- **Frontend alignment (1 Dec, later):** to match the frontend diagrams, payments use Stripe's hosted checkout page. The Stripe box, the Stripe adapter, its two lines, the Payment controller and the note now say "checkout session", and the webhook is the only source of a payment result. The Booking controller also serves `GET /orders/{orderId}` (7j), so line 14 was added: Booking controller → Payment internal API "Payment status". It runs through the empty middle column and crosses no other line. Details in [FE-diagram-conflicts.md](../FE%20docs/FE-diagram-conflicts.md).
+
 ### Flows to trace on it
 
-1. **Pay, book, confirmed:** `POST /orders` → quote from PP → `POST /payments` → Stripe → `booking.create` → PP confirms → notification.
-2. **Card declined:** Stripe fails → the exact cause is returned → no booking order is sent.
+1. **Pay, book, confirmed:** `POST /orders` → quote from PP → `POST /payments` → Stripe's checkout page → signed webhook → `booking.create` → PP confirms → notification. The result page reads `GET /orders/{orderId}`.
+2. **Card declined:** Stripe's page shows the decline, and the webhook keeps the exact cause; if the page closes unpaid, the payment is `FAILED` with that cause → no booking order is sent → `GET /orders/{orderId}` shows the cause.
 3. **Rooms gone after payment:** PP rejects with `INSUFFICIENT_AVAILABILITY` → order rejected → return payout from the provider → notification.
 4. **Customer cancels:** `POST /orders/{orderId}/cancel` → window check → `booking.cancel` → PP's outcome with the payout status.
+5. **Premium payment:** `POST /subscriptions` → Premium → "Pay subscription" → Stripe's checkout page → the signed webhook (7i) → Payment service → Premium "Activate Premium".
 
 ## 5. Diagram 2 — Events & notifications (Kiếm Minh)
 
@@ -156,7 +169,7 @@ Customer Portal frontend · Request handling · Premium module · Booking & paym
 | 3 | Event service → Premium module | Check Premium |
 | 4 | Event service → Search module | City time zone (for `notify_at`) |
 | 5 | Event service → Reminder scheduler | Schedule / reschedule the reminder |
-| 6 | Background jobs → Reminder scheduler | Due reminders |
+| 6 | Background jobs → Notification API → Reminder scheduler | Due reminders (Background jobs call the module only through its external interface, as on the container diagram) |
 | 7 | Reminder scheduler → Partner client → Message broker → **Provider Portal** | `event.favorited` · Kafka |
 | 8 | Provider Portal → Message broker (`cp.events`) → Partner client → Event suggestion handler → Notification service | `event.notification` (top 2 providers) · Kafka |
 | 9 | Booking & payment module / Premium module → Notification API → Notification service | Notify customer |

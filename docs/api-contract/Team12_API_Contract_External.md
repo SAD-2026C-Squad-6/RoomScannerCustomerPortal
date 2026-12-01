@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-11-30 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-01 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -24,7 +24,7 @@ Legend for Tag: `[P]` Partner (crosses to PP). Direction: `CP→PP` CP calls PP 
 | 6 | Reviews | [`GET /providers/{id}/rating-stats`](#ep-rating-stats) | [P] PP→CP | provider id → CP-calculated Overall + subcategory stats + feedback %; PP displays stats | REST · GET (U: Kafka) | CP-RATING-M03, U01/U02 / PP-RATING-S01/M01/U01 |
 | 7 | Reviews | [Review eligibility → PP](#ep-review-eligibility) | [P] CP→PP | booking ref + customer id → provider, eligible flag, first stay day, time zone, reason; allow reviews only from the first day of a confirmed stay | REST · GET (U: Kafka) | CP-RATING-S01 / PP-BOOK-S01, PP-RATING-S01 |
 | 8 | Booking | [`POST /quotes` → PP](#ep-booking-quote) | [P] CP→PP | room, dates, qty, tourist counts, membership → quote id + subtotal/discount/total + policy + property time zone + expiry; fix the price to charge before payment | REST · POST (U: Kafka) | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S01/S02, PP-BOOK-S01 |
-| 9 | Payment | [`POST /payments`](#ep-payments) | [I] CP→gateway | CP order id + payment token → SUCCEEDED/FAILED + payment ref + exact cause; pay first — the ref is passed to PP in the booking order | REST · POST | CP-MONEY-S01/M01 / PP-MONEY-M01 |
+| 9 | Payment | [`POST /payments`](#ep-payments) | [I] CP→gateway | CP order id → PENDING + Stripe checkout page; pay first — Stripe's webhook confirms the payment, then the payment ref is passed to PP in the booking order | REST · POST | CP-MONEY-S01/M01 / PP-MONEY-M01 |
 | 10 | Booking | [`POST /bookings` → PP](#ep-booking-create) | [P] CP→PP | CP order id, customer, membership, room, qty, tourist counts, dates **+ payment ref** → booking ref + PENDING_APPROVAL; reserve rooms only after a successful payment | REST · POST (U: Kafka) | CP-BOOK-S01/S02, CP-MONEY-M01 / PP-BOOK-S01/S02, PP-MONEY-M01 |
 | 11 | Booking | [`POST /bookings/{ref}/cancel`](#ep-booking-cancel) | [P] CP→PP | booking ref → cancelled booking + original payment ref + **return-payout** status (separate provider→customer payout, not a refund) | REST · POST (U: Kafka) | CP-MONEY-M02/M03 / PP-MONEY-M02/M03 |
 | 12 | Booking | [`POST /booking-outcomes`](#ep-booking-outcome) | [P] PP→CP | outcome id + version, booking status, payment ref, return payout → ack; PP reports confirmation / cancellation / payout status, CP notifies the customer in real time | REST · POST (U: Kafka) | CP-MONEY-S01/M02/M03 / PP-MONEY-S01/M02/M03 |
@@ -647,7 +647,8 @@ PP-MONEY-S01/M01–M03. PP owns reservations/bookings; CP is the payer/customer 
 2. Customer confirms → CP creates its own **order** (`orderId`) holding the quote, room, dates, quantity
    and tourist counts.
 3. **7b** CP charges exactly the quote total through the payment-gateway sandbox (direct customer → provider
-   payment). On failure, the exact cause is shown and **no booking order is sent**.
+   payment), on Stripe's hosted checkout page; Stripe's signed webhook (7i) confirms the result. On failure, the
+   exact cause is shown and **no booking order is sent**.
 4. **7c** Only after a successful payment, CP sends the booking order to PP **with the quote id and payment
    reference**. PP reserves the rooms pending receptionist approval.
 5. Receptionist approval confirms the booking **without charging again**. Any cancellation (**7d**) is
@@ -656,7 +657,7 @@ PP-MONEY-S01/M01–M03. PP owns reservations/bookings; CP is the payer/customer 
 6. **7e** PP reports every outcome (confirmation, cancellation, return-payout status) back to CP, which
    shows it to the customer in real time.
 
-**Frontend calls that drive this flow** (internal, `Team12_API_Contract_Internal.md` §7g–7i): `POST /orders` starts steps 1–2 (quote + draft order) · `POST /payments` is step 3, after which CP sends 7c by itself · `POST /orders/{orderId}/cancel` starts 7d · Stripe reports late payment results to `POST /webhooks/stripe`.
+**Frontend calls that drive this flow** (internal, `Team12_API_Contract_Internal.md` §7g–7j): `POST /orders` starts steps 1–2 (quote + draft order) · `POST /payments` opens Stripe's checkout page for step 3; once Stripe's webhook (`POST /webhooks/stripe`) confirms the payment, CP sends 7c by itself · `GET /orders/{orderId}` shows the payment result and one booking · `POST /orders/{orderId}/cancel` starts 7d.
 
 ### <a id="ep-booking-quote"></a>7a. Booking quote → PP  · M
 Before the customer pays, CP asks PP for the **exact, final price** of the selected booking. PP applies the
@@ -739,59 +740,86 @@ S02, PP-BOOK-S01.
 - **S:** CP issues a simulated transaction order (no third party); PP issues completion/cancellation;
   CP emails the customer on confirmation (CP-MONEY-S01).
 - **M:** CP charges the order via a third-party sandbox (**Stripe**, decision B10) as a **direct customer →
-  provider payment**. The booking order (7c) is sent **only after** a successful payment; a failure reports
-  the exact gateway cause (CP-MONEY-M01).
+  provider payment**, on **Stripe's hosted checkout page** (card details go only to Stripe). The booking order
+  (7c) is sent **only after** a successful payment; a failure reports the exact gateway cause (CP-MONEY-M01).
 
 **Protocol · direction:** REST · POST · `[Internal]` CP frontend → CP backend → payment-gateway sandbox
 (PP is **not** called here; the resulting `paymentRef` is passed to PP in 7c)
-**Data exchanged:** CP `orderId` + `paymentToken` → `paymentRef` + `SUCCEEDED/FAILED` + charged
-amount + exact `failureReason`.
+**Data exchanged:** CP `orderId` → a Stripe checkout page: `checkoutUrl` + `PENDING` + `checkoutExpiresAt`. The
+result (`paymentRef`, `SUCCEEDED/FAILED`, exact `failureReason`) arrives later through Stripe's webhook (7i) and is
+read with `GET /orders/{orderId}` (7j).
 **Purpose:** Take the payment before any reservation exists, so a booking order only follows a successful charge.
 **SRS:** CP-MONEY-S01, M01 / PP-MONEY-M01.
+
+**How the payment runs**
+
+1. The frontend calls `POST /payments` and sends the browser to `checkoutUrl` (Stripe's page).
+2. The customer pays on Stripe's page. A declined card can be retried there with another card; CP keeps the last
+   decline cause.
+3. Stripe sends the browser back to the frontend's payment result page: `{frontend}/payment/result?orderId=…`
+   after paying, or `{frontend}/payment/result?orderId=…&cancelled=true` when the customer leaves Stripe's page.
+   The browser coming back is **never** taken as proof of payment.
+4. Stripe's signed webhook (7i) settles the attempt: `SUCCEEDED`, after which CP sends 7c by itself, or `FAILED`
+   when the checkout page expires unpaid.
+5. CP closes the checkout page at the order's `expiresAt` (the quote's 15 minutes), so nobody pays for an expired
+   quote. Stripe's own shortest page lifetime is 30 minutes, so CP expires the page itself.
+
+**The payment result page**
+
+- While `paymentStatus` is `PENDING`, the page asks `GET /orders/{orderId}` (7j) again: every **2 seconds** for the
+  first 30 seconds, then every **5 seconds**, for at most **2 minutes**. It stops as soon as the status is
+  `SUCCEEDED` or `FAILED`. Stripe's webhook usually arrives within a few seconds.
+- After 2 minutes it stops asking and says the payment is still being confirmed, with a **Check again** button.
+  Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
+- While the browser tab is hidden it pauses, and asks once when the tab is shown again.
+- With `cancelled=true` the page does not ask again. **Back to payment** resends `POST /payments` with the **same**
+  Idempotency-Key, which returns the same open checkout page; a new key gets `409 PAYMENT_IN_PROGRESS` while that
+  page is open. After `FAILED`, **Try again** uses a new key.
+- The Premium result page (5a) follows the same rules with `GET /subscriptions/me` and `POST /subscriptions`.
 
 **Schema**
 
 ```jsonc
 // POST /payments — Request
-// Header: Idempotency-Key: <uuid> — required; one key per payment attempt. A retry with the same key (e.g. after a
-//         timeout) returns the first result and never charges twice. A new attempt after FAILED uses a new key.
+// Header: Idempotency-Key: <uuid> — required; one key per payment attempt, forwarded to Stripe. A retry with the same
+//         key (e.g. after a timeout, or after the customer left Stripe's page) returns the same checkout page and
+//         never charges twice. A new attempt after FAILED uses a new key.
 {
-  "orderId": "string",              // CP checkout order holding the quote (7a)
-  "paymentToken": "string"          // from the payment-sandbox widget
+  "orderId": "string"               // CP checkout order holding the quote (7a)
 }                                    // amount = the quote total, read server-side, never from the client
-// Response 200
+// Response 201
 {
   "orderId": "string",
-  "paymentRef": "string",           // gateway payment reference, passed to PP in 7c
-  "status": "SUCCEEDED|FAILED",
-  "amount": {},                      // Money actually charged
-  "failureReason": "string|null"    // exact gateway cause on failure (CP-MONEY-M01)
+  "paymentStatus": "PENDING",       // the result arrives by webhook (7i); read it with GET /orders/{orderId} (7j)
+  "amount": {},                      // Money to be charged = the quote total
+  "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
+  "checkoutExpiresAt": "date-time"  // = the order's expiresAt; the page is closed after this
 }
+// Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
+// Response 409 → Error "ORDER_EXPIRED" (past the order's expiresAt — start again with POST /orders)
+// Response 409 → Error "ALREADY_PAID" (the order already has a successful payment)
+// Response 409 → Error "PAYMENT_IN_PROGRESS" (an attempt with another key is still open — resend that key to get its page back)
 ```
 
 **Example**
 
 ```json
 // Request  ·  Idempotency-Key: 0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e
-{ "orderId": "ord_01HQd8Q2", "paymentToken": "tok_sandbox_visa_4242" }
+{ "orderId": "ord_01HQd8Q2" }
 ```
 
 ```json
-// Response 200 (success)
+// Response 201
 {
-  "orderId": "ord_01HQd8Q2", "paymentRef": "pay_01HQd90X", "status": "SUCCEEDED",
-  "amount": { "amount": 3240000, "currency": "VND" }, "failureReason": null
-}
-```
-
-```json
-// Response 200 (failure — exact cause; no booking order is sent)
-{
-  "orderId": "ord_01HQd8Q2", "paymentRef": "pay_01HQd91Y", "status": "FAILED",
+  "orderId": "ord_01HQd8Q2", "paymentStatus": "PENDING",
   "amount": { "amount": 3240000, "currency": "VND" },
-  "failureReason": "card_declined: insufficient_funds"
+  "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_a1B2c3D4...",
+  "checkoutExpiresAt": "2027-03-05T04:05:00Z"
 }
 ```
+
+The final result (`SUCCEEDED` with `paymentRef`, or `FAILED` with the exact cause, e.g.
+`"card_declined: insufficient_funds"`) is shown by `GET /orders/{orderId}` (7j) once Stripe's webhook (7i) arrives.
 
 ### <a id="ep-booking-create"></a>7c. Create booking → PP, `POST /bookings` (after successful payment)  · S→M
 

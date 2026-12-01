@@ -1,6 +1,6 @@
 # Customer Portal: walkthrough with tables
 
-**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-11-27 (PP decisions applied) · **Companion to:** [`CP-diagram.drawio`](CP-diagram.drawio), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`../api-contract/`](../api-contract/)
+**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-12-02 (Stripe hosted checkout, Google sign-in ticket, logout) · **Companion to:** [`CP-diagram.drawio`](../CP-diagram.drawio) (sheet "Shared ERD v4"), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`docs/api-contract/`](../../api-contract/)
 
 This file follows one customer, Liv, through the app from sign-up to review, and names **every table each step reads or writes**. Use it next to the ERD to see why each table exists.
 
@@ -35,6 +35,7 @@ These tables are filled at setup and then mostly read.
 - **account** becomes `ACTIVE`, with `activated_at` set.
 
 **Or she signs up with Google:**
+- Google sends her browser back to CP with a one-time code. CP checks it with Google and keeps a one-time sign-in ticket in **Auth Redis** (`sso-ticket:{ticket}`, 10 minutes) until the frontend uses it.
 - → **account** with `auth_method = SSO` and no password.
 - → **sso_identity**: links the account to Google's ID for her (the `sub` claim), not to her email.
 
@@ -44,7 +45,7 @@ These tables are filled at setup and then mostly read.
 - She gets a short-lived access token, and → **refresh_token** (stored as a hash).
 - Each refresh replaces the old row; the old row's `replaced_by_id` points to the new one. If an old token is reused, the whole chain is revoked.
 
-**She logs out:** the access token's ID goes into **Auth Redis** (`revoked:{jti}`) until it would have expired anyway.
+**She logs out:** the access token's ID goes into **Auth Redis** (`revoked:{jti}`) until it would have expired anyway, and her **refresh_token** rows for that login session get `revoked_at`, so the session can't be refreshed.
 
 **Admins** are also in **account** (`role = ADMIN`), with no **customer** row.
 
@@ -69,8 +70,8 @@ CP writes almost nothing here. It passes Liv's search (city ID, dates, filters) 
 ## 4. Becoming Premium
 
 1. → **premium_subscription**: `amount_minor = 10000`, currency USD (→ **currency**), `purchase_status = PENDING_PAYMENT`. The client's `Idempotency-Key` is stored as `purchase_key`, so a double-click doesn't create two purchases.
-2. → **payment_attempt**: the charge sent to the gateway, linked to this subscription, with its own idempotency key.
-3. When the gateway confirms:
+2. → **payment_attempt**: the Stripe checkout page opened for the USD 100, linked to this subscription, with its own idempotency key.
+3. When Stripe's signed webhook confirms the payment:
    - **payment_attempt** becomes `SUCCEEDED`, with `gateway_payment_ref`.
    - **premium_subscription** becomes `PAID`, with `starts_at` (now) and `ends_at` (one year later).
 
@@ -114,9 +115,9 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 - `subtotal_minor`, `discount_minor`, `total_minor` with **currency** (the database checks total = subtotal − discount)
 - `room_snapshot`: hotel name, room name and photos as they were at order time
 
-**3. She pays:** → **payment_attempt** linked to the order, with the client's `Idempotency-Key` and `amount_minor = total_minor`.
-- **Card declined:** `status = FAILED`, with the exact cause in `failure_reason`. She can retry; each try is a new row with a new key.
-- **Success:** `SUCCEEDED`, with `gateway_payment_ref`. The order becomes `PAID` and its fields are frozen.
+**3. She pays on Stripe's checkout page:** → **payment_attempt** (`PENDING`) linked to the order, with the client's `Idempotency-Key` and `amount_minor = total_minor`.
+- **Card declined:** she can try another card on the same page, and `failure_reason` keeps the exact cause. If the page closes unpaid, `status = FAILED`; paying again is a new row with a new key.
+- **Success:** Stripe's signed webhook sets `SUCCEEDED`, with `gateway_payment_ref`. The order becomes `PAID` and its fields are frozen. The browser coming back from Stripe is never taken as proof.
 
 **4. CP sends the booking to PP:**
 - → **booking_command**, `kind = CREATE`, `status = QUEUED`. The database refuses this row unless the order has a successful payment.
