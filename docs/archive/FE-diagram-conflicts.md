@@ -1,6 +1,6 @@
 # Frontend diagrams: conflicts with the API contract and the backend diagrams
 
-**Reviewed:** 1 Dec 2026 · **Sheets:** "FE Container", "FE Booking Component", "FE Payment Component" in [`CP-diagram.drawio`](../CP-diagram.drawio) · **Drawn by:** Edward, Nhật Anh (#17)
+**Reviewed:** 1 Dec 2026 · **Sheets:** "FE Container", "FE Booking Component", "FE Payment Component" in [`CP-diagram.drawio`](../diagram/CP-diagram.drawio) · **Drawn by:** Edward, Nhật Anh (#17)
 **Approach:** keep the frontend design. Where the frontend sheets and the contract disagree, the contract and our backend sheets change to match. The frontend sheets get text edits at most; nothing is redrawn.
 **Status:** fixes 1–5 are done (1 Dec 2026): in the contract (`docs/api-contract/` Endpoints, Internal and External, copied to SharedDocumentation), on our three backend sheets, and in the backend docs. The frontend-sheet items (section 7 and the note in fix 5) were applied the same day, with Liv's go, and the two questions at the end were decided and written into the contract. Left to do: tell Edward and Nhật Anh.
 
@@ -158,8 +158,8 @@ All applied on 1 Dec, with Liv's go: text edits, two lines re-attached, and a ti
   - "BE - Booking and Payment": the Stripe box, the Stripe adapter, the two Stripe lines, the Payment and Booking controllers, the note, the "Activate Premium" hover text, the frontend box, and the new line Booking controller → Payment internal API "Payment status" (fix 2).
   - "BE-Noti & Event": the frontend box.
 - **Backend docs:**
-  - [`CP-backend-container.md`](../BE%20docs/CP-backend-container.md): §2.5, §3.1, §3.2.
-  - [`BE-component-diagrams.md`](../BE%20docs/BE-component-diagrams.md): lines and flows.
+  - [`CP-backend-container.md`](../diagram/BE%20docs/CP-backend-container.md): §2.5, §3.1, §3.2.
+  - [`BE-component-diagrams.md`](../diagram/BE%20docs/BE-component-diagrams.md): lines and flows.
 - **Data model:** no change (see fixes 1 and 4).
 - **Group 10:** nothing to change. Only internal endpoints change. The payment reference and "pay first, then book" stay as agreed.
 - **Frontend sheets** (done): the section 7 items and the note in fix 5.

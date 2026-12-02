@@ -6,7 +6,7 @@ Our contract (`Team12_API_Contract_External.md`) and data model work with **our 
 
 How to use this: the **Decision** lines record what Team 12 and Group 10 agreed (2026-11-27). If either team later wants a change, it is updated here first, then in the contract and data model.
 
-**SRS references:** each item lists the requirement IDs it comes from. `CP-…` is from `CustomerPortalSRS_v1.0.md`, `PP-…` from `ProviderPortalSRS_v1.0.md`, and `INT-…` / `BE-…` from `CommonRequirements_v1.0.md`. "No SRS rule" means the SRS leaves it to the two teams, so we just have to pick together.
+**SRS references:** each item lists the requirement IDs it comes from. `CP-…` is from `CustomerPortalSRS_v1.2.md`, `PP-…` from `ProviderPortalSRS_v1.3.md`, and `INT-…` / `BE-…` from `CommonRequirements_v1.1.md` (the IDs were written against v1.0 and are unchanged in these versions). "No SRS rule" means the SRS leaves it to the two teams, so we just have to pick together.
 
 > **Two numbering slips in our CP SRS** (worth mentioning so nobody gets confused when quoting IDs):
 > - `CP-BOOK-S02` appears twice. The first is room quantity ≤ adults + children. The second is the three booking groups in the UI.

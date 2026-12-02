@@ -64,7 +64,7 @@ Made after checking v2 against the component diagrams and the Common Requirement
 
 ### Frontend alignment (1 Dec 2026, later)
 
-The frontend diagrams use Stripe's hosted checkout page and Google's authorization-code flow, so the API contract and this sheet were changed to match them (details in [FE-diagram-conflicts.md](../Archive/FE-diagram-conflicts.md)). Text only; no box or line moved.
+The frontend diagrams use Stripe's hosted checkout page and Google's authorization-code flow, so the API contract and this sheet were changed to match them (details in [FE-diagram-conflicts.md](../../archive/FE-diagram-conflicts.md)). Text only; no box or line moved.
 
 | # | Change | Why |
 |---|---|---|
@@ -202,7 +202,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 ## Open points
 
 - **Component diagrams (#16)** are drawn: sheets "BE - Booking and Payment" and "BE-Noti & Event", both on the Spring Boot stack. Kiếm Minh still has to review Booking & payment.
-- Their design, decisions and trade-offs are in [BE-component-diagrams.md](BE-component-diagrams.md) (rewritten 2 Dec; the drawing plan is in [Archive](../Archive/BE-component-diagrams-plan.md)). The frontend booking endpoints it needs (`POST /orders`, `POST /orders/{orderId}/cancel`) and the Stripe webhook (`POST /webhooks/stripe`) were added to the Internal contract (§7g – 7i) on 30/11. `GET /orders/{orderId}` (7j) and the Google sign-in endpoints followed on 1/12, to match the frontend diagrams.
+- Their design, decisions and trade-offs are in [BE-component-diagrams.md](BE-component-diagrams.md) (rewritten 2 Dec; the drawing plan is in [Archive](../../archive/BE-component-diagrams-plan.md)). The frontend booking endpoints it needs (`POST /orders`, `POST /orders/{orderId}/cancel`) and the Stripe webhook (`POST /webhooks/stripe`) were added to the Internal contract (§7g – 7i) on 30/11. `GET /orders/{orderId}` (7j) and the Google sign-in endpoints followed on 1/12, to match the frontend diagrams.
 - **The frontend container diagram (#15)** uses the same two arrows: HTTPS / JSON down to the backend, WebSocket up to the frontend (checked 1 Dec). Its write-up is [CP-frontend-container.md](../FE%20docs/CP-frontend-container.md).
 - **No Account → Premium line is needed.** `GET /customers/me` no longer returns the membership tier (removed from the contract on 2 Dec); the frontend reads it from `GET /subscriptions/me`, so Account never asks Premium.
 - **Mailtrap and MinIO** are development defaults; replacing them later changes only the Email & file clients box.

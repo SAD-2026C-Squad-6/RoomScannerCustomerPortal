@@ -2,7 +2,7 @@
 
 **Team 12 · Milestone 1 (ARCH-D02, ARCH-D04 – D06; BE-M01 – M06) · Board card #16** · Last updated: 2026-12-02
 **Sheets in [`CP-diagram.drawio`](../CP-diagram.drawio):** "BE - Booking and Payment" (Ngọc Tài) · "BE-Noti & Event" (Kiếm Minh). Both are drawn. Events & notifications was reviewed and fixed on 1 Dec; Booking & payment is waiting for Kiếm Minh's review.
-**Related:** [backend walkthrough](CP-backend-walkthrough.md) (read first: the story) · [container write-up](CP-backend-container.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [API contract — internal](../../api-contract/Team12_API_Contract_Internal.md) · [external](../../api-contract/Team12_API_Contract_External.md) · [old drawing plan](../Archive/BE-component-diagrams-plan.md)
+**Related:** [backend walkthrough](CP-backend-walkthrough.md) (read first: the story) · [container write-up](CP-backend-container.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [API contract — internal](../../api-contract/Team12_API_Contract_Internal.md) · [external](../../api-contract/Team12_API_Contract_External.md) · [old drawing plan](../../archive/BE-component-diagrams-plan.md)
 
 This page explains **why** the two component diagrams look the way they do:
 - what each component is for;
@@ -531,5 +531,5 @@ Persistence: a repository → Core database. Solid arrows are calls or messages,
   - Events & notifications reviewed and fixed;
   - the "Activate Premium" line added (Payment service → Premium);
   - aligned with the frontend: Stripe hosted checkout, `GET /orders/{orderId}` (7j) and the "Payment status" line;
-  - details in [FE-diagram-conflicts.md](../Archive/FE-diagram-conflicts.md).
-- **2 Dec:** this page was rewritten from a drawing plan into a design explanation. The plan, with who draws what, the timeline and the reviewer checklist, is kept in [Archive/BE-component-diagrams-plan.md](../Archive/BE-component-diagrams-plan.md).
+  - details in [FE-diagram-conflicts.md](../../archive/FE-diagram-conflicts.md).
+- **2 Dec:** this page was rewritten from a drawing plan into a design explanation. The plan, with who draws what, the timeline and the reviewer checklist, is kept in [archive/BE-component-diagrams-plan.md](../../archive/BE-component-diagrams-plan.md).

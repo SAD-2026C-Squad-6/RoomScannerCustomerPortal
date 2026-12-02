@@ -1,0 +1,7 @@
+# Store these files byte for byte (no line-ending conversion)
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+*.png binary
+*.jpg binary

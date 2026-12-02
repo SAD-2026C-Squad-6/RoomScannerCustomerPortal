@@ -1,10 +1,10 @@
-> **Superseded on 2 Dec 2026** by [BE-component-diagrams.md](../BE%20docs/BE-component-diagrams.md), which now explains the design (purpose, choices, trade-offs). This file is kept as the drawing plan used on 30 Nov – 1 Dec.
+> **Superseded on 2 Dec 2026** by [BE-component-diagrams.md](../diagram/BE%20docs/BE-component-diagrams.md), which now explains the design (purpose, choices, trade-offs). This file is kept as the drawing plan used on 30 Nov – 1 Dec.
 
 # Customer Portal — Backend Component Diagrams (plan)
 
 **Team 12 · Milestone 1 (ARCH-D02, ARCH-D04 – D06) · Board card #16** · Last updated: 2026-12-01
-**Status:** both drawn in [`CP-diagram.drawio`](../CP-diagram.drawio). Diagram 1 (Booking & payment) is on sheet "BE - Booking and Payment" (drawn 1 Dec, waiting for review); Diagram 2 (Events & notifications) is on sheet "BE-Noti & Event" (reviewed and fixed 1 Dec). **Due:** Tue 1 Dec 2026.
-**Related:** [container diagram write-up](../BE%20docs/CP-backend-container.md) (sheet "BE Container v2" in [`CP-diagram.drawio`](../CP-diagram.drawio)) · [API contract — internal](../../api-contract/Team12_API_Contract_Internal.md) · [API contract — external](../../api-contract/Team12_API_Contract_External.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md)
+**Status:** both drawn in [`CP-diagram.drawio`](../diagram/CP-diagram.drawio). Diagram 1 (Booking & payment) is on sheet "BE - Booking and Payment" (drawn 1 Dec, waiting for review); Diagram 2 (Events & notifications) is on sheet "BE-Noti & Event" (reviewed and fixed 1 Dec). **Due:** Tue 1 Dec 2026.
+**Related:** [container diagram write-up](../diagram/BE%20docs/CP-backend-container.md) (sheet "BE Container v2" in [`CP-diagram.drawio`](../diagram/CP-diagram.drawio)) · [API contract — internal](../api-contract/Team12_API_Contract_Internal.md) · [API contract — external](../api-contract/Team12_API_Contract_External.md) · [data dictionary](../diagram/ERD%20docs/CP-data-dictionary.md)
 
 This page plans the two backend component diagrams: which module each one zooms into, who draws it, which components go inside, which boxes sit around it, and which lines to draw. Draw from this page; if something here turns out wrong while drawing, fix it here too.
 
@@ -34,7 +34,7 @@ This page plans the two backend component diagrams: which module each one zooms 
 | Account | ✗ | ✓ Google | — |
 | Search | ✓ | ✗ | — |
 
-Both chosen modules combine two related features. BE-M01 allows that ("a business feature or related feature group"); the reasons are in [CP-backend-container.md](../BE%20docs/CP-backend-container.md) §2.2.
+Both chosen modules combine two related features. BE-M01 allows that ("a business feature or related feature group"); the reasons are in [CP-backend-container.md](../diagram/BE%20docs/CP-backend-container.md) §2.2.
 
 ## 2. Who draws what
 
@@ -42,7 +42,7 @@ Both chosen modules combine two related features. BE-M01 allows that ("a busines
 |---|---|---|
 | Draws | **Booking & payment** | **Events & notifications** |
 | Reviews | Minh's diagram | Tài's diagram |
-| Sheet in [`CP-diagram.drawio`](../CP-diagram.drawio) | "BE - Booking and Payment" | "BE-Noti & Event" |
+| Sheet in [`CP-diagram.drawio`](../diagram/CP-diagram.drawio) | "BE - Booking and Payment" | "BE-Noti & Event" |
 
 Reviewer ≠ doer (TW-M02). Both diagrams are sheets in the same drawio file, so only one person edits that file at a time: save and close draw.io before someone else opens it.
 

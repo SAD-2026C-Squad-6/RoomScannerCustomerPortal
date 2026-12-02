@@ -2,7 +2,7 @@
 
 **Team 12 · Milestone 1 (ARCH-D01, ARCH-D05, ARCH-D06, M1-P02; FE-L01 – L05, FE-M01 – M03) · Board card #15** · Last updated: 2026-12-02
 **Diagram:** [`CP-diagram.drawio`](../CP-diagram.drawio), sheet **"FE Container"** · **Drawn by:** Edward, Nhật Anh · **This write-up:** drafted 2 Dec from the sheet and the contract, for Edward and Nhật Anh to check (see [To confirm](#to-confirm-with-edward-and-nhật-anh)).
-**Related:** [frontend walkthrough](CP-frontend-walkthrough.md) (read first: the story) · [frontend component diagrams](FE-component-diagrams.md) · [backend container](../BE%20docs/CP-backend-container.md) · [API contract — internal](../../api-contract/Team12_API_Contract_Internal.md) · [conflicts fixed on 1 Dec](../Archive/FE-diagram-conflicts.md)
+**Related:** [frontend walkthrough](CP-frontend-walkthrough.md) (read first: the story) · [frontend component diagrams](FE-component-diagrams.md) · [backend container](../BE%20docs/CP-backend-container.md) · [API contract — internal](../../api-contract/Team12_API_Contract_Internal.md) · [conflicts fixed on 1 Dec](../../archive/FE-diagram-conflicts.md)
 
 This page explains the frontend container diagram in three parts:
 1. **What the sheet shows:** every box and what it does.

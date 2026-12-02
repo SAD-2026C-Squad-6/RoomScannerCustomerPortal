@@ -55,7 +55,7 @@ All three follow the same customer, Liv, from sign-up to review, with the **same
 
 ## Archive
 
-[`Archive/`](Archive/) keeps the records that were replaced:
+[`docs/archive/`](../archive/) keeps the records that were replaced:
 - the Shared ERD v2 fix list;
 - the frontend conflicts that were fixed on 1 Dec;
 - the old drawing plan for the backend component diagrams.
