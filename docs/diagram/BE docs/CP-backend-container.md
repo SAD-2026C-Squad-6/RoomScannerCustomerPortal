@@ -1,7 +1,7 @@
 # Customer Portal — Backend Container Diagram (v2)
 
 **Team 12 · Milestone 1 (ARCH-D01, ARCH-D05, ARCH-D06, M1-P02)** · Last updated: 2026-12-02
-**Diagram:** [`CP-diagram.drawio`](../CP-diagram.drawio), sheet **"BE Container v2"** · **Related:** [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md)
+**Diagram:** [`CP-diagram.drawio`](../CP-diagram.drawio), sheet **"BE Container v2"** · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md)
 
 This page does two things:
 1. **What changed from v1** (the first backend container draft) and why.
@@ -64,7 +64,7 @@ Made after checking v2 against the component diagrams and the Common Requirement
 
 ### Frontend alignment (1 Dec 2026, later)
 
-The frontend diagrams use Stripe's hosted checkout page and Google's authorization-code flow, so the API contract and this sheet were changed to match them (details in [FE-diagram-conflicts.md](../FE%20docs/FE-diagram-conflicts.md)). Text only; no box or line moved.
+The frontend diagrams use Stripe's hosted checkout page and Google's authorization-code flow, so the API contract and this sheet were changed to match them (details in [FE-diagram-conflicts.md](../Archive/FE-diagram-conflicts.md)). Text only; no box or line moved.
 
 | # | Change | Why |
 |---|---|---|
@@ -202,7 +202,8 @@ Each step names the box it passes through, so the flow can be followed on the sh
 ## Open points
 
 - **Component diagrams (#16)** are drawn: sheets "BE - Booking and Payment" and "BE-Noti & Event", both on the Spring Boot stack. Kiếm Minh still has to review Booking & payment.
-- The plan and the as-drawn notes for both are in [BE-component-diagrams.md](BE-component-diagrams.md). The frontend booking endpoints it needs (`POST /orders`, `POST /orders/{orderId}/cancel`) and the Stripe webhook (`POST /webhooks/stripe`) were added to the Internal contract (§7g – 7i) on 30/11. `GET /orders/{orderId}` (7j) and the Google sign-in endpoints followed on 1/12, to match the frontend diagrams.
-- **The frontend container diagram (#15)** uses the same two arrows: HTTPS / JSON down to the backend, WebSocket up to the frontend (checked 1 Dec).
+- Their design, decisions and trade-offs are in [BE-component-diagrams.md](BE-component-diagrams.md) (rewritten 2 Dec; the drawing plan is in [Archive](../Archive/BE-component-diagrams-plan.md)). The frontend booking endpoints it needs (`POST /orders`, `POST /orders/{orderId}/cancel`) and the Stripe webhook (`POST /webhooks/stripe`) were added to the Internal contract (§7g – 7i) on 30/11. `GET /orders/{orderId}` (7j) and the Google sign-in endpoints followed on 1/12, to match the frontend diagrams.
+- **The frontend container diagram (#15)** uses the same two arrows: HTTPS / JSON down to the backend, WebSocket up to the frontend (checked 1 Dec). Its write-up is [CP-frontend-container.md](../FE%20docs/CP-frontend-container.md).
+- **No Account → Premium line is needed.** `GET /customers/me` no longer returns the membership tier (removed from the contract on 2 Dec); the frontend reads it from `GET /subscriptions/me`, so Account never asks Premium.
 - **Mailtrap and MinIO** are development defaults; replacing them later changes only the Email & file clients box.
 - **v1 is not kept in `CP-diagram.drawio`** — its sheet was removed before it was committed. This page is the record of what changed.

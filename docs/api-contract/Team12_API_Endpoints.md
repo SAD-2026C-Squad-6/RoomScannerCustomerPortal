@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-01 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-02 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
 > This file documents the Customer Portal subsystem's API surface, organized **feature by feature
@@ -32,7 +32,7 @@ Legend for Tag: `[I]` Internal (CP only) · `[P]` Partner (crosses to PP). Direc
 | 8 | Login | [`POST /auth/sso/session`](#ep-sso-session) | [I] | one-time ticket → access token (JWE) + refresh token + role; log in with a Google-linked account | REST · POST | CP-LOGIN-U01/U02 |
 | 9 | Login | [`POST /auth/logout`](#ep-logout) | [I] | bearer token → 204; revoke the token in Redis and end the login session (its refresh token stops working) | REST · POST | CP-LOGIN-M03/M04 |
 | 10 | Login | [`POST /auth/refresh`](#ep-refresh) | [I] | refresh token → new access token + new refresh token (rotated); keep the session alive without re-login | REST · POST | CP-LOGIN-U01/U02 |
-| 11 | Profile | [`GET /customers/me`](#ep-profile-get) | [I] | bearer token → own profile incl. membership tier; show account/contact info | REST · GET | CP-PROFILE-S01 |
+| 11 | Profile | [`GET /customers/me`](#ep-profile-get) | [I] | bearer token → own profile (contact info, country, avatar; the membership tier comes from `GET /subscriptions/me`); show account/contact info | REST · GET | CP-PROFILE-S01 |
 | 12 | Profile | [`PUT /customers/me`](#ep-profile-put) | [I] | changed fields (phone, country) → saved profile; edit own account info | REST · PUT | CP-PROFILE-S01 |
 | 13 | Profile | [`POST /customers/me/avatar`](#ep-avatar) | [I] | image file → avatar URL; upload + auto-resize an avatar | REST · POST (multipart) | CP-PROFILE-M01 |
 | 14 | Room search | [`GET /search`](#ep-search) | [P] CP→PP | city, term, room type, services, dates → matching providers + room summaries; find accommodation | REST · GET (U: Kafka) | CP-SEARCH-S01–M03 / PP-SEARCH-S01–U02 |
@@ -52,7 +52,7 @@ Legend for Tag: `[I]` Internal (CP only) · `[P]` Partner (crosses to PP). Direc
 | 28 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
 | 29 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + version + changed fields → updated review (409 on a stale version); edit own review | REST · PUT | CP-RATING-S02 |
 | 30 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → 204; move to the archive, keep references | REST · DELETE | CP-RATING-S04 |
-| 31 | Reviews | [`GET /providers/{id}/rating-stats`](#ep-rating-stats) | [P] PP→CP | provider id → CP-calculated Overall + subcategory stats + feedback %; PP displays stats | REST · GET (U: Kafka) | CP-RATING-M03, U01/U02 / PP-RATING-S01/M01/U01 |
+| 31 | Reviews | [`GET /providers/{id}/rating-stats`](#ep-rating-stats) | [P] PP→CP · [I] | provider id → CP-calculated Overall + subcategory stats + feedback %; PP displays stats, and CP's own provider page shows them ([same endpoint, customer JWE](#ep-provider-rating)) | REST · GET (U: Kafka) | CP-RATING-M03, U01/U02 / PP-RATING-S01/M01/U01 |
 | 32 | Reviews | [Review eligibility → PP](#ep-review-eligibility) | [P] CP→PP | booking ref + customer id → provider, eligible flag, first stay day, time zone, reason; allow reviews only from the first day of a confirmed stay | REST · GET (U: Kafka) | CP-RATING-S01 / PP-BOOK-S01, PP-RATING-S01 |
 | 33 | Booking | [`POST /quotes` → PP](#ep-booking-quote) | [P] CP→PP | room, dates, qty, tourist counts, membership → quote id + subtotal/discount/total + policy + property time zone + expiry; fix the price to charge before payment | REST · POST (U: Kafka) | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S01/S02, PP-BOOK-S01 |
 | 34 | Payment | [`POST /payments`](#ep-payments) | [I] CP→gateway | CP order id → PENDING + Stripe checkout page; pay first — Stripe's webhook confirms the payment, then the payment ref is passed to PP in the booking order | REST · POST | CP-MONEY-S01/M01 / PP-MONEY-M01 |
@@ -543,7 +543,8 @@ SRS: CP-PROFILE-S01, M01. Purpose: customers manage their own account/contact in
 ### <a id="ep-profile-get"></a>`GET /customers/me`  · S
 
 **Protocol · direction:** REST · GET · `[Internal]`
-**Data exchanged:** bearer token → full own profile incl. `membershipTier` and `avatarUrl`.
+**Data exchanged:** bearer token → full own profile incl. `avatarUrl`. The membership tier is not part of the
+profile: the frontend reads it from `GET /subscriptions/me` (5a), so the Account module never needs to ask Premium.
 **Purpose:** Show the signed-in customer their own account and contact details.
 **SRS:** CP-PROFILE-S01.
 
@@ -556,7 +557,6 @@ SRS: CP-PROFILE-S01, M01. Purpose: customers manage their own account/contact in
   "email": "string",
   "phone": { "callingCode": "string", "number": "string" },
   "countryOfResidence": "string",
-  "membershipTier": "STANDARD|PREMIUM",
   "avatarUrl": "string|null"
 }
 ```
@@ -569,7 +569,6 @@ SRS: CP-PROFILE-S01, M01. Purpose: customers manage their own account/contact in
   "email": "liv.parker@example.com",
   "phone": { "callingCode": "+84", "number": "912345678" },
   "countryOfResidence": "VN",
-  "membershipTier": "PREMIUM",
   "avatarUrl": "https://cdn.roomscanner.example/avatars/cus_01HQ8Z3M7K.webp"
 }
 ```
@@ -1371,6 +1370,47 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 - The path and response shape above. CP calculates; PP displays and never recalculates (PP-RATING-M01).
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
 - PP's calls are authenticated with `X-Service-Auth` (A10). REST stays the fallback for the Kafka operation.
+
+### <a id="ep-provider-rating"></a>Provider page — rating statistics  `[Internal]`  · M
+The provider page shows the provider's rating statistics and newest comments. CP owns and calculates this data
+(Primary Resource, CP-RATING-M03), so the frontend reads it from our own backend over REST. It uses the **same
+endpoint and response** as the rating-statistics service CP supplies to PP ([§6b](#ep-rating-stats)); no Kafka and nothing from PP.
+
+**Protocol · direction:** REST · GET · `[Internal]` CP frontend → CP backend
+**Endpoint:** `GET /providers/{providerId}/rating-stats` (+ `?commentsCursor=` for older comments)
+**Data exchanged:** `providerId` → Overall + Service/Friendliness/Room averages and counts, the percentage per
+preset feedback option, `totalReviews`, and the 20 newest comments with `commentsCursor`.
+**Purpose:** Show a provider's ratings and recent comments on the provider page (frontend Provider and Rating modules).
+**Auth:** the customer's JWE access token (`Authorization: Bearer …`), like every internal call. PP calls the same
+path with `X-Service-Auth`, or uses the Kafka operation `rating.stats.get`.
+**SRS:** CP-RATING-M03, U02.
+
+- One Review service answers all callers: the same Cache Redis entry (`rating:{provider_id}:{statistics_version}`,
+  60 s) and, on a miss, only that provider's shard (CP-RATING-U02). Archived reviews are not counted (CP-RATING-S04).
+- The response shape is the one agreed with PP and does not change for this caller. If the provider page ever needs
+  more per review (for example each review's subcategory stars), that goes in a separate internal endpoint, not here.
+
+**Example**
+
+```json
+// GET /providers/prov_sheraton/rating-stats · Authorization: Bearer <customer JWE> — Response 200 (same shape as §6b)
+{
+  "providerId": "prov_sheraton",
+  "overall": { "average": 4.3, "count": 128 },
+  "subcategories": {
+    "service":      { "average": 4.1, "count": 128, "feedback": [
+      { "optionCode": "SERVICE_HIGH_1", "label": "The food is delicious", "count": 77, "percent": 60.2 } ] },
+    "friendliness": { "average": 4.6, "count": 128, "feedback": [] },
+    "room":         { "average": 4.2, "count": 128, "feedback": [] }
+  },
+  "totalReviews": 128,
+  "comments": [
+    { "reviewId": "rev_01HQh1AA", "overallStars": 5, "comment": "Great location and very friendly staff.",
+      "createdAt": "2027-04-15T02:00:00Z" }
+  ],
+  "commentsCursor": "c_20"
+}
+```
 
 ### <a id="ep-review-eligibility"></a>6c. Review eligibility  `[Partner — CP→PP]`
 Before CP accepts a new review, it asks PP whether the customer may review that provider for that booking.

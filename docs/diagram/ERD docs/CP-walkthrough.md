@@ -1,6 +1,7 @@
 # Customer Portal: walkthrough with tables
 
 **Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-12-02 (Stripe hosted checkout, Google sign-in ticket, logout) · **Companion to:** [`CP-diagram.drawio`](../CP-diagram.drawio) (sheet "Shared ERD v4"), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`docs/api-contract/`](../../api-contract/)
+**Same story, other views:** [backend walkthrough](../BE%20docs/CP-backend-walkthrough.md) (modules and components) · [frontend walkthrough](../FE%20docs/CP-frontend-walkthrough.md) (screens, hooks and services). The section numbers match: §6 is booking in all three.
 
 This file follows one customer, Liv, through the app from sign-up to review, and names **every table each step reads or writes**. Use it next to the ERD to see why each table exists.
 
