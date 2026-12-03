@@ -1,6 +1,6 @@
 # RoomScanner Customer Portal — Data Model & Data Dictionary
 
-**Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-12-02 · Diagram: [`CP-diagram.drawio`](../CP-diagram.drawio), sheet "Shared ERD v4"
+**Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-12-03 · Diagram: [`CP-diagram.drawio`](../CP-diagram.drawio), sheet "Shared ERD v6"
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
 **Aligned with:** `docs/api-contract/` (revision of 2026-11-28) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026. Decisions agreed with PP: [`PP-agreement-notes.md`](../../api-contract/PP-Agreement/PP-agreement-notes.md).
 
@@ -31,10 +31,10 @@
 
 ## 1. How to read this document
 
-- **Feature groups.** Sections 4–12 group the tables by feature. Each section starts with its SRS section, the colour its tables have on the shared ERD (the "Shared ERD v4" sheet, where colour = component), the decisions that shaped it and quick links to its tables. It then lists its relationships in plain words, its rules, and every table in full.
+- **Feature groups.** Sections 4–12 group the tables by feature. Each section starts with its SRS section, the colour its tables have on the shared ERD (the "Shared ERD v6" sheet, where colour = component), the decisions that shaped it and quick links to its tables. It then lists its relationships in plain words, its rules, and every table in full.
 - **Columns.** NOT NULL unless *Null* = yes. Keys: **PK** primary · **FK** foreign key (same database) · **UQ** unique · **UQ1** grouped unique (columns marked UQ1 are unique together) · **REF** logical reference, no SQL FK. ★ = added for our locked scope.
 - **Lines in the ERD.** A **solid line** is a real foreign key: both tables are in the same database, so Postgres rejects bad references. A **dashed line** means the child only stores the other table's ID, because that table is in another database (a review shard) or belongs to the Provider Portal; our services keep these consistent. "1 → 0..\*" means each parent row can have zero or more child rows, and each child row has exactly one parent.
-- **Relationship IDs and names.** R01–R69 number the relationships; the numbers are used only in this document. On the shared ERD (sheet "Shared ERD v4") every line carries its relationship name instead, written as a sentence: first table, relationship (italic), second table, read from the one end to the many end, e.g. customer *places* booking_order. Each one is explained in its feature group; the [appendix](#appendix-relationship-index) lists all of them with their exact columns and their name on the ERD.
+- **Relationship IDs and names.** R01–R69 number the relationships; the numbers are used only in this document. On the shared ERD (sheet "Shared ERD v6") every line carries its relationship name instead, written as a sentence: first table, relationship (italic), second table, read from the one end to the many end, e.g. customer *places* booking_order. Each one is explained in its feature group; the [appendix](#appendix-relationship-index) lists all of them with their exact columns and their name on the ERD.
 
 ---
 
