@@ -4,7 +4,7 @@
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
 **Aligned with:** `docs/api-contract/` (revision of 2026-11-28) and Provider Portal (Group 10) draft v1.0, 20 Nov 2026. Decisions agreed with PP: [`PP-agreement-notes.md`](../../api-contract/PP-Agreement/PP-agreement-notes.md).
 
-**Size:** 22 core tables + 8 review-shard tables = **30 CP tables**, plus 8 Provider Portal reference boxes · **249 columns** · **61 relationships**.
+**Size:** 22 core tables + 8 review-shard tables = **30 CP tables**, plus 8 Provider Portal reference boxes · **253 columns** · **61 relationships**.
 
 ## Contents
 1. [How to read this document](#1-how-to-read-this-document)
@@ -43,7 +43,7 @@
 | # | Decision | Why |
 |---|---|---|
 | D1 | **Spring Boot + PostgreSQL.** Supabase (hosted Postgres) for development; **Dockerized PostgreSQL** for the M2 deployment. | DEP-M02 requires all databases to be Dockerized; Supabase is plain Postgres, so the schema is identical in both. *(Changed from the earlier draft, which assumed a JavaScript backend.)* |
-| D2 | **No shared database with Provider Portal.** PP IDs (`provider_id`, `room_id`, `quote_id`, `booking_ref`) are opaque `text` references with no SQL FK. | Each team owns its data (Common §7); the two systems talk only through the API contract. |
+| D2 | **No shared database with Provider Portal.** PP IDs (`provider_id`, `room_id`, `quote_id`, `booking_ref`) are opaque `text` references with no SQL FK. PP's `quote_id` and `booking_ref` are up to 64 characters and carry PP's booking shard; CP stores them as received and sends them back unchanged. | Each team owns its data (Common §7); the two systems talk only through the API contract. |
 | D3 | **Reviews are the sharded Primary Resource:** one core DB + **two review shard DBs**, routed by `provider_id`. | BE-M07; one provider's reviews and statistics live on one shard, so rating stats read a single shard (CP-RATING-U02). |
 | D4 | **Email and phone are both unique.** | Login accepts either identifier (CP-LOGIN-S01), so each must resolve to exactly one account. |
 | D5 | **Countries: Australia + Vietnam.** Money = integer minor units + currency. Rooms priced/charged in the property's currency (AUD or VND); **Premium = USD 100** (10000). | Matches the SRS fixed Premium price; no FX rates stored — the gateway handles card-side conversion. |
@@ -182,7 +182,7 @@
 | `issued_at` | `timestamptz` |  |  | now() |
 | `expires_at` | `timestamptz` |  |  | proposed 7 days |
 | `revoked_at` | `timestamptz` |  | yes | logout, rotation or reuse detection |
-| `replaced_by_id` | `uuid` | FK | yes | → refresh_token (next in rotation) |
+| `replaced_by_id` | `uuid` | FK,UQ | yes | → refresh_token (next in rotation); UNIQUE makes R05 at most one-to-one: a token can replace only one old token |
 
 **Rules:** `expires_at > issued_at`
 
@@ -418,6 +418,8 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `provider_id` | `text` | REF |  | PP provider |
 | `provider_name` | `text` |  |  |  |
 | `provider_type` | `text` |  |  | Resort | Hotel | Motel/Hostel | Homestay |
+| `room_name` | `text` |  | yes | the room the nightly price is for (PP's lowest-priced room) |
+| `room_type` | `text` |  | yes | 'BUNK' | 'SINGLE_TWIN' | 'DOUBLE' |
 | `logo_url` | `text` |  | yes |  |
 | `overall_rating` | `numeric(3,2)` |  | yes | 1.00–5.00 |
 | `nightly_amount_minor` | `bigint` |  |  |  |
@@ -464,9 +466,9 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 |---|---|---|---|---|
 | `order_id` | `uuid` | PK |  | sent to PP as cp_order_id |
 | `customer_id` | `uuid` | FK |  | → customer |
-| `provider_id` | `text` | REF |  | PP provider |
+| `provider_id` | `text` | REF |  | PP provider; from the search result, sent to PP in the quote (7a) because PP picks its booking shard by it |
 | `room_id` | `text` | REF |  | PP room |
-| `quote_id` | `text` | REF,UQ |  | PP quote (7a) |
+| `quote_id` | `text` | REF,UQ |  | PP quote (7a); up to 64 characters, sent back unchanged in 7c |
 | `quote_expires_at` | `timestamptz` |  |  | charge only before this |
 | `check_in` | `date` |  |  | property-local date |
 | `check_out` | `date` |  |  | exclusive |
@@ -503,6 +505,8 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `subscription_id` | `uuid` | FK | yes | → premium_subscription |
 | `gateway` | `text` |  |  | e.g. 'STRIPE_SANDBOX' |
 | `gateway_payment_ref` | `text` | UQ | yes | payment_ref sent to PP |
+| `checkout_session_id` | `text` | UQ | yes | Stripe Checkout Session id (cs_…), saved when the page is created. Used to give a retry the same page, to close the page at expiry, and to match Stripe's webhook to this attempt |
+| `checkout_expires_at` | `timestamptz` |  | yes | when CP closes the page: the order's `expires_at` for a booking, 30 minutes after creation for Premium |
 | `idempotency_key` | `uuid` | UQ |  | booking: Idempotency-Key header of POST /payments; Premium: derived from purchase_key. Forwarded to the gateway |
 | `amount_minor` | `bigint` |  |  | = order total / 10000 USD |
 | `currency` | `char(3)` | FK |  | → currency |
@@ -511,7 +515,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `created_at` | `timestamptz` |  |  | now() |
 | `succeeded_at` | `timestamptz` |  | yes |  |
 
-**Rules:** `num_nonnulls(order_id, subscription_id) = 1` · `status <> 'SUCCEEDED' OR (gateway_payment_ref IS NOT NULL AND succeeded_at IS NOT NULL)` · `(amount_minor, currency) = the order's (total_minor, currency), or (10000, 'USD') for Premium — copied server-side, never from the client`
+**Rules:** `num_nonnulls(order_id, subscription_id) = 1` · `(checkout_session_id IS NULL) = (checkout_expires_at IS NULL)` · `status <> 'SUCCEEDED' OR (gateway_payment_ref IS NOT NULL AND succeeded_at IS NOT NULL)` · `(amount_minor, currency) = the order's (total_minor, currency), or (10000, 'USD') for Premium — copied server-side, never from the client`
 
 **Indexes:** `UNIQUE (order_id) WHERE status IN ('CREATED','PENDING','UNKNOWN','SUCCEEDED')` · `UNIQUE (subscription_id) WHERE status IN ('CREATED','PENDING','UNKNOWN','SUCCEEDED')`
 
@@ -529,7 +533,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `request_id` | `uuid` | FK,UQ | yes | → kafka_request (Ultimo transport); UNIQUE makes R23 one-to-one |
 | `status` | `text` |  |  | 'QUEUED' | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
 | `response_snapshot` | `jsonb` |  | yes | PP's reply |
-| `failure_code` | `text` |  | yes | e.g. INSUFFICIENT_AVAILABILITY |
+| `failure_code` | `text` |  | yes | PP's error code: CREATE → INSUFFICIENT_AVAILABILITY, AMOUNT_MISMATCH or QUOTE_EXPIRED; CANCEL → CANCELLATION_CLOSED (contract: error codes) |
 | `created_at` | `timestamptz` |  |  | now() |
 | `resolved_at` | `timestamptz` |  | yes |  |
 
@@ -543,7 +547,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
-| `booking_ref` | `text` | PK,REF |  | PP booking reference |
+| `booking_ref` | `text` | PK,REF |  | PP booking reference; up to 64 characters, sent back unchanged in 7d |
 | `order_id` | `uuid` | FK,UQ |  | → booking_order |
 | `booking_status` | `text` |  |  | 'PENDING_APPROVAL' | 'CONFIRMED' | 'CANCELLED' |
 | `partner_version` | `bigint` |  |  | outcome version from PP |
@@ -578,7 +582,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 **Indexes:** `UNIQUE (payment_id) WHERE status IN ('PENDING','SUCCEEDED')`
 
-**Enforced by:** Service: rows are written only from PP replies/outcomes; CP never initiates the payout.
+**Enforced by:** Service: rows are written only from PP replies/outcomes; CP never initiates the payout. A payout update is applied only if its version > partner_version.
 
 ---
 
@@ -615,7 +619,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 **Rules**
 
-- **Review sharding (BE-M07, CP-RATING-U02).** `bucket = sha256(provider_id) mod 128`; a versioned bucket map assigns buckets to shard 0 or shard 1. All review tables carry `provider_id`, so a provider's reviews, scores, feedback, archive and statistics stay on one shard. `review_locator` (core) lets "my reviews" query only the shards that hold the customer's reviews — no scanning all shards.
+- **Review sharding (BE-M07, CP-RATING-U02).** `bucket = sha256(provider_id) mod 128`, where `provider_id` is always the lower-case, hyphenated UUID, so the same provider always gets the same bucket; a versioned bucket map assigns buckets to shard 0 or shard 1. All review tables carry `provider_id`, so a provider's reviews, scores, feedback, archive and statistics stay on one shard. `review_locator` (core) lets "my reviews" query only the shards that hold the customer's reviews — no scanning all shards.
 - **Rating statistics (CP-RATING-M03).** Overall and each subcategory: average + count (+ 1–5 histogram). Per feedback code: `percent = reviews selecting it ÷ reviews with that subcategory × 100`; reviews selecting nothing still count. Archived reviews are excluded. Cached in Redis by `statistics_version`.
 - **Review deletion (CP-RATING-S04).** One shard transaction: copy review + scores + feedback into `review_archive`, delete the active rows, bump `statistics_version`, write a `review_outbox` event so core marks the locator ARCHIVED.
 
@@ -828,10 +832,10 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
-| `request_id` | `uuid` | PK |  | sent as correlationId; echoed in the response |
-| `topic` | `text` |  |  | e.g. 'rs.{squad}.v1.pp.requests' |
-| `reply_topic` | `text` |  |  | e.g. 'rs.{squad}.v1.pp.responses' |
-| `operation` | `text` |  |  | e.g. 'booking.create' (one topic pair per portal; this says what was asked) |
+| `request_id` | `uuid` | PK |  | sent as correlationId; echoed in the response. A resend reuses the same `request_id` (only `attempt_count` and `last_sent_at` change), so PP sees one correlationId per request |
+| `topic` | `text` |  |  | e.g. 'pp.requests' |
+| `reply_topic` | `text` |  |  | e.g. 'pp.responses' |
+| `operation` | `text` |  |  | e.g. 'booking.create' (one request channel per portal; this says what was asked) |
 | `aggregate_type` | `text` |  |  | 'BOOKING_ORDER' | 'EVENT_FAVORITE' | 'SEARCH' … |
 | `aggregate_key` | `text` |  |  |  |
 | `payload` | `jsonb` |  |  | request body |
@@ -981,9 +985,9 @@ PP owns these; they are not our tables. The shared ERD shows Group 10's real tab
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
-| `quoteId` | `string` | PK |  | E7 |
+| `quoteId` | `string` | PK |  | E7 · up to 64 characters, PP's format; CP sends it back unchanged in E8 |
 | `roomId` | `string` | FK |  | → PP Room Identity (R48) |
-| `providerId` | `string` | FK |  | → PP Provider Account (not drawn) |
+| `providerId` | `string` | FK |  | → PP Provider Account (not drawn) · sent by CP in E7 |
 | `timeZone` | `string` |  |  | the property's IANA zone · E7 |
 | `customerId` | `string` | REF |  | our customer id (not drawn) |
 | `membershipTier` | `string` |  |  | 'STANDARD' | 'PREMIUM' · E7 |
@@ -1006,7 +1010,7 @@ PP owns these; they are not our tables. The shared ERD shows Group 10's real tab
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
-| `bookingRef` | `string` | PK |  | E8 |
+| `bookingRef` | `string` | PK |  | E8 · up to 64 characters, PP's format (holds PP's shard); CP sends it back unchanged in E9 |
 | `cpOrderId` | `string` | REF |  | our `booking_order.order_id` (R52); a repeat is the same booking |
 | `quoteId` | `string` | FK |  | → PP Quote (R59) |
 | `customerId` | `string` | REF |  | our customer id (R54) |

@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-01 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-03 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -17,16 +17,16 @@ Legend for Tag: `[P]` Partner (crosses to PP). Direction: `CP→PP` CP calls PP 
 | # | Feature | Endpoint / operation | Tag | Data exchanged → purpose | Protocol · direction | SRS (CP / PP) |
 |---|---------|----------------------|-----|--------------------------|----------------------|---------------|
 | 1 | Room search | [`GET /search`](#ep-search) | [P] CP→PP | city, term, room type, services, dates → matching providers + room summaries; find accommodation | REST · GET (U: Kafka) | CP-SEARCH-S01–M03 / PP-SEARCH-S01–U02 |
-| 2 | Room search | [`GET /providers/{id}/rooms`](#ep-provider-rooms) | [P] CP→PP | provider id → room listings (price, qty, images, amenities, Premium discount); show a provider's rooms | REST · GET | CP-SEARCH-S03 / PP-SEARCH-S03 |
+| 2 | Room search | [`GET /providers/{id}/rooms`](#ep-provider-rooms) | [P] CP→PP | provider id (+ dates, guests) → room listings (price, qty, images, amenities, Premium discount); show a provider's rooms | REST · GET | CP-SEARCH-S03 / PP-SEARCH-S03 |
 | 3 | Room search | [`GET /cities` → PP](#ep-pp-cities) | [P] CP→PP | — → PP's city list (id, name, country, time zone); the same city ids in search, events and PP branches | REST · GET (U: Kafka) | CP-SEARCH-S01, CP-EVENT-S01 / PP-ROOM-S01, PP-EVENT-S01 |
 | 4 | Events | [Event → provider suggestions](#ep-event-suggestions) | [P] CP→PP, PP→CP | event id + city → top-2 providers in that city; suggest stays for a favorited event | Kafka (REST fallback) | CP-EVENT-M02/M03, U01–U03 / PP-EVENT-S02/M01/U01-02 |
 | 5 | Premium | [Premium discount inside room details](#ep-discount) | [P] CP→PP | returned in `GET /providers/{id}/rooms` (no separate call): the room's Premium package (type, value); display only — the charged price comes from the quote | REST · GET (U: Kafka, with room details) | CP §3 Discounts, CP-MONEY-M01 / PP-DISCOUNT-S01/S02 |
 | 6 | Reviews | [`GET /providers/{id}/rating-stats`](#ep-rating-stats) | [P] PP→CP | provider id → CP-calculated Overall + subcategory stats + feedback %; PP displays stats | REST · GET (U: Kafka) | CP-RATING-M03, U01/U02 / PP-RATING-S01/M01/U01 |
 | 7 | Reviews | [Review eligibility → PP](#ep-review-eligibility) | [P] CP→PP | booking ref + customer id → provider, eligible flag, first stay day, time zone, reason; allow reviews only from the first day of a confirmed stay | REST · GET (U: Kafka) | CP-RATING-S01 / PP-BOOK-S01, PP-RATING-S01 |
-| 8 | Booking | [`POST /quotes` → PP](#ep-booking-quote) | [P] CP→PP | room, dates, qty, tourist counts, membership → quote id + subtotal/discount/total + policy + property time zone + expiry; fix the price to charge before payment | REST · POST (U: Kafka) | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S01/S02, PP-BOOK-S01 |
+| 8 | Booking | [`POST /quotes` → PP](#ep-booking-quote) | [P] CP→PP | provider, room, dates, qty, tourist counts, membership → quote id + subtotal/discount/total + policy + property time zone + expiry; fix the price to charge before payment | REST · POST (U: Kafka) | CP-BOOK-S01, CP-MONEY-M01 / PP-DISCOUNT-S01/S02, PP-BOOK-S01 |
 | 9 | Payment | [`POST /payments`](#ep-payments) | [I] CP→gateway | CP order id → PENDING + Stripe checkout page; pay first — Stripe's webhook confirms the payment, then the payment ref is passed to PP in the booking order | REST · POST | CP-MONEY-S01/M01 / PP-MONEY-M01 |
 | 10 | Booking | [`POST /bookings` → PP](#ep-booking-create) | [P] CP→PP | CP order id, customer, membership, room, qty, tourist counts, dates **+ payment ref** → booking ref + PENDING_APPROVAL; reserve rooms only after a successful payment | REST · POST (U: Kafka) | CP-BOOK-S01/S02, CP-MONEY-M01 / PP-BOOK-S01/S02, PP-MONEY-M01 |
-| 11 | Booking | [`POST /bookings/{ref}/cancel`](#ep-booking-cancel) | [P] CP→PP | booking ref → cancelled booking + original payment ref + **return-payout** status (separate provider→customer payout, not a refund) | REST · POST (U: Kafka) | CP-MONEY-M02/M03 / PP-MONEY-M02/M03 |
+| 11 | Booking | [`POST /bookings/{ref}/cancel`](#ep-booking-cancel) | [P] CP→PP | booking ref, order id, customer id → cancelled booking + original payment ref + **return-payout** status (separate provider→customer payout, not a refund) | REST · POST (U: Kafka) | CP-MONEY-M02/M03 / PP-MONEY-M02/M03 |
 | 12 | Booking | [`POST /booking-outcomes`](#ep-booking-outcome) | [P] PP→CP | outcome id + version, booking status, payment ref, return payout → ack; PP reports confirmation / cancellation / payout status, CP notifies the customer in real time | REST · POST (U: Kafka) | CP-MONEY-S01/M02/M03 / PP-MONEY-S01/M02/M03 |
 
 ---
@@ -62,26 +62,32 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 - **Socket** — only CP frontend ↔ CP backend live push (`WS /ws/notifications`). Event suggestions from PP use
   Kafka instead of PP's Medium socket (PP-EVENT-M01) — decision B4.
 
-**Kafka topics and envelope** _(Group 10's convention, adopted — decision A9)_
+**Kafka topics and envelope** _(channel names proposed by Group 10, adopted on 3 Dec)_
 
-One request/response topic pair **per portal**. The `operation` field, not the topic, says what is asked.
-`{squad}` is replaced with the squad code.
+Requests and replies each have their own channel, and PP's two kinds of notification to CP (booking outcomes and
+return-payout updates) each have one too. The `operation` field says what is asked.
 
-| Topic | Sent by | Carries |
+| Channel | Sent by | Carries |
 |---|---|---|
-| `rs.{squad}.v1.pp.requests` | CP → PP | requests to PP operations: `catalogue.search`, `catalogue.provider.get`, `catalogue.cities.list`, `booking.quote.create`, `booking.create`, `booking.cancel`, `booking.eligibility.get`, `event.favorited` |
-| `rs.{squad}.v1.pp.responses` | PP → CP | PP's replies, matched by `correlationId` |
-| `rs.{squad}.v1.cp.requests` | PP → CP | requests to CP operations: `rating.stats.get`, `booking.outcome.record` |
-| `rs.{squad}.v1.cp.responses` | CP → PP | CP's replies |
-| `rs.{squad}.v1.cp.events` | PP → CP | `event.notification` publications; the topic is **created by CP** (PP-EVENT-U01) |
+| `pp.requests` | CP → PP | requests to PP operations: `catalogue.search`, `catalogue.provider.get`, `catalogue.cities.list`, `booking.quote.create`, `booking.create`, `booking.cancel`, `booking.eligibility.get`, `event.favorited` |
+| `pp.responses` | PP → CP | PP's replies, matched by `correlationId` |
+| `booking.outcome` | PP → CP | booking status changes: `booking.outcome.record` (7e) |
+| `payout.status` | PP → CP | return-payout updates: `payout.status.record` (7e) |
+| `cp.requests` | PP → CP | requests to CP operations: `rating.stats.get` |
+| `cp.responses` | CP → PP | CP's replies, including the acknowledgement of each `booking.outcome` and `payout.status` message |
+| `cp.events` | PP → CP | `event.notification` publications; the channel is **created by CP** (PP-EVENT-U01) |
 
-**Who creates the topics:** each portal creates the pair for the operations it serves — PP creates `rs.{squad}.v1.pp.*`, CP creates `rs.{squad}.v1.cp.*` and the event topic.
+PP named `pp.requests`, `pp.responses`, `booking.outcome` and `payout.status`. `cp.requests`, `cp.responses` and `cp.events`
+follow the same style; Group 10 confirmed them on 3 Dec. No `rs.{squad}.v1.` prefix: every message carries `schemaVersion` instead.
+
+**Who creates the channels:** PP creates the four it sends on or serves (`pp.requests`, `pp.responses`, `booking.outcome`,
+`payout.status`); CP creates `cp.requests`, `cp.responses` and the event channel `cp.events`.
 
 ```jsonc
 // Request envelope (sender → the target portal's requests topic)
 {
   "schemaVersion": "1.0",
-  "messageId": "string",       // unique per message; a repeated messageId is ignored
+  "messageId": "string",       // unique per message; a repeated messageId is not processed twice — the same reply is sent again
   "correlationId": "string",   // chosen by the requester; the response echoes it (INT-U02)
   "operation": "string",       // e.g. "catalogue.search" — an operation name, not a topic
   "source": "sea:cp|sea:pp",  // Group 10's system names
@@ -97,11 +103,19 @@ One request/response topic pair **per portal**. The `operation` field, not the t
   "operation": "string",       // same as the request
   "source": "sea:cp|sea:pp",
   "target": "sea:cp|sea:pp",
+  "sentAt": "date-time",       // when the reply was sent
   "ok": "boolean",
   "data": {},                  // null when ok = false
   "error": {}                  // Error type (below) when ok = false, else null; the requester may resend (INT-U03)
 }
 ```
+
+**Resend and repeats** _(agreed with Group 10, 3 Dec)_
+
+- The requester resends a request that got no reply after **1 s, 3 s and 9 s**, keeping the same `messageId` and
+  `correlationId`. After the third resend it raises an alert, keeps the message and tries again later.
+- The receiver never does the work twice: for a repeated `messageId` it sends the same reply again.
+- `X-Service-Auth` travels as a Kafka message header.
 
 **Conventions** _(agreed with Group 10 — see `PP-agreement-notes.md`)_
 
@@ -109,7 +123,12 @@ One request/response topic pair **per portal**. The `operation` field, not the t
   stay `UPPER_SNAKE`; CP's database columns stay `snake_case`.
 - IDs are plain strings minted by their owner, with no `sea:…` prefix: PP mints `providerId`, `roomId`, `quoteId`,
   `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued (decision B8).
-- Timestamps in ISO-8601, UTC (e.g. `2027-04-12T00:00:00Z`).
+  CP's ids (`customerId`, `cpOrderId`, `reviewId`, `eventId`) and PP's `providerId` are UUIDs, sent as lower-case
+  text with hyphens (agreed 3 Dec).
+- `quoteId` and `bookingRef` are text of up to 64 characters in PP's own format (PP builds its booking shard into
+  them, e.g. `17-3f9a…`). CP stores them as received, sends them back unchanged and never reads anything out of them.
+- Timestamps in ISO-8601, UTC (e.g. `2027-04-12T00:00:00Z`). Stay dates (`checkIn`, `checkOut`, `eligibleFrom`) as
+  `YYYY-MM-DD` in the property's local calendar; time zones as IANA names (e.g. `Asia/Ho_Chi_Minh`).
 - Money as integer **minor units** + ISO-4217 currency code. Our two countries are **Australia and
   Vietnam**: rooms are priced and charged in the **property's local currency** — `AUD` (2 decimals, so
   `18900` = A$189.00) or `VND` (zero-decimal, so `1800000` = 1,800,000 ₫). **Premium** is fixed by the SRS at
@@ -162,6 +181,20 @@ One request/response topic pair **per portal**. The `operation` field, not the t
 }
 ```
 
+**Error codes in partner replies** _(agreed with Group 10, 3 Dec)_
+
+| Code | HTTP | Used in | Meaning |
+|---|---|---|---|
+| `INSUFFICIENT_AVAILABILITY` | 409 | 7a, 7c | not enough free rooms; in 7c the paid order is rejected and the money returned (7e `REJECTED`) |
+| `AMOUNT_MISMATCH` | 409 | 7c | the paid amount is not the quote total; rejected and returned the same way |
+| `QUOTE_EXPIRED` | 409 | 7c | paid after the quote expired; rejected and returned the same way (CP closes the payment page when the quote expires, so this should not happen) |
+| `CANCELLATION_CLOSED` | 409 | 7d | the first stay day has started in the property's time zone |
+| `NOT_FOUND` | 404 | any | unknown provider, room, quote or booking |
+| `INVALID_REQUEST` | 400 | any | a field is missing or wrong; `details[]` names it |
+| `UNAUTHORIZED` | 401 | any | `X-Service-Auth` is missing or wrong |
+
+On Kafka the same code travels in the response's `error` (with `ok: false`).
+
 ---
 
 ## §4. Room search & room details  `[Partner — CP→PP]`
@@ -172,7 +205,7 @@ and renders results. Transport: **REST (Medium)** → **Kafka (Ultimo, planned �
 CP frontend calls CP backend, which calls **PP's search API**.
 
 **Protocol · direction:** REST · GET · `[Partner]` CP→PP  (Ultimo: Kafka operation `catalogue.search`)
-**Data exchanged:** city id, search term, room type, service filters, dates, paging cursor → matching
+**Data exchanged:** city id, search term, room type, provider type, service filters, dates, paging cursor → matching
 providers with room summaries (price, quantity, rating). PP performs FTS/shard retrieval.
 **Purpose:** Find accommodation providers at the destination and lazy-load more results.
 **SRS:** CP-SEARCH-S01–S03, M01–M03 / PP-SEARCH-S01–S03, M01/M02, U02.
@@ -185,6 +218,7 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
   "cityId": "string",                               // required · agreed city id, e.g. "VN-HCM", "AU-SYD"
   "term": "string",                                  // case-insensitive substring (CP-SEARCH-S01)
   "roomType": "BUNK|SINGLE_TWIN|DOUBLE|null",       // optional
+  "providerType": "Resort|Hotel|Motel/Hostel|Homestay|null", // optional · same values as the provider `type` in the response (CP-SEARCH-S01: by room type or provider type)
   "services": ["string"],                            // 0+ of PP's four amenities: FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED (CP-SEARCH-S02 needs >= 4; PP-ROOM-S06)
   "checkIn": "date",
   "checkOut": "date",
@@ -202,8 +236,8 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
       "providerId": "string",
       "name": "string",
       "logoUrl": "string",
-      "type": "string",                              // Resort | Hotel | Motel/Hostel | Homestay
-      "overallRating": "number",
+      "type": "string",                              // exactly one of: Resort | Hotel | Motel/Hostel | Homestay
+      "overallRating": "number|null",                // optional: the PP SRS requires ratings only for provider-side searches; CP shows it on result cards when PP sends it
       "amenities": ["string"],                       // services the provider offers (PP-SEARCH-S02)
       "roomTypes": ["string"],                       // room types it offers, e.g. ["SINGLE_TWIN","DOUBLE"] (PP-SEARCH-S02)
       "roomSummaries": [
@@ -232,7 +266,7 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
 {
   "providers": [
     {
-      "providerId": "prov_sheraton", "name": "Sheraton Hotel",
+      "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "name": "Sheraton Hotel",
       "logoUrl": "https://cdn.roomscanner.example/logos/sheraton.png",
       "type": "Hotel", "overallRating": 4.5,
       "amenities": ["FREE_WIFI", "KITCHEN"], "roomTypes": ["SINGLE_TWIN", "DOUBLE"],
@@ -250,13 +284,19 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
 Room listings for a selected provider; open a room's details (CP-SEARCH-S03).
 
 **Protocol · direction:** REST · GET · `[Partner]` CP→PP
-**Data exchanged:** `providerId` → that provider's room listings (branch, name, quantity, price, images, amenities, Premium discount package).
+**Data exchanged:** `providerId` (+ optional `checkIn`, `checkOut`, `guests`) → that provider's room listings (branch, name, quantity, price, images, amenities, Premium discount package).
 **Purpose:** Show the available rooms when a customer opens a provider, then drill into room details.
 **SRS:** CP-SEARCH-S03 / PP-SEARCH-S03, PP-ROOM-U02 (Kafka).
 
 **Schema**
 
 ```jsonc
+// GET /providers/{providerId}/rooms?checkIn=…&checkOut=…&guests=… — CP → PP request (query params)
+{
+  "checkIn": "date|null",     // optional; CP sends the dates whenever the customer has picked them
+  "checkOut": "date|null",    // with dates, quantityAvailable counts rooms free for every night (as in search)
+  "guests": "integer|null"
+}
 // PP → CP response 200
 {
   "rooms": [
@@ -276,6 +316,12 @@ Room listings for a selected provider; open a room's details (CP-SEARCH-S03).
 **Example**
 
 ```json
+// CP → PP request  (GET /providers/9daf4ec4-f022-5c60-857c-7075316d9512/rooms?checkIn=2027-04-10&checkOut=2027-04-14&guests=2)
+{ "checkIn": "2027-04-10", "checkOut": "2027-04-14", "guests": 2 }
+```
+
+```json
+// PP → CP response 200
 {
   "rooms": [
     {
@@ -322,14 +368,14 @@ keeps a copy (decision B1); CP's own `GET /cities` (internal, §5b) serves that 
 ```
 
 ### Ultimo — planned  · U · Kafka
-Operation `catalogue.search` on `rs.{squad}.v1.pp.requests`, reply on `rs.{squad}.v1.pp.responses`, correlated by
+Operation `catalogue.search` on `pp.requests`, reply on `pp.responses`, correlated by
 `correlationId` (PP-SEARCH-U02, INT-U02). Resend on failure (INT-U03). Room listings use `catalogue.provider.get`
 and the city list `catalogue.cities.list` the same way.
 
 **Example — Kafka messages (data uses the schemas above)**
 
 ```json
-// → rs.{squad}.v1.pp.requests
+// → pp.requests
 {
   "schemaVersion": "1.0", "messageId": "msg_7f01", "correlationId": "req_search_1c90",
   "operation": "catalogue.search", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-01T09:00:00Z",
@@ -338,10 +384,10 @@ and the city list `catalogue.cities.list` the same way.
 ```
 
 ```json
-// → rs.{squad}.v1.pp.responses
+// → pp.responses
 {
   "schemaVersion": "1.0", "messageId": "msg_7f02", "correlationId": "req_search_1c90",
-  "operation": "catalogue.search", "source": "sea:pp", "target": "sea:cp",
+  "operation": "catalogue.search", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-01T09:00:01Z",
   "ok": true, "data": { "providers": [], "nextCursor": null }, "error": null
 }
 ```
@@ -365,9 +411,10 @@ When a Premium customer's favorite is due, CP asks PP for the two top-rated prov
 publishes them back on CP's event topic.
 
 **Protocol · direction:** Kafka (decision B4) · `[Partner]` CP→PP `event.favorited`, then PP→CP `event.notification`
-on CP's topic `rs.{squad}.v1.cp.events`. REST (PP-EVENT-S02) stays as the fallback with the same data.
+on CP's topic `cp.events`. REST (PP-EVENT-S02) stays as the fallback with the same data.
 **Data exchanged:** favorited `eventId` + `cityId` + event info (name, location, start/end) → the same event info + the
-top-2 providers in that city (name, logo, type, rating, price). CP adds the search-UI link.
+top-2 providers in that city (name, logo, type, rating, price per night, and the name and type of the room that
+price is for). CP adds the search-UI link.
 **Purpose:** Suggest places to stay for a favorited event and notify eligible Premium customers at the right time.
 **SRS:** CP-EVENT-M02, M03, U01–U03 / PP-EVENT-S02, M01, U01, U02.
 
@@ -390,40 +437,44 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
   "event": { "name": "string", "location": "string", "startsAt": "date-time", "endsAt": "date-time" },  // echoed from event.favorited
   "providers": [
     { "providerId": "string", "name": "string", "logoUrl": "string",
-      "type": "string", "overallRating": "number", "pricePerNight": {} /* Money */ }
-  ]
+      "type": "string", "overallRating": "number", "pricePerNight": {} /* Money */,
+      "roomName": "string", "roomType": "BUNK|SINGLE_TWIN|DOUBLE" }   // the room the price is for
+  ],
+  "searchPath": "string|null"   // optional, PP's SRS: "/search?cityId={cityId}"; CP builds the same link itself
 }
 ```
 
 **Example — Kafka messages**
 
 ```json
-// → rs.{squad}.v1.pp.requests
+// → pp.requests
 {
   "schemaVersion": "1.0", "messageId": "msg_e101", "correlationId": "req_evt_55",
   "operation": "event.favorited", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-02-11T17:00:00Z",
-  "data": { "eventId": "evt_hung_king_2027", "cityId": "VN-VTR", "customerId": "cus_01HQ8Z3M7K",
+  "data": { "eventId": "2bff4741-5548-5c50-8846-5fd48e114218", "cityId": "VN-VTR", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
             "event": { "name": "Hùng King's Temple Festival", "location": "Hùng Temple, Phú Thọ",
                        "startsAt": "2027-04-11T17:00:00Z", "endsAt": "2027-04-14T17:00:00Z" } }
 }
 ```
 
 ```json
-// → rs.{squad}.v1.cp.events  (topic created by CP)
+// → cp.events  (topic created by CP)
 {
   "schemaVersion": "1.0", "messageId": "msg_e102", "correlationId": "req_evt_55",
   "operation": "event.notification", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-02-11T17:00:02Z",
   "data": {
-    "eventId": "evt_hung_king_2027", "cityId": "VN-VTR",
+    "eventId": "2bff4741-5548-5c50-8846-5fd48e114218", "cityId": "VN-VTR",
     "event": { "name": "Hùng King's Temple Festival", "location": "Hùng Temple, Phú Thọ",
                "startsAt": "2027-04-11T17:00:00Z", "endsAt": "2027-04-14T17:00:00Z" },
     "providers": [
-      { "providerId": "prov_muong", "name": "Muong Thanh Hotel",
+      { "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428", "name": "Muong Thanh Hotel",
         "logoUrl": "https://cdn.roomscanner.example/logos/muong.png", "type": "Hotel",
-        "overallRating": 4.7, "pricePerNight": { "amount": 1200000, "currency": "VND" } },
-      { "providerId": "prov_vtr_riverside", "name": "Viet Tri Riverside Hotel",
+        "overallRating": 4.7, "pricePerNight": { "amount": 1200000, "currency": "VND" },
+        "roomName": "Deluxe Twin", "roomType": "SINGLE_TWIN" },
+      { "providerId": "0ee03124-f0c4-5858-a254-775885da0d66", "name": "Viet Tri Riverside Hotel",
         "logoUrl": "https://cdn.roomscanner.example/logos/vtr_riverside.png", "type": "Hotel",
-        "overallRating": 4.6, "pricePerNight": { "amount": 950000, "currency": "VND" } }
+        "overallRating": 4.6, "pricePerNight": { "amount": 950000, "currency": "VND" },
+        "roomName": "Standard Double", "roomType": "DOUBLE" }
     ]
   }
 }
@@ -435,7 +486,10 @@ active-Premium favorites (CP-EVENT-U02).
 
 **Decided:**
 - **Top 2 (R9):** the 2 providers in the event's city with the highest `overallRating`; a tie goes to the one with more reviews.
-- **Search link:** CP's own frontend route `/search?cityId={cityId}` (CP decides; PP does not need it).
+- **Search link:** CP's own frontend route `/search?cityId={cityId}`. PP may send it as the optional `searchPath`
+  (PP's SRS expects it in the message, agreed 3 Dec); CP accepts it and builds the same link itself.
+- **Price shown (3 Dec):** each provider's lowest nightly price, with the name and type of the room it belongs to
+  (`roomName`, `roomType`), as the SRS lists "price per night, logo URL, type, name, overall rating" and the provider's name.
 
 ### <a id="ep-discount"></a>5d. Premium room discount — inside the room details  `[Partner — CP→PP]`
 There is **no separate discount call** (decision B5). PP returns each room's Premium package as `premiumDiscount`
@@ -492,7 +546,7 @@ count, and a subcategory's percentages can add up to more than 100 % (two picks 
 PP requests CP-calculated provider-level statistics (PP must not recalculate them).
 
 **Protocol · direction:** REST · GET · `[Partner]` PP→CP  (Ultimo: Kafka operation `rating.stats.get`)
-**Data exchanged:** `providerId` (+ requested scope) → CP-calculated Overall + Service/Friendliness/Room
+**Data exchanged:** `providerId` (+ optional `scope`: `OVERALL`, `SERVICE`, `FRIENDLINESS`, `ROOM`) → CP-calculated Overall + Service/Friendliness/Room
 means, counts, and per-preset-feedback counts/percentages.
 **Purpose:** Let PP display authoritative, CP-owned rating statistics without recalculating them.
 **SRS:** CP-RATING-M03, U01, U02 / PP-RATING-S01, M01, U01.
@@ -502,6 +556,9 @@ means, counts, and per-preset-feedback counts/percentages.
 **Schema**
 
 ```jsonc
+// GET /providers/{providerId}/rating-stats?scope=OVERALL,SERVICE — PP → CP request (query params)
+// scope: optional, any of OVERALL | SERVICE | FRIENDLINESS | ROOM; left out = all. OVERALL includes the comments;
+//        parts not asked for come back as null.
 // PP → CP response 200 (CP-RATING-M03)
 {
   "providerId": "string",
@@ -526,7 +583,7 @@ means, counts, and per-preset-feedback counts/percentages.
 
 ```json
 {
-  "providerId": "prov_sheraton",
+  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
   "overall": { "average": 4.3, "count": 128 },
   "subcategories": {
     "service": {
@@ -541,36 +598,38 @@ means, counts, and per-preset-feedback counts/percentages.
   },
   "totalReviews": 128,
   "comments": [
-    { "reviewId": "rev_01HQh1AA", "overallStars": 5, "comment": "Great location and very friendly staff.",
+    { "reviewId": "08333180-7ac3-5070-b414-50e85f380bb8", "overallStars": 5, "comment": "Great location and very friendly staff.",
       "createdAt": "2027-04-15T02:00:00Z" }
   ],
   "commentsCursor": "c_20"
 }
 ```
 
-**Ultimo — planned  · U · Kafka:** PP sends operation `rating.stats.get` on `rs.{squad}.v1.cp.requests`; CP
-replies on `rs.{squad}.v1.cp.responses`, correlated by `correlationId` (CP-RATING-U01, INT-U02/U03). No
+**Ultimo — planned  · U · Kafka:** PP sends operation `rating.stats.get` on `cp.requests`; CP
+replies on `cp.responses`, correlated by `correlationId` (CP-RATING-U01, INT-U02/U03). No
 real-time push. **Shard-scoped retrieval:** reviews are sharded by `providerId` (BE-M07), so stats read
-from only the relevant shard (CP-RATING-U02). Ultimo rating requests continue through a redundant service
+from only the relevant shard (CP-RATING-U02). PP sends only `providerId` (its own id, a UUID) and no shard number;
+CP works out the shard from the lower-case, hyphenated form of `providerId`, so the same provider always lands on
+the same shard. Ultimo rating requests continue through a redundant service
 when the primary fails (CP-RATING §3 / PP-RATING-U01).
 
 **Example — Kafka messages**
 
 ```json
-// → rs.{squad}.v1.cp.requests
+// → cp.requests
 {
   "schemaVersion": "1.0", "messageId": "msg_r201", "correlationId": "req_rating_8f2a",
   "operation": "rating.stats.get", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-02T10:15:00Z",
-  "data": { "providerId": "prov_sheraton", "scope": ["overall", "subcategories"] }
+  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL", "SERVICE"] }
 }
 ```
 
 ```json
-// → rs.{squad}.v1.cp.responses  (data = the REST rating-stats object above)
+// → cp.responses  (data = the REST rating-stats object above)
 {
   "schemaVersion": "1.0", "messageId": "msg_r202", "correlationId": "req_rating_8f2a",
-  "operation": "rating.stats.get", "source": "sea:cp", "target": "sea:pp", "ok": true,
-  "data": { "providerId": "prov_sheraton", "overall": { "average": 4.3, "count": 128 } }, "error": null
+  "operation": "rating.stats.get", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-02T10:15:01Z", "ok": true,
+  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "overall": { "average": 4.3, "count": 128 } }, "error": null
 }
 ```
 
@@ -614,7 +673,7 @@ eligibility"), PP-RATING-S01.
 ```json
 // PP → CP response 200 — stay has started, review allowed
 {
-  "bookingRef": "bkg_20270412_0007", "customerId": "cus_01HQ8Z3M7K", "providerId": "prov_sheraton",
+  "bookingRef": "bkg_20270412_0007", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
   "eligible": true, "eligibleFrom": "2027-04-12", "timeZone": "Asia/Ho_Chi_Minh",
   "reason": null, "checkedAt": "2027-04-12T03:00:00Z"
 }
@@ -623,7 +682,7 @@ eligibility"), PP-RATING-S01.
 ```json
 // PP → CP response 200 — too early, CP rejects the review
 {
-  "bookingRef": "bkg_20270412_0007", "customerId": "cus_01HQ8Z3M7K", "providerId": "prov_sheraton",
+  "bookingRef": "bkg_20270412_0007", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
   "eligible": false, "eligibleFrom": "2027-04-12", "timeZone": "Asia/Ho_Chi_Minh",
   "reason": "STAY_NOT_STARTED", "checkedAt": "2027-04-10T08:00:00Z"
 }
@@ -669,7 +728,7 @@ for **15 minutes**, and amounts are rounded as in Conventions — AUD/USD to the
 customer cancellation window (R7) and the booking groups.
 
 **Protocol · direction:** REST · POST · `[Partner]` CP→PP  (Ultimo: Kafka operation `booking.quote.create`)
-**Data exchanged:** room id, dates, quantity, adult/child counts, membership tier → `quoteId`, subtotal,
+**Data exchanged:** provider id, room id, dates, quantity, adult/child counts, membership tier → `quoteId`, subtotal,
 discount, total, applied discount policy (id + version), available quantity, the property's time zone, expiry.
 **Purpose:** Fix the price to charge before payment, honouring PP-owned Premium discount packages.
 **SRS:** CP-BOOK-S01, CP-MONEY-M01 (discount honoured), CP §3 "Premium room discounts" / PP-DISCOUNT-S01,
@@ -682,6 +741,7 @@ S02, PP-BOOK-S01.
 {
   "customerId": "string",
   "membershipTier": "STANDARD|PREMIUM",   // CP-verified membership; eligibility is fixed at quote time
+  "providerId": "string",                 // from the search result; PP uses it to pick its booking shard
   "roomId": "string",
   "quantity": "integer",                   // quantity <= adults + children (CP-BOOK-S02)
   "adults": "integer",
@@ -716,7 +776,7 @@ S02, PP-BOOK-S01.
 ```json
 // CP → PP request
 {
-  "customerId": "cus_01HQ8Z3M7K", "membershipTier": "PREMIUM", "roomId": "room_twin_01",
+  "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99", "membershipTier": "PREMIUM", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "roomId": "room_twin_01",
   "quantity": 1, "adults": 2, "children": 0, "checkIn": "2027-04-12", "checkOut": "2027-04-14"
 }
 ```
@@ -724,7 +784,7 @@ S02, PP-BOOK-S01.
 ```json
 // PP → CP response 201 (Premium 10% package applied)
 {
-  "quoteId": "qte_01HQd7K1", "roomId": "room_twin_01", "providerId": "prov_sheraton",
+  "quoteId": "qte_01HQd7K1", "roomId": "room_twin_01", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
   "timeZone": "Asia/Ho_Chi_Minh", "nights": 2, "availableQuantity": 3,
   "price": {
     "subtotal": { "amount": 3600000, "currency": "VND" },
@@ -763,6 +823,8 @@ read with `GET /orders/{orderId}` (7j).
    when the checkout page expires unpaid.
 5. CP closes the checkout page at the order's `expiresAt` (the quote's 15 minutes), so nobody pays for an expired
    quote. Stripe's own shortest page lifetime is 30 minutes, so CP expires the page itself.
+   To do this, and to hand the same page back to a retry, CP keeps the Checkout Session id and its expiry on the
+   payment attempt (`checkout_session_id`, `checkout_expires_at`).
 
 **The payment result page**
 
@@ -805,13 +867,13 @@ read with `GET /orders/{orderId}` (7j).
 
 ```json
 // Request  ·  Idempotency-Key: 0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e
-{ "orderId": "ord_01HQd8Q2" }
+{ "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae" }
 ```
 
 ```json
 // Response 201
 {
-  "orderId": "ord_01HQd8Q2", "paymentStatus": "PENDING",
+  "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "paymentStatus": "PENDING",
   "amount": { "amount": 3240000, "currency": "VND" },
   "checkoutUrl": "https://checkout.stripe.com/c/pay/cs_test_a1B2c3D4...",
   "checkoutExpiresAt": "2027-03-05T04:05:00Z"
@@ -853,16 +915,20 @@ receptionist approval. Approval confirms the booking **without a second charge**
 }
 // PP → CP response 201
 {
-  "bookingRef": "string",
+  "bookingRef": "string",              // PP's format, text up to 64 characters; CP stores it and sends it back unchanged
   "cpOrderId": "string",
   "bookingStatus": "PENDING_APPROVAL",  // reserved, no auto-expiry; only the receptionist approves (CP-BOOK-S02)
   "paymentRef": "string",               // original payment ref, preserved by PP (PP-MONEY-M03)
   "version": "integer",                  // outcome version; increases on every change (see 7e)
   "inventory": { "reserved": "integer" }
 }
-// PP → CP response 409 — Error "INSUFFICIENT_AVAILABILITY": rooms became unavailable after payment.
+// PP → CP response 409 — Error "INSUFFICIENT_AVAILABILITY": rooms became unavailable after payment;
+//   "AMOUNT_MISMATCH": the paid amount is not the quote total; "QUOTE_EXPIRED": paid after the quote expired.
 //   No booking is created. PP returns the paid amount through a return payout and reports it via 7e
-//   as an outcome with bookingStatus "REJECTED" and bookingRef null.
+//   as an outcome with bookingStatus "REJECTED", bookingRef null and the code as rejectionReason.
+// NOT_FOUND / INVALID_REQUEST: CP checks the provider, room and quote before taking payment (7a), so these should
+//   not happen after payment. If one does, PP still sends a REJECTED outcome with that code as rejectionReason,
+//   and the two teams return the money by hand (agreed 3 Dec).
 ```
 
 **Example**
@@ -870,7 +936,7 @@ receptionist approval. Approval confirms the booking **without a second charge**
 ```json
 // CP → PP request
 {
-  "cpOrderId": "ord_01HQd8Q2", "quoteId": "qte_01HQd7K1", "customerId": "cus_01HQ8Z3M7K",
+  "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "quoteId": "qte_01HQd7K1", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
   "membershipTier": "PREMIUM", "roomId": "room_twin_01", "quantity": 1, "adults": 2, "children": 0,
   "checkIn": "2027-04-12", "checkOut": "2027-04-14",
   "payment": {
@@ -884,7 +950,7 @@ receptionist approval. Approval confirms the booking **without a second charge**
 ```json
 // PP → CP response 201
 {
-  "bookingRef": "bkg_20270412_0007", "cpOrderId": "ord_01HQd8Q2",
+  "bookingRef": "bkg_20270412_0007", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
   "bookingStatus": "PENDING_APPROVAL", "paymentRef": "pay_01HQd90X",
   "version": 1, "inventory": { "reserved": 1 }
 }
@@ -897,7 +963,7 @@ cancellation and the money return are reported **separately**: a cancelled booki
 failed or successful payout (PP-MONEY-M03).
 
 **Protocol · direction:** REST · POST · `[Partner]` CP→PP  (Ultimo: Kafka operation `booking.cancel`)
-**Data exchanged:** `bookingRef` (+ optional reason) → cancelled booking + original payment ref +
+**Data exchanged:** `bookingRef` + `cpOrderId` + `customerId` (+ optional reason) → cancelled booking + original payment ref +
 return-payout status (ref, amount, failure cause).
 **Purpose:** Let the customer cancel and see the actual cancellation and return-payout outcome.
 **SRS:** CP-MONEY-M02, M03 / PP-MONEY-M02, M03.
@@ -906,7 +972,11 @@ return-payout status (ref, amount, failure cause).
 
 ```jsonc
 // POST /bookings/{bookingRef}/cancel — Request  ·  bookingRef is in the path
-{ "reason": "string|null" }          // optional customer-supplied note
+{
+  "cpOrderId": "string",             // the CP order of this booking
+  "customerId": "string",            // the customer cancelling; PP checks the booking is theirs
+  "reason": "string|null"            // optional customer-supplied note
+}
 // PP → CP response 200
 {
   "bookingRef": "string",
@@ -922,9 +992,15 @@ return-payout status (ref, amount, failure cause).
     "failureReason": "string|null"     // gateway cause when FAILED (PP-MONEY-M03)
   }
 }
+// PP → CP response 409 — Error "CANCELLATION_CLOSED": the first stay day has started (property time zone)
 ```
 
 **Example**
+
+```json
+// CP → PP request  (POST /bookings/bkg_20270412_0007/cancel)
+{ "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99", "reason": null }
+```
 
 ```json
 // Response 200 — cancelled; payout still pending (final status arrives via 7e)
@@ -960,7 +1036,7 @@ receptionist **cancellation**, **rejection of a paid order** (rooms gone after p
 the booking, shows a **real-time in-app notification** (CP-MONEY-M02) and emails the customer on
 confirmation (CP-MONEY-S01).
 
-**Protocol · direction:** REST · POST · `[Partner]` PP→CP  (Ultimo: Kafka operation `booking.outcome.record`, PP→CP)
+**Protocol · direction:** REST · POST · `[Partner]` PP→CP  (Ultimo: two Kafka messages, `booking.outcome.record` on `booking.outcome` and `payout.status.record` on `payout.status`)
 **Data exchanged:** outcome id + version, booking/order refs, booking status, original payment ref,
 return payout (if any) → acknowledgement with duplicate detection.
 **Purpose:** Keep CP's view of each booking authoritative and notify the customer of the actual outcome.
@@ -975,9 +1051,9 @@ return payout (if any) → acknowledgement with duplicate detection.
   "bookingRef": "string|null",         // null when PP rejected the paid order (no booking was created)
   "cpOrderId": "string",              // always present — CP matches the outcome to its order by this id
   "version": "integer",                 // per cpOrderId; CP ignores an update older than the one it has
-  "bookingStatus": "PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",  // REJECTED = refused after payment (7c 409)
+  "bookingStatus": "CONFIRMED|CANCELLED|REJECTED",  // REJECTED = refused after payment (7c); PENDING_APPROVAL comes only in the 7c reply
   "cancelledBy": "CUSTOMER|RECEPTIONIST|null",
-  "rejectionReason": "string|null",    // REJECTED only, e.g. "INSUFFICIENT_AVAILABILITY"
+  "rejectionReason": "string|null",    // REJECTED only: INSUFFICIENT_AVAILABILITY | AMOUNT_MISMATCH | QUOTE_EXPIRED (or NOT_FOUND | INVALID_REQUEST, money returned by hand)
   "originalPaymentRef": "string",
   "returnPayout": {                    // null when no money is being returned
     "payoutRef": "string|null",
@@ -991,12 +1067,26 @@ return payout (if any) → acknowledgement with duplicate detection.
 { "recorded": "boolean", "duplicate": "boolean" }
 ```
 
+**On Kafka the outcome is sent as two messages** (PP uses a separate channel for each; REST sends both parts in one call, as above):
+
+- `booking.outcome.record` on `booking.outcome` — the booking part: `outcomeId`, `bookingRef`, `cpOrderId`, `version`,
+  `bookingStatus`, `cancelledBy`, `rejectionReason`, `originalPaymentRef`, `occurredAt`.
+- `payout.status.record` on `payout.status` — the payout part: `outcomeId`, `bookingRef`, `cpOrderId`, `version`,
+  `originalPaymentRef`, `returnPayout` (`payoutRef`, `status`, `amount`, `failureReason`), `occurredAt`.
+- **`outcomeId`** is unique per message, so the two messages caused by one change have different ids. CP ignores a repeated `outcomeId`.
+- **`version`:** PP keeps one counter per `cpOrderId`. The accepted booking reply (7c) is 1; every later message about the order,
+  booking outcome or payout status, takes the next number, so no two messages share a number (e.g. accepted 1 → confirmed 2 →
+  cancelled 3 → payout pending 4 → payout succeeded 5). A rejected order starts at 1 with its `REJECTED` outcome. CP keeps the last
+  `version` it applied for the booking part and for the payout part separately, and ignores a message whose `version` is not higher
+  than that part's last one (agreed 3 Dec).
+- CP replies `{ recorded, duplicate }` to each message on `cp.responses`, with the same `correlationId`.
+
 **Example**
 
 ```json
 // PP → CP request — receptionist approved (no second charge)
 {
-  "outcomeId": "out_01HQe001", "bookingRef": "bkg_20270412_0007", "cpOrderId": "ord_01HQd8Q2",
+  "outcomeId": "out_01HQe001", "bookingRef": "bkg_20270412_0007", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
   "version": 2, "bookingStatus": "CONFIRMED", "cancelledBy": null, "rejectionReason": null,
   "originalPaymentRef": "pay_01HQd90X", "returnPayout": null,
   "occurredAt": "2027-03-05T06:30:00Z"
@@ -1006,8 +1096,8 @@ return payout (if any) → acknowledgement with duplicate detection.
 ```json
 // PP → CP request — return payout completed after a cancellation
 {
-  "outcomeId": "out_01HQf9ZZ", "bookingRef": "bkg_20270412_0007", "cpOrderId": "ord_01HQd8Q2",
-  "version": 4, "bookingStatus": "CANCELLED", "cancelledBy": "CUSTOMER", "rejectionReason": null,
+  "outcomeId": "out_01HQf9ZZ", "bookingRef": "bkg_20270412_0007", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
+  "version": 5, "bookingStatus": "CANCELLED", "cancelledBy": "CUSTOMER", "rejectionReason": null,
   "originalPaymentRef": "pay_01HQd90X",
   "returnPayout": {
     "payoutRef": "po_01HQf3AB", "status": "SUCCEEDED",
@@ -1020,7 +1110,7 @@ return payout (if any) → acknowledgement with duplicate detection.
 ```json
 // PP → CP request — paid order rejected (rooms sold out after payment); money goes back by return payout
 {
-  "outcomeId": "out_01HQd9R1", "bookingRef": null, "cpOrderId": "ord_01HQd8Q3",
+  "outcomeId": "out_01HQd9R1", "bookingRef": null, "cpOrderId": "87c52a68-3bbc-50a3-b472-cfaa296d47d3",
   "version": 1, "bookingStatus": "REJECTED", "cancelledBy": null,
   "rejectionReason": "INSUFFICIENT_AVAILABILITY",
   "originalPaymentRef": "pay_01HQd92Z",
@@ -1040,20 +1130,20 @@ return payout (if any) → acknowledgement with duplicate detection.
 > The customer's booking-history view (`GET /bookings/me`) is internal — see `Team12_API_Contract_Internal.md` §7.
 
 ### Ultimo — planned  · U · Kafka
-CP sends `booking.quote.create`, `booking.create` and `booking.cancel` on `rs.{squad}.v1.pp.requests`; PP replies on
-`rs.{squad}.v1.pp.responses` (CP-MONEY-U01). PP reports outcomes (confirmation, cancellation, rejection, return-payout
-status) as `booking.outcome.record` on `rs.{squad}.v1.cp.requests`, and CP acknowledges on `rs.{squad}.v1.cp.responses`,
+CP sends `booking.quote.create`, `booking.create` and `booking.cancel` on `pp.requests`; PP replies on
+`pp.responses` (CP-MONEY-U01). PP reports outcomes (confirmation, cancellation, rejection) as `booking.outcome.record` on `booking.outcome`
+and return-payout status as `payout.status.record` on `payout.status`, and CP acknowledges each on `cp.responses`,
 clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Escrow, CP-MONEY-U04, is out of scope.)_
 
 **Example — Kafka messages (data uses the schemas above)**
 
 ```json
-// → rs.{squad}.v1.pp.requests
+// → pp.requests
 {
   "schemaVersion": "1.0", "messageId": "msg_b301", "correlationId": "req_booking_7a1",
   "operation": "booking.create", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-05T04:00:00Z",
   "data": {
-    "cpOrderId": "ord_01HQd8Q2", "quoteId": "qte_01HQd7K1", "customerId": "cus_01HQ8Z3M7K",
+    "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "quoteId": "qte_01HQd7K1", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
     "membershipTier": "PREMIUM", "roomId": "room_twin_01", "quantity": 1, "adults": 2, "children": 0,
     "checkIn": "2027-04-12", "checkOut": "2027-04-14",
     "payment": { "paymentRef": "pay_01HQd90X",
@@ -1063,32 +1153,45 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
 ```
 
 ```json
-// → rs.{squad}.v1.pp.responses
+// → pp.responses
 {
   "schemaVersion": "1.0", "messageId": "msg_b302", "correlationId": "req_booking_7a1",
-  "operation": "booking.create", "source": "sea:pp", "target": "sea:cp", "ok": true,
-  "data": { "bookingRef": "bkg_20270412_0007", "cpOrderId": "ord_01HQd8Q2",
+  "operation": "booking.create", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-05T04:00:02Z", "ok": true,
+  "data": { "bookingRef": "bkg_20270412_0007", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
             "bookingStatus": "PENDING_APPROVAL", "paymentRef": "pay_01HQd90X", "version": 1 },
   "error": null
 }
 ```
 
 ```json
-// → rs.{squad}.v1.pp.responses — rooms gone after payment: no booking; a REJECTED outcome follows (7e)
+// → pp.responses — rooms gone after payment: no booking; a REJECTED outcome follows (7e)
 {
   "schemaVersion": "1.0", "messageId": "msg_b303", "correlationId": "req_booking_7a2",
-  "operation": "booking.create", "source": "sea:pp", "target": "sea:cp", "ok": false, "data": null,
+  "operation": "booking.create", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-05T04:00:03Z", "ok": false, "data": null,
   "error": { "code": "INSUFFICIENT_AVAILABILITY", "message": "Requested quantity is unavailable.", "details": [] }
 }
 ```
 
 ```json
-// → rs.{squad}.v1.cp.requests  (data = the 7e outcome object)
+// → booking.outcome  (the booking part of the 7e outcome)
 {
   "schemaVersion": "1.0", "messageId": "msg_b304", "correlationId": "out_01HQe001",
   "operation": "booking.outcome.record", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-05T06:30:00Z",
-  "data": { "outcomeId": "out_01HQe001", "bookingRef": "bkg_20270412_0007", "cpOrderId": "ord_01HQd8Q2",
+  "data": { "outcomeId": "out_01HQe001", "bookingRef": "bkg_20270412_0007", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
             "version": 2, "bookingStatus": "CONFIRMED" }
+}
+```
+
+```json
+// → payout.status  (the payout part, after a customer cancellation)
+{
+  "schemaVersion": "1.0", "messageId": "msg_b305", "correlationId": "out_01HQe004",
+  "operation": "payout.status.record", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-20T02:10:05Z",
+  "data": { "outcomeId": "out_01HQe004", "bookingRef": "bkg_20270412_0007", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
+            "version": 4, "originalPaymentRef": "pay_01HQd90X",
+            "returnPayout": { "payoutRef": null, "status": "PENDING",
+                              "amount": { "amount": 3240000, "currency": "VND" }, "failureReason": null },
+            "occurredAt": "2027-03-20T02:10:05Z" }
 }
 ```
 
@@ -1096,18 +1199,23 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
 - Pay first, then book (A2); no escrow on either side (A1).
 - Quote: PP calculates, valid **15 minutes**, and PP honours a quote paid before it expires; rounding as in Conventions (A3).
 - Rooms gone after payment: `409 INSUFFICIENT_AVAILABILITY`, no booking, money returned by return payout, reported
-  through 7e as `REJECTED` with `bookingRef: null` (A4).
+  through 7e as `REJECTED` with `bookingRef: null` (A4). A wrong paid amount (`AMOUNT_MISMATCH`) or a payment after the
+  quote expired (`QUOTE_EXPIRED`) is handled the same way (agreed 3 Dec). Any other refusal after payment
+  (`NOT_FOUND`, `INVALID_REQUEST`) still gets a `REJECTED` outcome, and the money is returned by hand.
 - Outcome delivery (7e): `outcomeId` de-duplication and `version` ordering per `cpOrderId` (A5); a repeated
   `cpOrderId` in 7c is the same booking.
 - Status enums: booking `PENDING_APPROVAL | CONFIRMED | CANCELLED | REJECTED`; return payout
   `PENDING | SUCCEEDED | FAILED` with the gateway's cause when FAILED (A6).
 - Customer cancellation only before the first stay day, in the property's time zone (A8).
-- Payment gateway: **Stripe** sandbox on both sides (B10): CP takes the payment (7b), PP sends the return payout (7d/7e).
+- Payment gateway: **Stripe** test mode (B10), in **one shared Stripe test account held for the provider** (agreed 3 Dec):
+  CP charges the customer into it (7b) and PP sends return payouts from it (7d/7e). The test keys are shared privately
+  between the teams and kept only in local settings, never in a repo.
 
 - Booking create path: **`POST /bookings`**.
+- Booking shards on PP's side (Group 10, 3 Dec): CP sends `providerId` in the quote (7a); PP finds the shard from
+  `quoteId` in 7c and from `bookingRef` in 7d, so CP always sends both back unchanged.
 
-**Still to agree with PP:** nothing for this section. How Group 10 sets up its own Stripe sandbox to send return
-payouts is PP's internal setup, not part of the exchange.
+**Still to agree with PP:** nothing for this section.
 
 **Out of scope — skipped Ultimo** _(documented, not implemented)_
 
@@ -1134,20 +1242,21 @@ _Agreed between Team 12 and Group 10 — see [`PP-agreement-notes.md`](PP-Agreem
 - **Inter-subsystem auth (INT-M03) — decided (A10):** every partner call carries the shared squad secret in an
   `X-Service-Auth` header. Both subsystems validate it on each partner request and **reject untrusted callers**.
   This is separate from the end-user JWT.
-- **Naming + Kafka — decided (A9):** `camelCase` JSON; one topic pair per portal (`rs.{squad}.v1.pp.*`,
-  `rs.{squad}.v1.cp.*`) plus CP's event topic; the `operation` field selects the operation; `correlationId`
+- **Naming + Kafka — decided (A9):** `camelCase` JSON; channels named as PP proposed (`pp.requests`, `pp.responses`,
+  `booking.outcome`, `payout.status`; CP's `cp.requests`, `cp.responses`, `cp.events` in the same style); the `operation` field selects the operation; `correlationId`
   correlation and resend (INT-U02/U03). See *Kafka topics and envelope*.
 - **Shared ID ownership — decided (B8):** PP mints `providerId`, `roomId`, `quoteId`, `bookingRef`; CP mints
-  `customerId`, `cpOrderId`, `reviewId`. Plain strings, never changed once issued.
+  `customerId`, `cpOrderId`, `reviewId`. Plain strings, never changed once issued; `quoteId` and `bookingRef` are up to
+  64 characters and CP sends them back unchanged.
 - **City IDs — decided (B1):** PP owns the city list (`GET /cities` → PP, §4). IDs are `{country}-{code}`, e.g.
   `VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`; CP keeps a copy for events and search.
 - **Money — decided (A3):** integer minor units + ISO currency; rooms in the property's currency (`AUD`, `VND`);
   Premium in `USD`; rounding as in Conventions. No FX conversion is exchanged.
-- **Error format — our proposal, still to confirm (B9):** the `Error` type above; agree a shared code list.
+- **Error format — proposed to Group 10 on 3 Dec (B9):** the `Error` type and the partner error codes under *Shared common types*.
 - **Stable entry points (PP-BOOK-U01):** CP always calls PP through PP's normal base URL and Kafka topics, never a
   specific server, so PP's backup booking service can take over without any change on CP's side.
-- **Base URLs:** each team shares its base URL before the Milestone 2 deployment. No URL versioning — Kafka is
-  already versioned (`v1` in the topic names, `schemaVersion` in every message).
+- **Base URLs:** each team shares its base URL before the Milestone 2 deployment. No URL versioning — every Kafka
+  message carries `schemaVersion`.
 
 ---
 

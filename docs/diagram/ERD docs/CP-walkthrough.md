@@ -37,7 +37,8 @@ These tables are filled at setup and then mostly read.
 
 **Or she signs up with Google:**
 - Google sends her browser back to CP with a one-time code. CP checks it with Google and keeps a one-time sign-in ticket in **Auth Redis** (`sso-ticket:{ticket}`, 10 minutes) until the frontend uses it.
-- → **account** with `auth_method = SSO` and no password.
+- She is asked for the details Google does not give (phone number, country, birthday).
+- → **account** with `auth_method = SSO`, no password, and the phone number she typed in.
 - → **sso_identity**: links the account to Google's ID for her (the `sub` claim), not to her email.
 
 **She logs in:**
@@ -63,7 +64,7 @@ These tables are filled at setup and then mostly read.
 
 CP writes almost nothing here. It passes Liv's search (city ID, dates, filters) to PP. PP searches *pp_provider* (hotels), their *pp_branch* properties in that city and their *pp_room* rooms, and CP displays the answer. Each room can carry its Premium package (*pp_discount_package*), shown on the room page.
 
-- At Ultimo the request goes over Kafka and → **kafka_request**: `request_id` (sent as `correlationId`), topic `rs.{squad}.v1.pp.requests`, operation `catalogue.search`, reply topic, attempt count, next retry time.
+- At Ultimo the request goes over Kafka and → **kafka_request**: `request_id` (sent as `correlationId`), topic `pp.requests`, operation `catalogue.search`, reply topic, attempt count, next retry time.
 - When PP's reply arrives with the same `request_id`, the row becomes `REPLIED`. If no reply comes, a worker resends it.
 
 ---
@@ -71,7 +72,7 @@ CP writes almost nothing here. It passes Liv's search (city ID, dates, filters) 
 ## 4. Becoming Premium
 
 1. → **premium_subscription**: `amount_minor = 10000`, currency USD (→ **currency**), `purchase_status = PENDING_PAYMENT`. The client's `Idempotency-Key` is stored as `purchase_key`, so a double-click doesn't create two purchases.
-2. → **payment_attempt**: the Stripe checkout page opened for the USD 100, linked to this subscription, with its own idempotency key.
+2. → **payment_attempt**: the Stripe checkout page opened for the USD 100, linked to this subscription, with its own idempotency key. It also saves the page's `checkout_session_id` and `checkout_expires_at`, so a retry gets the same page back.
 3. When Stripe's signed webhook confirms the payment:
    - **payment_attempt** becomes `SUCCEEDED`, with `gateway_payment_ref`.
    - **premium_subscription** becomes `PAID`, with `starts_at` (now) and `ends_at` (one year later).
@@ -98,7 +99,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 3. CP sends `event.favorited` to PP (→ **kafka_request**, operation `event.favorited`) asking for the two top-rated hotels in Viet Tri.
 4. PP publishes `event.notification` on CP's event topic. It first lands in → **inbox_message**, which records each PP message once. A repeated message ID is ignored.
 5. → **notification**, `kind = EVENT`, linked to the **regional_event**, with `favorite_instance_id` pointing to the **event_favorite**.
-6. → **notification_suggestion**: two rows (rank 1 and 2), each with a hotel's `provider_id` (→ *pp_provider*), name, logo, rating, and nightly price with its **currency**.
+6. → **notification_suggestion**: two rows (rank 1 and 2), each with a hotel's `provider_id` (→ *pp_provider*), name, logo, rating, nightly price with its **currency**, and the name and type of the room that price is for (`room_name`, `room_type`).
 7. **event_favorite** gets `notified_at`, so it is never sent twice.
 
 **Liv unfavourites:** the **event_favorite** row is deleted. The notification she already got keeps its `favorite_instance_id`, so her history stays intact.
@@ -107,7 +108,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 
 ## 6. Booking and paying: pay first, then book
 
-**1. Quote.** CP asks PP for the price. PP creates *pp_quote* for the *pp_room*, applying the room's Premium package (*pp_discount_package*) if Liv is Premium. The quote is valid 15 minutes; AUD is rounded to the cent and VND to the nearest 1,000 ₫.
+**1. Quote.** CP asks PP for the price, sending the hotel's `provider_id` from the search so PP can find its booking shard. PP creates *pp_quote* for the *pp_room*, applying the room's Premium package (*pp_discount_package*) if Liv is Premium. The quote is valid 15 minutes; AUD is rounded to the cent and VND to the nearest 1,000 ₫.
 
 **2. CP creates the order:** → **booking_order**, `status = DRAFT`, holding:
 - links to **customer**, `provider_id` (*pp_provider*), `room_id` (*pp_room*), `quote_id` (*pp_quote*, unique, so one quote serves one order), `discount_package_id` (*pp_discount_package*, when one applied)
@@ -116,7 +117,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 - `subtotal_minor`, `discount_minor`, `total_minor` with **currency** (the database checks total = subtotal − discount)
 - `room_snapshot`: hotel name, room name and photos as they were at order time
 
-**3. She pays on Stripe's checkout page:** → **payment_attempt** (`PENDING`) linked to the order, with the client's `Idempotency-Key` and `amount_minor = total_minor`.
+**3. She pays on Stripe's checkout page:** → **payment_attempt** (`PENDING`) linked to the order, with the client's `Idempotency-Key` and `amount_minor = total_minor`. It saves Stripe's `checkout_session_id` and `checkout_expires_at` (the order's `expires_at`), so CP can give a retry the same page and close it at expiry.
 - **Card declined:** she can try another card on the same page, and `failure_reason` keeps the exact cause. If the page closes unpaid, `status = FAILED`; paying again is a new row with a new key.
 - **Success:** Stripe's signed webhook sets `SUCCEEDED`, with `gateway_payment_ref`. The order becomes `PAID` and its fields are frozen. The browser coming back from Stripe is never taken as proof.
 
@@ -139,7 +140,7 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 
 **Edge case: rooms gone after payment.**
 - PP refuses the booking, so there is no *pp_booking* and no **booking_mirror**.
-- **booking_command** becomes `REJECTED` with `failure_code = INSUFFICIENT_AVAILABILITY`; **booking_order** becomes `REJECTED`.
+- **booking_command** becomes `REJECTED` with `failure_code = INSUFFICIENT_AVAILABILITY`; **booking_order** becomes `REJECTED`. A wrong paid amount (`AMOUNT_MISMATCH`) or a payment after the quote expired (`QUOTE_EXPIRED`) goes the same way.
 - PP's outcome creates → **return_payout**, pointing to the original **payment_attempt** with **no** `booking_ref`, plus a **notification**.
 
 ---
@@ -148,7 +149,8 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 
 **Liv cancels:**
 - → **booking_command**, `kind = CANCEL`. Only one open cancel per order is allowed.
-- Sent to PP via **core_outbox** (and **kafka_request** at Ultimo).
+- Sent to PP via **core_outbox** (and **kafka_request** at Ultimo), with the `booking_ref`, our `order_id` (as `cpOrderId`) and the customer id.
+- If PP refuses because the first stay day has started, **booking_command** becomes `REJECTED` with `failure_code = CANCELLATION_CLOSED`, and **booking_mirror** stays as it was.
 - PP cancels *pp_booking*; **booking_mirror** becomes `CANCELLED`, with `cancelled_at` and `cancelled_by = CUSTOMER`.
 - If a receptionist cancels instead, PP pushes the outcome through **inbox_message** and the result is `cancelled_by = RECEPTIONIST`.
 

@@ -59,7 +59,7 @@ How to read it:
 4. **Backend → Auth module** "Returns authentication result": the browser lands on `/auth/sso/result?ticket=…&next=LOGIN|REGISTER`.
 5. **Auth module:**
    - with `next=LOGIN` → `POST /auth/sso/session { ticket }`;
-   - with `next=REGISTER` → a short form (country, birthday) → `POST /auth/sso/register`.
+   - with `next=REGISTER` → a short form (phone, country, birthday) → `POST /auth/sso/register`.
 
    Both return the same session. 🟪 "write login session".
 

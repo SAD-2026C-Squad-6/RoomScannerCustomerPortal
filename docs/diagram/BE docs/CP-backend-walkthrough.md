@@ -58,7 +58,7 @@ How to read it:
 2. Google sends the browser back to `GET /auth/sso/google/callback` (**Request handling**).
 3. **Account → Google Identity:** swap the code for Google's tokens and verify the ID token · HTTPS (OIDC). The client secret never leaves the backend.
 4. **Security** keeps a one-time `sso-ticket:{ticket}` in **Auth Redis** for 10 minutes, and redirects the browser to the frontend's `/auth/sso/result?ticket=…&next=LOGIN|REGISTER`.
-5. The frontend sends `POST /auth/sso/session` (an existing account) or `POST /auth/sso/register` (a new one, with country and birthday). **Account** writes `account` (`auth_method = SSO`, no password) and `sso_identity` (Google's `sub`), and returns the same session as a normal login.
+5. The frontend sends `POST /auth/sso/session` (an existing account) or `POST /auth/sso/register` (a new one, with phone, country and birthday). **Account** writes `account` (`auth_method = SSO`, no password) and `sso_identity` (Google's `sub`), and returns the same session as a normal login.
 
 **Why it's built this way:** [container §2.3](CP-backend-container.md#23-data-stores) (a dedicated Auth Redis) and [§3.1](CP-backend-container.md#31-sign-in-local-and-google).
 
@@ -75,8 +75,8 @@ How to read it:
 
 CP has no room data of its own. It asks PP and passes the answer on.
 1. `GET /search?cityId=…&term=…` → **RH → Sec → Search module**.
-2. **Search → Partner client:** the Partner client writes a `kafka_request` row (`request_id` = `correlationId`) and publishes `catalogue.search` · **Message broker** (`rs.{squad}.v1.pp.requests`) **→ Provider Portal**.
-3. PP replies on `rs.{squad}.v1.pp.responses`. The **Partner client** matches the reply by `correlationId`, marks the row REPLIED, and hands the data back to Search. Search returns it with a `nextCursor` for lazy loading.
+2. **Search → Partner client:** the Partner client writes a `kafka_request` row (`request_id` = `correlationId`) and publishes `catalogue.search` · **Message broker** (`pp.requests`) **→ Provider Portal**.
+3. PP replies on `pp.responses`. The **Partner client** matches the reply by `correlationId`, marks the row REPLIED, and hands the data back to Search. Search returns it with a `nextCursor` for lazy loading.
 4. **Opening a provider:** `GET /providers/{id}/rooms` → **Search → Partner client** → `catalogue.provider.get`. Each room carries its Premium discount (`premiumDiscount`), so there is no separate discount call.
    The same page also shows the provider's ratings: `GET /providers/{providerId}/rating-stats` → **RH → Sec → Review module** → **Cache Redis**, or on a miss that provider's **review shard**. This is our own data, with the same logic and response as §10, so there's no Kafka.
 5. **If PP doesn't answer:** **Background jobs** resend the request with the **same** `correlationId` (1 s, 3 s, 9 s). After that, the request fails and Liv sees an error.
@@ -114,7 +114,7 @@ Inside **Events & notifications** (sheet "BE-Noti & Event").
 1. **Background jobs → Notification API** "Due / retry jobs" **→ Reminder scheduler** "Dispatch due reminders".
 2. **Reminder scheduler → Event internal API** "Recheck eligibility": still Premium, still favourited, the event still PUBLISHED, and the version unchanged.
 3. **Reminder scheduler → Partner client** "Queue event.favorited" **→ Message broker → Provider Portal**: `event.favorited` · Kafka.
-4. PP publishes `event.notification` (the top 2 hotels) on `rs.{squad}.v1.cp.events`.
+4. PP publishes `event.notification` (the top 2 hotels) on `cp.events`.
    - **Message broker → Partner client**: the dedicated consumer reads it, and the inbox records the `messageId` once.
    - **Partner client → Event suggestion handler → Notification internal API → Notification service**.
 5. **Notification service → Event internal API** "Validate / record delivery", then **→ Notification repository**. In one transaction it saves:
@@ -134,7 +134,7 @@ Inside **Booking & payment** (sheet "BE - Booking and Payment").
 
 **1. Quote and draft order:** `POST /orders` → **RH → Sec → Booking controller → Booking internal API → Booking service**.
 - **Booking service → Premium module** "Check entitlement": the membership tier comes from Premium, never from the request.
-- **Booking service → Partner client** "Queue booking requests" → `booking.quote.create` · Kafka → **Provider Portal**. The request **waits** for the correlated reply: the quote, the property's time zone, and an expiry 15 minutes away.
+- **Booking service → Partner client** "Queue booking requests" → `booking.quote.create` (with the `providerId` from search) · Kafka → **Provider Portal**. The request **waits** for the correlated reply: the quote, the property's time zone, and an expiry 15 minutes away.
 - **Booking service → Order repository → Core database:** `booking_order` DRAFT, with the totals and `room_snapshot`.
 - The response is `orderId` + total + `expiresAt`.
 
@@ -161,15 +161,15 @@ Then **Background jobs → Partner client** "Relay messages" → `booking.create
 **6. The result page:** meanwhile, the frontend asks `GET /orders/{orderId}` → **Booking controller → Booking internal API** (the order) **+ Payment internal API** "Payment status" (the latest attempt and its cause).
 
 **7. The receptionist approves:**
-1. PP sends `booking.outcome.record` on `rs.{squad}.v1.cp.requests` → **Message broker → Partner client**, which drops a repeated `outcomeId` (`inbox_message`).
+1. PP sends `booking.outcome.record` on `booking.outcome` → **Message broker → Partner client**, which drops a repeated `outcomeId` (`inbox_message`).
 2. **Partner client → Booking outcome handler** "booking.outcome.record" **→ Booking internal API → Outcome service**.
 3. The Outcome service applies it only if the version is newer: `booking_mirror` CONFIRMED.
 4. **Outcome service → Events & notifications module** "Notify outcome": a BOOKING notice, a live push and a confirmation email (§11).
-5. CP answers on `…cp.responses`.
+5. CP answers on `cp.responses`.
 
 **Edge case: rooms gone after payment.**
-- PP rejects with `INSUFFICIENT_AVAILABILITY`; `booking_command` and `booking_order` become REJECTED.
-- PP's outcome reports a **return payout**, which the **Outcome service** copies into `return_payout`.
+- PP rejects with `INSUFFICIENT_AVAILABILITY` (or `AMOUNT_MISMATCH` / `QUOTE_EXPIRED`); `booking_command` and `booking_order` become REJECTED.
+- PP's `payout.status.record` reports a **return payout**, which the **Outcome service** copies into `return_payout`.
 - The customer is notified.
 
 **Why it's built this way:** [component diagrams B2 – B8](BE-component-diagrams.md#33-design-decisions).
@@ -181,9 +181,9 @@ Then **Background jobs → Partner client** "Relay messages" → `booking.create
 **Liv cancels:** `POST /orders/{orderId}/cancel` → **RH → Sec → Booking controller → Booking internal API → Booking service**.
 1. The cancellation window is checked: before the first stay day, in the **property's** time zone. Too late gets an error.
 2. `booking_command` CANCEL (only one open cancel per order) and `core_outbox` are written in one transaction. The response is 202 REQUESTED.
-3. **Background jobs → Partner client** → `booking.cancel` · Kafka → **Provider Portal**.
+3. **Background jobs → Partner client** → `booking.cancel` (`bookingRef`, `cpOrderId`, `customerId`) · Kafka → **Provider Portal**. If PP still refuses (`CANCELLATION_CLOSED`), the command becomes REJECTED and the booking stays as it was.
 
-**PP's outcome:** → **Partner client** (inbox) **→ Booking outcome handler → Outcome service**:
+**PP's two messages** (`booking.outcome.record`, then `payout.status.record`) → **Partner client** (inbox) **→ Booking outcome handler → Outcome service**:
 - `booking_mirror` CANCELLED (`cancelled_by = CUSTOMER`);
 - `return_payout` PENDING;
 - then a notice.
@@ -228,11 +228,11 @@ Nothing is written.
 ## 10. Ratings shown on PP
 
 Here PP asks CP:
-1. **Provider Portal → Message broker** → `rating.stats.get` on `rs.{squad}.v1.cp.requests` **→ Partner client → Review module**.
+1. **Provider Portal → Message broker** → `rating.stats.get` on `cp.requests` **→ Partner client → Review module**.
 2. **Review** reads the hotel's current `statistics_version`, then **→ Cache Redis** "Cache-aside" with the key `rating:{provider_id}:{statistics_version}`.
    - **Hit:** done.
    - **Miss:** **Review → Review shards**, reading **only that hotel's shard** (CP-RATING-U02). It computes the Overall and subcategory averages and the percentage per feedback phrase, and stores the result for 60 s.
-3. **Review → Partner client** → the answer on `rs.{squad}.v1.cp.responses`, with the same `correlationId` (CP-RATING-U01).
+3. **Review → Partner client** → the answer on `cp.responses`, with the same `correlationId` (CP-RATING-U01).
 
 A new or edited review changes `statistics_version`, so the old cache entry is never read again.
 

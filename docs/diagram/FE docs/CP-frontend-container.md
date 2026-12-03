@@ -249,7 +249,7 @@ Each step names the boxes it passes. "→ backend" always means **HTTP library �
    2. **Backend → Google Identity** "Redirects browser to SSO".
    3. The customer signs in, then **Google Identity → backend** "Returns authorization code".
    4. **Backend → Auth module** "Returns authentication result": the browser lands on `/auth/sso/result?ticket=…&next=LOGIN|REGISTER`.
-   5. The Auth module sends `POST /auth/sso/session` (an existing account) or `POST /auth/sso/register` (a new one, with country and birthday) → backend, then writes the session.
+   5. The Auth module sends `POST /auth/sso/session` (an existing account) or `POST /auth/sso/register` (a new one, with phone, country and birthday) → backend, then writes the session.
 5. Later, when the access token expires, the **HTTP library** calls `POST /auth/refresh` and saves the refreshed token ("Read token, save refreshed token").
 6. **Logout:** `POST /auth/logout` → backend; **Auth** clears the session from Shared state.
 

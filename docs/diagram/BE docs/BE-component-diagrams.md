@@ -152,9 +152,9 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 | Payment · Business | **Stripe adapter** [Stripe Java SDK] | The only class that calls Stripe: creates the session (idempotency key + metadata `purpose`, `orderId` / `subscriptionId`), and closes a booking's session at the order's `expiresAt` | Keeps the vendor in one class: changing the gateway changes one class, and tests can fake Stripe |
 | Payment · Data access | **Payment repository** [Spring Data JPA] | `payment_attempt` | Only the Payment service touches payments |
 | Booking · Presentation | **Booking controller** [Spring @RestController] | `POST /orders` (7g) quote + DRAFT order · `GET /orders/{orderId}` (7j) · `POST /orders/{orderId}/cancel` (7h) · `GET /bookings/me` (7f). The customer comes from the token and the membership from Premium, **never from the request** | The customer's booking screens; returns response DTOs only (BE-M05) |
-| Booking · Presentation | **Booking outcome handler** [Spring @Component] | Receives a correlated, de-duplicated `booking.outcome.record` from the Partner client and calls the Booking internal API | The "receiving element" for PP's messages (ARCH-D02), without Kafka code (§2.3) |
+| Booking · Presentation | **Booking outcome handler** [Spring @Component] | Receives a correlated, de-duplicated `booking.outcome.record` or `payout.status.record` from the Partner client and calls the Booking internal API | The "receiving element" for PP's messages (ARCH-D02), without Kafka code (§2.3) |
 | Booking · Business | **Booking internal API** [Java interface · internal] | Orders, cancellation, outcomes | The contract the controller, the handler and the Payment service use |
-| Booking · Business | **Booking service** [Spring @Service] | Gets the tier from Premium, asks PP for the quote, keeps the DRAFT order until `expiresAt`, sends `booking.create` only after payment, and `booking.cancel` only before the first stay day in the **property's** time zone; create and cancel go through the outbox | The order's life: quote → draft → paid → sent → accepted |
+| Booking · Business | **Booking service** [Spring @Service] | Gets the tier from Premium, asks PP for the quote (with the `providerId` from search), keeps the DRAFT order until `expiresAt`, sends `booking.create` only after payment, and `booking.cancel` only before the first stay day in the **property's** time zone; create and cancel go through the outbox | The order's life: quote → draft → paid → sent → accepted |
 | Booking · Business | **Outcome service** [Spring @Service] | Applies each PP outcome once, and only if its version is newer: the order status, the booking mirror and CP's copy of the return payout; then asks Events & notifications to tell the customer | Separates "what PP says happened" from "what the customer asked for" |
 | Booking · Data access | **Order repository** [Spring Data JPA] | `booking_order`, `booking_command`, `booking_mirror`, `return_payout` (+ the outbox row in the same transaction) | Only this module's services touch these tables |
 | Module entry | **Booking & payment API** [Java interface · external] | For other modules: Premium pays the USD 100 fee; Review checks whether a booking may be reviewed. External DTOs only | The only door into this module (BE-M03/M04) |
@@ -177,7 +177,7 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
   - the SRS and the agreement with Team 10 say the booking order carries the payment reference (CP-MONEY-M01);
   - the provider never holds a room for an unpaid order.
 - **Instead of:** reserving the room first and paying afterwards.
-- **Trade-off:** the room can be gone by the time the payment succeeds. PP then rejects the booking (`INSUFFICIENT_AVAILABILITY`), and the provider returns the money as a return payout, so the customer waits for it. The 15-minute quote keeps that window short.
+- **Trade-off:** the room can be gone by the time the payment succeeds. PP then rejects the booking (`INSUFFICIENT_AVAILABILITY`; a wrong amount or an expired quote is rejected the same way, with `AMOUNT_MISMATCH` or `QUOTE_EXPIRED`), and the provider returns the money as a return payout, so the customer waits for it. The 15-minute quote keeps that window short.
 
 **B3 — Stripe's hosted checkout page, not our own card form**
 - **Choice:** `POST /payments` creates a Stripe checkout session and returns its address. The browser pays on Stripe's page and comes back to our result page.
@@ -303,12 +303,12 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 | 29 | Booking service → Partner client | Queue booking requests |
 | 30 | Partner client → Message broker / Message broker → Partner client | Publish · Kafka / Consume · Kafka |
 | 31 | Message broker → Provider Portal / Provider Portal → Message broker | Booking requests · Kafka / Replies, outcomes · Kafka |
-| 32 | Partner client → Booking outcome handler | booking.outcome.record |
+| 32 | Partner client → Booking outcome handler | booking.outcome.record, payout.status.record |
 | 33 | Outcome service → Events & notifications module | Notify outcome · External API |
 
 The **Kafka channels** note on the sheet lists the operations and topics:
-- `booking.quote.create`, `booking.create`, `booking.cancel` and `booking.eligibility.get` go on `rs.{squad}.v1.pp.requests`, with replies on `…pp.responses`;
-- `booking.outcome.record` comes on `rs.{squad}.v1.cp.requests`, answered on `…cp.responses`.
+- `booking.quote.create`, `booking.create`, `booking.cancel` and `booking.eligibility.get` go on `pp.requests`, with replies on `pp.responses`;
+- `booking.outcome.record` comes on `booking.outcome` and `payout.status.record` on `payout.status`; CP acknowledges each on `cp.responses`.
 
 ### 3.5 Flows to trace on the sheet
 
@@ -323,8 +323,8 @@ The **Kafka channels** note on the sheet lists the operations and topics:
 
    The result page reads `GET /orders/{orderId}` (lines 2 → 19 / 20).
 2. **Card declined:** Stripe's page shows the decline, and the webhook records the exact cause (lines 4 → 5 → 7). If the page closes unpaid, the attempt is FAILED with that cause. No booking is sent, and `GET /orders/{orderId}` shows the cause.
-3. **Rooms gone after payment:** PP rejects with `INSUFFICIENT_AVAILABILITY` (lines 31 → 30 → 32). The order is rejected, PP reports a return payout, and the customer is notified (line 33).
-4. **Customer cancels:** `POST /orders/{orderId}/cancel` → the Booking service checks the window in the property's time zone → `booking.cancel` through the outbox → PP's outcome with the payout status.
+3. **Rooms gone after payment:** PP rejects with `INSUFFICIENT_AVAILABILITY` (lines 31 → 30 → 32); a wrong paid amount (`AMOUNT_MISMATCH`) or a payment after the quote expired (`QUOTE_EXPIRED`) goes the same way. The order is rejected, PP reports a return payout, and the customer is notified (line 33).
+4. **Customer cancels:** `POST /orders/{orderId}/cancel` → the Booking service checks the window in the property's time zone → `booking.cancel` (with `bookingRef`, `cpOrderId` and `customerId`) through the outbox → PP's outcome with the payout status. If PP refuses (`CANCELLATION_CLOSED`), the cancel command becomes REJECTED and the booking keeps its status.
 5. **Premium payment:** Premium → "Pay subscription" (lines 15 → 16 → 9 → 10) → Stripe's page → signed webhook (lines 4 → 5 → 7) → Payment service → "Activate Premium" (line 14).
 
 ---
@@ -396,7 +396,7 @@ The **Kafka channels** note on the sheet lists the operations and topics:
 - **Trade-off:** the external API also carries job methods, not only business methods.
 
 **E5 — A dedicated consumer for `cp.events`**
-- **Choice:** `event.notification` arrives on CP's own events topic `rs.{squad}.v1.cp.events`, read by a separate consumer in the Partner client (CP-EVENT-U02).
+- **Choice:** `event.notification` arrives on CP's own events topic `cp.events`, read by a separate consumer in the Partner client (CP-EVENT-U02).
 - **Why:**
   - suggestions are publications, not replies to a waiting request;
   - a slow stream of replies on another topic can't hold them up;
