@@ -1,6 +1,6 @@
 # Customer Portal wireframe: review record
 
-**Wireframes by:** Edward and Nhật Anh (card #20) · **Checked by:** Ngọc Tài · **Status:** all fixes done, 2 Dec 2026
+**Wireframes by:** Edward (card #20) · **Checked by:** Nhật Anh (all sections), Kiếm Minh and Ngọc Tài · **Status:** all fixes done, 2 Dec 2026
 
 The final wireframes are in [`CP-Frontend-Wireframe.pdf`](../ui-ux/CP-Frontend-Wireframe.pdf): 11 sections with one bookmark each. The same sections are also in [`sections/`](../ui-ux/sections/).
 

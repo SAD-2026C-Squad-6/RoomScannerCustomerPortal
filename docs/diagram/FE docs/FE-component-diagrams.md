@@ -1,7 +1,7 @@
 # Customer Portal — Frontend Component Diagrams: design and trade-offs
 
 **Team 12 · Milestone 1 (ARCH-D03 – D06; FE-L01 – L05, FE-M01 – M03) · Board card #17** · Last updated: 2026-12-02
-**Sheets in [`CP-diagram.drawio`](../CP-diagram.drawio):** "FE Booking Component" · "FE Payment Component" · **Drawn by:** Edward, Nhật Anh · **This write-up:** drafted 2 Dec from the sheets and the contract, for them to check.
+**Sheets in [`CP-diagram.drawio`](../CP-diagram.drawio):** "FE Booking Component" · "FE Payment Component" · **Drawn by:** Edward (Payment), Nhật Anh (Booking), each reviewing the other’s · **This write-up:** drafted 2 Dec from the sheets and the contract, for them to check.
 **Related:** [frontend walkthrough](CP-frontend-walkthrough.md) (read first: the story) · [frontend container write-up](CP-frontend-container.md) · [backend component diagrams](../BE%20docs/BE-component-diagrams.md) · [API contract — internal](../../api-contract/Team12_API_Contract_Internal.md)
 
 This page explains **why** the two frontend component diagrams look the way they do: what each component is for, the choices made, and what they cost. It uses the same pattern as the backend page:
