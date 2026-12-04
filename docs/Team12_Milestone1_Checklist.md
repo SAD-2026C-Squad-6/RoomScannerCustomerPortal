@@ -58,26 +58,26 @@ All design and report work is due by **Thu 3 Dec**, so Fri 4 Dec (submission, 18
 | # | Card | Status | Assignee(s) | Reviewer(s) | Target date |
 |---|---|---|---|---|---|
 | [#12](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/12) | Confirm lecturer date + contract deadline | Done | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Fri 27 Nov |
-| [#1](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/1) | API contract (Kafka topics with PP, sync) | Documentation | Ngọc Tài, Kiếm Minh | Kiếm Minh, Edward, Nhật Anh | Sat 28 Nov |
+| [#1](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/1) | API contract (Kafka topics with PP, sync) | Done | Ngọc Tài, Kiếm Minh | Kiếm Minh, Edward, Nhật Anh | Sat 28 Nov |
 | [#3](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/3) | Complete data model | Done | Ngọc Tài, Kiếm Minh | each other | Sat 28 Nov |
 | [#9](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/9) | Team Definition of Done | Done | all four | Kiếm Minh, Edward, Nhật Anh | Sat 28 Nov |
 | [#11](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/11) | Team tooling (draw.io, task sheet, drive) | Done | Ngọc Tài, Nhật Anh | Kiếm Minh, Edward | Sat 28 Nov |
 | [#14](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/14) | Backend container diagram | Done | Kiếm Minh | Ngọc Tài | Sun 29 Nov |
 | [#15](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/15) | Frontend container diagram | Done | Edward, Nhật Anh | each other | Sun 29 Nov |
-| [#7](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/7) | Project Charter | Review | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Mon 30 Nov |
+| [#7](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/7) | Project Charter | Staging | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Mon 30 Nov |
 | [#8](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/8) | Kafka integration design | Done | Ngọc Tài | Kiếm Minh | Mon 30 Nov |
-| [#20](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/20) | UX/UI wireframes for key CP pages | Review | Edward, Nhật Anh | each other | Mon 30 Nov |
+| [#20](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/20) | UX/UI wireframes for key CP pages | Done | Edward, Nhật Anh | each other | Mon 30 Nov |
 | [#16](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/16) | Backend component diagrams ×2 | Done | Ngọc Tài, Kiếm Minh | each other | Tue 1 Dec |
 | [#17](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/17) | Frontend component diagrams ×2 | Done | Edward, Nhật Anh | each other | Tue 1 Dec |
-| [#6](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/6) | 6 quality-attribute justifications | Review | all four (3 qualities each) | pair partner | Wed 2 Dec |
+| [#6](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/6) | 6 quality-attribute justifications | Done | all four (3 qualities each) | pair partner | Wed 2 Dec |
 | [#24](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/24) | Viva prep: cross-explain BE ↔ FE design | In Progress | all four | each other (BE pair ↔ FE pair) | Wed 2 Dec |
-| [#10](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/10) | Contribution declaration | Review | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Thu 3 Dec |
+| [#10](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/10) | Contribution declaration | Staging | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Thu 3 Dec |
 | [#13](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/13) | Sprint retro + squad↔lecturer minutes | Documentation | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Thu 3 Dec |
-| [#18](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/18) | Design report | Review | all four (by section) | each other | Thu 3 Dec |
+| [#18](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/18) | Design report | Staging | all four (by section) | each other | Thu 3 Dec |
 | [#19](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/19) | Presentation + feature workflow traces | Done | all four | each other | Thu 3 Dec |
-| [#23](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/23) | Squad system design + data model with PP (two-folder zip) | Review | Ngọc Tài, Kiếm Minh | Edward, Nhật Anh | Thu 3 Dec |
+| [#23](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/23) | Squad system design + data model with PP (two-folder zip) | Done | Ngọc Tài, Kiếm Minh | Edward, Nhật Anh | Thu 3 Dec |
 | [#2](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/2) | Internal meeting minutes (recurring) | Documentation | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Fri 4 Dec |
-| [#21](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/21) | Publish repos + submit M1 (repos public no earlier than Thu 3 Dec 18:00) | Review | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Fri 4 Dec |
+| [#21](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/21) | Publish repos + submit M1 (repos public no earlier than Thu 3 Dec 18:00) | Staging | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | Fri 4 Dec |
 | [#22](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/22) | Peer review (TW-S08), **Iteration 2** | Sprint Backlog | all four | Ngọc Tài (collects) | Sun 6 Dec, 18:00 |
 
 _Status as of 2026-12-03. The board is the source of truth — update this table when a date moves._
