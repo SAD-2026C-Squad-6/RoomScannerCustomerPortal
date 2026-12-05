@@ -70,23 +70,45 @@ By **Fri 11 Dec**, anyone on the team can clone the repo and start the whole sta
 
 ## Sprint backlog
 
-Estimates are story points (XS = 1 · S = 2 · M = 3 · L = 5). Card numbers are added when the cards are created on the board.
+Estimates are story points (XS = 1 · S = 2 · M = 3 · L = 5). Live status is on the board. The work is split into small cards with one assignee each, so the workload is spread out and every member has their own visible tasks.
+
+**New cards (Iteration 2):**
+
+| Card | Task | Assignee | Reviewer | Est. | Target |
+|---|---|---|---|---|---|
+| #25 | [Setup] Repo layout, branch rules and README | Ngọc Tài | Kiếm Minh | 2 | Tue 8 Dec |
+| #26 | [Setup] Backend skeleton: Spring Boot app with one package per module | Ngọc Tài | Kiếm Minh | 3 | Wed 9 Dec |
+| #27 | [Setup] Frontend skeleton: React + Vite with routing and an API-client layer | Edward | Ngọc Tài | 3 | Wed 9 Dec |
+| #28 | [Setup] docker-compose for the data stores | Ngọc Tài | Kiếm Minh | 2 | Thu 10 Dec |
+| #29 | [Setup] Dev profile with a fake signed-in user | Ngọc Tài | Kiếm Minh | 1 | Thu 10 Dec |
+| #30 | [Setup] Seed-data loader | Ngọc Tài | Nhật Anh | 2 | Thu 10 Dec |
+| #31 | [Setup] CI: build and test the frontend and backend | Ngọc Tài | Edward | 2 | Thu 10 Dec |
+| #32 | [Data] Seed-data plan: which records each feature needs | Nhật Anh | Ngọc Tài | 2 | Thu 10 Dec |
+| #33 | [Design] Interface + DTOs: payment port used by Premium | Ngọc Tài | Edward | 1 | Fri 11 Dec |
+| #34 | [Design] Interface + DTOs: Premium & events module | Edward | Ngọc Tài | 2 | Fri 11 Dec |
+| #35 | [Design] Interface + DTOs: notifications | Nhật Anh | Kiếm Minh | 2 | Fri 11 Dec |
+| #36 | [Design] Interface + DTOs: rating read for reviews | Kiếm Minh | Ngọc Tài | 1 | Fri 11 Dec |
+| #37 | [Integration] Freeze the Kafka topics and message shapes with Team 11 | Ngọc Tài | Kiếm Minh | 3 | Fri 11 Dec |
+| #38 | [Integration] Agree where Kafka runs for the squad | Kiếm Minh | Ngọc Tài | 2 | Fri 11 Dec |
+| #39 | [Integration] Plan the fake Provider Portal responder | Ngọc Tài | Kiếm Minh | 2 | Fri 11 Dec |
+| #40 | [Design] Security plan: JWE tokens and login lockout | Kiếm Minh | Ngọc Tài | 2 | Fri 11 Dec |
+| #41 | [Design] Google SSO flow plan | Kiếm Minh | Ngọc Tài | 2 | Fri 11 Dec |
+| #42 | [Design] WebSocket connection and auth plan | Kiếm Minh | Nhật Anh | 2 | Fri 11 Dec |
+| #43 | [Design] Components + API calls: payment and Premium pages | Edward | Nhật Anh | 2 | Fri 11 Dec |
+| #44 | [Design] Components + API calls: account pages and the shared layout | Edward | Nhật Anh | 2 | Fri 11 Dec |
+| #45 | [Design] Components + API calls: search, booking and my bookings | Nhật Anh | Edward | 3 | Fri 11 Dec |
+| #46 | [Design] Components + API calls: reviews, events and notifications | Nhật Anh | Edward | 2 | Fri 11 Dec |
+
+**Carried over:**
 
 | Card | Task | Assignee(s) | Reviewer(s) | Est. | Target |
 |---|---|---|---|---|---|
-| new | **Monorepo skeleton:** React + Vite shell (routing, API-client layer); Spring Boot app with one package per module, a sample module and the error format; README (how to run, how to add a module) | Ngọc Tài | Kiếm Minh | 5 | Wed 9 Dec |
-| new | **docker-compose + seed data:** core Postgres, 2 review shards, auth Redis, cache Redis, MinIO; seed loader; dev profile with a fake signed-in user | Ngọc Tài | Kiếm Minh | 3 | Thu 10 Dec |
-| new | **CI:** build and test the frontend and backend separately (path filters) | Ngọc Tài | Edward | 2 | Thu 10 Dec |
-| new | **Module interfaces + DTOs** (e.g. `PaymentPort`, `NotificationPusher`, the rating read), agreed as one short PR | all four (owner: Ngọc Tài) | each module's users | 3 | Fri 11 Dec |
-| new | **Kafka with Team 11:** freeze the topics, agree where Kafka runs for the squad, plan the fake-PP responder | Ngọc Tài, Kiếm Minh | Team 11 | 3 | Fri 11 Dec |
-| new | **Security + WebSocket plan:** JWE, lockout, Google SSO flow, socket connection and auth | Kiếm Minh | Ngọc Tài | 2 | Fri 11 Dec |
-| new | **Wireframes → component list + API calls per page** (the input for the MSW mocks) | Edward, Nhật Anh | each other | 3 | Fri 11 Dec |
-| #22 | Peer review, Milestone 1 (carried over) | all four | Ngọc Tài collects | 2 | Sun 6 Dec |
-| #24 | Viva prep: cross-explain the backend and frontend design (carried over) | all four | each other | 2 | presentation day |
-| #13 | Sprint 1 review & retro minutes (carried over) | Ngọc Tài | Kiếm Minh | 2 | Wed 9 Dec |
-| #2 | Internal stand-up minutes (recurring) | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | 1 | each meeting |
+| #22 | Peer review, Milestone 1 | all four | Ngọc Tài collects | 2 | Sun 6 Dec |
+| #24 | Viva prep: cross-explain the backend and frontend design | all four | each other | 2 | presentation day |
+| #13 | Sprint 1 review & retro minutes | Ngọc Tài | Kiếm Minh | 2 | Wed 9 Dec |
+| #2 | Internal stand-up minutes (recurring) | Ngọc Tài | Kiếm Minh, Edward, Nhật Anh | 2 | each meeting |
 
-**Total:** 11 cards · 28 points (7 new · 21 points).
+**Total:** 22 new cards · 45 points, plus 4 carried over (8 points).
 
 ## Risks
 
