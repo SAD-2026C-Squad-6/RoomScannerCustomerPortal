@@ -1,6 +1,6 @@
 # RoomScanner API Contract — Customer Portal (CP) · Internal endpoints
 
-**Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+**Status:** Shared decisions agreed between Team 12 (CP) and Group 11 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
 **Last updated:** 2026-12-03 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
@@ -82,7 +82,7 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 - **Socket** — only CP frontend ↔ CP backend live push (`WS /ws/notifications`). Event suggestions from PP use
   Kafka instead of PP's Medium socket (PP-EVENT-M01) — decision B4.
 
-**Kafka topics and envelope** _(channel names proposed by Group 10, adopted on 3 Dec)_
+**Kafka topics and envelope** _(channel names proposed by Group 11, adopted on 3 Dec)_
 
 Requests and replies each have their own channel, and PP's two kinds of notification to CP (booking outcomes and
 return-payout updates) each have one too. The `operation` field says what is asked.
@@ -98,7 +98,7 @@ return-payout updates) each have one too. The `operation` field says what is ask
 | `cp.events` | PP → CP | `event.notification` publications; the channel is **created by CP** (PP-EVENT-U01) |
 
 PP named `pp.requests`, `pp.responses`, `booking.outcome` and `payout.status`. `cp.requests`, `cp.responses` and `cp.events`
-follow the same style; Group 10 confirmed them on 3 Dec. No `rs.{squad}.v1.` prefix: every message carries `schemaVersion` instead.
+follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` prefix: every message carries `schemaVersion` instead.
 
 **Who creates the channels:** PP creates the four it sends on or serves (`pp.requests`, `pp.responses`, `booking.outcome`,
 `payout.status`); CP creates `cp.requests`, `cp.responses` and the event channel `cp.events`.
@@ -110,9 +110,9 @@ follow the same style; Group 10 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   "messageId": "string",       // unique per message; a repeated messageId is not processed twice — the same reply is sent again
   "correlationId": "string",   // chosen by the requester; the response echoes it (INT-U02)
   "operation": "string",       // e.g. "catalogue.search" — an operation name, not a topic
-  "source": "sea:cp|sea:pp",  // Group 10's system names
+  "source": "sea:cp|sea:pp",  // Group 11's system names
   "target": "sea:cp|sea:pp",
-  "sentAt": "date-time",       // our addition to Group 10's envelope (resends, debugging)
+  "sentAt": "date-time",       // our addition to Group 11's envelope (resends, debugging)
   "data": {}                   // operation-specific body (see each section)
 }
 // Response envelope (receiver → its own portal's responses topic)
@@ -130,16 +130,16 @@ follow the same style; Group 10 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
-**Resend and repeats** _(agreed with Group 10, 3 Dec)_
+**Resend and repeats** _(agreed with Group 11, 3 Dec)_
 
 - The requester resends a request that got no reply after **1 s, 3 s and 9 s**, keeping the same `messageId` and
   `correlationId`. After the third resend it raises an alert, keeps the message and tries again later.
 - The receiver never does the work twice: for a repeated `messageId` it sends the same reply again.
 - `X-Service-Auth` travels as a Kafka message header.
 
-**Conventions** _(agreed with Group 10 — see `PP-agreement-notes.md`)_
+**Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
 
-- JSON field names in **`camelCase`** (squad convention, as Group 10 — decision A9). Enum values and error codes
+- JSON field names in **`camelCase`** (squad convention, as Group 11 — decision A9). Enum values and error codes
   stay `UPPER_SNAKE`; CP's database columns stay `snake_case`.
 - IDs are plain strings minted by their owner, with no `sea:…` prefix: PP mints `providerId`, `roomId`, `quoteId`,
   `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued (decision B8).

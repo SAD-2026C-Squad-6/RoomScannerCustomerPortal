@@ -1,7 +1,7 @@
 # Squad Meeting #1 — 25 Nov 2026 (Wed)
 
-**Type:** Squad meeting with the lecturer (TW-S05) — Team 12 (Customer Portal) + Group 10 (Provider Portal)
-**Present:** Team 12: Huỳnh Ngọc Tài · Nguyen Vo Truong Toan (Edward) · Trương Kiếm Minh · Kim Nhật Anh _(all members)_ · Group 10 (Provider Portal) members · Lecturer
+**Type:** Squad meeting with the lecturer (TW-S05) — Team 12 (Customer Portal) + Group 11 (Provider Portal)
+**Present:** Team 12: Huỳnh Ngọc Tài · Nguyen Vo Truong Toan (Edward) · Trương Kiếm Minh · Kim Nhật Anh _(all members)_ · Group 11 (Provider Portal) members · Lecturer
 **Logged by:** Huỳnh Ngọc Tài _(notes only — no recording)_
 _Held right after [internal meeting #2](internal%20meeting%20%232%20(25-11).md)._
 _The squad meeting with the lecturer happens **only once per assignment, one week before its submission** (TW-S05). This is the Milestone 1 session (submission Fri 4 Dec)._
@@ -29,7 +29,7 @@ _The squad meeting with the lecturer happens **only once per assignment, one wee
 | Feedback | What we did | When |
 |---|---|---|
 | Recheck the ERD | ERD rechecked against the SRS and the API contract; Provider Portal side added | 26–28 Nov |
-| Align both teams | CP–PP agreement recorded (`docs/api-contract/PP-Agreement/CP-PP-Agreement.md`) and synced to SharedDocumentation; suggested ERD adjustments prepared for Group 10 (`PP-Agreement/PP-ERD-adjustments.md`) | 27–29 Nov |
+| Align both teams | CP–PP agreement recorded (`docs/api-contract/PP-Agreement/CP-PP-Agreement.md`) and synced to SharedDocumentation; suggested ERD adjustments prepared for Group 11 (`PP-Agreement/PP-ERD-adjustments.md`) | 27–29 Nov |
 | Backend → frontend arrow | To do on the container diagrams (#14, #15) | open |
 | Sprint Backlog stage, reviewers | Sprint Backlog stage added; roles fixed as Owner (assigns) · Assignee (does) · Reviewer (checks, never the doer); reviewers rechecked on every card | 26 Nov, rechecked 29 Nov |
 | Assignee + deadline | Every card has an assignee, target date and estimate (TW-S03) | 26 Nov |
@@ -46,5 +46,5 @@ _The squad meeting with the lecturer happens **only once per assignment, one wee
 ## Action items
 
 - [ ] Add the backend → frontend arrow to the container diagrams — Kiếm Minh (#14), Edward + Nhật Anh (#15)
-- [ ] Keep aligning the CP ↔ PP exchanges with Group 10 — Ngọc Tài
+- [ ] Keep aligning the CP ↔ PP exchanges with Group 11 — Ngọc Tài
 - [ ] Write the sprint planning record for Iteration 2 at its start (6 Dec) — Ngọc Tài, team decides the content

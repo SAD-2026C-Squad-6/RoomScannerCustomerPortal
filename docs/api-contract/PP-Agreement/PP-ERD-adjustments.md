@@ -1,6 +1,6 @@
 # Suggested adjustments to the Provider Portal ERD
 
-**From:** Team 12 (Customer Portal) · **To:** Group 10 (Provider Portal) · **Date:** 2026-11-29
+**From:** Team 12 (Customer Portal) · **To:** Group 11 (Provider Portal) · **Date:** 2026-11-29
 **Based on:** your "RoomScanner | Integrated ERD" draft and our agreed API (`CP-PP-Agreement.md`)
 
 These are the changes that would make your ERD fully match what the two teams agreed for the API. Nothing here changes the agreement itself. If you'd rather do any of them differently, tell us.

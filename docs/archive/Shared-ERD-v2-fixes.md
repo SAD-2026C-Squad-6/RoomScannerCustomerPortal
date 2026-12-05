@@ -1,7 +1,7 @@
 # Shared ERD v2: fix list
 
 **Diagram:** the "Shared ERD v2" sheet, titled "RoomScanner · Integrated ERD (Customer Portal + Provider Portal)". This is the squad's single unified ERD.
-**Checked by:** Team 12 · **Date:** 30 Nov 2026, against the version saved at 19:11 · **Status:** approved by Group 10 and applied by Team 12 on 30 Nov 2026
+**Checked by:** Team 12 · **Date:** 30 Nov 2026, against the version saved at 19:11 · **Status:** approved by Group 11 and applied by Team 12 on 30 Nov 2026
 **Applied with two small adjustments:** the caption (#20) also moved 50 px down, because the PP frame had moved 50 px down and its bottom edge would otherwise cut through the text; the last bend of the line in #10 moved 2.5 px so the line meets the centre of the `correlationId` row.
 **Checked against:** our data dictionary, what the two teams agreed for the API and Kafka, and a layout check (overlaps, lines through tables or notes, loose line ends)
 
@@ -14,7 +14,7 @@
 >
 > **Sheet "Shared ERD v4" is the copy to submit.** It is v3 with every relationship name written as a sentence: first table, *relationship*, second table, e.g. customer *places* booking_order. The data dictionary's relationship index uses the same sentences.
 >
-> The names on Group 10's lines are our proposal, for Group 10 to check.
+> The names on Group 11's lines are our proposal, for Group 11 to check.
 
 Most of the sheet is right (see "Checked and fine" at the end). There are 23 fixes, grouped by who owns them.
 
@@ -35,7 +35,7 @@ Most of the sheet is right (see "Checked and fine" at the end). There are 23 fix
 | 4 | `inbox_message.source_event_id` note | "PP messageId" leaves out booking outcomes: we spot a repeated outcome by its `outcomeId`. | Change the note to "PP outcomeId or messageId". |
 | 5 | `core_outbox.message_id` note | "messageId on every Kafka message" is too broad: this table also holds emails and notifications, which never go on Kafka. The red dashed line from this row to PP `Processed Message.messageId` is right and stays: the commands we send to PP carry this id as their `messageId`. | Change the note to "messageId of commands to PP". |
 
-## 2. Provider Portal half · Group 10 · must fix
+## 2. Provider Portal half · Group 11 · must fix
 
 | # | Where | Problem | Fix |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Most of the sheet is right (see "Checked and fine" at the end). There are 23 fix
 | 20 | Caption "Cross-portal references (Kafka contract ids) · …" (x 3370, y 4194) | The line from `booking_order` to Provider Account runs through the text. | Move the caption to x 5400 at the same y. Its 1600 px width fits in the gap between the line at x 5340 and the next one at x 7250. |
 | 21 | The lines from `notification_suggestion` and from `provider_review_state` into Provider Account | They run on top of each other for about 57 px at x 4326, just right of Provider Account, so you can't tell them apart there. | In the `notification_suggestion` line, change the waypoints (4326, 3788) and (4326, 3698) to (4380, 3788) and (4380, 3698). |
 | 22 | "Formatting and merge changes" box (second row of boxes under the CP frame, 3rd box) | It's a change log, not part of an ERD. | Delete it, then close the gaps in both rows of boxes (#13 leaves one too). |
-| 23 | Title "RoomScanner · Integrated ERD (Customer Portal + Provider Portal)" | It has no squad, teams, milestone or date. | Change it to "RoomScanner · Integrated ERD (Customer Portal + Provider Portal) · Squad 6 · Team 12 + Group 10 · Milestone 1 · 2026-12-04". It fits in the title box. |
+| 23 | Title "RoomScanner · Integrated ERD (Customer Portal + Provider Portal)" | It has no squad, teams, milestone or date. | Change it to "RoomScanner · Integrated ERD (Customer Portal + Provider Portal) · Squad 6 · Team 12 + Group 11 · Milestone 1 · 2026-12-04". It fits in the title box. |
 
 ## Checked and fine
 

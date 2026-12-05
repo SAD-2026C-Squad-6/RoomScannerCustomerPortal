@@ -47,7 +47,7 @@ The frontend sheets already follow the frontend rules: UI → hook → service �
 
 **Data model:** no change. `payment_attempt.status` already has `PENDING`, and `premium_subscription.purchase_status` already has `PENDING_PAYMENT`.
 
-**Group 10:** nothing changes for them. They still receive only `paymentRef` (the Stripe PaymentIntent id), and only after the payment succeeds, as agreed.
+**Group 11:** nothing changes for them. They still receive only `paymentRef` (the Stripe PaymentIntent id), and only after the payment succeeds, as agreed.
 
 **Our backend sheets (text only):**
 - Container: the Stripe line "Create / confirm payment" becomes "Create checkout session".
@@ -161,14 +161,14 @@ All applied on 1 Dec, with Liv's go: text edits, two lines re-attached, and a ti
   - [`CP-backend-container.md`](../diagram/BE%20docs/CP-backend-container.md): §2.5, §3.1, §3.2.
   - [`BE-component-diagrams.md`](../diagram/BE%20docs/BE-component-diagrams.md): lines and flows.
 - **Data model:** no change (see fixes 1 and 4).
-- **Group 10:** nothing to change. Only internal endpoints change. The payment reference and "pay first, then book" stay as agreed.
+- **Group 11:** nothing to change. Only internal endpoints change. The payment reference and "pay first, then book" stay as agreed.
 - **Frontend sheets** (done): the section 7 items and the note in fix 5.
 
 ## Trade-offs
 
 - **The payment result always comes from the webhook,** so the result page shows "processing" for a moment. In local development Stripe can't reach `localhost`; forward the webhook with the Stripe CLI (`stripe listen --forward-to localhost:<port>/webhooks/stripe`).
 - **The backend has four more endpoints to build in Milestone 2:** `GET /orders/{orderId}` and the three SSO endpoints. `POST /auth/sso/session` also fills an existing gap.
-- **The partner-contract deadline has passed.** These are internal endpoints, and nothing Group 10 uses changes. But `External.md` repeats the internal payment endpoint, so that copy changes too.
+- **The partner-contract deadline has passed.** These are internal endpoints, and nothing Group 11 uses changes. But `External.md` repeats the internal payment endpoint, so that copy changes too.
 
 ## Questions for the frontend pair (decided 1 Dec)
 

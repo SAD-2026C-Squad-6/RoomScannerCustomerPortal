@@ -12,7 +12,7 @@
 - [x] Report structure, backend parts and frontend parts: drafted on 3 Dec. Kiếm Minh reviewed the draft (marked v3).
 - [x] Report formatted and the six traces added (Figures 3–5 and 7–9).
 - [x] ERD review feedback on #3 from Kiếm Minh, Edward and Nhật Anh, each answered by Ngọc Tài.
-- [x] Group 10 signed off the shared ERD and approved the Kafka design (3 Dec).
+- [x] Group 11 signed off the shared ERD and approved the Kafka design (3 Dec).
 - [x] Milestone 1 submitted on 4 Dec, before 18:00.
 - [ ] Viva prep: ongoing until presentation day.
 
@@ -29,7 +29,7 @@ _Each member confirms or corrects their row._
 
 ## Topics discussed
 
-- **Finalise the ERD:** the shared ERD submitted with Milestone 1 is the final copy for this milestone, with Group 10's sign-off. Points to tidy for Milestone 2:
+- **Finalise the ERD:** the shared ERD submitted with Milestone 1 is the final copy for this milestone, with Group 11's sign-off. Points to tidy for Milestone 2:
   - The version label in the report must match the ERD image, and the table counts in the text must match the diagram (30 CP tables, 23 PP tables).
   - The relationship IDs are labels, not an exact index.
   - The report should say that dashed lines are logical references.

@@ -11,7 +11,7 @@ _Each member confirms or corrects their row._
 
 | Member | Did | Do | Blocks |
 |---|---|---|---|
-| Ngọc Tài | Backend component diagram: Booking & payment (#16); reviewed Kiếm Minh's backend container v2 (#14); API contract updates: Stripe hosted checkout, refresh token, `GET /customers/me` without `membershipTier` (#1); checked the frontend diagrams against the contract (#15, #17); shared ERD v2 → v4 with Group 10, every relationship named (#23) | Review Kiếm Minh's backend quality-attribute points and choose the ones for the report; write the backend report parts with Kiếm Minh; format the report; get Group 10's sign-off on the shared ERD and the Kafka design | Waiting for Group 10's sign-off on the shared ERD and the Kafka design |
+| Ngọc Tài | Backend component diagram: Booking & payment (#16); reviewed Kiếm Minh's backend container v2 (#14); API contract updates: Stripe hosted checkout, refresh token, `GET /customers/me` without `membershipTier` (#1); checked the frontend diagrams against the contract (#15, #17); shared ERD v2 → v4 with Group 11, every relationship named (#23) | Review Kiếm Minh's backend quality-attribute points and choose the ones for the report; write the backend report parts with Kiếm Minh; format the report; get Group 11's sign-off on the shared ERD and the Kafka design | Waiting for Group 11's sign-off on the shared ERD and the Kafka design |
 | Kiếm Minh | Backend container diagram v2 (#14); backend component diagram: Events & notifications (#16); reviewed Ngọc Tài's Booking & payment component diagram; reviewed the 37-page wireframes against CP SRS v1.2 and the contract (#20) | Write the backend points for all 6 quality attributes; draft the report structure; review the whole shared ERD v4 | — |
 | Edward | Frontend container diagram with Nhật Anh (#15); frontend component diagram: Payment (#17); wireframes for all 11 sections, with the review fixes from Nhật Anh, Kiếm Minh and Ngọc Tài applied (#20) | Write the frontend points for all 6 quality attributes; review the booking and payment tables of the shared ERD; write the frontend report parts with Nhật Anh | — |
 | Nhật Anh | Frontend container diagram with Edward (#15); frontend component diagram: Booking (#17); reviewed all 11 wireframe sections against the frontend diagrams; reviewed Edward's Payment component diagram | Review Edward's frontend quality-attribute points and choose the ones for the report; check which tables sit behind the payment and review screens; write the frontend report parts with Edward | — |
@@ -27,7 +27,7 @@ _Each member confirms or corrects their row._
   - the references.
 - **Refine the ERD (#3, #23):**
   - The lecturer asked for named relationships. Shared ERD v4 names every line as a sentence (e.g. customer *places* booking_order).
-  - Group 10's Discount Package → Quote line is settled.
+  - Group 11's Discount Package → Quote line is settled.
   - The ERD still needs a review from the frontend side, so both pairs can explain it.
 - **Feature traces (#19):** the box-by-box traces through the container diagrams are already written in the design docs. They go into the report as figures.
 - **Viva prep (#24):** the lecturer may ask any member about any part, so each pair must be able to explain the other pair's design. This keeps going until presentation day.
@@ -63,7 +63,7 @@ Roles — **Owner** = who assigned/delegated the task · **Assignee(s)** = who d
 | Shared ERD v4 review, whole ERD (#3) | Ngọc Tài | Kiếm Minh | — |
 | Shared ERD review, booking and payment tables (#3) | Ngọc Tài | Edward | Ngọc Tài answers |
 | Shared ERD review, payment and review screen tables (#3) | Ngọc Tài | Nhật Anh | Ngọc Tài answers |
-| Shared ERD sign-off with Group 10 (#23) | Ngọc Tài | Ngọc Tài, Kiếm Minh | Group 10 |
+| Shared ERD sign-off with Group 11 (#23) | Ngọc Tài | Ngọc Tài, Kiếm Minh | Group 11 |
 | Feature workflow traces for the report (#19) | Ngọc Tài | all members | each pair checks the other's |
 | Viva prep: cross-explain backend ↔ frontend (#24) | Ngọc Tài | all members | each other |
 
@@ -76,6 +76,6 @@ Roles — **Owner** = who assigned/delegated the task · **Assignee(s)** = who d
 - [ ] Frontend report parts — Edward, Nhật Anh
 - [ ] Format the report and add the traces — Ngọc Tài
 - [ ] ERD review feedback on #3 — Kiếm Minh, Edward, Nhật Anh; answers — Ngọc Tài
-- [ ] Group 10 sign-off on the shared ERD and Kafka design — Ngọc Tài
+- [ ] Group 11 sign-off on the shared ERD and Kafka design — Ngọc Tài
 - [ ] Report draft ready for review by 3 Dec; submit by 4 Dec 18:00 — team
 - [ ] Keep viva prep going until presentation day — team

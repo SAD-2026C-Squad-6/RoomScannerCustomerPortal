@@ -1,6 +1,6 @@
 # RoomScanner API Contract — Customer Portal (CP)
 
-**Status:** Shared decisions agreed between Team 12 (CP) and Group 10 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+**Status:** Shared decisions agreed between Team 12 (CP) and Group 11 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
 **Last updated:** 2026-12-03 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
@@ -101,7 +101,7 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 - **Socket** — only CP frontend ↔ CP backend live push (`WS /ws/notifications`). Event suggestions from PP use
   Kafka instead of PP's Medium socket (PP-EVENT-M01) — decision B4.
 
-**Kafka topics and envelope** _(channel names proposed by Group 10, adopted on 3 Dec)_
+**Kafka topics and envelope** _(channel names proposed by Group 11, adopted on 3 Dec)_
 
 Requests and replies each have their own channel, and PP's two kinds of notification to CP (booking outcomes and
 return-payout updates) each have one too. The `operation` field says what is asked.
@@ -117,7 +117,7 @@ return-payout updates) each have one too. The `operation` field says what is ask
 | `cp.events` | PP → CP | `event.notification` publications; the channel is **created by CP** (PP-EVENT-U01) |
 
 PP named `pp.requests`, `pp.responses`, `booking.outcome` and `payout.status`. `cp.requests`, `cp.responses` and `cp.events`
-follow the same style; Group 10 confirmed them on 3 Dec. No `rs.{squad}.v1.` prefix: every message carries `schemaVersion` instead.
+follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` prefix: every message carries `schemaVersion` instead.
 
 **Who creates the channels:** PP creates the four it sends on or serves (`pp.requests`, `pp.responses`, `booking.outcome`,
 `payout.status`); CP creates `cp.requests`, `cp.responses` and the event channel `cp.events`.
@@ -129,9 +129,9 @@ follow the same style; Group 10 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   "messageId": "string",       // unique per message; a repeated messageId is not processed twice — the same reply is sent again
   "correlationId": "string",   // chosen by the requester; the response echoes it (INT-U02)
   "operation": "string",       // e.g. "catalogue.search" — an operation name, not a topic
-  "source": "sea:cp|sea:pp",  // Group 10's system names
+  "source": "sea:cp|sea:pp",  // Group 11's system names
   "target": "sea:cp|sea:pp",
-  "sentAt": "date-time",       // our addition to Group 10's envelope (resends, debugging)
+  "sentAt": "date-time",       // our addition to Group 11's envelope (resends, debugging)
   "data": {}                   // operation-specific body (see each section)
 }
 // Response envelope (receiver → its own portal's responses topic)
@@ -149,16 +149,16 @@ follow the same style; Group 10 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
-**Resend and repeats** _(agreed with Group 10, 3 Dec)_
+**Resend and repeats** _(agreed with Group 11, 3 Dec)_
 
 - The requester resends a request that got no reply after **1 s, 3 s and 9 s**, keeping the same `messageId` and
   `correlationId`. After the third resend it raises an alert, keeps the message and tries again later.
 - The receiver never does the work twice: for a repeated `messageId` it sends the same reply again.
 - `X-Service-Auth` travels as a Kafka message header.
 
-**Conventions** _(agreed with Group 10 — see `PP-agreement-notes.md`)_
+**Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
 
-- JSON field names in **`camelCase`** (squad convention, as Group 10 — decision A9). Enum values and error codes
+- JSON field names in **`camelCase`** (squad convention, as Group 11 — decision A9). Enum values and error codes
   stay `UPPER_SNAKE`; CP's database columns stay `snake_case`.
 - IDs are plain strings minted by their owner, with no `sea:…` prefix: PP mints `providerId`, `roomId`, `quoteId`,
   `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued (decision B8).
@@ -220,7 +220,7 @@ follow the same style; Group 10 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
-**Error codes in partner replies** _(agreed with Group 10, 3 Dec)_
+**Error codes in partner replies** _(agreed with Group 11, 3 Dec)_
 
 | Code | HTTP | Used in | Meaning |
 |---|---|---|---|
@@ -866,7 +866,7 @@ and the city list `catalogue.cities.list` the same way.
 }
 ```
 
-**Agreed with Group 10 (B2, B7):**
+**Agreed with Group 11 (B2, B7):**
 - The path, query params and result fields above; cursor paging with `nextCursor` (CP-SEARCH-M02).
 - The service filter uses PP's four amenity codes (`FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`).
 - PP leaves private provider/account data out of the results (PP-SEARCH-S02).
@@ -1431,7 +1431,7 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 }
 ```
 
-**Agreed with Group 10 (B6):**
+**Agreed with Group 11 (B6):**
 - The path and response shape above. CP calculates; PP displays and never recalculates (PP-RATING-M01).
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
 - PP's calls are authenticated with `X-Service-Auth` (A10). REST stays the fallback for the Kafka operation.
@@ -2358,7 +2358,7 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
 }
 ```
 
-**Agreed with Group 10** _(see `PP-agreement-notes.md`)_:
+**Agreed with Group 11** _(see `PP-agreement-notes.md`)_:
 - Pay first, then book (A2); no escrow on either side (A1).
 - Quote: PP calculates, valid **15 minutes**, and PP honours a quote paid before it expires; rounding as in Conventions (A3).
 - Rooms gone after payment: `409 INSUFFICIENT_AVAILABILITY`, no booking, money returned by return payout, reported
@@ -2375,7 +2375,7 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
   between the teams and kept only in local settings, never in a repo.
 
 - Booking create path: **`POST /bookings`**.
-- Booking shards on PP's side (Group 10, 3 Dec): CP sends `providerId` in the quote (7a); PP finds the shard from
+- Booking shards on PP's side (Group 11, 3 Dec): CP sends `providerId` in the quote (7a); PP finds the shard from
   `quoteId` in 7c and from `bookingRef` in 7d, so CP always sends both back unchanged.
 
 **Still to agree with PP:** nothing for this section.
@@ -2501,7 +2501,7 @@ socket → each new notification as it is created.
 
 ## Cross-cutting items to agree with PP
 
-_Agreed between Team 12 and Group 10 — see [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md)._
+_Agreed between Team 12 and Group 11 — see [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md)._
 
 - **Inter-subsystem auth (INT-M03) — decided (A10):** every partner call carries the shared squad secret in an
   `X-Service-Auth` header. Both subsystems validate it on each partner request and **reject untrusted callers**.
@@ -2516,7 +2516,7 @@ _Agreed between Team 12 and Group 10 — see [`PP-agreement-notes.md`](PP-Agreem
   `VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`; CP keeps a copy for events and search.
 - **Money — decided (A3):** integer minor units + ISO currency; rooms in the property's currency (`AUD`, `VND`);
   Premium in `USD`; rounding as in Conventions. No FX conversion is exchanged.
-- **Error format — proposed to Group 10 on 3 Dec (B9):** the `Error` type and the partner error codes under *Shared common types*.
+- **Error format — proposed to Group 11 on 3 Dec (B9):** the `Error` type and the partner error codes under *Shared common types*.
 - **Stable entry points (PP-BOOK-U01):** CP always calls PP through PP's normal base URL and Kafka topics, never a
   specific server, so PP's backup booking service can take over without any change on CP's side.
 - **Base URLs:** each team shares its base URL before the Milestone 2 deployment. No URL versioning — every Kafka
@@ -2527,8 +2527,8 @@ _Agreed between Team 12 and Group 10 — see [`PP-agreement-notes.md`](PP-Agreem
 ## Team meeting agenda (decisions to make)
 
 1. ~~Assign **Owner** and **Reviewer**~~ — done (Owner: Ngọc Tài; Reviewers: rest of the team). Repo: `SharedDocumentation` (squad org) is the official copy (TW-S02/S06).
-2. ~~Agree conventions~~ — agreed with Group 10: camelCase, ISO-8601 UTC, Money + rounding, `X-Service-Auth`. Error format and code list proposed to Group 10 on 3 Dec.
-3. ~~Agree Kafka topic names~~ — Group 10's channel names (3 Dec) + `operation` + `correlationId`.
+2. ~~Agree conventions~~ — agreed with Group 11: camelCase, ISO-8601 UTC, Money + rounding, `X-Service-Auth`. Error format and code list proposed to Group 11 on 3 Dec.
+3. ~~Agree Kafka topic names~~ — Group 11's channel names (3 Dec) + `operation` + `correlationId`.
 4. Confirm the **rating-stats** (PP→CP) and **event topics** (CP-owned) directions as CP's to expose.
 5. ~~Decide the Medium payment provider~~ — Stripe.
 6. Split who writes the PP half of each partner exchange (search, events, rating, booking, discount).

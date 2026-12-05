@@ -8,7 +8,7 @@ _The board was reorganised the next day (26/11) to match this plan: Sprint Backl
 
 ## Sprint goal
 
-Submit **Milestone 1** (design only) by **Fri 4 Dec, 18:00**: a complete data model, the C4 diagram set (1 + 1 container, 2 + 2 component), the six quality-attribute justifications, the design report and presentation, the API contract agreed with Group 10, and the teamwork records.
+Submit **Milestone 1** (design only) by **Fri 4 Dec, 18:00**: a complete data model, the C4 diagram set (1 + 1 container, 2 + 2 component), the six quality-attribute justifications, the design report and presentation, the API contract agreed with Group 11, and the teamwork records.
 
 ## How we work this sprint
 
@@ -51,7 +51,7 @@ _The table shows the sprint backlog as it stands on the board on 29/11. Added af
 
 ## Risks
 
-- **Group 10's scope is not final.** The API contract and the PP side of the ERD may still change; Kiếm Minh reviews their scope first, and any change goes through the contract.
+- **Group 11's scope is not final.** The API contract and the PP side of the ERD may still change; Kiếm Minh reviews their scope first, and any change goes through the contract.
 - **API-contract deadline unconfirmed** (#12).
 - **Tight end of sprint:** report, presentation and contribution declaration all land on Thu 3 Dec.
 

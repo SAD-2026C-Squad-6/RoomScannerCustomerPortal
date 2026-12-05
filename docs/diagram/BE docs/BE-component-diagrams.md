@@ -174,7 +174,7 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 **B2 — Pay first, then book**
 - **Choice:** `booking.create` goes to PP only after the payment has succeeded, and it carries the payment reference. The database refuses a `booking_command` unless the order has a successful payment.
 - **Why:**
-  - the SRS and the agreement with Team 10 say the booking order carries the payment reference (CP-MONEY-M01);
+  - the SRS and the agreement with Team 11 say the booking order carries the payment reference (CP-MONEY-M01);
   - the provider never holds a room for an unpaid order.
 - **Instead of:** reserving the room first and paying afterwards.
 - **Trade-off:** the room can be gone by the time the payment succeeds. PP then rejects the booking (`INSUFFICIENT_AVAILABILITY`; a wrong amount or an expired quote is rejected the same way, with `AMOUNT_MISMATCH` or `QUOTE_EXPIRED`), and the provider returns the money as a return payout, so the customer waits for it. The 15-minute quote keeps that window short.
@@ -233,7 +233,7 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
   - the Outcome service applies an outcome only when its version is higher than the stored `partner_version`.
 - **Why:** Kafka can deliver a message twice or out of order. A late "PENDING_APPROVAL" must never undo "CONFIRMED".
 - **Instead of:** applying every message as it comes.
-- **Trade-off:** we store a version per booking, and PP must send increasing versions, as agreed with Team 10.
+- **Trade-off:** we store a version per booking, and PP must send increasing versions, as agreed with Team 11.
 
 **B9 — A return payout, not a refund**
 - **Choice:**
