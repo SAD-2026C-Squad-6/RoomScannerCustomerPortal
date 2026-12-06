@@ -84,6 +84,50 @@
   - adding shards means moving data and updating the map;
   - sharding gives no replication or failover.
 
+### 3a. The data walkthrough on one page: when does each table get a row?
+
+This follows one customer from sign-up to review, as the [data walkthrough](../diagram/ERD%20docs/CP-walkthrough.md) does. If he points at a table on Figure 1 and asks "when is this written?", find it here. **Bold** = a row is written; plain = only read.
+
+| Step | What happens | Tables |
+|---|---|---|
+| 0. Setup | Reference data, loaded before anyone signs up | **country**; **city** (our copy of PP's city list, e.g. `VN-HCM`); **currency** (AUD 2 decimals, VND 0, USD 2); on each shard **rating_category** (3) and **feedback_option** (18 phrases) |
+| 1. Sign up and log in | Register, activate, Google sign-in, log in, refresh, log out | Register writes **account** + **customer** + **activation_token** in one transaction; activation sets `consumed_at` and the account to ACTIVE. Google adds **sso_identity**, linked by Google's ID for the person, not the email. Login writes **refresh_token**; each refresh replaces the row (`replaced_by_id` points to the new one), and reusing an old one revokes the whole chain. Failed-login counts, the lock, the Google sign-in ticket and revoked token IDs live in **Auth Redis**, not in tables. Admins have an account but no customer row. |
+| 2. Profile | Edit details, upload avatar | **customer** (the avatar's object key; the image itself is in MinIO); account for the phone number |
+| 3. Search | CP passes the search to PP | Nothing of ours except **kafka_request** (sent as `correlationId`, operation `catalogue.search`). It becomes REPLIED when PP answers; a worker resends it if not. |
+| 4. Premium | Pay USD 100 on Stripe | **premium_subscription** (PENDING_PAYMENT, the Idempotency-Key saved as `purchase_key`) + **payment_attempt** (with `checkout_session_id` and `checkout_expires_at`, so a retry gets the same page). The webhook sets SUCCEEDED and PAID, with `starts_at` and `ends_at` one year later. Renewing adds a new row. |
+| 5. Events | Admin creates; customer favourites; the reminder | **regional_event** (an edit bumps `version`; cancelling sets CANCELLED and never deletes). **event_favorite** with `notify_at` and the event version it was worked out from. At `notify_at`: still Premium? → **kafka_request** (`event.favorited`) → PP's reply lands in **inbox_message** → **notification** (EVENT) + 2 **notification_suggestion** rows → the favourite gets `notified_at`. Unfavouriting deletes the favourite; the notification keeps its `favorite_instance_id`. |
+| 6. Booking | Quote → order → pay → book → approval | **booking_order** DRAFT (PP's `quote_id`, unique; the DB checks total = subtotal − discount; `room_snapshot`) → **payment_attempt** PENDING → webhook: SUCCEEDED, order PAID → **booking_command** CREATE (the DB refuses it unless paid) + **core_outbox** in the same transaction (+ **kafka_request**) → PP reserves: **booking_mirror** PENDING_APPROVAL, order ACCEPTED → the approval arrives via **inbox_message**: the mirror becomes CONFIRMED (only if the version is newer), **notification** (BOOKING), **core_outbox** email job. |
+| 6, edge case | Rooms gone after payment | booking_command and order REJECTED (`INSUFFICIENT_AVAILABILITY`; also `AMOUNT_MISMATCH`, `QUOTE_EXPIRED`); no booking_mirror; **return_payout** with **no** `booking_ref` + **notification** |
+| 7. Cancel and money back | Customer or receptionist cancels | **booking_command** CANCEL (one open cancel per order) via core_outbox. Refused once the first stay day has started (`CANCELLATION_CLOSED`). The mirror becomes CANCELLED with `cancelled_by` CUSTOMER or RECEPTIONIST. **return_payout** PENDING → SUCCEEDED or FAILED (version-checked; one active payout per payment). A **notification** for each change. |
+| 8. My bookings | Nothing is written | Reads booking_order, booking_mirror, return_payout and review_locator to work out the three groups every time |
+| 9. Review | Written on the hotel's shard | **provider_review_state** (on the first review; holds `statistics_version`) + **review** (PP's eligibility answer saved; one active review per booking) + 3 **review_score** + 0–2 **review_feedback** per score + **review_outbox**; a worker then writes **review_locator** in core. Edit: a stale `record_version` gets 409. Delete: **review_archive** copy, active rows removed, the locator becomes ARCHIVED. |
+| 10. Ratings on PP | Nothing is written | Reads review, review_score, review_feedback + feedback_option on one shard; the result is cached in **Cache Redis** under `rating:{provider_id}:{statistics_version}` |
+| 11. Inbox | List, mark read, live push | **notification** belongs to exactly one of event, booking or subscription (the DB checks it); `dedupe_key` stops a double notice; mark read sets `read_at`; emails go via **core_outbox** |
+| 12. Plumbing | Keeps messages safe | **core_outbox** and **review_outbox** (save "do this next" with the change), **inbox_message** (each PP message once), **kafka_request** (correlation and resends) |
+
+**Count check:** the 22 core tables are all in steps 0–12 above. With the 8 tables on each shard that makes **30 CP tables**, plus the **8 PP boxes** (Team 11's tables, which we only reference).
+
+### 3b. The 14 design decisions in the data dictionary (D1–D14)
+
+| | Decision | Why |
+|---|---|---|
+| D1 | Spring Boot + PostgreSQL. Supabase (hosted Postgres) while developing; PostgreSQL in Docker for the M2 deployment | M2 requires every database in Docker; Supabase is plain Postgres, so the schema is the same |
+| D2 | No shared database with PP. PP's IDs (`provider_id`, `room_id`, `quote_id`, `booking_ref`) are plain text with no foreign key, stored and sent back unchanged | Each team owns its data and they only talk through the contract. PP's IDs carry PP's own booking shard, so we must not change them |
+| D3 | Reviews are the sharded Primary Resource: 1 core + 2 review shards, routed by `provider_id` | Required; one provider's reviews and statistics sit on one shard, so a rating reads one shard |
+| D4 | Email and phone are both unique | Login accepts either, so each must find exactly one account |
+| D5 | Australia + Vietnam. Money = whole minor units + currency. Rooms charged in the property's currency; Premium = USD 100 | The SRS fixes the Premium price; no exchange rates stored, the card side converts |
+| D6 | Quote → pay → book: the payment must succeed before a booking command | Required pay-first rule; PP calculates the discount |
+| D7 | Money back = `return_payout`, a separate payout from the provider | Not a refund of the charge; cancellation status and payout status are separate |
+| D8 | Membership is derived from PAID subscription periods, not a flag | No expiry job; the check is `starts_at <= now < ends_at` |
+| D9 | Google sign-in + refresh tokens in tables; revocation, lockout and sign-in tickets in Redis | Locked Ultimo scope; a dedicated Redis for revocation is required |
+| D10 | Durable messaging: `kafka_request`, `inbox_message`, `core_outbox` / `review_outbox` | Nothing is lost or applied twice after a crash or a resend |
+| D11 | City IDs like `VN-HCM`; `city` copies PP's list; events have `ends_at` and `version` | Shared with PP's search and events; `ends_at` tells if an event is ongoing (reminder "now"); `version` lets favourites recalculate |
+| D12 | 18 fixed feedback codes seeded on each shard | Composite keys stop a low-star phrase being attached to a high-star score |
+| D13 | Messages follow Team 11's format: camelCase JSON, one Kafka topic pair per portal; database columns stay snake_case | Agreed with Team 11; the contract was renamed, the tables were not |
+| D14 | The PP boxes on the ERD are Team 11's real tables | Every CP↔PP line points at a real table, including our IDs that PP stores (`cpOrderId`, `customerId`, `paymentRef`) |
+
+If he asks about **Supabase** (D1): it was only for development. The M2 deployment runs PostgreSQL in Docker, and the schema is identical.
+
 Deep dive: [data walkthrough](../diagram/ERD%20docs/CP-walkthrough.md) · [data dictionary](../diagram/ERD%20docs/CP-data-dictionary.md) (decisions D1–D14, relationships R01–R69)
 
 ---
