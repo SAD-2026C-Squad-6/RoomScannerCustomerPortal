@@ -310,3 +310,733 @@ GET rating:p-55:12                       → hit for the next 60 s, no database 
 - adding a shard means moving buckets;
 - no backups or failover: if a shard is down, its hotels' reviews are unavailable;
 - the locator can lag.
+
+---
+
+## 13. What are the outbox and the inbox?
+
+**Say this:** "Saving to our database and sending to Kafka can't be one transaction, so a crash between them could lose a message. The outbox fixes that: we save the change and the message in one transaction, and a worker sends the message and retries until it gets through. That can send a message twice, so the receiver keeps an inbox: each message ID is recorded once in the same transaction as its change, and a repeat is ignored. Together, every message arrives and takes effect only once."
+
+**The problem.** After Liv pays, CP must (1) save "booking command created" in PostgreSQL and (2) send "please book this room" to PP over Kafka. Kafka is a separate system, so these two steps can't be in one transaction.
+
+| Order | Crash in between | Result |
+|---|---|---|
+| Save, then send | after saving | our database says "sent", but PP never got it. Liv paid and no room is booked |
+| Send, then save | after sending | PP books the room, but we have no record of asking |
+
+**Outbox: write the letter down first, post it later.**
+1. **One transaction** saves both the business change (`booking_command` CREATE, QUEUED) and a **`core_outbox`** row with the message and a `message_id`. Both or neither, so there's no gap.
+2. **A background worker** sends rows not yet delivered to Kafka, then sets `delivered_at`.
+3. **If sending fails,** the row stays. The worker increases `attempt_count`, sets a later `available_at`, saves `last_error` and tries again.
+
+```
+BEGIN;
+  INSERT booking_command (CREATE, QUEUED) ...
+  INSERT core_outbox (message_id = m-777, "booking.create", payload) ...
+COMMIT;                                   ← both or neither
+
+worker:  SELECT ... FROM core_outbox WHERE delivered_at IS NULL AND available_at <= now()
+         send m-777 to Kafka  →  UPDATE core_outbox SET delivered_at = now()
+```
+
+- **The catch:** if the worker sends and then crashes before writing `delivered_at`, it sends again after the restart. The outbox gives "at least once", not "exactly once", so the receiver needs an inbox.
+- **What `core_outbox` sends:** booking and cancel commands to PP, confirmation emails, live notifications.
+- **`review_outbox`** does the same job on each review shard: it tells core to update `review_locator`, because a shard and core can't share a transaction either.
+
+**Inbox: tick off each letter already handled.** PP also resends, so the same message (e.g. "BK-1 is confirmed") can arrive twice. Without a check, Liv would get two notices and two emails. When a PP message arrives, in **one transaction**:
+1. insert its ID (the `outcomeId` or `messageId`) into **`inbox_message`**, which is unique;
+2. apply the change (mirror CONFIRMED, notification, email job into the outbox);
+3. commit.
+
+```
+message arrives: outcomeId = o-42, "BK-1 CONFIRMED"
+
+BEGIN;
+  INSERT inbox_message (id = o-42) ...       ← first time: OK
+  UPDATE booking_mirror SET CONFIRMED ...
+  INSERT notification ...
+COMMIT;
+
+same message again:
+  INSERT inbox_message (id = o-42)   → already there → answer "duplicate", change nothing
+```
+
+- A crash halfway rolls everything back, ID included, so PP's resend is processed properly.
+- The same ID with **different** content is put aside (quarantined), not applied.
+
+**How it fits together:**
+
+```
+   CP                                          PP
+[change + core_outbox]  ── worker sends ──►  [PP's inbox: ignores repeats of our message_id]
+[inbox_message + change] ◄── PP sends ────   [PP's outbox]
+```
+
+- Our `message_id` goes to PP as `messageId`, so PP ignores a repeat of our command in the same way.
+- **`kafka_request`** is the third table. It tracks requests that wait for a reply (search, quote): the `correlationId`, the reply topic and when to resend. The outbox makes sure a message leaves; `kafka_request` makes sure we get an answer.
+- **The version check is different from the inbox.** The inbox stops the **same** message being applied twice. `partner_version` on `booking_mirror` stops an **older, different** message overwriting a newer one. We need both.
+
+---
+
+## 14. Why is a dedicated Redis required for revocation? And how long is the lockout?
+
+**Say this:** "A JWE is stateless: once issued, it stays valid until it expires, so logout can't just delete it. CP-LOGIN-M03 and M04 require us to revoke it and check revocation in a dedicated Redis. We store the token ID until its expiry and check it on every request, which takes under a millisecond and needs no clean-up. It's separate from the rating cache, because a cache may drop keys, and a dropped revocation would let a logged-out token work again."
+
+**The requirement** ([SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), Medium login):
+- **CP-LOGIN-M03:** revoke the JWE on logout or expiry; reject revoked or expired tokens.
+- **CP-LOGIN-M04:** use a **dedicated Redis instance** to store and check JWE revocation during token validation.
+- **Evidence the marker wants:** logout and expiry stop token reuse "through Redis-backed checks". We chose a Medium backend, so this is required.
+
+**Why it makes sense:**
+- **The token can't be deleted.** The server doesn't store the JWE. It decrypts it and checks the expiry date. After logout the token is still in the browser (or an attacker's hands) and would keep working for up to 900 s.
+- **So we keep a list of logged-out tokens:** at logout `SET revoked:{jti} 1 EX <time left>`; on every request `EXISTS revoked:{jti}` → 401 if found.
+- **Redis fits:**
+  - it's checked on every request, so it must be very fast (in memory);
+  - each key expires when the token would have, so there's no clean-up job;
+  - PostgreSQL would add a query to every request and need a delete job.
+- **Why dedicated, not shared with the cache:**
+  - a cache may drop keys when short of memory, or be flushed, and a dropped revocation makes a logged-out token valid again;
+  - the Auth Redis can be set to never drop keys and to save to disk;
+  - a busy cache can't slow down sign-in checks.
+
+**The 900 seconds is the access token, not the lock.** `expiresIn: 900` in the contract is how long an access token is valid (15 minutes). The only lockout numbers in our docs are "5 failures in 60 s" (the contract, the BE container and the BE walkthrough).
+
+### ⚠ Gap to fix in the docs later
+
+**CP-LOGIN-M02** also says: *"document the lockout duration and recovery policy."* Our docs and the report state **neither**:
+- **duration:** how long `login-lock:{account_id}` lasts;
+- **recovery:** how a locked customer gets back in (wait for it to unlock, reset the password, or both).
+
+**Before Wednesday:** agree one answer as a team, e.g. "locked for 15 minutes, then it unlocks by itself; a successful password reset also unlocks it and clears the counter".
+
+**Later (M2), once agreed, update:**
+- the data dictionary, "Not in tables" note in §4 (the `login-lock` TTL);
+- the internal contract and endpoints file, the `423` line (add the duration, and `Retry-After` if we send it);
+- the BE container and BE walkthrough, the lockout lines;
+- question 11 in this file (replace the "example" 900 s lock).
+
+---
+
+## 15. How is money stored? (and how do dollars and cents work)
+
+**Say this:** "Every amount is a whole number in the currency's smallest unit, plus a currency code, so there are no rounding errors and it matches Stripe. One dollar is 100 cents, so A$189.50 is stored as 18950: multiply by 100 to store, divide by 100 to show. The `currency` table gives each code its decimal places, AUD 2, VND 0, USD 2, and every money column is a foreign key to it. The database checks total = subtotal − discount, the payment amount is copied from the order on the server, never from the browser, and any rounding is done once by PP in the quote. Rooms are charged in the property's currency, Premium in USD, and no exchange rates are stored."
+
+**Dollars and cents.** 1 dollar = 100 cents (like 1 metre = 100 cm). AUD and USD always have **2 digits after the dot**, counting cents 00–99. (The đồng once had 1 đồng = 100 xu; xu are no longer used, so VND has no decimals.)
+
+| Written | Means | Stored (cents) |
+|---|---|---|
+| A$1.00 | 1 dollar | 100 |
+| A$0.50 | half a dollar | 50 |
+| A$0.05 | 5 cents | 5 |
+| A$189.50 | 189 dollars + 50 cents | 18950 |
+| A$189.05 | 189 dollars + 5 cents | 18905 |
+| US$100.00 | Premium | 10000 |
+| 1,800,000 ₫ | VND, no smaller unit | 1800000 |
+
+- **Store:** × 100 (move the dot 2 places right). **Show:** ÷ 100; the last 2 digits are the cents (18905 → A$189.05; 7 → A$0.07).
+- **Watch out:** "189.5" means 189.**50**, not 189.05.
+- **Why not decimals:** `0.10 + 0.20 = 0.30000000000000004` with a float; `10 + 20 = 30` in cents is always exact. Stripe also uses whole minor units (`amount_total`), and JSON has no exact decimal type.
+
+**The `currency` table:**
+
+| `code` | `minor_unit_exponent` | |
+|---|---|---|
+| AUD | 2 | move the dot 2 places |
+| VND | 0 | no dot |
+| USD | 2 | move the dot 2 places |
+
+- Shown amount = stored ÷ 10^exponent.
+- Every money column is a foreign key to it (`premium_subscription`, `notification_suggestion`, `booking_order`, `payment_attempt`, `return_payout`), so a typo like `'AUS'` is refused. These lines aren't drawn on the ERD, to keep it readable.
+
+**Money through one booking:**
+
+| Step | Columns | Rule |
+|---|---|---|
+| PP quotes | PP's quote | PP rounds: AUD to the cent, VND to the nearest 1,000 ₫; Premium discount applied |
+| Order | `booking_order`: `subtotal_minor`, `discount_minor`, `total_minor`, `currency` | `total = subtotal − discount`, `total > 0` |
+| Payment | `payment_attempt.amount_minor`, `currency` | equals the order's total and currency, copied by the server, never from the browser |
+| Webhook | Stripe's `amount_total` vs the stored amount | different → `AMOUNT_MISMATCH`, booking rejected, money returned |
+| Money back | `return_payout.amount_minor` | `> 0`; one active payout per payment |
+| Premium | `premium_subscription.amount_minor` | exactly `10000` `USD` |
+| Event suggestions | `notification_suggestion.nightly_amount_minor` | the hotel's price in the reminder |
+
+**Rounding example (15% discount):**
+- 18950 × 0.15 = 2842.5 cents, which isn't a real amount, so PP rounds it to 2843 in the quote.
+- CP then stores whole numbers only: `subtotal 18950 − discount 2843 = total 16107` (A$161.07), and the database checks it.
+
+**In code (M2):** `BigDecimal.valueOf(18950, 2)` → 189.50; `new BigDecimal("189.50").movePointRight(2).longValueExact()` → 18950. The `2` comes from the currency table (0 for VND). Never use `double` for money.
+
+**Weak points:**
+- no conversion, so we can't show "about US$120" next to a VND price;
+- totals across currencies would need exchange rates we don't keep.
+
+---
+
+## 16. What do the line symbols on the ERD mean?
+
+**Say this:** "We use crow's foot notation. The mark nearest a table is the maximum, a bar for one and a crow's foot for many; the outer mark is the minimum, a circle for zero and a bar for one. You read the symbol at the far end. For example, each customer places zero or many booking orders, and each order belongs to exactly one customer. Solid lines are real foreign keys in the same database; dashed lines are logical references to a shard or to the Provider Portal, kept consistent by our services."
+
+**The line's style:**
+
+| Line | Meaning | Example |
+|---|---|---|
+| **Solid** ──── | a real **foreign key**; same database, so PostgreSQL refuses a bad link | `customer` ──── `booking_order` |
+| **Dashed** - - - | a **logical reference**; only the ID is stored, because the other table is on a review shard or in the Provider Portal; our code keeps it correct | `customer` - - - `review` |
+
+**The symbols at the ends.** Each end has two marks: the one **nearer the table** is the **maximum** (bar = one, crow's foot = many); the one **further away** is the **minimum** (circle = zero, bar = one).
+
+| Symbol | Looks like | Means |
+|---|---|---|
+| Exactly one | two bars ‖ | min 1, max 1 |
+| Zero or one | circle + bar  o\| | optional, at most one |
+| One or many | bar + crow's foot  \|< | at least one |
+| Zero or many | circle + crow's foot  o< | any number, including none |
+
+The most common line on our Shared ERD is **‖ ──── o<**: one parent, any number of children.
+
+**Reading a line: look at the symbol at the far end.**
+
+```
+customer  ‖────────────o<  booking_order
+```
+
+- "Each customer places **zero or many** booking orders" (the o< at the order end).
+- "Each booking order belongs to **exactly one** customer" (the ‖ at the customer end).
+- The name on the line reads from the "one" end to the "many" end: *customer **places** booking_order*.
+
+**Examples from our ERD:**
+
+| Line | Read as | Why |
+|---|---|---|
+| `customer` ‖ ── o< `booking_order` | one customer, 0 or many orders | the usual parent → children |
+| `booking_order` ‖ ── o\| `booking_mirror` | one order, 0 or 1 mirror | the mirror exists only after PP accepts |
+| `account` ‖ ── o\| `customer` | one account, 0 or 1 customer | admins have no customer row |
+| `review` ‖ ── \|< `review_score` | one review, at least one score | really exactly 3; a database check enforces it |
+| `regional_event` o\| ── o< `notification` | a notification has 0 or 1 event | `event_id` can be empty: a notice is about an event **or** a booking **or** a subscription |
+| `customer` ‖ - - o< `review` (dashed) | one customer, 0 or many reviews | the review is on a shard, so not a real FK |
+
+**Rule of thumb:**
+- a **circle** on the parent's end usually means the FK column can be empty (nullable);
+- **‖** there means it's required (NOT NULL);
+- a **bar** (not a crow's foot) on the child's end usually means a unique key, e.g. one mirror per order.
+
+---
+
+## 17. Do we have a hotel and room list before the quote? And a city list?
+
+**Say this:** "The customer browses first. She picks a city from our stored copy of PP's city list, and search returns PP's hotels with room summaries for her criteria. Opening a hotel shows all its rooms from PP and its ratings from our own review shards. We don't store hotels or rooms, because PP owns the catalogue and it changes constantly. Only when she picks a room and clicks Book does CP ask PP for a quote for that exact room, dates and guests. PP rechecks availability, applies the Premium discount and holds the price for 15 minutes. That's when our first row, the DRAFT `booking_order`, is written."
+
+**What we hold beforehand:**
+
+| Data | Held before the search? | Where |
+|---|---|---|
+| **Cities** | **yes**, a stored copy | our `city` table |
+| **Hotels and rooms** | **no**, fetched from PP on each search | PP's database only; CP shows them, doesn't save them |
+
+**The city list:**
+- PP owns it, because providers add branches in new cities. CP fetches it (`GET /cities` → PP at Medium; `catalogue.cities.list` at Ultimo) and keeps a copy in `city`: ID, name, country, time zone (decision B1).
+- The frontend's city dropdown reads that copy through our own `GET /cities`, without waiting for PP.
+- **Why copy cities but not hotels:**
+  - events and search need the same city IDs (`VN-HCM`, `AU-SYD`…);
+  - the 2-month reminder needs the city's time zone;
+  - the admin picks a city when creating an event;
+  - cities rarely change, but prices and availability change all the time.
+
+**From search to quote:**
+
+| # | Liv does | Request | Answered by | CP saves |
+|---|---|---|---|---|
+| 1 | picks a city (from our list), dates, guests, filters → search | `GET /search` (cityId, term, room type, provider type, services, dates, guests, cursor) | **PP** | nothing (Ultimo: a `kafka_request` row, `catalogue.search`) |
+| 2 | sees the list of hotels with a few rooms each (type, rooms left, price per night); scrolls for more | same call with `cursor` | PP | nothing |
+| 3 | opens a hotel → all its rooms (name, photos, amenities, rooms free for her dates, price, Premium discount) | `GET /providers/{providerId}/rooms` (+ dates, guests) | PP (Ultimo: `catalogue.provider.get`) | nothing |
+| 3b | sees the hotel's ratings and comments | `GET /providers/{providerId}/rating-stats` | **CP**: review shard + Cache Redis | nothing (read only) |
+| 4 | picks a room, quantity, adults/children → Book | `POST /orders` | CP → PP `booking.quote.create` | **first write:** `booking_order` DRAFT |
+| 5 | sees the final price, pays within 15 minutes | → payment | | `payment_attempt` … |
+
+**The quote (step 4):**
+1. CP sends exactly what Liv picked: `providerId` (PP needs it to find its booking shard), room, dates, quantity, guests.
+2. PP **rechecks availability** for every night, because the search result may be minutes old.
+3. PP **works out the price**: nights × price × rooms, minus the Premium discount if she's Premium, then rounded.
+4. PP saves `pp_quote` with a `quote_id`, valid 15 minutes.
+5. CP saves `booking_order` DRAFT: the `quote_id`, subtotal, discount, total and a `room_snapshot` (hotel and room name and photos at order time, so "My bookings" stays correct if PP changes the listing).
+
+**Why the quote is separate from the search price:**
+- the search price is for display and can be out of date; the quote is PP's promise for that room, those dates and this membership;
+- the customer pays the quote, never a price from the browser;
+- an expired quote means a new one (`QUOTE_EXPIRED`).
+
+### ⚠ Gap to fix in the docs later
+
+**When is the city copy refreshed?** Our docs say CP fetches PP's city list and keeps a copy, but not **when** it is refreshed: only at start-up, on a timer, or when PP adds a city. A new city on PP wouldn't appear in our dropdown until the next refresh.
+
+- **Before Wednesday, agree one answer,** e.g. "We load PP's city list at start-up and refresh it on a schedule, for example daily. Cities change rarely, so a short delay is fine."
+- **Later (M2), update:** the BE walkthrough (reference data, cities), the data dictionary (`city`), and the external contract (`GET /cities` → PP).
+
+---
+
+## 18. What is Kafka, and what does the Partner client do?
+
+**Say this:** "Kafka is a message broker. Portals put messages into named topics and read them from others, so neither has to be up at the same moment. Our Ultimo level requires all CP↔PP traffic over Kafka. Each portal has a request topic and a reply topic, plus channels for booking outcomes, payouts and events. Replies are matched by `correlationId`, and unanswered requests are resent at 1, 3 and 9 seconds. The Partner client is the only part of our backend that touches Kafka. It wraps messages, tracks them in `kafka_request`, resends them, drops repeats using the inbox, and hands clean DTOs to the module handlers, so the modules contain no Kafka code."
+
+**Kafka in brief:**
+- **Topic:** a named mailbox (e.g. `pp.requests`); messages are added in order.
+- **Producer** puts messages in; **consumer** reads them.
+- Kafka **keeps messages for a while** after they're read, so a consumer that was down can catch up.
+
+| | REST | Kafka |
+|---|---|---|
+| How | CP calls PP's URL and waits | CP drops a message in a topic; PP picks it up |
+| PP down | the call fails at once | the message waits in the topic |
+| Reply | same connection | a separate message on a reply topic, matched by `correlationId` |
+| Coupling | must know PP's address; PP must be up | only the broker and topic names |
+
+- **Why Kafka:** our integration level is Ultimo (INT-U01). At Ultimo the CP↔PP exchanges go over Kafka instead of REST (report §6.1, "Kafka only").
+- **Kafka's two quirks drive the design:** a message can arrive **twice**, and messages can arrive **late or out of order**.
+
+**Our topics (agreed with Team 11, 3 Dec):**
+
+| Topic | Direction | Carries |
+|---|---|---|
+| `pp.requests` | CP → PP | `catalogue.search`, `catalogue.provider.get`, `catalogue.cities.list`, `booking.quote.create`, `booking.create`, `booking.cancel`, `booking.eligibility.get`, `event.favorited` |
+| `pp.responses` | PP → CP | PP's replies |
+| `booking.outcome` | PP → CP | booking status changes |
+| `payout.status` | PP → CP | return-payout updates |
+| `cp.requests` | PP → CP | `rating.stats.get` |
+| `cp.responses` | CP → PP | our replies + acknowledgements of outcome and payout messages |
+| `cp.events` | PP → CP | `event.notification` (the 2 hotel suggestions; **we create this topic**) |
+
+One request topic and one reply topic per portal; the `operation` field says what is asked.
+
+**The envelope (every message):**
+```jsonc
+{
+  "schemaVersion": "1.0",
+  "messageId": "m-777",          // unique → used to spot repeats
+  "correlationId": "c-123",      // the reply carries the same value
+  "operation": "booking.quote.create",
+  "source": "sea:cp", "target": "sea:pp",
+  "sentAt": "2026-12-09T03:00:00Z",
+  "data": { ... }
+}
+// a reply adds "ok": true/false and "error": {...}
+```
+- **Matching (INT-U02):** we keep `c-123` in `kafka_request`; the reply with `c-123` answers it.
+- **Resending (INT-U03):** no reply after 1 s, 3 s and 9 s → resend with the same `messageId` and `correlationId`; then alert, keep it and retry later. The receiver sends the same reply again for a repeat.
+
+**The Partner client** (purple shared support on Figure 6; the only Kafka component, BE §2.3):
+- **Sending:** a module asks ("Queue booking requests") → wrap in the envelope → record in `kafka_request` → send to `pp.requests` → resend at 1/3/9 s.
+- **Receiving:**
+  1. read `pp.responses`, `booking.outcome`, `payout.status`, `cp.requests`, `cp.events`;
+  2. a reply → match `correlationId` → `kafka_request` REPLIED → hand the answer to whoever is waiting;
+  3. a new PP message → check `inbox_message`; a repeat is acknowledged as "duplicate" and dropped;
+  4. check it and turn it into a DTO;
+  5. hand it to the module's handler (*Booking outcome handler*, *Event suggestion handler*).
+- It also adds and checks the `X-Service-Auth` header (question 20).
+
+**Two ways of sending (BE decision B7):**
+
+| Kind | Operations | How |
+|---|---|---|
+| Wait for the reply (the customer is waiting) | search, provider rooms, quote, eligibility | send now, wait for the matched reply |
+| Must never be lost (money involved) | `booking.create`, `booking.cancel` | `core_outbox` in the same transaction; a worker sends and resends; a timeout makes it `UNKNOWN`, retried with the same `cp_order_id` |
+
+- **Why one Partner client:** correlation, resends and duplicate checks are written once; modules are easy to test with a DTO and no Kafka (M2: a fake-PP responder); it matches the container diagram.
+- **Trade-off:** a bug there affects every PP exchange, and it's one more hop.
+
+**One quote, end to end:**
+```
+Book → Booking service → Partner client: kafka_request (c-123) → pp.requests → PP makes the quote
+     ← pp.responses { correlationId: c-123, ok: true, data: quote }
+     → match c-123 → REPLIED → Booking service → booking_order DRAFT → Liv sees the price
+```
+**The other direction:**
+```
+PP → booking.outcome { outcomeId o-42, BK-1 CONFIRMED, version 2 }
+   → Partner client: inbox (o-42 new?) → DTO → Booking outcome handler
+   → version 2 > 1 → booking_mirror CONFIRMED → notification → ack on cp.responses
+```
+
+---
+
+## 19. Why resend, if Kafka keeps our request and PP can read it any time?
+
+**Say this:** "Kafka keeps a message only once it has arrived, and only until the receiver has read it. A request can still be lost before it reaches Kafka, or after PP reads it but before it finishes or replies. From our side all of those look like 'no reply', so we resend at 1, 3 and 9 seconds with the same `messageId` and `correlationId`. PP recognises a repeat and just sends the same reply again, so resending is always safe. It's also required by INT-U03."
+
+```
+CP ──(1)──► Kafka ──(2)──► PP does the work ──(3)──► reply to Kafka ──(4)──► CP
+```
+
+| Step | What goes wrong | Kafka's copy helps? |
+|---|---|---|
+| (1) CP → Kafka | network drop, broker briefly down, CP crashes mid-send: it never reached Kafka | No, nothing is stored |
+| (2) PP reads it | PP marks it read ("commits the offset"), then crashes or fails before finishing | No, Kafka thinks PP is done |
+| (3) PP's reply | the reply fails to send | No, it never got in |
+| (4) Reply → CP | CP restarted while waiting, or the reply came after we stopped waiting | stored, but nobody is listening |
+
+- **Silence doesn't say which step failed,** so the one safe fix for all of them is to resend the same request.
+- **No double work:** same `messageId` → if PP never got it, it does the work now; if it already did, it sends the same reply again.
+- **Also:**
+  - INT-U03 requires it;
+  - Kafka deletes old messages after a set time;
+  - the customer is waiting, so we can't wait an unknown time;
+  - an `ok: false` reply with a temporary error can also be resent.
+- **A comparison:** a letter in the post box is stored, but you might drop it on the way, the clerk might lose it after opening it, or the reply might get lost. With no answer, you send a copy marked "same letter, ref 777", and they just repeat their answer.
+
+---
+
+## 20. How do CP and PP verify each other on Kafka?
+
+**Say this:** "Every partner message carries a shared squad secret in an `X-Service-Auth` Kafka header, as agreed with Team 11 for INT-M03. The Partner client checks it on every message before anything else, and rejects a missing or wrong one as UNAUTHORIZED. It's separate from the customer's JWE: PP's messages carry no user token, only IDs, which we trust because the service check passed. A shared secret can't tell CP and PP apart or stop tampering, so the next step would be per-message HMAC signatures, or Kafka ACLs over TLS."
+
+- **INT-M03** (Common Requirements §7.2): authenticate partner-integration APIs; allow only the trusted partner and reject untrusted systems.
+- **Agreed with Team 11** ("Trust between systems"): every partner call carries the shared squad secret in `X-Service-Auth`; both sides reject calls without it. On Kafka it's a **message header** (agreed 3 Dec); on the REST fallback an HTTP header. Wrong or missing → `UNAUTHORIZED` (401 on REST).
+- **Sending:** the Partner client adds the header to every message.
+- **Receiving:** header check first → reject, log and alert if bad (for a request, reply `ok: false`, UNAUTHORIZED) → then the inbox → DTO → handler. It's in one place, so no module can forget it.
+- **The secret** is kept in config or an env var, never in Git, and shared with Team 11 privately.
+
+| Who is checked | How |
+|---|---|
+| The customer | JWE in `Authorization: Bearer …` |
+| The other portal | shared secret in `X-Service-Auth` |
+| Stripe | `Stripe-Signature`, checked with our webhook signing secret |
+
+- PP's messages name the customer only as `customerId` in `data`, trusted because the service check passed.
+
+**Weak points:**
+- one secret for both directions, so it can't prove **which** portal sent a message (`source` is only claimed);
+- it doesn't protect the content (no signature over the body, unlike Stripe's HMAC);
+- a leak lets anyone pretend to be either portal until both teams change it;
+- it's readable on the network without TLS.
+
+**Better later:** a separate secret per direction; an HMAC signature of each message with a timestamp; Kafka SASL + ACLs (only PP can write `booking.outcome`, only CP can write `pp.requests`) over TLS.
+
+### ⚠ Gap to fix in the docs later
+
+Our docs say every partner **call** / **request** carries the header. They don't say explicitly that **replies and PP's outcome, payout and event messages** must carry it and be checked. Otherwise anyone able to write to `booking.outcome` could fake a "CONFIRMED".
+- **Our answer:** the Partner client checks it on **every** message it reads.
+- **Later (M2):** confirm with Team 11 and write it into the external contract and the agreement.
+
+---
+
+## 21. Where is `review_locator`?
+
+**Say this:** "`review_locator` is in the core database. It's the one review table outside the shards: a small index of which shard holds each review, with real foreign keys to the customer and the booking in core and dashed references to the review on its shard. 'My reviews' reads it first, so it asks only the shards that hold that customer's reviews."
+
+- It's in the **core PostgreSQL database**, one of the 22 core tables. It's teal on the ERD like the other review tables, but it isn't on a shard.
+
+| Line | To | Style | Why |
+|---|---|---|---|
+| R27 | `customer` | solid | same database (core) |
+| R28 | `booking_mirror` | solid | same database (core) |
+| R36 | `review` | dashed | on a shard |
+| R37 | `review_archive` | dashed | on a shard |
+
+- **Why core:**
+  - "my reviews" starts from the customer, who is in core;
+  - reviews are sharded by hotel, so one customer's reviews can be on both shards;
+  - "My bookings" checks it for "reviewed yet?", and `booking_mirror` is in core.
+- **Columns:** `review_id`, `provider_id`, `shard_no`, `customer_id`, `booking_ref`, `record_state` (ACTIVE / ARCHIVED), `record_version`, `updated_at`.
+- **Filled** from the shard's `review_outbox` by a worker; it can lag a moment, can be rebuilt, and the shard is right if they disagree.
+
+---
+
+## 22. Does Stripe use a webhook or a return to the backend?
+
+**Say this:** "Both happen. Stripe redirects the customer's browser back to our frontend result page, but that's only navigation: anyone could open that URL, so it proves nothing. The proof is Stripe's signed webhook, sent server to server to our backend. We verify the signature and apply each event once, and only then is the payment SUCCEEDED and the order PAID. The result page polls our backend until it sees that status."
+
+```
+                    ┌── (A) browser return ──► our FRONTEND result page   (no proof)
+Liv pays on Stripe ─┤
+                    └── (B) webhook ─────────► our BACKEND POST /webhooks/stripe   (signed proof)
+```
+
+- **(A) Browser return → frontend:** success → the result page with the `orderId`; Back → the same page with `cancelled=true` ("Back to payment" / "Cancel booking"). It never marks anything paid (BE decision B4).
+- **(B) Webhook → backend:**
+  - Stripe's server calls `POST /webhooks/stripe` with `Stripe-Signature`; a bad signature → `400`, nothing changes;
+  - each Stripe event ID is applied once;
+  - success → `payment_attempt` SUCCEEDED (`gateway_payment_ref`) → order PAID → `booking.create` via the outbox (Premium: subscription PAID);
+  - failure or expiry → FAILED with the reason;
+  - it arrives even if Liv closes the tab, and Stripe retries it until we answer.
+- **Polling:** the result page calls `GET /orders/{orderId}` (Premium: `GET /subscriptions/me`) every 2 s for 30 s, then every 5 s, up to 2 minutes; then "Still processing" with "Check again".
+
+---
+
+## 23. Do we have a Stripe card on the board?
+
+**No card just for Stripe.** It only comes up indirectly:
+- #33 [Design] Interface + DTOs: payment port used by Premium (Tài);
+- #43 [Design] Components + API calls: payment and Premium pages (Edward).
+
+**Not covered by any card (needed before anyone can test a payment in M2):**
+- a Stripe test (sandbox) account, with test keys shared privately; the Team 11 agreement says one shared test account for the provider side too;
+- the webhook signing secret, for checking `Stripe-Signature`;
+- receiving webhooks on a laptop: Stripe can't call `localhost`, so use the Stripe CLI (`stripe listen --forward-to localhost:8080/webhooks/stripe`) or a tunnel;
+- keys in config or env vars, never in Git, plus a `.env.example` with their names;
+- Stripe's test cards for success, decline and so on.
+
+**Possible card (not created):** "[Integration] Stripe sandbox setup: test account, keys, webhook secret, local webhook forwarding", for Tài, in Sprint 2 or early Sprint 3.
+
+**Related:** #40 "Security plan: JWE tokens and login lockout" (Minh) is the natural place to settle the lockout duration and recovery gap from question 14.
+
+---
+
+## 24. The backend quality attributes: the justification for each (report §6.4 Backend)
+
+**Say this:** "Each advantage comes from a design choice, and each limitation is the cost of a choice we made on purpose. The monolith is simple but scales and fails as one unit. Shards spread the load but double the migrations. Kafka is reliable but adds waiting time."
+
+**Why these points?** Minh wrote 2 advantages and 2 limitations per attribute; I chose one of each. **My rule:** keep the point with the most concrete example tied to a diagram or decision.
+
+| Attribute | Advantage (why it holds) | Limitation (why it costs us) | Fix / reduce it |
+|---|---|---|---|
+| **Maintainability** | **Module ownership:** a module's rules and data access stay inside; others call only its service interface. Change Review's percentage logic → Booking and the Partner client don't change. | **Shared contracts / one schema, one release:** Events reads the city time zone from Search. Change it from `Asia/Ho_Chi_Minh` to "+07:00" and Events must change too, or reminders go out at the wrong time. | Contract tests between modules; never change an interface's meaning without a new version. |
+| **Extensibility** | **One Notification API:** inbox + push + email already handled. A "payout failed" notice = a new message type; email needs only one new template. | **Every schema change must reach both review shards.** A new feedback option that migrates on shard 0 but fails on shard 1 → shard 1 can't use it. Each new shard adds more work. | One migration tool (Flyway/Liquibase) run on every shard; a startup check that all shard schema versions match. |
+| **Resilience** | **Outbox:** the order change and the message are saved in **one transaction**. Crash after PAID but before Kafka → Background jobs send the outbox row after restart; the booking is still created. | **One process:** a memory leak in Notification crashes Search, Booking and Review too. Core DB and Auth Redis have no automatic failover. | 2+ copies behind a load balancer with health checks and auto-restart; DB replicas. Microservices would fix it fully but are outside Medium scope. |
+| **Scalability** | **Sharding** by `provider_id` (BE-M07; `SHA256 mod 128` → bucket map → shard). A rating request reads one shard only; the other keeps serving. 128 buckets let us move load to a new shard later. | **Scales as one unit:** a festival search spike means copying the whole backend, including Review, Events and Premium, which don't need it. | Accepted: the price of a simple modular monolith. |
+| **Security** | **DTOs** choose exactly which fields leave (no customer emails/ids on the provider page). **Hashed** activation and refresh tokens: a copied `refresh_token` table is useless. | **Revocation depends on Auth Redis** (`revoked:{jti}`). If it's down: (1) accept tokens unchecked → a signed-out token works until it expires, **at most 900 s**; or (2) reject → everyone is locked out. | Redis replication (Sentinel); decide in advance which option we take. The short 900 s token limits option 1's damage. |
+| **Performance** | **Versioned cache:** `rating:{provider_id}:{statistics_version}`, 60 s. A popular hotel is calculated once a minute. A new review raises the version → a new key, so nothing needs deleting. | **Kafka round trips:** search and quotes wait on `pp.requests` → `pp.responses`. A slow PP means a slow customer, even when CP is idle. | Resends at 1 s / 3 s / 9 s, then a timeout error; search results in parts (cursor) keep replies small. |
+
+**Likely follow-ups:**
+- *"The maintainability heading says database dependencies, but the example is an interface."* → Both are shared. One schema and one release mean a change must be checked in every module that uses it; the city interface is the concrete case.
+- *"Can the outbox send twice?"* → Yes, **at least once**. PP de-duplicates by `cpOrderId` / `messageId`, so the effect happens once ("effectively once").
+- *"How do you know `statistics_version` before reading Redis?"* → One small read of the version from the shard, then the Redis lookup (cache-aside).
+
+---
+
+## 25. Why does `kafka_request` have both `operation` and `topic`?
+
+**Say this:** "Topic is the address, operation is the content. We use one topic pair per portal, so many operations share `pp.requests`. `operation` tells PP which handler to run and tells us where the reply belongs. Storing the topics lets the retry worker resend each row to the right place."
+
+- **`topic`** = which Kafka channel it went on (`pp.requests`); **`reply_topic`** = where we expect the answer (`pp.responses`).
+- **`operation`** = what we asked: `catalogue.search`, `booking.quote.create`, `booking.create`, `event.favorited` …
+- **Why both:** we agreed with Team 11 on **one topic pair per portal** (data dictionary D13). Every request shares `pp.requests`, so the topic alone can't say what a row is. The dictionary notes `operation` was **added because of** this choice; with one topic per operation, the topic name alone would have been enough.
+
+| request_id | topic | reply_topic | operation |
+|---|---|---|---|
+| a1… | pp.requests | pp.responses | catalogue.search |
+| b2… | pp.requests | pp.responses | booking.quote.create |
+| c3… | pp.requests | pp.responses | booking.create |
+
+- **`operation` is used for:** PP picks the right handler from the envelope; CP gives the reply to the right module (results to Search, a quote to Booking); debugging ("all failed `booking.create`").
+- **`topic` / `reply_topic` are used for:** the **retry worker** resends PENDING rows to the channel stored on the row, nothing hard-coded; a new or renamed channel needs no table change.
+- **If asked "isn't `topic` always the same?"** → Today, yes. We still store it so the retry worker has no hard-coded channel and the table survives a channel change.
+
+---
+
+## 26. The workflows of the 2 backend component diagrams, box to box
+
+**How to read either diagram:** every flow goes **down** the same path:
+```
+controller (Presentation) → internal API → service (Business) → repository (Data access) → Core database
+```
+Anything from **outside** the module (another module, Background jobs) enters through the **external API**: *Booking & payment API* or *Notification API*. Kafka always goes through the **Partner client**; the live push always goes through **Request handling**.
+
+### Diagram 1: Booking & payment (Figure 12, mine)
+
+**Purpose:** turn PP's quote into a paid order and then a booking, effectively once: no double charge, no lost booking, no outcome applied twice.
+
+**Step 1: Get a quote** (`POST /orders`)
+```
+Frontend → Request handling → Booking controller → Booking internal API → Booking service
+Booking service → Premium module          ("what tier is this customer?")
+Booking service → Partner client → Message broker → Provider Portal   (booking.quote.create, CP waits)
+Provider Portal → Message broker → Partner client → Booking service   (the quote comes back)
+Booking service → Order repository → Core database                     (order saved as DRAFT, 15 min)
+```
+The customer comes from the token, never from the request.
+
+**Step 2: Start the payment** (`POST /payments` + Idempotency-Key)
+```
+Frontend → Request handling → Payment controller → Payment internal API → Payment service
+Payment service → Stripe adapter → Stripe               (create checkout session)
+Payment service → Payment repository → Core database    (payment_attempt = PENDING)
+```
+The browser goes to Stripe's page, and the customer pays there. Card details never reach us.
+
+**Step 3: Stripe confirms**
+```
+Stripe → Request handling → Stripe webhook controller → Payment internal API → Payment service
+Payment service → Payment repository → Core database    (attempt = SUCCEEDED)
+```
+The signature is checked first (bad → 400). Only the webhook counts as proof, never the browser coming back.
+
+**Step 4: Send the booking to PP**
+```
+Payment service → Booking internal API → Booking service
+Booking service → Order repository → Core database      (order PAID + booking.create in the outbox, one transaction)
+Booking service → Partner client → Message broker → Provider Portal   (booking.create, resent with the same IDs)
+```
+The customer sees PENDING_APPROVAL; the receptionist decides later.
+
+**Step 5: PP's answer comes back**
+```
+Provider Portal → Message broker → Partner client → Booking outcome handler
+Booking outcome handler → Booking internal API → Outcome service
+Outcome service → Order repository → Core database      (CONFIRMED, booking_mirror updated)
+Outcome service → Events & notifications module         ("tell the customer" → Diagram 2)
+```
+The Partner client drops a repeated `outcomeId`; the Outcome service applies it only if its version is newer than `partner_version`.
+
+**Result page** (`GET /orders/{orderId}`, polled)
+```
+Frontend → Request handling → Booking controller → Booking internal API   (the order)
+                                     Booking controller → Payment internal API   (the payment status)
+```
+
+**Other flows**
+- **Card declined:** `Stripe → Request handling → Stripe webhook controller → Payment internal API → Payment service`. The attempt becomes FAILED with the reason; nothing is sent to PP. "Try again" uses a new key.
+- **Room gone after payment:** `Provider Portal → Message broker → Partner client → Booking outcome handler → Outcome service`. `INSUFFICIENT_AVAILABILITY` (or `AMOUNT_MISMATCH` / `QUOTE_EXPIRED`) → order REJECTED, PP sends a return payout, the customer is notified.
+- **Customer cancels:** `Frontend → Request handling → Booking controller → Booking internal API → Booking service → Partner client → Message broker → Provider Portal` (`booking.cancel` through the outbox). First checks it's before the first stay day in the **property's** time zone. `CANCELLATION_CLOSED` → the cancel is REJECTED and the booking is unchanged.
+- **Quote expires:** the Stripe adapter closes the checkout session at `expiresAt` (Stripe's shortest session is 30 min, the quote only 15).
+- **Review asks "can this booking be reviewed?":** `Review module → Booking & payment API → Booking service → Partner client → Provider Portal` (`booking.eligibility.get`).
+- **Premium payment:** see question 27.
+
+**Say this in one breath:** "Quote over Kafka, pay on Stripe's page, only the signed webhook counts, then paid plus `booking.create` in one transaction through the outbox, and PP's outcome applied once and only if newer, then notify."
+
+### Diagram 2: Events & notifications (Figure 13, Minh's)
+
+**Purpose:** Premium customers favourite regional events; **two months before**, CP asks PP for the top 2 providers in that city and pushes them live. It also owns **every other customer notice** (inbox, live push, email).
+
+**Step 1: The customer favourites an event** (`POST /events/{eventId}/favorite`)
+```
+Frontend → Request handling → Event controller → Event internal API → Event service
+Event service → Premium module         ("is this customer active Premium?")
+Event service → Search module          ("what's this city's time zone?")
+Event service → Reminder scheduler     (work out notify_at)
+Event service → Event repository → Core database   (event_favorite saved with notify_at + scheduled_event_version)
+```
+`notify_at` = **00:00 city time on (start − 2 months − 1 day)**, or "now" if already past. 12 April → **11 Feb**; 30 April → 28 Feb → **27 Feb** (Java clamps month ends).
+
+**Step 2: The reminder falls due**
+```
+Background jobs → Notification API → Reminder scheduler        ("dispatch due reminders")
+Reminder scheduler → Event internal API                        (re-check: Premium? still a favourite? published, not ended? same version?)
+Reminder scheduler → Partner client → Message broker → Provider Portal   (event.favorited)
+```
+
+**Step 3: PP sends the top 2 hotels**
+```
+Provider Portal → Message broker → Partner client → Event suggestion handler     (event.notification on cp.events, its own consumer)
+Event suggestion handler → Notification internal API → Notification service
+Notification service → Event internal API                      (validate + record delivery)
+```
+
+**Step 4: Save first, then push**
+```
+Notification service → Notification repository → Core database   (notice + up to 2 suggestion snapshots + delivery work, one transaction)
+Notification service → Push sender → Request handling → Frontend  (live push over WebSocket, after the commit)
+```
+Event reminders are **in-app only**, no email.
+
+**Other flows**
+- **Admin moves the date:** `Frontend → Request handling → Admin event controller → Event internal API → Event service → Reminder scheduler`. Unsent favourites get a new `notify_at`; a cancelled event stops its reminders; a stale version → 409.
+- **Booking confirmed (from Diagram 1):**
+  ```
+  Booking & payment module → Notification API → Notification service
+  Notification service → Notification repository → Core database                       (save)
+  Notification service → Push sender → Request handling → Frontend                      (live push)
+  Notification service → Email composer → Email & file clients → Mailtrap               (email)
+  ```
+- **Premium expiring:** `Premium module → Notification API → Notification service` → inbox, push and email. Booking-confirmed and Premium-expiry are the **only two** emails.
+- **Customer was offline:** `Frontend → Request handling → Notification controller → Notification internal API → Notification service`. The push was lost but the notice was saved; on reconnect the frontend reloads `GET /notifications`.
+
+**Say this in one breath:** "On favourite, store `notify_at` at midnight city time, 2 months minus 1 day before. When due, Background jobs come in through the Notification API, the scheduler re-checks everything and sends `event.favorited`, PP's top 2 come back on `cp.events`, and we save the notice first and push after the commit."
+
+### Where the two diagrams meet
+**Outcome service → Events & notifications module** on Diagram 1 is the same call as **Booking & payment module → Notification API** on Diagram 2. To follow a booking all the way to the customer's screen, cross sheets there.
+
+---
+
+## 27. Does the Premium payment save to the repository? (as payment attempts)
+
+**Say this:** "Yes, in two places. The Payment repository saves the charge in `payment_attempt` with `subscription_id` instead of `order_id`: same table and rules as a booking payment. Premium saves the membership period in `premium_subscription` through its own repository, which isn't drawn because Premium is an outside box on this sheet. The webhook makes the attempt SUCCEEDED, then the Payment service tells Premium to mark it PAID."
+
+**The full flow, box to box:**
+```
+Frontend → Request handling → Premium module                          (POST /subscriptions + Idempotency-Key)
+Premium module → its own repository → Core database                   (premium_subscription = PENDING_PAYMENT)
+Premium module → Booking & payment API → Payment service
+Payment service → Payment repository → Core database                  (payment_attempt = PENDING, subscription_id set)
+Payment service → Stripe adapter → Stripe                             (checkout session, metadata purpose = PREMIUM)
+
+Stripe → Request handling → Stripe webhook controller → Payment internal API → Payment service
+Payment service → Payment repository → Core database                  (payment_attempt = SUCCEEDED)
+Payment service → Premium module                                      ("Activate Premium")
+Premium module → its own repository → Core database                   (premium_subscription = PAID, starts_at / ends_at = +1 year)
+```
+
+**Two tables:**
+
+| Table | Who writes it | What it holds |
+|---|---|---|
+| `payment_attempt` | **Payment repository** (on Diagram 1) | the charge: USD 100 (`amount_minor = 10000`), Stripe session id, `idempotency_key`, status, failure reason |
+| `premium_subscription` | **Premium's own repository** (not drawn, ARCH-D04) | the membership period: `purchase_key`, PENDING_PAYMENT → PAID, `starts_at`, `ends_at` |
+
+**Booking vs Premium rows in `payment_attempt`:**
+
+| payment_id | order_id | subscription_id | amount_minor | currency | status | checkout_expires_at |
+|---|---|---|---|---|---|---|
+| p1… | **o7…** | — | 3 450 000 | VND | SUCCEEDED | the order's `expiresAt` (15 min) |
+| p2… | — | **s3…** | 10000 | USD | SUCCEEDED | created + 30 min |
+
+- Exactly one of `order_id` / `subscription_id` is filled: rule `num_nonnulls(order_id, subscription_id) = 1` (R20 for orders, R21 for subscriptions).
+- **Why "attempt":** one purchase can have several tries. A declined try stays FAILED with its reason; "Try again" makes a new row with a new key; only one attempt can be open or SUCCEEDED at a time. So one `premium_subscription` → many `payment_attempt` (R21).
+- **Why one table:** one Stripe adapter, one webhook, one set of rules. The webhook finds the attempt by `checkout_session_id`, marks it SUCCEEDED, then the filled column decides: `order_id` → Booking ("paid → book"); `subscription_id` → Premium ("Activate Premium").
+
+**How Premium differs from a booking payment:**
+- **No Kafka, no outbox:** nothing goes to PP.
+- **The Stripe page stays open 30 min** (a booking's closes early at the quote's `expiresAt`).
+- **Two keys:** `purchase_key` comes from the frontend's Idempotency-Key; the payment's `idempotency_key` is derived from it, so a retry returns the same purchase and the same Stripe page.
+- **Membership isn't a stored flag:** Premium while a PAID row covers today (`starts_at ≤ now < ends_at`).
+
+---
+
+## 28. How does the refund money come back in the BE component diagram?
+
+**Say this:** "We don't refund through Stripe. The provider pays the money back as a return payout, decided and sent by PP. CP only receives `payout.status.record` on the `payout.status` topic, through the Partner client and the Booking outcome handler. The Outcome service saves it in `return_payout`, applied once and only if newer, then notifies the customer. The customer sees PENDING until PP reports SUCCEEDED or FAILED."
+
+**CP doesn't move the money; the provider does, through PP** (decision **B9**, "a return payout, not a refund"). On the diagram CP only receives **status updates** and records them. That's why there's no "refund" box: the money moves outside CP.
+
+**When it happens:**
+1. **The customer cancels** before the first stay day.
+2. **PP rejects after payment:** `INSUFFICIENT_AVAILABILITY`, `AMOUNT_MISMATCH` or `QUOTE_EXPIRED`. No booking was created, so `booking_ref` is empty on the payout row.
+
+**Case 1: the customer cancels (box to box)**
+```
+Frontend → Request handling → Booking controller → Booking internal API → Booking service
+Booking service → Order repository → Core database            (cancel command + outbox, one transaction)
+Booking service → Partner client → Message broker → Provider Portal   (booking.cancel)
+Provider Portal → Message broker → Partner client → Booking service   (reply: CANCELLED + returnPayout = PENDING)
+```
+The Booking service first checks it's before the first stay day in the property's time zone.
+
+**Then, outside CP:** the provider pays the customer back. CP takes no part in it.
+
+**Status updates come back (both cases)**
+```
+Provider Portal → Message broker → Partner client → Booking outcome handler      (payout.status.record on payout.status)
+Booking outcome handler → Booking internal API → Outcome service
+Outcome service → Order repository → Core database                              (return_payout: PENDING → SUCCEEDED / FAILED)
+Outcome service → Events & notifications module                                  ("tell the customer")
+```
+CP acknowledges each message on `cp.responses`.
+
+**What CP saves: `return_payout`**
+
+| Column | Meaning |
+|---|---|
+| `payment_id` | links to the **original charge** in `payment_attempt` |
+| `booking_ref` | the cancelled booking; empty if PP rejected after payment |
+| `payout_ref` | the provider's payout reference; empty until the money is sent |
+| `amount_minor`, `currency` | how much comes back |
+| `status` | PENDING → SUCCEEDED or FAILED |
+| `failure_reason` | the reason, if FAILED |
+| `partner_version` | the PP outcome version that set this status |
+
+Rules: rows are written **only from PP's messages** (CP never starts a payout); SUCCEEDED needs a `payout_ref`; only one PENDING or SUCCEEDED payout per payment.
+
+**The same safety rules as booking outcomes (B8):**
+- **A repeat is dropped:** the Partner client checks each `outcomeId` against the inbox.
+- **An old message is ignored:** applied only if `version` > `partner_version`, so a late "PENDING" can't overwrite "SUCCEEDED".
+- **Two separate messages:** one change at PP can send both `booking.outcome.record` (booking CANCELLED) and `payout.status.record` (the money), each with its own `outcomeId`.
+
+**Trade-off (B9):** CP **depends on PP** to report the payout; until it does, the customer sees **PENDING**. We accept it because it's the agreed model: the provider holds the money after the booking, so the provider pays it back.
