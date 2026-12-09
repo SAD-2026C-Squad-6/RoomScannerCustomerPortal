@@ -5,6 +5,7 @@ export const ROUTES = {
   home: '/',
   login: '/login',
   register: '/register',
+  activate: '/activate',
   ssoResult: '/auth/sso/result',
   profile: '/profile',
   search: '/search',

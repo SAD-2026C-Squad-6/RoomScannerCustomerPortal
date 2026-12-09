@@ -6,6 +6,8 @@ export const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL ?? ''
 
 export const API_PATHS = {
   auth: {
+    register: '/auth/register',
+    activate: '/auth/activate',
     login: '/auth/login',
     refresh: '/auth/refresh',
     logout: '/auth/logout',

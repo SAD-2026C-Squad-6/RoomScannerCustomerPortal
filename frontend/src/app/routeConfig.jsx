@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AdminPage } from '../modules/admin'
-import { LoginPage, RegisterPage, SsoResultPage } from '../modules/auth'
+import { ActivatePage, LoginPage, RegisterPage, SsoResultPage } from '../modules/auth'
 import { MyBookingsPage } from '../modules/booking'
 import { EventsPage } from '../modules/event'
 import { PremiumPage, PremiumResultPage } from '../modules/membership'
@@ -25,6 +25,7 @@ export const router = createBrowserRouter([
       { path: ROUTES.home, element: <Navigate to={ROUTES.search} replace /> },
       { path: ROUTES.login, element: <LoginPage /> },
       { path: ROUTES.register, element: <RegisterPage /> },
+      { path: ROUTES.activate, element: <ActivatePage /> },
       { path: ROUTES.ssoResult, element: <SsoResultPage /> },
       { path: ROUTES.search, element: <SearchPage /> },
       { path: ROUTES.provider, element: <ProviderPage /> },
