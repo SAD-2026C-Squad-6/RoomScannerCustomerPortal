@@ -1040,3 +1040,51 @@ Rules: rows are written **only from PP's messages** (CP never starts a payout); 
 - **Two separate messages:** one change at PP can send both `booking.outcome.record` (booking CANCELLED) and `payout.status.record` (the money), each with its own `outcomeId`.
 
 **Trade-off (B9):** CP **depends on PP** to report the payout; until it does, the customer sees **PENDING**. We accept it because it's the agreed model: the provider holds the money after the booking, so the provider pays it back.
+
+---
+
+## 29. What did we agree with the PP team? (the kinds of values, formats and rules)
+
+**Say this:** "We agreed the shared value lists: provider types, room types, the 4 services, the city IDs, the currencies, the booking and payout statuses, the 18 feedback codes and the error codes. We also agreed the formats: camelCase, UPPER_SNAKE enums, money in minor units, UTC dates. And we agreed who owns what: PP owns prices, cities and booking IDs, and CP owns ratings and the event timing."
+
+All in `docs/api-contract/PP-Agreement/CP-PP-Agreement.md`; the item number is in brackets.
+
+**Values both sides must spell exactly the same:**
+
+| Kind of thing | Values | Item |
+|---|---|---|
+| **Provider type** | `Resort`, `Hotel`, `Motel/Hostel`, `Homestay` | E1 |
+| **Room type** | `BUNK`, `SINGLE_TWIN`, `DOUBLE` | E1 |
+| **Services (amenities)** | `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED` (PP's 4 codes) | R10 |
+| **Countries** | `AU`, `VN` | E3 |
+| **City IDs** | `{country}-{code}`: `VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL` … PP owns the list | G9 |
+| **Currencies** | `AUD`, `VND` for rooms; `USD` only for Premium | G4 |
+| **Membership tier** | `STANDARD`, `PREMIUM` | E7 |
+| **Booking status** | `PENDING_APPROVAL`, `CONFIRMED`, `CANCELLED`, `REJECTED` | G10 |
+| **Return payout status** | `PENDING`, `SUCCEEDED`, `FAILED` | G10 |
+| **Who cancelled** | `CUSTOMER`, `RECEPTIONIST` | E9 |
+| **Discount type** | `PERCENT`, `FIXED` | E5 |
+| **Review eligibility reason** | `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED`, `NOT_OWNER`, or null | E6 |
+| **Rating scope** | `OVERALL`, `SERVICE`, `FRIENDLINESS`, `ROOM` | E10 |
+| **Feedback codes** | 18 codes, `SERVICE_LOW_1` … `ROOM_HIGH_2`: 3 categories × LOW/MID/HIGH × 2 | R12 |
+| **Error codes** | `INSUFFICIENT_AVAILABILITY`, `AMOUNT_MISMATCH`, `QUOTE_EXPIRED`, `CANCELLATION_CLOSED` (409); `NOT_FOUND` (404); `INVALID_REQUEST` (400); `UNAUTHORIZED` (401) | G8 |
+| **System names** | `sea:cp`, `sea:pp` (source / target in the Kafka envelope) | K2 |
+| **Kafka topics** | `pp.requests`, `pp.responses`, `booking.outcome`, `payout.status`, `cp.requests`, `cp.responses`, `cp.events` | K1 |
+
+**Formats (how values are written):**
+- **Field names:** `camelCase`. **Enum values and error codes:** `UPPER_SNAKE` (G2).
+- **IDs:** plain strings, no prefix. Our IDs and PP's `providerId` are lower-case UUIDs; `quoteId` and `bookingRef` are PP's text (≤ 64 chars), sent back unchanged (G3).
+- **Money:** `{ amount: whole minor units, currency }` (G4). PP rounds half-up: AUD/USD to the cent, VND to the nearest 1,000 ₫ (G5).
+- **Dates:** ISO-8601 in UTC; stay dates `YYYY-MM-DD`; time zones as IANA names such as `Asia/Ho_Chi_Minh` (G6).
+- **Error body:** `{ code, message, details[] }` (G8).
+
+**Rules (who does what):**
+- **Who creates which ID (G3):** PP creates `providerId`, `branchId`, `roomId`, `quoteId`, `bookingRef`, `payoutRef`; CP creates `customerId`, `cpOrderId`, `reviewId`, `eventId`; `paymentRef` comes from Stripe.
+- **Pricing:** PP calculates the price including the Premium discount; CP never does. A quote lasts **15 minutes** (R2).
+- **Order of steps:** pay first, then book; the receptionist approves without charging again (R1).
+- **Money back:** a return payout from the provider, not a refund; one shared Stripe test account for both directions (G1).
+- **Cancelling:** only before the first stay day, in the property's time zone (R7).
+- **Ratings:** CP calculates; PP only displays (E10).
+- **Events:** CP decides when to send the reminder; PP sends the top 2 straight away and runs no scheduler (R8). Top 2 = highest `overallRating`, a tie goes to more reviews (R9).
+- **Kafka reliability:** resend after 1 s / 3 s / 9 s with the same IDs (K3); a repeated `cpOrderId` is the same booking (R5); each outcome has a unique `outcomeId` and an increasing `version` (R4).
+- **Trust:** every call carries `X-Service-Auth` (G7).
