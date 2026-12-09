@@ -1,0 +1,15 @@
+:root {
+  --rs-color-primary: #1d4ed8;
+  --rs-color-danger: #b91c1c;
+  color: #111827;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}

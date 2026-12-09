@@ -1,0 +1,51 @@
+// URL configs (FE-S02): every backend path lives here, so services never hard-code a URL.
+// Paths follow docs/api-contract/Team12_API_Contract_Internal.md.
+
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api'
+export const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL ?? ''
+
+export const API_PATHS = {
+  auth: {
+    login: '/auth/login',
+    refresh: '/auth/refresh',
+    logout: '/auth/logout',
+    ssoGoogle: '/auth/sso/google',
+    ssoSession: '/auth/sso/session',
+    ssoRegister: '/auth/sso/register',
+  },
+  customers: {
+    me: '/customers/me',
+  },
+  search: {
+    cities: '/cities',
+    search: '/search',
+  },
+  providers: {
+    rooms: (providerId) => `/providers/${encodeURIComponent(providerId)}/rooms`,
+    ratingStats: (providerId) => `/providers/${encodeURIComponent(providerId)}/rating-stats`,
+  },
+  orders: {
+    create: '/orders',
+    byId: (orderId) => `/orders/${encodeURIComponent(orderId)}`,
+    cancel: (orderId) => `/orders/${encodeURIComponent(orderId)}/cancel`,
+  },
+  bookings: {
+    mine: '/bookings/me',
+  },
+  payments: {
+    create: '/payments',
+  },
+  subscriptions: {
+    create: '/subscriptions',
+    mine: '/subscriptions/me',
+  },
+  events: {
+    list: '/events',
+    favorite: (eventId) => `/events/${encodeURIComponent(eventId)}/favorite`,
+  },
+  notifications: {
+    list: '/notifications',
+    read: (notificationId) => `/notifications/${encodeURIComponent(notificationId)}/read`,
+    socket: '/ws/notifications',
+  },
+}

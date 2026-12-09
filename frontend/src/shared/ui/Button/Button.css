@@ -1,0 +1,37 @@
+.rs-button {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.rs-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.rs-button--md {
+  padding: 0.6rem 1.2rem;
+}
+
+.rs-button--sm {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.875rem;
+}
+
+.rs-button--primary {
+  background: var(--rs-color-primary);
+  color: #fff;
+}
+
+.rs-button--secondary {
+  background: #fff;
+  border-color: var(--rs-color-primary);
+  color: var(--rs-color-primary);
+}
+
+.rs-button--danger {
+  background: var(--rs-color-danger);
+  color: #fff;
+}
