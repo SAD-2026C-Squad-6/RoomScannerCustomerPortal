@@ -1088,3 +1088,160 @@ All in `docs/api-contract/PP-Agreement/CP-PP-Agreement.md`; the item number is i
 - **Events:** CP decides when to send the reminder; PP sends the top 2 straight away and runs no scheduler (R8). Top 2 = highest `overallRating`, a tie goes to more reviews (R9).
 - **Kafka reliability:** resend after 1 s / 3 s / 9 s with the same IDs (K3); a repeated `cpOrderId` is the same booking (R5); each outcome has a unique `outcomeId` and an increasing `version` (R4).
 - **Trust:** every call carries `X-Service-Auth` (G7).
+
+---
+
+## 30. What's the review flow in the ERD?
+
+**Say this:** "PP confirms the booking is eligible. We pick the shard from `provider_id`, then in one shard transaction we write the review, its 3 scores, up to 2 feedback options per score, and an outbox row, and bump `statistics_version`. The outbox updates `review_locator` in core, so 'my reviews' knows which shard to read. Ratings are cached in Redis under the version, so a new review means a new key. Deleting moves the review to `review_archive`, and the locator becomes ARCHIVED."
+
+Reviews use tables in **two places**:
+- **Core database:** `booking_mirror` (the booking being reviewed) and `review_locator` (which shard holds each review).
+- **Each review shard (0 and 1):** the 8 review tables, same schema on both.
+
+**Step 0: Seed data (on each shard):** `rating_category` = 3 rows (SERVICE, FRIENDLINESS, ROOM); `feedback_option` = 18 rows (3 categories × LOW 1–2★ / MID 3★ / HIGH 4–5★ × 2 slots), e.g. `SERVICE_HIGH_1` = "The food is delicious".
+
+**Step 1: Can this booking be reviewed?**
+```
+booking_mirror (core)  →  ask PP: booking.eligibility.get
+```
+Confirmed booking and the stay has started; PP decides. The answer is saved later in `review.eligibility_snapshot`.
+
+**Step 2: Which shard?**
+```
+provider_id → sha256(provider_id) mod 128 → bucket (0–127) → bucket map → shard 0 or shard 1
+```
+`provider_id` is the shard key, so all of one hotel's reviews, scores, feedback, archive and statistics stay on one shard.
+
+**Step 3: Write the review, one transaction on that shard**
+```
+provider_review_state   (the provider's row: create if missing, lock it, statistics_version + 1)
+   └─ review            (1 row: overall_stars 1–5, comment, booking_ref)        R29
+        └─ review_score (exactly 3 rows: SERVICE, FRIENDLINESS, ROOM, stars 1–5)  R31
+             └─ review_feedback (0–2 ticked options per score)                   R34
+review_outbox           ("REVIEW_CREATED", in the same transaction)
+```
+Database rules:
+- **One active review per booking:** `UNIQUE (provider_id, booking_ref)` (R38).
+- **Exactly 3 scores:** deferred trigger.
+- **Max 2 feedback options per score:** `slot` can only be 1 or 2.
+- **Feedback must match the stars:** `review_score.star_group` is generated from the stars, and the composite FK includes `star_group`. Room 5★ → HIGH → only `ROOM_HIGH_1` / `ROOM_HIGH_2`; a LOW option fails in the database (R34).
+
+**Step 4: Tell core where the review is**
+```
+review_outbox (shard) → relay → review_locator (core)
+```
+The locator gets `review_id`, `customer_id`, `booking_ref`, `provider_id`, `shard_no`, `record_state = ACTIVE` (R27, R28). Applied only if `record_version` is newer; rebuildable from the shards (shard data wins).
+
+**Step 5: Reading**
+- **"My reviews":** `review_locator (core, by customer_id) → only the shards listed → review + review_score + review_feedback`. No searching every shard.
+- **Rating statistics** (hotel page or PP's `rating.stats.get`):
+  ```
+  provider_review_state.statistics_version → Redis rating:{provider_id}:{version}
+     hit  → return the cached result
+     miss → calculate from review + review_score + review_feedback → save in Redis for 60 s
+  ```
+  Averages and counts (overall + per category, 1–5 histogram); feedback % = reviews that ticked it ÷ reviews with that category × 100 (reviews ticking nothing still count).
+
+**Step 6: Edit:** `review.record_version` for optimistic edits (a stale version is refused); `statistics_version` + 1.
+
+**Step 7: Delete:** see question 31.
+
+**The whole flow in one picture**
+```
+CORE                                  SHARD (chosen by provider_id)
+booking_mirror ──(eligible?)──► provider_review_state
+                                   └ review ─ review_score ─ review_feedback
+                                          (rating_category, feedback_option = seed)
+review_locator ◄──(outbox)──── review_outbox
+                                   review_archive (on delete)
+Cache Redis ◄── statistics_version
+```
+
+**Possible follow-up: "Where is the bucket map stored?"** The dictionary only says it's "versioned"; no table is drawn on the ERD. Say honestly it's a small versioned mapping and M2 decides where it lives (config or a small core table).
+
+---
+
+## 31. On delete, does the review leave the review table and go into `review_archive`?
+
+**Say this:** "Yes. In one shard transaction, the review, its 3 scores and its feedback are copied into `review_archive` as one JSON snapshot, then deleted from the active tables. `statistics_version` goes up so the ratings refresh, and an outbox message marks the locator ARCHIVED in core."
+
+**All three kinds of rows leave, and become one archive row:**
+
+| Before (active) | After the delete |
+|---|---|
+| `review`: 1 row | deleted |
+| `review_score`: 3 rows | deleted |
+| `review_feedback`: 0–6 rows | deleted |
+| `review_archive` | **1 new row**: review + scores + feedback as one JSON `review_snapshot`, plus `review_id`, `customer_id`, `booking_ref`, `archived_at` |
+| `provider_review_state.statistics_version` | +1, so the cached ratings are replaced |
+| `review_outbox` | "REVIEW_ARCHIVED" → core sets `review_locator.record_state = ARCHIVED` |
+
+- **Same shard:** the archive has `provider_id` too (R30).
+- **Same `review_id`, never reused,** so the locator can still point to the archived copy (R37).
+- **Left out of the ratings:** statistics use only the active tables, so averages and percentages change straight away.
+- **One row instead of 3 tables:** it's a frozen copy nobody edits or queries by field; a snapshot is simpler and can't break active rules like "exactly 3 scores".
+- **A new review for that booking is possible:** `UNIQUE (provider_id, booking_ref)` covers only the active `review` table, and R37 mentions a review being "deleted or replaced".
+
+---
+
+## 32. What are `aggregate_type`, `aggregate_key` and `aggregate_version`?
+
+**Say this:** "The aggregate columns say which object the message is about: type is the kind, key is which one, version is which change. Together with `event_type` they're unique, so the same change can't be queued twice, and the receiver uses the version to apply only newer changes."
+
+An **aggregate** is the business object the message is about (a review, a booking order).
+
+| Column | Question it answers | Example (deleting a review) |
+|---|---|---|
+| `aggregate_type` | **What kind of thing?** | `REVIEW` |
+| `aggregate_key` | **Which one?** (its id) | `r-55` (the `review_id`) |
+| `aggregate_version` | **Which change of it?** | `3` |
+| `event_type` | **What happened?** | `REVIEW_ARCHIVED` |
+
+Read together: "**review r-55, at version 3, was archived.**"
+
+**Why all four:**
+1. **No duplicate messages:** the four are **unique together** (UQ1), so queuing the same change twice (e.g. after a retry) is refused by the database.
+2. **Only newer changes are applied:** core compares `aggregate_version` with `review_locator.record_version`. If "created" (v1) arrives after "archived" (v3), it's ignored, so an old message can't bring a deleted review back.
+3. **Routing:** the relay uses `aggregate_type` + `event_type` to decide who handles it (a review message updates `review_locator`; a booking message goes to the Partner client).
+
+| aggregate_type | aggregate_key | aggregate_version | event_type |
+|---|---|---|---|
+| REVIEW | r-55 | 1 | REVIEW_CREATED |
+| REVIEW | r-55 | 2 | REVIEW_UPDATED |
+| REVIEW | r-55 | 3 | REVIEW_ARCHIVED |
+
+**Same idea elsewhere:** `core_outbox` and `kafka_request` use it too, e.g. `aggregate_type = BOOKING_ORDER`, `aggregate_key` = the order id.
+
+---
+
+## 33. What's the `payload` in those tables?
+
+**Say this:** "The payload is the message body as JSON: the data the receiver needs. The aggregate columns describe the message, and the payload is the content. We store it so a resend sends exactly the same thing, and in the inbox we keep a hash of it to catch the same id arriving with different content."
+
+Think **envelope and letter**: the aggregate columns are written on the envelope so the system can sort and de-duplicate without opening it; the `payload` (`jsonb`) is the letter.
+
+**1. `review_outbox` (shard → core):** what core needs to update `review_locator`, e.g. REVIEW_ARCHIVED:
+```json
+{ "reviewId": "r-55", "providerId": "p-12", "shardNo": 1,
+  "customerId": "c-08", "bookingRef": "bkg_0007",
+  "recordState": "ARCHIVED", "recordVersion": 3 }
+```
+The dictionary doesn't list these fields exactly; they're the locator's columns, because that's what the message updates.
+
+**2. `core_outbox` (core → Kafka, email or push):** the message to send. For `booking.create`, the fields agreed with Team 11 (E8):
+```json
+{ "cpOrderId": "89105267-…", "quoteId": "q-31", "customerId": "c-08",
+  "membershipTier": "PREMIUM", "roomId": "rm-4", "quantity": 1,
+  "adults": 2, "children": 0, "checkIn": "2027-04-12", "checkOut": "2027-04-14",
+  "payment": { "paymentRef": "pay_01HQd90X", "amount": 3450000, "paidAt": "…" } }
+```
+`payment` is always there, because the booking is sent only after payment succeeded.
+
+**3. `kafka_request` (a request CP sent to PP):** the request body as sent (e.g. the search criteria). The **retry worker resends this same payload** with the same `request_id`.
+
+**4. `inbox_message` (incoming from PP):** the message PP sent, plus **`payload_hash`** (a fingerprint):
+- same id + same hash → a normal repeat, acknowledged as `duplicate`;
+- same id + **different** hash → the same id used for different content → **QUARANTINED** for someone to check.
+
+**Why save the payload instead of rebuilding it:** it's what was true at that moment (a resend carries exactly what was meant, even if the order changed later); resending is simple; and you can see exactly what was sent or received when debugging.
