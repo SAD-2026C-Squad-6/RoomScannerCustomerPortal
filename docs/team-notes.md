@@ -11,6 +11,13 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 12 Dec — Avatar storage is now RustFS, not MinIO
+**For:** everyone (especially whoever builds avatar upload, Account module)
+**Why:** MinIO stopped publishing free Docker images and removed `minio/minio` from Docker Hub in September 2026, so `docker compose up` failed. RustFS is an S3-compatible replacement (card #28).
+
+- [ ] Nothing changes in Java: talk to it with the normal AWS S3 SDK, using **path-style** addressing (`forcePathStyle(true)`), endpoint `http://localhost:9000`, the keys `S3_ACCESS_KEY` / `S3_SECRET_KEY` from `infra/.env`, bucket `avatars`.
+- [ ] Web console to see uploaded files: http://localhost:9001/rustfs/console/
+
 ### 12 Dec — Search fields and codes changed (Squad Meeting 2 with Team 11)
 **For:** Edward (PR #47), Nhật Anh (search, booking and reviews pages, #45/#46, seed data #30/#32)
 **Why:** the contract was updated on 11 Dec to match what we agreed with Team 11 ([External §4](api-contract/Team12_API_Contract_External.md#ep-search), commit `5ad7c63`).

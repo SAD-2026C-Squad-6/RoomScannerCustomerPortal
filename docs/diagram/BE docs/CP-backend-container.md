@@ -31,7 +31,7 @@ v1 already had the right overall shape: one modular-monolith application, busine
 | 3 | **Frontend ↔ backend** | One double-headed line "REST + live notifications · HTTPS / WSS" | **Two one-way arrows:** frontend → backend "REST / JSON · HTTPS (JWE access token)" and **backend → frontend "Live notifications · WebSocket (WSS)"** | Lecturer feedback (squad meeting #1): show the arrow from the backend to the frontend. Separate arrows also show who starts each conversation |
 | 4 | **Events and notifications** | Event module "Admin events, favorites and notices" | **Events & notifications module**: admin events, favourites, 2-month reminders, in-app inbox, live push, emails | Same grouping as v1, with a wider job: booking outcomes (CP-MONEY-S01/M02) and Premium expiry (CP-SUB-S02) notify customers too, and Booking & payment and Premium reach it only through its external service interface (BE-M03). Kept as one module because the SRS defines the real-time notification under the Event feature (CP-EVENT-M03/U02), and because ARCH-D02 needs a module that reaches both the Provider Portal (event suggestions) and an external system (Mailtrap) |
 | 4b | **Booking and payment** | Separate Booking and Payment modules | One **Booking & payment module** | Payment only exists for a booking (and for the Premium fee, which Premium requests through this module's external interface). The data dictionary already groups them (§9 Booking and payment), so they are one bounded context (BE-M01: "a related feature group"). It also gives one module that talks to both the Provider Portal (Kafka) and Stripe, as ARCH-D02 asks |
-| 5 | **External vendors** | Payment gateway, Email service, File storage all "vendor TBD" | **Stripe** (payment sandbox, decision B10) · **Mailtrap** (SMTP sandbox) · **MinIO** (S3-compatible object storage) | ARCH-D05 needs the technology named. Stripe was already agreed with Group 11; Mailtrap and MinIO are sandbox defaults that run free in development and can be swapped later |
+| 5 | **External vendors** | Payment gateway, Email service, File storage all "vendor TBD" | **Stripe** (payment sandbox, decision B10) · **Mailtrap** (SMTP sandbox) · **RustFS** (S3-compatible object storage; MinIO until 12 Dec) | ARCH-D05 needs the technology named. Stripe was already agreed with Group 11; Mailtrap and RustFS are sandbox defaults that run free in development and can be swapped later |
 | 6 | **Message broker** | "CP–PP request and response topics" | "Request / response topic pair per portal + CP events topic" (topic names in the hover text) | Matches agreement item K1 (Group 11's names, 3 Dec): `pp.requests/responses`, `booking.outcome`, `payout.status`, `cp.requests/responses`, `cp.events` |
 | 7 | **Data stores** | Security store · Rating cache · Review databases · Core database | **Auth Redis** (revoked JWE, failed-login counters) · **Cache Redis** (rating statistics, 60 s TTL, versioned keys) · **Review shards** (PostgreSQL × 2, routed by `provider_id`) · **Core database** (now also lists payments, notifications, review index, outbox / inbox) | Names now match the data dictionary, so the diagram and the ERD can be explained together |
 | 8 | **Module rules** | Small note "Controller → Service → Repository" | In the Business Modules header: Controller → Service → Repository · other modules call only the external service interface · internal vs external DTOs | Shows BE-M02 – BE-M06 directly on the diagram |
@@ -115,7 +115,7 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
 **Shared support** is not a business feature, so it sits in its own boundary:
 - **Partner client:** the only place that talks to Kafka.
 - **Background jobs:** scheduled work and retries.
-- **Email & file clients:** adapters to Mailtrap and MinIO.
+- **Email & file clients:** adapters to Mailtrap and RustFS (S3 API).
 
 **Request handling** and **Security** sit above the modules because every request passes through them first.
 
@@ -127,7 +127,7 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
 | Review shards | PostgreSQL × 2 | Reviews are our Primary Resource and must be sharded (BE-M07). The shard key is `provider_id`, so one provider's reviews, scores, archive and statistics stay on one shard and rating queries touch only one shard |
 | Auth Redis | Redis, dedicated instance | CP-LOGIN-M04 requires a *dedicated* Redis for JWE revocation; it also holds the 5-failures-in-60-s lockout counters (CP-LOGIN-M02) and, for Google sign-in, the sign-in state and one-time tickets (10 minutes each) |
 | Cache Redis | Redis | BE-M08 caching: rating statistics are cached for 60 s under a key that includes `statistics_version`, so a new or edited review makes the old entry unused immediately |
-| MinIO | S3-compatible object storage | Avatars are files, not table data; the database keeps only the object key (`customer.avatar_object_key`) |
+| RustFS | S3-compatible object storage | Avatars are files, not table data; the database keeps only the object key (`customer.avatar_object_key`) |
 
 ### 2.4 Integration with the Provider Portal
 
@@ -146,7 +146,7 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
 | Google Identity | Google sign-in with the authorization-code flow (CP-REG-U01, CP-LOGIN-U01) | Exchange code, verify ID token · HTTPS (OIDC) |
 | Stripe | Booking and Premium payments on Stripe's hosted checkout page; sandbox mode only (B10) | Create checkout session · HTTPS / REST; Stripe → Request handling: signed webhook · HTTPS |
 | Mailtrap | Activation, booking and Premium emails | Send email · SMTP / TLS |
-| MinIO | Resized avatar images | Read / write avatars · S3 API (HTTPS) |
+| RustFS | Resized avatar images | Read / write avatars · S3 API (HTTPS) |
 
 ### 2.6 Protocols and reading the arrows
 
@@ -205,5 +205,6 @@ Each step names the box it passes through, so the flow can be followed on the sh
 - Their design, decisions and trade-offs are in [BE-component-diagrams.md](BE-component-diagrams.md) (rewritten 2 Dec; the drawing plan is in [Archive](../../archive/BE-component-diagrams-plan.md)). The frontend booking endpoints it needs (`POST /orders`, `POST /orders/{orderId}/cancel`) and the Stripe webhook (`POST /webhooks/stripe`) were added to the Internal contract (§7g – 7i) on 30/11. `GET /orders/{orderId}` (7j) and the Google sign-in endpoints followed on 1/12, to match the frontend diagrams.
 - **The frontend container diagram (#15)** uses the same two arrows: HTTPS / JSON down to the backend, WebSocket up to the frontend (checked 1 Dec). Its write-up is [CP-frontend-container.md](../FE%20docs/CP-frontend-container.md).
 - **No Account → Premium line is needed.** `GET /customers/me` no longer returns the membership tier (removed from the contract on 2 Dec); the frontend reads it from `GET /subscriptions/me`, so Account never asks Premium.
-- **Mailtrap and MinIO** are development defaults; replacing them later changes only the Email & file clients box.
+- **Mailtrap and RustFS** are development defaults; replacing them later changes only the Email & file clients box.
+- **MinIO → RustFS (12 Dec):** MinIO stopped publishing free Docker images in 2025 and removed `minio/minio` from Docker Hub in September 2026, so the stack could not download it. RustFS speaks the same S3 API, so the backend code is unchanged; only the image in `infra/docker-compose.yml` and the box label changed.
 - **v1 is not kept in `CP-diagram.drawio`** — its sheet was removed before it was committed. This page is the record of what changed.
