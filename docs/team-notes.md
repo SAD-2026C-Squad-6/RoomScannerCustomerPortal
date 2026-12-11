@@ -1,0 +1,64 @@
+# Team notes
+
+Things everyone needs to know or act on that don't fit a single card: decisions that change someone's work, setup steps, and follow-ups from meetings.
+
+**How to use this file**
+- Newest notes go at the top of **Open notes**. Each note says **who** it's for, **what** to do, and **why** (with the card, PR or doc).
+- When you've done your part, tick it `[x]`. When a note is fully done, move it to **Done** with the date.
+- Anyone can add a note. If it needs real work, also make a card on the board.
+
+---
+
+## Open notes
+
+### 12 Dec — Search fields and codes changed (Squad Meeting 2 with Team 11)
+**For:** Edward (PR #47), Nhật Anh (search, booking and reviews pages, #45/#46, seed data #30/#32)
+**Why:** the contract was updated on 11 Dec to match what we agreed with Team 11 ([External §4](api-contract/Team12_API_Contract_External.md#ep-search), commit `5ad7c63`).
+
+- [ ] **Edward:** rename the search fields in `apiPaths` and the MSW mocks in PR #47:
+  - `term` → `keyword`
+  - `services` → `amenities`
+  - `roomType` → `roomTypes` (a list) · `providerType` → `providerTypes` (a list)
+  - remove `guests` from search and the room list; add `pageSize` (20)
+  - the room list (`GET /providers/{providerId}/rooms`) now takes the same fields as search, with `cityId` required
+- [ ] **Everyone building pages or seed data:** use the codes, not display text. The frontend shows its own labels.
+  - Room types: `BUNK`, `SINGLE_TWIN`, `DOUBLE`
+  - Amenities (7): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`, `DISABLED_FACILITIES`
+  - Provider types: `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY` (not "Hotel" or "Motel/Hostel")
+- [ ] **Search page:** show providers in the order PP returns them. Never re-sort, or paging repeats or skips providers.
+- [ ] **Search → booking:** search sends no room or guest count. The customer picks a room first, then enters the number of rooms, adults and children, which go into the quote.
+- [ ] **Event notifications:** a suggested provider can have `overallRating: null`. Show "no ratings yet". The list can also be empty.
+- [ ] **Waiting for PP:** search and the room list give up after 5 seconds with `504 PARTNER_TIMEOUT`, so show a "partner unavailable, try again" message.
+
+### 12 Dec — Kafka, resends and ratings (Squad Meeting 2)
+**For:** Kiếm Minh (#36, #38, #40), Ngọc Tài (#37, #39)
+
+- [ ] **#38 / #40:** PP creates our Kafka username and password (SASL/SCRAM over TLS) and sends them to us. We don't create Kafka users ourselves. Each team can write only to its own request topics and read only its own reply topics.
+- [ ] **#40:** resend rule for all partner calls: wait 5 s for a reply, then resend up to 3 times after 2, 4 and 8 s, with the same `messageId` and `correlationId`. Event requests are kept and retried later.
+- [ ] **#36:** a rating request names one `providerId` only, with no branch. All branches of a provider share one rating.
+- [ ] **Still open (next squad meeting):** how PP and CP prove who they are on REST calls (a token or an API key). Until then, REST calls keep the `X-Service-Auth` header.
+
+### 11 Dec — Backend build: Maven, Java 25
+**For:** everyone
+**Why:** decided on #26.
+
+- [ ] Install **JDK 25** (e.g. Eclipse Temurin 25), set `JAVA_HOME` to it, and put its `bin` first on `PATH`. Check with `java -version`: it must say 25, not 1.8.
+- [ ] You don't need to install Maven. The backend includes the wrapper: run `./mvnw` (Windows: `mvnw.cmd`).
+- [ ] **Edward (#31):** the CI backend job runs `./mvnw -B verify` on Java 25 (`actions/setup-java`, `temurin`, `cache: maven`).
+
+### 11 Dec — Branch and commit names
+**For:** everyone
+**Why:** written in the README (PR #48, card #25).
+
+- [ ] Branches: `<type>/<card number>-<short-name>`, e.g. `feature/26-backend-skeleton`.
+- [ ] Commits: `<type>(<scope>): #<card number> <what changed>`, e.g. `feat(frontend): #27 add the login page`.
+- [ ] PRs: write `Part of #<card>`, not `Closes #<card>`, so the card doesn't skip Staging.
+
+### Open questions
+- [ ] **Can guests search without signing in?** Not decided yet. Settle it in the security plan (#40).
+
+---
+
+## Done
+
+- **11 Dec — "File name too long" when pulling:** the long diagram and trace file names were shortened (commit `54d9303`). Just `git pull`; no Git setting needed.
