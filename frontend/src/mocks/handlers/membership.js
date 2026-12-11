@@ -1,0 +1,89 @@
+import { http, HttpResponse } from 'msw'
+import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
+import { ROUTES } from '../../shared/config/routes'
+import { clearMockState, readMockState, writeMockState } from '../mockState'
+
+// Mocks for Premium (card #43), from the API contract (Internal 5a):
+// POST /subscriptions and GET /subscriptions/me.
+//
+// Starts as STANDARD. After POST /subscriptions the purchase is PENDING_PAYMENT for
+// 2 reads of GET /subscriptions/me, then PAID and the customer is PREMIUM for one year.
+// checkoutUrl points straight back to /premium/result ("Stripe" is skipped).
+
+const STATE = 'membership' // { purchase: { subscriptionId, key, polls } | null }
+const PENDING_POLLS = 2
+const url = (path) => `${API_BASE_URL}${path}`
+
+export function resetMembershipMocks() {
+  clearMockState(STATE)
+}
+
+const today = () => new Date().toISOString().slice(0, 10)
+const inOneYear = () => {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+export const membershipHandlers = [
+  // POST /subscriptions — no body; Idempotency-Key header required
+  http.post(url(API_PATHS.subscriptions.create), ({ request }) => {
+    const key = request.headers.get('Idempotency-Key')
+    if (!key) {
+      return HttpResponse.json(
+        { code: 'VALIDATION_FAILED', message: 'Idempotency-Key header is required.', details: [{ field: 'Idempotency-Key', issue: 'required' }] },
+        { status: 400 },
+      )
+    }
+
+    const state = readMockState(STATE, { purchase: null })
+    const open = state.purchase
+    const stillPending = open && open.polls < PENDING_POLLS
+    if (stillPending && open.key !== key) {
+      return HttpResponse.json(
+        { code: 'PAYMENT_IN_PROGRESS', message: 'Another Premium purchase is still waiting for payment.', details: [] },
+        { status: 409 },
+      )
+    }
+    if (!open || open.key !== key) {
+      state.purchase = { subscriptionId: `mock-sub-${Date.now()}`, key, polls: 0 }
+      writeMockState(STATE, state)
+    }
+
+    return HttpResponse.json(
+      {
+        subscriptionId: state.purchase.subscriptionId,
+        purchaseStatus: 'PENDING_PAYMENT',
+        checkoutUrl: ROUTES.premiumResult,
+        checkoutExpiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      },
+      { status: 201 },
+    )
+  }),
+
+  // GET /subscriptions/me
+  http.get(url(API_PATHS.subscriptions.mine), () => {
+    const state = readMockState(STATE, { purchase: null })
+    const purchase = state.purchase
+    const standard = { membershipTier: 'STANDARD', activeFrom: null, activeTo: null, pricePaid: null, paymentRef: null }
+
+    if (!purchase) return HttpResponse.json({ ...standard, lastPurchase: null })
+
+    purchase.polls += 1
+    writeMockState(STATE, state)
+    if (purchase.polls <= PENDING_POLLS) {
+      return HttpResponse.json({
+        ...standard,
+        lastPurchase: { subscriptionId: purchase.subscriptionId, purchaseStatus: 'PENDING_PAYMENT', failureReason: null },
+      })
+    }
+    return HttpResponse.json({
+      membershipTier: 'PREMIUM',
+      activeFrom: today(),
+      activeTo: inOneYear(),
+      pricePaid: { amount: 10000, currency: 'USD' },
+      paymentRef: 'pay_mock_01',
+      lastPurchase: { subscriptionId: purchase.subscriptionId, purchaseStatus: 'PAID', failureReason: null },
+    })
+  }),
+]
