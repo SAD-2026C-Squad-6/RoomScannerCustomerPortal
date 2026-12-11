@@ -1,0 +1,20 @@
+Hi Tài and Team 11,
+
+For card #38, I propose one shared Dockerized Kafka broker on a dedicated development VM, reached by both backends over a private network/VPN. If we do not have a VM, we can nominate one team machine and agree its availability.
+
+The proposed client endpoint is <agreed-private-dns>:9092. The controller port stays internal. Both teams must be able to reach the address Kafka advertises from their actual backend containers, not just from their laptops. The 11 December agreement specifies SASL/SCRAM over TLS, with PP issuing CP credentials. X-Service-Auth remains for REST fallback.
+
+We retain the seven contract topics: pp.requests, pp.responses, booking.outcome, payout.status, cp.requests, cp.responses and cp.events. CP creates cp.events and PP publishes to it. The fake PP responder should use a separate local broker.
+
+Could we confirm:
+1. The host, primary operator and backup contact, and availability through submission/interview.
+2. The private DNS/IP, network/VPN access, client port and security setup owner.
+3. The pinned Kafka image, persistent storage and restart/backup responsibility.
+4. A short session to test metadata plus publish/consume from both teams' backend containers.
+
+The full proposal is docs/infra/38-kafka-hosting-plan.md; the agreement table is still pending. Topic/group/retention details can be recorded alongside #37. A single broker is sufficient for this proposed development setup but is not highly available.
+
+Please reply with any existing hosting decision or preferred changes so we can record the same setup in both repositories.
+
+Thanks,
+Minh
