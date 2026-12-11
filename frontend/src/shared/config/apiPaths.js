@@ -17,6 +17,10 @@ export const API_PATHS = {
   },
   customers: {
     me: '/customers/me',
+    avatar: '/customers/me/avatar',
+  },
+  reference: {
+    countries: '/countries',
   },
   search: {
     cities: '/cities',
