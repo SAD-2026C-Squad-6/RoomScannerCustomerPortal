@@ -5,3 +5,9 @@
 *.pptx binary
 *.png binary
 *.jpg binary
+
+# Line endings: shell scripts must stay LF (they run in Linux containers), Windows scripts CRLF
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
+*.jar binary
