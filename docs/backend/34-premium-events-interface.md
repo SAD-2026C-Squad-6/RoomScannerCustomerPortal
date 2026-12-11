@@ -1,0 +1,307 @@
+# Premium & events module — interface and DTOs (#34)
+
+**Card:** #34 · **Owner:** Edward · **Reviewer:** Ngọc Tài
+**Sources:** API contract Internal 5a (Premium) and 5b (events); BE container and component docs
+(`docs/diagram/BE docs/`: Premium module, Events & notifications §4, decisions B10, E2, E3); data dictionary §6
+`premium_subscription`, §7 `regional_event` and `event_favorite`; sprint planning #2 (who builds what).
+
+This is the shape of the two parts Edward builds, agreed before they are built, so the other modules can be built in
+parallel against the same interfaces (sprint planning #2: "modules talk only through interfaces and DTOs, agreed in a
+short PR"). Java is shown as signatures only; the code comes with the backend skeleton (#26).
+
+---
+
+## 1. Scope
+
+| Part | Built by | In this card |
+|---|---|---|
+| **Premium module**: Premium status, buying the plan, activation after payment, the entitlement check other modules ask | Edward | ✅ all |
+| **Events** (in the Events & notifications module): regional event list, favourite / unfavourite, the favourites list | Edward | ✅ all |
+| Admin events: `POST /admin/events`, `PUT /admin/events/{eventId}` | not assigned yet | DTOs only (they share the `Event` shape); open question 1 |
+| Payment: Stripe checkout and webhook, the `PaymentPort` Premium calls | Ngọc Tài | what Premium **needs** from it (§4.4); the port itself is #33 |
+| The 2-month reminder job (scan due favourites, send `event.favorited`) | Ngọc Tài | what it **reads** (`notify_at`, §5.5) |
+| Notifications (inbox, push, Premium expiry email) | Nhật Anh (#35) | what Premium **needs** from it (§4.5) |
+
+---
+
+## 2. Rules every part follows
+
+1. **Layers (BE-M02):** Controller → internal API (interface) → Service → Repository. Only repositories touch the
+   database, and each module reads and writes only its own tables.
+2. **Between modules (BE-M03/M04):** a module calls another module only through that module's **external API**
+   interface, with **external DTOs**. It never calls another module's service or repository.
+3. **DTOs (BE-M05/M06):**
+   - **Response/request DTOs** are what the controller sends and receives: the exact JSON of the contract.
+   - **External DTOs** are what other modules see.
+   - Entities never leave the repository layer and are never returned by a controller.
+4. **The customer comes from the token**, never from the request body or URL (`@AuthenticationPrincipal`). In the
+   dev profile, a fake signed-in user stands in until Security (#40) is built.
+5. **Errors** use the contract's `Error` shape `{ code, message, details[] }`, thrown as one `ApiException(status,
+   code, message)` and turned into JSON by Request handling.
+6. **Java style:** DTOs are `record`s; money is the shared `Money(long amount, String currency)` record (minor
+   units, as in the contract); times are `Instant` (UTC), dates are `LocalDate`.
+
+### 2.1 Packages
+
+```
+<root>.premium
+  ├─ api/          PremiumApi + its external DTOs           ← the only door for other modules
+  ├─ web/          SubscriptionController + response DTOs
+  ├─ internal/     PremiumInternalApi                        ← what the controller uses
+  ├─ service/      PremiumService (implements both APIs)
+  └─ repository/   PremiumSubscriptionRepository + entity
+<root>.event
+  ├─ api/          EventApi (for the reminder job)
+  ├─ web/          EventController, AdminEventController + request/response DTOs
+  ├─ internal/     EventInternalApi
+  ├─ service/      EventService, NotifyAtCalculator
+  └─ repository/   RegionalEventRepository, EventFavoriteRepository + entities
+```
+
+`<root>` is decided by the backend skeleton (#26). The Events part is a package of its own inside the Events &
+notifications module, so Nhật Anh's notification packages and mine never edit the same files.
+
+---
+
+## 3. Endpoints
+
+| Endpoint | Contract | Who may call | Part |
+|---|---|---|---|
+| `GET /subscriptions/me` | 5a | signed in | Premium |
+| `POST /subscriptions` (Idempotency-Key) | 5a | signed in | Premium |
+| `GET /events?cityId=&from=&cursor=` | 5b | active Premium | Events |
+| `POST /events/{eventId}/favorite` | 5b | active Premium | Events |
+| `DELETE /events/{eventId}/favorite` | 5b | signed in | Events |
+| `GET /events/favorites` | **not in the contract** (open question 2) | active Premium | Events |
+| `POST /admin/events`, `PUT /admin/events/{eventId}` | 5b | ADMIN | Events (builder: open question 1) |
+
+---
+
+## 4. Premium module
+
+### 4.1 Response DTOs (the contract's JSON)
+
+```java
+// GET /subscriptions/me → 200
+record SubscriptionStatusResponse(
+    MembershipTier membershipTier,   // STANDARD | PREMIUM
+    LocalDate activeFrom,            // null when not Premium
+    LocalDate activeTo,              // null when not Premium
+    Money pricePaid,                 // { 10000, "USD" }; null when not Premium
+    String paymentRef,               // null when not Premium
+    LastPurchase lastPurchase        // the latest POST /subscriptions; null if none
+) {}
+
+record LastPurchase(UUID subscriptionId, PurchaseStatus purchaseStatus, String failureReason) {}
+
+// POST /subscriptions → 201 (no request body; the Idempotency-Key header is required)
+record PurchaseResponse(
+    UUID subscriptionId,
+    PurchaseStatus purchaseStatus,   // always PENDING_PAYMENT here
+    String checkoutUrl,
+    Instant checkoutExpiresAt        // 30 minutes
+) {}
+
+enum MembershipTier { STANDARD, PREMIUM }
+enum PurchaseStatus { PENDING_PAYMENT, PAID, FAILED }
+```
+
+`activeFrom` / `activeTo` are the dates of the **current** PAID period. A customer whose period has ended is
+`STANDARD`, and the frontend shows "Expired on [activeTo]", so `activeTo` of the last period is still returned
+(open question 4).
+
+### 4.2 Internal API (used by the controller)
+
+```java
+interface PremiumInternalApi {
+    SubscriptionStatusResponse statusOf(UUID customerId);
+    PurchaseResponse startPurchase(UUID customerId, UUID idempotencyKey);
+}
+```
+
+`startPurchase` rules (contract 5a, data dictionary §6):
+1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge).
+2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS`.
+3. Otherwise save a `premium_subscription` row (`PENDING_PAYMENT`, `purchase_key` = the key, USD 100), then ask
+   Payment for a checkout page through `PaymentPort` (§4.4). The amount is fixed server-side; nothing comes from the client.
+
+### 4.3 External API: `PremiumApi` (what other modules call)
+
+```java
+interface PremiumApi {
+    // "Check entitlement": Booking & payment (the tier for a quote) and Events (every Premium-only call,
+    // and again at reminder time, decision E3).
+    boolean isActivePremium(UUID customerId, Instant at);
+    MembershipTier tierOf(UUID customerId);
+
+    // "Activate Premium": called by Booking & payment when Stripe's webhook confirms a Premium payment (B10).
+    void activate(PremiumPaymentSucceeded payment);
+
+    // Called by Booking & payment when the checkout page expires unpaid → lastPurchase FAILED.
+    void recordFailure(PremiumPaymentFailed payment);
+}
+
+// External DTOs
+record PremiumPaymentSucceeded(UUID subscriptionId, String paymentRef, Instant paidAt) {}
+record PremiumPaymentFailed(UUID subscriptionId, String failureReason) {}
+```
+
+- **Premium is never a stored flag.** A customer is Premium while a PAID row has `starts_at <= at < ends_at`
+  (data dictionary §6), so expiry needs no job to flip a flag.
+- `activate` is **idempotent**: Stripe may send the same webhook twice; a PAID row stays PAID.
+- **Renewal:** a new period starts at the later of `paidAt` and the end of the current period, so buying again early
+  does not lose days. It ends one year later.
+
+### 4.4 What Premium needs from Booking & payment: `PaymentPort` (#33)
+
+Card #33 (Ngọc Tài) defines this port. What Premium needs from it:
+
+```java
+interface PaymentPort {   // implemented by Booking & payment ("Pay subscription")
+    PremiumCheckout openPremiumCheckout(OpenPremiumCheckout request);
+}
+
+record OpenPremiumCheckout(UUID customerId, UUID subscriptionId, UUID purchaseKey) {}   // amount fixed: USD 100
+record PremiumCheckout(String checkoutUrl, Instant checkoutExpiresAt) {}
+```
+
+- The same `purchaseKey` again must return the same open page (the idempotency rule of 5a).
+- The payment result comes back later through `PremiumApi.activate` / `recordFailure` (§4.3), never as the return
+  value of `openPremiumCheckout`.
+- **Dev stub until #33 is built:** returns `checkoutUrl = {frontend}/premium/result` and, after a few seconds, calls
+  `activate` itself, so the whole flow works locally (the same idea as the frontend mocks).
+
+### 4.5 What Premium needs from Notifications (#35)
+
+The Premium **expiry** notice (CP-SUB-S02) and, if wanted, a "Premium activated" notice go through Nhật Anh's
+**Notification API**. Proposal for #35:
+
+```java
+// in NotificationApi (#35)
+void notifyPremiumActivated(UUID customerId, LocalDate activeTo);
+void notifyPremiumExpired(UUID customerId, LocalDate expiredOn);   // in-app + email
+```
+
+Who calls `notifyPremiumExpired`, and when, is open question 3.
+
+---
+
+## 5. Events
+
+### 5.1 Request and response DTOs
+
+```java
+// GET /events, admin responses
+record EventResponse(
+    UUID eventId, long version, String name, String cityId, String timeZone, String location,
+    Instant startsAt, Instant endsAt, String description, EventStatus status,
+    Boolean isFavorite                // GET /events only; null in admin responses
+) {}
+
+record Page<T>(List<T> items, String nextCursor, long total) {}   // the contract's Page shape
+
+// POST /events/{eventId}/favorite → 201 (200 when already a favourite)
+record FavoriteResponse(UUID favoriteId, UUID eventId, Instant favoritedAt, Instant notifyAt) {}
+
+// POST /admin/events
+record CreateEventRequest(
+    @NotBlank String name, @NotBlank String cityId, @NotBlank String location,
+    @NotNull Instant startsAt, @NotNull Instant endsAt, String description
+) {}
+
+// PUT /admin/events/{eventId}: only the fields being changed, plus version
+record UpdateEventRequest(
+    @NotNull Long version, String name, String cityId, String location,
+    Instant startsAt, Instant endsAt, String description, EventStatus status
+) {}
+
+enum EventStatus { PUBLISHED, CANCELLED }
+```
+
+### 5.2 Internal API (used by the controllers)
+
+```java
+interface EventInternalApi {
+    Page<EventResponse> listPublished(UUID customerId, String cityId, Instant from, String cursor);
+    Page<EventResponse> listFavorites(UUID customerId, String cursor);
+    FavoriteResponse favorite(UUID customerId, UUID eventId);   // existing favourite → returned as is
+    void unfavorite(UUID customerId, UUID eventId);             // no favourite → still 204
+
+    EventResponse create(UUID adminAccountId, CreateEventRequest request);
+    EventResponse update(UUID adminAccountId, UUID eventId, UpdateEventRequest request);
+}
+```
+
+### 5.3 Rules
+
+| Rule | Where it comes from |
+|---|---|
+| List, favourite and the favourites list need **active Premium** → else `403 PREMIUM_REQUIRED` (checked with `PremiumApi.isActivePremium`) | 5b, CP-EVENT-M01 |
+| Unfavourite does **not** need Premium, so a customer whose Premium ended can still clean up | proposal |
+| The list shows `PUBLISHED` events that have not ended (`ends_at > now`), soonest first; `from` filters by `startsAt` | 5b, index `(city_id, starts_at)` |
+| Favouriting twice returns the existing favourite (200) | 5b |
+| Favouriting a cancelled, ended or unknown event → `404 EVENT_NOT_FOUND` (proposed) | open question 5 |
+| Admin update: a stale `version` → `409 VERSION_CONFLICT`; a changed `startsAt` recomputes `notify_at` of unsent favourites; `CANCELLED` events are never deleted | 5b, E2 |
+
+### 5.4 `notify_at`: worked out when the customer favourites
+
+`POST /events/{eventId}/favorite` returns `notifyAt`, so it is worked out in the Events part, as a small pure class
+that is easy to test with the SRS examples:
+
+```java
+final class NotifyAtCalculator {
+    // max(favoritedAt, 00:00 in zone on (local start date − 2 calendar months − 1 day))
+    static Instant notifyAt(Instant startsAt, ZoneId zone, Instant favoritedAt) { … }
+}
+```
+
+- 12 April 2027 (Hồ Chí Minh time) → 00:00 on **11 Feb** → `2027-02-10T17:00:00Z`. A favourite on 15 Feb → now.
+- Month ends: 30 April → `minusMonths(2)` gives 28 Feb (clamped) → minus 1 day → **27 Feb** (decision E2).
+- The time zone comes from the **Search** module's city list through its external API:
+  `SearchApi.timeZoneOf(String cityId) → ZoneId` (open question 6).
+- `scheduled_event_version` = the event's version when `notify_at` was worked out.
+
+### 5.5 External API: `EventApi` (what the reminder job calls)
+
+Ngọc Tài's reminder job reads due favourites and re-checks them at send time (decision E3). It goes through this
+API, never through the repositories:
+
+```java
+interface EventApi {
+    List<DueFavorite> claimDueFavorites(Instant now, int limit);   // notified_at is null and notify_at <= now
+    void markNotified(UUID favoriteId, Instant notifiedAt);
+}
+
+// External DTO: everything the job needs to decide and to build event.favorited
+record DueFavorite(
+    UUID favoriteId, UUID customerId, UUID eventId, String cityId,
+    Instant startsAt, Instant endsAt, EventStatus status,
+    long eventVersion, long scheduledEventVersion
+) {}
+```
+
+The job checks Premium (`PremiumApi`), `status == PUBLISHED`, `endsAt > now` and `eventVersion ==
+scheduledEventVersion` before it sends.
+
+---
+
+## 6. Tests planned with the code
+
+- `NotifyAtCalculator`: the SRS example (12 Apr → 11 Feb), favourite after the mark (→ now), the 30 April month end,
+  and an Australian city across a daylight-saving change.
+- `PremiumService`: same key → same purchase; a second key while pending → 409; `activate` twice → one PAID period;
+  renewal starts at the end of the current period; tier at the exact `ends_at` instant is STANDARD.
+- Controllers (`@WebMvcTest`): JSON field names match the contract; `403 PREMIUM_REQUIRED`; `409 VERSION_CONFLICT`.
+
+---
+
+## 7. Open questions
+
+| # | Question | Ask | Proposal |
+|---|---|---|---|
+| 1 | Who builds the admin event endpoints? Sprint planning #2 gives Edward "the simple part" (status, favourites, list) | Ngọc Tài | Edward builds them too: they share the `Event` shape and service, and the frontend admin page needs them |
+| 2 | Card #34 asks for a **favourites list**, but the contract has no such endpoint; `GET /events` only marks `isFavorite` | Ngọc Tài | Add `GET /events/favorites` (same `Page<EventResponse>`). Otherwise the frontend filters `GET /events` by `isFavorite` |
+| 3 | Premium expiry notice (CP-SUB-S02): Premium is derived, so nothing "happens" at expiry. What sends the notice? | Ngọc Tài (Background jobs), Nhật Anh (#35) | A daily Background job asks `PremiumApi` for periods that ended yesterday and calls `NotificationApi.notifyPremiumExpired` |
+| 4 | `GET /subscriptions/me` after expiry: the contract says `activeTo` is null when not Premium, but the frontend shows "Expired on [date]" | Ngọc Tài | Return the last period's `activeFrom` / `activeTo` with `membershipTier: STANDARD` |
+| 5 | No error code for favouriting an unknown, cancelled or ended event | Ngọc Tài | `404 EVENT_NOT_FOUND` |
+| 6 | Search's external API must give a city's time zone | Search owner | `SearchApi.timeZoneOf(cityId) → ZoneId`; until then a stub reads the `city` table copy |
