@@ -14,9 +14,15 @@ export const useNotificationStore = create((set) => ({
         ? state
         : { items: [notification, ...state.items], unreadCount: state.unreadCount + 1 },
     ),
+  // Lowers unreadCount only when the item exists and was still unread,
+  // so marking the same notice twice does not count it twice.
   markRead: (notificationId) =>
-    set((state) => ({
-      items: state.items.map((n) => (n.notificationId === notificationId ? { ...n, read: true } : n)),
-      unreadCount: Math.max(0, state.unreadCount - 1),
-    })),
+    set((state) => {
+      const target = state.items.find((n) => n.notificationId === notificationId)
+      if (!target || target.read) return state
+      return {
+        items: state.items.map((n) => (n.notificationId === notificationId ? { ...n, read: true } : n)),
+        unreadCount: Math.max(0, state.unreadCount - 1),
+      }
+    }),
 }))
