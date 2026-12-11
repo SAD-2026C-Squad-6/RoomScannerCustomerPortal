@@ -50,7 +50,7 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 **For:** everyone
 **Why:** written in the README (PR #48, card #25).
 
-- [ ] Branches: `<type>/<card number>-<short-name>`, e.g. `feature/26-backend-skeleton`.
+- [ ] Branches: `<type>/<card number>-<member>-<short-name>`, e.g. `feature/26-tai-backend-skeleton`. Use your first name (`tai`, `minh`, `edward`, `nhatanh`); a pair puts both names. Applies to new branches; existing ones keep their names.
 - [ ] Commits: `<type>(<scope>): #<card number> <what changed>`, e.g. `feat(frontend): #27 add the login page`.
 - [ ] PRs: write `Part of #<card>`, not `Closes #<card>`, so the card doesn't skip Staging.
 
