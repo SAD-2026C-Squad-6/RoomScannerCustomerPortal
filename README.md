@@ -41,17 +41,19 @@ How to run the stack and how to add a module or a page are added here as #26 (ba
 ### Branch names
 
 ```
-<type>/<card number>-<short-name>
+<type>/<card number>-<member>-<short-name>
 ```
 
 | Type | Use for | Example |
 |---|---|---|
-| `feature` | new code | `feature/26-backend-skeleton` |
-| `fix` | a bug fix | `fix/52-unread-count` |
-| `docs` | documents only | `docs/13-sprint2-retro` |
-| `chore` | setup, config, CI, tooling | `chore/31-ci` |
+| `feature` | new code | `feature/26-tai-backend-skeleton` |
+| `fix` | a bug fix | `fix/52-nhatanh-unread-count` |
+| `docs` | documents only | `docs/13-minh-sprint2-retro` |
+| `chore` | setup, config, CI, tooling | `chore/31-edward-ci` |
 
-Use lowercase, with words joined by `-`.
+- **`<member>`** is the first name of whoever works on the branch: `tai`, `minh`, `edward` or `nhatanh`.
+- When two people pair on a branch, put both: `feature/36-minh-nhatanh-rating-read`.
+- Use lowercase and no accents, with words joined by `-`.
 
 ### Commit messages
 
