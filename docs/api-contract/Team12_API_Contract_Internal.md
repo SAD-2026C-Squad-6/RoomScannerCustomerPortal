@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 11 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-11 (added §4: the frontend's search and room-list calls) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-11 (added §4: the frontend's search and room-list calls; Squad Meeting 2 decisions: search fields, resends, Kafka access, event suggestions) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -32,8 +32,8 @@ Legend for Tag: `[I]` Internal (CP only). All endpoints here are CP frontend ↔
 | 16 | Events | [`POST /admin/events`](#ep-events) | [I] | event name, city id, location, start/end time → event id; admin creates a regional event | REST · POST | CP-EVENT-S01 |
 | 17 | Events | [`PUT /admin/events/{id}`](#ep-events) | [I] | event id + version + changed fields / CANCELLED → saved event; admin manages or cancels an event | REST · PUT | CP-EVENT-S01, U03 |
 | 18 | Events | [`GET /cities`](#ep-events) | [I] | — → CP's copy of PP's city list (id, name, country, time zone); pick an event's city / search city | REST · GET | CP-EVENT-S01, CP-SEARCH-S01 |
-| 18a | Search | [`GET /search`](#ep-search-rooms) | [I] → PP | city id, term, room type, provider type, services, dates, guests, cursor → providers with room summaries + `nextCursor`; CP's backend passes the search to PP (External §4, `catalogue.search`) | REST · GET | CP-SEARCH-S01–S03, M01–M03 |
-| 18b | Search | [`GET /providers/{providerId}/rooms`](#ep-search-rooms) | [I] → PP | provider id (+ check-in, check-out, guests) → that provider's room listings; CP's backend passes the call to PP (External §4, `catalogue.provider.get`) | REST · GET | CP-SEARCH-S03 |
+| 18a | Search | [`GET /search`](#ep-search-rooms) | [I] → PP | city id, keyword, provider types, room types, amenities, dates, cursor, page size → providers with room summaries + `nextCursor`; CP's backend passes the search to PP (External §4, `catalogue.search`) | REST · GET | CP-SEARCH-S01–S03, M01–M03 |
+| 18b | Search | [`GET /providers/{providerId}/rooms`](#ep-search-rooms) | [I] → PP | provider id + the search fields (city, dates, filters) → that provider's room listings; CP's backend passes the call to PP (External §4, `catalogue.provider.get`) | REST · GET | CP-SEARCH-S03 |
 | 19 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) + city/date filters → page of events; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
 | 20 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite + notification due time; Premium favorites an event | REST · POST | CP-EVENT-M01 |
 | 21 | Events | [`DELETE /events/{id}/favorite`](#ep-events) | [I] | event id → 204; Premium removes a favorite | REST · DELETE | CP-EVENT-M01 |
@@ -132,12 +132,21 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
-**Resend and repeats** _(agreed with Group 11, 3 Dec)_
+**Resend and repeats** _(agreed with Team 11 at Squad Meeting 2, 11 Dec; both directions, Kafka and REST alike)_
 
-- The requester resends a request that got no reply after **1 s, 3 s and 9 s**, keeping the same `messageId` and
-  `correlationId`. After the third resend it raises an alert, keeps the message and tries again later.
-- The receiver never does the work twice: for a repeated `messageId` it sends the same reply again.
-- `X-Service-Auth` travels as a Kafka message header.
+- The requester waits **5 s** for a reply. With no reply it resends up to **3 times**, waiting **2 s, 4 s and 8 s**
+  between tries, and every resend keeps the same `messageId` and `correlationId`.
+- The receiver never does the work twice: for a repeated `messageId` it sends the stored reply again.
+- After the last resend the requester reports the partner as unavailable and ignores any late reply. Event requests
+  (`event.favorited`) are kept and retried later, so no notification is lost.
+- When a customer is waiting on the screen (search, room list), CP stops waiting after the first 5 s and answers
+  `504 PARTNER_TIMEOUT` (§4).
+
+**Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
+
+- PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
+- Topic permissions: each team writes only to its own request topics and reads only its own reply topics.
+- REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
 **Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
 
@@ -155,8 +164,13 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   card-side conversion is handled by the payment gateway.
 - **Rounding (decision A3):** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
   `VND` to the nearest **1,000 ₫** (still sent in whole đồng, e.g. `3240000`).
-- Auth: application JWT/JWE in `Authorization: Bearer <token>` for internal calls; partner-to-partner
-  calls carry the shared squad secret in `X-Service-Auth` (decision A10, see Cross-cutting).
+- Auth: application JWT/JWE in `Authorization: Bearer <token>` for internal calls. Partner REST calls carry the
+  shared squad secret in `X-Service-Auth` (decision A10); Kafka uses the per-team username and password PP issues
+  (see *Kafka access*).
+- **Fixed codes (Squad Meeting 2):** the frontend sends and receives codes and shows its own labels. New codes may
+  be added later; existing codes are never renamed or removed. Room types `BUNK`, `SINGLE_TWIN`, `DOUBLE`; amenities
+  `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`,
+  `DISABLED_FACILITIES`; provider types `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY`.
 
 **Shared common types** _(proposals)_
 
@@ -644,7 +658,9 @@ SRS: CP-SEARCH-S01–S03, M01–M03. Added 2026-12-11: the frontend needs these 
 The CP frontend calls the CP backend on **the same path, with the same query parameters and the same response** as the CP → PP call. The CP backend adds nothing of its own: it checks the request, passes it to PP (REST at Medium, Kafka `catalogue.search` / `catalogue.provider.get` at Ultimo) and returns PP's answer.
 
 - **Schemas and examples:** [`Team12_API_Contract_External.md` §4](Team12_API_Contract_External.md#ep-search) (`GET /search`) and [§4 room list](Team12_API_Contract_External.md#ep-provider-rooms) (`GET /providers/{providerId}/rooms`). They are not copied here, so there is only one version to keep up to date.
-- **Errors:** PP's errors are passed on in the same `{ code, message, details }` shape. If PP doesn't answer in time (after the resends), CP answers `504 PARTNER_TIMEOUT`, the same as for quotes ([7g](#ep-orders)).
+- **Errors:** PP's errors are passed on in the same `{ code, message, details }` shape. If PP doesn't answer within **5 s**, CP answers `504 PARTNER_TIMEOUT` straight away (the customer is waiting on the screen), the same code as for quotes ([7g](#ep-orders)).
+- **Order:** the frontend shows the providers in the order PP returns them and never re-sorts them, so pages never repeat or skip a provider.
+- **No room count:** search and room lists carry no room count or guest count. The customer picks a room, then enters the number of rooms, adults and children, which go into the quote ([7g](#ep-orders)).
 - **Open point: can guests search?** Nothing in our docs decides whether searching and browsing rooms need a signed-in customer. The frontend skeleton (PR #47) shows them to guests. Settle it in the security plan (#40).
 
 ---
@@ -1410,10 +1426,12 @@ socket → each new notification as it is created.
     "location": "string", "startsAt": "date-time"
   },
   "suggestions": [                   // kind = EVENT only: the top-2 providers PP returned (CP-EVENT-M02)
-    { "providerId": "string", "name": "string", "logoUrl": "string", "type": "string",
-      "overallRating": "number", "pricePerNight": {} /* Money */,
+    { "providerId": "string", "name": "string", "logoUrl": "string",
+      "type": "RESORT|HOTEL|MOTEL_HOSTEL|HOMESTAY",
+      "overallRating": "number|null",   // null = no ratings yet; the frontend shows "no ratings yet"
+      "pricePerNight": {} /* Money */,  // lowest base (undiscounted) nightly price
       "roomName": "string", "roomType": "BUNK|SINGLE_TWIN|DOUBLE" }
-  ],
+  ],                                 // 0–2 providers; may be empty when the city has none
   "searchLink": "string|null",      // kind = EVENT: opens CP search for the event city
   "booking": {                       // kind = BOOKING only
     "orderId": "string", "bookingRef": "string|null",
@@ -1448,10 +1466,10 @@ socket → each new notification as it is created.
                  "location": "Hùng Temple, Phú Thọ", "startsAt": "2027-04-11T17:00:00Z" },
       "suggestions": [
         { "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428", "name": "Muong Thanh Hotel", "logoUrl": "https://cdn.roomscanner.example/logos/muong.png",
-          "type": "Hotel", "overallRating": 4.7, "pricePerNight": { "amount": 1200000, "currency": "VND" },
+          "type": "HOTEL", "overallRating": 4.7, "pricePerNight": { "amount": 1200000, "currency": "VND" },
           "roomName": "Deluxe Twin", "roomType": "SINGLE_TWIN" },
         { "providerId": "0ee03124-f0c4-5858-a254-775885da0d66", "name": "Viet Tri Riverside Hotel", "logoUrl": "https://cdn.roomscanner.example/logos/vtr_riverside.png",
-          "type": "Hotel", "overallRating": 4.6, "pricePerNight": { "amount": 950000, "currency": "VND" },
+          "type": "HOTEL", "overallRating": 4.6, "pricePerNight": { "amount": 950000, "currency": "VND" },
           "roomName": "Standard Double", "roomType": "DOUBLE" }
       ],
       "searchLink": "/search?cityId=VN-VTR"

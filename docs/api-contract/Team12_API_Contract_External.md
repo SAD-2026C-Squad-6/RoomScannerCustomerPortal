@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 11 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-03 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-11 (Squad Meeting 2 with Team 11: search fields, codes, filter rule, event ranking, resends, Kafka access) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -16,8 +16,8 @@ Legend for Tag: `[P]` Partner (crosses to PP). Direction: `CP→PP` CP calls PP 
 
 | # | Feature | Endpoint / operation | Tag | Data exchanged → purpose | Protocol · direction | SRS (CP / PP) |
 |---|---------|----------------------|-----|--------------------------|----------------------|---------------|
-| 1 | Room search | [`GET /search`](#ep-search) | [P] CP→PP | city, term, room type, services, dates → matching providers + room summaries; find accommodation | REST · GET (U: Kafka) | CP-SEARCH-S01–M03 / PP-SEARCH-S01–U02 |
-| 2 | Room search | [`GET /providers/{id}/rooms`](#ep-provider-rooms) | [P] CP→PP | provider id (+ dates, guests) → room listings (price, qty, images, amenities, Premium discount); show a provider's rooms | REST · GET | CP-SEARCH-S03 / PP-SEARCH-S03 |
+| 1 | Room search | [`GET /search`](#ep-search) | [P] CP→PP | city, keyword, provider/room types, amenities, dates → matching providers + room summaries in PP's order; find accommodation | REST · GET (U: Kafka) | CP-SEARCH-S01–M03 / PP-SEARCH-S01–U02 |
+| 2 | Room search | [`GET /providers/{id}/rooms`](#ep-provider-rooms) | [P] CP→PP | provider id + the search fields (city, dates, filters) → room listings (price, qty, images, amenities, Premium discount); show a provider's rooms | REST · GET | CP-SEARCH-S03 / PP-SEARCH-S03 |
 | 3 | Room search | [`GET /cities` → PP](#ep-pp-cities) | [P] CP→PP | — → PP's city list (id, name, country, time zone); the same city ids in search, events and PP branches | REST · GET (U: Kafka) | CP-SEARCH-S01, CP-EVENT-S01 / PP-ROOM-S01, PP-EVENT-S01 |
 | 4 | Events | [Event → provider suggestions](#ep-event-suggestions) | [P] CP→PP, PP→CP | event id + city → top-2 providers in that city; suggest stays for a favorited event | Kafka (REST fallback) | CP-EVENT-M02/M03, U01–U03 / PP-EVENT-S02/M01/U01-02 |
 | 5 | Premium | [Premium discount inside room details](#ep-discount) | [P] CP→PP | returned in `GET /providers/{id}/rooms` (no separate call): the room's Premium package (type, value); display only — the charged price comes from the quote | REST · GET (U: Kafka, with room details) | CP §3 Discounts, CP-MONEY-M01 / PP-DISCOUNT-S01/S02 |
@@ -110,12 +110,21 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
-**Resend and repeats** _(agreed with Group 11, 3 Dec)_
+**Resend and repeats** _(agreed with Team 11 at Squad Meeting 2, 11 Dec; both directions, Kafka and REST alike)_
 
-- The requester resends a request that got no reply after **1 s, 3 s and 9 s**, keeping the same `messageId` and
-  `correlationId`. After the third resend it raises an alert, keeps the message and tries again later.
-- The receiver never does the work twice: for a repeated `messageId` it sends the same reply again.
-- `X-Service-Auth` travels as a Kafka message header.
+- The requester waits **5 s** for a reply. With no reply it resends up to **3 times**, waiting **2 s, 4 s and 8 s**
+  between tries, and every resend keeps the same `messageId` and `correlationId`.
+- The receiver never does the work twice: for a repeated `messageId` it sends the stored reply again.
+- After the last resend the requester reports the partner as unavailable and ignores any late reply. Event requests
+  (`event.favorited`) are kept and retried later, so no notification is lost.
+- When a customer is waiting on the screen (search, room list), CP stops waiting after the first 5 s and shows
+  `PARTNER_TIMEOUT` (CP's own choice; it does not change what PP does).
+
+**Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
+
+- PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
+- Topic permissions: each team writes only to its own request topics and reads only its own reply topics.
+- REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
 **Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
 
@@ -136,8 +145,15 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   card-side conversion is handled by the payment gateway.
 - **Rounding (decision A3):** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
   `VND` to the nearest **1,000 ₫** (still sent in whole đồng, e.g. `3240000`).
-- Auth: application JWT/JWE in `Authorization: Bearer <token>` for internal calls; partner-to-partner
-  calls carry the shared squad secret in `X-Service-Auth` (decision A10, see Cross-cutting).
+- Auth: application JWT/JWE in `Authorization: Bearer <token>` for internal calls. Partner REST calls carry the
+  shared squad secret in `X-Service-Auth` (decision A10); Kafka uses the per-team username and password PP issues
+  (see *Kafka access* and Cross-cutting).
+- **Fixed codes (Squad Meeting 2):** messages carry codes and each portal shows its own labels. New codes may be
+  added later; existing codes are never renamed or removed.
+  - Room types: `BUNK`, `SINGLE_TWIN`, `DOUBLE`
+  - Amenities: `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`,
+    `DISABLED_FACILITIES`
+  - Provider types: `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY`
 
 **Shared common types** _(proposals)_
 
@@ -191,7 +207,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 | `CANCELLATION_CLOSED` | 409 | 7d | the first stay day has started in the property's time zone |
 | `NOT_FOUND` | 404 | any | unknown provider, room, quote or booking |
 | `INVALID_REQUEST` | 400 | any | a field is missing or wrong; `details[]` names it |
-| `UNAUTHORIZED` | 401 | any | `X-Service-Auth` is missing or wrong |
+| `UNAUTHORIZED` | 401 | any | REST: `X-Service-Auth` is missing or wrong (Kafka refuses unknown users at connection) |
 
 On Kafka the same code travels in the response's `error` (with `ok: false`).
 
@@ -205,8 +221,9 @@ and renders results. Transport: **REST (Medium)** → **Kafka (Ultimo, planned �
 CP frontend calls CP backend, which calls **PP's search API**.
 
 **Protocol · direction:** REST · GET · `[Partner]` CP→PP  (Ultimo: Kafka operation `catalogue.search`)
-**Data exchanged:** city id, search term, room type, provider type, service filters, dates, paging cursor → matching
-providers with room summaries (price, quantity, rating). PP performs FTS/shard retrieval.
+**Data exchanged:** city id, keyword, provider types, room types, amenities, stay dates, paging cursor and page size →
+matching providers with room summaries (price, rooms left, rating), in PP's order. No room count: the number of
+rooms and guests is sent later, in the quote (7a).
 **Purpose:** Find accommodation providers at the destination and lazy-load more results.
 **SRS:** CP-SEARCH-S01–S03, M01–M03 / PP-SEARCH-S01–S03, M01/M02, U02.
 
@@ -215,16 +232,15 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
 ```jsonc
 // CP → PP request (query params)
 {
-  "cityId": "string",                               // required · agreed city id, e.g. "VN-HCM", "AU-SYD"
-  "term": "string",                                  // case-insensitive substring (CP-SEARCH-S01)
-  "roomType": "BUNK|SINGLE_TWIN|DOUBLE|null",       // optional
-  "providerType": "Resort|Hotel|Motel/Hostel|Homestay|null", // optional · same values as the provider `type` in the response (CP-SEARCH-S01: by room type or provider type)
-  "services": ["string"],                            // 0+ of PP's four amenities: FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED (CP-SEARCH-S02 needs >= 4; PP-ROOM-S06)
-  "checkIn": "date",
-  "checkOut": "date",
-  "guests": "integer",
-  "cursor": "string|null"                            // lazy load (CP-SEARCH-M02)
-  // M: multi-field FTS + room/service filters use OR semantics (CP-SEARCH-M01)
+  "cityId": "string",              // required · agreed city id, e.g. "VN-HCM", "AU-SYD"
+  "keyword": "string|null",         // optional · the text from CP's search bar, e.g. "single bed free wifi" (CP-SEARCH-S01)
+  "providerTypes": ["string"],      // optional · 0+ of RESORT | HOTEL | MOTEL_HOSTEL | HOMESTAY
+  "roomTypes": ["string"],          // optional · 0+ of BUNK | SINGLE_TWIN | DOUBLE
+  "amenities": ["string"],          // optional · 0+ of the 7 amenity codes (CP-SEARCH-S02 needs >= 4)
+  "checkIn": "date",                // YYYY-MM-DD, no time; CP always sends the stay dates
+  "checkOut": "date",               // after checkIn; at most 30 nights
+  "cursor": "string|null",          // from the last reply's nextCursor (CP-SEARCH-M02)
+  "pageSize": "integer"             // 20
 }
 ```
 
@@ -236,13 +252,14 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
       "providerId": "string",
       "name": "string",
       "logoUrl": "string",
-      "type": "string",                              // exactly one of: Resort | Hotel | Motel/Hostel | Homestay
+      "type": "string",                              // exactly one of: RESORT | HOTEL | MOTEL_HOSTEL | HOMESTAY
       "overallRating": "number|null",                // optional: the PP SRS requires ratings only for provider-side searches; CP shows it on result cards when PP sends it
       "amenities": ["string"],                       // services the provider offers (PP-SEARCH-S02)
       "roomTypes": ["string"],                       // room types it offers, e.g. ["SINGLE_TWIN","DOUBLE"] (PP-SEARCH-S02)
       "roomSummaries": [
         { "roomId": "string", "roomType": "string",
-          "quantityAvailable": "integer", "pricePerNight": {} /* Money */ }
+          "quantityAvailable": "integer",            // rooms free on every night of the stay
+          "pricePerNight": {} /* Money */ }
       ]
     }
   ],
@@ -250,14 +267,29 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
 }
 ```
 
+**How the filters combine (agreed at Squad Meeting 2, 11 Dec)**
+
+- **City and provider type always narrow** the results. A provider type counts whether it is picked in
+  `providerTypes` or typed in `keyword` (e.g. "homestay").
+- **Keyword words, room types and amenities combine with OR:** a room matching any of them is kept. PP maps typed
+  words to codes (e.g. "wifi" → `FREE_WIFI`).
+- Each room scores one point per item it matches. Providers are ordered by their best room's score, then by name.
+- **CP shows the results in PP's order and never re-sorts them**, so pages never repeat or skip a provider.
+- Example: "single bed free wifi" with `providerTypes: ["HOMESTAY"]` in `VN-HCM` returns only Ho Chi Minh City
+  homestays; those with single beds and Wi-Fi come first, those with only one of the two follow.
+- **Dates:** PP keeps only rooms free on every night from `checkIn` to `checkOut` and returns how many are left.
+  Check-in is not before today in the city's time zone, check-out is after check-in, and a stay is at most 30 nights.
+  PP checks availability again at the quote (7a) and the booking (7c), so a number shown in search never causes a
+  double booking.
+
 **Example**
 
 ```json
-// CP → PP request  (GET /search?cityId=VN-HCM&term=he&roomType=SINGLE_TWIN&services=FREE_WIFI,KITCHEN)
+// CP → PP request  (GET /search?cityId=VN-HCM&keyword=single%20bed%20free%20wifi&providerTypes=HOMESTAY&roomTypes=SINGLE_TWIN&amenities=FREE_WIFI&checkIn=2027-01-15&checkOut=2027-01-18&pageSize=20)
 {
-  "cityId": "VN-HCM", "term": "he", "roomType": "SINGLE_TWIN",
-  "services": ["FREE_WIFI", "KITCHEN"],
-  "checkIn": "2027-04-10", "checkOut": "2027-04-14", "guests": 2, "cursor": null
+  "cityId": "VN-HCM", "keyword": "single bed free wifi",
+  "providerTypes": ["HOMESTAY"], "roomTypes": ["SINGLE_TWIN"], "amenities": ["FREE_WIFI"],
+  "checkIn": "2027-01-15", "checkOut": "2027-01-18", "cursor": null, "pageSize": 20
 }
 ```
 
@@ -266,9 +298,9 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
 {
   "providers": [
     {
-      "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "name": "Sheraton Hotel",
-      "logoUrl": "https://cdn.roomscanner.example/logos/sheraton.png",
-      "type": "Hotel", "overallRating": 4.5,
+      "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "name": "Saigon Garden Homestay",
+      "logoUrl": "https://cdn.roomscanner.example/logos/saigon_garden.png",
+      "type": "HOMESTAY", "overallRating": 4.5,
       "amenities": ["FREE_WIFI", "KITCHEN"], "roomTypes": ["SINGLE_TWIN", "DOUBLE"],
       "roomSummaries": [
         { "roomId": "room_twin_01", "roomType": "SINGLE_TWIN",
@@ -284,25 +316,28 @@ providers with room summaries (price, quantity, rating). PP performs FTS/shard r
 Room listings for a selected provider; open a room's details (CP-SEARCH-S03).
 
 **Protocol · direction:** REST · GET · `[Partner]` CP→PP
-**Data exchanged:** `providerId` (+ optional `checkIn`, `checkOut`, `guests`) → that provider's room listings (branch, name, quantity, price, images, amenities, Premium discount package).
+**Data exchanged:** `providerId` + the same fields as the search (`cityId` required, stay dates, optional filters) → that provider's room listings (branch, name, rooms left, price, images, amenities, Premium discount package). No room count: it is sent in the quote (7a).
 **Purpose:** Show the available rooms when a customer opens a provider, then drill into room details.
 **SRS:** CP-SEARCH-S03 / PP-SEARCH-S03, PP-ROOM-U02 (Kafka).
 
 **Schema**
 
 ```jsonc
-// GET /providers/{providerId}/rooms?checkIn=…&checkOut=…&guests=… — CP → PP request (query params)
+// GET /providers/{providerId}/rooms?cityId=…&checkIn=…&checkOut=… — CP → PP request (query params)
+// The same fields as GET /search, plus providerId in the path (agreed at Squad Meeting 2).
 {
-  "checkIn": "date|null",     // optional; CP sends the dates whenever the customer has picked them
-  "checkOut": "date|null",    // with dates, quantityAvailable counts rooms free for every night (as in search)
-  "guests": "integer|null"
+  "cityId": "string",         // required
+  "checkIn": "date",          // YYYY-MM-DD; quantityAvailable counts rooms free on every night (as in search)
+  "checkOut": "date",
+  "keyword": "string|null", "providerTypes": ["string"], "roomTypes": ["string"], "amenities": ["string"],  // optional, as in search
+  "cursor": "string|null", "pageSize": "integer"
 }
 // PP → CP response 200
 {
   "rooms": [
     { "roomId": "string", "branchId": "string", "name": "string", "quantityAvailable": "integer",
       "pricePerNight": {} /* Money */, "images": ["string"],
-      "amenities": ["string"],    // FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED (PP-ROOM-S06; same codes as the search filter)
+      "amenities": ["string"],    // the 7 amenity codes (same codes as the search filter)
       "premiumDiscount": {        // the room's Premium package (5d) — display only; null when none is set
         "packageId": "string", "name": "string",
         "type": "PERCENT|FIXED",  // PERCENT = percent off; FIXED = Money off
@@ -316,8 +351,8 @@ Room listings for a selected provider; open a room's details (CP-SEARCH-S03).
 **Example**
 
 ```json
-// CP → PP request  (GET /providers/9daf4ec4-f022-5c60-857c-7075316d9512/rooms?checkIn=2027-04-10&checkOut=2027-04-14&guests=2)
-{ "checkIn": "2027-04-10", "checkOut": "2027-04-14", "guests": 2 }
+// CP → PP request  (GET /providers/9daf4ec4-f022-5c60-857c-7075316d9512/rooms?cityId=VN-HCM&checkIn=2027-04-10&checkOut=2027-04-14)
+{ "cityId": "VN-HCM", "checkIn": "2027-04-10", "checkOut": "2027-04-14" }
 ```
 
 ```json
@@ -379,7 +414,8 @@ and the city list `catalogue.cities.list` the same way.
 {
   "schemaVersion": "1.0", "messageId": "msg_7f01", "correlationId": "req_search_1c90",
   "operation": "catalogue.search", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-01T09:00:00Z",
-  "data": { "cityId": "VN-HCM", "term": "he", "services": ["FREE_WIFI"] }
+  "data": { "cityId": "VN-HCM", "keyword": "wifi", "amenities": ["FREE_WIFI"],
+            "checkIn": "2027-01-15", "checkOut": "2027-01-18", "cursor": null, "pageSize": 20 }
 }
 ```
 
@@ -392,12 +428,14 @@ and the city list `catalogue.cities.list` the same way.
 }
 ```
 
-**Agreed with Group 11 (B2, B7):**
-- The path, query params and result fields above; cursor paging with `nextCursor` (CP-SEARCH-M02).
-- The service filter uses PP's four amenity codes (`FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`).
+**Agreed with Team 11 (B2, B7; updated at Squad Meeting 2, 11 Dec):**
+- The path, query params and result fields above; cursor paging with `nextCursor` and `pageSize` 20 (CP-SEARCH-M02).
+- The filters use the fixed codes in *Conventions* (7 amenities, 3 room types, 4 provider types), and combine as in
+  *How the filters combine*.
 - PP leaves private provider/account data out of the results (PP-SEARCH-S02).
-
 - **Date range (R10):** a room matches if at least one is free for every night from `checkIn` to `checkOut`.
+- **From search to quote:** search and room lists carry no room count. The customer picks a room and enters the
+  number of rooms, adults and children; CP sends these in the quote (7a), and PP returns the price.
 
 ---
 
@@ -437,9 +475,11 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
   "event": { "name": "string", "location": "string", "startsAt": "date-time", "endsAt": "date-time" },  // echoed from event.favorited
   "providers": [
     { "providerId": "string", "name": "string", "logoUrl": "string",
-      "type": "string", "overallRating": "number", "pricePerNight": {} /* Money */,
+      "type": "RESORT|HOTEL|MOTEL_HOSTEL|HOMESTAY",
+      "overallRating": "number|null",   // null = no ratings yet (CP shows "no ratings yet")
+      "pricePerNight": {} /* Money */,  // the lowest base (undiscounted) nightly price
       "roomName": "string", "roomType": "BUNK|SINGLE_TWIN|DOUBLE" }   // the room the price is for
-  ],
+  ],                                    // 0–2 providers; empty when the city has none
   "searchPath": "string|null"   // optional, PP's SRS: "/search?cityId={cityId}"; CP builds the same link itself
 }
 ```
@@ -468,11 +508,11 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
                "startsAt": "2027-04-11T17:00:00Z", "endsAt": "2027-04-14T17:00:00Z" },
     "providers": [
       { "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428", "name": "Muong Thanh Hotel",
-        "logoUrl": "https://cdn.roomscanner.example/logos/muong.png", "type": "Hotel",
+        "logoUrl": "https://cdn.roomscanner.example/logos/muong.png", "type": "HOTEL",
         "overallRating": 4.7, "pricePerNight": { "amount": 1200000, "currency": "VND" },
         "roomName": "Deluxe Twin", "roomType": "SINGLE_TWIN" },
       { "providerId": "0ee03124-f0c4-5858-a254-775885da0d66", "name": "Viet Tri Riverside Hotel",
-        "logoUrl": "https://cdn.roomscanner.example/logos/vtr_riverside.png", "type": "Hotel",
+        "logoUrl": "https://cdn.roomscanner.example/logos/vtr_riverside.png", "type": "HOTEL",
         "overallRating": 4.6, "pricePerNight": { "amount": 950000, "currency": "VND" },
         "roomName": "Standard Double", "roomType": "DOUBLE" }
     ]
@@ -485,11 +525,18 @@ for the event city (CP-EVENT-M03), e.g. `/search?cityId=VN-VTR`. It is delivered
 active-Premium favorites (CP-EVENT-U02).
 
 **Decided:**
-- **Top 2 (R9):** the 2 providers in the event's city with the highest `overallRating`; a tie goes to the one with more reviews.
+- **Top 2 (R9, updated at Squad Meeting 2):** PP ranks the providers in the event's city by highest `overallRating`,
+  then most reviews, then provider name. If fewer than two have ratings, unrated providers fill the remaining places
+  with `overallRating: null`, and CP labels them "no ratings yet". With no providers in the city, PP still publishes an
+  empty `providers` list, and CP still sends the notification.
+- **Timing:** a notification is due at once if the event is under way or starts within two months; otherwise on the
+  date two months before it starts (an event starting 12 April 2027 → 11 February 2027). CP sends `event.favorited`
+  only when it is due, and PP publishes straight away. CP keeps the events and favourites; PP stores no copies.
 - **Search link:** CP's own frontend route `/search?cityId={cityId}`. PP may send it as the optional `searchPath`
   (PP's SRS expects it in the message, agreed 3 Dec); CP accepts it and builds the same link itself.
-- **Price shown (3 Dec):** each provider's lowest nightly price, with the name and type of the room it belongs to
-  (`roomName`, `roomType`), as the SRS lists "price per night, logo URL, type, name, overall rating" and the provider's name.
+- **Price shown (3 Dec; base price confirmed 11 Dec):** each provider's lowest **base (undiscounted)** nightly price,
+  with the name and type of the room it belongs to (`roomName`, `roomType`). Premium eligibility and discounts are
+  checked at booking (quote, 7a), because membership or the discount package may change before then.
 
 ### <a id="ep-discount"></a>5d. Premium room discount — inside the room details  `[Partner — CP→PP]`
 There is **no separate discount call** (decision B5). PP returns each room's Premium package as `premiumDiscount`
@@ -636,7 +683,9 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 **Agreed with Group 11 (B6):**
 - The path and response shape above. CP calculates; PP displays and never recalculates (PP-RATING-M01).
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
-- PP's calls are authenticated with `X-Service-Auth` (A10). REST stays the fallback for the Kafka operation.
+- PP's REST calls are authenticated with `X-Service-Auth` (A10); on Kafka, PP's own username and password. REST stays the fallback for the Kafka operation.
+- **Provider level (Squad Meeting 2):** a rating request names one `providerId` only, with no branch. A review is about
+  the provider as a whole, so all its branches share one rating; PP's booking details carry no branch either.
 
 ### <a id="ep-review-eligibility"></a>6c. Review eligibility  `[Partner — CP→PP]`
 Before CP accepts a new review, it asks PP whether the customer may review that provider for that booking.
@@ -1239,9 +1288,11 @@ cross-squad setup.
 
 _Agreed between Team 12 and Group 11 — see [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md)._
 
-- **Inter-subsystem auth (INT-M03) — decided (A10):** every partner call carries the shared squad secret in an
-  `X-Service-Auth` header. Both subsystems validate it on each partner request and **reject untrusted callers**.
-  This is separate from the end-user JWT.
+- **Inter-subsystem auth (INT-M03):** **Kafka** — PP creates CP's username and password (SASL/SCRAM over TLS) and
+  topic permissions, so each team writes only to its request topics and reads only its reply topics (agreed 11 Dec).
+  **REST** — every partner call carries the shared squad secret in an `X-Service-Auth` header (A10) until the squad
+  agrees the REST credential (token or API key) at the next squad meeting. Both subsystems **reject untrusted
+  callers**. This is separate from the end-user JWT.
 - **Naming + Kafka — decided (A9):** `camelCase` JSON; channels named as PP proposed (`pp.requests`, `pp.responses`,
   `booking.outcome`, `payout.status`; CP's `cp.requests`, `cp.responses`, `cp.events` in the same style); the `operation` field selects the operation; `correlationId`
   correlation and resend (INT-U02/U03). See *Kafka topics and envelope*.

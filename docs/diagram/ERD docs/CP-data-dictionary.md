@@ -417,11 +417,11 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `rank` | `smallint` | PK |  | 1 or 2 |
 | `provider_id` | `text` | REF |  | PP provider |
 | `provider_name` | `text` |  |  |  |
-| `provider_type` | `text` |  |  | Resort | Hotel | Motel/Hostel | Homestay |
+| `provider_type` | `text` |  |  | 'RESORT' | 'HOTEL' | 'MOTEL_HOSTEL' | 'HOMESTAY' |
 | `room_name` | `text` |  | yes | the room the nightly price is for (PP's lowest-priced room) |
 | `room_type` | `text` |  | yes | 'BUNK' | 'SINGLE_TWIN' | 'DOUBLE' |
 | `logo_url` | `text` |  | yes |  |
-| `overall_rating` | `numeric(3,2)` |  | yes | 1.00–5.00 |
+| `overall_rating` | `numeric(3,2)` |  | yes | 1.00–5.00; null = no ratings yet |
 | `nightly_amount_minor` | `bigint` |  |  |  |
 | `currency` | `char(3)` | FK |  | → currency |
 
@@ -841,7 +841,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `payload` | `jsonb` |  |  | request body |
 | `status` | `text` |  |  | 'PENDING' | 'REPLIED' | 'FAILED' |
 | `attempt_count` | `integer` |  |  | default 0 |
-| `next_retry_at` | `timestamptz` |  | yes | backoff, e.g. 1 s / 3 s / 9 s |
+| `next_retry_at` | `timestamptz` |  | yes | backoff: 5 s wait, then 2 s / 4 s / 8 s (agreed 11 Dec) |
 | `last_sent_at` | `timestamptz` |  | yes |  |
 | `replied_at` | `timestamptz` |  | yes |  |
 | `last_error` | `text` |  | yes |  |
@@ -943,9 +943,9 @@ PP owns these; they are not our tables. The shared ERD shows Group 11's real tab
 | `providerId` | `string` | PK |  | E1, E4 · also the shard key of our reviews |
 | `name` | `string` |  |  | E1, E4 |
 | `logoUrl` | `string` |  |  | E1, E4 |
-| `type` | `string` |  |  | 'Resort' | 'Hotel' | 'Motel/Hostel' | 'Homestay' · E1 |
+| `type` | `string` |  |  | 'RESORT' | 'HOTEL' | 'MOTEL_HOSTEL' | 'HOMESTAY' · E1 |
 | `overallRating` | `number` |  | yes | from our rating statistics (E10); PP never calculates it |
-| `amenities` | `string[]` |  |  | PP's four codes · E1 |
+| `amenities` | `string[]` |  |  | the 7 agreed amenity codes · E1 |
 | `roomTypes` | `string[]` |  |  | 'BUNK' | 'SINGLE_TWIN' | 'DOUBLE' · E1 |
 
 #### <a id="tbl-pp_room"></a>PP Room Identity + Room Listing · fields CP uses (was `pp_room`)
@@ -962,7 +962,7 @@ PP owns these; they are not our tables. The shared ERD shows Group 11's real tab
 | `pricePerNight` | `Money` |  |  | AUD or VND · E1, E2 |
 | `quantityAvailable` | `integer` |  |  | E1, E2 |
 | `images` | `string[]` |  |  | image URLs · E2 |
-| `amenities` | `string[]` |  |  | FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED · E2 |
+| `amenities` | `string[]` |  |  | FREE_WIFI | KITCHEN | WASHING_MACHINE | PETS_ALLOWED | PRIVATE_BATHROOM | AIR_CONDITIONING | DISABLED_FACILITIES · E2 |
 | `packageId` | `string` | FK | yes | → PP Discount Package (R58); sent as `premiumDiscount` · E2, E5 |
 
 #### <a id="tbl-pp_discount_package"></a>PP Discount Package · fields CP uses (was `pp_discount_package`)
@@ -1057,7 +1057,7 @@ Shared decisions agreed between Team 12 and Group 11 on 2026-11-27. Full list wi
 - **Cancellation window** (A8): before the first stay day — a service rule, no table change.
 - **PMS (their R19)** (B11): skipped; PP mocks the data.
 
-**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, tie → more reviews; a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../api-contract/PP-Agreement/CP-PP-Agreement.md).
+**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, then more reviews, then name, unrated providers fill the gaps (11 Dec); a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../api-contract/PP-Agreement/CP-PP-Agreement.md).
 
 **Still open:** the error format (B9), the squad code and both base URLs. None of them changes a table.
 
