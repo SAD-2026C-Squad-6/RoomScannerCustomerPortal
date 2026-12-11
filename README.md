@@ -13,6 +13,17 @@ RoomScannerCustomerPortal/
 └─ .github/    CI workflows
 ```
 
+## Prerequisites
+
+| Tool | Version | Used for |
+|---|---|---|
+| Git | any recent | cloning, branches |
+| JDK | **25** (e.g. Eclipse Temurin 25) | the backend. Set `JAVA_HOME` to it and put its `bin` first on `PATH`; check with `java -version` |
+| Node.js | **22 LTS** | the frontend (`npm install`, `npm run dev`) |
+| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, MinIO) and Kafka |
+
+Maven does **not** need installing: the backend includes the Maven wrapper, so run `./mvnw` (Windows: `mvnw.cmd`).
+
 Shared editor settings are in `.editorconfig` (2-space indent, 4 for Java and XML, LF line endings). Most editors pick it up automatically; VS Code needs the EditorConfig extension.
 
 How to run the stack and how to add a module or a page are added here as #26 (backend), #27 (frontend) and #28 (docker-compose) are merged.
