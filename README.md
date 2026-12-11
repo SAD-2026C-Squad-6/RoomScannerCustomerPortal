@@ -20,7 +20,7 @@ RoomScannerCustomerPortal/
 | Git | any recent | cloning, branches |
 | JDK | **25** (e.g. Eclipse Temurin 25) | the backend. Set `JAVA_HOME` to it and put its `bin` first on `PATH`; check with `java -version` |
 | Node.js | **22 LTS** | the frontend (`npm install`, `npm run dev`) |
-| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, MinIO) and Kafka |
+| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, RustFS) and Kafka |
 
 Maven does **not** need installing: the backend includes the Maven wrapper, so run `./mvnw` (Windows: `mvnw.cmd`).
 
