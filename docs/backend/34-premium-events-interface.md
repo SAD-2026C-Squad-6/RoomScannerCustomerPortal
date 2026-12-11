@@ -179,10 +179,10 @@ The Premium **expiry** notice (CP-SUB-S02) and, if wanted, a "Premium activated"
 ```java
 // in NotificationApi (#35)
 void notifyPremiumActivated(UUID customerId, LocalDate activeTo);
-void notifyPremiumExpired(UUID customerId, LocalDate expiredOn);   // in-app + email
+void notifyPremiumExpiring(UUID customerId, LocalDate activeTo);   // in-app + email (CP-SUB-S02)
 ```
 
-Who calls `notifyPremiumExpired`, and when, is open question 3.
+Who calls `notifyPremiumExpiring`, and how many days before `activeTo`, is open question 3.
 
 ---
 
@@ -198,7 +198,7 @@ record EventResponse(
     Boolean isFavorite                // GET /events only; null in admin responses
 ) {}
 
-record Page<T>(List<T> items, String nextCursor, long total) {}   // the contract's Page shape
+record PageResponse<T>(List<T> items, String nextCursor, long total) {}   // the contract's Page shape; not Spring Data's Page
 
 // POST /events/{eventId}/favorite → 201 (200 when already a favourite)
 record FavoriteResponse(UUID favoriteId, UUID eventId, Instant favoritedAt, Instant notifyAt) {}
@@ -222,8 +222,8 @@ enum EventStatus { PUBLISHED, CANCELLED }
 
 ```java
 interface EventInternalApi {
-    Page<EventResponse> listPublished(UUID customerId, String cityId, Instant from, String cursor);
-    Page<EventResponse> listFavorites(UUID customerId, String cursor);
+    PageResponse<EventResponse> listPublished(UUID customerId, String cityId, Instant from, String cursor);
+    PageResponse<EventResponse> listFavorites(UUID customerId, String cursor);
     FavoriteResponse favorite(UUID customerId, UUID eventId);   // existing favourite → returned as is
     void unfavorite(UUID customerId, UUID eventId);             // no favourite → still 204
 
@@ -238,9 +238,9 @@ interface EventInternalApi {
 |---|---|
 | List, favourite and the favourites list need **active Premium** → else `403 PREMIUM_REQUIRED` (checked with `PremiumApi.isActivePremium`) | 5b, CP-EVENT-M01 |
 | Unfavourite does **not** need Premium, so a customer whose Premium ended can still clean up | proposal |
-| The list shows `PUBLISHED` events that have not ended (`ends_at > now`), soonest first; `from` filters by `startsAt` | 5b, index `(city_id, starts_at)` |
+| The list shows `PUBLISHED` events, soonest first; `from` filters by `startsAt` (default: now, so ended events drop off) | 5b, index `(city_id, starts_at)` |
 | Favouriting twice returns the existing favourite (200) | 5b |
-| Favouriting a cancelled, ended or unknown event → `404 EVENT_NOT_FOUND` (proposed) | open question 5 |
+| Favouriting an unknown or cancelled event → `404` with the contract's `Error` shape (only a stale tab or a hand-made call can do this) | implementation detail |
 | Admin update: a stale `version` → `409 VERSION_CONFLICT`; a changed `startsAt` recomputes `notify_at` of unsent favourites; `CANCELLED` events are never deleted | 5b, E2 |
 
 ### 5.4 `notify_at`: worked out when the customer favourites
@@ -258,7 +258,7 @@ final class NotifyAtCalculator {
 - 12 April 2027 (Hồ Chí Minh time) → 00:00 on **11 Feb** → `2027-02-10T17:00:00Z`. A favourite on 15 Feb → now.
 - Month ends: 30 April → `minusMonths(2)` gives 28 Feb (clamped) → minus 1 day → **27 Feb** (decision E2).
 - The time zone comes from the **Search** module's city list through its external API:
-  `SearchApi.timeZoneOf(String cityId) → ZoneId` (open question 6).
+  `SearchApi.timeZoneOf(String cityId) → ZoneId` (the "City time zone" line on the container diagram; open question 5).
 - `scheduled_event_version` = the event's version when `notify_at` was worked out.
 
 ### 5.5 External API: `EventApi` (what the reminder job calls)
@@ -300,8 +300,7 @@ scheduledEventVersion` before it sends.
 | # | Question | Ask | Proposal |
 |---|---|---|---|
 | 1 | Who builds the admin event endpoints? Sprint planning #2 gives Edward "the simple part" (status, favourites, list) | Ngọc Tài | Edward builds them too: they share the `Event` shape and service, and the frontend admin page needs them |
-| 2 | Card #34 asks for a **favourites list**, but the contract has no such endpoint; `GET /events` only marks `isFavorite` | Ngọc Tài | Add `GET /events/favorites` (same `Page<EventResponse>`). Otherwise the frontend filters `GET /events` by `isFavorite` |
-| 3 | Premium expiry notice (CP-SUB-S02): Premium is derived, so nothing "happens" at expiry. What sends the notice? | Ngọc Tài (Background jobs), Nhật Anh (#35) | A daily Background job asks `PremiumApi` for periods that ended yesterday and calls `NotificationApi.notifyPremiumExpired` |
+| 2 | Card #34 asks for a **favourites list**, but the contract has no such endpoint; `GET /events` only marks `isFavorite` | Ngọc Tài | Add `GET /events/favorites` (same `PageResponse<EventResponse>`). Otherwise the frontend filters `GET /events` by `isFavorite` |
+| 3 | Premium expiry notice (CP-SUB-S02). Expiry itself needs nothing: Premium is derived from the paid period (D8), so the customer becomes Standard by themselves. But the "Premium expiring" email needs something to trigger it | Ngọc Tài (Background jobs), Nhật Anh (#35) | A daily Background job finds periods that end soon and calls `NotificationApi.notifyPremiumExpiring`. Who builds it, and is it sent before the end (e.g. 7 days) or after? |
 | 4 | `GET /subscriptions/me` after expiry: the contract says `activeTo` is null when not Premium, but the frontend shows "Expired on [date]" | Ngọc Tài | Return the last period's `activeFrom` / `activeTo` with `membershipTier: STANDARD` |
-| 5 | No error code for favouriting an unknown, cancelled or ended event | Ngọc Tài | `404 EVENT_NOT_FOUND` |
-| 6 | Search's external API must give a city's time zone | Search owner | `SearchApi.timeZoneOf(cityId) → ZoneId`; until then a stub reads the `city` table copy |
+| 5 | Search's external API must give a city's time zone; nobody owns the Search backend in sprint planning #2 | Ngọc Tài | `SearchApi.timeZoneOf(cityId) → ZoneId`; until then a stub reads the `city` table copy |
