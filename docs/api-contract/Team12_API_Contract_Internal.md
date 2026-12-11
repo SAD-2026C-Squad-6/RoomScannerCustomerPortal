@@ -2,7 +2,7 @@
 
 **Status:** Shared decisions agreed between Team 12 (CP) and Group 11 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-03 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-11 (added §4: the frontend's search and room-list calls) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -32,6 +32,8 @@ Legend for Tag: `[I]` Internal (CP only). All endpoints here are CP frontend ↔
 | 16 | Events | [`POST /admin/events`](#ep-events) | [I] | event name, city id, location, start/end time → event id; admin creates a regional event | REST · POST | CP-EVENT-S01 |
 | 17 | Events | [`PUT /admin/events/{id}`](#ep-events) | [I] | event id + version + changed fields / CANCELLED → saved event; admin manages or cancels an event | REST · PUT | CP-EVENT-S01, U03 |
 | 18 | Events | [`GET /cities`](#ep-events) | [I] | — → CP's copy of PP's city list (id, name, country, time zone); pick an event's city / search city | REST · GET | CP-EVENT-S01, CP-SEARCH-S01 |
+| 18a | Search | [`GET /search`](#ep-search-rooms) | [I] → PP | city id, term, room type, provider type, services, dates, guests, cursor → providers with room summaries + `nextCursor`; CP's backend passes the search to PP (External §4, `catalogue.search`) | REST · GET | CP-SEARCH-S01–S03, M01–M03 |
+| 18b | Search | [`GET /providers/{providerId}/rooms`](#ep-search-rooms) | [I] → PP | provider id (+ check-in, check-out, guests) → that provider's room listings; CP's backend passes the call to PP (External §4, `catalogue.provider.get`) | REST · GET | CP-SEARCH-S03 |
 | 19 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) + city/date filters → page of events; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
 | 20 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite + notification due time; Premium favorites an event | REST · POST | CP-EVENT-M01 |
 | 21 | Events | [`DELETE /events/{id}/favorite`](#ep-events) | [I] | event id → 204; Premium removes a favorite | REST · DELETE | CP-EVENT-M01 |
@@ -632,6 +634,18 @@ display size (CP-PROFILE-M01).
 - **CP-PROFILE-U01/U02 — shard-persist & account migration** (persist edits in the correct shard; migrate
   the whole account when an edit changes its shard key). ❌ Skip — requires account sharding; profile edits
   simply persist and return the saved values.
+
+---
+
+## §4. Room search & room details  `[Internal → Partner]`
+SRS: CP-SEARCH-S01–S03, M01–M03. Added 2026-12-11: the frontend needs these two calls, which were only written up as CP → PP calls.
+
+### <a id="ep-search-rooms"></a>`GET /search` and `GET /providers/{providerId}/rooms`  · S→M
+The CP frontend calls the CP backend on **the same path, with the same query parameters and the same response** as the CP → PP call. The CP backend adds nothing of its own: it checks the request, passes it to PP (REST at Medium, Kafka `catalogue.search` / `catalogue.provider.get` at Ultimo) and returns PP's answer.
+
+- **Schemas and examples:** [`Team12_API_Contract_External.md` §4](Team12_API_Contract_External.md#ep-search) (`GET /search`) and [§4 room list](Team12_API_Contract_External.md#ep-provider-rooms) (`GET /providers/{providerId}/rooms`). They are not copied here, so there is only one version to keep up to date.
+- **Errors:** PP's errors are passed on in the same `{ code, message, details }` shape. If PP doesn't answer in time (after the resends), CP answers `504 PARTNER_TIMEOUT`, the same as for quotes ([7g](#ep-orders)).
+- **Open point: can guests search?** Nothing in our docs decides whether searching and browsing rooms need a signed-in customer. The frontend skeleton (PR #47) shows them to guests. Settle it in the security plan (#40).
 
 ---
 
