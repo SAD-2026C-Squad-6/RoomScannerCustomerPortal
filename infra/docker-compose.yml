@@ -1,0 +1,128 @@
+# Data stores for the Customer Portal backend (card #28).
+# Start:  cd infra && cp .env.example .env && docker compose up -d
+# Stop:   docker compose down        (add -v to also wipe the data)
+# Kafka is not here: where it runs for the squad is decided in #38.
+name: roomscanner-cp
+
+services:
+  # Core database: accounts, bookings, payments, notifications, review index, outbox/inbox
+  core-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${CORE_DB_NAME}
+      POSTGRES_USER: ${CORE_DB_USER}
+      POSTGRES_PASSWORD: ${CORE_DB_PASSWORD}
+    ports:
+      - "${CORE_DB_PORT}:5432"
+    volumes:
+      - core-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Review shards 1 and 2: reviews routed by provider_id (BE-M07)
+  review-shard-1:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${REVIEW_DB_NAME}
+      POSTGRES_USER: ${REVIEW_DB_USER}
+      POSTGRES_PASSWORD: ${REVIEW_DB_PASSWORD}
+    ports:
+      - "${REVIEW_SHARD_1_PORT}:5432"
+    volumes:
+      - review-shard-1-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  review-shard-2:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${REVIEW_DB_NAME}
+      POSTGRES_USER: ${REVIEW_DB_USER}
+      POSTGRES_PASSWORD: ${REVIEW_DB_PASSWORD}
+    ports:
+      - "${REVIEW_SHARD_2_PORT}:5432"
+    volumes:
+      - review-shard-2-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Auth Redis (dedicated, CP-LOGIN-M04): revoked JWE ids, login lockout counters,
+  # Google sign-in state and tickets. Saved to disk, so a restart doesn't bring revoked tokens back.
+  auth-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${AUTH_REDIS_PASSWORD}"]
+    environment:
+      REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD}
+    ports:
+      - "${AUTH_REDIS_PORT}:6379"
+    volumes:
+      - auth-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Cache Redis (BE-M08): rating statistics with a 60 s TTL. Nothing here needs to survive a restart.
+  cache-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb",
+              "--maxmemory-policy", "allkeys-lru", "--requirepass", "${CACHE_REDIS_PASSWORD}"]
+    environment:
+      REDIS_PASSWORD: ${CACHE_REDIS_PASSWORD}
+    ports:
+      - "${CACHE_REDIS_PORT}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # MinIO: S3-compatible storage for avatars. Web console at http://localhost:<MINIO_CONSOLE_PORT>
+  minio:
+    image: minio/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "${MINIO_API_PORT}:9000"
+      - "${MINIO_CONSOLE_PORT}:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Creates the avatar bucket once MinIO is up, then exits.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_AVATAR_BUCKET: ${MINIO_AVATAR_BUCKET}
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
+             mc mb --ignore-existing local/$$MINIO_AVATAR_BUCKET"
+    restart: "no"
+
+volumes:
+  core-db-data:
+  review-shard-1-data:
+  review-shard-2-data:
+  auth-redis-data:
+  minio-data:
