@@ -15,7 +15,7 @@ export const handlers = [
     if (identifier === 'locked@example.com') {
       return HttpResponse.json(
         { code: 'ACCOUNT_LOCKED', message: 'Account locked for 60 seconds.', details: [] },
-        { status: 423 },
+        { status: 423, headers: { 'Retry-After': '60' } },
       )
     }
     if (!password) {
