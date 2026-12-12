@@ -1,9 +1,9 @@
-# CI (card #31): checks every pull request to main, and every push to main.
+# CI (card #31): checks every pull request to dev or main, and every push to dev or main.
 #
 # - Frontend job: install, lint, test, build. Runs when frontend/** changes.
 # - Backend job: ./mvnw -B verify on Java 25. Runs when backend/** changes.
 # - "CI result" always runs and fails if a job that ran has failed.
-#   Make "CI result" the required check on main: a skipped job counts as passed,
+#   Make "CI result" the required check on dev and main: a skipped job counts as passed,
 #   so a docs-only PR is never stuck waiting for a job that did not need to run.
 #
 # A change to this file runs both jobs, but only when their folder already exists
@@ -13,15 +13,15 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
   push:
-    branches: [main]
+    branches: [dev, main]
 
 permissions:
   contents: read
   pull-requests: read
 
-# A new push to a PR cancels that PR's older run. Runs on main are never cancelled,
+# A new push to a PR cancels that PR's older run. Runs on dev and main are never cancelled,
 # so every merge is checked.
 concurrency:
   group: ci-${{ github.ref }}
