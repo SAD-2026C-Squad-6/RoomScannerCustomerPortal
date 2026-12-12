@@ -15,8 +15,8 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 **For:** Edward (PR #47, #43, #44), Nhật Anh (#45, #46)
 **Why:** the frontend members confirmed Tailwind CSS for the whole frontend (12 Dec), so every page is styled the same way.
 
-- [ ] **Edward (PR #47):** set up Tailwind CSS v4 with the Vite plugin (`tailwindcss` + `@tailwindcss/vite`). `src/styles/global.css` keeps only `@import "tailwindcss";` plus the shared theme (colours, fonts from the wireframes) in `@theme`.
-- [ ] **Edward (PR #47):** replace the per-component `.css` files (`AppLayout.css`, `LoginForm.css`, `TwoColumnPage.css`, `Button.css`, `Label.css`) with Tailwind classes in the JSX.
+- [x] **Edward (PR #47):** set up Tailwind CSS v4 with the Vite plugin (`tailwindcss` + `@tailwindcss/vite`). `src/styles/global.css` keeps only `@import "tailwindcss";` plus the shared theme (colours, fonts from the wireframes) in `@theme`.
+- [x] **Edward (PR #47):** replace the per-component `.css` files (`AppLayout.css`, `LoginForm.css`, `TwoColumnPage.css`, `Button.css`, `Label.css`) with Tailwind classes in the JSX. Done in `b834197` (12 Dec); styling rules are in the frontend README (Styling section). The colour tokens are placeholders until the real pages match the wireframes (#43–#46).
 - [ ] **Everyone on the frontend:** put repeated class lists in the shared UI components (`Button`, `Label`, …), not copied across pages. Use the `sm:` / `md:` / `lg:` prefixes so every page works on mobile and desktop (a UX/UI rubric point).
 - [ ] **FE component diagrams (next update):** the component labels say `[React (JSX), CSS]`; change them to `[React (JSX), Tailwind CSS]`.
 
