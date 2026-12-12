@@ -20,11 +20,12 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 ```
 
 - [ ] **`dev` is now the default branch.** Start new card branches from the latest `dev` (`git checkout dev && git pull`, then `git checkout -b <branch>`) and open PRs into `dev`. All open PRs were already moved to `dev`.
-- [ ] A PR into `dev` needs **one approval from a teammate** who didn't write it. If you push again after the approval, it is removed and needs a new one.
-- [ ] **Merge commits only.** Squash and rebase are turned off, so every commit keeps its author for the GitHub statistics.
+- [ ] A PR into `dev` needs **one approval from a teammate** who didn't write it, and the **`CI result` check** must pass (once CI #54 is merged). If you push again after the approval, it is removed and needs a new one.
+- [ ] **Merge commits only.** Squash and rebase are turned off, so every original commit stays as it was and the history shows when each card was merged.
 - [ ] Nobody can push straight to `dev` or `main`. Test features together on `dev` (frontend → backend → database).
-- [ ] **End of each sprint** (first one Mon 14 Dec): Tài opens one PR `dev` → `main` and is the only one who can approve it. Then `main` is merged back into `dev`.
-- [ ] **Stacked PRs #55 and #56:** after #47 merges, point #55 at `dev`; after #55 merges, point #56 at `dev`.
+- [ ] **End of each sprint** (first one Mon 14 Dec): **a teammate** opens one PR `dev` → `main`, and Tài reviews and approves it (nobody can approve their own PR, and only Tài approves into `main`). Then `main` is merged back into `dev`.
+- [ ] **Board stages:** In Progress → Review → Staging → Deployment → Done, one at a time. Staging = merged into `dev` and tested there; Deployment = runs in the Docker stack, with evidence on the card. Docs/setup cards still pass through Deployment, with "Deployment check not applicable" and the reason on the card. The card DoD now says "Merged to `dev`".
+- [ ] **Stacked PRs #55 and #56:** #47 is merged, so point #55 at `dev` now (Edward); after #55 merges, point #56 at `dev`.
 
 ### 12 Dec — Frontend styling: Tailwind CSS
 **For:** Edward (PR #47, #43, #44), Nhật Anh (#45, #46)
