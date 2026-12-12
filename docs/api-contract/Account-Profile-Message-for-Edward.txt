@@ -1,0 +1,11 @@
+Anh Edward ơi, đúng là phần Account/Profile BE này em phụ trách. Em đã đối chiếu SRS, ERD, contract hiện tại và plan/mocks #44 của anh, rồi viết lại thành Account-Profile-Addendum-Proposed.md để mình dùng chung.
+
+File có đủ response/error và behaviour cho 7 câu hỏi. Những điểm chính:
+- Login: 401 INVALID_CREDENTIALS, 403 ACCOUNT_NOT_ACTIVATED chỉ khi password đúng, 423 ACCOUNT_LOCKED kèm Retry-After. Đề xuất khóa 15 phút sau 5 lần sai trong 60 giây; FE không hardcode countdown.
+- Thêm 409 DUPLICATE_PHONE cho local register và profile PUT; SSO đã có trong contract.
+- Activation token dùng một lần, hạn 24 giờ; sai/hết hạn/đã dùng trả 400 ACTIVATION_TOKEN_INVALID. Email mở FE /activate?token=..., trang đó gọi BE khi người dùng xác nhận.
+- Avatar nhận JPEG/PNG/WebP tĩnh, tối đa 5 MiB (5.242.880 bytes, đúng limit mock hiện tại). File quy định thêm output, error và kiểm tra ở BE; không nhận toàn bộ image/*.
+- Header dùng avatarUrl từ GET /customers/me; FE chủ động shared state, cập nhật sau upload và clear khi logout.
+- Bổ sung birthday và passportNumber nullable trong own-profile response, read-only; không cho sửa qua PUT và không lưu passport vào localStorage/sessionStorage.
+
+Đây là proposed contract để anh và Tài review, chưa phải BE đã implement hoặc cả team đã approve. Anh xem giúp phần FE/mocks có chỗ nào khó tích hợp; sau khi thống nhất mình cập nhật canonical contract và mocks cùng nhau. Cookie/refresh flow ở PR #49 và resend activation cho link hết hạn vẫn là các điểm riêng cần chốt.
