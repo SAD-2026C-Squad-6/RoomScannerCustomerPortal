@@ -1,3 +1,4 @@
 // Public entry of the payment module: other code imports only from here.
-export { PaymentPage } from './ui/PaymentPage'
-export { PaymentResultPage } from './ui/PaymentResultPage'
+// A module exports components, never pages, and never imports another module.
+export { PaymentCheckout } from './ui/PaymentCheckout'
+export { PaymentResult } from './ui/PaymentResult'

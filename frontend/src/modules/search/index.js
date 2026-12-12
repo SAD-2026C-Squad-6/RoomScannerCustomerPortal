@@ -1,2 +1,3 @@
 // Public entry of the search module: other code imports only from here.
-export { SearchPage } from './ui/SearchPage'
+// A module exports components, never pages, and never imports another module.
+export { SearchResults } from './ui/SearchResults'
