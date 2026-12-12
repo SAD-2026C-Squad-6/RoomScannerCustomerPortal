@@ -1,8 +1,11 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../shared/config/apiPaths'
+import { membershipHandlers } from './handlers/membership'
+import { paymentHandlers } from './handlers/payment'
 
 // Mock responses copied from the API contract examples.
-// Each card adds the handlers for its own endpoints here.
+// Each module keeps its handlers in its own file under handlers/ (fewer merge conflicts)
+// and adds them to the list below.
 
 const url = (path) => `${API_BASE_URL}${path}`
 
@@ -41,4 +44,7 @@ export const handlers = [
   ),
 
   http.post(url(API_PATHS.auth.logout), () => new HttpResponse(null, { status: 204 })),
+
+  ...paymentHandlers,
+  ...membershipHandlers,
 ]
