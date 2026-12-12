@@ -3,12 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
 import { Button } from '../../../shared/ui'
 import { useLogin } from '../hooks/useLogin'
-import './LoginPage.css'
+import './LoginForm.css'
 
 // UI layer (FE-L02): renders and handles input only. Data and behaviour come from useLogin.
 // The full page (phone login, Google button, validation) is built in card #44.
 
-export function LoginPage() {
+export function LoginForm() {
   const { login, isSubmitting, errorMessage } = useLogin()
   const navigate = useNavigate()
   const location = useLocation()
@@ -22,9 +22,9 @@ export function LoginPage() {
   }
 
   return (
-    <section className="login-page">
+    <section className="login-form">
       <h1>Sign in</h1>
-      <form onSubmit={handleSubmit} className="login-page__form">
+      <form onSubmit={handleSubmit} className="login-form__form">
         <label>
           Email or phone
           <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
@@ -40,7 +40,7 @@ export function LoginPage() {
           />
         </label>
         {errorMessage && (
-          <p role="alert" className="login-page__error">
+          <p role="alert" className="login-form__error">
             {errorMessage}
           </p>
         )}

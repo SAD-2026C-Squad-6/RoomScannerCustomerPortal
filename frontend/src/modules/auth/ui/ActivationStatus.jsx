@@ -1,6 +1,6 @@
-// Placeholder page. The emailed link opens /activate?token=…, and this page calls
+// Placeholder component. The emailed link opens /activate?token=…, and this page calls
 // GET /auth/activate?token=… (CP-REG-S03). Built in card #44.
-export function ActivatePage() {
+export function ActivationStatus() {
   return (
     <section>
       <h1>Activate your account</h1>

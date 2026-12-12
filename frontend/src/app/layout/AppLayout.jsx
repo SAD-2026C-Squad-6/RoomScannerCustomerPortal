@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { ROUTES } from '../../shared/config/routes'
-import { useSession } from '../../modules/auth'
+import { useSession } from '../../shared/state/authStore'
 import './AppLayout.css'
 
 // Minimal shell so every page renders. The real shared layout and navigation

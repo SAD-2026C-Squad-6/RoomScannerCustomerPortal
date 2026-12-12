@@ -1,0 +1,13 @@
+/* Main content on the left, a side panel on the right; stacked on narrow screens. */
+.two-column-page {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 48rem) {
+  .two-column-page {
+    grid-template-columns: 1fr;
+  }
+}

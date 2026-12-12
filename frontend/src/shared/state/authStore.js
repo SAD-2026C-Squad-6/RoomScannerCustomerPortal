@@ -17,3 +17,11 @@ export const useAuthStore = create((set) => ({
 
 export const selectIsSignedIn = (state) => Boolean(state.accessToken)
 export const selectRole = (state) => state.role
+
+// Read-only view of the session for any reader (layout, guards, pages, modules).
+// It lives here, not in the Auth module, so nobody has to import a module to read it (FE-M02).
+export function useSession() {
+  const isSignedIn = useAuthStore(selectIsSignedIn)
+  const role = useAuthStore(selectRole)
+  return { isSignedIn, role }
+}

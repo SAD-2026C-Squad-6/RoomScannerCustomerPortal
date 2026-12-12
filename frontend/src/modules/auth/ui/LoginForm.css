@@ -1,27 +1,27 @@
-.login-page {
+.login-form {
   max-width: 22rem;
 }
 
-.login-page__form {
+.login-form__form {
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
 }
 
-.login-page__form label {
+.login-form__form label {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
 }
 
-.login-page__form input {
+.login-form__form input {
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   font: inherit;
   padding: 0.5rem;
 }
 
-.login-page__error {
+.login-form__error {
   color: var(--rs-color-danger);
   margin: 0;
 }
