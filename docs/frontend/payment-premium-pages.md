@@ -12,52 +12,63 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 
 ## 1. Pages at a glance
 
-| Page | Route | Module | Wireframe | API calls |
+Every URL has one thin page in `src/pages/` that composes module components (frontend README, PR #47).
+A module exports components, never pages, and never imports another module (FE-M02).
+
+| Page (`src/pages/`) | Route | Composes | Wireframe | API calls |
 |---|---|---|---|---|
-| Payment checkout (booking) | `/payment` | Payment | §07 frame 1 | `POST /payments` |
-| Payment result | `/payment/result?orderId=…[&cancelled=true]` | Payment | §07 frame 2 | `GET /orders/{orderId}`, `POST /payments` (retry) |
-| Membership plans | `/premium` | Membership | §10 frames 1, 3, 5 | `GET /subscriptions/me` |
-| Premium checkout | `/premium/checkout` *(new)* | Payment (Premium mode) | §10 frame 2 | `POST /subscriptions` |
-| Premium result | `/premium/result[?cancelled=true]` | Membership | §10 frame 4 | `GET /subscriptions/me`, `POST /subscriptions` (retry) |
+| **PaymentPage** | `/payment` | `PaymentCheckout` (Payment), booking mode | §07 frame 1 | `POST /payments` |
+| **PaymentResultPage** | `/payment/result?orderId=…[&cancelled=true]` | `PaymentResult` (Payment) | §07 frame 2 | `GET /orders/{orderId}`, `POST /payments` (retry) |
+| **PremiumPage** | `/premium` | `MembershipPlans` (Membership) | §10 frames 1, 3, 5 | `GET /subscriptions/me` |
+| **PremiumCheckoutPage** *(new)* | `/premium/checkout[?resume=true]` | `PaymentCheckout` (Payment), Premium mode, with `PREMIUM_PLAN` from Membership as a prop | §10 frame 2 | `POST /subscriptions` |
+| **PremiumResultPage** | `/premium/result[?cancelled=true]` | `PremiumResult` (Membership) | §10 frame 4 | `GET /subscriptions/me` |
 
 - The two result routes are fixed by the contract: Stripe sends the browser back to them.
-- `/premium/checkout` is a frontend-only route. It renders the same **PaymentPage** in Premium mode, so one Payment
-  module serves both purchases (FE-M02, FE Trace 2).
-- The Premium result page belongs to **Membership** (note 1 on the Payment sheet), because it reads
-  `GET /subscriptions/me`, not an order.
+- `/premium/checkout` is a frontend-only route. Its page puts the same **PaymentCheckout** in Premium mode and passes it
+  the plan, so one Payment module serves both purchases (FE Trace 2) without Payment importing Membership.
+- The Premium result belongs to **Membership** (note 1 on the Payment sheet), because it reads
+  `GET /subscriptions/me`, not an order. Its retry buttons only **link** to `/premium/checkout` (§5.3), so
+  Membership never calls the Payment module.
+- **Name on the diagram:** the FE Payment component diagram calls the checkout UI "PaymentPage". In code that
+  component is `PaymentCheckout`, and `PaymentPage` is the route page that shows it. To align when the diagram is
+  next updated (ARCH-D06).
 
 ---
 
 ## 2. Components
 
-### 2.1 Payment module
+### 2.1 Payment module (exports `PaymentCheckout`, `PaymentResult`)
 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
-| UI | **PaymentPage** | Checkout page: order summary, price-hold time, "Pay with Stripe"; booking or Premium mode | `/payment`, `/premium/checkout` |
-| UI | **OrderSummary** | Provider, room, dates, rooms, guests, total (booking) · plan, price, validity (Premium) | PaymentPage, PaymentResultPage |
-| UI | **PaymentResultPage** | Picks the state panel from `usePaymentStatus` | `/payment/result` |
-| UI | **PaymentStatePanel** | One of the 5 states (§4); buttons per state | PaymentResultPage, PremiumResultPage |
-| Hook | **usePaymentCheckout** | Reads the booking draft (Shared state) or the Premium plan; keeps the Idempotency-Key; calls the service; sends the browser to `checkoutUrl` | PaymentPage, both result pages (retry buttons) |
-| Hook | **usePaymentStatus** | Reads `orderId` and `cancelled` from the URL; polls on the schedule (§3.3); clears the draft on SUCCEEDED | PaymentResultPage |
+| UI | **PaymentCheckout** | Checkout: order summary, price-hold time, "Pay with Stripe". Props: `mode` (`booking` / `premium`), `plan` (Premium mode) | PaymentPage, PremiumCheckoutPage |
+| UI | **OrderSummary** | Provider, room, dates, rooms, guests, total (booking) · plan, price, validity (Premium) | PaymentCheckout, PaymentResult |
+| UI | **PaymentResult** | Picks the result state (§4) from `usePaymentStatus` and shows it in `ResultStatePanel` | PaymentResultPage |
+| Hook | **usePaymentCheckout** | Reads the booking draft (Shared state) or uses the `plan` prop; keeps the Idempotency-Key; calls the service; sends the browser to `checkoutUrl` | PaymentCheckout, PaymentResult (booking retry buttons) |
+| Hook | **usePaymentStatus** | Reads `orderId` and `cancelled` from the URL; polls on the schedule (§3.3); clears the draft on SUCCEEDED | PaymentResult |
 | Service | **paymentCheckoutService** | `POST /payments` or `POST /subscriptions` with the Idempotency-Key; then the redirect | usePaymentCheckout |
 | Service | **paymentStatusService** | `GET /orders/{orderId}` | usePaymentStatus |
 
-### 2.2 Membership module
+### 2.2 Membership module (exports `MembershipPlans`, `PremiumResult`, `MembershipCard`, `MembershipBadge`, `PREMIUM_PLAN`)
 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
-| UI | **PremiumPage** | Plans (Standard / Premium), the banner for each state (§5.1), "Buy Premium" | `/premium` |
-| UI | **PlanCard** | One plan with its features and "Current plan" mark | PremiumPage |
-| UI | **PremiumResultPage** | Picks the state panel; on success shows "Premium activated · active until [date]" | `/premium/result` |
-| Hook | **useMembership** | `GET /subscriptions/me`; **writes membership status to Shared state** (the only writer) | PremiumPage, PremiumResultPage, layout |
-| Hook | **usePremiumStatus** | Polls `GET /subscriptions/me` while `lastPurchase.purchaseStatus` is `PENDING_PAYMENT` (same schedule as §3.3) | PremiumResultPage |
+| UI | **MembershipPlans** | Plans (Standard / Premium), the banner for each state (§5.1); "Buy Premium" links to `/premium/checkout` | PremiumPage |
+| UI | **PlanCard** | One plan with its features and "Current plan" mark | MembershipPlans |
+| UI | **PremiumResult** | Picks the result state (§4) from `usePremiumStatus`; on success "Premium activated · active until [date]"; retry buttons link to `/premium/checkout` | PremiumResultPage |
+| Hook | **useMembership** | `GET /subscriptions/me`; **writes membership status to Shared state** (the only writer) | MembershipPlans, PremiumResult, MembershipCard and MembershipBadge (#44) |
+| Hook | **usePremiumStatus** | Polls `GET /subscriptions/me` while `lastPurchase.purchaseStatus` is `PENDING_PAYMENT` (same schedule as §3.3) | PremiumResult |
 | Service | **membershipService** | `GET /subscriptions/me` | useMembership, usePremiumStatus |
+| Constant | **PREMIUM_PLAN** | `{ name, price: { amount: 10000, currency: "USD" }, validityMonths: 12 }` | PremiumCheckoutPage passes it to PaymentCheckout |
 
 ### 2.3 Common UI used
 
-`Button`, `Label` (exist). New: **`Spinner`** for the "Confirming your payment…" state, and **`Alert`** (red outline)
-for errors. Both go in `src/shared/ui/` (FE-M01), because both result pages use them.
+`Button`, `Label` (exist). New, in `src/shared/ui/` (FE-M01), because **both** result pages use them and the Payment
+and Membership modules may not import each other:
+- **`ResultStatePanel`**: one of the 5 result states (§4); the title, message, summary and buttons come as props.
+- **`Spinner`** for "Confirming your payment…", and **`Alert`** (red outline) for errors.
+- The polling schedule (§3.3) is the same for both, so it is one small shared hook, **`usePolling`**, in
+  `src/shared/hooks/`: `usePaymentStatus` and `usePremiumStatus` each pass it their own fetch.
 
 ### 2.4 Shared state
 
@@ -130,14 +141,14 @@ GET /orders/{orderId}
 
 ---
 
-## 4. The five result states (both result pages)
+## 4. The five result states (both result pages, shown with the shared `ResultStatePanel`)
 
 | # | State | When | Shows | Buttons |
 |---|---|---|---|---|
 | 1 | Processing | `PENDING` / `PENDING_PAYMENT`, < 2 min | Spinner, "Confirming your payment… This can take a few seconds." | — |
 | 2 | Success | `SUCCEEDED` / `PAID` | Booking: "Payment received. Booking request sent to the hotel. You'll get a notification when the hotel confirms." + summary · Premium: "Premium activated · active until [date]" | **View my bookings** · **Go to events** |
 | 3 | Failed | `FAILED` | Red alert "Payment failed: [failureReason]" (the exact cause, CP-MONEY-M01). Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
-| 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Try again**, **Back to payment** (Premium) |
+| 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Try again**, **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
 | 5 | Still processing | still pending after 2 min | "We're still confirming your payment." | **Check again** |
 
 On state 2 for a booking, **usePaymentStatus clears the booking draft**. On state 2 for Premium,
@@ -160,7 +171,8 @@ On state 2 for a booking, **usePaymentStatus clears the booking draft**. On stat
 
 ### 5.2 Premium checkout — `/premium/checkout` (wireframe §10 frame 2)
 
-PaymentPage in Premium mode: plan "Premium membership", "USD 100 / year", "valid 12 months", total USD 100.
+**PremiumCheckoutPage** shows `PaymentCheckout` in Premium mode, with `PREMIUM_PLAN` from Membership as a prop:
+plan "Premium membership", "USD 100 / year", "valid 12 months", total USD 100.
 
 ```
 POST /subscriptions
@@ -180,6 +192,14 @@ GET /subscriptions/me
 
 `usePremiumStatus` polls while `lastPurchase.purchaseStatus` is `PENDING_PAYMENT`, on the schedule in §3.3, and shows
 the five states in §4.
+
+**Retry buttons link to the checkout page** instead of calling the Payment module, so Membership never imports
+Payment (FE-M02). The Payment module keeps the Premium Idempotency-Key (`payment.attempt.premium`, §2.4):
+
+| Button | Link | What PaymentCheckout does |
+|---|---|---|
+| **Back to payment** (state 4) | `/premium/checkout?resume=true` | Resends `POST /subscriptions` with the **same** key → the same open Stripe page |
+| **Try again** (states 3, 4) | `/premium/checkout` | Shows the checkout; **Pay with Stripe** uses a **new** key |
 
 ---
 
