@@ -11,6 +11,15 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 12 Dec — Frontend styling: Tailwind CSS
+**For:** Edward (PR #47, #43, #44), Nhật Anh (#45, #46)
+**Why:** the frontend members confirmed Tailwind CSS for the whole frontend (12 Dec), so every page is styled the same way.
+
+- [ ] **Edward (PR #47):** set up Tailwind CSS v4 with the Vite plugin (`tailwindcss` + `@tailwindcss/vite`). `src/styles/global.css` keeps only `@import "tailwindcss";` plus the shared theme (colours, fonts from the wireframes) in `@theme`.
+- [ ] **Edward (PR #47):** replace the per-component `.css` files (`AppLayout.css`, `LoginForm.css`, `TwoColumnPage.css`, `Button.css`, `Label.css`) with Tailwind classes in the JSX.
+- [ ] **Everyone on the frontend:** put repeated class lists in the shared UI components (`Button`, `Label`, …), not copied across pages. Use the `sm:` / `md:` / `lg:` prefixes so every page works on mobile and desktop (a UX/UI rubric point).
+- [ ] **FE component diagrams (next update):** the component labels say `[React (JSX), CSS]`; change them to `[React (JSX), Tailwind CSS]`.
+
 ### 12 Dec — Avatar storage is now RustFS, not MinIO
 **For:** everyone (especially whoever builds avatar upload, Account module)
 **Why:** MinIO stopped publishing free Docker images and removed `minio/minio` from Docker Hub in September 2026, so `docker compose up` failed. RustFS is an S3-compatible replacement (card #28).
@@ -19,10 +28,11 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 - [ ] Web console to see uploaded files: http://localhost:9001/rustfs/console/
 
 ### 12 Dec — Search fields and codes changed (Squad Meeting 2 with Team 11)
-**For:** Edward (PR #47), Nhật Anh (search, booking and reviews pages, #45/#46, seed data #30/#32)
+**For:** Nhật Anh (search, booking, reviews, events and notifications pages, #45/#46; seed data #30/#32), Edward (PR #47)
 **Why:** the contract was updated on 11 Dec to match what we agreed with Team 11 ([External §4](api-contract/Team12_API_Contract_External.md#ep-search), commit `5ad7c63`).
 
-- [ ] **Edward:** rename the search fields in `apiPaths` and the MSW mocks in PR #47:
+- [x] **Edward (PR #47):** nothing to rename. The skeleton only has the paths (`/search`, `/providers/{providerId}/rooms`), no search fields or mocks yet (Edward, 12 Dec).
+- [ ] **Nhật Anh (#45, search page):** use the new field names from the start:
   - `term` → `keyword`
   - `services` → `amenities`
   - `roomType` → `roomTypes` (a list) · `providerType` → `providerTypes` (a list)
