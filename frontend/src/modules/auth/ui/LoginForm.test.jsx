@@ -43,7 +43,8 @@ describe('LoginForm', () => {
     renderLogin()
     submit('locked@example.com', 'whatever')
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Too many failed attempts/)
+    // The wait comes from the server's Retry-After (60 s in the mock), not a fixed text.
+    expect((await screen.findByRole('alert')).textContent).toBe('Too many failed attempts. Try again in 1:00.')
     expect(useAuthStore.getState().accessToken).toBeNull()
   })
 })
