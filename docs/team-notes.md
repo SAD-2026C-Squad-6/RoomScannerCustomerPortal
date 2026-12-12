@@ -11,6 +11,21 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 12 Dec — New branch flow: `dev` and `main`
+**For:** everyone
+**Why:** the team agreed (12 Dec) to test everything together on `dev` and keep `main` for tested sprints only. Full rules are in the README (PR #48).
+
+```
+card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of each sprint, Tài approves──▶ main
+```
+
+- [ ] **`dev` is now the default branch.** Start new card branches from the latest `dev` (`git checkout dev && git pull`, then `git checkout -b <branch>`) and open PRs into `dev`. All open PRs were already moved to `dev`.
+- [ ] A PR into `dev` needs **one approval from a teammate** who didn't write it. If you push again after the approval, it is removed and needs a new one.
+- [ ] **Merge commits only.** Squash and rebase are turned off, so every commit keeps its author for the GitHub statistics.
+- [ ] Nobody can push straight to `dev` or `main`. Test features together on `dev` (frontend → backend → database).
+- [ ] **End of each sprint** (first one Mon 14 Dec): Tài opens one PR `dev` → `main` and is the only one who can approve it. Then `main` is merged back into `dev`.
+- [ ] **Stacked PRs #55 and #56:** after #47 merges, point #55 at `dev`; after #55 merges, point #56 at `dev`.
+
 ### 12 Dec — Frontend styling: Tailwind CSS
 **For:** Edward (PR #47, #43, #44), Nhật Anh (#45, #46)
 **Why:** the frontend members confirmed Tailwind CSS for the whole frontend (12 Dec), so every page is styled the same way.
@@ -69,7 +84,7 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 - [ ] Branches: `<type>/<card number>-<member>-<short-name>`, e.g. `feature/26-tai-backend-skeleton`. Use your first name (`tai`, `minh`, `edward`, `nhatanh`); a pair puts both names. Applies to new branches; existing ones keep their names.
 - [ ] Commits: `<type>(<scope>): #<card number> <what changed>`, e.g. `feat(frontend): #27 add the login page`.
-- [ ] PRs: write `Part of #<card>`, not `Closes #<card>`, so the card doesn't skip Staging.
+- [ ] PRs: write `Part of #<card>`, not `Closes #<card>`, so the card doesn't skip Staging. PRs go into `dev` (see the branch flow note above).
 
 ### Open questions
 - [ ] **Can guests search without signing in?** Not decided yet. Settle it in the security plan (#40).
