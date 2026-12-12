@@ -4,7 +4,7 @@
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
 **Aligned with:** `docs/api-contract/` (revision of 2026-11-28) and Provider Portal (Group 11) draft v1.0, 20 Nov 2026. Decisions agreed with PP: [`PP-agreement-notes.md`](../../api-contract/PP-Agreement/PP-agreement-notes.md).
 
-**Size:** 22 core tables + 8 review-shard tables = **30 CP tables**, plus 8 Provider Portal reference boxes · **253 columns** · **61 relationships**.
+**Size:** 24 core tables + 8 review-shard tables = **32 CP tables**, plus 8 Provider Portal reference boxes · **261 columns** · **63 relationships**.
 
 ## Contents
 1. [How to read this document](#1-how-to-read-this-document)
@@ -19,7 +19,7 @@
 7. [Regional events](#g-events) — CP SRS §2.5 · `regional_event`, `event_favorite`
 8. [Notifications](#g-notifications) — CP SRS §2.5, §2.7 · `notification`, `notification_suggestion`
 9. [Booking and payment](#g-booking) — CP SRS §2.7 · `booking_order`, `payment_attempt`, `booking_command`, `booking_mirror`, `return_payout`
-10. [Reviews and rating statistics](#g-reviews) — CP SRS §2.6 · `review_locator`, `provider_review_state`, `rating_category`, `feedback_option`, `review`, `review_score`, `review_feedback`, `review_archive`, `review_outbox`
+10. [Reviews and rating statistics](#g-reviews) — CP SRS §2.6 · `review_shard`, `review_bucket_map`, `review_locator`, `provider_review_state`, `rating_category`, `feedback_option`, `review`, `review_score`, `review_feedback`, `review_archive`, `review_outbox`
 11. [Integration (Kafka, outbox, inbox)](#g-integration) — Common Req §7 · `core_outbox`, `inbox_message`, `kafka_request`
 12. [Provider Portal tables (Group 11)](#g-pp) — CP-PP agreement · PP `City`, PP `Branch`, PP `Provider Account`, PP `Room Identity`, PP `Discount Package`, PP `Quote`, PP `Booking`, PP `Return Payout`
 
@@ -63,7 +63,7 @@
 
 | Store | Technology | Feature groups and tables |
 |---|---|---|
-| **Core DB** | PostgreSQL (Supabase dev / Docker deploy) | [§4 Identity and login](#g-identity): [`account`](#tbl-account), [`sso_identity`](#tbl-sso_identity), [`customer`](#tbl-customer), [`activation_token`](#tbl-activation_token), [`refresh_token`](#tbl-refresh_token)<br>[§5 Reference data](#g-reference): [`country`](#tbl-country), [`currency`](#tbl-currency), [`city`](#tbl-city)<br>[§6 Premium membership](#g-membership): [`premium_subscription`](#tbl-premium_subscription)<br>[§7 Regional events](#g-events): [`regional_event`](#tbl-regional_event), [`event_favorite`](#tbl-event_favorite)<br>[§8 Notifications](#g-notifications): [`notification`](#tbl-notification), [`notification_suggestion`](#tbl-notification_suggestion)<br>[§9 Booking and payment](#g-booking): [`booking_order`](#tbl-booking_order), [`payment_attempt`](#tbl-payment_attempt), [`booking_command`](#tbl-booking_command), [`booking_mirror`](#tbl-booking_mirror), [`return_payout`](#tbl-return_payout)<br>[§10 Reviews and rating statistics](#g-reviews): [`review_locator`](#tbl-review_locator)<br>[§11 Integration (Kafka, outbox, inbox)](#g-integration): [`core_outbox`](#tbl-core_outbox), [`inbox_message`](#tbl-inbox_message), [`kafka_request`](#tbl-kafka_request) |
+| **Core DB** | PostgreSQL (Supabase dev / Docker deploy) | [§4 Identity and login](#g-identity): [`account`](#tbl-account), [`sso_identity`](#tbl-sso_identity), [`customer`](#tbl-customer), [`activation_token`](#tbl-activation_token), [`refresh_token`](#tbl-refresh_token)<br>[§5 Reference data](#g-reference): [`country`](#tbl-country), [`currency`](#tbl-currency), [`city`](#tbl-city)<br>[§6 Premium membership](#g-membership): [`premium_subscription`](#tbl-premium_subscription)<br>[§7 Regional events](#g-events): [`regional_event`](#tbl-regional_event), [`event_favorite`](#tbl-event_favorite)<br>[§8 Notifications](#g-notifications): [`notification`](#tbl-notification), [`notification_suggestion`](#tbl-notification_suggestion)<br>[§9 Booking and payment](#g-booking): [`booking_order`](#tbl-booking_order), [`payment_attempt`](#tbl-payment_attempt), [`booking_command`](#tbl-booking_command), [`booking_mirror`](#tbl-booking_mirror), [`return_payout`](#tbl-return_payout)<br>[§10 Reviews and rating statistics](#g-reviews): [`review_shard`](#tbl-review_shard), [`review_bucket_map`](#tbl-review_bucket_map), [`review_locator`](#tbl-review_locator)<br>[§11 Integration (Kafka, outbox, inbox)](#g-integration): [`core_outbox`](#tbl-core_outbox), [`inbox_message`](#tbl-inbox_message), [`kafka_request`](#tbl-kafka_request) |
 | **Review shard 0 and shard 1** | PostgreSQL, identical schema on each shard | [§10 Reviews and rating statistics](#g-reviews): [`provider_review_state`](#tbl-provider_review_state), [`rating_category`](#tbl-rating_category), [`feedback_option`](#tbl-feedback_option), [`review`](#tbl-review), [`review_score`](#tbl-review_score), [`review_feedback`](#tbl-review_feedback), [`review_archive`](#tbl-review_archive), [`review_outbox`](#tbl-review_outbox) |
 | **Provider Portal (Group 11)** | Their database — Group 11's real tables on the shared ERD; §12 lists the fields CP uses | [§12 Provider Portal tables (Group 11)](#g-pp): [PP `City`](#tbl-pp_city), [PP `Branch`](#tbl-pp_branch), [PP `Provider Account`](#tbl-pp_provider), [PP `Room Identity`](#tbl-pp_room), [PP `Discount Package`](#tbl-pp_discount_package), [PP `Quote`](#tbl-pp_quote), [PP `Booking`](#tbl-pp_booking), [PP `Return Payout`](#tbl-pp_return_payout) |
 | **Auth Redis** (dedicated) | Redis | `revoked:{jti}`, `login-fail:{account_id}`, `login-lock:{account_id}`, `sso-state:{state}`, `sso-ticket:{ticket}` — [§4 Identity and login](#g-identity) |
@@ -591,9 +591,9 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 **SRS:** CP SRS §2.6 Reviews and rating statistics, our Primary Resource (CP-RATING-S01–U02); sharding BE-M07  
 **ERD colour:** teal (Reviews & rating statistics) · **Decisions:** [D3](#2-decision-log), [D12](#2-decision-log)
 
-**Tables:** [`review_locator`](#tbl-review_locator) · [`provider_review_state`](#tbl-provider_review_state) · [`rating_category`](#tbl-rating_category) · [`feedback_option`](#tbl-feedback_option) · [`review`](#tbl-review) · [`review_score`](#tbl-review_score) · [`review_feedback`](#tbl-review_feedback) · [`review_archive`](#tbl-review_archive) · [`review_outbox`](#tbl-review_outbox)
+**Tables:** [`review_shard`](#tbl-review_shard) · [`review_bucket_map`](#tbl-review_bucket_map) · [`review_locator`](#tbl-review_locator) · [`provider_review_state`](#tbl-provider_review_state) · [`rating_category`](#tbl-rating_category) · [`feedback_option`](#tbl-feedback_option) · [`review`](#tbl-review) · [`review_score`](#tbl-review_score) · [`review_feedback`](#tbl-review_feedback) · [`review_archive`](#tbl-review_archive) · [`review_outbox`](#tbl-review_outbox)
 
-`review_locator` is in the **core DB**; every other table here exists on **each review shard**.
+`review_shard`, `review_bucket_map` and `review_locator` are in the **core DB**; every other table here exists on **each review shard**.
 
 **Not in tables:** the **Cache Redis** keeps rating statistics under `rating:{provider_id}:{statistics_version}` (60 s TTL, BE-M08).
 
@@ -614,16 +614,48 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | R37 | review_locator ↔ review_archive (dashed) | REF | From a locator to the archived copy, once the review has been deleted or replaced. |
 | R38 | booking_mirror 1 → 0..1 review (dashed) | REF | At most one active review per booking. |
 | R39 | customer 1 → 0..\* review (dashed) | REF | The review's author, stored in the shard as an ID only. |
+| R70 | review_shard 1 → 0..\* review_bucket_map | FK | Which shard each of the 128 buckets is assigned to. |
+| R71 | review_shard 1 → 0..\* review_locator | FK | The shard that holds the review; its row gives the host and port to connect to. |
 
 **Also linked from other groups:** R44 PP `Provider Account` → `provider_review_state` ([§12 Provider Portal tables (Group 11)](#g-pp))
 
 **Rules**
 
-- **Review sharding (BE-M07, CP-RATING-U02).** `bucket = sha256(provider_id) mod 128`, where `provider_id` is always the lower-case, hyphenated UUID, so the same provider always gets the same bucket; a versioned bucket map assigns buckets to shard 0 or shard 1. All review tables carry `provider_id`, so a provider's reviews, scores, feedback, archive and statistics stay on one shard. `review_locator` (core) lets "my reviews" query only the shards that hold the customer's reviews — no scanning all shards.
+- **Review sharding (BE-M07, CP-RATING-U02).** `bucket = sha256(provider_id) mod 128`, where `provider_id` is always the lower-case, hyphenated UUID, so the same provider always gets the same bucket; a versioned bucket map (`review_bucket_map`) assigns buckets to shard 0 or shard 1, and `review_shard` says where each shard is (host, port, database). The backend's shard router follows `provider_id → bucket → shard_no → host:port` and keeps one connection pool per shard; passwords come from the environment (`.env`), never from a table. All review tables carry `provider_id`, so a provider's reviews, scores, feedback, archive and statistics stay on one shard. `review_locator` (core) lets "my reviews" query only the shards that hold the customer's reviews — no scanning all shards.
 - **Rating statistics (CP-RATING-M03).** Overall and each subcategory: average + count (+ 1–5 histogram). Per feedback code: `percent = reviews selecting it ÷ reviews with that subcategory × 100`; reviews selecting nothing still count. Archived reviews are excluded. Cached in Redis by `statistics_version`.
 - **Review deletion (CP-RATING-S04).** One shard transaction: copy review + scores + feedback into `review_archive`, delete the active rows, bump `statistics_version`, write a `review_outbox` event so core marks the locator ARCHIVED.
 
 **Tables in this group**
+
+#### <a id="tbl-review_shard"></a>`review_shard`
+*Core DB* — Where each review shard lives, so a `shard_no` leads to an actual database (added 11 Dec after the lecturer interview).  
+**Requirements:** BE-M07; CP-RATING-U02
+
+| Column | Type | Key | Null | Notes |
+|---|---|---|---|---|
+| `shard_no` | `smallint` | PK |  | 0 or 1 |
+| `host` | `text` |  |  | e.g. `localhost` on a laptop, `review-shard-1` inside Docker |
+| `port` | `integer` |  |  | e.g. 5433 / 5434 on a laptop (`REVIEW_SHARD_1_PORT`, `REVIEW_SHARD_2_PORT`), 5432 inside Docker |
+| `database_name` | `text` |  |  | `cp_review` |
+| `status` | `text` |  |  | 'ACTIVE' \| 'READ_ONLY' (read-only while buckets are being moved) |
+
+**Rules:** `port BETWEEN 1 AND 65535` · `UNIQUE (host, port, database_name)`
+
+**Enforced by:** Seed loader writes the rows for each environment; the backend reads them at startup to build one connection pool per shard. User and password come from the environment, not this table.
+
+#### <a id="tbl-review_bucket_map"></a>`review_bucket_map`
+*Core DB* — The versioned bucket map: which shard each of the 128 buckets belongs to.  
+**Requirements:** BE-M07; CP-RATING-U02
+
+| Column | Type | Key | Null | Notes |
+|---|---|---|---|---|
+| `bucket` | `smallint` | PK |  | 0–127 = `sha256(provider_id) mod 128` |
+| `shard_no` | `smallint` | FK |  | → review_shard |
+| `map_version` | `integer` |  |  | +1 whenever buckets are reassigned; the router reloads the map when it changes |
+
+**Rules:** `bucket BETWEEN 0 AND 127`
+
+**Enforced by:** Seed loader: buckets 0–63 → shard 0, 64–127 → shard 1. Moving a bucket means copying its providers' rows first, then updating the map.
 
 #### <a id="tbl-review_locator"></a>`review_locator`
 *Core DB* — Small index in core telling CP which shard holds a customer's review, so 'my reviews' queries only the relevant shards. Rebuildable from the shards.  
@@ -633,7 +665,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 |---|---|---|---|---|
 | `review_id` | `uuid` | PK |  | same id as on the shard |
 | `provider_id` | `text` | REF |  | shard key |
-| `shard_no` | `smallint` |  |  | resolved from the bucket map |
+| `shard_no` | `smallint` | FK |  | → review_shard; resolved from review_bucket_map |
 | `customer_id` | `uuid` | FK |  | → customer |
 | `booking_ref` | `text` | FK |  | → booking_mirror |
 | `record_state` | `text` |  |  | 'ACTIVE' | 'ARCHIVED' |
@@ -841,7 +873,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `payload` | `jsonb` |  |  | request body |
 | `status` | `text` |  |  | 'PENDING' | 'REPLIED' | 'FAILED' |
 | `attempt_count` | `integer` |  |  | default 0 |
-| `next_retry_at` | `timestamptz` |  | yes | backoff: 5 s wait, then 2 s / 4 s / 8 s (agreed 11 Dec) |
+| `next_retry_at` | `timestamptz` |  | yes | backoff: 5 s wait, then 1 s / 3 s / 9 s (agreed 11 Dec) |
 | `last_sent_at` | `timestamptz` |  | yes |  |
 | `replied_at` | `timestamptz` |  | yes |  |
 | `last_error` | `text` |  | yes |  |
@@ -1150,4 +1182,6 @@ Every relationship with its exact columns. Read as: one **parent** row relates t
 | R67 | `customer` (customer_id) | PP `Booking Request` (customerId) | customer *submits* PP Booking Request | 1 | 0..* | REF | [§12](#g-pp) | PP keeps our customer id (E8) |
 | R68 | `booking_order` (order_id) | PP `Booking Outcome` (cpOrderId) | booking_order *gets status updates from* PP Booking Outcome | 1 | 0..* | REF | [§12](#g-pp) | every outcome names our order (E11) |
 | R69 | `booking_order` (order_id) | PP `Return Payout` (cpOrderId) | booking_order *is paid back by* PP Return Payout | 1 | 0..1 | REF | [§12](#g-pp) | also when no booking exists |
+| R70 | `review_shard` (shard_no) | `review_bucket_map` (shard_no) | review_shard *holds the buckets in* review_bucket_map | 1 | 0..* | FK | [§10](#g-reviews) | added 11 Dec |
+| R71 | `review_shard` (shard_no) | `review_locator` (shard_no) | review_shard *holds the review listed in* review_locator | 1 | 0..* | FK | [§10](#g-reviews) | added 11 Dec |
 

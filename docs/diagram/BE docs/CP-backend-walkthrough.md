@@ -79,7 +79,7 @@ CP has no room data of its own. It asks PP and passes the answer on.
 3. PP replies on `pp.responses`. The **Partner client** matches the reply by `correlationId`, marks the row REPLIED, and hands the data back to Search. Search returns it with a `nextCursor` for lazy loading.
 4. **Opening a provider:** `GET /providers/{id}/rooms` → **Search → Partner client** → `catalogue.provider.get`. Each room carries its Premium discount (`premiumDiscount`), so there is no separate discount call.
    The same page also shows the provider's ratings: `GET /providers/{providerId}/rating-stats` → **RH → Sec → Review module** → **Cache Redis**, or on a miss that provider's **review shard**. This is our own data, with the same logic and response as §10, so there's no Kafka.
-5. **If PP doesn't answer within 5 s:** Liv sees "partner unavailable" straight away, because she is waiting on the screen. (Bookings and event requests instead wait 5 s, then resend after 2, 4 and 8 s with the **same** `messageId` and `correlationId`.)
+5. **If PP doesn't answer within 5 s:** Liv sees "partner unavailable" straight away, because she is waiting on the screen. (Bookings and event requests instead wait 5 s, then resend after 1, 3 and 9 s with the **same** `messageId` and `correlationId`.)
 
 ---
 
@@ -262,7 +262,7 @@ These boxes keep CP reliable when PP, Stripe or the mail server are slow or down
 | Box | What it does | Tables / keys | Used in |
 |---|---|---|---|
 | **Partner client** [Spring Kafka] | The only Kafka adapter: adds the `correlationId`, matches replies, ignores a repeated `messageId` / `outcomeId`, and runs the dedicated `cp.events` consumer | `kafka_request`, `inbox_message` | §0, §3, §5 – §7, §9, §10 |
-| **Background jobs** [Spring @Scheduled workers] | Relays the outbox to Kafka and email; resends unanswered requests (5 s wait, then 2 s / 4 s / 8 s; then FAILED + alert); runs due reminders and Premium expiry; delivers `review_outbox` | `core_outbox`, `kafka_request`, `event_favorite.notify_at`, `review_outbox` | §4 – §7, §9, §11 |
+| **Background jobs** [Spring @Scheduled workers] | Relays the outbox to Kafka and email; resends unanswered requests (5 s wait, then 1 s / 3 s / 9 s; then FAILED + alert); runs due reminders and Premium expiry; delivers `review_outbox` | `core_outbox`, `kafka_request`, `event_favorite.notify_at`, `review_outbox` | §4 – §7, §9, §11 |
 | **Email & file clients** [Spring Mail · S3 SDK] | Sends emails to Mailtrap and stores avatars in RustFS | — | §1, §2, §11 |
 | **Auth Redis** | Revoked tokens, login lockout, Google sign-in state and tickets | `revoked:{jti}`, `login-fail`, `login-lock`, `sso-state:{state}`, `sso-ticket:{ticket}` | §1 |
 | **Cache Redis** | Rating statistics, 60 s, versioned keys | `rating:{provider_id}:{statistics_version}` | §10 |

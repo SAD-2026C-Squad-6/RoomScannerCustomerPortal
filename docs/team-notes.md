@@ -41,7 +41,7 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 **For:** Kiếm Minh (#36, #38, #40), Ngọc Tài (#37, #39)
 
 - [ ] **#38 / #40:** PP creates our Kafka username and password (SASL/SCRAM over TLS) and sends them to us. We don't create Kafka users ourselves. Each team can write only to its own request topics and read only its own reply topics.
-- [ ] **#40:** resend rule for all partner calls: wait 5 s for a reply, then resend up to 3 times after 2, 4 and 8 s, with the same `messageId` and `correlationId`. Event requests are kept and retried later.
+- [ ] **#40:** resend rule for all partner calls: wait 5 s for a reply, then resend up to 3 times after 1, 3 and 9 s, with the same `messageId` and `correlationId`. Event requests are kept and retried later.
 - [ ] **#36:** a rating request names one `providerId` only, with no branch. All branches of a provider share one rating.
 - [ ] **Still open (next squad meeting):** how PP and CP prove who they are on REST calls (a token or an API key). Until then, REST calls keep the `X-Service-Auth` header.
 
