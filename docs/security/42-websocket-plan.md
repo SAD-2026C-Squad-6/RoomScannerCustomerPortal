@@ -1,0 +1,193 @@
+# Live notification connection and authentication — #42
+
+Status: **proposed for review**, 11 December 2026. Assignee: Minh. Reviewers: Tai (backend) and Nhat Anh (socket client and notifications page, #46). Depends on notification interface #35 and the unapproved [security plan #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md).
+
+This is Sprint 2 preparation, not implementation, runtime evidence or an approved architecture change. Scope: endpoint, wire messages, authentication and how `NotificationPusher` targets one customer. The selected system remains FE Medium, Spring Boot BE Medium modular monolith, with selected Kafka/SSO/event features. This plan cannot establish compliance or marks for the entire Milestone 2 submission.
+
+## 1. Reconcile the M1 design first
+
+The current internal contract §9 already specifies `WS /ws/notifications`, `GET /notifications` and `POST /notifications/{notificationId}/read`. The current component write-up §2.4 already gives Request handling ownership of sockets, with the module's Push sender handing over committed notices. Therefore the earlier presentation concern should now be described as **missing implementation-level authentication/delivery details**, not a claim that the latest design has no WebSocket flow.
+
+M1's combined Events & notifications diagram and Sprint 2's separate `premiumevents` and `notification` packages need explicit mapping: this channel belongs to shared Request handling; Nhat Anh owns notification business/inbox logic; Edward owns Premium/events; Tai owns the partner consumer/booking outcome path and reminder job. No socket registry, HTTP session or Kafka consumer belongs inside the notification business entity/repository. Document this mapping in the final C4 when code exists; this card does not redraw the M1 diagram.
+
+## 2. Proposed transport and connection protocol
+
+Use native WebSocket with JSON over WSS, without STOMP/SockJS for this one server-push channel. It matches the existing frontend scaffold. SSE could support one-way updates but would change the selected contract; a broker-based STOMP design adds machinery not currently required. This choice is not a new microservice.
+
+Browser WebSocket's constructor accepts a URL and optional subprotocols, not a custom Authorization-header argument [E1]. Proposed solution: **first-message authentication**. The handshake admits only a short-lived unauthenticated connection, which cannot receive application data. Send the in-memory CP JWE in the first JSON frame; never in the URL, subprotocol, logs or refresh cookie. A separate one-time WS-ticket endpoint is not needed for this initial design.
+
+Backend path: `/ws/notifications`. External same-origin path also `/ws/notifications`, independently proxied with WebSocket Upgrade support; REST uses `/api` with prefix stripping. Configure Vite and deployment proxy for both paths. If `VITE_WS_BASE_URL` is set, it must be a trusted ws/wss origin compatible with the path builder, not user input. Use WSS outside explicit local development.
+
+### State transitions
+
+1. HTTP Upgrade: exact allowlist of browser `Origin` scheme/host/port, expected path, connection budget and TLS/proxy checks. No WebSocket subprotocol is selected initially; reject requests requiring an unsupported subprotocol. Reject unknown/missing/null Origin for this browser-only endpoint. Origin is defense in depth, not authentication; non-browser clients can forge it.
+2. `AWAITING_AUTH`: start a 5-second deadline and accept only a text `auth` frame, maximum 16 KiB. No customer registry entry, business payload, subscription, ping loop or data lookup until authentication succeeds. Idle/invalid clients are closed.
+3. Atomically move to `AUTHENTICATING` on the first auth frame; duplicate auth frames cannot start parallel validation or registration. Validate JWE through the same Security interface as REST (#40): algorithm/key/claims, expiry, account ACTIVE/version/role, live family in PostgreSQL and `revoked:{jti}` in Auth Redis. CUSTOMER only. Neither refresh cookies nor Google's tokens authenticate the socket. Never read a client-supplied customer ID.
+4. On success, atomically register the socket under `customerId=account.account_id`, queue `auth.ok` before any notification frames, then enter `ACTIVE`. Store only necessary validated claims (account ID, role, family ID, jti, version, expiry); discard raw token after validation.
+5. Keep one authenticated identity for that connection. Do not accept re-authentication/account switching in-band. At token expiry close; refresh through HTTPS and open a new socket. This keeps state transitions small and testable.
+6. On close/error/logout, remove registry entry, expiry task and pending send work exactly once. Any queued work checks that the socket is still the same active generation.
+
+Socket handshake route must be exempt from the usual REST bearer requirement **only to allow AWAITING_AUTH**. That is not permission to serve data anonymously. Do not treat Spring's default HTTP Principal as already authenticated or store a global ThreadLocal principal across asynchronous socket callbacks.
+
+### Wire shapes (new control messages are proposals)
+
+```json
+{ "type": "auth", "accessToken": "<CP JWE from memory>" }
+```
+
+```json
+{ "type": "auth.ok", "expiresAt": "2026-12-11T10:15:00Z" }
+```
+
+Existing contract data envelope, now requiring the full contract Notification DTO rather than the shortened example:
+
+```json
+{
+  "type": "notification.created",
+  "notification": {
+    "notificationId": "677a8695-ede1-594d-bc08-3490246d3eca",
+    "kind": "BOOKING",
+    "title": "Booking cancelled",
+    "body": "Your booking was cancelled. Your return payout is pending.",
+    "createdAt": "2026-12-11T10:01:00Z",
+    "readAt": null,
+    "booking": {
+      "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
+      "bookingRef": "bkg_example",
+      "bookingStatus": "CANCELLED",
+      "returnPayoutStatus": "PENDING"
+    }
+  }
+}
+```
+
+Only one kind-specific object is included. EVENT includes brief event/location, up to two PP suggestions with all specified fields and a city search link; SUBSCRIPTION follows §9. No recipient ID, tokens, email address, internal dedupe key or outbox metadata goes on the wire. `notificationId` is the stable deduplication key for repeated frames, not a delivery sequence.
+
+Proposed heartbeat frames: server `{"type":"ping"}`, client `{"type":"pong"}`. Clients otherwise send no business commands; mark-read stays REST. Validate exact message type/fields and string lengths; reject binary frames and malformed input. Never interpret content as HTML or execute arbitrary search links.
+
+Proposed private close codes: 4401 invalid/revoked/expired authentication; 4403 wrong role; 4408 authentication timeout; 4429 connection/rate limit. Standard 1009 means oversized frame, 1008 protocol violation, 1011 dependency/internal failure, 1001 shutdown and 1000 normal cleanup. Close reasons contain no token/account details. A handshake rejection may appear as an opaque browser network failure; frontend must not rely on reading HTTP status from WebSocket construction.
+
+## 3. Authorization throughout the connection
+
+Before sending each notification, recheck Security's current account/family/revocation state using saved claims. Revalidate idle connections at the heartbeat interval, and schedule closure at access expiry. If the token's key is retired, the socket must also be invalidated: retain validated key ID and consult the active validation-key set. Do not retain an authenticated socket indefinitely because the initial JWE was valid.
+
+On successful logout, notify Request handling to close all local connections for that family; auth-version changes close the account's connections. The persistent checks still protect against a missed local close event. Before-delivery checks can race with concurrent logout just as an already-authorized HTTP request can: a frame already transmitted cannot be recalled. State this limit rather than promising instantaneous revocation across networks.
+
+Auth Redis or the Account validation interface unavailable: send no business payload, discard queued payloads and close 1011; reconnect later. The REST inbox likewise follows #40's fail-closed behavior. No fallback to trusting frontend role/subscription state.
+
+EVENT delivery additionally calls a notification-module eligibility interface immediately before push: active Premium, matching favorite instance, valid event status/version and timing. The transport never queries Premium/Event repositories directly. BOOKING/SUBSCRIPTION notices are not Premium-only. Do not make the entire socket require Premium.
+
+**History policy needing agreement with #35:** distinguish published inbox history from pending work. Proposed schema addition `notification.published_at timestamptz NULL` records the first authorized publication to the inbox, independently of socket delivery. A Notification service transaction rechecks current Premium/favorite/event/version/timing before first EVENT publication and sets this field; coordinate locks/version checks with favorite/event/subscription changes through their module APIs. Failed eligibility leaves it NULL and marks the unpublished work SUPPRESSED. Unpublished/SUPPRESSED notices never appear in REST history; a later re-subscription does not resurrect them. The worker, not an ordinary GET, publishes eligible pending work.
+
+Previously published history is preserved after unfavorite, as ERD R17 intends. Filter published EVENT payloads while Premium is inactive; active Premium may read previously published historical snapshots even if unfavorited, while every new live push still checks current eligibility. Apply the same visibility predicate to `total`, cursors and unread counts. If a formerly published notice later becomes ineligible for a live retry, skip the push without reclassifying its historical publication as never published. This explicit migration and policy require Tai/Nhat Anh review; the existing ERD alone does not encode the distinction.
+
+## 4. `NotificationPusher` and the committed delivery flow
+
+Proposed external port, finalized with Nhat Anh in #35:
+
+```java
+public interface NotificationPusher {
+    PushAttempt pushToCustomer(UUID customerId, NotificationPushDto notice);
+}
+```
+
+`NotificationPushDto` is an external immutable DTO, not a JPA entity; it carries the contract payload and only the internal eligibility references needed by the adapter. The serializer maps it to the public Notification DTO. `PushAttempt` distinguishes local queue acceptance, no active socket, suppressed/not eligible and retryable failure. Queue acceptance is not proof the browser displayed or read the notice.
+
+The Request handling adapter owns a concurrency-safe map `customerId -> connection IDs` and bounded serialized sends per connection. Use Spring's supported WebSocket handler/send synchronization facilities; concurrent callers must not write the same session unsafely [E2]. One customer may have multiple tabs/devices; deliver to all that customer's eligible active connections, never a broadcast-to-all followed by frontend filtering. The caller derives customer ID from the persisted notice, never the browser request. Validate recipient consistency before enqueueing; recheck auth and business eligibility when dequeuing for actual send, not only when work first enters the queue.
+
+Aggregate outcome precedence: unpublished notice failing business eligibility is suppressed. For an eligible published notice, any accepted socket queue completes best-effort handling; close failed individual sockets, which recover through the inbox. Zero valid connections is inbox-only completion. A dependency-wide error before any acceptance is retryable. An expired/slow individual socket never suppresses the customer's business notice. Queue acceptance can still be followed by a failed send; durable published history and periodic REST reconciliation cover that case. Test one successful tab alongside one expired or slow tab.
+
+End-to-end booking example:
+
+1. Receptionist accepts/cancels in PP. PP publishes its outcome on the agreed Kafka path. This is distinct from Stripe confirming payment.
+2. CP Partner client consumes and deduplicates/correlates; Booking Outcome service applies the newer accepted outcome and calls Notification's external service API with its DTO.
+3. Proposed same-core transaction propagation joins Booking state, notification insert and channel-specific `core_outbox` work in one transaction. Notification owns its tables; Booking does not call its repository. If a module chooses asynchronous internal delivery instead, it must define a durable intermediate outbox path, not a fire-and-forget event. Tai/Nhat Anh must confirm this transaction boundary.
+4. After commit, the delivery worker selects committed push work, loads the notice and verifies channel/recipient/eligibility. It publishes eligible inbox content in a short Notification service transaction, then calls the port after that transaction commits. Retries preserve notification ID. No socket send occurs inside the database transaction.
+5. Request handling sends to that customer's active connections. On receiving the notice, the frontend updates its inbox; the booking page fetches authoritative order state rather than treating a possibly older notification snapshot as current booking state.
+
+EVENT starts from the dedicated PP event consumer and current Premium/favorite/timing checks; SUBSCRIPTION comes from its own business module. The WebSocket layer does not duplicate Kafka correlation, PP retry or the two-month scheduling logic.
+
+`notification`, `notification_suggestion` and `core_outbox` remain the durable stores. Preserve a separate IN_APP/EMAIL identity: proposed unique `dedupe_key` includes customer, kind, immutable business outcome/favorite instance + version **and channel**, so email cannot suppress the in-app row. Exact outcome IDs must follow the agreed contract, not a newly generated retry ID.
+
+No extra delivery table or durable browser ACK is proposed; the nullable publication timestamp above is the proposed schema change. For IN_APP, define `SENT`/`delivered_at` as completed best-effort delivery handling, not read/confirmed display. Offline means inbox-only success and no infinite outbox retry; retryable adapter failures follow bounded worker backoff, with exhausted work marked FAILED and retained for inspection. FAILED/SUPPRESSED are notification statuses, not nonexistent outbox status columns. Inbox visibility requires `channel=IN_APP`, non-null `published_at`, and the history policy; it does not require socket success. Published notices remain visible through push failures; unpublished exhausted work needs reviewed replay/publication. `read_at` changes only through authorized REST mark-read of a visible notice.
+
+For this single-process initial topology, run one non-overlapping IN_APP delivery worker; no invented lease/status columns are assumed. Proposed outbox mapping: `aggregate_type=NOTIFICATION`, `aggregate_key=notification_id`, `aggregate_version=1`, `event_type=SEND_IN_APP`; EMAIL uses a different event type. Select due rows with `delivered_at IS NULL AND attempt_count < 5`, atomically increment the attempt before handing off, then persist completion or `available_at`/`last_error`. Suggested retries are 1, 5, 15 and 60 seconds after the first attempt. Exhausted rows remain retained with attempt_count=5 and their notification FAILED; the selector must exclude them. Explicit operator replay can reset a reviewed row; no new notification ID is generated.
+
+For offline/suppressed/accepted handling, outbox `delivered_at` means the attempt workflow is finished; it does not certify browser receipt. Keep notification delivery_status consistent with that outcome. The worker never holds the business transaction open across network I/O. If future work needs parallel workers/replicas, it needs a separately reviewed claim/lease mechanism and fan-out, not this single-worker assumption.
+
+The worker can crash after send but before marking completion, so duplicate frames are expected. A dropped frame while a socket stays open is also possible. The inbox is the recovery source; this plan does not claim exactly-once push or guaranteed browser delivery.
+
+## 5. Reconnect and inbox consistency
+
+Nhat Anh's socket service owns transport; notification hooks own state changes; UI renders view models. Auth module remains the sole writer of auth state. The inspected scaffold currently retries every close and treats `onopen` as connected; it must instead wait for `auth.ok` before reporting readiness or calling recovery.
+
+Proposed recovery sequence on **every auth.ok**, including first connection:
+
+1. Start buffering notification frames in a bounded buffer.
+2. Request newest `GET /notifications?unreadOnly=false`; merge REST items and buffered frames by `notificationId`, then drain the buffer. Preserve a locally confirmed `readAt` against an older pushed snapshot; reconcile it on the next REST read. Reading a toast does not mark it read.
+3. Paginate older history with the server cursor; use stable ordering `(created_at DESC, notification_id DESC)` and bind cursor to customer/filter. Document this tie-breaker/index refinement in #35. Do not assume UUID or timestamp is a gap-free commit sequence, or that the first page contains every missed item.
+4. Reconcile the newest page and subscription status on reconnect, foreground/focus and every 60 seconds while the UI is visible; expose normal history pagination for older items. At the known subscription expiry boundary, hide EVENT view models immediately pending authoritative recheck. An inactive response purges EVENT payloads from cached pages/toasts and obtains filtered counts from the server. Replace authoritative visible-page state rather than only upserting, so newly hidden items disappear. This cannot erase information already received; it makes the current UI follow entitlement changes. Missed pushes for published notices remain retrievable, but this does not guarantee a toast for every notice created during a long offline period. Avoid absolute “nothing is missed” wording.
+5. If the buffer fills or recovery fails, discard buffered display state safely and restart inbox synchronization with a visible retry state. Do not silently mark unread items as read or manufacture a total unread count from a single page.
+
+Reconnect with bounded exponential backoff plus jitter (initial 1 second, cap 30 seconds). Reset backoff after 60 seconds authenticated stability, not each raw handshake. Pause while offline; reconnect on network recovery. For 4401 allow one refresh through the existing shared HTTP/auth coordinator across consecutive failed connections; reset this budget only after 60 seconds authenticated stability or explicit new login. Reconnect if refresh succeeds; a repeated rejection stops the loop and asks for sign-in. 4403/protocol errors stop automatic retries; limits/1011 use backoff; deliberate logout/unmount never reconnects. Background tabs may be throttled: heartbeat closure is recoverable, not proof of credential failure.
+
+Close the old socket before replacing it after token refresh; stale callbacks must carry a generation ID and cannot update the new account's inbox. Clear notification state on logout/account switch. Preserve payment idempotency keys and never issue payment/cancellation mutations from the socket callback.
+
+## 6. Operating limits and deployment
+
+Initial configurable limits to validate under load, not rubric-prescribed constants: auth deadline 5 seconds; heartbeat every 30 seconds with a 60-second response deadline; client frames max 16 KiB; server Notification max 64 KiB; send queue max 100 frames or 256 KiB per socket; send timeout 10 seconds; 5 active sockets per customer, 20 unauthenticated sockets per source IP, and 1,000 total per process. Apply handshake throttling and trusted-proxy IP extraction. Log bounded metadata/counters only. These controls and strict Origin checking address common WebSocket abuse risks [E3].
+
+After auth, accept only one pong per outstanding server ping; close unsolicited or repeated control messages as protocol violations. Add a per-connection token bucket (proposed burst 5 frames, replenishment 1/second) and 32 KiB/second input-byte cap. Enforce limits during fragmented-frame assembly, with total message size and 5-second assembly deadline, before unbounded JSON parsing. These are proposed settings requiring implementation/load verification.
+
+If a DTO exceeds the frame limit, do not truncate silently: retain the published inbox record, fail/log the push attempt with its ID and recover by REST. Slow clients are disconnected with a retryable failure and can resynchronize. Disable optional compression initially; pin/test proxy timeout above the heartbeat window. Container shutdown closes sockets, stops the single worker and leaves committed inbox/outbox work recoverable.
+
+**Initial topology assumption: one CP backend process handles HTTP, sockets and delivery work.** This is compatible with a modular monolith and does not require putting both teams on one machine. Dockerize the CP app and infrastructure, and coordinate cross-machine CP–PP networking/Kafka placement with #38 and deployment owners.
+
+Two backend replicas with process-local registries are **not** supported by this adapter: a worker on replica A cannot reach a customer attached to B. Sticky sessions alone do not fix that. Before enabling replicas, design/test shared fan-out or a broker relay with destination routing to all socket owners and defined failure semantics. Do not repurpose the CP–PP Kafka consumer group as fan-out: group load balancing is not delivery to every replica. Do not claim scalable replica delivery merely because the app is Dockerized.
+
+Medium deployment requirements and the M2 Deployment rubric describe different detail levels; both need a separate squad topology checklist. This one-CP-process proposal does not satisfy the Excellent microservice/multi-machine deployment description by itself. API Gateway/Service Discovery obligations from the supplied rubric must be resolved in that deployment plan, not silently removed here.
+
+## 7. Requirements, rubric and acceptance evidence
+
+| Source/criterion | What this plan supports | Evidence still required |
+|---|---|---|
+| #42 acceptance | Endpoint, messages, token checks, one-customer pusher | Tai/Nhat Anh review and agreed interface/control messages. |
+| CP-EVENT-M02/M03 | Event/location, top-two suggestions, city search link | End-to-end PP fixture then real PP demonstration, including fewer than two available suggestions. |
+| CP-EVENT-U01/U02/U03 selected | Dedicated consumer → eligible favorite notice → live UI | Correlation/dedupe, immediate/ongoing and scheduled two-month cases; no claim that M1 bonus wording removes M2 scope. |
+| Booking outcomes and emails | PP outcome becomes durable inbox/push; email remains separate | Accept/reject/cancel/payout cases; booking confirmation email and Premium-expiry email verified separately. |
+| BE Medium / Architecture rubric Good | Interface + DTO boundaries, Request handling transport, layered modules | Code architecture tests/review and final C4 matching actual code. Kafka is not proof of Ultimo microservices. |
+| UX/UI 6 points | Reconnect/loading/error states and usable inbox | Responsive desktop/mobile, accessible status text/live-region policy, deduplicated non-disruptive toast, retry and read controls; full heuristics/pattern assessment elsewhere. |
+| Backend 6 / API Integration 2 | Auth isolation, DTO minimization and reliable persisted state | Executed failure/concurrency tests and real CP–PP integration; all selected features still need their own evidence. |
+| Deployment 2 | Proxy WSS, Docker, explicit topology limitations | Reproducible deployment and network tests on agreed machines; not just localhost screenshots. |
+| Teamwork 4 / Presentation 3 | Card/PR/reviewer handoffs and explainable tradeoffs | Actual GitHub contributions/reviews, declaration and technical explanation by each member. No marks guaranteed by a plan. |
+
+Acceptance tests for implementation:
+
+- Browser handshake plus first-frame authentication; invalid Origin, missing/expired/revoked JWE, wrong role, timeout, oversized/binary/unknown frames rejected with zero business data sent.
+- Two customers plus multiple tabs: only intended customer's sessions receive the DTO. Tampered recipient/subscription requests cannot redirect it.
+- Expiry/logout/auth-version/key retirement and Redis/DB outage block subsequent sends; no retry storm or stale-account callback updates.
+- Premium expiry/unfavorite/event-version change before first publication suppresses new EVENT work and never exposes it as history later; published history follows the agreed policy. BOOKING still works for standard customers; expired entitlement purges EVENT UI data/counts. Test re-subscription, suppressed rows, and publication transaction races.
+- Multi-tab mixed success uses the defined aggregate outcome; frame/byte floods and fragmented inputs stay bounded; consecutive 4401 failures consume only one refresh budget.
+- Transaction rollback sends nothing; committed notice + outbox survive process restart; duplicate worker delivery yields one UI item; disconnected/slow customer can recover through inbox.
+- Lost frame without disconnection, first connect, reconnect during REST fetch, >1 page offline, identical timestamps and read-state races reconcile without claiming gap-free history.
+- Real PP receptionist accept/cancel leads to CP notice; Stripe completion alone does not incorrectly display receptionist acceptance. Cancellation/payout statuses remain separate.
+- Event content includes required fields and correct city link; no HTML injection or untrusted external redirect. Screen-reader announcements and mobile layout tested.
+- Proxy upgrade, heartbeat, graceful restart and connection/queue limits tested; proposed targets: healthy staging p95 commit-to-visible <2 seconds at 100 connected clients, no cross-customer leaks, bounded memory. These are team acceptance proposals, not measured outcomes.
+
+## 8. Handoff and source record
+
+Before implementation, Tai/Nhat Anh must agree first-frame auth, full DTO and close codes, port result semantics, transaction boundary, EVENT history policy, cursor behavior and single-process topology. Edward reviews any reliance on #40 refresh handling. Then synchronize accepted contract/dictionary wording and final C4; do not edit those silently as part of this proposal. #35's logging-only stub remains until the real channel exists. Record actual review feedback, merge a linked PR and follow board stages before Done.
+
+Baseline: RoomScanner `54d93032b5bfd386273eaab5f376bb8a97e6ad6e`; frontend scaffold `58fea34639ef00f6ed291cd6ed1cd9e41c026179` on `origin/feature/27-frontend-skeleton` (not claimed merged). Sources:
+
+- [Internal contract §9](../api-contract/Team12_API_Contract_Internal.md): endpoint, envelope, Notification fields and email policy.
+- [Component write-up §2.4/2.5 and Events & notifications](../diagram/BE%20docs/BE-component-diagrams.md): transport ownership, committed outbox and existing M1 flow.
+- [Data dictionary §8](../diagram/ERD%20docs/CP-data-dictionary.md): channel, status, favorite reference, snapshots and recipient.
+- [CP SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), event eligibility/content and booking requirements; [Common v1.1](../milestone%20requirement/CommonRequirements_v1.1.md), BE-M01–M06 and DEP-M01/M02.
+- M2 rubric pasted by Minh in this conversation: 6/7/6/4/2/2/3 points; plan mapping above is interpretation, not lecturer approval.
+- [#35](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/35), [#42](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/42); frontend `shared/socket/socketClient.js`, `shared/config/apiPaths.js` and auth coordinator at the scaffold commit.
+- [E1 — MDN WebSocket constructor](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket): browser API boundary.
+- [E2 — Spring WebSocket server API](https://docs.spring.io/spring-framework/reference/web/websocket/server.html): handlers, origins and concurrent-send considerations; use the version compatible with Tai's pinned Boot build.
+- [E3 — OWASP WebSocket Security](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html): authentication, Origin, limits and safe logging. Consulted 11 December 2026.
+
+No RentXE access, runtime changes, Google configuration or shared contract/diagram edits were performed for this plan. External guidance informs the choices; it does not prescribe this exact wire protocol or prove it works.
