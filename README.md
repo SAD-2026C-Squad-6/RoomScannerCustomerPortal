@@ -19,14 +19,16 @@ RoomScannerCustomerPortal/
 |---|---|---|
 | Git | any recent | cloning, branches |
 | JDK | **25** (e.g. Eclipse Temurin 25) | the backend. Set `JAVA_HOME` to it and put its `bin` first on `PATH`; check with `java -version` |
-| Node.js | **22 LTS** | the frontend (`npm install`, `npm run dev`) |
+| Node.js | **22**, version 22.22.2 or newer | the frontend. Install with `npm ci` (exact versions from the lockfile), run with `npm run dev` |
 | Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, RustFS) and Kafka |
 
 Maven does **not** need installing: the backend includes the Maven wrapper, so run `./mvnw` (Windows: `mvnw.cmd`).
 
 Shared editor settings are in `.editorconfig` (2-space indent, 4 for Java and XML, LF line endings). Most editors pick it up automatically; VS Code needs the EditorConfig extension.
 
-How to run the stack and how to add a module or a page are added here as #26 (backend), #27 (frontend) and #28 (docker-compose) are merged.
+How to run the stack and how to add a module or a page are added here as #26 (backend), #27 (frontend) and #28 (docker-compose) are merged. Until then:
+
+- **Frontend (#27, merged):** see [frontend/README.md](frontend/README.md). In short: `cd frontend`, `npm ci`, `npm run dev`.
 
 ## How we work
 
@@ -35,8 +37,21 @@ How to run the stack and how to add a module or a page are added here as #26 (ba
 - Every piece of work has a card on the board **RoomScanner Customer Portal**, with an assignee, a reviewer, a size and a target date.
 - **One branch per card.** Work is merged into `dev` only through a pull request (see below).
 - A PR is approved by a member who **did not write it**. Nobody reviews their own card.
-- Cards move **one stage at a time**: In Progress → Review → Staging → Done.
 - Commit from your own GitHub account, small and often.
+
+### Board stages
+
+Cards move **one stage at a time**, without skipping any:
+
+| Stage | A card is here when |
+|---|---|
+| In Progress | someone is working on it on a card branch |
+| Review | its PR into `dev` is open and waiting for review |
+| Staging | the PR is merged into `dev`, and the feature has been tested there together with the rest (frontend → backend → database) |
+| Deployment | it runs in the Docker stack (`docker compose up`), with evidence on the card: a screenshot, a log or the steps checked |
+| Done | everything in the card's Definition of Done is ticked |
+
+Docs-only and setup cards still pass through Deployment. Write "Deployment check not applicable" and the reason on the card, then move it on.
 
 ### `dev` and `main`
 
@@ -45,11 +60,11 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 ```
 
 - **`dev` is the default branch.** Start every card branch from the latest `dev` and open its PR into `dev`.
-- A PR into `dev` needs one approval from a member who did not write it, and no conflicts. Then it is merged.
+- A PR into `dev` is merged when it has **one approval** from a member who did not write it, the **`CI result` check passes**, and there are no conflicts.
 - Everyone tests on `dev`: features working together, frontend → backend → database.
-- **At the end of each sprint**, once `dev` works end to end, Tài opens one PR from `dev` into `main`. Only Tài can approve it. `main` always holds the last tested sprint.
+- **At the end of each sprint**, once `dev` works end to end, a teammate opens one PR from `dev` into `main`, and Tài reviews and approves it. Only Tài can approve PRs into `main`, so Tài never opens this PR (nobody can approve their own PR). `main` always holds the last tested sprint.
 - After that merge, `main` is merged back into `dev` so the two match.
-- Always merge with **Create a merge commit**. Squash and rebase are turned off: they would hide who wrote each commit and make `dev` and `main` drift apart.
+- Always merge with **Create a merge commit**; squash and rebase are turned off. A merge commit keeps every original commit as it was and shows when each card was merged into `dev` and each sprint into `main`. It also keeps `dev` and `main` sharing the same history, so the next sprint merge has no conflicts.
 - A bug found on `main` is fixed on a `fix/` branch into `dev`, and reaches `main` at the next sprint merge.
 - Nobody pushes straight to `dev` or `main`.
 
