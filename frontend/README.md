@@ -30,8 +30,19 @@ src/
 │   ├── http/            HTTP library: Bearer token, one refresh on 401, one ApiError shape (FE-S03)
 │   ├── config/          URL configs: API paths and browser routes (FE-S02)
 │   └── socket/          Socket client for WS /ws/notifications
+├── styles/global.css    Tailwind import, design tokens (@theme) and base styles
 └── mocks/               MSW handlers, copied from the API contract examples
 ```
+
+## Styling
+
+[Tailwind CSS](https://tailwindcss.com) v4, through the `@tailwindcss/vite` plugin. There is no config file and no
+component `.css` files: style with utility classes in `className`.
+
+- Colours and fonts come from the tokens in `src/styles/global.css` (`@theme`), e.g. `bg-primary`, `text-danger`.
+  Add a token there instead of repeating a hex value.
+- A style used by more than one page becomes a Common UI component in `shared/ui/` (FE-M01), e.g. `Button`, `Label`.
+- A long or repeated class list inside one file goes in a constant at the top (e.g. `INPUT` in `LoginForm`).
 
 ## Rules (checked in review)
 
