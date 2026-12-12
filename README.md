@@ -33,10 +33,25 @@ How to run the stack and how to add a module or a page are added here as #26 (ba
 ### Cards and reviews
 
 - Every piece of work has a card on the board **RoomScanner Customer Portal**, with an assignee, a reviewer, a size and a target date.
-- **One branch per card.** Work is merged to `main` only through a pull request.
+- **One branch per card.** Work is merged into `dev` only through a pull request (see below).
 - A PR is approved by a member who **did not write it**. Nobody reviews their own card.
 - Cards move **one stage at a time**: In Progress → Review → Staging → Done.
 - Commit from your own GitHub account, small and often.
+
+### `dev` and `main`
+
+```
+card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of each sprint, Tài approves──▶ main
+```
+
+- **`dev` is the default branch.** Start every card branch from the latest `dev` and open its PR into `dev`.
+- A PR into `dev` needs one approval from a member who did not write it, and no conflicts. Then it is merged.
+- Everyone tests on `dev`: features working together, frontend → backend → database.
+- **At the end of each sprint**, once `dev` works end to end, Tài opens one PR from `dev` into `main`. Only Tài can approve it. `main` always holds the last tested sprint.
+- After that merge, `main` is merged back into `dev` so the two match.
+- Always merge with **Create a merge commit**. Squash and rebase are turned off: they would hide who wrote each commit and make `dev` and `main` drift apart.
+- A bug found on `main` is fixed on a `fix/` branch into `dev`, and reaches `main` at the next sprint merge.
+- Nobody pushes straight to `dev` or `main`.
 
 ### Branch names
 
