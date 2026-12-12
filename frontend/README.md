@@ -31,7 +31,7 @@ src/
 │   ├── config/          URL configs: API paths and browser routes (FE-S02)
 │   └── socket/          Socket client for WS /ws/notifications
 ├── styles/global.css    Tailwind import, design tokens (@theme) and base styles
-└── mocks/               MSW handlers, copied from the API contract examples
+└── mocks/               MSW mocks from the API contract: one file per module in handlers/, listed in handlers.js
 ```
 
 ## Styling
@@ -58,7 +58,7 @@ component `.css` files: style with utility classes in `className`.
   pattern such as `:providerId`.
 - The session (signed in, role) is read with `useSession()` from `shared/state/authStore`.
 - Each Shared state value has one writer (see the read/write table in the FE container doc).
-- New endpoints: add the path to `shared/config/apiPaths.js` and a mock to `src/mocks/handlers.js`.
+- New endpoints: add the path to `shared/config/apiPaths.js`, and a mock (with a test) to the module's file in `src/mocks/handlers/`. A new file is added to the list in `src/mocks/handlers.js`.
 
 The login is the worked example of the full chain: `pages/LoginPage` → `LoginForm` (UI) → `useLogin` (hook) →
 `authService` (service).
