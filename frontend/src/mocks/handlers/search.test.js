@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { AMENITY_OPTIONS } from '../../modules/search/constants/searchOptions'
 import { searchService } from '../../modules/search/services/searchService'
 import { TIMEOUT_KEYWORD } from './searchRules'
 
@@ -30,6 +31,13 @@ describe('GET /search mock', () => {
     expect(providers.every((p) => p.type === 'HOMESTAY')).toBe(true)
     expect(providers.every((p) => p.roomTypes.includes('BUNK') || p.amenities.includes('KITCHEN'))).toBe(true)
     expect(providers.some((p) => !p.roomTypes.includes('BUNK'))).toBe(true) // OR, not AND
+  })
+
+  it.each(AMENITY_OPTIONS)('finds "$label", ticked or typed', async ({ value, label }) => {
+    const { providers } = await search({ amenities: [value] })
+    expect(providers.length).toBeGreaterThan(0)
+    expect(providers.every((p) => p.amenities.includes(value))).toBe(true)
+    expect((await search({ keyword: label })).providers).toEqual(providers)
   })
 
   // The two examples of the SRS: CP-SEARCH-S01 and CP-SEARCH-M01.

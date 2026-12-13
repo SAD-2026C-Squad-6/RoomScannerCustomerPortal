@@ -23,8 +23,9 @@ const TYPE_WORDS = { resort: 'RESORT', hotel: 'HOTEL', motel: 'MOTEL_HOSTEL', ho
 const FEATURE_WORDS = {
   bunk: 'BUNK', single: 'SINGLE_TWIN', twin: 'SINGLE_TWIN', double: 'DOUBLE',
   wifi: 'FREE_WIFI', kitchen: 'KITCHEN', washing: 'WASHING_MACHINE', pets: 'PETS_ALLOWED',
+  bathroom: 'PRIVATE_BATHROOM', conditioning: 'AIR_CONDITIONING', disabled: 'DISABLED_FACILITIES',
 }
-const IGNORED_WORDS = ['free', 'bed', 'room', 'machine', 'allowed']
+const IGNORED_WORDS = ['free', 'bed', 'room', 'machine', 'allowed', 'private', 'air', 'facilities']
 
 // The error to answer when the search can't be run; undefined when it is fine.
 export function searchError(params) {

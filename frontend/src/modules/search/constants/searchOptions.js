@@ -15,12 +15,15 @@ export const ROOM_TYPE_OPTIONS = [
   { value: 'DOUBLE', label: 'Double Bed' },
 ]
 
-// The contract has 3 more codes (PRIVATE_BATHROOM, AIR_CONDITIONING, DISABLED_FACILITIES); the wireframe shows these 4.
+// The wireframe shows the first 4. Both portals agreed on all 7 (squad meeting 11 Dec).
 export const AMENITY_OPTIONS = [
   { value: 'FREE_WIFI', label: 'Free WiFi' },
   { value: 'KITCHEN', label: 'Kitchen' },
   { value: 'WASHING_MACHINE', label: 'Washing machine' },
   { value: 'PETS_ALLOWED', label: 'Pets allowed' },
+  { value: 'PRIVATE_BATHROOM', label: 'Private bathroom' },
+  { value: 'AIR_CONDITIONING', label: 'Air conditioning' },
+  { value: 'DISABLED_FACILITIES', label: 'Disabled facilities' },
 ]
 
 // Filter groups shown in the sidebar. `key` is the field name inside `filters`.
