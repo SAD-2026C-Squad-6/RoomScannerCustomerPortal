@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
+import { resetBookingMocks } from '../../../mocks/handlers/booking'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { BookingTable } from './BookingTable'
@@ -19,7 +20,10 @@ const group = (name) => screen.getByRole('region', { name })
 const row = (provider) => screen.getByText(provider).closest('li')
 
 describe('BookingTable', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    resetBookingMocks()
+  })
 
   it('shows the three groups, two bookings in each', async () => {
     renderTable()
@@ -52,6 +56,19 @@ describe('BookingTable', () => {
     await screen.findByText('Yarra Laneway Inn')
     fireEvent.click(within(row('Yarra Laneway Inn')).getByRole('button', { name: 'Request cancellation' }))
     expect((await screen.findByRole('alert')).textContent).toBe('This booking can no longer be cancelled: the stay has started.')
+  })
+
+  it('says the booking cannot be cancelled when a cancellation is already open', async () => {
+    const requestCancellation = async () => {
+      renderTable()
+      await screen.findByText('Harborview Hostel')
+      fireEvent.click(within(row('Harborview Hostel')).getByRole('button', { name: 'Request cancellation' }))
+    }
+    await requestCancellation()
+    await screen.findByText('Cancellation requested')
+    cleanup() // leave the page and come back
+    await requestCancellation()
+    expect((await screen.findByRole('alert')).textContent).toBe('This booking cannot be cancelled right now.')
   })
 
   it('opens the details modal and closes it', async () => {

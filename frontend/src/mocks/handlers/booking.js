@@ -9,12 +9,17 @@ import { MOCK_PROVIDERS } from '../data/searchData'
 // Things to try:
 //   POST /orders      → prices come from the search mock's rooms (nights × quantity × price per night).
 //                       Room "mock-bc-double" (Bondi Coast Suites) answers 409 INSUFFICIENT_AVAILABILITY.
-//   cancel            → "mock-bk-pending" works (202). "mock-bk-active" fails: its stay has already started (409).
+//   cancel            → "mock-bk-pending" works (202). Leave the page, come back and cancel it again: 409 NOT_CANCELLABLE,
+//                       a cancellation is already open (forgotten on reload).
+//                       "mock-bk-active" fails: its stay has already started (409 CANCELLATION_WINDOW_CLOSED).
 //   GET /orders/{id}  → only for the mock bookings above; any other id falls through to the payment mocks.
 
 const url = (path) => `${API_BASE_URL}${path}`
 const error = (status, code, message, details = []) => HttpResponse.json({ code, message, details }, { status })
 const today = () => new Date().toISOString().slice(0, 10)
+
+const openCancellations = new Set() // order ids with a cancellation that PP has not answered yet
+export const resetBookingMocks = () => openCancellations.clear()
 
 const ROOM_NAMES = { BUNK: 'Bunk Bed', SINGLE_TWIN: 'Single/Twin Bed', DOUBLE: 'Double Bed' }
 
@@ -72,8 +77,10 @@ export const bookingHandlers = [
   http.post(url('/orders/:orderId/cancel'), ({ params }) => {
     const booking = ALL_MOCK_BOOKINGS.find((b) => b.orderId === params.orderId)
     if (!booking) return error(404, 'ORDER_NOT_FOUND', 'No such order.')
-    if (!['PENDING_APPROVAL', 'CONFIRMED'].includes(booking.status)) return error(409, 'NOT_CANCELLABLE', 'This booking cannot be cancelled.')
+    const isOpen = openCancellations.has(booking.orderId)
+    if (isOpen || !['PENDING_APPROVAL', 'CONFIRMED'].includes(booking.status)) return error(409, 'NOT_CANCELLABLE', 'This booking cannot be cancelled.')
     if (booking.checkIn <= today()) return error(409, 'CANCELLATION_WINDOW_CLOSED', 'The first stay day has started.')
+    openCancellations.add(booking.orderId)
     return HttpResponse.json({ orderId: booking.orderId, bookingRef: booking.bookingRef, cancellationStatus: 'REQUESTED' }, { status: 202 })
   }),
 
