@@ -11,5 +11,7 @@ export const providerService = {
 
   // GET /providers/{id}/rating-stats
   // → { overall: { average, count }, subcategories: { service, friendliness, room }, totalReviews, comments, commentsCursor }
-  getRatings: (providerId) => httpClient.get(API_PATHS.providers.ratingStats(providerId)),
+  // `comments` are the 20 newest reviews; send `commentsCursor` back to get the next 20.
+  getRatings: (providerId, commentsCursor) =>
+    httpClient.get(API_PATHS.providers.ratingStats(providerId), { params: { commentsCursor } }),
 }

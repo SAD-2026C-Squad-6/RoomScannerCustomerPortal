@@ -113,4 +113,58 @@ describe('ProviderDetails', () => {
     renderProvider('mock-harborview-hostel', { query: '' })
     expect(roomList().getByRole('link', { name: /Choose a city and dates/ }).getAttribute('href')).toBe(ROUTES.search)
   })
+
+  it('shows the 4 newest reviews, and the rest 20 at a time in the window', async () => {
+    renderProvider('mock-harborview-hostel')
+    const reviews = within(await screen.findByRole('region', { name: 'Reviews' }))
+    expect(reviews.getAllByRole('listitem')).toHaveLength(4)
+
+    fireEvent.click(reviews.getByRole('button', { name: 'See all reviews' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'All reviews' }))
+    expect(dialog.getByText('Showing 20 of 128 reviews, newest first')).toBeTruthy()
+    expect(dialog.getAllByRole('listitem')).toHaveLength(20)
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Load more reviews' }))
+    expect(await dialog.findByText('Showing 40 of 128 reviews, newest first')).toBeTruthy()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(reviews.getAllByRole('listitem')).toHaveLength(4) // the page still shows 4
+  })
+
+  it.each([
+    ['mock-nha-be-garden-motel', 2],
+    ['mock-cu-chi-countryside-homestay', 4],
+  ])('has no "See all reviews" when everything is already on the page (%s)', async (providerId, count) => {
+    renderProvider(providerId)
+    const reviews = within(await screen.findByRole('region', { name: 'Reviews' }))
+    expect(reviews.getAllByRole('listitem')).toHaveLength(count)
+    expect(reviews.queryByRole('button')).toBeNull()
+  })
+
+  it('says "No reviews yet" when there are none', async () => {
+    renderProvider('mock-banana-leaf-homestay')
+    expect(await screen.findByText('No reviews yet')).toBeTruthy()
+  })
+
+  it('keeps the loaded reviews when the next 20 fail, and tries again', async () => {
+    let isDown = true
+    server.use(
+      http.get(`${API_BASE_URL}/providers/:providerId/rating-stats`, ({ request }) =>
+        isDown && new URL(request.url).searchParams.has('commentsCursor')
+          ? HttpResponse.json({ code: 'INTERNAL_ERROR', message: 'Reviews are not available.', details: [] }, { status: 500 })
+          : undefined,
+      ),
+    )
+    renderProvider('mock-harborview-hostel')
+    fireEvent.click(await screen.findByRole('button', { name: 'See all reviews' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Load more reviews' }))
+    expect((await dialog.findByRole('alert')).textContent).toContain('Reviews are not available.')
+    expect(dialog.getAllByRole('listitem')).toHaveLength(20)
+
+    isDown = false
+    fireEvent.click(dialog.getByRole('button', { name: 'Try again' }))
+    expect(await dialog.findByText('Showing 40 of 128 reviews, newest first')).toBeTruthy()
+  })
 })

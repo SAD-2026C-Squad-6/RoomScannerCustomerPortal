@@ -4,6 +4,7 @@ import { useProviderRatings } from '../hooks/useProviderRatings'
 import { useProviderRooms } from '../hooks/useProviderRooms'
 import { RoomList } from './available-rooms/RoomList'
 import { ProviderHeader } from './provider-header/ProviderHeader'
+import { ReviewList } from './provider-reviews/ReviewList'
 import { RatingGrid } from './rating-grid/RatingGrid'
 
 // The provider page (wireframe): header, rating statistics, available rooms and reviews, one under the other.
@@ -48,6 +49,17 @@ export function ProviderDetails({ providerId }) {
         onViewDetails={viewDetails}
         onRetry={rooms.reload}
       />
+      {/* The reviews come with the ratings: while those load or fail, the rating box above says so. */}
+      {ratings.status === 'success' && (
+        <ReviewList
+          reviews={ratings.ratings.comments}
+          totalReviews={ratings.ratings.totalReviews}
+          hasMore={ratings.ratings.commentsCursor !== null}
+          isLoadingMore={ratings.isLoadingMore}
+          moreErrorMessage={ratings.moreErrorMessage}
+          onLoadMore={ratings.loadMoreReviews}
+        />
+      )}
     </section>
   )
 }
