@@ -1,7 +1,8 @@
 # Data stores for the Customer Portal backend (card #28).
 # Start:  cd infra && cp .env.example .env && docker compose up -d
 # Stop:   docker compose down        (add -v to also wipe the data)
-# Kafka is not here: where it runs for the squad is decided in #38.
+# Kafka is not here: Team 11 hosts the squad's broker (#38).
+# Setup and explanation: docs/setup/docker-guide.md
 name: roomscanner-cp
 
 services:
