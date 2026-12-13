@@ -53,7 +53,7 @@ Cards move **one stage at a time**, without skipping any:
 | Deployment | it runs in the Docker stack (`docker compose up`), with evidence on the card: a screenshot, a log or the steps checked |
 | Done | everything in the card's Definition of Done is ticked |
 
-Docs-only and setup cards still pass through Deployment. Write "Deployment check not applicable" and the reason on the card, then move it on.
+Cards with nothing to run (documents, plans, editor settings) still pass through Deployment: write "Deployment check not applicable" and the reason on the card, then move it on. Anything runnable (code, Docker, infra) needs real Docker evidence, even if it is a setup card.
 
 ### `dev` and `main`
 
@@ -66,7 +66,7 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 - Everyone tests on `dev`: features working together, frontend → backend → database.
 - **At the end of each sprint**, once `dev` works end to end, a teammate opens one PR from `dev` into `main`, and Tài reviews and approves it. Only Tài can approve PRs into `main`, so Tài never opens this PR (nobody can approve their own PR). `main` always holds the last tested sprint.
 - After that merge, `main` is merged back into `dev` so the two match.
-- Always merge with **Create a merge commit**; squash and rebase are turned off. A merge commit keeps every original commit as it was and shows when each card was merged into `dev` and each sprint into `main`. It also keeps `dev` and `main` sharing the same history, so the next sprint merge has no conflicts.
+- Always merge with **Create a merge commit**; squash and rebase are turned off. A merge commit keeps every original commit as it was and shows when each card was merged into `dev` and each sprint into `main`. It also keeps `dev` and `main` sharing the same history, which means fewer repeated-history problems at the next sprint merge.
 - A bug found on `main` is fixed on a `fix/` branch into `dev`, and reaches `main` at the next sprint merge.
 - Nobody pushes straight to `dev` or `main`.
 

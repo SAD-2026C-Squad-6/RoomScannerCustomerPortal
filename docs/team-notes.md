@@ -11,6 +11,29 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 13 Dec — Account, login and profile decisions (PRs #49, #58)
+**For:** Edward (#44, #56), Minh (#40), Nhật Anh (FE pages that show the profile), Tài (#26)
+**Why:** decided in the reviews of the security plan (#49) and the account/profile addendum (#58, merged, `docs/api-contract/Account-Profile-Addendum-Proposed.md`).
+
+- [ ] **Refresh token in an HttpOnly cookie** (#49, S1): the session survives a reload and the return from Stripe. Single tab only for Sprint 3; cross-tab coordination is later. CSRF uses Spring's cookie repository.
+- [ ] **Lockout:** 5 wrong passwords in 60 s lock the account for **15 minutes**. The answer is `423` with `Retry-After` (seconds); the frontend shows a countdown from it.
+- [ ] **Passport:** never shown in full. The profile returns `passportNumberMasked` (last 4 characters, e.g. `•••••1234`), read-only.
+- [ ] **Avatar:** JPEG and PNG only in Sprint 3, max 5 MiB, stored as a 256×256 JPEG in RustFS; WebP later.
+- [ ] **Activation page:** an "Activate account" button, not an automatic call when the page opens (differs from wireframe §01 frame 2). Links last 24 h and work once.
+- [ ] **Edward (#44/#56):** update the mocks: `passportNumberMasked`, JPEG/PNG only, `422 INVALID_IMAGE`, a 15-minute lock. Sign out must clear profile, membership, notifications and the booking draft (`useLogout`).
+- [ ] **Minh (#40):** after #49 is agreed, one PR that puts #49 (cookie, `role` in the refresh reply, `GET /auth/csrf`) and the #58 addendum into the Internal contract. Recovery when a refresh answer is lost after rotation also stays in #40.
+- [ ] **Partner logins:** the Kafka username and password from Team 11 and the `X-Service-Auth` secret live only in `.env` / environment variables: never in Git, never in logs.
+- [ ] **Tài (#26):** browsers hide the `Retry-After` header on cross-site calls. Our setup is same-site (Vite proxy / nginx), so it works as is; if the backend is ever called cross-site, send `Access-Control-Expose-Headers: Retry-After`.
+
+### 13 Dec — Working rules from the PR reviews
+**For:** everyone
+
+- [ ] **CI is required:** `CI result` must pass before anything merges into `dev` or `main`. Docs-only PRs pass straight away. A PR opened before 12 Dec has no run yet: press **Update branch** to start one.
+- [ ] **Small fixes:** for a small change (a line or two), Tài pushes the fix to the PR branch, comments what changed, and merges. Bigger changes go back to the author as review comments.
+- [ ] **Branches stay until the sprint ends.** Don't delete merged branches; they are cleaned up after the sprint.
+- [ ] **After a merge:** `git checkout dev && git pull`. If `frontend/` changed, run `npm ci` in `frontend/` again.
+- [ ] **Deployment "not applicable"** is only for docs or editor-only cards. Anything runnable (Docker, infra, code) needs real Docker evidence on the card; for example, #28 shows `docker compose up` working.
+
 ### 12 Dec — New branch flow: `dev` and `main`
 **For:** everyone
 **Why:** the team agreed (12 Dec) to test everything together on `dev` and keep `main` for tested sprints only. Full rules are in the README (PR #48).
@@ -20,7 +43,7 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 ```
 
 - [ ] **`dev` is now the default branch.** Start new card branches from the latest `dev` (`git checkout dev && git pull`, then `git checkout -b <branch>`) and open PRs into `dev`. All open PRs were already moved to `dev`.
-- [ ] A PR into `dev` needs **one approval from a teammate** who didn't write it, and the **`CI result` check** must pass (once CI #54 is merged). If you push again after the approval, it is removed and needs a new one.
+- [ ] A PR into `dev` needs **one approval from a teammate** who didn't write it, and the **`CI result` check** must pass (CI is live since 12 Dec). If you push again after the approval, it is removed and needs a new one.
 - [ ] **Merge commits only.** Squash and rebase are turned off, so every original commit stays as it was and the history shows when each card was merged.
 - [ ] Nobody can push straight to `dev` or `main`. Test features together on `dev` (frontend → backend → database).
 - [ ] **End of each sprint** (first one Mon 14 Dec): **a teammate** opens one PR `dev` → `main`, and Tài reviews and approves it (nobody can approve their own PR, and only Tài approves into `main`). Then `main` is merged back into `dev`.
