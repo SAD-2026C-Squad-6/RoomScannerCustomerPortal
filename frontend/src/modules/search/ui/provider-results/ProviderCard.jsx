@@ -1,5 +1,5 @@
 import { Button, Label } from '../../../../shared/ui'
-import { formatMoney } from '../../utils/formatMoney'
+import { formatMoney } from '../../../../shared/format/formatMoney'
 import { lowestPricePerNight } from '../../utils/providerSummary'
 import { ProviderLogo } from './ProviderLogo'
 

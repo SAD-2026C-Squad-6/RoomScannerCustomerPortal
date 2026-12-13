@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cityLabel, toSupportedCities } from './cityLabels'
-import { formatMoney } from './formatMoney'
 import { initialsOf, lowestPricePerNight } from './providerSummary'
-
-describe('formatMoney', () => {
-  it('formats AUD minor units (cents)', () => {
-    expect(formatMoney({ amount: 12000, currency: 'AUD' })).toBe('A$120')
-    expect(formatMoney({ amount: 12050, currency: 'AUD' })).toBe('A$120.50')
-  })
-  it('formats VND as whole đồng, symbol after the number', () => {
-    expect(formatMoney({ amount: 1800000, currency: 'VND' })).toBe('1,800,000 ₫')
-  })
-  it('returns an empty string for missing money', () => {
-    expect(formatMoney(null)).toBe('')
-  })
-})
 
 describe('providerSummary', () => {
   it('picks the cheapest room summary', () => {
