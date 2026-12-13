@@ -167,4 +167,25 @@ describe('ProviderDetails', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Try again' }))
     expect(await dialog.findByText('Showing 40 of 128 reviews, newest first')).toBeTruthy()
   })
+
+  it('starts again from the first 20 when the reviews changed in the meantime', async () => {
+    let hasChanged = false
+    server.use(
+      http.get(`${API_BASE_URL}/providers/:providerId/rating-stats`, ({ request }) =>
+        hasChanged && new URL(request.url).searchParams.has('commentsCursor')
+          ? HttpResponse.json({ code: 'COMMENTS_CHANGED', message: 'Reviews changed.', details: [] }, { status: 409 })
+          : undefined,
+      ),
+    )
+    renderProvider('mock-harborview-hostel')
+    fireEvent.click(await screen.findByRole('button', { name: 'See all reviews' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Load more reviews' }))
+    expect(await dialog.findByText('Showing 40 of 128 reviews, newest first')).toBeTruthy()
+
+    hasChanged = true
+    fireEvent.click(dialog.getByRole('button', { name: 'Load more reviews' }))
+    expect(await dialog.findByText('Showing 20 of 128 reviews, newest first')).toBeTruthy()
+    expect(dialog.queryByRole('alert')).toBeNull()
+  })
 })

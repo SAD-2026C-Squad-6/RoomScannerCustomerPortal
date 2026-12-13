@@ -28,6 +28,19 @@ export function useProviderRatings(providerId) {
     setReloadKey((key) => key + 1)
   }
 
+  // Replaces the statistics and the reviews with the newest ones.
+  const loadFirstReviews = async () => {
+    try {
+      const ratings = await providerService.getRatings(providerId)
+      setState({ ratings, status: 'success', errorMessage: null })
+      setMore({ isLoading: false, errorMessage: null })
+    } catch (error) {
+      setMore({ isLoading: false, errorMessage: error.message })
+    }
+  }
+
+  // When a review was added or changed in the meantime, the backend answers COMMENTS_CHANGED. The list then starts
+  // again from the first 20 (agreed with Team 11), so old and new reviews never mix.
   const loadMoreReviews = async () => {
     setMore({ isLoading: true, errorMessage: null })
     try {
@@ -42,7 +55,8 @@ export function useProviderRatings(providerId) {
       }))
       setMore({ isLoading: false, errorMessage: null })
     } catch (error) {
-      setMore({ isLoading: false, errorMessage: error.message })
+      if (error.code === 'COMMENTS_CHANGED') await loadFirstReviews()
+      else setMore({ isLoading: false, errorMessage: error.message })
     }
   }
 
