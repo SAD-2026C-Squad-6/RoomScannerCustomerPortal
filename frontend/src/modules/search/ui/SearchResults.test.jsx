@@ -13,6 +13,15 @@ import { SearchResults } from './SearchResults'
 // What every search carries: the default stay and the page size.
 const ALWAYS_SENT = { ...defaultStayDates(), pageSize: '20' }
 
+const FIRST_PAGE = '20+ accommodation providers found' // Ho Chi Minh City: 24 mock providers, 20 per page
+
+// Picks a city and presses Search.
+function searchIn(cityId, keyword = '') {
+  fireEvent.change(screen.getByLabelText('City'), { target: { value: cityId } })
+  fireEvent.change(screen.getByLabelText('Hotel name or keyword'), { target: { value: keyword } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+}
+
 function renderSearch() {
   const router = createMemoryRouter(
     [
@@ -39,18 +48,31 @@ function recordSearches() {
 describe('SearchResults', () => {
   afterEach(cleanup)
 
-  it('shows the 6 mock providers on first load', async () => {
+  it('shows the first page, then the rest with "Load more providers"', async () => {
     renderSearch()
-    expect(await screen.findByText('6 accommodation providers found')).toBeTruthy()
-    expect(screen.getAllByRole('article')).toHaveLength(6)
+    expect(await screen.findByText(FIRST_PAGE)).toBeTruthy()
+    expect(screen.getAllByRole('article')).toHaveLength(20)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more providers' }))
+    expect(await screen.findByText('24 accommodation providers found')).toBeTruthy()
+    expect(screen.getAllByRole('article')).toHaveLength(24)
+    expect(screen.queryByRole('button', { name: 'Load more providers' })).toBeNull()
+  })
+
+  it('shows type, searched city, lowest price and rating on a card', async () => {
+    renderSearch()
+    await screen.findByText(FIRST_PAGE)
+    searchIn('AU-SYD')
+    expect(await screen.findByText('2 accommodation providers found')).toBeTruthy()
     const card = screen.getByText('Harborview Hostel').closest('article')
     expect(within(card).getByText('From A$120 / night')).toBeTruthy()
     expect(within(card).getByText('Motel/Hostel · Sydney, Australia')).toBeTruthy()
+    expect(within(card).getByText('Rating: 4.6 / 5')).toBeTruthy()
   })
 
   it('offers only Vietnam and Australia cities', async () => {
     renderSearch()
-    await screen.findByText('6 accommodation providers found')
+    await screen.findByText(FIRST_PAGE)
     const options = within(screen.getByLabelText('City')).getAllByRole('option').map((o) => o.textContent)
     expect(options.every((text) => text.endsWith('Vietnam') || text.endsWith('Australia'))).toBe(true)
   })
@@ -58,7 +80,7 @@ describe('SearchResults', () => {
   it('sends city and keyword only when Search is pressed', async () => {
     const sent = recordSearches()
     renderSearch()
-    await screen.findByText('6 accommodation providers found')
+    await screen.findByText(FIRST_PAGE)
     expect(sent).toHaveLength(1) // the first load
 
     fireEvent.change(screen.getByLabelText('City'), { target: { value: 'AU-SYD' } })
@@ -73,7 +95,7 @@ describe('SearchResults', () => {
   it('sends the chosen dates, and blocks Search while they are wrong', async () => {
     const sent = recordSearches()
     renderSearch()
-    await screen.findByText('6 accommodation providers found')
+    await screen.findByText(FIRST_PAGE)
     const searchButton = screen.getByRole('button', { name: 'Search' })
 
     fireEvent.change(screen.getByLabelText('Check-in'), { target: { value: '2099-01-15' } })
@@ -92,7 +114,7 @@ describe('SearchResults', () => {
   it('sends the ticked filters only when Apply filters is pressed, and keeps the last search', async () => {
     const sent = recordSearches()
     renderSearch()
-    await screen.findByText('6 accommodation providers found')
+    await screen.findByText(FIRST_PAGE)
 
     fireEvent.click(screen.getByLabelText('Homestay'))
     fireEvent.click(screen.getByLabelText('Double Bed'))
@@ -113,15 +135,17 @@ describe('SearchResults', () => {
 
   it('opens the provider page from "View rooms"', async () => {
     renderSearch()
-    await screen.findByText('6 accommodation providers found')
-    fireEvent.click(screen.getByRole('button', { name: 'View rooms at Harborview Hostel' }))
+    await screen.findByText(FIRST_PAGE)
+    searchIn('AU-SYD')
+    fireEvent.click(await screen.findByRole('button', { name: 'View rooms at Harborview Hostel' }))
     expect(await screen.findByText('Provider page')).toBeTruthy()
     expect(toProvider('mock-harborview-hostel')).toBe('/providers/mock-harborview-hostel')
   })
 
   it('shows the empty state and an error with retry', async () => {
-    server.use(http.get(`${API_BASE_URL}${API_PATHS.search.search}`, () => HttpResponse.json({ providers: [], nextCursor: null })))
     renderSearch()
+    await screen.findByText(FIRST_PAGE)
+    searchIn('VN-HAN')
     expect(await screen.findByText('No stays match your search. Try another city or fewer filters.')).toBeTruthy()
     cleanup()
 

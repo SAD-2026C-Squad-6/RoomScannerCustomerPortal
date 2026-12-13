@@ -25,11 +25,8 @@ export function SearchResults() {
   const isLoading = results.status === 'loading'
   const citiesById = Object.fromEntries(cities.map((city) => [city.cityId, city]))
 
-  // Card subtitle: the provider's own city if PP sends one, otherwise the city that was searched.
-  const getLocationLabel = (provider) => {
-    const cityId = provider.cityId ?? search.criteria.cityId
-    return cityLabel(citiesById[cityId])
-  }
+  // Card subtitle: the searched city. The city always narrows the results and the response carries no city of its own.
+  const locationLabel = cityLabel(citiesById[search.criteria.cityId])
 
   const handleApplyFilters = () => {
     search.applyFilters()
@@ -92,7 +89,7 @@ export function SearchResults() {
             <>
               <ProviderGrid
                 providers={results.providers}
-                getLocationLabel={getLocationLabel}
+                locationLabel={locationLabel}
                 onViewRooms={(providerId) => navigate(toProvider(providerId))}
               />
               {results.errorMessage && <ResultsError message={results.errorMessage} />}

@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { searchService } from '../../modules/search/services/searchService'
+import { TIMEOUT_KEYWORD } from './search'
+
+// Checks the GET /search mock against the External contract §4.
+
+const search = (criteria, options) =>
+  searchService.searchProviders({ cityId: 'VN-HCM', checkIn: '2099-01-15', checkOut: '2099-01-18', ...criteria }, options)
+
+describe('GET /search mock', () => {
+  it('answers with the fields of the contract and nothing else', async () => {
+    const { providers } = await search()
+    expect(Object.keys(providers[0]).sort()).toEqual(
+      ['amenities', 'logoUrl', 'name', 'overallRating', 'providerId', 'roomSummaries', 'roomTypes', 'type'],
+    )
+    expect(Object.keys(providers[0].roomSummaries[0]).sort()).toEqual(['pricePerNight', 'quantityAvailable', 'roomId', 'roomType'])
+  })
+
+  it('pages by 20 without repeating or skipping a provider', async () => {
+    const first = await search()
+    const second = await search({}, { cursor: first.nextCursor })
+    expect([first.providers.length, second.providers.length, second.nextCursor]).toEqual([20, 4, null])
+    expect(new Set([...first.providers, ...second.providers].map((p) => p.providerId)).size).toBe(24)
+  })
+
+  it('narrows by provider type, and combines room types and amenities with OR', async () => {
+    const { providers } = await search({ providerTypes: ['HOMESTAY'], roomTypes: ['BUNK'], amenities: ['KITCHEN'] })
+    expect(providers.length).toBeGreaterThan(0)
+    expect(providers.every((p) => p.type === 'HOMESTAY')).toBe(true)
+    expect(providers.every((p) => p.roomTypes.includes('BUNK') || p.amenities.includes('KITCHEN'))).toBe(true)
+    expect(providers.some((p) => !p.roomTypes.includes('BUNK'))).toBe(true) // OR, not AND
+  })
+
+  it('finds part of a name in any case', async () => {
+    const { providers } = await search({ keyword: 'GUEST' })
+    expect(providers.map((p) => p.name)).toEqual(['Ben Thanh Guesthouse'])
+  })
+
+  it('answers 504 PARTNER_TIMEOUT for the timeout keyword and 400 for wrong dates', async () => {
+    await expect(search({ keyword: TIMEOUT_KEYWORD })).rejects.toMatchObject({ status: 504, code: 'PARTNER_TIMEOUT' })
+    await expect(search({ checkOut: '2099-01-15' })).rejects.toMatchObject({ status: 400, code: 'VALIDATION_FAILED' })
+  })
+})
