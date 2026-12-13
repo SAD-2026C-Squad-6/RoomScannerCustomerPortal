@@ -37,6 +37,8 @@ How to run the stack and how to add a module or a page are added here as #26 (ba
 - Every piece of work has a card on the board **RoomScanner Customer Portal**, with an assignee, a reviewer, a size and a target date.
 - **One branch per card.** Work is merged into `dev` only through a pull request (see below).
 - A PR is approved by a member who **did not write it**. Nobody reviews their own card.
+- **The approval that counts is from the reviewer named on the card** (the "Reviewer" line at the bottom of the card). Don't merge until that person has approved, even if someone else approved first.
+- Tài is requested automatically on every PR (`.github/CODEOWNERS`) for lead checks. That review is extra; it doesn't replace the named reviewer, except on cards where Tài *is* the named reviewer.
 - Commit from your own GitHub account, small and often.
 
 ### Board stages
