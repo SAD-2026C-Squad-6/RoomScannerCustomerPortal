@@ -1,0 +1,18 @@
+// Small pure helpers that read a provider from GET /search. No React, easy to unit test.
+
+// The "From … / night" price: the cheapest room summary. Summaries of one provider share a currency
+// (the property's local currency), so comparing amounts is safe.
+export function lowestPricePerNight(provider) {
+  const prices = (provider.roomSummaries ?? []).map((room) => room.pricePerNight).filter(Boolean)
+  if (prices.length === 0) return null
+  return prices.reduce((lowest, price) => (price.amount < lowest.amount ? price : lowest))
+}
+
+export function initialsOf(name = '') {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('')
+}

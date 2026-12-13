@@ -1,9 +1,14 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { toProvider } from '../../../shared/config/routes'
 import { Button } from '../../../shared/ui'
 import { useCities } from '../hooks/useCities'
 import { useProviderSearch } from '../hooks/useProviderSearch'
 import { useSearchCriteria } from '../hooks/useSearchCriteria'
+import { cityLabel } from '../utils/cityLabels'
 import { FilterSidebar } from './FilterSidebar'
+import { LoadMore, ResultsEmpty, ResultsError, ResultsLoading } from './ResultsStates'
+import { ProviderGrid } from './ProviderGrid'
 import { SearchBar } from './SearchBar'
 
 // The Search module's one "smart" component: it connects the hooks to the presentation components
@@ -11,12 +16,20 @@ import { SearchBar } from './SearchBar'
 // Every piece below can be changed or replaced on its own; this file only passes props between them.
 
 export function SearchResults() {
+  const navigate = useNavigate()
   const { cities, status: citiesStatus } = useCities()
   const search = useSearchCriteria()
   const results = useProviderSearch(search.criteria)
   const [filtersOpen, setFiltersOpen] = useState(false) // small screens only; always visible from lg up
 
   const isLoading = results.status === 'loading'
+  const citiesById = Object.fromEntries(cities.map((city) => [city.cityId, city]))
+
+  // Card subtitle: the provider's own city if PP sends one, otherwise the city that was searched.
+  const getLocationLabel = (provider) => {
+    const cityId = provider.cityId ?? search.criteria.cityId
+    return cityLabel(citiesById[cityId])
+  }
 
   const handleApplyFilters = () => {
     search.applyFilters()
@@ -57,6 +70,29 @@ export function SearchResults() {
             onClear={search.clearFilters}
             isApplying={isLoading}
           />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          {results.status === 'success' && (
+            <p aria-live="polite" className="mt-0 mb-4 font-semibold">
+              {`${results.providers.length}${results.hasMore ? '+' : ''} accommodation providers found`}
+            </p>
+          )}
+
+          {isLoading && <ResultsLoading />}
+          {results.status === 'error' && <ResultsError message={results.errorMessage} onRetry={results.reload} />}
+          {results.status === 'success' && results.providers.length === 0 && <ResultsEmpty />}
+          {results.status === 'success' && results.providers.length > 0 && (
+            <>
+              <ProviderGrid
+                providers={results.providers}
+                getLocationLabel={getLocationLabel}
+                onViewRooms={(providerId) => navigate(toProvider(providerId))}
+              />
+              {results.errorMessage && <ResultsError message={results.errorMessage} />}
+              {results.hasMore && <LoadMore onClick={results.loadMore} isLoading={results.isLoadingMore} />}
+            </>
+          )}
         </div>
       </div>
     </section>
