@@ -1,6 +1,6 @@
-import { Button, Label } from '../../../shared/ui'
-import { formatMoney } from '../utils/formatMoney'
-import { lowestPricePerNight } from '../utils/providerSummary'
+import { Button, Label } from '../../../../shared/ui'
+import { formatMoney } from '../../utils/formatMoney'
+import { lowestPricePerNight } from '../../utils/providerSummary'
 import { ProviderLogo } from './ProviderLogo'
 
 // Presentation only: one provider from GET /search (wireframe card).

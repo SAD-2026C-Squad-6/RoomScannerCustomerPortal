@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toProvider } from '../../../shared/config/routes'
-import { Button } from '../../../shared/ui'
 import { useCities } from '../hooks/useCities'
 import { useProviderSearch } from '../hooks/useProviderSearch'
 import { useSearchCriteria } from '../hooks/useSearchCriteria'
 import { cityLabel } from '../utils/cityLabels'
-import { FilterSidebar } from './FilterSidebar'
-import { LoadMore, ResultsEmpty, ResultsError, ResultsLoading } from './ResultsStates'
-import { ProviderGrid } from './ProviderGrid'
-import { SearchBar } from './SearchBar'
+import { Button } from '../../../shared/ui'
+import { FilterSidebar } from './search-controls/FilterSidebar'
+import { SearchBar } from './search-controls/SearchBar'
+import { LoadMore, ResultsEmpty, ResultsError, ResultsLoading } from './provider-results/ResultsStates'
+import { ProviderGrid } from './provider-results/ProviderGrid'
 
 // The Search module's one "smart" component: it connects the hooks to the presentation components
 // and does nothing else. Layout = search bar on top, filters on the left, provider cards on the right.

@@ -1,4 +1,4 @@
-import { Button } from '../../../shared/ui'
+import { Button } from '../../../../shared/ui'
 
 // Presentation only: the non-happy states of the results area (wireframe: loading more, empty state)
 // plus an error box. Each one is a tiny component so a page can mix and match them.

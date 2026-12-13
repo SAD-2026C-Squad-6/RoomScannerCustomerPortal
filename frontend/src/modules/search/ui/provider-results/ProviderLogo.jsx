@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { initialsOf } from '../utils/providerSummary'
+import { initialsOf } from '../../utils/providerSummary'
 
 // Presentation only: the provider's logo, or a grey box with its initials when there is
 // no logoUrl or the image fails to load. Cards never show a broken-image icon.

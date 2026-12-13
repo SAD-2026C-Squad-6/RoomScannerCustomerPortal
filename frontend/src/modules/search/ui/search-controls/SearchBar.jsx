@@ -1,4 +1,4 @@
-import { Button } from '../../../shared/ui'
+import { Button } from '../../../../shared/ui'
 import { CitySelect } from './CitySelect'
 
 // Presentation only: city dropdown + keyword box + "Search" button (wireframe, top row).

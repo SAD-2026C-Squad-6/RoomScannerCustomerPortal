@@ -1,4 +1,4 @@
-import { cityLabel } from '../utils/cityLabels'
+import { cityLabel } from '../../utils/cityLabels'
 
 // Presentation only: a labelled dropdown of cities ("Ho Chi Minh City, Vietnam").
 // Gets the list and the chosen id as props; knows nothing about where they come from.

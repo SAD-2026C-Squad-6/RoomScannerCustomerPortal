@@ -1,5 +1,5 @@
-import { Button } from '../../../shared/ui'
-import { FILTER_GROUPS } from '../constants/searchOptions'
+import { Button } from '../../../../shared/ui'
+import { FILTER_GROUPS } from '../../constants/searchOptions'
 import { CheckboxGroup } from './CheckboxGroup'
 
 // Presentation only: the "Filters" panel. It renders whatever FILTER_GROUPS lists,
