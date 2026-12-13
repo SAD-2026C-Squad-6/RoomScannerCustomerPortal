@@ -19,7 +19,15 @@ The frontend result route remains `/auth/sso/result?ticket=...&next=LOGIN|REGIST
 
 CP-REG-U01/U02 require the selected provider, persistent profile, missing-field prompts, no local password and no local-email validation for SSO registration. CP-LOGIN-U01/U02 require application JWE containing verified provider-derived identity, CP user ID and role, plus refresh support. Account sharding is not selected.
 
-## 2. Proposed decisions to review
+## 2. Decisions and phased delivery
+
+| Phase | Work / evidence |
+|---|---|
+| Sprint 3 preparation | Agree #40 cookie/CSRF transport with Edward; keep local auth and SSO using one session interface. Minh prepares Google project/client configuration, Tai confirms ownership and origins, Edward confirms callback/result UX. Do not turn the current SSO placeholder into an unvalidated login. |
+| Sprint 4 required SSO | Exact redirects; code + PKCE/state/nonce validation; browser-bound one-time tickets; verified-email registration; no automatic account linking; required profile collection; CP JWE/refresh session; error/restart UX; sandbox smoke and §8 tests. Protocol validation, secret hygiene and single-use semantics are required, not later hardening. |
+| Later | Multiple simultaneous browser tabs/flows, account linking, protected-route return destinations, additional providers and advanced abuse/performance tuning. No extra Google scopes, provider-token persistence or invented account columns. |
+
+The policy decisions below record Tai's backend acceptance; Edward's frontend review remains pending. New controls require matching contract/mock changes before implementation relies on them.
 
 | Decision | Proposed behavior / consequence |
 |---|---|
@@ -64,7 +72,7 @@ HTTPS is required in deployment. An explicitly dev-only localhost cookie can use
 1. Require the expected state and binding cookie, and atomically consume state. Reject missing, expired, mismatched or repeated state. Apply this check to Google cancellation/error responses too; never reflect Google's raw error text into the frontend.
 2. Exchange the code server-to-server using the saved redirect URI, client credentials and PKCE verifier. Use HTTPS, bounded connect/read timeouts and response-size limits. Do not blindly retry an ambiguous code exchange: the provider may already have consumed the code.
 3. Validate Google's ID token with trusted discovery/JWKS and a maintained OIDC validator: signature and allowed algorithm, documented Google issuer, audience matching this environment's client ID, expiration, sensible issuance time, and the saved nonce. Check authorized-party (`azp`) rules when applicable. Reject missing/invalid subject. Do not use the unverified email payload or Google's token as a CP bearer. Key retrieval failure must not disable signature verification [E1, E5].
-4. Proposed policy: require an email claim and `email_verified=true` for new SSO registration, without applying CP's restrictive local-email regex or sending a CP activation email. This is a provider-claim check, not local email validation. Tai should approve it explicitly. A verified email still does not authorize linking to an existing account.
+4. Policy accepted by Tai: require an email claim and `email_verified=true` for new SSO registration, without applying CP's restrictive local-email regex or sending a CP activation email. This is a provider-claim check, not local email validation. A verified email still does not authorize linking to an existing account.
 5. Find `sso_identity` by `(GOOGLE, sub)`. Existing identity gives LOGIN; unknown identity gives REGISTER unless an email collision is detected. These checks are repeated at exchange time because account state may change.
 6. Create a bound ticket, renew the binding cookie for 600 seconds and redirect only to the configured frontend result route. A failure to store the ticket produces no usable login. Discard Google access/ID tokens after extracting the required verified claims; do not persist provider credentials for this login-only feature.
 
@@ -132,15 +140,15 @@ Current inspected `SsoResultPage.jsx` is a placeholder, and `authService.js` exp
 
 - A Google sign-in button, result/loading/error page and missing-profile form, with UI → hook → service separation.
 - Service calls for SSO session and registration. Auth hook alone writes shared Auth state; tokens never go into page props, persistent storage or error telemetry.
-- CSRF bootstrap, cookie credentials and session initialization matching the agreed #40 transport. Current contract returns refresh token in JSON; proposed #40 removes that field and sets HttpOnly cookie. Do not implement both modes accidentally.
+- CSRF bootstrap, cookie credentials and session initialization matching #40: bootstrap issues a readable CSRF cookie; the FE copies its plain value into `X-XSRF-TOKEN` for Spring's SPA handler, then bootstraps again after session creation. The refresh credential remains HttpOnly. Current contract returns refresh token in JSON; #40 removes that field and sets the refresh cookie after coordinated approval. Do not implement both modes accidentally or confuse a masked server request token with the plain header token.
 - Prevent duplicate exchange from double clicks, React StrictMode effects or rerenders: keep one exchange promise per in-memory ticket, outside remount-sensitive component state, and dispose it after completion. Auth interceptor must exclude SSO exchange endpoints from automatic refresh/retry.
 - A reload after URL cleanup loses the pending ticket: display “Start Google sign-in again.” Do not store it in localStorage/sessionStorage to hide that limitation. A completed session instead uses #40's normal refresh bootstrap.
 - Keep the form usable on validation failures and show expired-ticket recovery clearly. Preserve only non-sensitive form state in memory; clear after success/cancel.
-- If a CP user is already signed in, require an explicit account-switch action and complete CP logout before starting Google sign-in. Do not let a background callback silently replace the active account; coordinate tabs with #40's session generation rule.
+- If a CP user is already signed in, require an explicit account-switch action and complete CP logout before starting Google sign-in. Use #40's single-tab session-operation queue and generation checks, including cookie writes; a generation guard is not cross-tab coordination. Do not let a background callback silently replace the active account. Multiple active tabs/SSO flows are outside initial support.
 
 ## 7. Google sandbox and configuration plan
 
-Minh prepares the configuration checklist; Tai confirms team ownership/deployment origin; Edward confirms browser proxy/result paths. Setting up a real Google project is a later implementation action, not performed by this plan.
+Minh owns Google project/client setup and will add Tai as an owner, as accepted in PR #50; Tai supplies the intended Google identity and confirms the team-controlled project/origins, and Edward confirms browser proxy/result paths. These inputs and appropriate account access are required before project/IAM changes. No project, client secret or owner grant has been created by this document; record actual setup evidence only when performed. Never post a client secret in a PR, chat log or screenshot; deliver through the team's private secret channel to ignored env/deployment secrets.
 
 1. Use a team-controlled Google Cloud project and a Web application OAuth client. Configure branding/audience and any test-user list required by the selected testing setup; test with intended demo accounts before presentation. Do not assume every university-managed Google account permits the flow.
 2. Register exact externally visible callback URLs, including scheme, host, port and `/api` if the browser proxy uses it. Example only: `http://localhost:5173/api/auth/sso/google/callback` for a Vite proxy, and `https://<team-host>/api/auth/sso/google/callback` for deployment. Backend handler remains `/auth/sso/google/callback`. Do not register the frontend result page as the Google callback.
@@ -168,18 +176,18 @@ Google's web-server documentation explains client registration and exact redirec
 
 Tests above are planned, not executed. #41 can proceed as documentation before #26 is merged, but runtime work depends on skeleton, Auth Redis/core DB, agreed #40 transport and Google sandbox configuration. No PP contract change is needed for this internal flow.
 
-Review actions: Tai checks binding, validation, DB constraints and failure semantics. Edward checks exchange/form UX and #40 compatibility. Record real review feedback and resolution; synchronize accepted contract deltas; merge a PR linked to #41 and follow board stages. Until then this is a local proposal, not Done.
+Review actions: Tai checks binding, validation, DB constraints and failure semantics. Edward checks exchange/form UX and #40 compatibility. Record actual feedback; synchronize accepted codes (`SSO_ACCOUNT_UNAVAILABLE`, `SSO_ACCOUNT_CONFLICT`, `SSO_UNAVAILABLE`) and consumed-ticket restart wording in one contract PR with #49/#58. Merge to `dev`, then Review → Staging → Deployment → Done, recording Deployment N/A for this document-only task. Approval of a design is not sandbox/runtime completion.
 
 ## 9. Sources and traceability
 
-RoomScanner baseline: `54d93032b5bfd386273eaab5f376bb8a97e6ad6e`. Rechecked against `dev` at `af2b60d` on 13 December 2026 (Tài's review): the SSO parts of the internal contract and the data dictionary are unchanged since the baseline.
+RoomScanner baseline rechecked against `origin/dev` at `10f89a7` on 13 December 2026, Tai's review at `aac3de9`, and the #49 revision `a8d6ff5`. SSO endpoints still have the older JSON refresh response until the coordinated contract PR is approved.
 
 - [CP SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), §2.1.3 and §2.2.3.
 - [Internal API contract](../api-contract/Team12_API_Contract_Internal.md), §1 Google flow/register and §2 SSO session.
 - [Data dictionary](../diagram/ERD%20docs/CP-data-dictionary.md), §4 account/customer/sso_identity/refresh_token and Auth Redis.
 - [Backend container](../diagram/BE%20docs/CP-backend-container.md), Account → Google and Security → Auth Redis.
 - [Draft #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md), especially browser-session proposal and revocation semantics; not an approved contract.
-- Frontend reference: `origin/feature/27-frontend-skeleton`, commit `58fea34639ef00f6ed291cd6ed1cd9e41c026179`, `frontend/src/modules/auth/ui/SsoResultPage.jsx`, `services/authService.js`, and shared auth/HTTP files. Not claimed merged.
+- Frontend reference: current `dev` snapshot, `frontend/src/pages/SsoResultPage.jsx`, Auth services and shared auth/HTTP files. The skeleton is merged; cookie/SSO integration is not implemented by this plan.
 
 Primary external references consulted 11 December 2026:
 
