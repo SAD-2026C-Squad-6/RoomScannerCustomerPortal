@@ -13,7 +13,7 @@ All three follow the same customer, Liv, from sign-up to review, with the **same
 |---|---|---|---|---|
 | 0 | Before anyone signs up | Reference tables | City list from PP | App start, reference lists |
 | 1 | Sign up and log in | account, tokens, Auth Redis | Security, Account, Google | Auth module, token refresh |
-| 2 | Profile | customer, avatar key | Account, MinIO | Profile module |
+| 2 | Profile | customer, avatar key | Account, RustFS | Profile module |
 | 3 | Search | kafka_request | Search → Partner client → PP | Search → Provider → Room |
 | 4 | Becoming Premium | premium_subscription, payment_attempt | Premium → Booking & payment → Stripe | Membership → Payment → Stripe |
 | 5 | Regional events | regional_event, event_favorite, notification | Events & notifications, reminder | Event, Admin, Notification |

@@ -1,0 +1,130 @@
+# Team notes
+
+Things everyone needs to know or act on that don't fit a single card: decisions that change someone's work, setup steps, and follow-ups from meetings.
+
+**How to use this file**
+- Newest notes go at the top of **Open notes**. Each note says **who** it's for, **what** to do, and **why** (with the card, PR or doc).
+- When you've done your part, tick it `[x]`. When a note is fully done, move it to **Done** with the date.
+- Anyone can add a note. If it needs real work, also make a card on the board.
+
+---
+
+## Open notes
+
+### 13 Dec — Diagram updates waiting (ERD, BE container, FE components)
+**For:** Tài
+**Why:** design changes agreed in docs and PR reviews that the drawings don't show yet. Do them together, then re-export the PNGs.
+
+- [ ] **ERD (draw.io):** add `review_shard` and `review_bucket_map` with their FK lines (review locator port fix, internal meeting #6; already in the data dictionary).
+- [ ] **ERD:** add `notification.published_at` (accepted in PR #51, #42), once Minh adds it to the data dictionary.
+- [ ] **BE container PNG:** re-export; the label still says MinIO (now RustFS).
+- [ ] **FE component diagrams:** component labels `[React (JSX), CSS]` → `[React (JSX), Tailwind CSS]`.
+- [ ] **BE diagrams:** show the live booking notification path (PP outcome → notification → WebSocket → browser), from internal meeting #6 insight 1 and PR #51.
+
+### 13 Dec — Account, login and profile decisions (PRs #49, #58)
+**For:** Edward (#44, #56), Minh (#40), Nhật Anh (FE pages that show the profile), Tài (#26)
+**Why:** decided in the reviews of the security plan (#49) and the account/profile addendum (#58, merged, `docs/api-contract/Account-Profile-Addendum-Proposed.md`).
+
+- [ ] **Refresh token in an HttpOnly cookie** (#49, S1): the session survives a reload and the return from Stripe. Single tab only for Sprint 3; cross-tab coordination is later. CSRF uses Spring's cookie repository.
+- [ ] **Lockout:** 5 wrong passwords in 60 s lock the account for **15 minutes**. The answer is `423` with `Retry-After` (seconds); the frontend shows a countdown from it.
+- [ ] **Passport:** never shown in full. The profile returns `passportNumberMasked` (last 4 characters, e.g. `•••••1234`), read-only.
+- [ ] **Avatar:** JPEG and PNG only in Sprint 3, max 5 MiB, stored as a 256×256 JPEG in RustFS; WebP later.
+- [ ] **Activation page:** an "Activate account" button, not an automatic call when the page opens (differs from wireframe §01 frame 2). Links last 24 h and work once.
+- [ ] **Edward (#44/#56):** update the mocks: `passportNumberMasked`, JPEG/PNG only, `422 INVALID_IMAGE`, a 15-minute lock. Sign out must clear profile, membership, notifications and the booking draft (`useLogout`).
+- [ ] **Minh (#40):** after #49 is agreed, one PR that puts #49 (cookie, `role` in the refresh reply, `GET /auth/csrf`) and the #58 addendum into the Internal contract. Recovery when a refresh answer is lost after rotation also stays in #40.
+- [ ] **Partner logins:** the Kafka username and password from Team 11 and the `X-Service-Auth` secret live only in `.env` / environment variables: never in Git, never in logs.
+- [ ] **Tài (#26):** browsers hide the `Retry-After` header on cross-site calls. Our setup is same-site (Vite proxy / nginx), so it works as is; if the backend is ever called cross-site, send `Access-Control-Expose-Headers: Retry-After`.
+
+### 13 Dec — Working rules from the PR reviews
+**For:** everyone
+
+- [ ] **CI is required:** `CI result` must pass before anything merges into `dev` or `main`. Docs-only PRs pass straight away. A PR opened before 12 Dec has no run yet: press **Update branch** to start one.
+- [ ] **Small fixes:** for a small change (a line or two), Tài pushes the fix to the PR branch, comments what changed, and merges. Bigger changes go back to the author as review comments.
+- [ ] **Branches stay until the sprint ends.** Don't delete merged branches; they are cleaned up after the sprint.
+- [ ] **After a merge:** `git checkout dev && git pull`. If `frontend/` changed, run `npm ci` in `frontend/` again.
+- [ ] **Deployment "not applicable"** is only for docs or editor-only cards. Anything runnable (Docker, infra, code) needs real Docker evidence on the card; for example, #28 shows `docker compose up` working.
+
+### 12 Dec — New branch flow: `dev` and `main`
+**For:** everyone
+**Why:** the team agreed (12 Dec) to test everything together on `dev` and keep `main` for tested sprints only. Full rules are in the README (PR #48).
+
+```
+card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of each sprint, Tài approves──▶ main
+```
+
+- [ ] **`dev` is now the default branch.** Start new card branches from the latest `dev` (`git checkout dev && git pull`, then `git checkout -b <branch>`) and open PRs into `dev`. All open PRs were already moved to `dev`.
+- [ ] A PR into `dev` needs **one approval from a teammate** who didn't write it, and the **`CI result` check** must pass (CI is live since 12 Dec). If you push again after the approval, it is removed and needs a new one.
+- [ ] **Merge commits only.** Squash and rebase are turned off, so every original commit stays as it was and the history shows when each card was merged.
+- [ ] Nobody can push straight to `dev` or `main`. Test features together on `dev` (frontend → backend → database).
+- [ ] **End of each sprint** (first one Mon 14 Dec): **a teammate** opens one PR `dev` → `main`, and Tài reviews and approves it (nobody can approve their own PR, and only Tài approves into `main`). Then `main` is merged back into `dev`.
+- [ ] **Board stages:** In Progress → Review → Staging → Deployment → Done, one at a time. Staging = merged into `dev` and tested there; Deployment = runs in the Docker stack, with evidence on the card. Docs/setup cards still pass through Deployment, with "Deployment check not applicable" and the reason on the card. The card DoD now says "Merged to `dev`".
+- [ ] **Stacked PRs #55 and #56:** #47 is merged, so point #55 at `dev` now (Edward); after #55 merges, point #56 at `dev`.
+
+### 12 Dec — Frontend styling: Tailwind CSS
+**For:** Edward (PR #47, #43, #44), Nhật Anh (#45, #46)
+**Why:** the frontend members confirmed Tailwind CSS for the whole frontend (12 Dec), so every page is styled the same way.
+
+- [x] **Edward (PR #47):** set up Tailwind CSS v4 with the Vite plugin (`tailwindcss` + `@tailwindcss/vite`). `src/styles/global.css` keeps only `@import "tailwindcss";` plus the shared theme (colours, fonts from the wireframes) in `@theme`.
+- [x] **Edward (PR #47):** replace the per-component `.css` files (`AppLayout.css`, `LoginForm.css`, `TwoColumnPage.css`, `Button.css`, `Label.css`) with Tailwind classes in the JSX. Done in `b834197` (12 Dec); styling rules are in the frontend README (Styling section). The colour tokens are placeholders until the real pages match the wireframes (#43–#46).
+- [ ] **Everyone on the frontend:** put repeated class lists in the shared UI components (`Button`, `Label`, …), not copied across pages. Use the `sm:` / `md:` / `lg:` prefixes so every page works on mobile and desktop (a UX/UI rubric point).
+- [ ] **FE component diagrams (next update):** the component labels say `[React (JSX), CSS]`; change them to `[React (JSX), Tailwind CSS]`.
+
+### 12 Dec — Avatar storage is now RustFS, not MinIO
+**For:** everyone (especially whoever builds avatar upload, Account module)
+**Why:** MinIO stopped publishing free Docker images and removed `minio/minio` from Docker Hub in September 2026, so `docker compose up` failed. RustFS is an S3-compatible replacement (card #28).
+
+- [ ] Nothing changes in Java: talk to it with the normal AWS S3 SDK, using **path-style** addressing (`forcePathStyle(true)`), endpoint `http://localhost:9000`, the keys `S3_ACCESS_KEY` / `S3_SECRET_KEY` from `infra/.env`, bucket `avatars`.
+- [ ] Web console to see uploaded files: http://localhost:9001/rustfs/console/
+
+### 12 Dec — Search fields and codes changed (Squad Meeting 2 with Team 11)
+**For:** Nhật Anh (search, booking, reviews, events and notifications pages, #45/#46; seed data #30/#32), Edward (PR #47)
+**Why:** the contract was updated on 11 Dec to match what we agreed with Team 11 ([External §4](api-contract/Team12_API_Contract_External.md#ep-search), commit `5ad7c63`).
+
+- [x] **Edward (PR #47):** nothing to rename. The skeleton only has the paths (`/search`, `/providers/{providerId}/rooms`), no search fields or mocks yet (Edward, 12 Dec).
+- [ ] **Nhật Anh (#45, search page):** use the new field names from the start:
+  - `term` → `keyword`
+  - `services` → `amenities`
+  - `roomType` → `roomTypes` (a list) · `providerType` → `providerTypes` (a list)
+  - remove `guests` from search and the room list; add `pageSize` (20)
+  - the room list (`GET /providers/{providerId}/rooms`) now takes the same fields as search, with `cityId` required
+- [ ] **Everyone building pages or seed data:** use the codes, not display text. The frontend shows its own labels.
+  - Room types: `BUNK`, `SINGLE_TWIN`, `DOUBLE`
+  - Amenities (7): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`, `DISABLED_FACILITIES`
+  - Provider types: `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY` (not "Hotel" or "Motel/Hostel")
+- [ ] **Search page:** show providers in the order PP returns them. Never re-sort, or paging repeats or skips providers.
+- [ ] **Search → booking:** search sends no room or guest count. The customer picks a room first, then enters the number of rooms, adults and children, which go into the quote.
+- [ ] **Event notifications:** a suggested provider can have `overallRating: null`. Show "no ratings yet". The list can also be empty.
+- [ ] **Waiting for PP:** search and the room list give up after 5 seconds with `504 PARTNER_TIMEOUT`, so show a "partner unavailable, try again" message.
+
+### 12 Dec — Kafka, resends and ratings (Squad Meeting 2)
+**For:** Kiếm Minh (#36, #38, #40), Ngọc Tài (#37, #39)
+
+- [ ] **#38 / #40:** PP creates our Kafka username and password (SASL/SCRAM over TLS) and sends them to us. We don't create Kafka users ourselves. Each team can write only to its own request topics and read only its own reply topics.
+- [ ] **#40 (written in the security plan, PR #49), repeated in #37 / #38:** resend rule for all partner calls, as agreed with Team 11 (squad meeting #3): wait 5 s for a reply, then resend up to 3 times after 1, 3 and 9 s, with the same `messageId` and `correlationId`. After the last resend, report the partner unavailable and ignore late replies. Event requests are kept and retried later. **CP's own addition:** when a customer is waiting on screen (search, room list), CP stops after the first 5 s and shows `504 PARTNER_TIMEOUT`; this doesn't change what PP does.
+- [ ] **#36:** a rating request names one `providerId` only, with no branch. All branches of a provider share one rating.
+- [ ] **Still open (next squad meeting):** how PP and CP prove who they are on REST calls (a token or an API key). Until then, REST calls keep the `X-Service-Auth` header.
+
+### 11 Dec — Backend build: Maven, Java 25
+**For:** everyone
+**Why:** decided on #26.
+
+- [ ] Install **JDK 25** (e.g. Eclipse Temurin 25), set `JAVA_HOME` to it, and put its `bin` first on `PATH`. Check with `java -version`: it must say 25, not 1.8.
+- [ ] You don't need to install Maven. The backend includes the wrapper: run `./mvnw` (Windows: `mvnw.cmd`).
+- [ ] **Edward (#31):** the CI backend job runs `./mvnw -B verify` on Java 25 (`actions/setup-java`, `temurin`, `cache: maven`).
+
+### 11 Dec — Branch and commit names
+**For:** everyone
+**Why:** written in the README (PR #48, card #25).
+
+- [ ] Branches: `<type>/<card number>-<member>-<short-name>`, e.g. `feature/26-tai-backend-skeleton`. Use your first name (`tai`, `minh`, `edward`, `nhatanh`); a pair puts both names. Applies to new branches; existing ones keep their names.
+- [ ] Commits: `<type>(<scope>): #<card number> <what changed>`, e.g. `feat(frontend): #27 add the login page`.
+- [ ] PRs: write `Part of #<card>`, not `Closes #<card>`, so the card doesn't skip Staging. PRs go into `dev` (see the branch flow note above).
+
+### Open questions
+
+---
+
+## Done
+
+- **13 Dec — Guests can search without signing in:** `/cities`, `/search` and `/providers/{id}/rooms` are public (with throttling). Signing in is needed from the quote onwards: quote, booking, payment, reviews. Decided in the review of the security plan (PR #49, #40).
+- **11 Dec — "File name too long" when pulling:** the long diagram and trace file names were shortened (commit `54d9303`). Just `git pull`; no Git setting needed.
