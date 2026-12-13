@@ -20,6 +20,7 @@ describe('pages that compose two modules', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Double Bed')
     const panel = screen.getByRole('complementary', { name: 'Booking panel' })
     expect(panel.textContent).toContain('A$189 / night')
+    expect(screen.getByLabelText('Check-in date').value).toBe('2099-01-15') // the searched dates
     // 2 rooms are left: the counter stops at 2.
     fireEvent.click(screen.getByRole('button', { name: 'Increase rooms' }))
     expect(screen.getByRole('button', { name: 'Increase rooms' }).disabled).toBe(true)

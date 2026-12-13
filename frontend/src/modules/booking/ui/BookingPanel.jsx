@@ -12,16 +12,16 @@ import { Stepper } from './booking-request/Stepper'
 // dates · rooms / adults / children · price · "Request booking" → price held + "Continue to payment".
 //
 // The page gives it what only the Room module knows, as props: the ids from the URL and, when it has them,
-// `pricePerNight` (Money) and `maxRooms` (rooms still available). This module never imports the Room module.
+// `pricePerNight` (Money), the searched dates and `maxRooms` (rooms left on those dates). This module never imports the Room module.
 
 const FIELD = 'flex flex-1 flex-col gap-1 text-xs font-semibold'
 const DATE_INPUT = 'rounded-md border border-slate-300 p-2 text-sm font-normal'
 
-export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRooms = Infinity }) {
+export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRooms = Infinity, checkIn, checkOut }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { isSignedIn } = useSession()
-  const form = useBookingForm({ maxRooms })
+  const form = useBookingForm({ maxRooms, checkIn, checkOut })
   const quote = useBookingQuote({ providerId, roomId, values: form.values })
   const secondsLeft = useCountdown(quote.order?.expiresAt)
   const hasHold = quote.order && secondsLeft > 0
@@ -53,7 +53,7 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
       {form.errors.dates && <p className="m-0 text-sm text-danger">{form.errors.dates}</p>}
 
       <div className="flex flex-col gap-2">
-        <Stepper label="Rooms" value={form.values.rooms} min={1} max={maxRooms} onChange={(d) => form.step('rooms', d)} />
+        <Stepper label="Rooms" value={form.values.rooms} min={1} max={form.roomsLeft} onChange={(d) => form.step('rooms', d)} />
         <Stepper label="Adults" value={form.values.adults} min={1} onChange={(d) => form.step('adults', d)} />
         <Stepper label="Children" value={form.values.children} min={0} onChange={(d) => form.step('children', d)} />
         <p className={`m-0 text-xs ${form.errors.rooms ? 'font-semibold text-danger' : 'text-gray-500'}`}>

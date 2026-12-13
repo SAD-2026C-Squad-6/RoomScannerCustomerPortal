@@ -59,6 +59,23 @@ describe('BookingPanel', () => {
     expect(screen.getByRole('button', { name: 'Increase rooms' }).disabled).toBe(true)
   })
 
+  it('opens with the searched dates, and limits the rooms only for those', () => {
+    renderPanel({ checkIn: '2099-01-15', checkOut: '2099-01-17', maxRooms: 1 })
+    expect(screen.getByLabelText('Check-in date').value).toBe('2099-01-15')
+    expect(screen.getByText('Estimated total (2 nights)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Increase rooms' }).disabled).toBe(true)
+
+    // Other dates: more rooms may be free, so the customer can ask for 2.
+    fireEvent.change(screen.getByLabelText('Check-out date'), { target: { value: '2099-01-18' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Increase rooms' }))
+    expect(screen.getByRole('button', { name: 'Request booking' }).disabled).toBe(false)
+
+    // Back to the searched dates: 2 is too many again.
+    fireEvent.change(screen.getByLabelText('Check-out date'), { target: { value: '2099-01-17' } })
+    expect(screen.getByText('Only 1 room is left.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Request booking' }).disabled).toBe(true)
+  })
+
   it('blocks check-out on or before check-in', () => {
     renderPanel()
     const checkIn = screen.getByLabelText('Check-in date').value
