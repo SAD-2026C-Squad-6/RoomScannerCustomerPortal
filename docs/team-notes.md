@@ -11,6 +11,26 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 13 Dec — Ask Team 11 to confirm the Kafka setup (#38, PR #53)
+**For:** Tài (send), Minh (fill the agreement table)
+**Why:** PR #53 (merged) records our side: **Team 11 hosts the broker**, both teams connect on a public address over TLS with a SASL/SCRAM username and password, a firewall allows only the two teams' addresses, no VPN. Card #38 stays open until Team 11 confirms, see `docs/infra/38-kafka-hosting-plan.md` §8.
+
+- [ ] **Tài:** message Team 11 in the squad chat to confirm: they host the broker; the address and port (9092) we connect to; who runs it (main + backup contact) and that it stays up until submission and the interview; the SCRAM mechanism (`SCRAM-SHA-256` or `-512`) and how they send us the login and the TLS certificate; which of our addresses to allow; the Kafka image version; a short test session from both backend containers.
+- [ ] **Tài (#37):** in the same chat, fix the permission wording ("write only own request topics, read only own reply topics" would stop either side answering): agree a table of who writes to and reads from each of the 7 topics.
+- [ ] **Minh:** once Team 11 answers, fill §8 of the hosting plan (docs commit to `dev`), then card #38 can move on.
+
+### 13 Dec — Rating form and rating statistics (PR #52, #36 → #46)
+**For:** Nhật Anh (#46 review pages), Minh (#36 backend, contract-sync PR)
+**Why:** how the SRS rating rules ("two preset feedback options for each rating group: 1–2, 3 and 4–5 stars") turn into the review form, plus the paging agreed with Team 11 for PR #52.
+
+- [ ] **Review form, one row per subcategory** (Service, Friendliness, Room): stars, then two optional tick-chips underneath. **Overall** is its own 1–5 score with no chips, never the average of the three.
+- [ ] **Chips follow the star group:** no stars → no chips; 1–2★ → the two LOW options, 3★ → the two MID options, 4–5★ → the two HIGH options. The customer ticks 0, 1 or 2.
+- [ ] **Changing stars inside the same group** (4★ → 5★) keeps the ticks; **changing to another group** (5★ → 2★) swaps the chips and clears the ticks (the backend rejects a code from the wrong group). Worth a small test.
+- [ ] **Submit** sends stars + ticked codes per subcategory, e.g. `service: { stars: 3, feedback: ["SERVICE_MID_2"] }`. Codes and labels: External contract, the 18-code table.
+- [ ] **Hotel page statistics:** average + count per subcategory and per option count + percent (e.g. "Service could be more consistent — 12 (40%)"). Percent = reviews that chose the option ÷ reviews with that subcategory, so options can add up past 100%. No ratings yet → average `null`, count 0 — show "No ratings yet", not 0★.
+- [ ] **Comment paging** (agreed with Team 11 in chat, 13 Dec): optional `commentsCursor` + `commentsLimit` (1–20, default 20), same on Kafka and REST. If any review changes between two pages, the answer is `COMMENTS_CHANGED` (409 on REST) → load again from page one. **Minh:** add both fields to the External contract and the CP–PP agreement in the contract-sync PR.
+- [ ] **Re-review after deletion is allowed** (Tài, PR #52): the "one review per booking" rule counts active reviews only.
+
 ### 13 Dec — Diagram updates waiting (ERD, BE container, FE components)
 **For:** Tài
 **Why:** design changes agreed in docs and PR reviews that the drawings don't show yet. Do them together, then re-export the PNGs.
