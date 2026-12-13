@@ -134,7 +134,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 
 **Resend and repeats** _(agreed with Team 11 at Squad Meeting 2, 11 Dec; both directions, Kafka and REST alike)_
 
-- The requester waits **5 s** for a reply. With no reply it resends up to **3 times**, waiting **2 s, 4 s and 8 s**
+- The requester waits **5 s** for a reply. With no reply it resends up to **3 times**, waiting **1 s, 3 s and 9 s**
   between tries, and every resend keeps the same `messageId` and `correlationId`.
 - The receiver never does the work twice: for a repeated `messageId` it sends the stored reply again.
 - After the last resend the requester reports the partner as unavailable and ignores any late reply. Event requests
