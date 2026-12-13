@@ -1,4 +1,4 @@
-// Presentation only: a titled group of checkboxes. Used once per filter group (Room type, Service).
+// Presentation only: a titled group of checkboxes. Used once per filter group (Provider type, Room type, Service).
 // `selected` is the list of ticked values; onToggle(value) is called on every click.
 
 export function CheckboxGroup({ title, options, selected, onToggle }) {

@@ -5,9 +5,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { toProvider } from '../../../shared/config/routes'
 import { server } from '../../../mocks/server'
+import { defaultStayDates } from '../../../shared/format/formatDate'
 import { SearchResults } from './SearchResults'
 
 // Goes through every layer: SearchResults (UI) → hooks → searchService → httpClient → MSW mock of GET /search.
+
+// What every search carries: the default stay and the page size.
+const ALWAYS_SENT = { ...defaultStayDates(), pageSize: '20' }
 
 function renderSearch() {
   const router = createMemoryRouter(
@@ -63,7 +67,7 @@ describe('SearchResults', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     await waitFor(() => expect(sent).toHaveLength(2))
-    expect(sent[1]).toEqual({ cityId: 'AU-SYD', term: 'har' })
+    expect(sent[1]).toEqual({ ...ALWAYS_SENT, cityId: 'AU-SYD', keyword: 'har' })
   })
 
   it('sends the ticked filters only when Apply filters is pressed, and keeps the last search', async () => {
@@ -71,6 +75,7 @@ describe('SearchResults', () => {
     renderSearch()
     await screen.findByText('6 accommodation providers found')
 
+    fireEvent.click(screen.getByLabelText('Homestay'))
     fireEvent.click(screen.getByLabelText('Double Bed'))
     fireEvent.click(screen.getByLabelText('Free WiFi'))
     fireEvent.click(screen.getByLabelText('Kitchen'))
@@ -78,7 +83,13 @@ describe('SearchResults', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }))
     await waitFor(() => expect(sent).toHaveLength(2))
-    expect(sent[1]).toEqual({ cityId: 'VN-HCM', roomType: 'DOUBLE', services: 'FREE_WIFI,KITCHEN' })
+    expect(sent[1]).toEqual({
+      ...ALWAYS_SENT,
+      cityId: 'VN-HCM',
+      providerTypes: 'HOMESTAY',
+      roomTypes: 'DOUBLE',
+      amenities: 'FREE_WIFI,KITCHEN',
+    })
   })
 
   it('opens the provider page from "View rooms"', async () => {

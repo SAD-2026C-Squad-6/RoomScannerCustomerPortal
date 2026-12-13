@@ -3,14 +3,21 @@ import { httpClient } from '../../../shared/http/httpClient'
 
 // Service layer (FE-L04): the Search module's backend calls. No React, no state.
 
-// Turns the UI's criteria into the query string of GET /search (API contract, §4).
-// Only the filled fields are sent; lists are comma separated (…&services=FREE_WIFI,KITCHEN).
-// If the contract changes (e.g. roomType becomes a list), this is the one place to touch.
-export function toSearchParams({ cityId, term, roomTypes = [], services = [] }, cursor = null) {
-  const params = { cityId }
-  if (term?.trim()) params.term = term.trim()
-  if (roomTypes.length > 0) params.roomType = roomTypes.join(',')
-  if (services.length > 0) params.services = services.join(',')
+export const PAGE_SIZE = 20 // fixed with Team 11
+
+// Turns the UI's criteria into the query string of GET /search (External contract §4).
+// City, dates and page size are always sent; the other fields only when filled.
+// Lists are comma separated (…&amenities=FREE_WIFI,KITCHEN).
+// If the contract changes, this is the one place to touch.
+export function toSearchParams(
+  { cityId, keyword, providerTypes = [], roomTypes = [], amenities = [], checkIn, checkOut },
+  cursor = null,
+) {
+  const params = { cityId, checkIn, checkOut, pageSize: PAGE_SIZE }
+  if (keyword?.trim()) params.keyword = keyword.trim()
+  if (providerTypes.length > 0) params.providerTypes = providerTypes.join(',')
+  if (roomTypes.length > 0) params.roomTypes = roomTypes.join(',')
+  if (amenities.length > 0) params.amenities = amenities.join(',')
   if (cursor) params.cursor = cursor
   return params
 }

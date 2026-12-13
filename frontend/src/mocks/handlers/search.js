@@ -19,9 +19,11 @@ function logSearch(params) {
     [
       '[MOCK GET /search] MOCK DATA: the filters are not applied, the 6 mock providers always come back.',
       `  city     : ${params.get('cityId') ?? '(none)'}`,
-      `  keyword  : ${params.get('term') ? `"${params.get('term')}"` : '(empty)'}`,
-      `  roomType : ${shown(list(params.get('roomType')))}`,
-      `  services : ${shown(list(params.get('services')))}`,
+      `  keyword  : ${params.get('keyword') ? `"${params.get('keyword')}"` : '(empty)'}`,
+      `  stay     : ${params.get('checkIn')} to ${params.get('checkOut')}`,
+      `  type     : ${shown(list(params.get('providerTypes')))}`,
+      `  roomTypes: ${shown(list(params.get('roomTypes')))}`,
+      `  amenities: ${shown(list(params.get('amenities')))}`,
       `  cursor   : ${params.get('cursor') ?? '(first page)'}`,
     ].join('\n'),
   )

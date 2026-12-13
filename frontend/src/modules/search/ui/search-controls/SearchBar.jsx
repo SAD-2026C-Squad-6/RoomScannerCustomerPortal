@@ -4,7 +4,7 @@ import { CitySelect } from './CitySelect'
 // Presentation only: city dropdown + keyword box + "Search" button (wireframe, top row).
 // Submitting (button or Enter) calls onSubmit; the parent decides what a search does.
 
-export function SearchBar({ cities, citiesLoading, cityId, term, onCityChange, onTermChange, onSubmit, isSearching }) {
+export function SearchBar({ cities, citiesLoading, cityId, keyword, onCityChange, onKeywordChange, onSubmit, isSearching }) {
   const handleSubmit = (event) => {
     event.preventDefault()
     onSubmit()
@@ -18,8 +18,8 @@ export function SearchBar({ cities, citiesLoading, cityId, term, onCityChange, o
         <input
           className="rounded-md border border-slate-300 p-2 text-base font-normal"
           type="search"
-          value={term}
-          onChange={(event) => onTermChange(event.target.value)}
+          value={keyword}
+          onChange={(event) => onKeywordChange(event.target.value)}
           placeholder="Enter hotel name or keyword"
         />
       </label>

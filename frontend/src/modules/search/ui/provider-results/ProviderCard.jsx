@@ -1,6 +1,6 @@
 import { Button, Label } from '../../../../shared/ui'
 import { formatMoney } from '../../../../shared/format/formatMoney'
-import { lowestPricePerNight } from '../../utils/providerSummary'
+import { lowestPricePerNight, providerTypeLabel } from '../../utils/providerSummary'
 import { ProviderLogo } from './ProviderLogo'
 
 // Presentation only: one provider from GET /search (wireframe card).
@@ -9,7 +9,7 @@ import { ProviderLogo } from './ProviderLogo'
 
 export function ProviderCard({ provider, locationLabel, onViewRooms }) {
   const price = lowestPricePerNight(provider)
-  const subtitle = [provider.type, locationLabel].filter(Boolean).join(' · ')
+  const subtitle = [providerTypeLabel(provider.type), locationLabel].filter(Boolean).join(' · ')
 
   return (
     <article className="flex w-full flex-col gap-2 rounded-lg border border-slate-300 bg-white p-4">

@@ -30,7 +30,7 @@ export function FilterSidebar({ filters, onToggle, onApply, onClear, isApplying,
           </Button>
         )}
       </div>
-      <p className="m-0 text-xs text-gray-500">Filters combine with keyword search using OR.</p>
+      <p className="m-0 text-xs text-gray-500">Provider type narrows the results. Room type and service combine with the keyword using OR.</p>
     </aside>
   )
 }

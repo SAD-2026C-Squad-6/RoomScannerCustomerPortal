@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { defaultStayDates } from '../../../shared/format/formatDate'
 import { DEFAULT_CITY_ID, EMPTY_FILTERS } from '../constants/searchOptions'
 
 // Hook layer (FE-L03): what the customer is typing and ticking, and what was actually submitted.
@@ -10,17 +11,17 @@ import { DEFAULT_CITY_ID, EMPTY_FILTERS } from '../constants/searchOptions'
 // copy) changes when a button is pressed, and useProviderSearch reacts to that.
 // Each button submits its own draft and keeps the other part as last submitted.
 
-const NO_SEARCH = { cityId: DEFAULT_CITY_ID, term: '' }
+const defaultSearch = () => ({ cityId: DEFAULT_CITY_ID, keyword: '', ...defaultStayDates() })
 
 export function useSearchCriteria(initial = {}) {
-  const [searchDraft, setSearchDraft] = useState({ ...NO_SEARCH, ...initial.search })
+  const [searchDraft, setSearchDraft] = useState(() => ({ ...defaultSearch(), ...initial.search }))
   const [filtersDraft, setFiltersDraft] = useState({ ...EMPTY_FILTERS, ...initial.filters })
   const [criteria, setCriteria] = useState({ ...searchDraft, ...filtersDraft })
 
   const setCityId = (cityId) => setSearchDraft((draft) => ({ ...draft, cityId }))
-  const setTerm = (term) => setSearchDraft((draft) => ({ ...draft, term }))
+  const setKeyword = (keyword) => setSearchDraft((draft) => ({ ...draft, keyword }))
 
-  // groupKey: 'roomTypes' | 'services' (see FILTER_GROUPS)
+  // groupKey: 'providerTypes' | 'roomTypes' | 'amenities' (see FILTER_GROUPS)
   const toggleFilter = (groupKey, value) =>
     setFiltersDraft((draft) => {
       const current = draft[groupKey] ?? []
@@ -38,7 +39,7 @@ export function useSearchCriteria(initial = {}) {
     filtersDraft,
     criteria,
     setCityId,
-    setTerm,
+    setKeyword,
     toggleFilter,
     clearFilters,
     submitSearch,

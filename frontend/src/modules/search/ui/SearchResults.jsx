@@ -44,9 +44,9 @@ export function SearchResults() {
         cities={cities}
         citiesLoading={citiesStatus === 'loading'}
         cityId={search.searchDraft.cityId}
-        term={search.searchDraft.term}
+        keyword={search.searchDraft.keyword}
         onCityChange={search.setCityId}
-        onTermChange={search.setTerm}
+        onKeywordChange={search.setKeyword}
         onSubmit={search.submitSearch}
         isSearching={isLoading}
       />
