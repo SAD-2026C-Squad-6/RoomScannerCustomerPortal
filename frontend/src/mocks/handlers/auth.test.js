@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { API_PATHS } from '../../shared/config/apiPaths'
 import { httpClient } from '../../shared/http/httpClient'
-import { MOCK_ACCOUNTS, MOCK_TICKETS } from './auth'
+import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from './auth'
 
 // The account mocks must answer like the API contract (§1, §2), so pages built on them
 // keep working when the real backend replaces them.
@@ -23,6 +23,7 @@ const registration = (overrides = {}) => ({
 describe('auth mocks', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', 'http://localhost:3000/')
+    resetAuthMocks()
   })
 
   it('lists the countries of residence', async () => {
@@ -62,10 +63,11 @@ describe('auth mocks', () => {
     })
   })
 
-  it('activates with a valid link and rejects a bad one', async () => {
+  it('activates with a valid link once, and rejects a bad or used one', async () => {
     const activate = (token) => httpClient.get(API_PATHS.auth.activate, { params: { token } })
     await expect(activate('mock-token-ok')).resolves.toMatchObject({ status: 'ACTIVE' })
-    await expect(activate(MOCK_TICKETS.activationInvalid)).rejects.toMatchObject({ status: 400 })
+    await expect(activate('mock-token-ok')).rejects.toMatchObject({ status: 400, code: 'ACTIVATION_TOKEN_INVALID' })
+    await expect(activate(MOCK_TICKETS.activationInvalid)).rejects.toMatchObject({ status: 400, code: 'ACTIVATION_TOKEN_INVALID' })
   })
 
   describe('login', () => {
@@ -86,9 +88,15 @@ describe('auth mocks', () => {
     it.each([
       ['a wrong password', MOCK_ACCOUNTS.active, 'Wrong!pass1', 401, 'INVALID_CREDENTIALS'],
       ['an account not activated', MOCK_ACCOUNTS.pending, MOCK_ACCOUNTS.password, 403, 'ACCOUNT_NOT_ACTIVATED'],
+      ['a not-activated account with a wrong password, without saying it is not activated', MOCK_ACCOUNTS.pending, 'Wrong!pass1', 401, 'INVALID_CREDENTIALS'],
       ['a locked account', MOCK_ACCOUNTS.locked, MOCK_ACCOUNTS.password, 423, 'ACCOUNT_LOCKED'],
     ])('rejects %s', async (_, identifier, password, status, code) => {
       await expect(login(identifier, password)).rejects.toMatchObject({ status, code })
+    })
+
+    it('sends the time left on a lock in Retry-After: 15 minutes, or less when the lock is ending', async () => {
+      await expect(login(MOCK_ACCOUNTS.locked)).rejects.toMatchObject({ status: 423, retryAfterSeconds: 900 })
+      await expect(login(MOCK_ACCOUNTS.lockEnding)).rejects.toMatchObject({ status: 423, retryAfterSeconds: 60 })
     })
   })
 

@@ -1,31 +1,37 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
+import { clearMockState, readMockState, writeMockState } from '../mockState'
 
 // Mocks for sign-up, activation and login (card #44), from the API contract §1–§2:
 // POST /auth/register, GET /auth/activate, GET /countries, POST /auth/login,
 // POST /auth/refresh, POST /auth/logout, POST /auth/sso/session, POST /auth/sso/register.
 //
-// Codes marked "proposed" are not in the contract yet (open questions in
-// docs/frontend/account-pages-layout.md §7). Change them here once the contract has them.
+// Login errors, the 15-minute lock, duplicate phone and the activation rules follow the
+// account/profile addendum accepted on 13 Dec (docs/api-contract/Account-Profile-Addendum-Proposed.md,
+// PR #58). It goes into the Internal contract with the #40 security plan.
 
 export const MOCK_ACCOUNTS = {
   password: 'Str0ng!pass', // the password of every mock account
   active: 'liv.parker@example.com', // also signs in with +84 912345678
   activePhone: { callingCode: '+84', number: '912345678' },
-  pending: 'pending@example.com', // not activated yet → 403 (proposed)
-  locked: 'locked@example.com', // → 423 ACCOUNT_LOCKED
+  pending: 'pending@example.com', // not activated yet → 403 with the right password
+  locked: 'locked@example.com', // → 423 ACCOUNT_LOCKED, Retry-After 900 (just locked: 15 minutes)
+  lockEnding: 'lock-ending@example.com', // → 423, Retry-After 60 (a lock that is almost over)
   admin: 'admin@example.com', // role ADMIN
   takenEmail: 'taken@example.com', // register → 409 DUPLICATE_EMAIL
-  takenPhone: '999999999', // register → 409 DUPLICATE_PHONE (proposed)
+  takenPhone: '999999999', // register → 409 DUPLICATE_PHONE
 }
 
 export const MOCK_TICKETS = {
-  activationInvalid: 'mock-token-invalid', // GET /auth/activate → 400 (proposed)
+  activationInvalid: 'mock-token-invalid', // GET /auth/activate → 400 (unknown or expired)
+  // any other token activates once; a second use → 400 (links work once)
   ssoLogin: 'mock-sso-login', // POST /auth/sso/session → session
   ssoNew: 'mock-sso-new', // POST /auth/sso/session → 404 · POST /auth/sso/register → 201
 }
 
-const LOCK_SECONDS = 60
+const LOCK_SECONDS = 15 * 60 // 5 wrong passwords in 60 s lock the account for 15 minutes
+const LOCK_ENDING_SECONDS = 60
+const USED_TOKENS = 'auth.usedActivationTokens'
 const PASSWORD_RULE = /^(?=.*\d)(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}$/ // CP-REG-M01
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/ // CP-REG-M02
 const PHONE_RULE = /^\d{1,12}$/ // CP-REG-M03: digits only, < 13 after the code
@@ -52,6 +58,10 @@ function registerProblems(body, { sso = false } = {}) {
   if (!sso && !PASSWORD_RULE.test(body.password ?? '')) details.push({ field: 'password', issue: 'too_weak' })
   if (!sso && body.password !== body.repeatPassword) details.push({ field: 'repeatPassword', issue: 'not_equal' })
   return details
+}
+
+export function resetAuthMocks() {
+  clearMockState(USED_TOKENS)
 }
 
 export const authHandlers = [
@@ -85,9 +95,11 @@ export const authHandlers = [
   // GET /auth/activate?token=… → 200 { customerId, status: ACTIVE }
   http.get(url(API_PATHS.auth.activate), ({ request }) => {
     const token = new URL(request.url).searchParams.get('token')
-    if (!token || token === MOCK_TICKETS.activationInvalid) {
-      return error(400, 'ACTIVATION_TOKEN_INVALID', 'This activation link is invalid or has expired.') // proposed
+    const used = readMockState(USED_TOKENS, [])
+    if (!token || token === MOCK_TICKETS.activationInvalid || used.includes(token)) {
+      return error(400, 'ACTIVATION_TOKEN_INVALID', 'This activation link is invalid, expired, or already used.')
     }
+    writeMockState(USED_TOKENS, [...used, token])
     return HttpResponse.json({ customerId: 'mock-customer-new', status: 'ACTIVE' })
   }),
 
@@ -104,10 +116,10 @@ export const authHandlers = [
     if (isPhone && !callingCode) {
       return error(400, 'VALIDATION_FAILED', 'Phone login needs a country code.', [{ field: 'callingCode', issue: 'required' }])
     }
-    if (identifier === MOCK_ACCOUNTS.locked) {
-      return error(423, 'ACCOUNT_LOCKED', `Account locked for ${LOCK_SECONDS} seconds.`, [], {
-        'Retry-After': String(LOCK_SECONDS), // proposed: how long the countdown runs
-      })
+    // The lock is checked first; Retry-After is the time left, in seconds.
+    if (identifier === MOCK_ACCOUNTS.locked || identifier === MOCK_ACCOUNTS.lockEnding) {
+      const seconds = identifier === MOCK_ACCOUNTS.locked ? LOCK_SECONDS : LOCK_ENDING_SECONDS
+      return error(423, 'ACCOUNT_LOCKED', 'Too many failed attempts. Try again later.', [], { 'Retry-After': String(seconds) })
     }
 
     const { activePhone } = MOCK_ACCOUNTS
@@ -115,10 +127,10 @@ export const authHandlers = [
       [MOCK_ACCOUNTS.active, MOCK_ACCOUNTS.pending, MOCK_ACCOUNTS.admin].includes(identifier) ||
       (identifier === activePhone.number && callingCode === activePhone.callingCode)
     if (!known || password !== MOCK_ACCOUNTS.password) {
-      return error(401, 'INVALID_CREDENTIALS', 'Email/phone or password is incorrect.') // proposed
+      return error(401, 'INVALID_CREDENTIALS', 'Email/phone or password is incorrect.')
     }
     if (identifier === MOCK_ACCOUNTS.pending) {
-      return error(403, 'ACCOUNT_NOT_ACTIVATED', 'Your account is not activated.') // proposed
+      return error(403, 'ACCOUNT_NOT_ACTIVATED', 'Your account is not activated.') // only after the right password
     }
     return HttpResponse.json(session(identifier === MOCK_ACCOUNTS.admin ? 'ADMIN' : 'CUSTOMER'))
   }),
