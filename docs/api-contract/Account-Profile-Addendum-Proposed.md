@@ -2,7 +2,7 @@
 
 Version 0.1 · 12 December 2026 · Author: Minh, with AI assistance.
 
-**Status: proposed for Tài and Edward's review; not implemented or approved.** This document resolves the seven questions in Edward's #44 account-pages plan. “Must” below describes the proposed implementation contract, not verified current behaviour. Once accepted, incorporate these changes into Internal §1–3, endpoint examples, #40/#41 plans and FE mocks together. Until then, the main contract remains the published baseline.
+**Status: accepted by Tài on 13 December 2026, with changes: the passport is masked (§7) and avatars are JPEG/PNG only in Sprint 3 (§6). Not implemented yet. To be merged into the Internal contract together with the #40 security plan (PR #49).** This document resolves the seven questions in Edward's #44 account-pages plan. “Must” below describes the proposed implementation contract, not verified current behaviour. Once accepted, incorporate these changes into Internal §1–3, endpoint examples, #40/#41 plans and FE mocks together. Until then, the main contract remains the published baseline.
 
 Related work: #40 / [security PR #49](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/49), #41 / [SSO PR #50](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/50), and FE #44. Tài reviews BE/security consistency; Edward reviews FE and mock compatibility. Minh owns the Account/Profile behaviour; avatar infrastructure is coordinated with Tài. No message has been sent on Minh's behalf.
 
@@ -13,10 +13,10 @@ Related work: #40 / [security PR #49](https://github.com/SAD-2026C-Squad-6/RoomS
 | 1. Login errors and countdown | 401 invalid credentials; 403 not activated only after a correct local password; 423 locked with remaining seconds in `Retry-After`. Five failures in 60 seconds trigger a 15-minute lock. |
 | 2. Duplicate phone | 409 `DUPLICATE_PHONE` for local registration, SSO registration and profile phone updates. |
 | 3. Invalid/expired activation | 400 `ACTIVATION_TOKEN_INVALID` for unknown, malformed, expired or consumed tokens. Lifetime 24 hours; single use. |
-| 4. Avatar | JPEG/PNG/static WebP; at most 5,242,880 file bytes (5 MiB); server validates and converts to a 256 × 256 JPEG. |
+| 4. Avatar | JPEG/PNG (WebP later); at most 5,242,880 file bytes (5 MiB); server validates and converts to a 256 × 256 JPEG. |
 | 5. Email destination | Configured FE origin + `/activate?token=...`; FE calls the existing backend activation endpoint after explicit confirmation. |
 | 6. Header avatar | Read `avatarUrl` from own profile after login/session restoration; FE owns shared state and fallback rendering. |
-| 7. Birthday/passport | Add `birthday` and nullable `passportNumber` to own-profile GET and successful PUT responses; both remain read-only through profile PUT. |
+| 7. Birthday/passport | Add `birthday` and nullable `passportNumberMasked` (last 4 characters only) to own-profile GET and successful PUT responses; both remain read-only through profile PUT. |
 
 The 15-minute lock, upload limits/output, and detailed error codes are team proposals. The 24-hour activation lifetime already appears as a proposal in the data dictionary. None of these numbers is presented as a lecturer-mandated value.
 
@@ -109,17 +109,17 @@ Requires a valid CUSTOMER session and uses only that principal's customer ID. Mu
 
 | Property | Proposed value |
 | --- | --- |
-| Input format | JPEG (`image/jpeg`), PNG (`image/png`), static WebP (`image/webp`) |
+| Input format | JPEG (`image/jpeg`), PNG (`image/png`). Static WebP (`image/webp`) is **later**, not Sprint 3: it needs an extra Java image library. |
 | Maximum file bytes | **5,242,880**, inclusive: 5 MiB; reject 5,242,881 bytes |
-| FE label | “JPEG, PNG or WebP, up to 5 MiB” |
+| FE label | “JPEG or PNG, up to 5 MiB” |
 | Input dimensions | Positive width/height; neither over 8,192 pixels; total pixels at most 16,000,000 |
-| Animation | Reject animated PNG/WebP and all GIF/SVG uploads |
+| Animation | Reject animated PNG and all GIF/SVG/WebP uploads |
 | Stored output | Apply orientation; centre-crop to square; resize to **256 × 256**; flatten transparency on white; encode JPEG at quality 0.85; strip metadata |
 | Output limit | At most 262,144 bytes (256 KiB); reject with `422 INVALID_IMAGE` if processing cannot produce compliant output |
 
 These numeric/image choices are team standards proposed to satisfy CP-PROFILE-M01, not official SRS constants. Small input images may be upscaled to the fixed output size. FE can show a circle using CSS; the stored image remains square.
 
-File extension/MIME alone are insufficient. BE must inspect the signature and decode using a bounded, maintained image library; enforce dimensions before allocating full pixel buffers where possible, limit processing resources and re-encode the result. WebP decoding and animation detection must be demonstrated with the selected Java 25 library before advertising support. Do not silently accept raw WebP bytes if a decoder is missing. [OWASP File Upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) supports these layered controls; the exact values above are our proposal.
+File extension/MIME alone are insufficient. BE must inspect the signature and decode using a bounded, maintained image library; enforce dimensions before allocating full pixel buffers where possible, limit processing resources and re-encode the result. WebP is not accepted in Sprint 3 (`415 UNSUPPORTED_FILE_TYPE`). If it is added later, WebP decoding and animation detection must be demonstrated with the selected Java 25 library before advertising support. [OWASP File Upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) supports these layered controls; the exact values above are our proposal.
 
 | HTTP / code | Condition |
 | --- | --- |
@@ -143,18 +143,18 @@ Upload the new processed object before changing the DB pointer. Commit the point
 ```json
 {
   "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
-  "email": "liv.parker@example.com",
+  "email": "customer@example.com",
   "phone": { "callingCode": "+84", "number": "912345678" },
   "countryOfResidence": "VN",
   "birthday": "2001-04-06",
-  "passportNumber": null,
+  "passportNumberMasked": null,
   "avatarUrl": null
 }
 ```
 
-`birthday` is an ISO `YYYY-MM-DD` string from the required stored date. Do not add an age rule. `passportNumber` is a string or explicit null; an absent passport renders “Not provided”. This proposal returns the full stored passport **only in the authenticated own-profile response** to match the read-only wireframe. Decrypt through the Account service, never return ciphertext. Never expose it in partner APIs, token claims or the header view model. No localStorage/sessionStorage persistence or response logging. Tài must review this explicit disclosure choice; if masking is preferred, agree a different named field such as `passportNumberMasked` instead of silently changing the meaning of `passportNumber`.
+`birthday` is an ISO `YYYY-MM-DD` string from the required stored date. Do not add an age rule. `passportNumberMasked` is a string or explicit null; an absent passport renders “Not provided”. **Decision (Tài, 13 Dec): the full passport number is never returned.** The Account service decrypts it and returns only the last 4 characters, the rest replaced by `•` (e.g. `"•••••1234"`); never return ciphertext. Never expose it in partner APIs, token claims or the header view model. No localStorage/sessionStorage persistence or response logging.
 
-Profile PUT retains its published partial-update semantics despite the PUT verb: only supplied `phone` and `countryOfResidence` change. An empty object is a no-op returning the saved profile. Null/invalid values fail validation. Reject any non-allowlisted field (including email, birthday, passportNumber, role, status and avatarUrl) with `400 VALIDATION_FAILED`, detail issue `not_editable`; never mass-assign a request into an entity. A successful response includes the new read-only fields unchanged. Phone uniqueness is enforced as in section 4. Apply all accepted changes atomically; no partial success.
+Profile PUT retains its published partial-update semantics despite the PUT verb: only supplied `phone` and `countryOfResidence` change. An empty object is a no-op returning the saved profile. Null/invalid values fail validation. Reject any non-allowlisted field (including email, birthday, passportNumberMasked, role, status and avatarUrl) with `400 VALIDATION_FAILED`, detail issue `not_editable`; never mass-assign a request into an entity. A successful response includes the new read-only fields unchanged. Phone uniqueness is enforced as in section 4. Apply all accepted changes atomically; no partial success.
 
 FE loads own profile after CUSTOMER login or session restoration and shares the minimal display data required by the header. The exact store location is Edward's choice; keep passport/birthday out of generic header/auth persistence. Do not call customer-profile endpoints for ADMIN. After upload, replace the shared avatar URL with the successful upload response; a failed upload preserves the previous image. Logout/account switch clears all profile state and ignores stale responses from the previous session.
 
@@ -170,11 +170,11 @@ These are **required future checks, not passed runtime results**:
 2. Mix email/phone failures; the fifth within the sliding window gets 423. Lock lasts 900 seconds without extension. At exactly expiry a new attempt is evaluated normally. FE handles 900, 60, missing header and resumed-tab countdown.
 3. Concurrent duplicate phone creates/updates produce one owner; an unchanged own phone succeeds. Existing validation and SSO no-local-password behaviour remain intact.
 4. Unknown/expired/used activation links give the same 400. At exactly 24 hours the token is expired. Concurrent consumption has one success; no session issued; unavailable dependency does not consume the token without activation.
-5. Upload boundary: 5,242,880 bytes can pass size checks; +1 fails. MIME-spoofed SVG, GIF, corrupt PNG, animated WebP and excessive dimensions/pixels fail appropriately. JPEG/PNG/static WebP fixtures produce the agreed output; metadata is absent.
+5. Upload boundary: 5,242,880 bytes can pass size checks; +1 fails. MIME-spoofed SVG, GIF, WebP (Sprint 3), corrupt PNG, animated PNG and excessive dimensions/pixels fail appropriately. JPEG/PNG fixtures produce the agreed output; metadata is absent.
 6. Avatar object-store/DB failures preserve a valid profile pointer. Two concurrent updates leave one valid current object. Signed URL loads in the browser outside Docker; expiry/refetch and logout races are handled.
-7. GET/PUT include birthday and nullable passport; attempts to edit either fail. User A cannot read/write user B. Profile JSON is not stored in persistent browser storage or an HTTP/service-worker cache; session-scoped memory is allowed and cleared on logout/account switch. ADMIN does not require a customer row.
+7. GET/PUT include birthday and nullable `passportNumberMasked` (never the full number); attempts to edit either fail. User A cannot read/write user B. Profile JSON is not stored in persistent browser storage or an HTTP/service-worker cache; session-scoped memory is allowed and cleared on logout/account switch. ADMIN does not require a customer row.
 
-Edward's current #44 mocks need these explicit updates after acceptance: add birthday/passport fields; replace `image/*` with the agreed format handling; preserve the existing `5 * 1024 * 1024` byte limit but label it MiB; model 422, expired/used activation, exact lock expiry and Retry-After. The existing 60-second mock countdown can remain a fixture for an already-partly-elapsed lock, not the initial lock duration. The mock's SVG data URL is only a placeholder asset and does not imply SVG uploads are allowed. Do not persist the new passport field via the mock's sessionStorage pattern; synthetic fixtures should follow the same non-persistence boundary.
+Edward's current #44 mocks need these explicit updates after acceptance: add `birthday` and `passportNumberMasked`; replace `image/*` with JPEG/PNG only; preserve the existing `5 * 1024 * 1024` byte limit but label it MiB; model 422, expired/used activation, exact lock expiry and Retry-After. The existing 60-second mock countdown can remain a fixture for an already-partly-elapsed lock, not the initial lock duration. The mock's SVG data URL is only a placeholder asset and does not imply SVG uploads are allowed. Do not persist the new passport field via the mock's sessionStorage pattern; synthetic fixtures should follow the same non-persistence boundary.
 
 Before implementation freeze: Tài and Edward review this addendum; update canonical internal contract and endpoint examples; synchronize mocks/services and #40/#41; record actual acceptance and review disposition. Do not mark #40/#44 complete merely because this draft exists. Expired-account recovery/resend and the separate browser-session transport decision remain explicit follow-ups.
 
