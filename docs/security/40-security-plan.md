@@ -159,7 +159,8 @@ These are backend routes, without the browser proxy's `/api` prefix. Policy defa
 | `GET /providers/{id}/rating-stats` | CUSTOMER bearer for internal use as the contract specifies; PP uses separately validated service auth/Kafka ingress. Never treat arbitrary `X-Service-Auth` as a customer session. |
 | `GET/PUT /customers/me`, `POST /customers/me/avatar` | CUSTOMER; own profile only. |
 | `POST /subscriptions`, `GET /subscriptions/me` | CUSTOMER; own subscription/purchase. Buying Premium must not require existing Premium. |
-| `GET /events`, `GET /events/favorites`, `POST/DELETE /events/{id}/favorite` | CUSTOMER plus current Premium eligibility from the module interface. Favourites-list route accepted in #57; pending coordinated contract sync. |
+| `GET /events`, `GET /events/favorites`, `POST /events/{id}/favorite` | CUSTOMER plus current Premium eligibility from the module interface. Favourites-list route accepted in #57; pending coordinated contract sync. |
+| `DELETE /events/{id}/favorite` | CUSTOMER; remove only the caller's favourite, including after Premium expires. Absent favourite returns 204. No current-Premium gate, per #57. |
 | `POST /admin/events`, `PUT /admin/events/{id}` | ADMIN only, no customer profile assumed. |
 | `POST /reviews`, `GET /reviews/me`, `PUT/DELETE /reviews/{id}` | CUSTOMER plus ownership and booking eligibility where required. |
 | `GET /bookings/me`, `POST /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`, `POST /payments` | CUSTOMER plus own-resource checks; preserve contract idempotency and cancellation rules. |
