@@ -1,9 +1,17 @@
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../../shared/config/routes'
+import { Label } from '../../../../shared/ui'
 
-// Presentation only: the provider's logo, name and "Hotel · Sydney, Australia", with a link back to Search.
+// Presentation only: the provider's logo, name, "Hotel · Sydney, Australia" and rating, with a link back to Search.
+// `ratings` is null while the ratings load or when they could not be loaded: the rating is then left out.
 
-export function ProviderHeader({ name = 'Accommodation provider', logoUrl, subtitle }) {
+// "Rating: 4.6 / 5 (128 reviews)"
+function ratingText({ overall, totalReviews }) {
+  if (totalReviews === 0) return 'No ratings yet'
+  return `Rating: ${overall.average.toFixed(1)} / 5 (${totalReviews} ${totalReviews === 1 ? 'review' : 'reviews'})`
+}
+
+export function ProviderHeader({ name = 'Accommodation provider', logoUrl, subtitle, ratings }) {
   return (
     <header className="flex flex-col gap-3">
       <Link to={ROUTES.search} className="text-sm font-semibold text-primary">← Back to Search</Link>
@@ -12,6 +20,7 @@ export function ProviderHeader({ name = 'Accommodation provider', logoUrl, subti
         <div>
           <h1 className="m-0">{name}</h1>
           {subtitle && <p className="m-0 mt-1 text-gray-600">{subtitle}</p>}
+          {ratings && <div className="mt-2"><Label>{ratingText(ratings)}</Label></div>}
         </div>
       </div>
     </header>
