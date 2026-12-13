@@ -11,6 +11,16 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 13 Dec — Diagram updates waiting (ERD, BE container, FE components)
+**For:** Tài
+**Why:** design changes agreed in docs and PR reviews that the drawings don't show yet. Do them together, then re-export the PNGs.
+
+- [ ] **ERD (draw.io):** add `review_shard` and `review_bucket_map` with their FK lines (review locator port fix, internal meeting #6; already in the data dictionary).
+- [ ] **ERD:** add `notification.published_at` (accepted in PR #51, #42), once Minh adds it to the data dictionary.
+- [ ] **BE container PNG:** re-export; the label still says MinIO (now RustFS).
+- [ ] **FE component diagrams:** component labels `[React (JSX), CSS]` → `[React (JSX), Tailwind CSS]`.
+- [ ] **BE diagrams:** show the live booking notification path (PP outcome → notification → WebSocket → browser), from internal meeting #6 insight 1 and PR #51.
+
 ### 13 Dec — Account, login and profile decisions (PRs #49, #58)
 **For:** Edward (#44, #56), Minh (#40), Nhật Anh (FE pages that show the profile), Tài (#26)
 **Why:** decided in the reviews of the security plan (#49) and the account/profile addendum (#58, merged, `docs/api-contract/Account-Profile-Addendum-Proposed.md`).
