@@ -6,10 +6,10 @@ import { useProviderSearch } from '../hooks/useProviderSearch'
 import { useSearchCriteria } from '../hooks/useSearchCriteria'
 import { cityLabel } from '../utils/cityLabels'
 import { providerSubtitle } from '../utils/providerSummary'
-import { Button } from '../../../shared/ui'
+import { Button, ErrorBox } from '../../../shared/ui'
 import { FilterSidebar } from './search-controls/FilterSidebar'
 import { SearchBar } from './search-controls/SearchBar'
-import { LoadMore, ResultsEmpty, ResultsError, ResultsLoading } from './provider-results/ResultsStates'
+import { LoadMore, ResultsEmpty, ResultsLoading } from './provider-results/ResultsStates'
 import { ProviderGrid } from './provider-results/ProviderGrid'
 
 // The Search module's one "smart" component: it connects the hooks to the presentation components
@@ -97,7 +97,7 @@ export function SearchResults() {
           )}
 
           {isLoading && <ResultsLoading />}
-          {results.status === 'error' && <ResultsError message={results.errorMessage} onRetry={results.reload} />}
+          {results.status === 'error' && <ErrorBox message={results.errorMessage} onRetry={results.reload} />}
           {results.status === 'success' && results.providers.length === 0 && <ResultsEmpty />}
           {results.status === 'success' && results.providers.length > 0 && (
             <>
@@ -107,7 +107,9 @@ export function SearchResults() {
                 onViewRooms={openProvider}
               />
               {/* A failed next page keeps the list; "Try again" asks for the same page. */}
-              {results.errorMessage && <ResultsError message={results.errorMessage} onRetry={results.loadMore} />}
+              {results.errorMessage && (
+                <div className="mt-4"><ErrorBox message={results.errorMessage} onRetry={results.loadMore} /></div>
+              )}
               {results.hasMore && !results.errorMessage && <LoadMore onLoadMore={results.loadMore} isLoading={results.isLoadingMore} />}
             </>
           )}

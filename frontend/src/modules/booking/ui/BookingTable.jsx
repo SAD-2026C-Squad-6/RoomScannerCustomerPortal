@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
-import { Button } from '../../../shared/ui'
+import { ErrorBox } from '../../../shared/ui'
 import { useMyBookings } from '../hooks/useMyBookings'
 import { BookingCard } from './my-booking/BookingCard'
 
@@ -41,12 +41,7 @@ export function BookingTable() {
       <h1 className="m-0">My bookings</h1>
 
       {status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading your bookings…</p>}
-      {status === 'error' && (
-        <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger p-4 text-danger">
-          <span>{errorMessage}</span>
-          <Button variant="secondary" size="sm" onClick={reload}>Try again</Button>
-        </div>
-      )}
+      {status === 'error' && <ErrorBox message={errorMessage} onRetry={reload} />}
       {status === 'success' &&
         GROUPS.map(({ key, title, empty }) => (
           <BookingGroup key={key} title={title} empty={empty} group={key} bookings={groups[key]} onWriteReview={writeReview} />

@@ -1,6 +1,6 @@
-import { Button } from '../../../../shared/ui'
+import { Button } from '../Button/Button'
 
-// Presentation only: what went wrong in one part of the page, with "Try again" for that part.
+// Common UI (FE-M01): what went wrong in one part of a page, with "Try again" for that part.
 export function ErrorBox({ message, onRetry }) {
   return (
     <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger p-4 text-danger">

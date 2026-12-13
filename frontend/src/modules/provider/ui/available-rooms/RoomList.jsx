@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../../shared/config/routes'
 import { formatDateRange } from '../../../../shared/format/formatDate'
-import { Button } from '../../../../shared/ui'
-import { ErrorBox } from '../common/ErrorBox'
+import { Button, ErrorBox } from '../../../../shared/ui'
 import { RoomRow } from './RoomRow'
 
 // Presentation only: the "Available rooms" box, with the stay dates chosen in Search. It lists every room it is given: the Provider Portal has already

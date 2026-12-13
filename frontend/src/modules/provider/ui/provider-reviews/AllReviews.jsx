@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
-import { Button } from '../../../../shared/ui'
-import { ErrorBox } from '../common/ErrorBox'
+import { Button, ErrorBox } from '../../../../shared/ui'
 import { ReviewCard } from './ReviewCard'
 
 // The "All reviews" window: every review loaded so far, newest first. "Load more reviews" adds the next 20.

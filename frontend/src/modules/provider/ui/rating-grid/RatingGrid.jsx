@@ -1,4 +1,4 @@
-import { ErrorBox } from '../common/ErrorBox'
+import { ErrorBox } from '../../../../shared/ui'
 import { RatingGroup } from './RatingGroup'
 
 // Presentation only: the "Rating statistics" box. The overall average, then the three groups side by side.
