@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ROUTES, toRoom } from '../shared/config/routes'
@@ -14,9 +14,14 @@ function renderAt(path, element, url) {
 describe('pages that compose two modules', () => {
   afterEach(cleanup)
 
-  it('room detail: Room details + Booking panel, with the room from the URL', () => {
-    renderAt(ROUTES.room, <RoomDetailPage />, toRoom('p-1', 'r-7'))
-    expect(screen.getByRole('region', { name: 'Room details' }).textContent).toContain('Room r-7')
-    expect(screen.getByRole('complementary', { name: 'Booking panel' }).textContent).toContain('Booking request')
+  it('room detail: Room details + Booking panel, with the real price of the room from the URL', async () => {
+    const link = `${toRoom('mock-harborview-hostel', 'mock-harborview-hostel-2')}?cityId=AU-SYD&checkIn=2099-01-15&checkOut=2099-01-18`
+    renderAt(ROUTES.room, <RoomDetailPage />, link)
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Double Bed')
+    const panel = screen.getByRole('complementary', { name: 'Booking panel' })
+    expect(panel.textContent).toContain('A$189 / night')
+    // 2 rooms are left: the counter stops at 2.
+    fireEvent.click(screen.getByRole('button', { name: 'Increase rooms' }))
+    expect(screen.getByRole('button', { name: 'Increase rooms' }).disabled).toBe(true)
   })
 })

@@ -1,0 +1,85 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { afterEach, describe, expect, it } from 'vitest'
+import { server } from '../../../mocks/server'
+import { API_BASE_URL } from '../../../shared/config/apiPaths'
+import { ROUTES, toProvider, toRoom } from '../../../shared/config/routes'
+import { RoomDetails } from './RoomDetails'
+
+// Goes through every layer of the room page, with the rooms of src/mocks/handlers/provider.js.
+
+const SEARCH = 'cityId=AU-SYD&checkIn=2099-01-15&checkOut=2099-01-18'
+const PROVIDER = { name: 'Harborview Hostel', subtitle: 'Motel/Hostel · Sydney, Australia' }
+
+// Stands in for the booking panel: shows what it is given.
+const panel = ({ room, checkIn, checkOut }) => <p>{`Panel ${room.pricePerNight.amount} ${checkIn} ${checkOut}`}</p>
+
+function renderRoom(roomId, { providerId = 'mock-harborview-hostel', query = SEARCH, state = PROVIDER } = {}) {
+  const router = createMemoryRouter(
+    [{ path: ROUTES.room, element: <RoomDetails providerId={providerId} roomId={roomId} renderBookingPanel={panel} /> }],
+    { initialEntries: [{ pathname: toRoom(providerId, roomId), search: query, state }] },
+  )
+  render(<RouterProvider router={router} />)
+}
+
+describe('RoomDetails', () => {
+  afterEach(cleanup)
+
+  it('shows the room and its provider, and gives the room and the dates to the booking panel', async () => {
+    renderRoom('mock-hv-twin')
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Single/Twin Bed')
+    expect(screen.getByText('Harborview Hostel · Motel/Hostel · Sydney, Australia')).toBeTruthy()
+    expect(screen.getByText('5 rooms left')).toBeTruthy()
+    expect(screen.getByText('Panel 12000 2099-01-15 2099-01-18')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Back to Provider/ }).getAttribute('href')).toBe(
+      `${toProvider('mock-harborview-hostel')}?${SEARCH}`,
+    )
+  })
+
+  it('shows the Premium discount as a percentage or an amount, and nothing without one', async () => {
+    renderRoom('mock-hv-twin')
+    expect(await screen.findByText('Premium members get 10% off this room.')).toBeTruthy()
+    cleanup()
+    renderRoom('mock-circular-quay-hotel-2', { providerId: 'mock-circular-quay-hotel' })
+    expect(await screen.findByText('Premium members get A$40 off this room.')).toBeTruthy()
+    cleanup()
+    renderRoom('mock-harborview-hostel-2')
+    await screen.findByText('Double Bed')
+    expect(screen.queryByText(/Premium members/)).toBeNull()
+  })
+
+  it('leaves out the description when the API sends none', async () => {
+    const room = { roomId: 'r-1', name: 'Loft', quantityAvailable: 1, pricePerNight: { amount: 100, currency: 'AUD' }, images: [], amenities: [], premiumDiscount: null }
+    server.use(http.get(`${API_BASE_URL}/providers/:providerId/rooms`, () => HttpResponse.json({ rooms: [room] })))
+    renderRoom('r-1')
+    expect(await screen.findByText('1 room left')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Description' })).toBeNull()
+  })
+
+  it('says when the room is not free for the dates, without a booking panel', async () => {
+    renderRoom('nothing')
+    expect(await screen.findByText('This room is not available for your dates.')).toBeTruthy()
+    expect(screen.queryByText(/Panel/)).toBeNull()
+  })
+
+  it('says when the Provider Portal does not answer, and tries again', async () => {
+    let isDown = true
+    server.use(
+      http.get(`${API_BASE_URL}/providers/:providerId/rooms`, () =>
+        isDown ? HttpResponse.json({ code: 'PARTNER_TIMEOUT', message: 'timeout', details: [] }, { status: 504 }) : undefined,
+      ),
+    )
+    renderRoom('mock-hv-twin')
+    expect((await screen.findByRole('alert')).textContent).toContain('Provider Portal is not responding.')
+
+    isDown = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Single/Twin Bed')).toBeTruthy()
+  })
+
+  it('asks for a search when the link has none', () => {
+    renderRoom('mock-hv-twin', { query: '' })
+    expect(screen.getByRole('link', { name: /Choose a city and dates/ }).getAttribute('href')).toBe(ROUTES.search)
+  })
+})
