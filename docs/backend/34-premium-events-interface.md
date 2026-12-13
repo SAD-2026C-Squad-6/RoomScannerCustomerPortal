@@ -72,7 +72,7 @@ notifications module, so Nhật Anh's notification packages and mine never edit 
 | `GET /events?cityId=&from=&cursor=` | 5b | active Premium | Events |
 | `POST /events/{eventId}/favorite` | 5b | active Premium | Events |
 | `DELETE /events/{eventId}/favorite` | 5b | signed in | Events |
-| `GET /events/favorites` | **not in the contract** (open question 2) | active Premium | Events |
+| `GET /events/favorites` | **added 13 Dec** (open question 2); goes into the contract-sync | active Premium | Events |
 | `POST /admin/events`, `PUT /admin/events/{eventId}` | 5b | ADMIN | Events (builder: open question 1) |
 
 ---
@@ -139,11 +139,17 @@ interface PremiumApi {
 
     // Called by Booking & payment when the checkout page expires unpaid → lastPurchase FAILED.
     void recordFailure(PremiumPaymentFailed payment);
+
+    // Tài's daily background job (open question 3, decided 13 Dec): PAID periods with ends_at <= now,
+    // expiry_notified_at null, and no later PAID period for the same customer (a renewal is not an expiry).
+    List<ExpiredPeriod> claimExpiredPeriods(Instant now, int limit);
+    void markExpiryNotified(UUID subscriptionId, Instant notifiedAt);
 }
 
 // External DTOs
 record PremiumPaymentSucceeded(UUID subscriptionId, String paymentRef, Instant paidAt) {}
 record PremiumPaymentFailed(UUID subscriptionId, String failureReason) {}
+record ExpiredPeriod(UUID subscriptionId, UUID customerId, LocalDate activeTo) {}
 ```
 
 - **Premium is never a stored flag.** A customer is Premium while a PAID row has `starts_at <= at < ends_at`
@@ -169,7 +175,8 @@ record PremiumCheckout(String checkoutUrl, Instant checkoutExpiresAt) {}
 - The payment result comes back later through `PremiumApi.activate` / `recordFailure` (§4.3), never as the return
   value of `openPremiumCheckout`.
 - **Dev stub until #33 is built:** returns `checkoutUrl = {frontend}/premium/result` and, after a few seconds, calls
-  `activate` itself, so the whole flow works locally (the same idea as the frontend mocks).
+  `activate` itself, so the whole flow works locally (the same idea as the frontend mocks). The stub is a bean of the
+  **dev profile only** (`@Profile("dev")`), so it can never grant Premium in the deployed build.
 
 ### 4.5 What Premium needs from Notifications (#35)
 
@@ -179,10 +186,30 @@ The Premium **expiry** notice (CP-SUB-S02) and, if wanted, a "Premium activated"
 ```java
 // in NotificationApi (#35)
 void notifyPremiumActivated(UUID customerId, LocalDate activeTo);
-void notifyPremiumExpiring(UUID customerId, LocalDate activeTo);   // in-app + email (CP-SUB-S02)
+void notifyPremiumExpired(UUID customerId, LocalDate activeTo);    // in-app + email (CP-SUB-S02)
 ```
 
-Who calls `notifyPremiumExpiring`, and how many days before `activeTo`, is open question 3.
+**Decided 13 Dec (open question 3):** the SRS evidence for CP-SUB-S02 says "Expiry updates status/access and **sends
+configured emails**", so the expiry email is required. Ngọc Tài's daily background job (the same job runner as the
+2-month reminder) calls `PremiumApi.claimExpiredPeriods`, then `NotificationApi.notifyPremiumExpired`, then
+`markExpiryNotified`. It is sent **on the day Premium ends**; there is no earlier reminder. This needs one new column,
+`premium_subscription.expiry_notified_at timestamptz null` (data dictionary §6 and the ERD, so a restart never sends
+the email twice).
+
+### 4.6 Premium eligibility (internal meeting #6, insight 3)
+
+- **When the Premium module is called:** on every Premium-only request, server-side: `GET /events`, favourite,
+  `GET /events/favorites` (Events, through `PremiumApi.isActivePremium`), the tier for a quote (Booking & payment),
+  and again by the reminder job at send time (E3). It is one indexed query on `premium_subscription`
+  (`customer_id`, PAID, `starts_at <= now < ends_at`), so no cache is needed.
+- **Expiry can't be bypassed:** the access token carries **no Premium claim**, and the frontend's stored status only
+  drives the UI. The backend never trusts either; the answer is worked out from the paid period at request time, so
+  access ends at the exact `ends_at` instant, with no job and no token refresh needed.
+- **How changes reach the frontend:** after Stripe, the result page re-reads `GET /subscriptions/me` while
+  `lastPurchase.purchaseStatus` is `PENDING_PAYMENT` (contract 5a). The app reads it again on sign-in and page
+  reload. Any `403 PREMIUM_REQUIRED` makes the frontend reload its status, so a tab left open past expiry switches to
+  Standard on its next Premium call. The in-app "Premium activated" and "Premium expired" notices (§4.5) also arrive
+  live through the notification channel.
 
 ---
 
@@ -198,7 +225,7 @@ record EventResponse(
     Boolean isFavorite                // GET /events only; null in admin responses
 ) {}
 
-record PageResponse<T>(List<T> items, String nextCursor, long total) {}   // the contract's Page shape; not Spring Data's Page
+record PageResponse<T>(List<T> items, String nextCursor, Long total) {}   // the contract's Page shape (total may be null); not Spring Data's Page
 
 // POST /events/{eventId}/favorite → 201 (200 when already a favourite)
 record FavoriteResponse(UUID favoriteId, UUID eventId, Instant favoritedAt, Instant notifyAt) {}
@@ -240,7 +267,7 @@ interface EventInternalApi {
 | Unfavourite does **not** need Premium, so a customer whose Premium ended can still clean up | proposal |
 | The list shows `PUBLISHED` events, soonest first; `from` filters by `startsAt` (default: now, so ended events drop off) | 5b, index `(city_id, starts_at)` |
 | Favouriting twice returns the existing favourite (200) | 5b |
-| Favouriting an unknown or cancelled event → `404` with the contract's `Error` shape (only a stale tab or a hand-made call can do this) | implementation detail |
+| Favouriting an unknown or cancelled event → `404 EVENT_NOT_FOUND` (only a stale tab or a hand-made call can do this) | to add to the contract (contract-sync) |
 | Admin update: a stale `version` → `409 VERSION_CONFLICT`; a changed `startsAt` recomputes `notify_at` of unsent favourites; `CANCELLED` events are never deleted | 5b, E2 |
 
 ### 5.4 `notify_at`: worked out when the customer favourites
@@ -299,8 +326,8 @@ scheduledEventVersion` before it sends.
 
 | # | Question | Ask | Proposal |
 |---|---|---|---|
-| 1 | Who builds the admin event endpoints? Sprint planning #2 gives Edward "the simple part" (status, favourites, list) | Ngọc Tài | Edward builds them too: they share the `Event` shape and service, and the frontend admin page needs them |
-| 2 | Card #34 asks for a **favourites list**, but the contract has no such endpoint; `GET /events` only marks `isFavorite` | Ngọc Tài | Add `GET /events/favorites` (same `PageResponse<EventResponse>`). Otherwise the frontend filters `GET /events` by `isFavorite` |
-| 3 | Premium expiry notice (CP-SUB-S02). Expiry itself needs nothing: Premium is derived from the paid period (D8), so the customer becomes Standard by themselves. But the "Premium expiring" email needs something to trigger it | Ngọc Tài (Background jobs), Nhật Anh (#35) | A daily Background job finds periods that end soon and calls `NotificationApi.notifyPremiumExpiring`. Who builds it, and is it sent before the end (e.g. 7 days) or after? |
-| 4 | `GET /subscriptions/me` after expiry: the contract says `activeTo` is null when not Premium, but the frontend shows "Expired on [date]" | Ngọc Tài | Return the last period's `activeFrom` / `activeTo` with `membershipTier: STANDARD` |
-| 5 | Search's external API must give a city's time zone; nobody owns the Search backend in sprint planning #2 | Ngọc Tài | `SearchApi.timeZoneOf(cityId) → ZoneId`; until then a stub reads the `city` table copy |
+| 1 | Who builds the admin event endpoints? Sprint planning #2 gives Edward "the simple part" (status, favourites, list) | Ngọc Tài | **Decided 13 Dec:** Edward builds them too: they share the `Event` shape and service, and the frontend admin page needs them |
+| 2 | Card #34 asks for a **favourites list**, but the contract has no such endpoint; `GET /events` only marks `isFavorite` | Ngọc Tài | **Decided 13 Dec:** add `GET /events/favorites` (same `PageResponse<EventResponse>`), since favourites can span cities; added to the Internal contract in the contract-sync |
+| 3 | Premium expiry notice (CP-SUB-S02). Expiry itself needs nothing: Premium is derived from the paid period (D8), so the customer becomes Standard by themselves. But the "Premium expiring" email needs something to trigger it | Ngọc Tài (Background jobs), Nhật Anh (#35) | **Decided 13 Dec:** required by the SRS evidence. Ngọc Tài's daily job, sent on the day Premium ends, no earlier reminder (§4.3, §4.5); new column `expiry_notified_at` |
+| 4 | `GET /subscriptions/me` after expiry: the contract says `activeTo` is null when not Premium, but the frontend shows "Expired on [date]" | Ngọc Tài | **Accepted 13 Dec:** return the last period's `activeFrom` / `activeTo` with `membershipTier: STANDARD`; the contract wording becomes "null when never Premium" (contract-sync) |
+| 5 | Search's external API must give a city's time zone; nobody owns the Search backend in sprint planning #2 | Ngọc Tài | **Accepted 13 Dec:** the time zone comes from CP's city copy (synced from PP, decision B1); Ngọc Tài provides `timeZoneOf(cityId) → ZoneId` with the city sync; until then a stub reads the `city` table |
