@@ -11,6 +11,17 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 13 Dec — Premium and events decisions (PR #57, #34)
+**For:** Tài (#26 jobs, city sync, diagrams), Minh (contract-sync PR), Edward (#34, #43), Nhật Anh (#35)
+**Why:** decided in the review of Edward's Premium & events interface (`docs/backend/34-premium-events-interface.md`), including internal meeting #6 insight 3 (Premium eligibility, §4.6).
+
+- [ ] **Premium is checked server-side on every Premium-only call.** The token has no Premium claim. The frontend re-reads `GET /subscriptions/me` after Stripe, on reload, and after any `403 PREMIUM_REQUIRED`.
+- [ ] **Edward** builds the admin event endpoints (`POST/PUT /admin/events`) as well.
+- [ ] **Tài:** a daily job sends the **Premium expired** email on the day Premium ends (required by the CP-SUB-S02 evidence "sends configured emails"). It uses `PremiumApi.claimExpiredPeriods` → `NotificationApi.notifyPremiumExpired` (Nhật Anh, #35) → `markExpiryNotified`. A renewal is not an expiry. No earlier reminder.
+- [ ] **Tài:** provide `timeZoneOf(cityId) → ZoneId` with the city sync; Edward uses a stub reading the `city` table until then.
+- [ ] **Data dictionary + ERD (Tài):** add `premium_subscription.expiry_notified_at timestamptz null` (so a restart never sends the expiry email twice).
+- [ ] **Minh (contract-sync PR), Internal contract:** add `GET /events/favorites` (same page of `Event`, active Premium only); add `404 EVENT_NOT_FOUND` for favouriting an unknown or cancelled event; `GET /subscriptions/me` keeps the last period's `activeFrom`/`activeTo` with `STANDARD` after expiry ("null when never Premium").
+
 ### 13 Dec — Ask Team 11 to confirm the Kafka setup (#38, PR #53)
 **For:** Tài (send), Minh (fill the agreement table)
 **Why:** PR #53 (merged) records our side: **Team 11 hosts the broker**, both teams connect on a public address over TLS with a SASL/SCRAM username and password, a firewall allows only the two teams' addresses, no VPN. Card #38 stays open until Team 11 confirms, see `docs/infra/38-kafka-hosting-plan.md` §8.
@@ -37,6 +48,7 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 - [ ] **ERD (draw.io):** add `review_shard` and `review_bucket_map` with their FK lines (review locator port fix, internal meeting #6; already in the data dictionary).
 - [ ] **ERD:** add `notification.published_at` (accepted in PR #51, #42), once Minh adds it to the data dictionary.
+- [ ] **ERD + data dictionary §6:** add `premium_subscription.expiry_notified_at` (PR #57, expiry email job).
 - [ ] **BE container PNG:** re-export; the label still says MinIO (now RustFS).
 - [ ] **FE component diagrams:** component labels `[React (JSX), CSS]` → `[React (JSX), Tailwind CSS]`.
 - [ ] **BE diagrams:** show the live booking notification path (PP outcome → notification → WebSocket → browser), from internal meeting #6 insight 1 and PR #51.
