@@ -33,9 +33,18 @@ describe('GET /search mock', () => {
     expect(providers.some((p) => !p.roomTypes.includes('BUNK'))).toBe(true) // OR, not AND
   })
 
-  it('finds part of a name in any case', async () => {
-    const { providers } = await search({ keyword: 'GUEST' })
-    expect(providers.map((p) => p.name)).toEqual(['Ben Thanh Guesthouse'])
+  // The two examples of the SRS: CP-SEARCH-S01 and CP-SEARCH-M01.
+  it('finds part of a name in any case: "he"', async () => {
+    const names = (await search({ keyword: 'HE' })).providers.map((p) => p.name)
+    expect(names).toEqual(expect.arrayContaining(['Sheraton Hotel', 'Henry Suites']))
+    expect(names.every((name) => name.toLowerCase().includes('he'))).toBe(true)
+  })
+
+  it('understands "Single Bed Free WiFi Homestay"', async () => {
+    const { providers } = await search({ keyword: 'Single Bed Free WiFi Homestay' })
+    expect(providers.length).toBeGreaterThan(0)
+    expect(providers.every((p) => p.type === 'HOMESTAY')).toBe(true)
+    expect(providers.every((p) => p.roomTypes.includes('SINGLE_TWIN') || p.amenities.includes('FREE_WIFI'))).toBe(true)
   })
 
   it('answers 504 PARTNER_TIMEOUT for the timeout keyword and 400 for wrong dates', async () => {

@@ -9,8 +9,10 @@ import { MOCK_CITIES, MOCK_PROVIDERS } from '../data/searchData'
 //   Brisbane → no providers (empty state)
 //   keyword "timeout" → 504 PARTNER_TIMEOUT (the Provider Portal did not answer in 5 s)
 //
-// Filters follow the agreed rule: city and provider type narrow; keyword words, room types and amenities combine
-// with OR. Not mocked: PP's scoring (the order here is fixed) and availability (the dates are only checked).
+//   keyword "he" → hotels with "he" in the name; "Single Bed Free WiFi Homestay" → only homestays
+//
+// The real search runs in the Provider Portal; this only imitates it, so the page can be tested.
+// City and provider type (ticked or typed) narrow; names, room types and amenities combine with OR. Not mocked: PP's scoring (the order here is fixed) and availability (the dates are only checked).
 
 export const TIMEOUT_KEYWORD = 'timeout'
 
@@ -18,17 +20,28 @@ const url = (path) => `${API_BASE_URL}${path}`
 const error = (status, code, message, details = []) => HttpResponse.json({ code, message, details }, { status })
 const list = (value) => (value ? value.split(',') : [])
 
-function matches(provider, { cityId, words, providerTypes, roomTypes, amenities }) {
-  if (provider.cityId !== cityId) return false
-  if (providerTypes.length > 0 && !providerTypes.includes(provider.type)) return false
-  if (words.length + roomTypes.length + amenities.length === 0) return true
+// Typed words that mean a code. Every other word is looked for in the provider's name.
+const TYPE_WORDS = { resort: 'RESORT', hotel: 'HOTEL', motel: 'MOTEL_HOSTEL', hostel: 'MOTEL_HOSTEL', homestay: 'HOMESTAY' }
+const FEATURE_WORDS = {
+  bunk: 'BUNK', single: 'SINGLE_TWIN', twin: 'SINGLE_TWIN', double: 'DOUBLE',
+  wifi: 'FREE_WIFI', kitchen: 'KITCHEN', washing: 'WASHING_MACHINE', pets: 'PETS_ALLOWED',
+}
+const IGNORED_WORDS = ['free', 'bed', 'room', 'machine', 'allowed']
 
-  const text = [provider.name, provider.type, ...provider.roomTypes, ...provider.amenities].join(' ').toLowerCase()
-  return (
-    words.some((word) => text.includes(word)) ||
-    roomTypes.some((code) => provider.roomTypes.includes(code)) ||
-    amenities.some((code) => provider.amenities.includes(code))
-  )
+function findProviders({ cityId, words, providerTypes, features }) {
+  const types = [...providerTypes, ...words.map((word) => TYPE_WORDS[word]).filter(Boolean)]
+  const codes = [...features, ...words.map((word) => FEATURE_WORDS[word]).filter(Boolean)]
+  const nameParts = words.filter((word) => !TYPE_WORDS[word] && !FEATURE_WORDS[word] && !IGNORED_WORDS.includes(word))
+
+  return MOCK_PROVIDERS.filter((provider) => {
+    if (provider.cityId !== cityId) return false
+    if (types.length > 0 && !types.includes(provider.type)) return false
+    if (codes.length === 0 && nameParts.length === 0) return true
+    return (
+      codes.some((code) => provider.roomTypes.includes(code) || provider.amenities.includes(code)) ||
+      nameParts.some((part) => provider.name.toLowerCase().includes(part))
+    )
+  })
 }
 
 const toResponse = ({ cityId: _cityId, ...provider }) => provider
@@ -48,15 +61,12 @@ export const searchHandlers = [
     const words = (params.get('keyword') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
     if (words.includes(TIMEOUT_KEYWORD)) return error(504, 'PARTNER_TIMEOUT', 'Provider Portal did not answer in time.')
 
-    const found = MOCK_PROVIDERS.filter((provider) =>
-      matches(provider, {
-        cityId: params.get('cityId'),
-        words,
-        providerTypes: list(params.get('providerTypes')),
-        roomTypes: list(params.get('roomTypes')),
-        amenities: list(params.get('amenities')),
-      }),
-    )
+    const found = findProviders({
+      cityId: params.get('cityId'),
+      words,
+      providerTypes: list(params.get('providerTypes')),
+      features: [...list(params.get('roomTypes')), ...list(params.get('amenities'))],
+    })
 
     // The real cursor is opaque; here it is simply the index of the next provider.
     const start = Number(params.get('cursor') ?? 0)
