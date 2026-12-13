@@ -1,0 +1,289 @@
+# Search, booking and My bookings pages — components and API calls (#45)
+
+**Card:** #45 · **Owner:** Ngọc Tài · **Assignee:** Nhật Anh · **Reviewer:** Edward
+**Sources:** FE Booking component diagram (`docs/diagram/FE docs/FE-component-diagrams.md` §3), API contract
+(External §4, 6b; Internal §4, 5b, 7f, 7g, 7h, 7j), squad meeting #3 (11 Dec), wireframes
+§03 Search & accommodation and §06 Bookings (`docs/ui-ux/sections/`).
+**Mocks:** `frontend/src/mocks/handlers/search.js`, `frontend/src/mocks/handlers/booking.js`.
+
+Each page lists its components by layer, the API calls it makes, what it reads or writes in Shared state, and the
+states it shows. **Built** means the code is in this card's branch. **Planned** means only this design exists: the
+page is still a placeholder.
+
+---
+
+## 1. Pages at a glance
+
+| Page (`src/pages/`) | Route | Composes | Wireframe | API calls | Sign-in | Status |
+|---|---|---|---|---|---|---|
+| **SearchPage** | `/search` | `SearchResults` (Search) | §03, search results (desktop and mobile) | `GET /cities`, `GET /search` | No | Built |
+| **ProviderPage** | `/providers/:providerId` | `ProviderRooms` (Provider), `RatingStats` (Rating, #46) | §03, provider page | `GET /providers/{providerId}/rooms`, `GET /providers/{providerId}/rating-stats` | No (see §7, question 2) | Planned |
+| **RoomDetailPage** | `/providers/:providerId/rooms/:roomId` | `RoomDetails` (Room), `BookingPanel` (Booking) | §03, room detail | `GET /providers/{providerId}/rooms`, `POST /orders` | Only to request a booking | `BookingPanel` built, `RoomDetails` planned |
+| **MyBookingsPage** | `/bookings` | `BookingTable` (Booking) | §06, booking groups and details modal | `GET /bookings/me`, `GET /orders/{orderId}`, `POST /orders/{orderId}/cancel` | Yes | Built |
+
+- **Guests can search and browse** without signing in (decided 13 Dec). Signing in is needed from the quote onwards:
+  **Request booking** sends a guest to `/login` and then back to the same room.
+- The route `/bookings` is behind the `RequireSignedIn` guard.
+- The notification bell and the toasts in wireframe §06 belong to #46. My bookings only reloads when a booking
+  notification arrives.
+
+---
+
+## 2. Components
+
+### 2.1 Search module (exports `SearchResults`) — built
+
+| Layer | Component | Does | Used by |
+|---|---|---|---|
+| UI | **SearchResults** | Connects the hooks to the presentation components below; opens the provider page | SearchPage |
+| UI | **SearchBar**, **CitySelect** | City, keyword, check-in, check-out, **Search** button | SearchResults |
+| UI | **FilterSidebar**, **CheckboxGroup** | Filter groups and **Apply filters**; folded behind a **Filters** button on small screens | SearchResults |
+| UI | **ProviderGrid**, **ProviderCard**, **ProviderLogo** | Result cards in 1, 2 or 3 columns, in PP's order | SearchResults |
+| UI | **ResultsLoading**, **ResultsEmpty**, **ResultsError**, **LoadMore** | The states in §5 | SearchResults |
+| Hook | **useSearchCriteria** | What the customer is typing and what was submitted; date checks | SearchResults |
+| Hook | **useProviderSearch** | Runs the search, adds the next page, keeps the error; drops answers of an older search | SearchResults |
+| Hook | **useCities** | City list for the dropdown | SearchResults |
+| Service | **searchService** | `GET /cities`, `GET /search`; `toSearchParams` is the only place that knows the query fields | useCities, useProviderSearch |
+| Constants | **searchOptions** | Codes and labels of the filters | UI, hooks, utils |
+
+### 2.2 Booking module (exports `BookingPanel`, `BookingTable`) — built
+
+| Layer | Component | Does | Used by |
+|---|---|---|---|
+| UI | **BookingPanel** | Booking request: dates, rooms, guests, price, price hold. Props: `providerId`, `roomId`, `pricePerNight`, `maxRooms` | RoomDetailPage |
+| UI | **Stepper**, **PriceSummary** | One − / + counter · the estimate, then the exact quote | BookingPanel |
+| UI | **BookingTable** | The three groups: Pending and Active, Not Reviewed, Past | MyBookingsPage |
+| UI | **BookingCard** | One booking with the actions of its group | BookingTable |
+| UI | **BookingDetail** | Details modal | BookingCard |
+| Hook | **useBookingForm** | Form values and input rules; no API call | BookingPanel |
+| Hook | **useBookingQuote** | Requests the quote; **writes the booking draft** | BookingPanel |
+| Hook | **useCountdown** | Seconds left of the price hold | BookingPanel |
+| Hook | **useMyBookings** | Loads the groups; reloads on a booking notification | BookingTable |
+| Hook | **useCancelBooking** | Sends the cancellation, keeps the exact error | BookingCard |
+| Hook | **useBookingDetails** | Loads one booking | BookingDetail |
+| Service | **bookingQuoteService** | `POST /orders` | useBookingQuote |
+| Service | **myBookingsService** | `GET /bookings/me` | useMyBookings |
+| Service | **bookingCancelService** | `POST /orders/{orderId}/cancel` | useCancelBooking |
+| Service | **bookingDetailService** | `GET /orders/{orderId}` | useBookingDetails |
+| Constants | **BookingStatus** | Labels for the booking, payment and payout codes | BookingCard, BookingDetail |
+
+### 2.3 Provider module (exports `ProviderRooms`) — planned
+
+| Layer | Component | Will do | Used by |
+|---|---|---|---|
+| UI | **ProviderRooms** (placeholder exists) | Provider header and the list of available rooms | ProviderPage |
+| UI | **RoomRow** | Room name, "[n] rooms left", price per night, **View details** | ProviderRooms |
+| Hook | **useProviderRooms** | Loads the rooms for the city and dates in the URL | ProviderRooms |
+| Service | **providerRoomsService** | `GET /providers/{providerId}/rooms` | useProviderRooms |
+
+`RatingStats`, next to it on the page, belongs to the Rating module and is built in #46.
+
+### 2.4 Room module (exports `RoomDetails`) — planned
+
+| Layer | Component | Will do | Used by |
+|---|---|---|---|
+| UI | **RoomDetails** (placeholder exists) | Room name, amenities, description | RoomDetailPage |
+| UI | **RoomGallery** | One large photo and its thumbnails | RoomDetails |
+| Hook | **useRoomDetails** (placeholder exists) | Finds the room with `roomId` in the provider's room list | RoomDetails, RoomDetailPage |
+| Service | **roomService** | `GET /providers/{providerId}/rooms` | useRoomDetails |
+
+RoomDetailPage passes `pricePerNight` and `quantityAvailable` (as `maxRooms`) from the room to `BookingPanel`, so
+Booking never imports Room (FE-M02). Until then the page uses a temporary fixed price.
+
+### 2.5 Shared parts
+
+- **Common UI:** `Button`, `Label`.
+- **Formatting** (`shared/format`): `formatMoney`, `formatDateRange`, and the stay rules used by both search and
+  booking: `defaultStayDates`, `stayDatesError`, `nightsBetween`.
+- When the provider and room pages are built, the room type and amenity labels move from `searchOptions` to
+  `shared/`, because three modules will need them.
+
+| Store | Read by | Written by |
+|---|---|---|
+| `bookingDraft` | Payment (#43) | **useBookingQuote**; Payment clears it after a successful payment |
+| `auth` (`useSession`) | BookingPanel | Auth module |
+| `notifications` | useMyBookings | Notification module |
+
+---
+
+## 3. Search and rooms
+
+### 3.1 Search — `/search`
+
+```
+GET /cities
+→ 200 { cities: [{ cityId, name, countryCode, timeZone }] }
+
+GET /search?cityId=VN-HCM&checkIn=2027-01-15&checkOut=2027-01-18&pageSize=20
+           &keyword=wifi&providerTypes=HOMESTAY&roomTypes=SINGLE_TWIN,DOUBLE&amenities=FREE_WIFI&cursor=…
+→ 200 { providers: [{ providerId, name, logoUrl, type, overallRating, amenities[], roomTypes[],
+                      roomSummaries: [{ roomId, roomType, quantityAvailable, pricePerNight }] }],
+        nextCursor }
+→ 504 PARTNER_TIMEOUT
+```
+
+| Field | Sent | From |
+|---|---|---|
+| `cityId`, `checkIn`, `checkOut`, `pageSize` (20) | Always | Search bar (opens on Ho Chi Minh City, 3 nights from tomorrow) |
+| `keyword` | When filled | Search bar |
+| `providerTypes`, `roomTypes`, `amenities` | When ticked | Filters |
+| `cursor` | For the next page | `nextCursor` of the last answer |
+
+- **Two buttons, two parts.** **Search** sends the search bar and **Apply filters** sends the ticked boxes. Each
+  keeps the other part as last submitted. Nothing is sent while typing.
+- **Filter rule** (PP applies it): city and provider type narrow; keyword, room types and amenities combine with OR.
+- **Order:** the cards stay in PP's order and are never re-sorted, so pages don't repeat or skip a provider.
+- **Dates:** check-in not in the past, check-out after check-in, at most 30 nights. Otherwise a message shows and
+  **Search** is blocked.
+- **On the card:** the type as a label, the searched city, the lowest `pricePerNight` in `roomSummaries`, and
+  "No ratings yet" when `overallRating` is `null`.
+
+### 3.2 Provider page — `/providers/:providerId` (planned)
+
+```
+GET /providers/{providerId}/rooms?cityId=AU-SYD&checkIn=2027-01-15&checkOut=2027-01-18&pageSize=20
+→ 200 { rooms: [{ roomId, branchId, name, quantityAvailable, pricePerNight, images[], amenities[],
+                  premiumDiscount: { packageId, name, type, value, currency, effectiveUntil } | null }] }
+→ 504 PARTNER_TIMEOUT
+
+GET /providers/{providerId}/rating-stats
+→ 200 { providerId, overall: { average, count },
+        subcategories: { service, friendliness, room: { average, count, feedback[] } },
+        totalReviews, comments: [{ reviewId, overallStars, comment, createdAt }], commentsCursor }
+```
+
+- The room list takes the same fields as search, and `cityId` is required. The page therefore needs the city and the
+  dates of the search. **Proposal:** carry them in the link, `/providers/{id}?cityId=…&checkIn=…&checkOut=…`, and on
+  to the room page, so a reload or a shared link still works.
+- The two calls are independent: if one fails, the other half of the page still shows.
+
+### 3.3 Room detail — `/providers/:providerId/rooms/:roomId` (planned)
+
+There is no call for one room. The page loads the provider's room list again and picks the room with `roomId`. If it
+is not in the list: "This room is not available for your dates." and a link back to the provider.
+
+---
+
+## 4. Booking
+
+### 4.1 Booking step — `BookingPanel`, then `/payment`
+
+1. The customer chooses dates, rooms, adults and children. **useBookingForm** checks: check-out after check-in, at
+   least 1 room and 1 adult, rooms ≤ adults + children, rooms ≤ rooms left. The panel shows an estimate.
+2. **Request booking** → `bookingQuoteService.createDraftOrder(stay)`:
+
+```
+POST /orders
+{ providerId, roomId, checkIn, checkOut, quantity, adults, children }
+→ 201 { orderId, status: "DRAFT", providerName, roomName, checkIn, checkOut, nights, quantity, adults, children,
+        timeZone, membershipAtQuote, price: { subtotal, discount, total }, expiresAt, … }
+→ 400 VALIDATION_FAILED · 409 INSUFFICIENT_AVAILABILITY · 504 PARTNER_TIMEOUT
+```
+
+3. The panel shows the exact price (with the Premium discount, if any) and "Price held for 15:00", counting down to
+   `expiresAt`. Nothing is reserved yet.
+4. **useBookingQuote** saves the booking draft: `orderId`, `subtotal`, `discount`, `total`, `expiresAt`, and a copy of
+   the stay for display.
+5. **Continue to payment** opens `/payment`. From here the Payment module takes over
+   (`payment-premium-pages.md` §3.1, #43).
+
+If the customer changes the form after the quote, the held price disappears and a new quote is needed.
+
+### 4.2 My bookings — `/bookings`
+
+```
+GET /bookings/me
+→ 200 { pendingActive: [], notReviewed: [], past: [] }     each item: { orderId, bookingRef, providerId, providerName,
+        roomName, checkIn, checkOut, quantity, total, status, returnPayoutStatus, reviewId }
+
+GET /orders/{orderId}
+→ 200 { …the same fields, paymentStatus, failureReason, expiresAt }
+→ 404 ORDER_NOT_FOUND
+
+POST /orders/{orderId}/cancel      { reason: null }
+→ 202 { orderId, bookingRef, cancellationStatus: "REQUESTED" }
+→ 404 ORDER_NOT_FOUND · 409 NOT_CANCELLABLE · 409 CANCELLATION_WINDOW_CLOSED
+```
+
+- The backend does the grouping (decision FB4 on the Booking sheet).
+
+| Group | Actions |
+|---|---|
+| Pending and Active | **View**, and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
+| Not Reviewed | **Write review** (opens `/reviews`, #46) |
+| Past | **View**, or a "Reviewed" label |
+
+- `202` only means PP has been asked. The row shows "Cancellation requested" and the booking keeps its status until
+  PP answers; the result arrives as a notification, which reloads the list.
+
+---
+
+## 5. States
+
+| Page | State | When | Shows |
+|---|---|---|---|
+| Search | Loading | Waiting for `GET /search` | "Loading providers…" |
+| Search | Empty | `providers: []` | "No stays match your search. Try another city or fewer filters." |
+| Search | Partner unavailable | `504 PARTNER_TIMEOUT` (the backend stops after 5 s) | "Provider Portal is not responding. Please try again." + **Try again** |
+| Search | Next page | `nextCursor` is set | **Load more providers** → "Loading more providers…" |
+| Search | Next page failed | Any error on the next page | The list stays; the message + **Try again** for that page |
+| Search | Other error | `NETWORK_ERROR`, 4xx, 5xx | The error's message + **Try again** |
+| Provider, Room (planned) | Loading, empty, partner unavailable | As in search | The same texts; empty: "No rooms available for your dates." |
+| Booking step | Input error | A rule in §4.1 is broken | The rule, in red; **Request booking** is disabled |
+| Booking step | Price held | `201` | "Price held for [mm:ss]" + **Continue to payment** |
+| Booking step | Hold expired | `expiresAt` has passed | "The price hold has expired. Request your booking again." |
+| Booking step | Rooms gone | `409 INSUFFICIENT_AVAILABILITY` | "These rooms are no longer available for your dates." |
+| Booking step | Partner unavailable | `504 PARTNER_TIMEOUT` | "The hotel did not answer in time. Please try again." |
+| My bookings | Loading / error | Waiting for, or failed, `GET /bookings/me` | "Loading your bookings…" / the message + **Try again** |
+| My bookings | Empty group | The group has no bookings | One line per group, e.g. "No past bookings." |
+| My bookings | Cancellation requested | `202` | "Cancellation requested" label, disabled **Pending** button |
+| My bookings | Stay has started | `409 CANCELLATION_WINDOW_CLOSED` | "This booking can no longer be cancelled: the stay has started." |
+| My bookings | Not cancellable | `409 NOT_CANCELLABLE` | "This booking cannot be cancelled right now." |
+
+---
+
+## 6. Mock responses (MSW)
+
+Turn on with `VITE_USE_MOCKS=true`. To see each state:
+
+| Do this | Answer | State |
+|---|---|---|
+| Search in Ho Chi Minh City, no filters | 24 providers: 20 + `nextCursor`, then 4 | Results, next page |
+| Search in Hanoi, Viet Tri City or Brisbane | `providers: []` | Empty |
+| Search for `timeout` | `504 PARTNER_TIMEOUT` | Partner unavailable |
+| Request a booking in `/providers/mock-harborview-hostel/rooms/mock-hv-twin` | `201` DRAFT, held for 15 minutes | Price held |
+| Request a booking in `/providers/mock-bondi-coast-suites/rooms/mock-bc-double` | `409 INSUFFICIENT_AVAILABILITY` | Rooms gone |
+| My bookings: cancel **Harborview Hostel** | `202 REQUESTED` | Cancellation requested |
+| …then open Search, come back and cancel it again | `409 NOT_CANCELLABLE` | Not cancellable |
+| My bookings: cancel **Yarra Laneway Inn** | `409 CANCELLATION_WINDOW_CLOSED` | Stay has started |
+
+- The search mock applies the filter rule in §3.1, but not PP's scoring or the availability per night.
+- `GET /orders/{orderId}` is shared with #43: the booking mock answers only for its own bookings, and every other id
+  goes to the payment mock. In `mocks/handlers.js`, keep `bookingHandlers` **before** `paymentHandlers`.
+- **Planned**, with the pages: mocks for the room list and the rating statistics, in the shapes of §3.2.
+
+Tests: `search.test.js` checks the search mock against the contract. `searchService.test.js`, `SearchResults.test.jsx`,
+`BookingPanel.test.jsx` and `BookingTable.test.jsx` cover the calls and the states above.
+
+---
+
+## 7. Differences from the wireframe, and open questions
+
+**Differences from the wireframe**
+- **Check-in and check-out in the search bar.** The contract sends the stay dates with every search, and "rooms left"
+  depends on them, but the wireframe has no field for them. *To confirm in the review.*
+- **Provider type filter.** Added because the contract has `providerTypes`. *To confirm in the review.*
+- **Service filter:** the four services of the wireframe. The contract also has `PRIVATE_BATHROOM`,
+  `AIR_CONDITIONING` and `DISABLED_FACILITIES`; each is one more line in `searchOptions`.
+
+**Open questions**
+
+| # | Question | Why it matters |
+|---|---|---|
+| 1 | Carry the city and dates to the provider and room pages in the URL? (proposal in §3.2) | The room list requires `cityId` |
+| 2 | Can guests see the rating statistics? | The provider page is public, but the contract asks for a token on `rating-stats` (also in PR #59). A guest would get `401` |
+| 3 | Where do the provider's name, logo and type on the provider page come from? | The room list returns only rooms. After a reload the search result is gone |
+| 4 | Where does the room description come from? | It is on the wireframe, not in the contract |
+| 5 | How do we reach rooms after the first 20? | The room list accepts `cursor` but returns no `nextCursor`, and there is no call for one room |
+| 6 | Can `GET /orders/{orderId}` return `adults` and `children`? | The details modal on the wireframe shows the guests. The row is hidden until the backend sends them |
+| 7 | Are lists in the query string comma separated (`roomTypes=BUNK,DOUBLE`)? | We send them this way; the contract shows only one value per list |
