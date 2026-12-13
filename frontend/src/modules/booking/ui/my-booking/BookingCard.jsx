@@ -3,7 +3,7 @@ import { formatDateRange } from '../../../../shared/format/formatDate'
 import { Button, Label } from '../../../../shared/ui'
 import { useCancelBooking } from '../../hooks/useCancelBooking'
 import { BookingDetail } from './BookingDetail'
-import { isCancellable, returnPayoutLabel, statusLabel } from '../../constansts/BookingStatus'
+import { isCancellable, returnPayoutLabel, statusLabel } from '../../constants/BookingStatus'
 
 // One booking row (wireframe). The buttons depend on the group the row is in:
 //   pendingActive → View + Request cancellation    notReviewed → Write review    past → View (or "Reviewed")

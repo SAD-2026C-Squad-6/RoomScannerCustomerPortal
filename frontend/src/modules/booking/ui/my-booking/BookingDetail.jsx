@@ -3,7 +3,7 @@ import { formatDateRange } from '../../../../shared/format/formatDate'
 import { formatMoney } from '../../../../shared/format/formatMoney'
 import { Button, Label } from '../../../../shared/ui'
 import { useBookingDetails } from '../../hooks/useBookingDetails'
-import { paymentLabel, returnPayoutLabel, statusLabel } from '../../constansts/BookingStatus'
+import { paymentLabel, returnPayoutLabel, statusLabel } from '../../constants/BookingStatus'
 
 // "Booking details" modal (wireframe). Loads the full booking itself (useBookingDetails).
 // The cancel button is wired by the booking row, so cancelling works the same here and in the list.
