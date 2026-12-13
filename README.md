@@ -20,7 +20,7 @@ RoomScannerCustomerPortal/
 | Git | any recent | cloning, branches |
 | JDK | **25** (e.g. Eclipse Temurin 25) | the backend. Set `JAVA_HOME` to it and put its `bin` first on `PATH`; check with `java -version` |
 | Node.js | **22**, version 22.22.2 or newer | the frontend. Install with `npm ci` (exact versions from the lockfile), run with `npm run dev` |
-| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, RustFS) and Kafka |
+| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, RustFS); Kafka is hosted by Team 11. Install and use: [docs/setup/docker-guide.md](docs/setup/docker-guide.md) |
 
 Maven does **not** need installing: the backend includes the Maven wrapper, so run `./mvnw` (Windows: `mvnw.cmd`).
 
