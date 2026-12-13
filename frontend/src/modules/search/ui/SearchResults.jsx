@@ -36,9 +36,15 @@ export function SearchResults() {
 
   // The provider page needs the same search (in the link) to list the matching rooms. The room API does not
   // return the provider's name or logo, so they travel in the router's state; both survive a reload.
+  // searchQuery is in the state too, for "Back to Search": the provider page can take filters out of its own link.
   const openProvider = (provider) =>
     navigate(`${toProvider(provider.providerId)}?${search.searchQuery}`, {
-      state: { name: provider.name, logoUrl: provider.logoUrl, subtitle: providerSubtitle(provider, locationLabel) },
+      state: {
+        name: provider.name,
+        logoUrl: provider.logoUrl,
+        subtitle: providerSubtitle(provider, locationLabel),
+        searchQuery: search.searchQuery,
+      },
     })
 
   return (

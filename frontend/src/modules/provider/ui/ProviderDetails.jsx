@@ -14,7 +14,7 @@ const ROOM_FILTERS = ['keyword', 'roomTypes', 'amenities'] // the parts of a sea
 
 export function ProviderDetails({ providerId }) {
   const navigate = useNavigate()
-  // Sent by the search page: { name, logoUrl, subtitle }. Empty when the link was opened from somewhere else.
+  // Sent by the search page: { name, logoUrl, subtitle, searchQuery }. Empty when the link was opened from somewhere else.
   const { state: provider } = useLocation()
   // The search in the link: ?cityId=…&checkIn=…&checkOut=…&amenities=…
   const [search, setSearch] = useSearchParams()
@@ -35,7 +35,13 @@ export function ProviderDetails({ providerId }) {
 
   return (
     <section aria-label="Provider" className="flex max-w-4xl flex-col gap-5">
-      <ProviderHeader name={provider?.name} logoUrl={provider?.logoUrl} subtitle={provider?.subtitle} ratings={ratings.ratings} />
+      <ProviderHeader
+        name={provider?.name}
+        logoUrl={provider?.logoUrl}
+        subtitle={provider?.subtitle}
+        ratings={ratings.ratings}
+        searchQuery={provider?.searchQuery ?? search.toString()}
+      />
       <RatingGrid ratings={ratings.ratings} status={ratings.status} errorMessage={ratings.errorMessage} onRetry={ratings.reload} />
       <RoomList
         rooms={rooms.rooms}

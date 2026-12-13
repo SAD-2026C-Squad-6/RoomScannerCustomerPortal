@@ -38,7 +38,7 @@ describe('ProviderDetails', () => {
     renderProvider('mock-harborview-hostel', { state: { name: 'Harborview Hostel', subtitle: 'Motel/Hostel · Sydney, Australia' } })
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Harborview Hostel')
     expect(screen.getByText('Motel/Hostel · Sydney, Australia')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Back to Search/ }).getAttribute('href')).toBe(ROUTES.search)
+    expect(screen.getByRole('link', { name: /Back to Search/ }).getAttribute('href')).toBe(`${ROUTES.search}?${SEARCH}`)
   })
 
   it('still opens from a link without that information', () => {
@@ -90,7 +90,8 @@ describe('ProviderDetails', () => {
   })
 
   it('lists only the matching rooms after a filtered search, until "Show all rooms"', async () => {
-    renderProvider('mock-harborview-hostel', { query: `${SEARCH}&amenities=KITCHEN`, state: { name: 'Harborview Hostel' } })
+    const query = `${SEARCH}&amenities=KITCHEN`
+    renderProvider('mock-harborview-hostel', { query, state: { name: 'Harborview Hostel', searchQuery: query } })
     expect(await roomList().findAllByRole('listitem')).toHaveLength(1)
     expect(roomList().getByText('Double Bed')).toBeTruthy()
 
@@ -98,6 +99,8 @@ describe('ProviderDetails', () => {
     expect(await roomList().findByText('Single/Twin Bed')).toBeTruthy()
     expect(roomList().getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Harborview Hostel') // the header stays
+    // Back to Search still has the filter.
+    expect(screen.getByRole('link', { name: /Back to Search/ }).getAttribute('href')).toBe(`${ROUTES.search}?${query}`)
   })
 
   it('says when no room is free, and when the Provider Portal does not answer', async () => {

@@ -22,6 +22,21 @@ export function toSearchParams(
   return params
 }
 
+// The other way round: reads a search back from the page's link. A field that is not in the link is null, '' or [].
+export function fromSearchParams(query) {
+  const params = new URLSearchParams(query)
+  const list = (field) => params.get(field)?.split(',') ?? []
+  return {
+    cityId: params.get('cityId'),
+    keyword: params.get('keyword') ?? '',
+    checkIn: params.get('checkIn'),
+    checkOut: params.get('checkOut'),
+    providerTypes: list('providerTypes'),
+    roomTypes: list('roomTypes'),
+    amenities: list('amenities'),
+  }
+}
+
 export const searchService = {
   // GET /cities → { cities: [{ cityId, name, countryCode, timeZone }] }
   getCities: () => httpClient.get(API_PATHS.search.cities).then((body) => body.cities),

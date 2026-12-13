@@ -28,15 +28,16 @@ function ProviderPageStandIn() {
   return <pre>{JSON.stringify({ pathname, query: Object.fromEntries(new URLSearchParams(search)), name: state.name, subtitle: state.subtitle })}</pre>
 }
 
-function renderSearch() {
+function renderSearch(link = '/search') {
   const router = createMemoryRouter(
     [
       { path: '/search', element: <SearchResults /> },
       { path: '/providers/:providerId', element: <ProviderPageStandIn /> },
     ],
-    { initialEntries: ['/search'] },
+    { initialEntries: [link] },
   )
   render(<RouterProvider router={router} />)
+  return router
 }
 
 // Records the query string of every GET /search the page sends, still answering with the normal mock.
@@ -172,6 +173,57 @@ describe('SearchResults', () => {
       name: 'Harborview Hostel',
       subtitle: 'Motel/Hostel · Sydney, Australia',
     })
+  })
+
+  it('opens with the search in the link', async () => {
+    const sent = recordSearches()
+    renderSearch('/search?cityId=AU-SYD&checkIn=2099-01-15&checkOut=2099-01-18&keyword=har&amenities=KITCHEN')
+    await screen.findByText(/providers found/)
+    expect(screen.getByLabelText('City').value).toBe('AU-SYD')
+    expect(screen.getByLabelText('Check-in').value).toBe('2099-01-15')
+    expect(screen.getByLabelText('Kitchen').checked).toBe(true)
+    expect(sent).toEqual([
+      { cityId: 'AU-SYD', checkIn: '2099-01-15', checkOut: '2099-01-18', keyword: 'har', amenities: 'KITCHEN', pageSize: '20' },
+    ])
+  })
+
+  it.each([
+    ['only a city, as in an event notification', '/search?cityId=VN-VTR'],
+    ['dates in the past', '/search?cityId=VN-VTR&checkIn=2020-01-15&checkOut=2020-01-18'],
+  ])('uses the default dates when the link has %s', async (_, link) => {
+    const sent = recordSearches()
+    renderSearch(link)
+    expect(await screen.findByText('1 accommodation providers found')).toBeTruthy()
+    expect(sent).toEqual([{ ...ALWAYS_SENT, cityId: 'VN-VTR' }])
+  })
+
+  it('follows a notification that is opened while the page is on screen', async () => {
+    const router = renderSearch()
+    await screen.findByText(FIRST_PAGE)
+    await act(() => router.navigate('/search?cityId=VN-VTR'))
+    expect(await screen.findByText('1 accommodation providers found')).toBeTruthy()
+    expect(screen.getByLabelText('City').value).toBe('VN-VTR')
+  })
+
+  it('keeps ticked boxes that were not applied when Search is pressed', async () => {
+    renderSearch()
+    await screen.findByText(FIRST_PAGE)
+    fireEvent.click(screen.getByLabelText('Kitchen'))
+    searchIn('AU-SYD')
+    await screen.findByText('4 accommodation providers found')
+    expect(screen.getByLabelText('Kitchen').checked).toBe(true)
+  })
+
+  it('keeps the search when the customer comes back from a provider', async () => {
+    const router = renderSearch()
+    await screen.findByText(FIRST_PAGE)
+    searchIn('AU-SYD')
+    fireEvent.click(await screen.findByRole('button', { name: 'View rooms at Harborview Hostel' }))
+    await screen.findByText(/pathname/)
+
+    await act(() => router.navigate(-1))
+    expect(await screen.findByText('4 accommodation providers found')).toBeTruthy()
+    expect(screen.getByLabelText('City').value).toBe('AU-SYD')
   })
 
   it('says when the Provider Portal does not answer, and tries again', async () => {
