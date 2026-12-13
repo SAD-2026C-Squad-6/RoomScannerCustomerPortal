@@ -70,6 +70,25 @@ describe('SearchResults', () => {
     expect(sent[1]).toEqual({ ...ALWAYS_SENT, cityId: 'AU-SYD', keyword: 'har' })
   })
 
+  it('sends the chosen dates, and blocks Search while they are wrong', async () => {
+    const sent = recordSearches()
+    renderSearch()
+    await screen.findByText('6 accommodation providers found')
+    const searchButton = screen.getByRole('button', { name: 'Search' })
+
+    fireEvent.change(screen.getByLabelText('Check-in'), { target: { value: '2099-01-15' } })
+    expect(screen.getByRole('alert').textContent).toBe('Check-out must be after check-in.')
+    expect(searchButton.disabled).toBe(true)
+    fireEvent.submit(screen.getByRole('search')) // Enter key
+    expect(sent).toHaveLength(1)
+
+    fireEvent.change(screen.getByLabelText('Check-out'), { target: { value: '2099-01-18' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(searchButton)
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1]).toMatchObject({ checkIn: '2099-01-15', checkOut: '2099-01-18' })
+  })
+
   it('sends the ticked filters only when Apply filters is pressed, and keeps the last search', async () => {
     const sent = recordSearches()
     renderSearch()

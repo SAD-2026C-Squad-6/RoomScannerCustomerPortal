@@ -36,4 +36,5 @@ export const COUNTRY_NAMES = { VN: 'Vietnam', AU: 'Australia' }
 export const SUPPORTED_COUNTRY_CODES = Object.keys(COUNTRY_NAMES)
 
 export const EMPTY_FILTERS = { providerTypes: [], roomTypes: [], amenities: [] }
+export const MAX_NIGHTS = 30 // longest stay a search accepts (contract)
 export const DEFAULT_CITY_ID = 'VN-HCM' // the wireframe opens on Ho Chi Minh City

@@ -45,8 +45,14 @@ export function SearchResults() {
         citiesLoading={citiesStatus === 'loading'}
         cityId={search.searchDraft.cityId}
         keyword={search.searchDraft.keyword}
+        checkIn={search.searchDraft.checkIn}
+        checkOut={search.searchDraft.checkOut}
+        minCheckIn={search.minCheckIn}
+        datesError={search.datesError}
         onCityChange={search.setCityId}
         onKeywordChange={search.setKeyword}
+        onCheckInChange={search.setCheckIn}
+        onCheckOutChange={search.setCheckOut}
         onSubmit={search.submitSearch}
         isSearching={isLoading}
       />

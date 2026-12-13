@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { defaultStayDates } from '../../../shared/format/formatDate'
-import { DEFAULT_CITY_ID, EMPTY_FILTERS } from '../constants/searchOptions'
+import { defaultStayDates, stayDatesError, toIsoDate } from '../../../shared/format/formatDate'
+import { DEFAULT_CITY_ID, EMPTY_FILTERS, MAX_NIGHTS } from '../constants/searchOptions'
 
 // Hook layer (FE-L03): what the customer is typing and ticking, and what was actually submitted.
 //
 // Two separate drafts, two separate buttons (wireframe):
-//   • city + keyword  → "Search" button        → submitSearch()
-//   • the checkboxes  → "Apply filters" button → applyFilters()
+//   • city + keyword + dates → "Search" button        → submitSearch()
+//   • the checkboxes         → "Apply filters" button → applyFilters()
 // Nothing is sent while the customer is still typing or ticking: only `criteria` (the submitted
 // copy) changes when a button is pressed, and useProviderSearch reacts to that.
 // Each button submits its own draft and keeps the other part as last submitted.
@@ -14,12 +14,16 @@ import { DEFAULT_CITY_ID, EMPTY_FILTERS } from '../constants/searchOptions'
 const defaultSearch = () => ({ cityId: DEFAULT_CITY_ID, keyword: '', ...defaultStayDates() })
 
 export function useSearchCriteria(initial = {}) {
+  const [today] = useState(() => toIsoDate(new Date()))
   const [searchDraft, setSearchDraft] = useState(() => ({ ...defaultSearch(), ...initial.search }))
   const [filtersDraft, setFiltersDraft] = useState({ ...EMPTY_FILTERS, ...initial.filters })
   const [criteria, setCriteria] = useState({ ...searchDraft, ...filtersDraft })
 
   const setCityId = (cityId) => setSearchDraft((draft) => ({ ...draft, cityId }))
   const setKeyword = (keyword) => setSearchDraft((draft) => ({ ...draft, keyword }))
+  const setCheckIn = (checkIn) => setSearchDraft((draft) => ({ ...draft, checkIn }))
+  const setCheckOut = (checkOut) => setSearchDraft((draft) => ({ ...draft, checkOut }))
+  const datesError = stayDatesError(searchDraft, { today, maxNights: MAX_NIGHTS })
 
   // groupKey: 'providerTypes' | 'roomTypes' | 'amenities' (see FILTER_GROUPS)
   const toggleFilter = (groupKey, value) =>
@@ -31,7 +35,9 @@ export function useSearchCriteria(initial = {}) {
 
   const clearFilters = () => setFiltersDraft(EMPTY_FILTERS)
 
-  const submitSearch = () => setCriteria((current) => ({ ...current, ...searchDraft }))
+  const submitSearch = () => {
+    if (!datesError) setCriteria((current) => ({ ...current, ...searchDraft }))
+  }
   const applyFilters = () => setCriteria((current) => ({ ...current, ...filtersDraft }))
 
   return {
@@ -40,6 +46,10 @@ export function useSearchCriteria(initial = {}) {
     criteria,
     setCityId,
     setKeyword,
+    setCheckIn,
+    setCheckOut,
+    datesError,
+    minCheckIn: today,
     toggleFilter,
     clearFilters,
     submitSearch,
