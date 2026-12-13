@@ -21,7 +21,7 @@ export function ResultsEmpty() {
 
 export function ResultsError({ message, onRetry }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger p-4 text-danger">
+    <div role="alert" className="mt-4 flex flex-col items-start gap-3 rounded-lg border border-danger p-4 text-danger">
       <span>{message || 'Something went wrong while searching.'}</span>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>

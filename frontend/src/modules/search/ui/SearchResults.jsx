@@ -92,8 +92,9 @@ export function SearchResults() {
                 locationLabel={locationLabel}
                 onViewRooms={(providerId) => navigate(toProvider(providerId))}
               />
-              {results.errorMessage && <ResultsError message={results.errorMessage} />}
-              {results.hasMore && <LoadMore onClick={results.loadMore} isLoading={results.isLoadingMore} />}
+              {/* A failed next page keeps the list; "Try again" asks for the same page. */}
+              {results.errorMessage && <ResultsError message={results.errorMessage} onRetry={results.loadMore} />}
+              {results.hasMore && !results.errorMessage && <LoadMore onClick={results.loadMore} isLoading={results.isLoadingMore} />}
             </>
           )}
         </div>

@@ -142,6 +142,64 @@ describe('SearchResults', () => {
     expect(toProvider('mock-harborview-hostel')).toBe('/providers/mock-harborview-hostel')
   })
 
+  it('says when the Provider Portal does not answer, and tries again', async () => {
+    let isDown = true
+    server.use(
+      http.get(`${API_BASE_URL}${API_PATHS.search.search}`, () =>
+        isDown ? HttpResponse.json({ code: 'PARTNER_TIMEOUT', message: 'timeout', details: [] }, { status: 504 }) : undefined,
+      ),
+    )
+    renderSearch()
+    expect((await screen.findByRole('alert')).textContent).toContain('Provider Portal is not responding. Please try again.')
+    isDown = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText(FIRST_PAGE)).toBeTruthy()
+  })
+
+  it('keeps the list when the next page fails, and tries that page again', async () => {
+    let isDown = true
+    server.use(
+      http.get(`${API_BASE_URL}${API_PATHS.search.search}`, ({ request }) =>
+        isDown && new URL(request.url).searchParams.has('cursor')
+          ? HttpResponse.json({ code: 'PARTNER_TIMEOUT', message: 'timeout', details: [] }, { status: 504 })
+          : undefined,
+      ),
+    )
+    renderSearch()
+    await screen.findByText(FIRST_PAGE)
+    fireEvent.click(screen.getByRole('button', { name: 'Load more providers' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Provider Portal is not responding.')
+    expect(screen.getAllByRole('article')).toHaveLength(20)
+
+    isDown = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('24 accommodation providers found')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('drops a next page that arrives after a new search', async () => {
+    let releasePage
+    const gate = new Promise((resolve) => (releasePage = resolve))
+    let pageAnswered = false
+    server.use(
+      http.get(`${API_BASE_URL}${API_PATHS.search.search}`, async ({ request }) => {
+        if (!new URL(request.url).searchParams.has('cursor')) return undefined
+        await gate
+        pageAnswered = true
+        return undefined
+      }),
+    )
+    renderSearch()
+    await screen.findByText(FIRST_PAGE)
+    fireEvent.click(screen.getByRole('button', { name: 'Load more providers' }))
+    searchIn('AU-SYD')
+    await screen.findByText('2 accommodation providers found')
+    releasePage()
+    await waitFor(() => expect(pageAnswered).toBe(true))
+    await new Promise((resolve) => setTimeout(resolve, 50)) // let the late answer reach the hook
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+  })
+
   it('shows the empty state and an error with retry', async () => {
     renderSearch()
     await screen.findByText(FIRST_PAGE)
