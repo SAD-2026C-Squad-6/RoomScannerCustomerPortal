@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../shared/config/apiPaths'
 import { searchHandlers } from './handlers/search'
+import { bookingHandlers } from './handlers/booking'
 
 // Mock responses copied from the API contract examples.
 // Each module keeps its handlers in its own file under handlers/ (fewer merge conflicts)
@@ -45,4 +46,5 @@ export const handlers = [
   http.post(url(API_PATHS.auth.logout), () => new HttpResponse(null, { status: 204 })),
 
   ...searchHandlers,
+  ...bookingHandlers,
 ]
