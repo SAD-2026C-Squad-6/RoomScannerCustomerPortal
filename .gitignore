@@ -1,3 +1,32 @@
 # draw.io temp and backup files
 .$*.drawio.dtmp
 .$*.drawio.bkp
+
+# Office lock files (Word, Excel, PowerPoint)
+~$*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# Secrets: never commit real keys (Stripe, Mailtrap, Google SSO)
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+dist/
+
+# Backend (Maven)
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Logs
+*.log
