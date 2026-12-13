@@ -2,7 +2,7 @@
 
 Status: **backend side accepted by Tài on 13 December 2026** (verified-email rule and no automatic linking accepted; Minh creates the Google Cloud project and adds Tài as an owner). Frontend review by Edward pending. Not implemented yet. Assignee: Minh. Reviewers: Tai (backend security, Auth Redis, Google ID-token validation) and Edward (sign-in screens and ticket exchange, #44).
 
-This document fulfils the design scope of [#41](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/41): code flow, one-time tickets, session/registration endpoints and a sandbox credentials plan. No Google project has been created, no credentials issued, and no SSO implementation or runtime test is claimed. [Security plan #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md) remains a separate, unapproved proposal; its cookie/session decisions must be agreed before the frontend integration is implemented.
+This document fulfils the design scope of [#41](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/41): code flow, one-time tickets, session/registration endpoints and a sandbox credentials plan. No Google project has been created, no credentials issued, and no SSO implementation or runtime test is claimed. [Security plan #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md) has backend acceptance of S1?S6 from Tai; Edward's frontend review and contract synchronization remain pending before integration.
 
 ## 1. Existing M1 contract and scope
 
@@ -81,6 +81,8 @@ Google `sub` is the identity key; email can change. Existing identity must never
 ### C. Frontend result and existing account
 
 Capture the opaque ticket and allowed `next` value into memory, immediately remove them from the address bar with `history.replaceState`, and render the result page without third-party scripts/analytics. Both result responses/pages should use `Cache-Control: no-store` and `Referrer-Policy: no-referrer`; reverse-proxy/application logs must redact callback and ticket query parameters. The existing query-ticket format still has exposure risk before cleanup; browser binding and short TTL reduce that risk rather than eliminate it.
+
+On the SSO result route, capture/remove the ticket **before normal page-load session restoration**, and let one Auth coordinator own the flow. Never run startup refresh and ticket exchange concurrently. Serialize CSRF bootstrap, any explicit existing-session restoration/logout, ticket exchange and post-auth CSRF bootstrap through #40's session-operation queue. If an existing CP family is restored, pause automatic exchange until the user explicitly confirms the account switch and logout completes; neither the ticket nor `next` authorizes silently replacing it.
 
 For LOGIN, bootstrap CSRF and POST `{ticket}` once to `/auth/sso/session` using #40's browser Origin/CSRF policy. The browser-supplied `next` is only a display hint; the server validates the stored purpose. Backend consumes the ticket, loads and locks the account, verifies ACTIVE status, GOOGLE identity match and `auth_method=SSO`, then creates a refresh family and JWE in one database transaction. Issue credentials only after commit. No conversion of a local account and no elevation to ADMIN from Google claims.
 
@@ -171,12 +173,12 @@ Google's web-server documentation explains client registration and exact redirec
 | Account collisions | Same email as local account never links; provider-subject/phone/email races leave no partial rows; disabled account cannot sign in. |
 | Session parity | CP JWE includes provider-derived identity and CP ID/role; refresh/logout follow #40, including family revocation. |
 | Failure boundaries | Redis loss, code-exchange timeout, DB rollback and lost post-commit response lead to safe restart; no automatic ticket replay. |
-| Frontend | StrictMode/double-click exchanges once; query cleaned; reload/cancel/restart clear; no token leak in logs, referrers or browser storage. |
+| Frontend | StrictMode/double-click exchanges once; startup refresh cannot race exchange/cookie writes or replace another account; pre-consumption validation permits correction within the original TTL; query cleaned; reload/cancel/restart clear; no token leak in logs, referrers or browser storage. |
 | Environment | Callback matches external proxy route exactly; secret absent from Git and bundle; real sandbox smoke test recorded separately. |
 
 Tests above are planned, not executed. #41 can proceed as documentation before #26 is merged, but runtime work depends on skeleton, Auth Redis/core DB, agreed #40 transport and Google sandbox configuration. No PP contract change is needed for this internal flow.
 
-Review actions: Tai checks binding, validation, DB constraints and failure semantics. Edward checks exchange/form UX and #40 compatibility. Record actual feedback; synchronize accepted codes (`SSO_ACCOUNT_UNAVAILABLE`, `SSO_ACCOUNT_CONFLICT`, `SSO_UNAVAILABLE`) and consumed-ticket restart wording in one contract PR with #49/#58. Merge to `dev`, then Review → Staging → Deployment → Done, recording Deployment N/A for this document-only task. Approval of a design is not sandbox/runtime completion.
+Review actions: Tai checks binding, validation, DB constraints and failure semantics. Edward checks exchange/form UX and #40 compatibility. Record actual feedback; synchronize accepted codes (`SSO_ACCOUNT_UNAVAILABLE`, `SSO_ACCOUNT_CONFLICT`, `SSO_UNAVAILABLE`) and **both** consumed-ticket restart cases (`409 SSO_ALREADY_REGISTERED`, `404 SSO_NOT_REGISTERED`) in one contract PR with #49/#58. Neither error permits reusing the ticket on the other exchange endpoint. Merge to `dev`, then Review → Staging → Deployment → Done, recording Deployment N/A for this document-only task. Approval of a design is not sandbox/runtime completion.
 
 ## 9. Sources and traceability
 
