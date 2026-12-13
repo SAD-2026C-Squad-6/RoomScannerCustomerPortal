@@ -1,0 +1,20 @@
+// Pages (FE container: "Each page composes the feature modules it needs").
+// One thin file per URL. A page reads the route ids and passes them to module components as props.
+// Pages may import modules; modules never import pages or each other.
+export { ActivatePage } from './ActivatePage'
+export { AdminPage } from './AdminPage'
+export { EventsPage } from './EventsPage'
+export { LoginPage } from './LoginPage'
+export { MyBookingsPage } from './MyBookingsPage'
+export { NotificationsPage } from './NotificationsPage'
+export { PaymentPage } from './PaymentPage'
+export { PaymentResultPage } from './PaymentResultPage'
+export { PremiumPage } from './PremiumPage'
+export { PremiumResultPage } from './PremiumResultPage'
+export { ProfilePage } from './ProfilePage'
+export { ProviderPage } from './ProviderPage'
+export { RegisterPage } from './RegisterPage'
+export { ReviewsPage } from './ReviewsPage'
+export { RoomDetailPage } from './RoomDetailPage'
+export { SearchPage } from './SearchPage'
+export { SsoResultPage } from './SsoResultPage'
