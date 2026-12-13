@@ -1,5 +1,5 @@
 // Presentation only: one group of the statistics (Service, Friendliness or Room).
-// Its average, then every feedback option that customers chose, the most chosen first.
+// Its average, then every feedback option that customers chose, the most chosen first: "The food is delicious 77 (60%)".
 
 export function RatingGroup({ title, group }) {
   const chosen = group.feedback.filter((option) => option.count > 0).sort((a, b) => b.percent - a.percent)
@@ -14,7 +14,7 @@ export function RatingGroup({ title, group }) {
         {chosen.map((option) => (
           <li key={option.optionCode} className="flex justify-between gap-3">
             <span>{option.label}</span>
-            <span className="font-semibold">{`${option.percent}%`}</span>
+            <span className="shrink-0 font-semibold">{`${option.count} (${option.percent}%)`}</span>
           </li>
         ))}
       </ul>

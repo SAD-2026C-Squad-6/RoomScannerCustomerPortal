@@ -52,8 +52,8 @@ describe('ProviderDetails', () => {
     const service = within(screen.getByRole('region', { name: 'Service' }))
     expect(service.getByText('4.5 / 5')).toBeTruthy()
     const options = service.getAllByRole('listitem').map((item) => item.textContent)
-    expect(options[0]).toBe('The services are highly convenient and efficient74%') // the most chosen first
-    expect(options[1]).toBe('The food is delicious60%')
+    expect(options[0]).toBe('The services are highly convenient and efficient95 (74%)') // the most chosen first
+    expect(options[1]).toBe('The food is delicious77 (60%)')
     expect(service.queryByText('Services were unreliable')).toBeNull() // nobody chose it
   })
 
