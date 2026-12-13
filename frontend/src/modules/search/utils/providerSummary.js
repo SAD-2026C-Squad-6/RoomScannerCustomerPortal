@@ -5,6 +5,10 @@ import { PROVIDER_TYPE_OPTIONS } from '../constants/searchOptions'
 // 'MOTEL_HOSTEL' → "Motel/Hostel". Team 11 may add codes later, so an unknown one is shown as it is.
 export const providerTypeLabel = (type) => PROVIDER_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type
 
+// "Hotel · Ho Chi Minh City, Vietnam": the line under the provider's name.
+export const providerSubtitle = (provider, locationLabel) =>
+  [providerTypeLabel(provider.type), locationLabel].filter(Boolean).join(' · ')
+
 // The "From … / night" price: the cheapest room summary. Summaries of one provider share a currency
 // (the property's local currency), so comparing amounts is safe.
 export function lowestPricePerNight(provider) {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { defaultStayDates, stayDatesError, toIsoDate } from '../../../shared/format/formatDate'
+import { toSearchParams } from '../services/searchService'
 import { DEFAULT_CITY_ID, EMPTY_FILTERS, MAX_NIGHTS } from '../constants/searchOptions'
 
 // Hook layer (FE-L03): what the customer is typing and ticking, and what was actually submitted.
@@ -44,6 +45,8 @@ export function useSearchCriteria(initial = {}) {
     searchDraft,
     filtersDraft,
     criteria,
+    // The submitted search as a query string, for the link to the provider page.
+    searchQuery: new URLSearchParams(toSearchParams(criteria)).toString(),
     setCityId,
     setKeyword,
     setCheckIn,

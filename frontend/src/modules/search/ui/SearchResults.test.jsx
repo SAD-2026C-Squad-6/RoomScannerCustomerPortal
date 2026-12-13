@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { toProvider } from '../../../shared/config/routes'
@@ -22,11 +22,17 @@ function searchIn(cityId, keyword = '') {
   fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 }
 
+// Shows what the search hands over to the provider page.
+function ProviderPageStandIn() {
+  const { pathname, search, state } = useLocation()
+  return <pre>{JSON.stringify({ pathname, query: Object.fromEntries(new URLSearchParams(search)), name: state.name, subtitle: state.subtitle })}</pre>
+}
+
 function renderSearch() {
   const router = createMemoryRouter(
     [
       { path: '/search', element: <SearchResults /> },
-      { path: '/providers/:providerId', element: <p>Provider page</p> },
+      { path: '/providers/:providerId', element: <ProviderPageStandIn /> },
     ],
     { initialEntries: ['/search'] },
   )
@@ -155,13 +161,17 @@ describe('SearchResults', () => {
     })
   })
 
-  it('opens the provider page from "View rooms"', async () => {
+  it('opens the provider page from "View rooms", with the search and the provider\'s name', async () => {
     renderSearch()
     await screen.findByText(FIRST_PAGE)
     searchIn('AU-SYD')
     fireEvent.click(await screen.findByRole('button', { name: 'View rooms at Harborview Hostel' }))
-    expect(await screen.findByText('Provider page')).toBeTruthy()
-    expect(toProvider('mock-harborview-hostel')).toBe('/providers/mock-harborview-hostel')
+    expect(JSON.parse((await screen.findByText(/pathname/)).textContent)).toEqual({
+      pathname: toProvider('mock-harborview-hostel'),
+      query: { ...ALWAYS_SENT, cityId: 'AU-SYD' },
+      name: 'Harborview Hostel',
+      subtitle: 'Motel/Hostel · Sydney, Australia',
+    })
   })
 
   it('says when the Provider Portal does not answer, and tries again', async () => {

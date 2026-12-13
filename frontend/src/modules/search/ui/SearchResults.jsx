@@ -5,6 +5,7 @@ import { useCities } from '../hooks/useCities'
 import { useProviderSearch } from '../hooks/useProviderSearch'
 import { useSearchCriteria } from '../hooks/useSearchCriteria'
 import { cityLabel } from '../utils/cityLabels'
+import { providerSubtitle } from '../utils/providerSummary'
 import { Button } from '../../../shared/ui'
 import { FilterSidebar } from './search-controls/FilterSidebar'
 import { SearchBar } from './search-controls/SearchBar'
@@ -32,6 +33,13 @@ export function SearchResults() {
     search.applyFilters()
     setFiltersOpen(false)
   }
+
+  // The provider page needs the same search (in the link) to list the matching rooms. The room API does not
+  // return the provider's name or logo, so they travel in the router's state; both survive a reload.
+  const openProvider = (provider) =>
+    navigate(`${toProvider(provider.providerId)}?${search.searchQuery}`, {
+      state: { name: provider.name, logoUrl: provider.logoUrl, subtitle: providerSubtitle(provider, locationLabel) },
+    })
 
   return (
     <section aria-label="Search" className="flex flex-col gap-6">
@@ -90,7 +98,7 @@ export function SearchResults() {
               <ProviderGrid
                 providers={results.providers}
                 locationLabel={locationLabel}
-                onViewRooms={(providerId) => navigate(toProvider(providerId))}
+                onViewRooms={openProvider}
               />
               {/* A failed next page keeps the list; "Try again" asks for the same page. */}
               {results.errorMessage && <ResultsError message={results.errorMessage} onRetry={results.loadMore} />}
