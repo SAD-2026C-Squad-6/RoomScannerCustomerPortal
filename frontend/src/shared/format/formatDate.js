@@ -29,3 +29,25 @@ export function toIsoDate(date) {
   const pad = (n) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
+
+const addDays = (date, days) => {
+  const copy = new Date(date)
+  copy.setDate(copy.getDate() + days)
+  return copy
+}
+
+// The stay that search and the booking panel open with: from tomorrow, 3 nights (as in the wireframe).
+export function defaultStayDates(today = new Date()) {
+  return { checkIn: toIsoDate(addDays(today, 1)), checkOut: toIsoDate(addDays(today, 4)) }
+}
+
+// What is wrong with a stay's dates, as a message for the customer; null when they are fine.
+// Search passes maxNights (30 in the contract); the booking panel has no such limit.
+export function stayDatesError({ checkIn, checkOut }, { today, maxNights = Infinity }) {
+  if (!checkIn || !checkOut) return 'Choose your check-in and check-out dates.'
+  if (checkIn < today) return 'Check-in cannot be in the past.'
+  const nights = nightsBetween(checkIn, checkOut)
+  if (nights === 0) return 'Check-out must be after check-in.'
+  if (nights > maxNights) return `A stay can be at most ${maxNights} nights.`
+  return null
+}
