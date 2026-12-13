@@ -129,6 +129,8 @@ GET /search?cityId=VN-HCM&checkIn=2027-01-15&checkOut=2027-01-18&pageSize=20
 | `providerTypes`, `roomTypes`, `amenities` | When ticked | Filters |
 | `cursor` | For the next page | `nextCursor` of the last answer |
 
+- **Lazy loading** (CP-SEARCH-M02): only 20 providers are loaded at a time. The next 20 load when the customer scrolls
+  near the end of the list, until `nextCursor` is `null`. A **Load more providers** button does the same for keyboard users.
 - **Two buttons, two parts.** **Search** sends the search bar and **Apply filters** sends the ticked boxes. Each
   keeps the other part as last submitted. Nothing is sent while typing.
 - **Filter rule** (PP applies it): city and provider type narrow; keyword, room types and amenities combine with OR.
@@ -225,8 +227,8 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Search | Loading | Waiting for `GET /search` | "Loading providers…" |
 | Search | Empty | `providers: []` | "No stays match your search. Try another city or fewer filters." |
 | Search | Partner unavailable | `504 PARTNER_TIMEOUT` (the backend stops after 5 s) | "Provider Portal is not responding. Please try again." + **Try again** |
-| Search | Next page | `nextCursor` is set | **Load more providers** → "Loading more providers…" |
-| Search | Next page failed | Any error on the next page | The list stays; the message + **Try again** for that page |
+| Search | Next page | `nextCursor` is set and the end of the list is near | "Loading more providers…" |
+| Search | Next page failed | Any error on the next page | The list stays; the message + **Try again** for that page. It does not retry by itself |
 | Search | Other error | `NETWORK_ERROR`, 4xx, 5xx | The error's message + **Try again** |
 | Provider, Room (planned) | Loading, empty, partner unavailable | As in search | The same texts; empty: "No rooms available for your dates." |
 | Booking step | Input error | A rule in §4.1 is broken | The rule, in red; **Request booking** is disabled |

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Button } from '../../../../shared/ui'
 
 // Presentation only: the non-happy states of the results area (wireframe: loading more, empty state)
@@ -32,10 +33,20 @@ export function ResultsError({ message, onRetry }) {
   )
 }
 
-export function LoadMore({ onClick, isLoading }) {
+// Lazy loading: asks for the next page when the end of the list is nearly on screen (300px before).
+// The button does the same for keyboard users.
+export function LoadMore({ onLoadMore, isLoading }) {
+  const endOfList = useRef(null)
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && onLoadMore(), { rootMargin: '300px' })
+    observer.observe(endOfList.current)
+    return () => observer.disconnect()
+  }, [onLoadMore])
+
   return (
-    <div className="mt-4 text-center">
-      <Button variant="secondary" onClick={onClick} disabled={isLoading}>
+    <div ref={endOfList} className="mt-4 text-center">
+      <Button variant="secondary" onClick={onLoadMore} disabled={isLoading}>
         {isLoading ? 'Loading more providers…' : 'Load more providers'}
       </Button>
     </div>

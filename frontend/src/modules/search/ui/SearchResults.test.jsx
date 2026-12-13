@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { toProvider } from '../../../shared/config/routes'
 import { server } from '../../../mocks/server'
@@ -46,7 +46,30 @@ function recordSearches() {
 }
 
 describe('SearchResults', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('loads the next page when the end of the list comes on screen', async () => {
+    let scrollToEnd
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback) {
+        scrollToEnd = () => callback([{ isIntersecting: true }])
+      }
+      observe() {}
+      disconnect() {}
+    })
+    const sent = recordSearches()
+    renderSearch()
+    await screen.findByText(FIRST_PAGE)
+    await waitFor(() => expect(scrollToEnd).toBeDefined())
+    expect(sent).toHaveLength(1) // only the first 20
+
+    await act(() => scrollToEnd())
+    expect(await screen.findByText('40+ accommodation providers found')).toBeTruthy()
+    expect(sent.map((params) => params.cursor)).toEqual([undefined, '20'])
+  })
 
   it('shows the first page, then the rest with "Load more providers"', async () => {
     renderSearch()
