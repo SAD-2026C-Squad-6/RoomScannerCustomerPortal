@@ -2,13 +2,23 @@
 
 Status: **backend side accepted by Tài on 13 December 2026**: the `notification.published_at` column is accepted (to be added to the data dictionary and ERD), and the booking outcome, notification row and outbox row are saved in one transaction (§4.3). Frontend review by Nhật Anh pending. Not implemented yet. Assignee: Minh. Reviewers: Tai (backend) and Nhat Anh (socket client and notifications page, #46). Depends on notification interface #35 and the unapproved [security plan #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md).
 
-This is Sprint 2 preparation, not implementation, runtime evidence or an approved architecture change. Scope: endpoint, wire messages, authentication and how `NotificationPusher` targets one customer. The selected system remains FE Medium, Spring Boot BE Medium modular monolith, with selected Kafka/SSO/event features. This plan cannot establish compliance or marks for the entire Milestone 2 submission.
+This is design preparation with Tai's backend decisions recorded above; frontend review and contract synchronization are pending. Scope: endpoint, wire messages, authentication and how `NotificationPusher` targets one customer. The selected system remains FE Medium, Spring Boot BE Medium modular monolith, with selected Kafka/SSO/event features. This plan cannot establish implementation, runtime evidence or marks for the entire Milestone 2 submission.
 
 ## 1. Reconcile the M1 design first
 
 The current internal contract §9 already specifies `WS /ws/notifications`, `GET /notifications` and `POST /notifications/{notificationId}/read`. The current component write-up §2.4 already gives Request handling ownership of sockets, with the module's Push sender handing over committed notices. Therefore the earlier presentation concern should now be described as **missing implementation-level authentication/delivery details**, not a claim that the latest design has no WebSocket flow.
 
 M1's combined Events & notifications diagram and Sprint 2's separate `premiumevents` and `notification` packages need explicit mapping: this channel belongs to shared Request handling; Nhat Anh owns notification business/inbox logic; Edward owns Premium/events; Tai owns the partner consumer/booking outcome path and reminder job. No socket registry, HTTP session or Kafka consumer belongs inside the notification business entity/repository. Document this mapping in the final C4 when code exists; this card does not redraw the M1 diagram.
+
+### 1.1 Sprint 3/4 versus later hardening
+
+| Delivery | Scope |
+|---|---|
+| Sprint 3 foundation | Agree the #35 port, full DTO, `published_at` semantics and transaction ownership; preserve durable notice/outbox work and REST inbox ownership/visibility. #40 provides single-tab auth/session lifecycle. A logging-only pusher stub must be labelled as a stub, not live delivery. |
+| Sprint 4 live integration | First-message authentication; strict Origin, timeout and bounded message/queue sizes; recipient isolation; expiry/logout checks; after-commit push; heartbeat and bounded reconnect; REST reconciliation; publication eligibility; proxy upgrade; failure/restart and real PP outcome tests. These correctness/security checks are not optional hardening. |
+| Later hardening | Custom token-bucket/input-rate tuning, custom fragmented-frame assembly deadline beyond the server container's required whole-message limit, dedicated 4429 rate-limit response, p95 benchmarking and multi-replica fan-out. No advanced-limit/performance result is claimed until tested. |
+
+Initial browser support follows #40: one active tab per browser session. Separate device/session families may still have sockets for the same customer; the server isolates and fans out to those authorized connections. Same-browser multi-tab refresh coordination is later and must not be implied by the server registry accepting several connections.
 
 ## 2. Proposed transport and connection protocol
 
@@ -65,7 +75,7 @@ Only one kind-specific object is included. EVENT includes brief event/location, 
 
 Proposed heartbeat frames: server `{"type":"ping"}`, client `{"type":"pong"}`. Clients otherwise send no business commands; mark-read stays REST. Validate exact message type/fields and string lengths; reject binary frames and malformed input. Never interpret content as HTML or execute arbitrary search links.
 
-Proposed private close codes: 4401 invalid/revoked/expired authentication; 4403 wrong role; 4408 authentication timeout; 4429 connection/rate limit. Standard 1009 means oversized frame, 1008 protocol violation, 1011 dependency/internal failure, 1001 shutdown and 1000 normal cleanup. Close reasons contain no token/account details. A handshake rejection may appear as an opaque browser network failure; frontend must not rely on reading HTTP status from WebSocket construction.
+Proposed initial private close codes: 4401 invalid/revoked/expired authentication; 4403 wrong role; 4408 authentication timeout. Reserve 4429 for later rate-limit hardening; clients may handle it defensively with backoff but its emission is not an initial delivery requirement. Standard 1009 means oversized message, 1008 protocol violation, 1011 dependency/internal failure, 1001 shutdown and 1000 normal cleanup. Initial connection-budget rejection occurs at handshake. Close reasons contain no token/account details. A handshake rejection may appear as an opaque browser network failure; frontend must not rely on reading HTTP status from WebSocket construction.
 
 ## 3. Authorization throughout the connection
 
@@ -93,7 +103,7 @@ public interface NotificationPusher {
 
 `NotificationPushDto` is an external immutable DTO, not a JPA entity; it carries the contract payload and only the internal eligibility references needed by the adapter. The serializer maps it to the public Notification DTO. `PushAttempt` distinguishes local queue acceptance, no active socket, suppressed/not eligible and retryable failure. Queue acceptance is not proof the browser displayed or read the notice.
 
-The Request handling adapter owns a concurrency-safe map `customerId -> connection IDs` and bounded serialized sends per connection. Use Spring's supported WebSocket handler/send synchronization facilities; concurrent callers must not write the same session unsafely [E2]. One customer may have multiple tabs/devices; deliver to all that customer's eligible active connections, never a broadcast-to-all followed by frontend filtering. The caller derives customer ID from the persisted notice, never the browser request. Validate recipient consistency before enqueueing; recheck auth and business eligibility when dequeuing for actual send, not only when work first enters the queue.
+The Request handling adapter owns a concurrency-safe map `customerId -> connection IDs` and bounded serialized sends per connection. Use Spring's supported WebSocket handler/send synchronization facilities; concurrent callers must not write the same session unsafely [E2]. One customer may have independent device/session families; deliver to all that customer's eligible active connections, never a broadcast-to-all followed by frontend filtering. This does not add multi-tab refresh support (§1.1). The caller derives customer ID from the persisted notice, never the browser request. Validate recipient consistency before enqueueing; recheck auth and business eligibility when dequeuing for actual send, not only when work first enters the queue.
 
 Aggregate outcome precedence: unpublished notice failing business eligibility is suppressed. For an eligible published notice, any accepted socket queue completes best-effort handling; close failed individual sockets, which recover through the inbox. Zero valid connections is inbox-only completion. A dependency-wide error before any acceptance is retryable. An expired/slow individual socket never suppresses the customer's business notice. Queue acceptance can still be followed by a failed send; durable published history and periodic REST reconciliation cover that case. Test one successful tab alongside one expired or slow tab.
 
@@ -137,7 +147,7 @@ Close the old socket before replacing it after token refresh; stale callbacks mu
 
 Initial configurable limits to validate under load, not rubric-prescribed constants: auth deadline 5 seconds; heartbeat every 30 seconds with a 60-second response deadline; client frames max 16 KiB; server Notification max 64 KiB; send queue max 100 frames or 256 KiB per socket; send timeout 10 seconds; 5 active sockets per customer, 20 unauthenticated sockets per source IP, and 1,000 total per process. Apply handshake throttling and trusted-proxy IP extraction. Log bounded metadata/counters only. These controls and strict Origin checking address common WebSocket abuse risks [E3].
 
-After auth, accept only one pong per outstanding server ping; close unsolicited or repeated control messages as protocol violations. Add a per-connection token bucket (proposed burst 5 frames, replenishment 1/second) and 32 KiB/second input-byte cap. Enforce limits during fragmented-frame assembly, with total message size and 5-second assembly deadline, before unbounded JSON parsing. These are proposed settings requiring implementation/load verification.
+After auth, accept only one pong per outstanding server ping; close unsolicited or repeated control messages as protocol violations. Initial delivery must configure the server container's whole-message size limit (including fragmented messages), bounded parsing and send buffers; no unbounded fragmented-input path is allowed. **Later hardening:** a custom per-connection token bucket (proposed burst 5 frames, replenishment 1/second), 32 KiB/second input-byte cap and custom 5-second fragmented-assembly deadline. Those tuned controls and 4429 need separate implementation/load verification; they do not defer basic input bounds.
 
 If a DTO exceeds the frame limit, do not truncate silently: retain the published inbox record, fail/log the push attempt with its ID and recover by REST. Slow clients are disconnected with a retryable failure and can resynchronize. Disable optional compression initially; pin/test proxy timeout above the heartbeat window. Container shutdown closes sockets, stops the single worker and leaves committed inbox/outbox work recoverable.
 
@@ -164,21 +174,21 @@ Our M2 deployment target is the rubric's **Sufficient** level (everything in Doc
 Acceptance tests for implementation:
 
 - Browser handshake plus first-frame authentication; invalid Origin, missing/expired/revoked JWE, wrong role, timeout, oversized/binary/unknown frames rejected with zero business data sent.
-- Two customers plus multiple tabs: only intended customer's sessions receive the DTO. Tampered recipient/subscription requests cannot redirect it.
+- Two customers plus independent device sessions: only intended customer's sessions receive the DTO. Tampered recipient/subscription requests cannot redirect it. Same-browser multi-tab coordination is later.
 - Expiry/logout/auth-version/key retirement and Redis/DB outage block subsequent sends; no retry storm or stale-account callback updates.
 - Premium expiry/unfavorite/event-version change before first publication suppresses new EVENT work and never exposes it as history later; published history follows the agreed policy. BOOKING still works for standard customers; expired entitlement purges EVENT UI data/counts. Test re-subscription, suppressed rows, and publication transaction races.
-- Multi-tab mixed success uses the defined aggregate outcome; frame/byte floods and fragmented inputs stay bounded; consecutive 4401 failures consume only one refresh budget.
+- Mixed success across independent device connections uses the defined aggregate outcome; oversized whole messages (including fragmented messages) stay bounded; consecutive 4401 failures consume only one refresh budget. Custom rate/assembly-limit tests accompany later hardening.
 - Transaction rollback sends nothing; committed notice + outbox survive process restart; duplicate worker delivery yields one UI item; disconnected/slow customer can recover through inbox.
 - Lost frame without disconnection, first connect, reconnect during REST fetch, >1 page offline, identical timestamps and read-state races reconcile without claiming gap-free history.
 - Real PP receptionist accept/cancel leads to CP notice; Stripe completion alone does not incorrectly display receptionist acceptance. Cancellation/payout statuses remain separate.
 - Event content includes required fields and correct city link; no HTML injection or untrusted external redirect. Screen-reader announcements and mobile layout tested.
-- Proxy upgrade, heartbeat, graceful restart and connection/queue limits tested; proposed targets: healthy staging p95 commit-to-visible <2 seconds at 100 connected clients, no cross-customer leaks, bounded memory. These are team acceptance proposals, not measured outcomes.
+- Proxy upgrade, heartbeat, graceful restart, recipient isolation and basic connection/message/queue limits are required tests. **Later measurement proposal:** healthy staging p95 commit-to-visible <2 seconds at 100 connected clients. It is not an initial acceptance gate or a measured outcome.
 
 ## 8. Handoff and source record
 
-Before implementation, Tai/Nhat Anh must agree first-frame auth, full DTO and close codes, port result semantics, transaction boundary, EVENT history policy, cursor behavior and single-process topology. Edward reviews any reliance on #40 refresh handling. Then synchronize accepted contract/dictionary wording and final C4; do not edit those silently as part of this proposal. #35's logging-only stub remains until the real channel exists. Record actual review feedback, merge a linked PR and follow board stages before Done.
+Tai has accepted the publication column and same-core transaction boundary; Nhat Anh's frontend review remains pending for first-frame auth, full DTO/control messages, close codes, port outcomes, EVENT history, recovery and single-process topology. Edward reviews reliance on #40 refresh handling. The contract-sync PR records these review gates and adds `notification.published_at` beside `delivery_status` in dictionary §8; Tai updates the ERD drawing. Initial control messages/codes and the reserved later 4429 must be distinguished. #35's logging-only stub remains until the real channel exists. Merge to `dev`, then follow Review → Staging → Deployment → Done with N/A evidence for this document-only card; runtime work needs actual deployment checks.
 
-Baseline: RoomScanner `54d93032b5bfd386273eaab5f376bb8a97e6ad6e` (rechecked against `dev` at `af2b60d` on 13 December 2026 in Tài's review: the notification parts of the contract, dictionary and component write-up are unchanged, apart from the resend-rule wording); frontend scaffold `58fea34639ef00f6ed291cd6ed1cd9e41c026179` on `origin/feature/27-frontend-skeleton` (not claimed merged). Sources:
+Baseline rechecked: `origin/dev` at `10f89a7` on 13 December 2026, Tai's accepted changes at `a804cf4`, and #40 revision `a8d6ff5`. The frontend skeleton is now merged on `dev`; its native socket client still needs this protocol. No runtime verification is implied. Sources:
 
 - [Internal contract §9](../api-contract/Team12_API_Contract_Internal.md): endpoint, envelope, Notification fields and email policy.
 - [Component write-up §2.4/2.5 and Events & notifications](../diagram/BE%20docs/BE-component-diagrams.md): transport ownership, committed outbox and existing M1 flow.
