@@ -1,8 +1,10 @@
 # RoomScanner API Contract — Customer Portal (CP) · External exchanges
 
-**Status:** Shared decisions agreed between Team 12 (CP) and Group 11 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+> **13 Dec contract-sync draft:** changes in this branch are for coordinated review, not implemented or fully approved. See [review gates and source decisions](Contract-Sync-Review.md). Existing accepted baseline remains on `dev` until this PR is approved and merged.
+
+**Status:** Draft 13 Dec synchronization over the shared baseline agreed on 2026-11-27; new approval gates are listed above; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-11 (Squad Meeting 2 with Team 11: search fields, codes, filter rule, event ranking, resends, Kafka access) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-13 (draft contract sync; prior update 2026-12-11) (Squad Meeting 2 with Team 11: search fields, codes, filter rule, event ranking, resends, Kafka access) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -123,7 +125,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
 
 - PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
-- Topic permissions: each team writes only to its own request topics and reads only its own reply topics.
+- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction (#37/#38): this historical shorthand is not a deployable ACL rule. Each operation also needs its responder request-consume/reply-produce permissions, including CP serving E10. Tai/Team 11 must supply the explicit per-topic, principal and consumer-group matrix before deployment.**
 - REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
 **Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
@@ -589,6 +591,22 @@ count, and a subcategory's percentages can add up to more than 100 % (two picks 
 | Room | HIGH (4–5★) | `ROOM_HIGH_1` | Room was clean and comfortable |
 | Room | HIGH (4–5★) | `ROOM_HIGH_2` | Room facilities were well maintained |
 
+**Rating comment pagination — recorded Team 11 agreement (Tai, PR #52, 13 Dec):** REST query and Kafka `rating.stats.get` payload both accept optional `commentsCursor` (opaque string) and `commentsLimit` (integer 1–20, default 20). Preserve `providerId` and optional `scope`; the response's `commentsCursor` is the next cursor or null. Unsupported limit => `INVALID_COMMENTS_LIMIT` (400 REST). Malformed/cross-query cursor => `INVALID_CURSOR` (400 REST). If review data changes between pages, return `COMMENTS_CHANGED` (409 REST); discard the old page sequence and restart without a cursor. Kafka returns the same code through its error envelope. Do not mix pages from different versions or expose internal shard/version fields.
+
+When scope excludes OVERALL, `overall`, `comments`, `commentsCursor` are null; a supplied cursor is invalid and commentsLimit is ignored (validate its range if supplied). When OVERALL is selected, comments is an array (possibly empty). A selected category with zero ratings has average null/count 0; unselected categories are null. Category feedback includes all six configured options with count/percent, including zeros; Overall has no preset feedback. Percent denominator is category review count, so options can sum above 100%. Review eligibility counts active reviews: deletion permits a later review for the booking.
+
+```jsonc
+// Kafka rating.stats.get request payload; same optional fields on REST query
+// optional cursor: omit for first page; optional limit: 1..20, default 20
+{ "providerId": "string", "scope": ["OVERALL"], "commentsCursor": "string", "commentsLimit": "integer" }
+```
+
+```json
+{ "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL"], "commentsLimit": 10 }
+```
+
+**Draft E10 adapter semantics from #36 (not an additional independently verified Team 11 agreement):** invalid UUID => `400 INVALID_PROVIDER_ID`; empty/unknown scope => `400 INVALID_SCOPE`; omitted scope means all and duplicate valid scopes are deduplicated. A syntactically valid provider with no local review data returns empty statistics; CP is not PP's provider catalogue and cannot infer 404. Database/routing unavailability returns `503 REVIEW_READ_UNAVAILABLE`, never false zero ratings; inconsistent stored review data returns `500 REVIEW_DATA_INTEGRITY`. Kafka carries the same code in the existing error envelope. The general unknown-provider error convention does not override this E10-specific rule. Proposed averages/percentages use HALF_UP to one decimal; Tai/Nhat Anh/PP must confirm this rule before claiming a finalized numeric contract. Cursor/limit agreement alone does not approve every draft refinement.
+
 ### <a id="ep-rating-stats"></a>6b. Rating statistics service  `[Partner — PP→CP]`
 PP requests CP-calculated provider-level statistics (PP must not recalculate them).
 
@@ -603,20 +621,20 @@ means, counts, and per-preset-feedback counts/percentages.
 **Schema**
 
 ```jsonc
-// GET /providers/{providerId}/rating-stats?scope=OVERALL,SERVICE — PP → CP request (query params)
+// GET /providers/{providerId}/rating-stats?commentsLimit=20 — PP → CP request (query params)
 // scope: optional, any of OVERALL | SERVICE | FRIENDLINESS | ROOM; left out = all. OVERALL includes the comments;
 //        parts not asked for come back as null.
 // PP → CP response 200 (CP-RATING-M03)
 {
   "providerId": "string",
-  "overall": { "average": "number", "count": "integer" },   // independent 1..5, no presets
+  "overall": { "average": "number|null", "count": "integer" },   // or null when OVERALL not selected; independent 1..5
   "subcategories": {
     "service": {
-      "average": "number", "count": "integer",
+      "average": "number|null", "count": "integer",
       "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ]  // all 6 codes of the subcategory
     },
-    "friendliness": { "average": "number", "count": "integer", "feedback": [] },
-    "room":         { "average": "number", "count": "integer", "feedback": [] }
+    "friendliness": { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ] }, // all 6 codes, or whole category null when not selected
+    "room":         { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ] } // all 6 codes, or whole category null when not selected
   },
   "totalReviews": "integer",            // reviews with no preset selected are still counted
   "comments": [                         // newest first, up to 20 — PP displays CP's comments (PP-RATING-S01)
@@ -628,34 +646,153 @@ means, counts, and per-preset-feedback counts/percentages.
 
 **Example**
 
+All scopes selected, provider with no active reviews (all configured feedback options remain present):
+
 ```json
 {
   "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
-  "overall": { "average": 4.3, "count": 128 },
+  "overall": {
+    "average": null,
+    "count": 0
+  },
   "subcategories": {
     "service": {
-      "average": 4.1, "count": 128,
+      "average": null,
+      "count": 0,
       "feedback": [
-        { "optionCode": "SERVICE_HIGH_1", "label": "The food is delicious", "count": 77, "percent": 60.2 },
-        { "optionCode": "SERVICE_HIGH_2", "label": "The services are highly convenient and efficient", "count": 44, "percent": 34.4 }
+        {
+          "optionCode": "SERVICE_LOW_1",
+          "label": "Service was slow",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_LOW_2",
+          "label": "Services were unreliable",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_MID_1",
+          "label": "Service was adequate",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_MID_2",
+          "label": "Service could be more consistent",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_HIGH_1",
+          "label": "The food is delicious",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_HIGH_2",
+          "label": "The services are highly convenient and efficient",
+          "count": 0,
+          "percent": 0
+        }
       ]
     },
-    "friendliness": { "average": 4.6, "count": 128, "feedback": [] },
-    "room":         { "average": 4.2, "count": 128, "feedback": [] }
+    "friendliness": {
+      "average": null,
+      "count": 0,
+      "feedback": [
+        {
+          "optionCode": "FRIENDLINESS_LOW_1",
+          "label": "Staff were unwelcoming",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_LOW_2",
+          "label": "Staff were unhelpful",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_MID_1",
+          "label": "Staff were polite",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_MID_2",
+          "label": "Help was available when requested",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_HIGH_1",
+          "label": "Staff were welcoming",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_HIGH_2",
+          "label": "Staff went out of their way to help",
+          "count": 0,
+          "percent": 0
+        }
+      ]
+    },
+    "room": {
+      "average": null,
+      "count": 0,
+      "feedback": [
+        {
+          "optionCode": "ROOM_LOW_1",
+          "label": "Room cleanliness needs improvement",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_LOW_2",
+          "label": "Room facilities were poorly maintained",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_MID_1",
+          "label": "Room met basic needs",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_MID_2",
+          "label": "Room comfort was adequate",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_HIGH_1",
+          "label": "Room was clean and comfortable",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_HIGH_2",
+          "label": "Room facilities were well maintained",
+          "count": 0,
+          "percent": 0
+        }
+      ]
+    }
   },
-  "totalReviews": 128,
-  "comments": [
-    { "reviewId": "08333180-7ac3-5070-b414-50e85f380bb8", "overallStars": 5, "comment": "Great location and very friendly staff.",
-      "createdAt": "2027-04-15T02:00:00Z" }
-  ],
-  "commentsCursor": "c_20"
+  "totalReviews": 0,
+  "comments": [],
+  "commentsCursor": null
 }
 ```
 
 **Ultimo — planned  · U · Kafka:** PP sends operation `rating.stats.get` on `cp.requests`; CP
 replies on `cp.responses`, correlated by `correlationId` (CP-RATING-U01, INT-U02/U03). No
 real-time push. **Shard-scoped retrieval:** reviews are sharded by `providerId` (BE-M07), so stats read
-from only the relevant shard (CP-RATING-U02). PP sends only `providerId` (its own id, a UUID) and no shard number;
+from only the relevant shard (CP-RATING-U02). PP sends `providerId` (a provider UUID) with optional `scope`, `commentsCursor` and `commentsLimit` and no shard number;
 CP works out the shard from the lower-case, hyphenated form of `providerId`, so the same provider always lands on
 the same shard. Ultimo rating requests continue through a redundant service
 when the primary fails (CP-RATING §3 / PP-RATING-U01).
@@ -667,7 +804,7 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 {
   "schemaVersion": "1.0", "messageId": "msg_r201", "correlationId": "req_rating_8f2a",
   "operation": "rating.stats.get", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-02T10:15:00Z",
-  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL", "SERVICE"] }
+  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL"], "commentsLimit": 10 }
 }
 ```
 
@@ -676,12 +813,14 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 {
   "schemaVersion": "1.0", "messageId": "msg_r202", "correlationId": "req_rating_8f2a",
   "operation": "rating.stats.get", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-02T10:15:01Z", "ok": true,
-  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "overall": { "average": 4.3, "count": 128 } }, "error": null
+  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "overall": { "average": null, "count": 0 },
+    "subcategories": { "service": null, "friendliness": null, "room": null },
+    "totalReviews": 0, "comments": [], "commentsCursor": null }, "error": null
 }
 ```
 
 **Agreed with Group 11 (B6):**
-- The path and response shape above. CP calculates; PP displays and never recalculates (PP-RATING-M01).
+- Baseline path/response ownership: CP calculates; PP displays and never recalculates (PP-RATING-M01). The new paging and draft null/error refinements are separately labelled above and need the review gates in Contract-Sync-Review.md.
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
 - PP's REST calls are authenticated with `X-Service-Auth` (A10); on Kafka, PP's own username and password. REST stays the fallback for the Kafka operation.
 - **Provider level (Squad Meeting 2):** a rating request names one `providerId` only, with no branch. A review is about

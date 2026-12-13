@@ -395,8 +395,9 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `event_version` | `bigint` |  | yes | event version shown |
 | `channel` | `text` |  |  | 'IN_APP' | 'EMAIL' |
 | `content_snapshot` | `jsonb` |  |  | title, body, city search link (/search?cityId=…) |
-| `dedupe_key` | `text` | UQ |  | e.g. outcome_id or favorite_id + event_version |
-| `delivery_status` | `text` |  |  | 'PENDING' | 'SENT' | 'FAILED' | 'SUPPRESSED' |
+| `dedupe_key` | `text` | UQ |  | includes customer, kind, channel and stable business identity (e.g. outcome, favourite instance + version, or subscription period/event); retry preserves it |
+| `delivery_status` | `text` |  |  | PENDING / SENT / FAILED / SUPPRESSED; delivery handling, not proof of browser display |
+| `published_at` | `timestamptz` |  | yes | First authorized IN_APP inbox publication; immutable once set, independent of socket success; accepted in #51, migration/ERD update pending |
 | `created_at` | `timestamptz` |  |  | now() |
 | `delivered_at` | `timestamptz` |  | yes |  |
 | `read_at` | `timestamptz` |  | yes | in-app only |
@@ -405,7 +406,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 
 **Indexes:** `(customer_id, created_at DESC)`
 
-**Enforced by:** Service: recheck Premium + favorite + event status before delivery; real-time push over WebSocket.
+**Enforced by:** Notification service transaction publishes eligible IN_APP work and sets published_at; no GET side effect. Only definitively ineligible unpublished work is SUPPRESSED; dependency outage retries. Published history is retained, but EVENT history is hidden when Premium is inactive. Apply the same visibility predicate to inbox pagination, counts and mark-read. For IN_APP only, SENT/delivered_at means best-effort delivery workflow completed, never browser receipt. EMAIL retains its channel-specific send outcome and dedupe; it does not use inbox published_at. Socket send occurs after commit. See contract-sync draft and #51; the diagram and migration must be updated separately.
 
 #### <a id="tbl-notification_suggestion"></a>`notification_suggestion`
 *Core DB* — The top-2 provider suggestions PP returned for an event notification (display snapshot, not inventory).  

@@ -1,8 +1,10 @@
 # RoomScanner API Contract — Customer Portal (CP) · Internal endpoints
 
-**Status:** Shared decisions agreed between Team 12 (CP) and Group 11 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+> **13 Dec contract-sync draft:** changes in this branch are for coordinated review, not implemented or fully approved. See [review gates and source decisions](Contract-Sync-Review.md). Existing accepted baseline remains on `dev` until this PR is approved and merged.
+
+**Status:** Draft 13 Dec synchronization over the shared baseline agreed on 2026-11-27; new approval gates are listed above; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-11 (added §4: the frontend's search and room-list calls; Squad Meeting 2 decisions: search fields, resends, Kafka access, event suggestions) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-13 (draft contract sync; prior update 2026-12-11) (added §4: the frontend's search and room-list calls; Squad Meeting 2 decisions: search fields, resends, Kafka access, event suggestions) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -19,11 +21,11 @@ Legend for Tag: `[I]` Internal (CP only). All endpoints here are CP frontend ↔
 | 3 | Registration | [`GET /countries`](#ep-countries) | [I] | — → country code/name list; populate the country-of-residence selector | REST · GET | CP-REG-S04 |
 | 4 | Registration | [`GET /auth/sso/google`](#ep-sso-google) | [I] | — → redirect to Google's sign-in page; start a Google registration or login | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
 | 5 | Registration | [`GET /auth/sso/google/callback`](#ep-sso-google) | [I] Google→CP | code + state → ID token verified; redirect to the frontend with a one-time ticket + next step (LOGIN / REGISTER) | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
-| 6 | Registration | [`POST /auth/sso/register`](#ep-sso-register) | [I] | one-time ticket + missing fields → SSO customer id + session (access + refresh token); register via Google | REST · POST | CP-REG-U01/U02 |
-| 7 | Login | [`POST /auth/login`](#ep-login) | [I] | email or phone + password → access token (JWS→JWE) + refresh token + role; authenticate a local account | REST · POST | CP-LOGIN-S01/S02, M01/M02 |
-| 8 | Login | [`POST /auth/sso/session`](#ep-sso-session) | [I] | one-time ticket → access token (JWE) + refresh token + role; log in with a Google-linked account | REST · POST | CP-LOGIN-U01/U02 |
+| 6 | Registration | [`POST /auth/sso/register`](#ep-sso-register) | [I] | one-time ticket + missing fields → SSO customer id + session (access JSON + HttpOnly refresh cookie); register via Google | REST · POST | CP-REG-U01/U02 |
+| 7 | Login | [`POST /auth/login`](#ep-login) | [I] | email or phone + password → access token (JWS→JWE) + HttpOnly refresh cookie + role; authenticate a local account | REST · POST | CP-LOGIN-S01/S02, M01/M02 |
+| 8 | Login | [`POST /auth/sso/session`](#ep-sso-session) | [I] | one-time ticket → access token (JWE) + HttpOnly refresh cookie + role; log in with a Google-linked account | REST · POST | CP-LOGIN-U01/U02 |
 | 9 | Login | [`POST /auth/logout`](#ep-logout) | [I] | bearer token → 204; revoke the token in Redis and end the login session (its refresh token stops working) | REST · POST | CP-LOGIN-M03/M04 |
-| 10 | Login | [`POST /auth/refresh`](#ep-refresh) | [I] | refresh token → new access token + new refresh token (rotated); keep the session alive without re-login | REST · POST | CP-LOGIN-U01/U02 |
+| 10 | Login | [`POST /auth/refresh`](#ep-refresh) | [I] | HttpOnly refresh cookie → new access JSON + rotated HttpOnly cookie; keep the session alive without re-login | REST · POST | CP-LOGIN-U01/U02 |
 | 11 | Profile | [`GET /customers/me`](#ep-profile-get) | [I] | bearer token → own profile (contact info, country, avatar; the membership tier comes from `GET /subscriptions/me`); show account/contact info | REST · GET | CP-PROFILE-S01 |
 | 12 | Profile | [`PUT /customers/me`](#ep-profile-put) | [I] | changed fields (phone, country) → saved profile; edit own account info | REST · PUT | CP-PROFILE-S01 |
 | 13 | Profile | [`POST /customers/me/avatar`](#ep-avatar) | [I] | image file → avatar URL; upload + auto-resize an avatar | REST · POST (multipart) | CP-PROFILE-M01 |
@@ -36,7 +38,7 @@ Legend for Tag: `[I]` Internal (CP only). All endpoints here are CP frontend ↔
 | 18b | Search | [`GET /providers/{providerId}/rooms`](#ep-search-rooms) | [I] → PP | provider id + the search fields (city, dates, filters) → that provider's room listings; CP's backend passes the call to PP (External §4, `catalogue.provider.get`) | REST · GET | CP-SEARCH-S03 |
 | 19 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) + city/date filters → page of events; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
 | 20 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite + notification due time; Premium favorites an event | REST · POST | CP-EVENT-M01 |
-| 21 | Events | [`DELETE /events/{id}/favorite`](#ep-events) | [I] | event id → 204; Premium removes a favorite | REST · DELETE | CP-EVENT-M01 |
+| 21 | Events | [`DELETE /events/{id}/favorite`](#ep-events) | [I] | event id → 204; signed-in customer removes own favorite, even after Premium expires | REST · DELETE | CP-EVENT-M01 |
 | 22 | Reviews | [`POST /reviews`](#ep-reviews) | [I] | provider, booking ref, overall + subcategory stars/feedback → review id; write a review | REST · POST | CP-RATING-S01–S03, M01/M02 |
 | 23 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
 | 24 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + version + changed fields → updated review (409 on a stale version); edit own review | REST · PUT | CP-RATING-S02 |
@@ -49,9 +51,11 @@ Legend for Tag: `[I]` Internal (CP only). All endpoints here are CP frontend ↔
 | 30 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe checkout / payment event → 200; the only source of a payment's final result (booking and Premium) | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
 | 31 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
 | 32 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
-| 33 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → each new notification pushed as it is created; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
+| 33 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → best-effort push after committed publication; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
 
 ---
+
+Additional internal operations in this draft: [`GET /auth/csrf`](#ep-csrf) (public browser CSRF bootstrap) and `GET /events/favorites` (CUSTOMER + current Premium, Page<Event>; see [events](#ep-events)).
 
 ## How to read this file
 
@@ -145,7 +149,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
 
 - PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
-- Topic permissions: each team writes only to its own request topics and reads only its own reply topics.
+- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction (#37/#38): this historical shorthand is not a deployable ACL rule. Each operation also needs its responder request-consume/reply-produce permissions, including CP serving E10. Tai/Team 11 must supply the explicit per-topic, principal and consumer-group matrix before deployment.**
 - REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
 **Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
@@ -164,7 +168,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   card-side conversion is handled by the payment gateway.
 - **Rounding (decision A3):** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
   `VND` to the nearest **1,000 ₫** (still sent in whole đồng, e.g. `3240000`).
-- Auth: application JWT/JWE in `Authorization: Bearer <token>` for internal calls. Partner REST calls carry the
+- Auth: application JWT/JWE in `Authorization: Bearer <token>` for protected internal calls. Public/bootstrap and cookie-refresh operations follow their endpoint rules. Partner REST calls carry the
   shared squad secret in `X-Service-Auth` (decision A10); Kafka uses the per-team username and password PP issues
   (see *Kafka access*).
 - **Fixed codes (Squad Meeting 2):** the frontend sends and receives codes and shows its own labels. New codes may
@@ -179,7 +183,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 {
   "code": "string",            // machine code, e.g. "DUPLICATE_EMAIL"
   "message": "string",         // human-readable summary
-  "details": [                 // optional field-level problems
+  "details": [                 // auth/profile errors always include this array; [] when no field-level problems
     { "field": "string", "issue": "string" }
   ]
 }
@@ -244,7 +248,7 @@ passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status
   "password": "string",              // required · >=8, 1 number + 1 special + 1 upper (CP-REG-M01)
   "repeatPassword": "string"        // required · must equal password
 }
-// Response 201 → { customerId, status } · Response 409 → Error "DUPLICATE_EMAIL" (CP-REG-S02)
+// Response 201 → { customerId, status } · Response 409 → Error "DUPLICATE_EMAIL" or "DUPLICATE_PHONE"; database uniqueness is authoritative (CP-REG-S02).
 ```
 
 **Example**
@@ -269,6 +273,10 @@ passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status
 
 ### <a id="ep-activate"></a>`GET /auth/activate?token=…`  · S
 Activate via the emailed link; login is denied until activated (CP-REG-S03).
+
+Email links target the configured FE `/activate?token=...` page. The page waits for an explicit Activate action before calling this GET through `/api`; route prefetch/render must not consume it. Token lifetime is 24 hours, one use; expiry at exactly the deadline is invalid. Atomically activate the account and invalidate its outstanding activation tokens before returning success; do not create a session automatically. Clear the FE token URL after a terminal result. Missing/malformed, unknown, expired, consumed or otherwise unusable token returns `400 ACTIVATION_TOKEN_INVALID`; infrastructure failure returns `503 AUTH_DEPENDENCY_UNAVAILABLE`. On an ambiguous result, offer sign-in/checking the original link rather than declaring activation failed. Never log the token; use no-store/no-referrer and redact URL queries. The GET mutation is retained for compatibility and is not a guarantee against all link scanners. Resend/recovery is a separate unresolved flow.
+
+
 
 **Protocol · direction:** REST · GET · `[Internal]`
 **Data exchanged:** activation `token` (query) → `customerId` + `ACTIVE` status.
@@ -343,6 +351,7 @@ exchanges for a CP session (`POST /auth/sso/session`) or a new account (`POST /a
 // GET /auth/sso/google/callback — query parameters from Google
 { "code": "string", "state": "string" }     // or { "error": "string", "state": "string" } when the customer cancels at Google
 // Response 302 → Location: {frontend}/auth/sso/result?ticket=…&next=LOGIN|REGISTER   (the frontend's sign-in result page)
+// Response 302 → Location: {frontend}/auth/sso/result?error=SSO_UNAVAILABLE (provider/Redis outage)
 // Response 302 → Location: {frontend}/auth/sso/result?error=SSO_FAILED                (cancelled at Google, bad state, or the ID token failed the check)
 ```
 
@@ -356,6 +365,8 @@ GET /auth/sso/google/callback?code=4/0AeanS0b...&state=st_7f3a9c
 **Setup:** the callback address is registered in the Google Cloud console as an authorized redirect URI; the client
 secret stays on the backend.
 
+SSO security contract (#41, pending frontend review): identify by verified Google subject, never auto-link by email. New registration requires `email_verified=true`, without CP local-email validation. State and ticket are bound to the same short-lived HttpOnly browser cookie; validate purpose/binding before atomic consume. Preserve state/PKCE/nonce and Google ID-token validation. Tickets expire after 10 minutes and are consumed once before DB mutation; an ambiguous consumed result restarts Google sign-in. SSO result handling captures/removes the URL ticket before ordinary session restoration and serializes refresh, logout, exchange and CSRF bootstrap; an existing account requires explicit switch. Reject client role/account/Premium overrides.
+
 ### <a id="ep-sso-register"></a>`POST /auth/sso/register`  · U
 Register via **Google** SSO, prompt missing fields, **no local-password access**, no local email
 validation (CP-REG-U01/U02). The frontend calls it when the sign-in result page gets `next=REGISTER`.
@@ -364,7 +375,7 @@ _(Account sharding, CP-REG-U03, is out of scope — see Level strategy.)_
 **Protocol · direction:** REST · POST · `[Internal]`
 **Data exchanged:** the one-time `ticket` from the Google sign-in + the prompted fields (phone, country of residence, birthday)
 → `customerId`, `ACTIVE`,
-`authMethod: "SSO"` + a CP session (access token, refresh token + role), so the customer is signed in straight away.
+`authMethod: "SSO"` + a CP session (access JSON + role, HttpOnly refresh cookie), so the customer is signed in straight away.
 **Purpose:** Create a persistent SSO account via Google without a local password.
 **SRS:** CP-REG-U01, U02.
 
@@ -381,11 +392,14 @@ _(Account sharding, CP-REG-U03, is out of scope — see Level strategy.)_
   "countryOfResidence": "string",         // prompted if missing from the provider profile
   "birthday": "date"                        // prompted if missing
 }
-// Response 201 → { customerId, status, authMethod: "SSO", accessToken, tokenType, expiresIn, refreshToken, role }
+// Response 201 → { customerId, status, authMethod: "SSO", accessToken, tokenType, expiresIn, role }
 //   the session fields are the same as in POST /auth/login
+// Response 400: VALIDATION_FAILED before consumption permits correction with the same ticket until original expiry.
+// Response 503: SSO_UNAVAILABLE; no automatic ticket retry after unknown/consumed outcome.
+// Wrong-purpose or browser-binding mismatch: SSO_TICKET_INVALID without consuming a valid record.
 // Response 401 → Error "SSO_TICKET_INVALID" (unknown, already used or older than 10 minutes — sign in with Google again)
-// Response 409 → Error "SSO_ALREADY_REGISTERED" (this Google account already has a CP account — use POST /auth/sso/session)
-// Response 409 → Error "DUPLICATE_PHONE" (this phone number already belongs to another CP account; phone must be unique, as for email)
+// Response 409 → Error "SSO_ACCOUNT_CONFLICT" (email belongs to another account; no automatic linking) or "DUPLICATE_PHONE"; after consumption restart the Google flow.
+// Response 409 → Error "SSO_ALREADY_REGISTERED" (this Google account already has a CP account — start a fresh Google flow; the consumed ticket cannot be reused)
 ```
 
 **Example**
@@ -400,7 +414,7 @@ _(Account sharding, CP-REG-U03, is out of scope — see Level strategy.)_
 {
   "customerId": "81d601d9-b891-5da1-be40-01c7def42b7a", "status": "ACTIVE", "authMethod": "SSO",
   "accessToken": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...", "tokenType": "Bearer", "expiresIn": 900,
-  "refreshToken": "rt_01HQ9AD444...", "role": "CUSTOMER"
+  "role": "CUSTOMER"
 }
 ```
 
@@ -416,12 +430,37 @@ _(Account sharding, CP-REG-U03, is out of scope — see Level strategy.)_
 ## §2. Customer login & session handling  `[Internal]`
 SRS: CP-LOGIN-S01–S02, M01–M04, U01–U06. Purpose: authenticate and manage sessions. No partner.
 
+**Browser session transport (coordinated #49/#58 migration):** access JWE remains memory-only and is sent as `Authorization: Bearer`. Login and both SSO exchanges set `__Host-rs-refresh` with HttpOnly, Secure, SameSite=Lax, Path=/ and no Domain; JSON never includes the refresh credential. Refresh reads/rotates that cookie with no request body. Each family expires absolutely 7 days after login; `expiresIn` is at most 900 seconds and cannot exceed family life. All auth/session responses use `Cache-Control: no-store`. An explicitly dev-only localhost HTTP cookie uses a different name. No access/refresh credential belongs in URLs, browser storage or logs. The existing short-lived activation/SSO query credentials have their separate binding, redaction and URL-cleanup rules.
+
+Browser writes use the CSRF bootstrap/header above and exact trusted Origin. Serialize session-changing operations in one active tab; generation guards prevent stale response application and replay of another account's request but do not undo cookie writes. Unknown refresh outcome requires fresh sign-in, not automatic retry; only guaranteed pre-commit failures are explicitly retryable. A refresh 401 during restoration leaves a guest anonymous on public routes, prompting login only for protected routes. Preserve payment idempotency keys and re-read authoritative payment/order state after Stripe. Multi-tab coordination remains later work.
+
+**Authentication failure/replay contract:** an authentication-layer `401 ACCESS_TOKEN_EXPIRED` permits at most one shared refresh and at most one replay of the original business request, only if rejected before its handler ran and its original session generation is still current. Preserve body and Idempotency-Key. `401 ACCESS_TOKEN_INVALID` is not refreshable. Do not auto-refresh/replay auth or SSO exchange errors, 403 ownership/Premium/CSRF failures, or 423 lockout. Never replay a business request after an ambiguous network outcome merely because auth recovered.
+
+Startup sequence is GET `/auth/csrf`, then one POST `/auth/refresh`. A **refresh** 401 sets anonymous state; it is not an expected CSRF-bootstrap result. Public routes remain usable. Dependency failure leaves protected identity unresolved; unknown refresh commit/cookie outcome ends automatic restoration and requires explicit fresh sign-in. Client CSRF bootstrap and subsequent session writes use one coordinator.
+
+### <a id="ep-csrf"></a>`GET /auth/csrf` · browser session bootstrap
+
+**Protocol · direction:** REST GET · `[Internal]`, public, `Cache-Control: no-store`.
+**Purpose:** force issuance of the CSRF cookie before browser writes; this does not sign in a user.
+**Trace:** #40 S1/S5, pending Edward's frontend review.
+
+```jsonc
+// Response 200
+{ "headerName": "string", "cookieName": "string" }
+```
+
+```json
+{ "headerName": "X-XSRF-TOKEN", "cookieName": "XSRF-TOKEN" }
+```
+
+The backend uses Spring's CookieCsrfTokenRepository with the compatible SPA handler, forces deferred token issuance, and sets a host-only readable `XSRF-TOKEN` cookie (Secure in deployment, Path=/). FE copies the **plain cookie value**, not a masked request-attribute token, into `X-XSRF-TOKEN`. Bootstrap again after authentication/logout clears CSRF state. This cookie is not the HttpOnly refresh credential. Missing/mismatched CSRF or untrusted Origin on browser writes returns `403 CSRF_INVALID` before business work. Separately matched service-only partner callbacks (including `POST /booking-outcomes`) require service credentials rather than browser cookies/CSRF; Stripe's exact webhook uses its signature.
+
 ### <a id="ep-login"></a>`POST /auth/login`  · S→M
 Authenticate an activated local account by **email or phone** + password (CP-LOGIN-S01).
 
 **Protocol · direction:** REST · POST · `[Internal]`
 **Data exchanged:** `identifier` (email or phone) + optional `callingCode` + `password` → `accessToken`
-(JWS at Simplex, **JWE** at Medium) + `refreshToken` (U02) + `role` (or `423` when locked).
+(JWS at Simplex, **JWE** at Medium) + HttpOnly refresh cookie (U02) + `role` (or `423` when locked).
 **Purpose:** Prove identity and issue the session token used on every authenticated call.
 **SRS:** CP-LOGIN-S01, S02; JWE M01; lockout M02.
 
@@ -434,11 +473,20 @@ Authenticate an activated local account by **email or phone** + password (CP-LOG
   "callingCode": "string|null",     // required when identifier is a phone (CP-LOGIN-S01)
   "password": "string"               // required
 }
-// Response 200 → { accessToken, tokenType, expiresIn, refreshToken, role } · S: JWS, M: JWE (CP-LOGIN-S02/M01)
+// Response 200 → { accessToken, tokenType, expiresIn, role } · S: JWS, M: JWE (CP-LOGIN-S02/M01)
 //   accessToken: short-lived, valid expiresIn seconds (900)
-//   refreshToken: valid 7 days, one per login session, rotated by POST /auth/refresh (CP-LOGIN-U02)
+//   Set-Cookie: refresh credential, absolute family lifetime 7 days; rotated by POST /auth/refresh
 // Response 423 → account locked: 5 fails / 60s, email+phone combined (CP-LOGIN-M02)
 ```
+
+| HTTP / code | Meaning |
+|---|---|
+| 401 `INVALID_CREDENTIALS` | Unknown account, wrong password, disabled account, or password login against SSO-only account; generic message. |
+| 403 `ACCOUNT_NOT_ACTIVATED` | Correct LOCAL password for PENDING_ACTIVATION, no active lock; no session and no password-failure increment. |
+| 423 `ACCOUNT_LOCKED` | Fifth failed password in rolling `(now-60s, now]`, or active lock. `Retry-After` is integer remaining seconds; lock lasts 900 seconds from failure five and blocked requests never extend it. Email/phone attempts share the account counter. |
+| 503 `AUTH_DEPENDENCY_UNAVAILABLE` | Required dependency unavailable; no credentials issued and no password failure counted. |
+
+Example lock response: `Retry-After: 900` with `{ "code": "ACCOUNT_LOCKED", "message": "Try again later", "details": [] }`. FE uses the header countdown, not a fixed 04:59. After automatic expiry a fresh failure window begins.
 
 **Example**
 
@@ -456,7 +504,7 @@ Authenticate an activated local account by **email or phone** + password (CP-LOG
 // Response 200
 {
   "accessToken": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...", "tokenType": "Bearer", "expiresIn": 900,
-  "refreshToken": "rt_01HQb77Z...", "role": "CUSTOMER"
+  "role": "CUSTOMER"
 }
 ```
 
@@ -466,7 +514,7 @@ gets `next=LOGIN` (see [`GET /auth/sso/google`](#ep-sso-google)).
 
 **Protocol · direction:** REST · POST · `[Internal]`
 **Data exchanged:** the one-time `ticket` from the Google sign-in → the same session as `POST /auth/login`
-(application JWE, refresh token + role).
+(application JWE + role, with HttpOnly refresh cookie).
 **Purpose:** Turn a verified Google identity into a CP session without the browser ever holding Google's tokens.
 **SRS:** CP-LOGIN-U01 (SSO app-JWE), U02.
 
@@ -475,9 +523,11 @@ gets `next=LOGIN` (see [`GET /auth/sso/google`](#ep-sso-google)).
 ```jsonc
 // Request
 { "ticket": "string" }                  // one-time ticket from GET /auth/sso/google/callback (next=LOGIN)
-// Response 200 → { accessToken, tokenType, expiresIn, refreshToken, role } — same as POST /auth/login
+// Response 200 → { accessToken, tokenType, expiresIn, role } — same as POST /auth/login
 // Response 401 → Error "SSO_TICKET_INVALID" (unknown, already used or older than 10 minutes — sign in with Google again)
-// Response 404 → Error "SSO_NOT_REGISTERED" (no CP account for this Google account — use POST /auth/sso/register)
+// Response 403 → Error "SSO_ACCOUNT_UNAVAILABLE" (disabled/non-SSO account; no session)
+// Response 503 → Error "SSO_UNAVAILABLE" (dependency unavailable; no automatic ticket replay)
+// Response 404 → Error "SSO_NOT_REGISTERED" (no CP account for this Google account — start a fresh Google flow; the consumed ticket cannot be reused)
 ```
 
 **Example**
@@ -491,7 +541,7 @@ gets `next=LOGIN` (see [`GET /auth/sso/google`](#ep-sso-google)).
 // Response 200
 {
   "accessToken": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIn0...", "tokenType": "Bearer", "expiresIn": 900,
-  "refreshToken": "rt_01HQ9AE555...", "role": "CUSTOMER"
+  "role": "CUSTOMER"
 }
 ```
 
@@ -506,20 +556,19 @@ login session so its refresh token stops working too.
 Revoke/invalidate the JWE; revoked/expired tokens are rejected (M03), checked via a dedicated Redis
 instance (M04). The access token carries its login session id, so the session's refresh tokens are revoked as
 well and the session can't be refreshed after logout. Send the token in the `Authorization` header.
-**Response 204** (no body).
+**Response 204** (no body). Clear only the matching family refresh cookie with the same attributes after revocation; a stale session must not clear a newer login cookie. Durable SQL family revocation plus Auth Redis invalidation follows #40; a partial failure returns controlled 503, not false success. A retry may use the narrowly scoped cleanup path for an otherwise valid unexpired JWE of the already-revoked family: repeat only idempotent revocation/cookie cleanup, never authorize business access. An expired bearer needs recovery/re-login; clearing UI alone is not server logout.
 
 ### <a id="ep-refresh"></a>`POST /auth/refresh`  · U
 
 **Protocol · direction:** REST · POST · `[Internal]`
-**Data exchanged:** `refreshToken` → new short-lived `accessToken` (JWE) + `expiresIn` + a new `refreshToken`
-(rotation).
+**Data exchanged:** HttpOnly refresh cookie → `accessToken`, `tokenType`, `expiresIn`, `role` in JSON plus a rotated cookie; no JSON refresh credential.
 **Purpose:** Keep a session alive without re-entering credentials; SSO sessions use the same flow.
 **SRS:** CP-LOGIN-U01 (SSO app-JWE), U02 (access/refresh).
 
 Short-lived access + longer-lived refresh tokens; access tokens carrying identity use JWE
 (CP-LOGIN-U02). SSO (Google) login returns an application JWE with provider-derived identity + user id +
 role (U01). Every refresh **rotates** the refresh token: the old one stops working, and reusing an old one
-ends the whole login session, so the customer must log in again.
+ends the whole login session, so the customer must log in again. Reuse revocation must commit before returning 401; never roll it back with an exception.
 _(Shard routing U03/U04 and the login circuit breaker U06 are out of scope — see Level
 strategy.)_
 
@@ -527,22 +576,24 @@ strategy.)_
 
 ```jsonc
 // Request
-{ "refreshToken": "string" }
-// Response 200 → { accessToken, tokenType, expiresIn, refreshToken }   // the new refresh token replaces the old one
+// No request body; refresh credential comes only from the HttpOnly cookie.
+// Response 200 → { accessToken, tokenType, expiresIn, role }   // Set-Cookie rotates the refresh credential; JSON contains no refresh token
 // Response 401 → Error "REFRESH_TOKEN_INVALID" (unknown, expired, revoked or already used; an already-used
 //                token also ends its login session — log in again)
 ```
 
 **Example**
 
-```json
-// Request
-{ "refreshToken": "rt_01HQb77Z..." }
+```http
+POST /auth/refresh
+Cookie: __Host-rs-refresh=<opaque-refresh>; XSRF-TOKEN=<csrf>
+X-XSRF-TOKEN: <csrf>
+
 ```
 
 ```json
 // Response 200
-{ "accessToken": "eyJhbGciOiJkaXIi...", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "rt_01HQc88Y..." }
+{ "accessToken": "eyJhbGciOiJkaXIi...", "tokenType": "Bearer", "expiresIn": 900, "role": "CUSTOMER" }
 ```
 
 **To agree with PP:** nothing — internal only.
@@ -576,6 +627,8 @@ profile: the frontend reads it from `GET /subscriptions/me` (5a), so the Account
   "email": "string",
   "phone": { "callingCode": "string", "number": "string" },
   "countryOfResidence": "string",
+  "birthday": "date",
+  "passportNumberMasked": "string|null",
   "avatarUrl": "string|null"
 }
 ```
@@ -588,9 +641,15 @@ profile: the frontend reads it from `GET /subscriptions/me` (5a), so the Account
   "email": "liv.parker@example.com",
   "phone": { "callingCode": "+84", "number": "912345678" },
   "countryOfResidence": "VN",
-  "avatarUrl": "https://cdn.roomscanner.example/avatars/457dc4b2-c157-57ca-8516-15ec868bbb99.webp"
+  "birthday": "2001-04-06",
+  "passportNumberMasked": null,
+  "avatarUrl": "https://cdn.roomscanner.example/avatars/457dc4b2-c157-57ca-8516-15ec868bbb99.jpg"
 }
 ```
+
+Phone uniqueness is enforced after the same validation/canonical representation in registration and profile updates; do not treat the field name phone_e164 as proof of worldwide number normalization.
+
+Birthday and passport are read-only. `passportNumberMasked` is explicit null when absent; otherwise return only the last four characters with preceding characters replaced by `•` (e.g. `•••••1234`), never ciphertext/full passport. Profile data is no-store and is not copied into token claims, partner data, header view models or persistent browser storage.
 
 ### <a id="ep-profile-put"></a>`PUT /customers/me`  · S
 Edit permitted fields incl. country of residence; respects identity rules + the SSO no-local-password
@@ -604,7 +663,7 @@ restriction (CP-PROFILE-S01).
 **Schema**
 
 ```jsonc
-// Request — send only the fields being changed (final set TBD)
+// Request — partial update: only phone and countryOfResidence are editable. Empty object is a no-op. Reject null/unknown/non-editable fields with 400 VALIDATION_FAILED; duplicate phone is 409 DUPLICATE_PHONE. Commit all changes atomically.
 {
   "phone": { "callingCode": "string", "number": "string" }, // optional
   "countryOfResidence": "string"                           // optional
@@ -623,6 +682,14 @@ restriction (CP-PROFILE-S01).
 Upload avatar as `multipart/form-data` (field `file`); backend auto-resizes/compresses to the team
 display size (CP-PROFILE-M01).
 
+**Upload rules (#58):** one multipart `file`, JPEG/PNG only in Sprint 3 (no WebP/GIF/SVG/animation); max 5,242,880 file bytes and 6,291,456 total request bytes. Decode/verify content, MIME/extension consistency, positive dimensions no larger than 8,192 each and 16,000,000 total pixels. Apply orientation, centre-crop and resize to 256×256 JPEG; strip metadata. FE sends native FormData without forcing a JSON or multipart boundary header.
+
+Errors: `400 VALIDATION_FAILED` for wrong shape; `413 FILE_TOO_LARGE`; `415 UNSUPPORTED_FILE_TYPE`; `422 INVALID_IMAGE` for corrupt/animated/oversized decoded image; `503 PROFILE_DEPENDENCY_UNAVAILABLE`. Missing/generic MIME is accepted only after signature and decoding confirm JPEG/PNG. The signed-in CUSTOMER is the sole owner; reject customer/object-key overrides.
+
+Store a generated object key in SQL and the processed image in private RustFS. Return a browser-reachable signed GET URL valid 15 minutes, never internal Docker addresses or storage credentials. Upload object before atomically changing the profile pointer; failure keeps the previous pointer, and cleanup must not delete a concurrently referenced object. Signed URLs are not logged. Reconcile ambiguous upload results with GET profile. On image failure, FE may refresh the profile once per failure episode, then use fallback; reset only after successful image load or explicit retry.
+
+
+
 **Protocol · direction:** REST · POST (multipart) · `[Internal]`
 **Data exchanged:** image file → stored `avatarUrl` (resized + compressed).
 **Purpose:** Let customers set a profile picture shown across the portal.
@@ -638,7 +705,7 @@ display size (CP-PROFILE-M01).
 **Example**
 
 ```json
-{ "avatarUrl": "https://cdn.roomscanner.example/avatars/457dc4b2-c157-57ca-8516-15ec868bbb99.webp" }
+{ "avatarUrl": "https://cdn.roomscanner.example/avatars/457dc4b2-c157-57ca-8516-15ec868bbb99.jpg" }
 ```
 
 **To agree with PP:** nothing — internal only.
@@ -704,8 +771,8 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 // GET /subscriptions/me — Response 200
 {
   "membershipTier": "STANDARD|PREMIUM",
-  "activeFrom": "date|null",
-  "activeTo": "date|null",
+  "activeFrom": "date|null",       // last paid period start; null only when never Premium
+  "activeTo": "date|null",         // last paid period end, retained with STANDARD after expiry
   "pricePaid": {},                  // Money — always { 10000, "USD" } (USD 100/year, CP-SUB-S01); null when not Premium
   "paymentRef": "string|null",
   "lastPurchase": {                 // the latest POST /subscriptions; null if there is none
@@ -735,16 +802,23 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 }
 ```
 
+The server checks current paid-period entitlement on every Premium-only request. A token/front-end status never grants Premium. FE re-reads `/subscriptions/me` after Stripe, on reload and after `403 PREMIUM_REQUIRED`; date-only activeTo is not an exact browser-local expiry timestamp.
+
+**Favourite removal:** DELETE requires a signed-in CUSTOMER and ownership, not active Premium; absent favourite still returns 204. Listing/creating favourites requires current Premium. `GET /events/favorites?cursor=...` lists this customer's favourites across cities using the same Page<Event> shape; `isFavorite` is true on every returned item. No extra city/from filters are promised for that endpoint.
+
 ### <a id="ep-events"></a>5b. Event admin & favorites  `[Internal]`  · S→M
 - `POST /admin/events` (admin only) — create a regional event with its information and location (CP-EVENT-S01).
 - `PUT /admin/events/{eventId}` (admin only) — **manage** an event: edit its fields or cancel it
   (`status: "CANCELLED"`). Send the `version` you last read; a stale one gets `409 VERSION_CONFLICT`. Events are
   cancelled, never hard-deleted, so favorites and sent notifications keep their reference. A changed `startsAt`
   re-schedules the favorites' 2-month notification (CP-EVENT-U03).
+- `GET /events/favorites` — same Page<Event> shape and pagination as `GET /events`, restricted to this customer's favourites; **active Premium only**.
 - `GET /events` — list published events. **Active Premium only** (`403 PREMIUM_REQUIRED` otherwise).
 - `GET /cities` — CP's copy of **PP's city list** (id, name, country, time zone; synced from PP's `GET /cities`,
   decision B1), used to pick an event's city
   and by the search UI; the same `cityId`s are used with PP.
+Unknown or cancelled event on favouriting returns `404 EVENT_NOT_FOUND`; never create a favourite for it.
+
 - `POST /events/{eventId}/favorite` — active-Premium only; favorites are **events**, not cities
   (CP-EVENT-M01). Favoriting an event twice returns the existing favorite.
 - `DELETE /events/{eventId}/favorite` — remove the favorite. Notifications already sent stay in the
@@ -796,7 +870,7 @@ notification is due; (unfavorite) `eventId` → 204.
   "endsAt": "date-time",
   "description": "string",
   "status": "PUBLISHED|CANCELLED",
-  "isFavorite": "boolean"           // GET /events only — has the caller favorited it
+  "isFavorite": "boolean"           // GET /events and GET /events/favorites (true there) — has the caller favorited it
 }
 
 // GET /events?cityId=&from=&cursor= — Response 200 → Page of Event (published only)
@@ -1011,11 +1085,11 @@ The provider page shows the provider's rating statistics and newest comments. CP
 endpoint and response** as the rating-statistics service CP supplies to PP (`Team12_API_Contract_External.md` §6b); no Kafka and nothing from PP.
 
 **Protocol · direction:** REST · GET · `[Internal]` CP frontend → CP backend
-**Endpoint:** `GET /providers/{providerId}/rating-stats` (+ `?commentsCursor=` for older comments)
+**Endpoint:** `GET /providers/{providerId}/rating-stats` (+ optional `scope`, `commentsCursor`, `commentsLimit` 1–20/default 20; same semantics/errors as External §6b)
 **Data exchanged:** `providerId` → Overall + Service/Friendliness/Room averages and counts, the percentage per
-preset feedback option, `totalReviews`, and the 20 newest comments with `commentsCursor`.
+preset feedback option, `totalReviews`, and up to commentsLimit newest comments with `commentsCursor`.
 **Purpose:** Show a provider's ratings and recent comments on the provider page (frontend Provider and Rating modules).
-**Auth:** the customer's JWE access token (`Authorization: Bearer …`), like every internal call. PP calls the same
+**Auth:** the customer's JWE access token (`Authorization: Bearer …`), for this internal rating endpoint (guest catalogue browsing remains public). PP calls the same
 path with `X-Service-Auth`, or uses the Kafka operation `rating.stats.get`.
 **SRS:** CP-RATING-M03, U02.
 
@@ -1026,23 +1100,146 @@ path with `X-Service-Auth`, or uses the Kafka operation `rating.stats.get`.
 
 **Example**
 
+All scopes selected, provider with no active reviews (all configured feedback options remain present):
+
 ```json
-// GET /providers/9daf4ec4-f022-5c60-857c-7075316d9512/rating-stats · Authorization: Bearer <customer JWE> — Response 200 (same shape as §6b)
 {
   "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
-  "overall": { "average": 4.3, "count": 128 },
-  "subcategories": {
-    "service":      { "average": 4.1, "count": 128, "feedback": [
-      { "optionCode": "SERVICE_HIGH_1", "label": "The food is delicious", "count": 77, "percent": 60.2 } ] },
-    "friendliness": { "average": 4.6, "count": 128, "feedback": [] },
-    "room":         { "average": 4.2, "count": 128, "feedback": [] }
+  "overall": {
+    "average": null,
+    "count": 0
   },
-  "totalReviews": 128,
-  "comments": [
-    { "reviewId": "08333180-7ac3-5070-b414-50e85f380bb8", "overallStars": 5, "comment": "Great location and very friendly staff.",
-      "createdAt": "2027-04-15T02:00:00Z" }
-  ],
-  "commentsCursor": "c_20"
+  "subcategories": {
+    "service": {
+      "average": null,
+      "count": 0,
+      "feedback": [
+        {
+          "optionCode": "SERVICE_LOW_1",
+          "label": "Service was slow",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_LOW_2",
+          "label": "Services were unreliable",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_MID_1",
+          "label": "Service was adequate",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_MID_2",
+          "label": "Service could be more consistent",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_HIGH_1",
+          "label": "The food is delicious",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_HIGH_2",
+          "label": "The services are highly convenient and efficient",
+          "count": 0,
+          "percent": 0
+        }
+      ]
+    },
+    "friendliness": {
+      "average": null,
+      "count": 0,
+      "feedback": [
+        {
+          "optionCode": "FRIENDLINESS_LOW_1",
+          "label": "Staff were unwelcoming",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_LOW_2",
+          "label": "Staff were unhelpful",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_MID_1",
+          "label": "Staff were polite",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_MID_2",
+          "label": "Help was available when requested",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_HIGH_1",
+          "label": "Staff were welcoming",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_HIGH_2",
+          "label": "Staff went out of their way to help",
+          "count": 0,
+          "percent": 0
+        }
+      ]
+    },
+    "room": {
+      "average": null,
+      "count": 0,
+      "feedback": [
+        {
+          "optionCode": "ROOM_LOW_1",
+          "label": "Room cleanliness needs improvement",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_LOW_2",
+          "label": "Room facilities were poorly maintained",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_MID_1",
+          "label": "Room met basic needs",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_MID_2",
+          "label": "Room comfort was adequate",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_HIGH_1",
+          "label": "Room was clean and comfortable",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_HIGH_2",
+          "label": "Room facilities were well maintained",
+          "count": 0,
+          "percent": 0
+        }
+      ]
+    }
+  },
+  "totalReviews": 0,
+  "comments": [],
+  "commentsCursor": null
 }
 ```
 
@@ -1075,6 +1272,7 @@ the booking list, one order) and the Stripe webhook.
   "past":           []    // BookingSummary — reviewed and after the final booking date; cancelled/rejected orders also land here
 }
 // A booking can appear in both pendingActive and notReviewed (during the stay, before a review is written).
+// reviewId=null alone never proves review eligibility; a missing bookingRef cannot be used to create a review.
 
 // BookingSummary
 {
@@ -1089,7 +1287,7 @@ the booking list, one order) and the Stripe webhook.
   "total": {},                           // Money charged
   "status": "AWAITING_PP|PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",
   "returnPayoutStatus": "PENDING|SUCCEEDED|FAILED|null",
-  "reviewId": "string|null"             // set once the customer has reviewed this booking
+  "reviewId": "string|null"             // current active review id; null after archive or when none exists
 }
 ```
 
@@ -1390,18 +1588,39 @@ SRS: CP-EVENT-M03, U02, U03; CP-MONEY-S01, M02; CP-SUB-S02. One inbox for every 
 customer — event suggestions, booking outcomes and membership — plus a live push channel so they appear in
 real time. No partner: PP's messages arrive through §5c and §7e, and CP turns them into notifications here.
 
+### <a id="ep-ws-protocol"></a>9a.1 Live connection control and recovery
+
+External and backend socket path: `/ws/notifications` (separate Upgrade proxy; REST uses `/api`). WSS in deployment, exact allowed browser Origin. Open initially unauthenticated: no data or recipient registration before one valid CUSTOMER JWE in the first text frame within 5 seconds. Never put tokens in URL/subprotocol/cookie authentication or accept a client customer ID. Server derives the destination from validated account/session state. Auth Redis/DB unavailability fails closed.
+
+```jsonc
+// Client first frame; accessToken is a string
+{ "type": "auth", "accessToken": "<opaque CP JWE>" }
+// Server confirms readiness before sending business frames
+{ "type": "auth.ok", "expiresAt": "2027-01-01T10:15:00Z" }
+// Heartbeat: server then client
+{ "type": "ping" }
+{ "type": "pong" }
+```
+
+`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Initial close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
+
+Recheck current account/family/revocation state before sends and during heartbeat; close at expiry/logout. Refresh only through the shared Auth coordinator, then reconnect; no in-band account switching. One consecutive 4401 recovery budget avoids refresh loops; reset only after stable authenticated operation/new explicit login. Use bounded exponential reconnect backoff/jitter; stop on logout/protocol/role rejection. Enforce bounded message/queue sizes and serialized sends; initial topology is one backend process.
+
+On every auth.ok, buffer frames while fetching the newest inbox page, merge by notificationId, and paginate history normally. Preserve confirmed readAt; a toast is not a read acknowledgement. Reconcile on reconnect/focus and periodically while visible, guarded by session and entitlement generations so stale REST/socket responses cannot restore another account's or expired Premium data. Offline published history is recoverable; no guarantee of every toast or exactly-once delivery. Payment/booking pages re-read authoritative state.
+
+**Visibility:** only own IN_APP rows with `published_at` are in the inbox. Publication is a Notification service transaction, independent of best-effort socket success. Before first EVENT publication, recheck current Premium/favorite instance/event version/timing; definitive ineligibility suppresses unpublished work, dependency failure retries. Never resurrect suppressed work. Previously published EVENT history is hidden while Premium is inactive and may be read on confirmed re-subscription, even after unfavorite; new pushes still require current eligibility. Apply the same predicate to paging/total/unread counts and mark-read. On reconciliation, also re-read membership. An authoritative inactive response removes EVENT items/toasts/cached pages and replaces visible page/count state; do not merely upsert and retain stale EVENT payloads. This cannot erase information previously received. Standard customers still receive BOOKING/SUBSCRIPTION notices. No new publication field is exposed in the public DTO.
+
 ### <a id="ep-notifications"></a>9a. Notification inbox & real-time push  `[Internal]`  · M
 - `GET /notifications` — the customer's notifications, newest first (paged).
 - `POST /notifications/{notificationId}/read` — mark one as read. **204**.
-- `WS /ws/notifications` — WebSocket; CP pushes each new notification the moment it is created
-  (the "real-time in-app notification" of CP-EVENT-M03 and CP-MONEY-M02). If the socket is down, nothing is
-  lost — the frontend reloads `GET /notifications` on reconnect.
+- `WS /ws/notifications` — WebSocket; CP attempts to push each newly published notification
+  (the "real-time in-app notification" of CP-EVENT-M03 and CP-MONEY-M02), after committed publication. Push is best effort; published history remains retrievable via the paged inbox after reconnect, not a guarantee of every toast.
 - **Emails** (booking confirmed — CP-MONEY-S01; Premium expiry — CP-SUB-S02) are sent by the CP backend and
   need no endpoint.
 
 **Protocol · direction:** REST · GET/POST + WebSocket push · `[Internal]`
 **Data exchanged:** bearer token (+ `unreadOnly`, `cursor`) → page of notifications; notification id → read;
-socket → each new notification as it is created.
+socket → best-effort notification after committed publication.
 **Purpose:** Show customers event suggestions and booking/payout outcomes in real time, and keep them as a history.
 **SRS:** CP-EVENT-M03, U02, U03; CP-MONEY-S01, M02; CP-SUB-S02.
 
@@ -1411,7 +1630,23 @@ socket → each new notification as it is created.
 // GET /notifications?unreadOnly=false&cursor=… — Response 200 → Page of Notification
 // POST /notifications/{notificationId}/read — no body · Response 204 (own notifications only)
 // WS /ws/notifications — connect with the access token; server → client message:
-{ "type": "notification.created", "notification": {} }   // Notification
+{
+  "type": "notification.created",
+  "notification": {
+    "notificationId": "677a8695-ede1-594d-bc08-3490246d3eca",
+    "kind": "BOOKING",
+    "title": "Booking cancelled",
+    "body": "Your booking was cancelled. Return payout is pending.",
+    "createdAt": "2027-03-20T02:10:05Z",
+    "readAt": null,
+    "booking": {
+      "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
+      "bookingRef": "bkg_20270412_0007",
+      "bookingStatus": "CANCELLED",
+      "returnPayoutStatus": "PENDING"
+    }
+  }
+}
 
 // Notification
 {
@@ -1481,7 +1716,23 @@ socket → each new notification as it is created.
 
 ```json
 // WS /ws/notifications — server → client
-{ "type": "notification.created", "notification": { "notificationId": "677a8695-ede1-594d-bc08-3490246d3eca", "kind": "BOOKING", "title": "Booking cancelled" } }
+{
+  "type": "notification.created",
+  "notification": {
+    "notificationId": "677a8695-ede1-594d-bc08-3490246d3eca",
+    "kind": "BOOKING",
+    "title": "Booking cancelled",
+    "body": "Your booking was cancelled. Return payout is pending.",
+    "createdAt": "2027-03-20T02:10:05Z",
+    "readAt": null,
+    "booking": {
+      "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
+      "bookingRef": "bkg_20270412_0007",
+      "bookingStatus": "CANCELLED",
+      "returnPayoutStatus": "PENDING"
+    }
+  }
+}
 ```
 
 **To agree with PP:** nothing — internal only.
