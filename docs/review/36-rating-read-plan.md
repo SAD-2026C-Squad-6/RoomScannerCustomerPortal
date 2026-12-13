@@ -1,6 +1,6 @@
 # Rating read interfaces and DTOs — #36
 
-Status: **proposed for review**, 11 December 2026. Assignee: Minh. Reviewers: Tai (Booking lookup and PP integration) and Nhat Anh (frontend response fit, #46). [Card #36](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/36) requires agreed interfaces/DTOs and matching REST/Kafka contracts, not a completed statistics engine.
+Status: **backend accepted by Tài**, 13 December 2026 (proposed 11 December). Decided: a customer may review again after deleting a review (the Booking lookup counts active reviews only); comment paging uses `commentsCursor` + `commentsLimit` (1–20, default 20), agreed with Team 11 in chat on 13 December, to be written into the External contract and CP–PP agreement in the contract-sync PR; routing follows `review_shard` as in the data dictionary. Waiting for Nhat Anh's frontend review. Assignee: Minh. Reviewers: Tai (Booking lookup and PP integration) and Nhat Anh (frontend response fit, #46). [Card #36](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/36) requires agreed interfaces/DTOs and matching REST/Kafka contracts, not a completed statistics engine.
 
 This draft supplies concrete type signatures and semantic rules before the backend skeleton is merged. No runtime implementation, agreement from PP, team approval or rubric score is claimed. Existing contracts/schema are unchanged. New choices below require review before being adopted.
 
@@ -8,7 +8,7 @@ This draft supplies concrete type signatures and semantic rules before the backe
 
 - Spring Boot modular monolith; Review owns core `review_locator` and its review-shard tables. Presentation calls service interfaces; other modules never call Review repositories or query its shards.
 - CP owns and calculates ratings; PP displays them. FE requests `GET /providers/{providerId}/rating-stats`; PP requests `rating.stats.get` through `cp.requests` and receives `cp.responses`. Contract REST fallback uses the same service and payload.
-- Routing uses lower-case hyphenated provider UUID, SHA-256 modulo 128, and a versioned bucket map to shard 0/1. No unrelated-shard scan. Proposed exact byte rule: UTF-8 UUID string, unsigned big-endian digest interpreted as an integer, then modulo 128. Pin test vectors before implementation; do not use Java `hashCode()` or signed-byte arithmetic.
+- Routing uses lower-case hyphenated provider UUID, SHA-256 modulo 128, and a versioned bucket map to shard 0/1. No unrelated-shard scan. Proposed exact byte rule: UTF-8 UUID string, unsigned big-endian digest interpreted as an integer, then modulo 128. Pin test vectors before implementation; do not use Java `hashCode()` or signed-byte arithmetic. Full route, as in the data dictionary §10: `provider_id` → bucket → `review_bucket_map` → `shard_no` → `review_shard` (host, port, database_name, status) → one connection pool per shard; shard passwords come from `.env`, never from a table.
 - Aggregate active reviews only. Overall is independently entered, not the mean of Service/Friendliness/Room. Archived reviews are excluded. No real-time rating-change push is required by CP-RATING-U01/U02.
 - Auth Redis is not the rating cache. Cache Redis uses `rating:{provider_id}:{statistics_version}` with 60-second TTL.
 
@@ -22,7 +22,8 @@ public interface RatingReadApi {
 }
 
 public record RatingStatsQuery(
-    UUID providerId, Set<RatingScope> scope, String commentsCursor) {}
+    UUID providerId, Set<RatingScope> scope, String commentsCursor,
+    Integer commentsLimit) {}
 public enum RatingScope { OVERALL, SERVICE, FRIENDLINESS, ROOM }
 
 public record RatingStatsDto(
@@ -47,7 +48,7 @@ Both read ports may throw a transport-neutral `ReviewReadException` declared in 
 
 ```java
 public enum ReviewReadErrorCode {
-    INVALID_PROVIDER_ID, INVALID_SCOPE, INVALID_CURSOR,
+    INVALID_PROVIDER_ID, INVALID_SCOPE, INVALID_CURSOR, INVALID_COMMENTS_LIMIT,
     INVALID_BOOKING_REVIEW_QUERY, COMMENTS_CHANGED,
     REVIEW_DATA_INTEGRITY, REVIEW_READ_UNAVAILABLE
 }
@@ -68,7 +69,7 @@ Implementation logs underlying database/cache errors privately and translates th
 - Missing scope means all four values. Adapters normalize omission to an immutable set of all four before constructing RatingStatsQuery; null scope is not valid at the Java port. Proposed explicit empty list, empty CSV element or unknown value => `INVALID_SCOPE`; duplicate valid values are deduplicated. REST CSV and Kafka array normalize identically.
 - `providerId` must be a UUID; accept parsing then canonicalize before routing/cache access. Never let caller select a shard.
 - Always include `providerId`, `subcategories` and `totalReviews`. A category not requested is JSON null; keep `subcategories` as an object with service/friendliness/room keys. OVERALL omitted means `overall`, `comments` and `commentsCursor` are null. OVERALL included means comments is an array, empty if none. This concretizes the contract's “parts not asked for come back as null.” Configure this DTO's serializer explicitly so a global NON_NULL setting cannot omit these keys; test REST and Kafka serialized output, not just Java field values.
-- Proposed `commentsCursor` without OVERALL => `INVALID_CURSOR`. No arbitrary page size: maximum 20 nonblank comments per page, matching the contract.
+- Proposed `commentsCursor` without OVERALL => `INVALID_CURSOR`. Page size: optional `commentsLimit`, 1–20, default 20 when missing; any other value => `INVALID_COMMENTS_LIMIT` (agreed with Team 11, 13 December). `commentsLimit` without OVERALL is ignored.
 - No automatic filtering by caller's own reviews. Aggregates and comments are provider-wide public review data after caller authorization.
 
 ### Empty and unknown providers
@@ -115,13 +116,13 @@ The bucket map is static during this milestone's normal operation. Rebalancing i
 
 ## 5. Comments pagination
 
-Select active reviews with non-null/nonblank comments, ordered by `(created_at DESC, review_id DESC)` on the routed shard. Proposed index refinement: `(provider_id, created_at DESC, review_id DESC)`; compare the full tuple for keyset pagination and fetch 21 to determine whether another page exists. Comment edits keep original createdAt; archived comments disappear.
+Select active reviews with non-null/nonblank comments, ordered by `(created_at DESC, review_id DESC)` on the routed shard. Proposed index refinement: `(provider_id, created_at DESC, review_id DESC)`; compare the full tuple for keyset pagination and fetch `commentsLimit + 1` to determine whether another page exists. Comment edits keep original createdAt; archived comments disappear.
 
 Proposed opaque, authenticated cursor contains format version, provider UUID, statistics_version and last tuple, with a 15-minute expiry. Bind it to the provider and OVERALL inclusion; cap encoded length and reject tampering. Use an environment-specific HMAC key, never the auth JWE key. Do not expose raw SQL or accept caller-supplied order clauses.
 
 When statistics_version differs from cursor generation, return proposed `409 COMMENTS_CHANGED` and let the caller restart from page one. This avoids pretending pages represent one immutable snapshot across review edits/deletions without retaining historical snapshots. Busy providers may require repeated restarts; document the UX cost. Without a cursor, return the first page of the current snapshot. `commentsCursor=null` means no next page for that version.
 
-The REST contract already mentions commentsCursor; the Kafka example currently omits it. Proposed optional `data.commentsCursor` on `rating.stats.get` provides parity. Agree this and the restart error with Team 11 before claiming the partner can paginate. Examples `c_20` are placeholders, not an implementation algorithm.
+The REST contract already mentions commentsCursor; the Kafka example currently omits it. Optional `data.commentsCursor` and `data.commentsLimit` on `rating.stats.get` provide parity; agreed with Team 11 in chat on 13 December, together with the `COMMENTS_CHANGED` restart. Record both in the External contract and the CP–PP agreement. Examples `c_20` are placeholders, not an implementation algorithm.
 
 ## 6. Booking's separate review lookup
 
@@ -145,19 +146,19 @@ Group by computed shard and query only the relevant shards/provider/booking/cust
 
 Proposed failure policy: any required shard failure fails the batch as REVIEW_READ_UNAVAILABLE; never return null for the failed subset. Separate shard reads are not one global snapshot. The check is advisory UI/grouping data: the write path still enforces unique `(provider_id, booking_ref)` and PP eligibility. This lookup does not authorize creation or replace `booking.eligibility.get`.
 
-Deletion means no active review, but whether Booking's Past/Not Reviewed grouping should remember an archived review is not fully specified by the current `reviewId` wording. Tai must confirm the active-only policy for this port; if historical participation is needed, add a separate explicit field/type rather than treating an archived ID as editable. The plan does not silently decide whether a customer may re-review after deletion.
+Deletion means no active review, but whether Booking's Past/Not Reviewed grouping should remember an archived review is not fully specified by the current `reviewId` wording. Decided by Tài, 13 December: active-only. After deleting a review the customer may review the same booking again, so the unique `(provider_id, booking_ref)` rule applies to active reviews only (a partial unique index on the shard). If historical participation is needed later, add a separate explicit field/type rather than treating an archived ID as editable.
 
 ## 7. REST/Kafka adapter and replay boundary
 
 Customer REST calls use CP JWE (not Premium-only). Partner fallback authenticates `X-Service-Auth`; Kafka uses the PP-issued SASL/SCRAM credentials over TLS agreed on 11 December, with topic permissions and validation of expected operation/source/target/schemaVersion. X-Service-Auth remains the REST fallback credential, not a required Kafka record header. Authentication adapters call the same RatingReadApi, returning identical business data. Do not allow an arbitrary header to bypass customer authentication on unrelated routes, or copy caller-selected shard IDs into a query.
 
-Kafka request data: `{providerId, scope?, commentsCursor?}`; scope is an array, commentsCursor is the proposed addition. Reply on `cp.responses`, operation `rating.stats.get`, same request correlationId, `source=sea:cp`, `target=sea:pp`, schemaVersion 1.0, response messageId and UTC sentAt. Success sets `ok=true`, `data=RatingStatsDto`, `error=null`; failure sets `ok=false`, `data=null`, existing Error shape in error. Do not emit the shortened example as a partial production DTO; absent requested values are explicit nulls under the rules above.
+Kafka request data: `{providerId, scope?, commentsCursor?, commentsLimit?}`; scope is an array; commentsCursor and commentsLimit are the additions agreed with Team 11 on 13 December. Reply on `cp.responses`, operation `rating.stats.get`, same request correlationId, `source=sea:cp`, `target=sea:pp`, schemaVersion 1.0, response messageId and UTC sentAt. Success sets `ok=true`, `data=RatingStatsDto`, `error=null`; failure sets `ok=false`, `data=null`, existing Error shape in error. Do not emit the shortened example as a partial production DTO; absent requested values are explicit nulls under the rules above.
 
 K3 says a repeated request messageId gets the same reply. Recomputing statistics on a duplicate can violate that after edits. **Integration handoff to #37/#39:** receiver replay persistence must retain the serialized terminal response and request payload hash for the agreed retention period, reject changed payload under the same ID, and durably enqueue/replay it before acknowledging completion. `kafka_request` tracks outbound CP requests and has no reply body; it is not the receiver replay store. The current generic inbox/outbox fields do not by themselves prove durable reply retention. Tai must select and document a schema/retention mechanism before live integration; this narrow interface card does not invent one silently.
 
 New logical requests use new IDs to obtain fresh statistics. Exact duplicate completed requests replay the original response; transient work not yet finalized may retry. Team 11 must agree which unavailable responses are terminal and how a new retry request is identified. Never replay “no ratings” for a failed read. Contract language about redundant rating service/failover also needs an explicit topology/test owner: two application replicas sharing an unavailable shard do not prove shard failover, and this interface plan implements neither.
 
-Proposed errors to agree in #37: REST 400 INVALID_PROVIDER_ID/INVALID_SCOPE/INVALID_CURSOR, 409 COMMENTS_CHANGED, 500 REVIEW_DATA_INTEGRITY, 503 REVIEW_READ_UNAVAILABLE; Kafka maps the same code/message/details without inventing an HTTP status field. INVALID_BOOKING_REVIEW_QUERY is for the internal Booking port; an invalid internally constructed query is a caller defect, not a successful absence result. Authentication errors remain at ingress. Avoid exposing database/shard names in errors.
+Proposed errors to agree in #37: REST 400 INVALID_PROVIDER_ID/INVALID_SCOPE/INVALID_CURSOR/INVALID_COMMENTS_LIMIT, 409 COMMENTS_CHANGED, 500 REVIEW_DATA_INTEGRITY, 503 REVIEW_READ_UNAVAILABLE; Kafka maps the same code/message/details without inventing an HTTP status field. INVALID_BOOKING_REVIEW_QUERY is for the internal Booking port; an invalid internally constructed query is a caller defect, not a successful absence result. Authentication errors remain at ingress. Avoid exposing database/shard names in errors.
 
 ## 8. Handoff, rubric and checks
 
@@ -183,7 +184,7 @@ Tests are planned, not executed. Definition of Done still requires a short linke
 
 ## 9. Sources and open decisions
 
-Source baseline: `5ad7c639cee79a1cd31650b80b3446b03ada9c12` on fetched origin/main, still docs-only at publication. Updated partner authentication to the 11 December agreement; stored-reply requirements remain applicable.
+Source baseline: `5ad7c639cee79a1cd31650b80b3446b03ada9c12` on fetched origin/main, still docs-only at publication; routing rechecked against dev `ff51b9a` on 13 December (data dictionary §10 now has `review_shard`). Updated partner authentication to the 11 December agreement; stored-reply requirements remain applicable.
 
 - [Internal contract §6b](../api-contract/Team12_API_Contract_Internal.md): FE response and Booking reviewId.
 - [External contract §6b/catalogue](../api-contract/Team12_API_Contract_External.md): shared scope/fields, six codes per category, Kafka envelope.
@@ -193,4 +194,4 @@ Source baseline: `5ad7c639cee79a1cd31650b80b3446b03ada9c12` on fetched origin/ma
 - [E1 — PostgreSQL isolation](https://www.postgresql.org/docs/current/transaction-iso.html): statement versus transaction snapshots.
 - [E2 — PostgreSQL aggregate functions](https://www.postgresql.org/docs/current/functions-aggregate.html): numeric averages/counts and null/empty behavior. Consulted 11 December 2026; use the deployed PostgreSQL version's equivalent semantics.
 
-Review decision list: nullable empty averages; one-decimal HALF_UP; scope/null defaults; version-bound cursor/409 and Kafka commentsCursor; active-only Booking lookup; aggregate-only cache value; digest byte convention; replay persistence/retention and redundant-service scope. These are documented proposals/gaps, not unilateral edits to the agreed API.
+Review decision list: nullable empty averages; one-decimal HALF_UP; scope/null defaults; version-bound cursor/409 and Kafka commentsCursor + commentsLimit (agreed with Team 11, 13 December); active-only Booking lookup (decided 13 December); aggregate-only cache value; digest byte convention; replay persistence/retention and redundant-service scope. These are documented proposals/gaps, not unilateral edits to the agreed API.
