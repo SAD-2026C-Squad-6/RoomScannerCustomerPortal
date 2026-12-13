@@ -5,8 +5,8 @@ import { MOCK_CITIES, MOCK_PROVIDERS } from '../data/searchData'
 // Mocks for search (card #45), from the External contract §4: GET /cities and GET /search.
 //
 // Things to try on the search page:
-//   Ho Chi Minh City, no filters → 24 providers: 20, then "Load more providers" for the last 4
-//   Hanoi, Viet Tri City or Brisbane → no providers (empty state)
+//   Ho Chi Minh City, no filters → 44 providers in three pages: 20, 20 and 4
+//   Brisbane → no providers (empty state)
 //   keyword "timeout" → 504 PARTNER_TIMEOUT (the Provider Portal did not answer in 5 s)
 //
 // Filters follow the agreed rule: city and provider type narrow; keyword words, room types and amenities combine

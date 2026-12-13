@@ -248,8 +248,8 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 
 | Do this | Answer | State |
 |---|---|---|
-| Search in Ho Chi Minh City, no filters | 24 providers: 20 + `nextCursor`, then 4 | Results, next page |
-| Search in Hanoi, Viet Tri City or Brisbane | `providers: []` | Empty |
+| Search in Ho Chi Minh City, no filters | 44 providers in three pages: 20, 20 and 4 | Results, next page |
+| Search in Brisbane | `providers: []` | Empty |
 | Search for `timeout` | `504 PARTNER_TIMEOUT` | Partner unavailable |
 | Request a booking in `/providers/mock-harborview-hostel/rooms/mock-hv-twin` | `201` DRAFT, held for 15 minutes | Price held |
 | Request a booking in `/providers/mock-bondi-coast-suites/rooms/mock-bc-double` | `409 INSUFFICIENT_AVAILABILITY` | Rooms gone |

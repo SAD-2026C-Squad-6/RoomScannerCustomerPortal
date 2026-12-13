@@ -1,6 +1,6 @@
 // Mock data for card #45 (search), shaped like the API contract (§4: GET /search and GET /cities).
-// The first six providers are the ones on the wireframe's search screen; the rest fill Ho Chi Minh City up to
-// 24, so a search there has a second page. Hanoi, Viet Tri City and Brisbane have none: the empty state.
+// The first six providers are the ones on the wireframe's search screen; the booking mocks use their ids.
+// Ho Chi Minh City has 44 providers, so a search there has three pages. Brisbane has none: the empty state.
 
 // Small coloured square with the provider's initials, as a data URI: the mock needs no image files or network.
 const logo = (initials, color) =>
@@ -73,23 +73,99 @@ const WIREFRAME_PROVIDERS = [
   },
 ]
 
-// "Saigon Stay 01" … "Saigon Stay 22": types, rooms and amenities rotate so every filter finds some of them.
-const FILLER_TYPES = ['HOTEL', 'HOMESTAY', 'MOTEL_HOSTEL', 'RESORT']
-const FILLER_ROOM_TYPES = ['DOUBLE', 'SINGLE_TWIN', 'BUNK']
-const FILLER_PROVIDERS = Array.from({ length: 22 }, (_, index) => {
-  const number = String(index + 1).padStart(2, '0')
-  const roomType = FILLER_ROOM_TYPES[index % FILLER_ROOM_TYPES.length]
+const WIFI = 'FREE_WIFI'
+const KITCHEN = 'KITCHEN'
+const WASHER = 'WASHING_MACHINE'
+const PETS = 'PETS_ALLOWED'
+
+// One line per provider: name, type, rating (null = no ratings yet), room types, amenities, price of its cheapest room.
+const MORE_PROVIDERS = {
+  'VN-HCM': [
+    ['Sheraton Hotel', 'HOTEL', 4.7, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 3200000],
+    ['Henry Suites', 'HOTEL', 4.4, ['DOUBLE'], [WIFI, KITCHEN, WASHER], 2100000],
+    ['Pho Hue Homestay', 'HOMESTAY', 4.6, ['SINGLE_TWIN'], [WIFI, KITCHEN], 650000],
+    ['Mai House', 'HOMESTAY', 4.9, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, KITCHEN, PETS], 780000],
+    ['Lotus Lane Homestay', 'HOMESTAY', 4.2, ['DOUBLE'], [KITCHEN, WASHER], 700000],
+    ['District One Backpackers', 'MOTEL_HOSTEL', 4.1, ['BUNK'], [WIFI, WASHER], 220000],
+    ['Pham Ngu Lao Hostel', 'MOTEL_HOSTEL', 3.8, ['BUNK', 'SINGLE_TWIN'], [WIFI], 190000],
+    ['Dragonfruit Dorms', 'MOTEL_HOSTEL', null, ['BUNK'], [KITCHEN, WASHER], 180000],
+    ['Bach Dang Riverside Hotel', 'HOTEL', 4.3, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1650000],
+    ['Opera View Hotel', 'HOTEL', 4.5, ['DOUBLE'], [WIFI], 2600000],
+    ['Nguyen Hue Central Hotel', 'HOTEL', 4.0, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, WASHER], 1400000],
+    ['Le Loi Boutique Hotel', 'HOTEL', 4.2, ['DOUBLE'], [WIFI], 1250000],
+    ['Thao Dien Garden Resort', 'RESORT', 4.8, ['DOUBLE'], [WIFI, KITCHEN, PETS], 3900000],
+    ['Can Gio Mangrove Resort', 'RESORT', 4.1, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, PETS], 2800000],
+    ['Saigon Pearl Residence', 'HOTEL', 4.6, ['DOUBLE'], [WIFI, KITCHEN, WASHER], 2300000],
+    ['Cholon Heritage Inn', 'HOTEL', 4.3, ['SINGLE_TWIN'], [WIFI], 900000],
+    ['Binh Tay Market Inn', 'MOTEL_HOSTEL', 3.9, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 520000],
+    ['Tan Dinh Pink House', 'HOMESTAY', 4.7, ['DOUBLE'], [WIFI, KITCHEN], 850000],
+    ['Banana Leaf Homestay', 'HOMESTAY', null, ['SINGLE_TWIN'], [PETS], 480000],
+    ['Phu My Hung Apartments', 'HOTEL', 4.4, ['DOUBLE'], [WIFI, KITCHEN, WASHER, PETS], 1750000],
+    ['Crescent Lake Hotel', 'HOTEL', 4.2, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1550000],
+    ['Turtle Lake Hostel', 'MOTEL_HOSTEL', 4.5, ['BUNK', 'SINGLE_TWIN'], [WIFI, KITCHEN], 240000],
+    ['Cafe Corner Hostel', 'MOTEL_HOSTEL', 4.0, ['BUNK'], [WIFI], 210000],
+    ['Airport Express Motel', 'MOTEL_HOSTEL', 3.6, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 590000],
+    ['Tan Binh Transit Hotel', 'HOTEL', 3.9, ['SINGLE_TWIN'], [WIFI], 820000],
+    ['Jade Emperor Hotel', 'HOTEL', 4.1, ['DOUBLE'], [WIFI], 1350000],
+    ['Rooftop Saigon Hotel', 'HOTEL', 4.6, ['DOUBLE'], [WIFI], 1950000],
+    ['Bamboo Courtyard Homestay', 'HOMESTAY', 4.8, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, KITCHEN, WASHER], 760000],
+    ['Ba Son Harbour Hotel', 'HOTEL', 4.5, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 2450000],
+    ['Silk Road Suites', 'HOTEL', null, ['DOUBLE'], [WIFI, KITCHEN], 1850000],
+    ['Little Tokyo Capsule Hostel', 'MOTEL_HOSTEL', 4.3, ['BUNK'], [WIFI, WASHER], 320000],
+    ['Go Vap Family House', 'HOMESTAY', 4.4, ['DOUBLE'], [KITCHEN, WASHER, PETS], 540000],
+    ['Van Thanh Park Resort', 'RESORT', 4.2, ['DOUBLE'], [WIFI], 2700000],
+    ['Starlight Riverside Resort', 'RESORT', 4.6, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, PETS], 3400000],
+    ['Independence Hotel', 'HOTEL', 4.0, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1600000],
+    ['Orchid Alley Homestay', 'HOMESTAY', 4.5, ['SINGLE_TWIN'], [WIFI], 560000],
+    ['Cu Chi Countryside Homestay', 'HOMESTAY', 4.7, ['BUNK', 'DOUBLE'], [KITCHEN, PETS], 350000],
+    ['Landmark Sky Hotel', 'HOTEL', 4.9, ['DOUBLE'], [WIFI, KITCHEN, WASHER], 4200000],
+    ['Old Post Office Inn', 'HOTEL', 4.1, ['SINGLE_TWIN'], [WIFI], 1100000],
+    ['Tet Blossom Hotel', 'HOTEL', 4.3, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1300000],
+    ['Nha Be Garden Motel', 'MOTEL_HOSTEL', 3.7, ['DOUBLE'], [PETS], 430000],
+    ['Vespa Hostel', 'MOTEL_HOSTEL', 4.4, ['BUNK', 'SINGLE_TWIN'], [WIFI, WASHER], 260000],
+  ],
+  'VN-HAN': [
+    ['Old Quarter Lantern Hotel', 'HOTEL', 4.5, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1200000],
+    ['Hoan Kiem Lakeside Hotel', 'HOTEL', 4.7, ['DOUBLE'], [WIFI, WASHER], 2200000],
+    ['Train Street Hostel', 'MOTEL_HOSTEL', 4.2, ['BUNK'], [WIFI, KITCHEN], 200000],
+    ['West Lake Homestay', 'HOMESTAY', 4.6, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, KITCHEN, PETS], 690000],
+    ['Egg Coffee Homestay', 'HOMESTAY', null, ['SINGLE_TWIN'], [WIFI], 510000],
+    ['Ba Vi Mountain Resort', 'RESORT', 4.4, ['DOUBLE'], [WIFI, PETS], 2900000],
+  ],
+  'VN-VTR': [
+    ['Hung Temple Hotel', 'HOTEL', 4.3, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 750000],
+    ['Red River Homestay', 'HOMESTAY', 4.5, ['SINGLE_TWIN'], [WIFI, KITCHEN], 450000],
+    ['Phu Tho Tea Hill Resort', 'RESORT', null, ['DOUBLE'], [WIFI, PETS], 1900000],
+  ],
+  'AU-SYD': [
+    ['Circular Quay Hotel', 'HOTEL', 4.6, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 310],
+    ['Manly Surf Hostel', 'MOTEL_HOSTEL', 4.3, ['BUNK', 'SINGLE_TWIN'], [WIFI, KITCHEN, WASHER], 48],
+    ['Newtown Terrace Homestay', 'HOMESTAY', 4.7, ['DOUBLE'], [WIFI, KITCHEN, PETS], 135],
+    ['Blue Mountains Gateway Resort', 'RESORT', 4.5, ['DOUBLE'], [WIFI], 360],
+    ['Central Station Motel', 'MOTEL_HOSTEL', null, ['SINGLE_TWIN'], [WIFI], 110],
+  ],
+  'AU-MEL': [
+    ['Flinders Street Hotel', 'HOTEL', 4.4, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 230],
+    ['St Kilda Beach Hostel', 'MOTEL_HOSTEL', 4.1, ['BUNK'], [WIFI, KITCHEN, WASHER], 42],
+    ['Carlton Garden Homestay', 'HOMESTAY', 4.8, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, KITCHEN], 125],
+    ['Yarra Valley Resort', 'RESORT', 4.6, ['DOUBLE'], [WIFI, PETS], 390],
+  ],
+}
+
+// The first room type is the cheapest; each next one costs 40% more.
+function toProvider(cityId, [name, type, overallRating, roomTypes, amenities, price]) {
+  const slug = name.toLowerCase().replaceAll(' ', '-')
+  const money = cityId.startsWith('VN') ? vnd : aud
   return {
-    providerId: `mock-saigon-stay-${number}`, name: `Saigon Stay ${number}`, logoUrl: logo(`S${index + 1}`, '#334155'),
-    type: FILLER_TYPES[index % FILLER_TYPES.length],
-    overallRating: index % 5 === 4 ? null : 4, // some have no ratings yet
-    cityId: 'VN-HCM',
-    amenities: [FOUR_AMENITIES[index % FOUR_AMENITIES.length]], roomTypes: [roomType],
-    roomSummaries: [
-      { roomId: `mock-ss-${number}`, roomType, quantityAvailable: 1 + (index % 5), pricePerNight: vnd(800000 + index * 50000) },
-    ],
+    providerId: `mock-${slug}`, name, logoUrl: logo(name[0], '#334155'), type, overallRating, cityId, amenities, roomTypes,
+    roomSummaries: roomTypes.map((roomType, index) => ({
+      roomId: `mock-${slug}-${index + 1}`, roomType, quantityAvailable: 1 + (name.length % 6), pricePerNight: money(Math.round(price * (1 + 0.4 * index))),
+    })),
   }
-})
+}
 
 // `cityId` is only for the mock's own filtering. The contract's response has no such field, so the handler removes it.
-export const MOCK_PROVIDERS = [...WIREFRAME_PROVIDERS, ...FILLER_PROVIDERS]
+export const MOCK_PROVIDERS = [
+  ...WIREFRAME_PROVIDERS,
+  ...Object.entries(MORE_PROVIDERS).flatMap(([cityId, rows]) => rows.map((row) => toProvider(cityId, row))),
+]

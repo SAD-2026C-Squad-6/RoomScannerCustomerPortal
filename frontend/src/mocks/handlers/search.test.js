@@ -19,8 +19,10 @@ describe('GET /search mock', () => {
   it('pages by 20 without repeating or skipping a provider', async () => {
     const first = await search()
     const second = await search({}, { cursor: first.nextCursor })
-    expect([first.providers.length, second.providers.length, second.nextCursor]).toEqual([20, 4, null])
-    expect(new Set([...first.providers, ...second.providers].map((p) => p.providerId)).size).toBe(24)
+    const third = await search({}, { cursor: second.nextCursor })
+    const all = [...first.providers, ...second.providers, ...third.providers]
+    expect([first.providers.length, second.providers.length, third.providers.length, third.nextCursor]).toEqual([20, 20, 4, null])
+    expect(new Set(all.map((p) => p.providerId)).size).toBe(44)
   })
 
   it('narrows by provider type, and combines room types and amenities with OR', async () => {
