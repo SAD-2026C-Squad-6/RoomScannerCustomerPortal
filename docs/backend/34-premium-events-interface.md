@@ -264,7 +264,7 @@ interface EventInternalApi {
 | Rule | Where it comes from |
 |---|---|
 | List, favourite and the favourites list need **active Premium** → else `403 PREMIUM_REQUIRED` (checked with `PremiumApi.isActivePremium`) | 5b, CP-EVENT-M01 |
-| Unfavourite does **not** need Premium, so a customer whose Premium ended can still clean up | proposal |
+| Unfavourite does **not** need Premium, so a page opened before Premium ended can still remove a favourite instead of failing with 403. Standard customers have no favourites screen, and the reminder job re-checks Premium at send time (E3), so old favourites cause no reminders | proposal |
 | The list shows `PUBLISHED` events, soonest first; `from` filters by `startsAt` (default: now, so ended events drop off) | 5b, index `(city_id, starts_at)` |
 | Favouriting twice returns the existing favourite (200) | 5b |
 | Favouriting an unknown or cancelled event → `404 EVENT_NOT_FOUND` (only a stale tab or a hand-made call can do this) | to add to the contract (contract-sync) |
