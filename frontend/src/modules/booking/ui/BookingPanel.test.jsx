@@ -1,0 +1,107 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useAuthStore } from '../../../shared/state/authStore'
+import { useBookingDraftStore } from '../../../shared/state/bookingDraftStore'
+import { BookingPanel } from './BookingPanel'
+
+// UI → useBookingForm / useBookingQuote → bookingQuoteService → httpClient → the MSW mock of POST /orders.
+
+const PRICE = { amount: 12000, currency: 'AUD' }
+
+function renderPanel(props = {}) {
+  const router = createMemoryRouter(
+    [
+      { path: '/rooms/:roomId', element: <BookingPanel providerId="mock-harborview-hostel" roomId="mock-hv-twin" pricePerNight={PRICE} {...props} /> },
+      { path: '/login', element: <p>Login page</p> },
+      { path: '/payment', element: <p>Payment page</p> },
+    ],
+    { initialEntries: ['/rooms/mock-hv-twin'] },
+  )
+  render(<RouterProvider router={router} />)
+}
+
+const signIn = () => useAuthStore.getState().setSession({ accessToken: 't', refreshToken: 'r', role: 'CUSTOMER' })
+
+describe('BookingPanel', () => {
+  beforeEach(() => {
+    useAuthStore.getState().clearSession()
+    useBookingDraftStore.getState().clearDraft()
+    sessionStorage.clear()
+  })
+  afterEach(cleanup)
+
+  it('opens on a 3-night stay and estimates the total from the price per night', () => {
+    renderPanel()
+    expect(screen.getByText('A$120 / night')).toBeTruthy()
+    expect(screen.getByText('Estimated total (3 nights)')).toBeTruthy()
+    expect(screen.getByText('A$360')).toBeTruthy()
+  })
+
+  it('multiplies the estimate by the number of rooms', () => {
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Increase rooms' }))
+    expect(screen.getByText('A$720')).toBeTruthy()
+  })
+
+  it('blocks the request while rooms exceed adults + children', () => {
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Increase rooms' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Increase rooms' }))
+    expect(screen.getByText('Rooms must not exceed adults + children.').className).toContain('text-danger')
+    expect(screen.getByRole('button', { name: 'Request booking' }).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Increase children' }))
+    expect(screen.getByRole('button', { name: 'Request booking' }).disabled).toBe(false)
+  })
+
+  it('does not let the rooms go above what is left', () => {
+    renderPanel({ maxRooms: 1 })
+    expect(screen.getByRole('button', { name: 'Increase rooms' }).disabled).toBe(true)
+  })
+
+  it('blocks check-out on or before check-in', () => {
+    renderPanel()
+    const checkIn = screen.getByLabelText('Check-in date').value
+    fireEvent.change(screen.getByLabelText('Check-out date'), { target: { value: checkIn } })
+    expect(screen.getByText('Check-out must be after check-in.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Request booking' }).disabled).toBe(true)
+  })
+
+  it('sends a guest to sign in first', async () => {
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    expect(await screen.findByText('Login page')).toBeTruthy()
+  })
+
+  it('requests the quote, shows the held price, saves the draft and continues to payment', async () => {
+    signIn()
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+
+    expect(await screen.findByText('Price held for 15:00')).toBeTruthy()
+    expect(screen.getByText('Total (3 nights)')).toBeTruthy()
+    const draft = useBookingDraftStore.getState().draft
+    expect(draft).toMatchObject({ providerName: 'Harborview Hostel', roomName: 'Single/Twin Bed', nights: 3, total: { amount: 36000, currency: 'AUD' } })
+    expect(draft.orderId).toMatch(/^mock-order-/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
+    expect(await screen.findByText('Payment page')).toBeTruthy()
+  })
+
+  it('drops the held price when the form changes afterwards', async () => {
+    signIn()
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    await screen.findByText('Price held for 15:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Increase adults' }))
+    expect(screen.queryByText('Price held for 15:00')).toBeNull()
+  })
+
+  it('shows the "no longer available" error from the backend', async () => {
+    signIn()
+    renderPanel({ providerId: 'mock-bondi-coast-suites', roomId: 'mock-bc-double' })
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('These rooms are no longer available for your dates.'))
+    expect(screen.queryByText(/Price held/)).toBeNull()
+  })
+})

@@ -1,11 +1,91 @@
-// Placeholder component. Dates, rooms, guests, price and "Request booking" are built in card #45
-// (useBookingForm, useBookingQuote → POST /orders → write the booking draft).
-// It gets the ids from the page as props: the Booking module never imports the Room module.
-export function BookingPanel({ providerId, roomId }) {
+import { useNavigate, useLocation } from 'react-router-dom'
+import { ROUTES } from '../../../shared/config/routes'
+import { useSession } from '../../../shared/state/authStore'
+import { Button } from '../../../shared/ui'
+import { formatCountdown, useCountdown } from '../hooks/useCountdown'
+import { useBookingForm } from '../hooks/useBookingForm'
+import { useBookingQuote } from '../hooks/useBookingQuote'
+import { PriceSummary } from './booking-request/PriceSummary'
+import { Stepper } from './booking-request/Stepper'
+
+// Booking request panel (wireframe: the box next to the room details).
+// dates · rooms / adults / children · price · "Request booking" → price held + "Continue to payment".
+//
+// The page gives it what only the Room module knows, as props: the ids from the URL and, when it has them,
+// `pricePerNight` (Money) and `maxRooms` (rooms still available). This module never imports the Room module.
+
+const FIELD = 'flex flex-1 flex-col gap-1 text-xs font-semibold'
+const DATE_INPUT = 'rounded-md border border-slate-300 p-2 text-sm font-normal'
+
+export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRooms = Infinity }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { isSignedIn } = useSession()
+  const form = useBookingForm({ maxRooms })
+  const quote = useBookingQuote({ providerId, roomId, values: form.values })
+  const secondsLeft = useCountdown(quote.order?.expiresAt)
+  const hasHold = quote.order && secondsLeft > 0
+  const holdExpired = quote.order && secondsLeft === 0
+
+  const handleRequest = () => {
+    // A booking needs an account: send guests to sign in and bring them back here afterwards.
+    if (!isSignedIn) {
+      navigate(ROUTES.login, { state: { from: location.pathname + location.search } })
+      return
+    }
+    quote.requestQuote()
+  }
+
   return (
-    <aside aria-label="Booking panel">
-      <h2>Book this room</h2>
-      <p>{providerId && roomId ? 'Coming in card #45.' : 'Choose a room first.'}</p>
+    <aside aria-label="Booking panel" className="flex flex-col gap-4 rounded-lg border border-slate-300 bg-white p-4">
+      <h2 className="m-0">Booking request</h2>
+
+      <div className="flex gap-3">
+        <label className={FIELD}>
+          Check-in date
+          <input type="date" className={DATE_INPUT} min={form.minCheckIn} value={form.values.checkIn} onChange={(e) => form.setCheckIn(e.target.value)} />
+        </label>
+        <label className={FIELD}>
+          Check-out date
+          <input type="date" className={DATE_INPUT} min={form.values.checkIn || form.minCheckIn} value={form.values.checkOut} onChange={(e) => form.setCheckOut(e.target.value)} />
+        </label>
+      </div>
+      {form.errors.dates && <p className="m-0 text-sm text-danger">{form.errors.dates}</p>}
+
+      <div className="flex flex-col gap-2">
+        <Stepper label="Rooms" value={form.values.rooms} min={1} max={maxRooms} onChange={(d) => form.step('rooms', d)} />
+        <Stepper label="Adults" value={form.values.adults} min={1} onChange={(d) => form.step('adults', d)} />
+        <Stepper label="Children" value={form.values.children} min={0} onChange={(d) => form.step('children', d)} />
+        <p className={`m-0 text-xs ${form.errors.rooms ? 'font-semibold text-danger' : 'text-gray-500'}`}>
+          {form.errors.rooms ?? 'Rooms must not exceed adults + children.'}
+        </p>
+      </div>
+
+      <PriceSummary order={quote.order} pricePerNight={pricePerNight} nights={form.nights} rooms={form.values.rooms} />
+
+      <Button onClick={handleRequest} disabled={!form.isValid || quote.isRequesting}>
+        {quote.isRequesting ? 'Requesting…' : 'Request booking'}
+      </Button>
+
+      {hasHold && (
+        <div className="flex flex-col gap-3 rounded-md border border-slate-300 p-3">
+          <p role="status" className="m-0 text-sm font-semibold">
+            Price held for {formatCountdown(secondsLeft)}
+          </p>
+          <Button onClick={() => navigate(ROUTES.payment)}>Continue to payment</Button>
+        </div>
+      )}
+      {holdExpired && (
+        <p role="status" className="m-0 rounded-md border border-slate-300 p-3 text-sm">
+          The price hold has expired. Request your booking again.
+        </p>
+      )}
+
+      {quote.errorMessage && (
+        <p role="alert" className="m-0 rounded-md border-2 border-danger bg-red-50 p-3 text-sm font-semibold text-danger">
+          {quote.errorMessage}
+        </p>
+      )}
     </aside>
   )
 }

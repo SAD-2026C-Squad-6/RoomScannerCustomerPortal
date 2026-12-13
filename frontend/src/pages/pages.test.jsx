@@ -18,7 +18,7 @@ describe('pages that compose two modules', () => {
   it('room detail: Room details + Booking panel, with the room from the URL', () => {
     renderAt(ROUTES.room, <RoomDetailPage />, toRoom('p-1', 'r-7'))
     expect(screen.getByRole('region', { name: 'Room details' }).textContent).toContain('Room r-7')
-    expect(screen.getByRole('complementary', { name: 'Booking panel' }).textContent).toContain('card #45')
+    expect(screen.getByRole('complementary', { name: 'Booking panel' }).textContent).toContain('Booking request')
   })
 
   it('provider: the provider rooms + the rating statistics', () => {

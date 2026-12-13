@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { ROUTES } from '../../shared/config/routes'
+import { ROUTES, toRoom } from '../../shared/config/routes'
 import { useSession } from '../../shared/state/authStore'
 
 // Minimal shell so every page renders. The real shared layout and navigation
@@ -23,6 +23,10 @@ export function AppLayout() {
           <NavLink to={ROUTES.premium} className={navLink}>Premium</NavLink>
           {isSignedIn ? (
             <>
+              {/* TEMPORARY test links for card #45 (remove when the real layout and room flow exist). */}
+              <NavLink to={toRoom('mock-harborview-hostel', 'mock-hv-twin')} className={navLink}>Room &amp; booking (test)</NavLink>
+              {/* TEMPORARY test links for card #45 (remove when the real layout and room flow exist). */}
+              
               <NavLink to={ROUTES.myBookings} className={navLink}>My bookings</NavLink>
               <NavLink to={ROUTES.notifications} className={navLink}>Notifications</NavLink>
               <NavLink to={ROUTES.profile} className={navLink}>Profile</NavLink>
