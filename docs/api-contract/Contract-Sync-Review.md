@@ -7,7 +7,7 @@ Part of #40; related #36, #41, #42, #34 and #58. Author: Minh, with AI-assisted 
 | Area | Source / status | Required before merge |
 |---|---|---|
 | Account/Profile | #58 merged, Tai accepted masked passport and JPEG/PNG | Edward verifies mock/UI compatibility and the combined auth transition. |
-| Session/CSRF | #49 revision `a8d6ff5`; Tai accepted S1–S6 and asked for revisions | Tai re-review and Edward approval of cookie transport, plain CSRF cookie/header, bootstrap and retry behavior. |
+| Session/CSRF | #49 revision `923c22e`; Tai accepted S1–S6 and asked for revisions | Tai re-review and Edward approval of cookie transport, plain CSRF cookie/header, bootstrap and retry behavior. |
 | Google SSO | #50 revision `bd632f9`; backend policy accepted | Edward verifies result/ticket UX, session coordinator and fresh-flow recovery. |
 | WebSocket/inbox | #51 revision `c45040d`; publication column and transaction accepted | Nhat Anh confirms control protocol, eligibility/history and #35 port semantics; Tai checks recovery changes. |
 | Rating paging | #52 revision `935166c`; Tai records Team 11 agreement on 13 Dec | Nhat Anh confirms frontend paging/empty data; Tai verifies the partner-facing wording against the squad agreement. No new partner sign-off is claimed here. |
