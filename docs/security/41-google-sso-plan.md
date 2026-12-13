@@ -1,6 +1,6 @@
 # Google SSO build plan — issue #41
 
-Status: **proposed for review**, 11 December 2026. Assignee: Minh. Reviewers: Tai (backend security, Auth Redis, Google ID-token validation) and Edward (sign-in screens and ticket exchange, #44).
+Status: **backend side accepted by Tài on 13 December 2026** (verified-email rule and no automatic linking accepted; Minh creates the Google Cloud project and adds Tài as an owner). Frontend review by Edward pending. Not implemented yet. Assignee: Minh. Reviewers: Tai (backend security, Auth Redis, Google ID-token validation) and Edward (sign-in screens and ticket exchange, #44).
 
 This document fulfils the design scope of [#41](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/41): code flow, one-time tickets, session/registration endpoints and a sandbox credentials plan. No Google project has been created, no credentials issued, and no SSO implementation or runtime test is claimed. [Security plan #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md) remains a separate, unapproved proposal; its cookie/session decisions must be agreed before the frontend integration is implemented.
 
@@ -172,7 +172,7 @@ Review actions: Tai checks binding, validation, DB constraints and failure seman
 
 ## 9. Sources and traceability
 
-RoomScanner baseline: `54d93032b5bfd386273eaab5f376bb8a97e6ad6e`.
+RoomScanner baseline: `54d93032b5bfd386273eaab5f376bb8a97e6ad6e`. Rechecked against `dev` at `af2b60d` on 13 December 2026 (Tài's review): the SSO parts of the internal contract and the data dictionary are unchanged since the baseline.
 
 - [CP SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), §2.1.3 and §2.2.3.
 - [Internal API contract](../api-contract/Team12_API_Contract_Internal.md), §1 Google flow/register and §2 SSO session.
