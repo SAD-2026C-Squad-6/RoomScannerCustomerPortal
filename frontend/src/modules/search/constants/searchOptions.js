@@ -1,5 +1,8 @@
-// Search options in one place. The wireframe's labels and the contract's codes live here,
-// so adding a room type or a service later is a one-line change that no component needs to know about.
+import { AMENITY_OPTIONS } from '../../../shared/config/amenities'
+
+// Search options in one place: the wireframe's labels and the contract's codes,
+// so adding a room type later is a one-line change that no component needs to know about.
+// The services are in shared/config/amenities.js, because the room page shows them too.
 // The codes are the ones fixed with Team 11 (External contract §4, squad meeting 11 Dec).
 
 export const PROVIDER_TYPE_OPTIONS = [
@@ -13,17 +16,6 @@ export const ROOM_TYPE_OPTIONS = [
   { value: 'BUNK', label: 'Bunk Bed' },
   { value: 'SINGLE_TWIN', label: 'Single/Twin Bed' },
   { value: 'DOUBLE', label: 'Double Bed' },
-]
-
-// The wireframe shows the first 4. Both portals agreed on all 7 (squad meeting 11 Dec).
-export const AMENITY_OPTIONS = [
-  { value: 'FREE_WIFI', label: 'Free WiFi' },
-  { value: 'KITCHEN', label: 'Kitchen' },
-  { value: 'WASHING_MACHINE', label: 'Washing machine' },
-  { value: 'PETS_ALLOWED', label: 'Pets allowed' },
-  { value: 'PRIVATE_BATHROOM', label: 'Private bathroom' },
-  { value: 'AIR_CONDITIONING', label: 'Air conditioning' },
-  { value: 'DISABLED_FACILITIES', label: 'Disabled facilities' },
 ]
 
 // Filter groups shown in the sidebar. `key` is the field name inside `filters`.

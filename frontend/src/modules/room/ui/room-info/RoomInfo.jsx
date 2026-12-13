@@ -1,7 +1,8 @@
 import { formatMoney } from '../../../../shared/format/formatMoney'
 import { Label } from '../../../../shared/ui'
+import { AmenityList } from './AmenityList'
 
-// Presentation only: the room's name, its provider, how many are left, the Premium discount and the description.
+// Presentation only: the room's name, its provider, how many are left, the Premium discount, its services and the description.
 // The discount is for information: the real one is calculated by the Provider Portal in the quote.
 
 // { type: 'PERCENT', value: 10 } → "10%" · { type: 'FIXED', value: 4000, currency: 'AUD' } → "A$40"
@@ -9,7 +10,7 @@ const discountText = ({ type, value, currency }) =>
   type === 'PERCENT' ? `${value}%` : formatMoney({ amount: value, currency })
 
 export function RoomInfo({ room, providerLine }) {
-  const { name, quantityAvailable, premiumDiscount, description } = room
+  const { name, quantityAvailable, premiumDiscount, amenities, description } = room
 
   return (
     <div className="flex flex-col gap-4">
@@ -24,6 +25,8 @@ export function RoomInfo({ room, providerLine }) {
           {`Premium members get ${discountText(premiumDiscount)} off this room.`}
         </p>
       )}
+
+      {amenities.length > 0 && <AmenityList amenities={amenities} />}
 
       {description && (
         <section aria-label="Description">

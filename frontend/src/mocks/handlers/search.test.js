@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AMENITY_OPTIONS } from '../../modules/search/constants/searchOptions'
 import { searchService } from '../../modules/search/services/searchService'
+import { AMENITY_OPTIONS } from '../../shared/config/amenities'
 import { TIMEOUT_KEYWORD } from './searchRules'
 
 // Checks the GET /search mock against the External contract §4.

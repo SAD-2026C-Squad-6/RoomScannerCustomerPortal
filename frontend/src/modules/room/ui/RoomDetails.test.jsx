@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -67,12 +67,19 @@ describe('RoomDetails', () => {
     expect(await screen.findByText('No photos yet')).toBeTruthy()
   })
 
-  it('leaves out the description when the API sends none', async () => {
+  it('lists every service of the room, not only the searched one', async () => {
+    renderRoom('mock-harborview-hostel-2', { query: `${SEARCH}&amenities=KITCHEN` })
+    const amenities = within(await screen.findByRole('region', { name: 'Amenities' }))
+    expect(amenities.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Free WiFi', 'Kitchen', 'Washing machine'])
+  })
+
+  it('leaves out the services and the description when the API sends none', async () => {
     const room = { roomId: 'r-1', name: 'Loft', quantityAvailable: 1, pricePerNight: { amount: 100, currency: 'AUD' }, images: [], amenities: [], premiumDiscount: null }
     server.use(http.get(`${API_BASE_URL}/providers/:providerId/rooms`, () => HttpResponse.json({ rooms: [room] })))
     renderRoom('r-1')
     expect(await screen.findByText('1 room left')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Description' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Amenities' })).toBeNull()
   })
 
   it('says when the room is not free for the dates, without a booking panel', async () => {
