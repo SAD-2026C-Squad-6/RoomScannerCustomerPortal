@@ -13,7 +13,7 @@ import { SearchResults } from './SearchResults'
 // What every search carries: the default stay and the page size.
 const ALWAYS_SENT = { ...defaultStayDates(), pageSize: '20' }
 
-const FIRST_PAGE = '20+ accommodation providers found' // Ho Chi Minh City: 44 mock providers, 20 per page
+const FIRST_PAGE = '20+ accommodation providers found' // Ho Chi Minh City: 24 mock providers, 20 per page
 
 // Picks a city and presses Search.
 function searchIn(cityId, keyword = '') {
@@ -67,7 +67,7 @@ describe('SearchResults', () => {
     expect(sent).toHaveLength(1) // only the first 20
 
     await act(() => scrollToEnd())
-    expect(await screen.findByText('40+ accommodation providers found')).toBeTruthy()
+    expect(await screen.findByText('24 accommodation providers found')).toBeTruthy()
     expect(sent.map((params) => params.cursor)).toEqual([undefined, '20'])
   })
 
@@ -77,11 +77,7 @@ describe('SearchResults', () => {
     expect(screen.getAllByRole('article')).toHaveLength(20)
 
     fireEvent.click(screen.getByRole('button', { name: 'Load more providers' }))
-    expect(await screen.findByText('40+ accommodation providers found')).toBeTruthy()
-    expect(screen.getAllByRole('article')).toHaveLength(40)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Load more providers' }))
-    expect(await screen.findByText('44 accommodation providers found')).toBeTruthy()
+    expect(await screen.findByText('24 accommodation providers found')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Load more providers' })).toBeNull() // nothing left
   })
 
@@ -89,7 +85,7 @@ describe('SearchResults', () => {
     renderSearch()
     await screen.findByText(FIRST_PAGE)
     searchIn('AU-SYD')
-    expect(await screen.findByText('7 accommodation providers found')).toBeTruthy()
+    expect(await screen.findByText('4 accommodation providers found')).toBeTruthy()
     const card = screen.getByText('Harborview Hostel').closest('article')
     expect(within(card).getByText('From A$120 / night')).toBeTruthy()
     expect(within(card).getByText('Motel/Hostel · Sydney, Australia')).toBeTruthy()
@@ -199,7 +195,7 @@ describe('SearchResults', () => {
 
     isDown = false
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('40+ accommodation providers found')).toBeTruthy()
+    expect(await screen.findByText('24 accommodation providers found')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -219,11 +215,11 @@ describe('SearchResults', () => {
     await screen.findByText(FIRST_PAGE)
     fireEvent.click(screen.getByRole('button', { name: 'Load more providers' }))
     searchIn('AU-SYD')
-    await screen.findByText('7 accommodation providers found')
+    await screen.findByText('4 accommodation providers found')
     releasePage()
     await waitFor(() => expect(pageAnswered).toBe(true))
     await new Promise((resolve) => setTimeout(resolve, 50)) // let the late answer reach the hook
-    expect(screen.getAllByRole('article')).toHaveLength(7)
+    expect(screen.getAllByRole('article')).toHaveLength(4)
   })
 
   it('shows the empty state and an error with retry', async () => {

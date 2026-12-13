@@ -44,7 +44,7 @@ function findProviders({ cityId, words, providerTypes, features }) {
   })
 }
 
-const toResponse = ({ cityId: _cityId, ...provider }) => provider
+const toResponse = ({ cityId: _cityId, rating: _rating, ...provider }) => provider
 
 export const searchHandlers = [
   http.get(url(API_PATHS.search.cities), () => HttpResponse.json({ cities: MOCK_CITIES })),

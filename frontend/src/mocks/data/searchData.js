@@ -1,76 +1,29 @@
-// Mock data for card #45 (search), shaped like the API contract (§4: GET /search and GET /cities).
-// The first six providers are the ones on the wireframe's search screen; the booking mocks use their ids.
-// Ho Chi Minh City has 44 providers, so a search there has three pages. Brisbane has none: the empty state.
-
-// Small coloured square with the provider's initials, as a data URI: the mock needs no image files or network.
-const logo = (initials, color) =>
-  `data:image/svg+xml;utf8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="${color}"/>` +
-      `<text x="160" y="118" font-family="sans-serif" font-size="64" font-weight="700" text-anchor="middle" fill="white">${initials}</text></svg>`,
-  )}`
-
-const FOUR_AMENITIES = ['FREE_WIFI', 'KITCHEN', 'WASHING_MACHINE', 'PETS_ALLOWED']
-const aud = (dollars) => ({ amount: dollars * 100, currency: 'AUD'}) // minor units: cents
-const vnd = (dong) => ({ amount: dong, currency: 'VND'}) // minor units: whole dong
+// Mock data for card #45: the cities and the accommodation providers.
+// Search, the provider page and the booking mocks all use this one list.
+//
+// HOW A PROVIDER IS WRITTEN
+//   name, type   shown on the card. type: HOTEL | RESORT | MOTEL_HOSTEL | HOMESTAY
+//   rooms        one line per room:
+//     type       BUNK | SINGLE_TWIN | DOUBLE
+//     left       how many of this room are free
+//     price      per night, in the currency of the country: 120 = A$120, 1800000 = 1,800,000 ₫
+//     amenities  the services of this room (a filter such as "Kitchen" looks at the room, not at the provider)
+//     id         only when another mock or a test needs a fixed room id; otherwise it is made from the name
+//   rating       null = no ratings yet. Otherwise:
+//     overall, service, friendliness, room   average stars out of 5. Customers give "overall" on its own:
+//                                            it is not the average of the other three
+//     reviews    number of reviews
+//
+// toProvider() at the bottom turns each one into the shape the API sends (GET /search in the contract).
+// Ho Chi Minh City has 24 providers, so a search there has two pages (20 + 4). Brisbane has none: the empty state.
 
 export const MOCK_CITIES = [
   { cityId: 'VN-HCM', name: 'Ho Chi Minh City', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
   { cityId: 'VN-VTR', name: 'Viet Tri City', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
-  { cityId: 'VN-HAN', name: 'Hanoi', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' }, 
+  { cityId: 'VN-HAN', name: 'Hanoi', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
   { cityId: 'AU-SYD', name: 'Sydney', countryCode: 'AU', timeZone: 'Australia/Sydney' },
   { cityId: 'AU-MEL', name: 'Melbourne', countryCode: 'AU', timeZone: 'Australia/Melbourne' },
-  { cityId: 'AU-BNE', name: 'Brisbane', countryCode: 'AU', timeZone: 'Australia/Brisbane' }, 
-]
-
-const WIREFRAME_PROVIDERS = [
-  {
-    providerId: 'mock-harborview-hostel', name: 'Harborview Hostel', logoUrl: logo('HH', '#475569'),
-    type: 'MOTEL_HOSTEL', overallRating: 4.6, cityId: 'AU-SYD',
-    amenities: FOUR_AMENITIES, roomTypes: ['SINGLE_TWIN', 'DOUBLE'],
-    roomSummaries: [
-      { roomId: 'mock-hv-twin', roomType: 'SINGLE_TWIN', quantityAvailable: 5, pricePerNight: aud(120) },
-      { roomId: 'mock-hv-double', roomType: 'DOUBLE', quantityAvailable: 2, pricePerNight: aud(189) },
-    ],
-  },
-  {
-    providerId: 'mock-saigon-river-boutique', name: 'Saigon River Boutique', logoUrl: logo('SR', '#0f766e'),
-    type: 'HOTEL', overallRating: 4.5, cityId: 'VN-HCM',
-    amenities: ['FREE_WIFI', 'KITCHEN'], roomTypes: ['SINGLE_TWIN', 'DOUBLE'],
-    roomSummaries: [
-      { roomId: 'mock-sr-twin', roomType: 'SINGLE_TWIN', quantityAvailable: 3, pricePerNight: vnd(1800000) },
-      { roomId: 'mock-sr-double', roomType: 'DOUBLE', quantityAvailable: 4, pricePerNight: vnd(2400000) },
-    ],
-  },
-  {
-    providerId: 'mock-yarra-laneway-inn', name: 'Yarra Laneway Inn', logoUrl: logo('YL', '#b45309'),
-    type: 'HOTEL', overallRating: 4.4, cityId: 'AU-MEL',
-    amenities: ['FREE_WIFI', 'WASHING_MACHINE'], roomTypes: ['DOUBLE'],
-    roomSummaries: [{ roomId: 'mock-yl-double', roomType: 'DOUBLE', quantityAvailable: 6, pricePerNight: aud(189) }],
-  },
-  {
-    providerId: 'mock-ben-thanh-guesthouse', name: 'Ben Thanh Guesthouse', logoUrl: logo('BT', '#be123c'),
-    type: 'HOMESTAY', overallRating: 4.8, cityId: 'VN-HCM',
-    amenities: ['FREE_WIFI', 'KITCHEN', 'PETS_ALLOWED'], roomTypes: ['BUNK', 'SINGLE_TWIN'],
-    roomSummaries: [
-      { roomId: 'mock-bt-bunk', roomType: 'BUNK', quantityAvailable: 8, pricePerNight: vnd(950000) },
-      { roomId: 'mock-bt-twin', roomType: 'SINGLE_TWIN', quantityAvailable: 2, pricePerNight: vnd(1300000) },
-    ],
-  },
-  {
-    providerId: 'mock-bondi-coast-suites', name: 'Bondi Coast Suites', logoUrl: logo('BC', '#1d4ed8'),
-    type: 'RESORT', overallRating: 4.5, cityId: 'AU-SYD',
-    amenities: ['FREE_WIFI', 'KITCHEN', 'WASHING_MACHINE'], roomTypes: ['DOUBLE'],
-    roomSummaries: [{ roomId: 'mock-bc-double', roomType: 'DOUBLE', quantityAvailable: 3, pricePerNight: aud(245) }],
-  },
-  {
-    providerId: 'mock-fitzroy-courtyard-lodge', name: 'Fitzroy Courtyard Lodge', logoUrl: logo('FC', '#6d28d9'),
-    type: 'MOTEL_HOSTEL', overallRating: 4.3, cityId: 'AU-MEL',
-    amenities: ['FREE_WIFI', 'PETS_ALLOWED'], roomTypes: ['BUNK', 'SINGLE_TWIN'],
-    roomSummaries: [
-      { roomId: 'mock-fc-bunk', roomType: 'BUNK', quantityAvailable: 10, pricePerNight: aud(155) },
-      { roomId: 'mock-fc-twin', roomType: 'SINGLE_TWIN', quantityAvailable: 4, pricePerNight: aud(210) },
-    ],
-  },
+  { cityId: 'AU-BNE', name: 'Brisbane', countryCode: 'AU', timeZone: 'Australia/Brisbane' },
 ]
 
 const WIFI = 'FREE_WIFI'
@@ -78,94 +31,325 @@ const KITCHEN = 'KITCHEN'
 const WASHER = 'WASHING_MACHINE'
 const PETS = 'PETS_ALLOWED'
 
-// One line per provider: name, type, rating (null = no ratings yet), room types, amenities, price of its cheapest room.
-const MORE_PROVIDERS = {
+// The providers of each city.
+const PROVIDERS = {
+  // Ho Chi Minh City
   'VN-HCM': [
-    ['Sheraton Hotel', 'HOTEL', 4.7, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 3200000],
-    ['Henry Suites', 'HOTEL', 4.4, ['DOUBLE'], [WIFI, KITCHEN, WASHER], 2100000],
-    ['Pho Hue Homestay', 'HOMESTAY', 4.6, ['SINGLE_TWIN'], [WIFI, KITCHEN], 650000],
-    ['Mai House', 'HOMESTAY', 4.9, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, KITCHEN, PETS], 780000],
-    ['Lotus Lane Homestay', 'HOMESTAY', 4.2, ['DOUBLE'], [KITCHEN, WASHER], 700000],
-    ['District One Backpackers', 'MOTEL_HOSTEL', 4.1, ['BUNK'], [WIFI, WASHER], 220000],
-    ['Pham Ngu Lao Hostel', 'MOTEL_HOSTEL', 3.8, ['BUNK', 'SINGLE_TWIN'], [WIFI], 190000],
-    ['Dragonfruit Dorms', 'MOTEL_HOSTEL', null, ['BUNK'], [KITCHEN, WASHER], 180000],
-    ['Bach Dang Riverside Hotel', 'HOTEL', 4.3, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1650000],
-    ['Opera View Hotel', 'HOTEL', 4.5, ['DOUBLE'], [WIFI], 2600000],
-    ['Nguyen Hue Central Hotel', 'HOTEL', 4.0, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, WASHER], 1400000],
-    ['Le Loi Boutique Hotel', 'HOTEL', 4.2, ['DOUBLE'], [WIFI], 1250000],
-    ['Thao Dien Garden Resort', 'RESORT', 4.8, ['DOUBLE'], [WIFI, KITCHEN, PETS], 3900000],
-    ['Can Gio Mangrove Resort', 'RESORT', 4.1, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, PETS], 2800000],
-    ['Saigon Pearl Residence', 'HOTEL', 4.6, ['DOUBLE'], [WIFI, KITCHEN, WASHER], 2300000],
-    ['Cholon Heritage Inn', 'HOTEL', 4.3, ['SINGLE_TWIN'], [WIFI], 900000],
-    ['Binh Tay Market Inn', 'MOTEL_HOSTEL', 3.9, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 520000],
-    ['Tan Dinh Pink House', 'HOMESTAY', 4.7, ['DOUBLE'], [WIFI, KITCHEN], 850000],
-    ['Banana Leaf Homestay', 'HOMESTAY', null, ['SINGLE_TWIN'], [PETS], 480000],
-    ['Phu My Hung Apartments', 'HOTEL', 4.4, ['DOUBLE'], [WIFI, KITCHEN, WASHER, PETS], 1750000],
-    ['Crescent Lake Hotel', 'HOTEL', 4.2, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1550000],
-    ['Turtle Lake Hostel', 'MOTEL_HOSTEL', 4.5, ['BUNK', 'SINGLE_TWIN'], [WIFI, KITCHEN], 240000],
-    ['Cafe Corner Hostel', 'MOTEL_HOSTEL', 4.0, ['BUNK'], [WIFI], 210000],
-    ['Airport Express Motel', 'MOTEL_HOSTEL', 3.6, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 590000],
-    ['Tan Binh Transit Hotel', 'HOTEL', 3.9, ['SINGLE_TWIN'], [WIFI], 820000],
-    ['Jade Emperor Hotel', 'HOTEL', 4.1, ['DOUBLE'], [WIFI], 1350000],
-    ['Rooftop Saigon Hotel', 'HOTEL', 4.6, ['DOUBLE'], [WIFI], 1950000],
-    ['Bamboo Courtyard Homestay', 'HOMESTAY', 4.8, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, KITCHEN, WASHER], 760000],
-    ['Ba Son Harbour Hotel', 'HOTEL', 4.5, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 2450000],
-    ['Silk Road Suites', 'HOTEL', null, ['DOUBLE'], [WIFI, KITCHEN], 1850000],
-    ['Little Tokyo Capsule Hostel', 'MOTEL_HOSTEL', 4.3, ['BUNK'], [WIFI, WASHER], 320000],
-    ['Go Vap Family House', 'HOMESTAY', 4.4, ['DOUBLE'], [KITCHEN, WASHER, PETS], 540000],
-    ['Van Thanh Park Resort', 'RESORT', 4.2, ['DOUBLE'], [WIFI], 2700000],
-    ['Starlight Riverside Resort', 'RESORT', 4.6, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, PETS], 3400000],
-    ['Independence Hotel', 'HOTEL', 4.0, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1600000],
-    ['Orchid Alley Homestay', 'HOMESTAY', 4.5, ['SINGLE_TWIN'], [WIFI], 560000],
-    ['Cu Chi Countryside Homestay', 'HOMESTAY', 4.7, ['BUNK', 'DOUBLE'], [KITCHEN, PETS], 350000],
-    ['Landmark Sky Hotel', 'HOTEL', 4.9, ['DOUBLE'], [WIFI, KITCHEN, WASHER], 4200000],
-    ['Old Post Office Inn', 'HOTEL', 4.1, ['SINGLE_TWIN'], [WIFI], 1100000],
-    ['Tet Blossom Hotel', 'HOTEL', 4.3, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1300000],
-    ['Nha Be Garden Motel', 'MOTEL_HOSTEL', 3.7, ['DOUBLE'], [PETS], 430000],
-    ['Vespa Hostel', 'MOTEL_HOSTEL', 4.4, ['BUNK', 'SINGLE_TWIN'], [WIFI, WASHER], 260000],
+    {
+      name: 'Saigon River Boutique', type: 'HOTEL',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 3, price: 1800000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 4, price: 2400000, amenities: [WIFI, KITCHEN] },
+      ],
+      rating: { overall: 4.5, service: 4.4, friendliness: 4.5, room: 4.6, reviews: 69 },
+    },
+    {
+      name: 'Ben Thanh Guesthouse', type: 'HOMESTAY',
+      rooms: [
+        { type: 'BUNK', left: 8, price: 950000, amenities: [WIFI, PETS] },
+        { type: 'SINGLE_TWIN', left: 2, price: 1300000, amenities: [WIFI, KITCHEN] },
+      ],
+      rating: { overall: 4.8, service: 4.6, friendliness: 4.7, room: 4.7, reviews: 32 },
+    },
+    {
+      name: 'Sheraton Hotel', type: 'HOTEL',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 3, price: 3200000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 3, price: 4480000, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.7, service: 4.9, friendliness: 4.8, room: 4.6, reviews: 170 },
+    },
+    {
+      name: 'Henry Suites', type: 'HOTEL',
+      rooms: [
+        { type: 'DOUBLE', left: 1, price: 2100000, amenities: [WIFI, KITCHEN, WASHER] },
+      ],
+      rating: { overall: 4.4, service: 4.4, friendliness: 4.3, room: 4.5, reviews: 96 },
+    },
+    {
+      name: 'Pho Hue Homestay', type: 'HOMESTAY',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 5, price: 650000, amenities: [WIFI, KITCHEN] },
+      ],
+      rating: { overall: 4.6, service: 4.5, friendliness: 4.5, room: 4.6, reviews: 64 },
+    },
+    {
+      name: 'Mai House', type: 'HOMESTAY',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 4, price: 780000, amenities: [WIFI, PETS] },
+        { type: 'DOUBLE', left: 3, price: 1092000, amenities: [WIFI, KITCHEN] },
+      ],
+      rating: { overall: 4.9, service: 5.0, friendliness: 4.9, room: 5.0, reviews: 165 },
+    },
+    {
+      name: 'Lotus Lane Homestay', type: 'HOMESTAY',
+      rooms: [
+        { type: 'DOUBLE', left: 2, price: 700000, amenities: [KITCHEN, WASHER] },
+      ],
+      rating: { overall: 4.2, service: 4.4, friendliness: 4.4, room: 4.2, reviews: 175 },
+    },
+    {
+      name: 'District One Backpackers', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { type: 'BUNK', left: 1, price: 220000, amenities: [WIFI, WASHER] },
+      ],
+      rating: { overall: 4.1, service: 4.3, friendliness: 4.0, room: 4.2, reviews: 180 },
+    },
+    {
+      name: 'Dragonfruit Dorms', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { type: 'BUNK', left: 6, price: 180000, amenities: [KITCHEN, WASHER] },
+      ],
+      rating: null,
+    },
+    {
+      name: 'Bach Dang Riverside Hotel', type: 'HOTEL',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 2, price: 1650000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 1, price: 2310000, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.3, service: 4.1, friendliness: 4.3, room: 4.3, reviews: 37 },
+    },
+    {
+      name: 'Opera View Hotel', type: 'HOTEL',
+      rooms: [
+        { type: 'DOUBLE', left: 5, price: 2600000, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.5, service: 4.4, friendliness: 4.4, room: 4.5, reviews: 64 },
+    },
+    {
+      name: 'Thao Dien Garden Resort', type: 'RESORT',
+      rooms: [
+        { type: 'DOUBLE', left: 6, price: 3900000, amenities: [WIFI, KITCHEN, PETS] },
+      ],
+      rating: { overall: 4.8, service: 4.9, friendliness: 5.0, room: 4.7, reviews: 143 },
+    },
+    {
+      name: 'Can Gio Mangrove Resort', type: 'RESORT',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 6, price: 2800000, amenities: [WIFI, PETS] },
+        { type: 'DOUBLE', left: 5, price: 3920000, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.1, service: 4.2, friendliness: 4.3, room: 4.0, reviews: 143 },
+    },
+    {
+      name: 'Saigon Pearl Residence', type: 'HOTEL',
+      rooms: [
+        { type: 'DOUBLE', left: 5, price: 2300000, amenities: [WIFI, KITCHEN, WASHER] },
+      ],
+      rating: { overall: 4.6, service: 4.6, friendliness: 4.7, room: 4.6, reviews: 106 },
+    },
+    {
+      name: 'Cholon Heritage Inn', type: 'HOTEL',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 2, price: 900000, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.3, service: 4.5, friendliness: 4.5, room: 4.3, reviews: 175 },
+    },
+    {
+      name: 'Tan Dinh Pink House', type: 'HOMESTAY',
+      rooms: [
+        { type: 'DOUBLE', left: 2, price: 850000, amenities: [WIFI, KITCHEN] },
+      ],
+      rating: { overall: 4.7, service: 4.9, friendliness: 4.9, room: 4.7, reviews: 175 },
+    },
+    {
+      name: 'Banana Leaf Homestay', type: 'HOMESTAY',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 3, price: 480000, amenities: [PETS] },
+      ],
+      rating: null,
+    },
+    {
+      name: 'Phu My Hung Apartments', type: 'HOTEL',
+      rooms: [
+        { type: 'DOUBLE', left: 5, price: 1750000, amenities: [WIFI, KITCHEN, WASHER, PETS] },
+      ],
+      rating: { overall: 4.4, service: 4.4, friendliness: 4.5, room: 4.4, reviews: 106 },
+    },
+    {
+      name: 'Turtle Lake Hostel', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { type: 'BUNK', left: 1, price: 240000, amenities: [WIFI] },
+        { type: 'SINGLE_TWIN', left: 5, price: 336000, amenities: [WIFI, KITCHEN] },
+      ],
+      rating: { overall: 4.5, service: 4.6, friendliness: 4.6, room: 4.6, reviews: 138 },
+    },
+    {
+      name: 'Airport Express Motel', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 4, price: 590000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 4, price: 826000, amenities: [WIFI] },
+      ],
+      rating: { overall: 3.6, service: 3.5, friendliness: 3.6, room: 3.7, reviews: 69 },
+    },
+    {
+      name: 'Orchid Alley Homestay', type: 'HOMESTAY',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 4, price: 560000, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.5, service: 4.4, friendliness: 4.5, room: 4.6, reviews: 3 },
+    },
+    {
+      name: 'Cu Chi Countryside Homestay', type: 'HOMESTAY',
+      rooms: [
+        { type: 'BUNK', left: 4, price: 350000, amenities: [PETS] },
+        { type: 'DOUBLE', left: 2, price: 490000, amenities: [KITCHEN] },
+      ],
+      rating: { overall: 4.7, service: 4.7, friendliness: 4.9, room: 4.8, reviews: 4 },
+    },
+    {
+      name: 'Landmark Sky Hotel', type: 'HOTEL',
+      rooms: [
+        { type: 'DOUBLE', left: 1, price: 4200000, amenities: [WIFI, KITCHEN, WASHER] },
+      ],
+      rating: { overall: 4.9, service: 5.0, friendliness: 5.0, room: 5.0, reviews: 138 },
+    },
+    {
+      name: 'Nha Be Garden Motel', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { type: 'DOUBLE', left: 2, price: 430000, amenities: [PETS] },
+      ],
+      rating: { overall: 3.7, service: 3.9, friendliness: 3.9, room: 3.7, reviews: 2 },
+    },
   ],
-  'VN-HAN': [
-    ['Old Quarter Lantern Hotel', 'HOTEL', 4.5, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 1200000],
-    ['Hoan Kiem Lakeside Hotel', 'HOTEL', 4.7, ['DOUBLE'], [WIFI, WASHER], 2200000],
-    ['Train Street Hostel', 'MOTEL_HOSTEL', 4.2, ['BUNK'], [WIFI, KITCHEN], 200000],
-    ['West Lake Homestay', 'HOMESTAY', 4.6, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, KITCHEN, PETS], 690000],
-    ['Egg Coffee Homestay', 'HOMESTAY', null, ['SINGLE_TWIN'], [WIFI], 510000],
-    ['Ba Vi Mountain Resort', 'RESORT', 4.4, ['DOUBLE'], [WIFI, PETS], 2900000],
-  ],
+
+  // Viet Tri City
   'VN-VTR': [
-    ['Hung Temple Hotel', 'HOTEL', 4.3, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 750000],
-    ['Red River Homestay', 'HOMESTAY', 4.5, ['SINGLE_TWIN'], [WIFI, KITCHEN], 450000],
-    ['Phu Tho Tea Hill Resort', 'RESORT', null, ['DOUBLE'], [WIFI, PETS], 1900000],
+    {
+      name: 'Hung Temple Hotel', type: 'HOTEL',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 6, price: 750000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 2, price: 1050000, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.3, service: 4.3, friendliness: 4.3, room: 4.2, reviews: 101 },
+    },
   ],
+
+  // Hanoi
+  'VN-HAN': [
+    {
+      name: 'Old Quarter Lantern Hotel', type: 'HOTEL',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 2, price: 1200000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 1, price: 1680000, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.5, service: 4.3, friendliness: 4.5, room: 4.5, reviews: 37 },
+    },
+    {
+      name: 'Train Street Hostel', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { type: 'BUNK', left: 2, price: 200000, amenities: [WIFI, KITCHEN] },
+      ],
+      rating: { overall: 4.2, service: 4.4, friendliness: 4.4, room: 4.2, reviews: 175 },
+    },
+    {
+      name: 'Egg Coffee Homestay', type: 'HOMESTAY',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 2, price: 510000, amenities: [WIFI] },
+      ],
+      rating: null,
+    },
+  ],
+
+  // Sydney
   'AU-SYD': [
-    ['Circular Quay Hotel', 'HOTEL', 4.6, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 310],
-    ['Manly Surf Hostel', 'MOTEL_HOSTEL', 4.3, ['BUNK', 'SINGLE_TWIN'], [WIFI, KITCHEN, WASHER], 48],
-    ['Newtown Terrace Homestay', 'HOMESTAY', 4.7, ['DOUBLE'], [WIFI, KITCHEN, PETS], 135],
-    ['Blue Mountains Gateway Resort', 'RESORT', 4.5, ['DOUBLE'], [WIFI], 360],
-    ['Central Station Motel', 'MOTEL_HOSTEL', null, ['SINGLE_TWIN'], [WIFI], 110],
+    {
+      name: 'Harborview Hostel', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { id: 'mock-hv-twin', type: 'SINGLE_TWIN', left: 5, price: 120, amenities: [WIFI, WASHER, PETS] },
+        { type: 'DOUBLE', left: 2, price: 189, amenities: [WIFI, KITCHEN, WASHER] },
+      ],
+      rating: { overall: 4.6, service: 4.5, friendliness: 4.8, room: 4.4, reviews: 128 },
+    },
+    {
+      name: 'Bondi Coast Suites', type: 'RESORT',
+      rooms: [
+        { id: 'mock-bc-double', type: 'DOUBLE', left: 3, price: 245, amenities: [WIFI, KITCHEN, WASHER] },
+      ],
+      rating: { overall: 4.5, service: 4.6, friendliness: 4.6, room: 4.6, reviews: 138 },
+    },
+    {
+      name: 'Circular Quay Hotel', type: 'HOTEL',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 2, price: 310, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 3, price: 434, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.6, service: 4.8, friendliness: 4.8, room: 4.6, reviews: 175 },
+    },
+    {
+      name: 'Manly Surf Hostel', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { type: 'BUNK', left: 6, price: 48, amenities: [WIFI, WASHER] },
+        { type: 'SINGLE_TWIN', left: 2, price: 67, amenities: [WIFI, KITCHEN, WASHER] },
+      ],
+      rating: { overall: 4.3, service: 4.3, friendliness: 4.3, room: 4.2, reviews: 101 },
+    },
   ],
+
+  // Melbourne
   'AU-MEL': [
-    ['Flinders Street Hotel', 'HOTEL', 4.4, ['SINGLE_TWIN', 'DOUBLE'], [WIFI], 230],
-    ['St Kilda Beach Hostel', 'MOTEL_HOSTEL', 4.1, ['BUNK'], [WIFI, KITCHEN, WASHER], 42],
-    ['Carlton Garden Homestay', 'HOMESTAY', 4.8, ['SINGLE_TWIN', 'DOUBLE'], [WIFI, KITCHEN], 125],
-    ['Yarra Valley Resort', 'RESORT', 4.6, ['DOUBLE'], [WIFI, PETS], 390],
+    {
+      name: 'Yarra Laneway Inn', type: 'HOTEL',
+      rooms: [
+        { type: 'DOUBLE', left: 6, price: 189, amenities: [WIFI, WASHER] },
+      ],
+      rating: { overall: 4.4, service: 4.4, friendliness: 4.4, room: 4.3, reviews: 101 },
+    },
+    {
+      name: 'Fitzroy Courtyard Lodge', type: 'MOTEL_HOSTEL',
+      rooms: [
+        { type: 'BUNK', left: 10, price: 155, amenities: [WIFI, PETS] },
+        { type: 'SINGLE_TWIN', left: 4, price: 210, amenities: [WIFI] },
+      ],
+      rating: { overall: 4.3, service: 4.4, friendliness: 4.5, room: 4.2, reviews: 143 },
+    },
+    {
+      name: 'Carlton Garden Homestay', type: 'HOMESTAY',
+      rooms: [
+        { type: 'SINGLE_TWIN', left: 6, price: 125, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 5, price: 175, amenities: [WIFI, KITCHEN] },
+      ],
+      rating: { overall: 4.8, service: 4.9, friendliness: 5.0, room: 4.7, reviews: 143 },
+    },
   ],
 }
 
-// The first room type is the cheapest; each next one costs 40% more.
-function toProvider(cityId, [name, type, overallRating, roomTypes, amenities, price]) {
-  const slug = name.toLowerCase().replaceAll(' ', '-')
-  const money = cityId.startsWith('VN') ? vnd : aud
+// Small square with the provider's initials, as a data URI: the mock needs no image files or network.
+function logo(name) {
+  const initials = name.split(' ').slice(0, 2).map((word) => word[0]).join('')
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#334155"/>' +
+    `<text x="160" y="118" font-family="sans-serif" font-size="64" font-weight="700" text-anchor="middle" fill="white">${initials}</text></svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
+// The API sends money in the smallest unit: cents for AUD, whole dong for VND.
+const toMoney = (cityId, price) =>
+  cityId.startsWith('AU') ? { amount: price * 100, currency: 'AUD' } : { amount: price, currency: 'VND' }
+
+function toProvider(cityId, { name, type, rooms, rating }) {
+  const providerId = `mock-${name.toLowerCase().replaceAll(' ', '-')}`
   return {
-    providerId: `mock-${slug}`, name, logoUrl: logo(name[0], '#334155'), type, overallRating, cityId, amenities, roomTypes,
-    roomSummaries: roomTypes.map((roomType, index) => ({
-      roomId: `mock-${slug}-${index + 1}`, roomType, quantityAvailable: 1 + (name.length % 6), pricePerNight: money(Math.round(price * (1 + 0.4 * index))),
+    providerId,
+    name,
+    logoUrl: logo(name),
+    type,
+    overallRating: rating?.overall ?? null,
+    amenities: [...new Set(rooms.flatMap((room) => room.amenities))], // every service that at least one room has
+    roomTypes: rooms.map((room) => room.type),
+    roomSummaries: rooms.map((room, index) => ({
+      roomId: room.id ?? `${providerId}-${index + 1}`,
+      roomType: room.type,
+      quantityAvailable: room.left,
+      pricePerNight: toMoney(cityId, room.price),
     })),
+    // Only for the mocks: GET /search has no such fields, so the handler removes them.
+    cityId,
+    rating,
   }
 }
 
-// `cityId` is only for the mock's own filtering. The contract's response has no such field, so the handler removes it.
-export const MOCK_PROVIDERS = [
-  ...WIREFRAME_PROVIDERS,
-  ...Object.entries(MORE_PROVIDERS).flatMap(([cityId, rows]) => rows.map((row) => toProvider(cityId, row))),
-]
+export const MOCK_PROVIDERS = Object.entries(PROVIDERS).flatMap(([cityId, providers]) =>
+  providers.map((provider) => toProvider(cityId, provider)),
+)
