@@ -49,6 +49,24 @@ describe('RoomDetails', () => {
     expect(screen.queryByText(/Premium members/)).toBeNull()
   })
 
+  it('makes a small photo the large one when it is clicked', async () => {
+    renderRoom('mock-hv-twin')
+    expect(await screen.findByAltText('Single/Twin Bed, photo 1 of 3')).toBeTruthy()
+    const second = screen.getByRole('button', { name: 'Show photo 2' })
+    fireEvent.click(second)
+    expect(screen.getByAltText('Single/Twin Bed, photo 2 of 3').src).toBe(second.querySelector('img').src)
+  })
+
+  it('has no small photos for a single photo, and says when there are none', async () => {
+    const query = SEARCH.replace('AU-SYD', 'VN-HCM')
+    renderRoom('mock-mai-house-1', { providerId: 'mock-mai-house', query })
+    expect(await screen.findByAltText('Single/Twin Bed, photo 1 of 1')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Show photo/ })).toBeNull()
+    cleanup()
+    renderRoom('mock-mai-house-2', { providerId: 'mock-mai-house', query })
+    expect(await screen.findByText('No photos yet')).toBeTruthy()
+  })
+
   it('leaves out the description when the API sends none', async () => {
     const room = { roomId: 'r-1', name: 'Loft', quantityAvailable: 1, pricePerNight: { amount: 100, currency: 'AUD' }, images: [], amenities: [], premiumDiscount: null }
     server.use(http.get(`${API_BASE_URL}/providers/:providerId/rooms`, () => HttpResponse.json({ rooms: [room] })))

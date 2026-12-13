@@ -2,6 +2,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ROUTES, toProvider } from '../../../shared/config/routes'
 import { ErrorBox } from '../../../shared/ui'
 import { useRoomDetails } from '../hooks/useRoomDetails'
+import { RoomGallery } from './room-gallery/RoomGallery'
 import { RoomInfo } from './room-info/RoomInfo'
 
 // The room page (wireframe): the room on the left, the booking panel on the right; one under the other on a phone.
@@ -39,7 +40,8 @@ export function RoomDetails({ providerId, roomId, renderBookingPanel }) {
 
       {room && (
         <div className={TWO_COLUMNS}>
-          <div className="rounded-lg border border-slate-300 bg-white p-5">
+          <div className="flex flex-col gap-5 rounded-lg border border-slate-300 bg-white p-5">
+            <RoomGallery images={room.images} roomName={room.name} />
             <RoomInfo room={room} providerLine={[provider?.name, provider?.subtitle].filter(Boolean).join(' · ')} />
           </div>
           {renderBookingPanel({ room, checkIn: search.get('checkIn'), checkOut: search.get('checkOut') })}
