@@ -5,8 +5,8 @@ import { useCancelBooking } from '../../hooks/useCancelBooking'
 import { BookingDetail } from './BookingDetail'
 import { isCancellable, returnPayoutLabel, statusLabel } from '../../constants/BookingStatus'
 
-// One booking row (wireframe). The buttons depend on the group the row is in:
-//   pendingActive → View + Request cancellation    notReviewed → Write review    past → View (or "Reviewed")
+// One booking row. Every booking can be viewed; the other button depends on the group the row is in:
+//   pendingActive → Request cancellation    notReviewed → Write review    past → none
 // It owns its cancel request (useCancelBooking) and opens the details modal.
 
 export function BookingCard({ booking, group, onWriteReview }) {
@@ -35,23 +35,13 @@ export function BookingCard({ booking, group, onWriteReview }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {group === 'notReviewed' && <Button onClick={() => onWriteReview(booking)}>Write review</Button>}
-          {group === 'pendingActive' && (
-            <>
-              <Button variant="secondary" size="sm" onClick={() => setDetailOpen(true)}>View</Button>
-              {cancellation.isRequested ? (
-                <Button variant="secondary" size="sm" disabled>Pending</Button>
-              ) : (
-                canCancel && (
-                  <Button variant="secondary" size="sm" onClick={() => cancellation.cancel()} disabled={cancellation.isCancelling}>
-                    {cancellation.isCancelling ? 'Requesting…' : 'Request cancellation'}
-                  </Button>
-                )
-              )}
-            </>
-          )}
-          {group === 'past' && !booking.reviewId && (
-            <Button variant="secondary" size="sm" onClick={() => setDetailOpen(true)}>View</Button>
+          <Button variant="secondary" size="sm" onClick={() => setDetailOpen(true)}>View</Button>
+          {group === 'notReviewed' && <Button size="sm" onClick={() => onWriteReview(booking)}>Write review</Button>}
+          {cancellation.isRequested && <Button variant="secondary" size="sm" disabled>Pending</Button>}
+          {canCancel && !cancellation.isRequested && (
+            <Button variant="secondary" size="sm" onClick={() => cancellation.cancel()} disabled={cancellation.isCancelling}>
+              {cancellation.isCancelling ? 'Requesting…' : 'Request cancellation'}
+            </Button>
           )}
         </div>
       </div>

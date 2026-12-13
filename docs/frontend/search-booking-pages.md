@@ -210,8 +210,8 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Group | Actions |
 |---|---|
 | Pending and Active | **View**, and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
-| Not Reviewed | **Write review** (opens `/reviews`, #46) |
-| Past | **View**, or a "Reviewed" label |
+| Not Reviewed | **View** + **Write review** (opens `/reviews`, #46) |
+| Past | **View**; a reviewed booking also has a "Reviewed" label |
 
 - `202` only means PP has been asked. The row shows "Cancellation requested" and the booking keeps its status until
   PP answers; the result arrives as a notification, which reloads the list.
@@ -273,6 +273,8 @@ Tests: `search.test.js` checks the search mock against the contract. `searchServ
 - **Check-in and check-out in the search bar.** The contract sends the stay dates with every search, and "rooms left"
   depends on them, but the wireframe has no field for them. *To confirm in the review.*
 - **Provider type filter.** Added because the contract has `providerTypes`. *To confirm in the review.*
+- **View on every booking.** The wireframe has no **View** on Not Reviewed and reviewed bookings. Customers may want to
+  look up any earlier booking, for example a cancelled one to book again.
 - **Service filter:** the four services of the wireframe. The contract also has `PRIVATE_BATHROOM`,
   `AIR_CONDITIONING` and `DISABLED_FACILITIES`; each is one more line in `searchOptions`.
 

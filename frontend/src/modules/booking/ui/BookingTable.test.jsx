@@ -84,6 +84,17 @@ describe('BookingTable', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('lets the customer view every booking, also cancelled and reviewed ones', async () => {
+    renderTable()
+    await screen.findByText('Harborview Hostel')
+    expect(screen.getAllByRole('button', { name: 'View' })).toHaveLength(6) // one per booking
+
+    fireEvent.click(within(row('Ben Thanh Guesthouse')).getByRole('button', { name: 'View' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Booking details' })
+    expect(await within(dialog).findByText('Cancelled')).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Request cancellation' })).toBeNull()
+  })
+
   it('"Write review" leaves for the reviews page', async () => {
     renderTable()
     await screen.findByText('Saigon River Boutique')
