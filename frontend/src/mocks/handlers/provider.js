@@ -1,10 +1,11 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL } from '../../shared/config/apiPaths'
 import { FEEDBACK, REVIEWS } from '../data/reviewData'
+import { PREMIUM_DISCOUNTS, ROOM_DESCRIPTIONS, roomPhotos } from '../data/roomData'
 import { MOCK_PROVIDERS, ROOM_NAMES } from '../data/searchData'
 import { error, matchingRooms, searchError } from './searchRules'
 
-// Mocks for the provider page (card #45):
+// Mocks for the provider page and the room page (card #45):
 //   GET /providers/{id}/rooms         (External §4)   → the provider's rooms that match the search
 //   GET /providers/{id}/rating-stats  (External §6b)  → statistics and 20 reviews at a time, newest first
 //
@@ -12,6 +13,8 @@ import { error, matchingRooms, searchError } from './searchRules'
 //   Harborview Hostel (Sydney)                → 128 reviews
 //   Orchid Alley Homestay, Nha Be Garden Motel → 3 and 2 reviews: no "See all reviews"
 //   Banana Leaf Homestay                      → no ratings yet
+//   Harborview Hostel's Single/Twin Bed, Circular Quay Hotel's Double Bed → Premium discount (10%, A$40)
+//   Mai House (Ho Chi Minh City)              → one room with 1 photo, one without photos
 //   "&keyword=timeout" added to the page's link → the rooms answer 504 PARTNER_TIMEOUT
 
 const url = (path) => `${API_BASE_URL}${path}`
@@ -56,9 +59,10 @@ export const providerHandlers = [
         name: ROOM_NAMES[room.roomType],
         quantityAvailable: room.quantityAvailable,
         pricePerNight: room.pricePerNight,
-        images: [], // the photos come with the room detail page
+        images: roomPhotos(room.roomId),
         amenities: room.amenities,
-        premiumDiscount: null,
+        premiumDiscount: PREMIUM_DISCOUNTS[room.roomId] ?? null,
+        description: ROOM_DESCRIPTIONS[room.roomType], // not in the contract yet
       })),
     })
   }),

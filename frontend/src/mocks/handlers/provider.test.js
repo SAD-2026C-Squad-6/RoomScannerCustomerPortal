@@ -12,12 +12,12 @@ const getRatings = (providerId, commentsCursor) =>
   httpClient.get(API_PATHS.providers.ratingStats(providerId), { params: { commentsCursor } })
 
 describe('GET /providers/{id}/rooms mock', () => {
-  it('answers with the fields of the contract, for every provider', async () => {
+  it('answers with the fields of the contract (and a description), for every provider', async () => {
     for (const { providerId, cityId, roomSummaries } of MOCK_PROVIDERS) {
       const rooms = await getRooms(providerId, { cityId })
       expect(rooms.map((room) => room.roomId)).toEqual(roomSummaries.map((room) => room.roomId))
       expect(Object.keys(rooms[0]).sort()).toEqual(
-        ['amenities', 'branchId', 'images', 'name', 'premiumDiscount', 'pricePerNight', 'quantityAvailable', 'roomId'],
+        ['amenities', 'branchId', 'description', 'images', 'name', 'premiumDiscount', 'pricePerNight', 'quantityAvailable', 'roomId'],
       )
     }
   })
@@ -29,6 +29,16 @@ describe('GET /providers/{id}/rooms mock', () => {
     expect(await names({ keyword: 'single' })).toEqual(['Single/Twin Bed'])
     expect(await names({ amenities: 'KITCHEN', roomTypes: 'SINGLE_TWIN' })).toHaveLength(2) // OR
     expect(await names({ keyword: 'mai' })).toHaveLength(2) // the name matches: all its rooms
+  })
+
+  it('has rooms with 3, 1 and 0 photos, and both kinds of Premium discount', async () => {
+    const maiHouse = await getRooms('mock-mai-house')
+    expect(maiHouse.map((room) => room.images.length)).toEqual([1, 0])
+    const [twin, double] = await getRooms('mock-harborview-hostel', { cityId: 'AU-SYD' })
+    expect(twin.images).toHaveLength(3)
+    expect([twin.premiumDiscount.type, double.premiumDiscount]).toEqual(['PERCENT', null])
+    const quay = await getRooms('mock-circular-quay-hotel', { cityId: 'AU-SYD' })
+    expect(quay[1].premiumDiscount).toMatchObject({ type: 'FIXED', value: 4000, currency: 'AUD' })
   })
 
   it('needs a city, and knows its providers', async () => {
