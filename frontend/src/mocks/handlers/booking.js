@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
 import { ALL_MOCK_BOOKINGS, MOCK_BOOKINGS } from '../data/bookingData'
-import { MOCK_PROVIDERS } from '../data/searchData'
+import { MOCK_PROVIDERS, ROOM_NAMES } from '../data/searchData'
 
 // Mocks for booking (card #45), from the API contract:
 //   POST /orders (§7g)  ·  GET /bookings/me (§7f)  ·  POST /orders/{id}/cancel (§7h)  ·  GET /orders/{id} (§7j, our bookings only)
@@ -20,8 +20,6 @@ const today = () => new Date().toISOString().slice(0, 10)
 
 const openCancellations = new Set() // order ids with a cancellation that PP has not answered yet
 export const resetBookingMocks = () => openCancellations.clear()
-
-const ROOM_NAMES = { BUNK: 'Bunk Bed', SINGLE_TWIN: 'Single/Twin Bed', DOUBLE: 'Double Bed' }
 
 function findRoom(providerId, roomId) {
   const provider = MOCK_PROVIDERS.find((p) => p.providerId === providerId)

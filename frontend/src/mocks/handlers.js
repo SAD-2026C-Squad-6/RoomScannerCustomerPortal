@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../shared/config/apiPaths'
 import { searchHandlers } from './handlers/search'
+import { providerHandlers } from './handlers/provider'
 import { bookingHandlers } from './handlers/booking'
 
 // Mock responses copied from the API contract examples.
@@ -46,5 +47,6 @@ export const handlers = [
   http.post(url(API_PATHS.auth.logout), () => new HttpResponse(null, { status: 204 })),
 
   ...searchHandlers,
+  ...providerHandlers,
   ...bookingHandlers,
 ]

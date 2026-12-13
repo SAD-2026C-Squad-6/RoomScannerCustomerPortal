@@ -26,6 +26,8 @@ export const MOCK_CITIES = [
   { cityId: 'AU-BNE', name: 'Brisbane', countryCode: 'AU', timeZone: 'Australia/Brisbane' },
 ]
 
+export const ROOM_NAMES = { BUNK: 'Bunk Bed', SINGLE_TWIN: 'Single/Twin Bed', DOUBLE: 'Double Bed' }
+
 const WIFI = 'FREE_WIFI'
 const KITCHEN = 'KITCHEN'
 const WASHER = 'WASHING_MACHINE'
@@ -328,6 +330,7 @@ function logo(name) {
 const toMoney = (cityId, price) =>
   cityId.startsWith('AU') ? { amount: price * 100, currency: 'AUD' } : { amount: price, currency: 'VND' }
 
+// One entry of the list above → the provider as the API sends it.
 function toProvider(cityId, { name, type, rooms, rating }) {
   const providerId = `mock-${name.toLowerCase().replaceAll(' ', '-')}`
   return {
@@ -343,8 +346,9 @@ function toProvider(cityId, { name, type, rooms, rating }) {
       roomType: room.type,
       quantityAvailable: room.left,
       pricePerNight: toMoney(cityId, room.price),
+      amenities: room.amenities, // only for the mocks, see below
     })),
-    // Only for the mocks: GET /search has no such fields, so the handler removes them.
+    // Only for the mocks: GET /search has no city, rating or room amenities, so its handler removes them.
     cityId,
     rating,
   }

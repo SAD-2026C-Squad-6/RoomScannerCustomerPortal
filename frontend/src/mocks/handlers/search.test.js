@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { searchService } from '../../modules/search/services/searchService'
-import { TIMEOUT_KEYWORD } from './search'
+import { TIMEOUT_KEYWORD } from './searchRules'
 
 // Checks the GET /search mock against the External contract §4.
 
@@ -44,6 +44,12 @@ describe('GET /search mock', () => {
     expect(providers.length).toBeGreaterThan(0)
     expect(providers.every((p) => p.type === 'HOMESTAY')).toBe(true)
     expect(providers.every((p) => p.roomTypes.includes('SINGLE_TWIN') || p.amenities.includes('FREE_WIFI'))).toBe(true)
+  })
+
+  it('returns only the rooms that match, so the price on the card is of a matching room', async () => {
+    const maiHouse = async (criteria) => (await search(criteria)).providers.find((p) => p.name === 'Mai House')
+    expect((await maiHouse()).roomSummaries.map((room) => room.roomType)).toEqual(['SINGLE_TWIN', 'DOUBLE'])
+    expect((await maiHouse({ amenities: ['KITCHEN'] })).roomSummaries.map((room) => room.roomType)).toEqual(['DOUBLE'])
   })
 
   it('answers 504 PARTNER_TIMEOUT for the timeout keyword and 400 for wrong dates', async () => {
