@@ -29,6 +29,7 @@ Shared editor settings are in `.editorconfig` (2-space indent, 4 for Java and XM
 How to run the stack and how to add a module or a page are added here as #26 (backend), #27 (frontend) and #28 (docker-compose) are merged. Until then:
 
 - **Frontend (#27, merged):** see [frontend/README.md](frontend/README.md). In short: `cd frontend`, `npm ci`, `npm run dev`.
+- **Backend (#26):** see [backend/README.md](backend/README.md). In short: start the data stores in `infra/` (#28), then `cd backend` and `./mvnw spring-boot:run`.
 
 ## How we work
 

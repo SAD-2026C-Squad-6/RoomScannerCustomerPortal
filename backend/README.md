@@ -1,0 +1,132 @@
+# Customer Portal backend
+
+One Spring Boot application (a modular monolith): Spring Boot 4.2, Java 25, Maven (wrapper included),
+PostgreSQL with Flyway, two Redis servers, RustFS (S3-compatible) for avatars. Card #26.
+
+New to the structure? Read [docs/setup/backend-skeleton-guide.md](../docs/setup/backend-skeleton-guide.md) first:
+it explains the modules, layers, errors, migrations and tests with a worked example.
+
+## Run it
+
+1. **Start the data stores** (needs Docker Desktop, see [docs/setup/docker-guide.md](../docs/setup/docker-guide.md)):
+   ```bash
+   cd infra
+   cp .env.example .env        # first time only
+   docker compose up -d
+   ```
+2. **Make sure Java 25 is used:** `java -version` must say 25. If not, set `JAVA_HOME` to your JDK 25 folder
+   for this terminal, e.g. in Git Bash:
+   ```bash
+   export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-25.0.2.10-hotspot"   # your JDK 25 path
+   export PATH="$JAVA_HOME/bin:$PATH"
+   ```
+3. **Start the backend:**
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run            # Windows cmd/PowerShell: mvnw.cmd spring-boot:run
+   ```
+   It listens on http://localhost:8080. Flyway creates or updates the tables on start.
+4. **Check it:**
+   - http://localhost:8080/actuator/health shows `UP` for `db`, `redis` (auth + cache) and `objectStore`.
+     If one is `DOWN`, that store isn't running: check `docker compose ps` in `infra/`.
+   - http://localhost:8080/countries returns `{"countries":[...]}` (empty until the seed loader, #30).
+
+The settings in [application.yml](src/main/resources/application.yml) default to the values in
+`infra/.env.example`. If you changed a port in your `infra/.env`, set the same environment variable before
+starting the backend (e.g. `CORE_DB_PORT=5442`).
+
+**Without the compose stack:** run `TestCpBackendApplication` (in `src/test/java`) from your IDE. It starts a
+throwaway PostgreSQL in Docker for you. Redis and the object store will show `DOWN` in health.
+
+## Build and test
+
+```bash
+./mvnw verify
+```
+
+This is the same command CI runs on every PR. Docker must be running, because the full-app test starts a
+throwaway PostgreSQL (Testcontainers).
+
+## Layout
+
+```
+com.roomscanner.cp
+├─ account/          registration, login, Google sign-in, profile    ← has the worked example
+├─ search/           search and room lists (asks the Provider Portal)
+├─ bookingpayment/   orders, payments, booking commands, cancellations
+├─ premiumevents/    Premium membership, regional events, favourites
+├─ notification/     in-app notifications, live push, emails
+├─ review/           reviews, the review shards, rating statistics
+└─ shared/
+   ├─ error/         the one error format (ErrorResponse, ApiException, ApiExceptionHandler)
+   └─ config/        connection settings for Redis and the object store
+```
+
+Every module has the same four packages:
+
+| Package | Holds | Rule |
+|---|---|---|
+| `controller` | `@RestController` classes | Map HTTP to **one** service call and return a DTO. No rules, no repositories. |
+| `service` | `@Service` classes | The module's rules and `@Transactional`. **Other modules call these**, never another module's repository. |
+| `repository` | Spring Data repositories + JPA entities | Only this module's tables. Entities never leave the module. |
+| `dto` | Java `record`s | What goes in and out of the API, field names exactly as in the API contract. |
+
+## Adding an endpoint: copy the worked example
+
+`GET /countries` (CP-REG-S04) goes through every layer. Copy its shape:
+
+| Layer | File |
+|---|---|
+| controller | [account/controller/CountryController.java](src/main/java/com/roomscanner/cp/account/controller/CountryController.java) |
+| service | [account/service/CountryService.java](src/main/java/com/roomscanner/cp/account/service/CountryService.java) |
+| repository + entity | [account/repository/CountryRepository.java](src/main/java/com/roomscanner/cp/account/repository/CountryRepository.java), [Country.java](src/main/java/com/roomscanner/cp/account/repository/Country.java) |
+| dto | [account/dto/CountryListResponse.java](src/main/java/com/roomscanner/cp/account/dto/CountryListResponse.java), [CountryResponse.java](src/main/java/com/roomscanner/cp/account/dto/CountryResponse.java) |
+| table | [db/migration/core/V202612140100__account_country.sql](src/main/resources/db/migration/core/V202612140100__account_country.sql) |
+| web test (no DB) | [CountryControllerTest.java](src/test/java/com/roomscanner/cp/account/controller/CountryControllerTest.java) |
+| full-app test (real DB) | [CpBackendApplicationTests.java](src/test/java/com/roomscanner/cp/CpBackendApplicationTests.java) |
+
+- **Paths:** write them exactly as in the API contract (`/countries`, `/auth/login`). The frontend calls
+  `/api/...` and its dev proxy removes `/api`.
+- **Request bodies:** a `record` with Jakarta validation (`@NotBlank`, `@Email`, ...) and `@Valid` on the
+  controller parameter. Invalid input becomes `400 VALIDATION_FAILED` with `details` automatically.
+
+## Errors
+
+Every 4xx/5xx has the contract's error body:
+
+```json
+{ "code": "DUPLICATE_EMAIL", "message": "This email is already registered.", "details": [] }
+```
+
+- **For a business rule**, throw from the service:
+  `throw new ApiException(HttpStatus.CONFLICT, "DUPLICATE_EMAIL", "This email is already registered.");`
+  Use the code the API contract gives for that endpoint.
+- **Don't** write your own `@ExceptionHandler` or return error maps from controllers; the shared
+  [ApiExceptionHandler](src/main/java/com/roomscanner/cp/shared/error/ApiExceptionHandler.java) does it.
+- Codes the handler uses on its own: `VALIDATION_FAILED` (400), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404),
+  `METHOD_NOT_ALLOWED` (405), `INTERNAL_ERROR` (500; the cause goes to the log, never to the response).
+
+## Database changes: Flyway
+
+- Tables are created **only** by migration files in
+  [src/main/resources/db/migration/core/](src/main/resources/db/migration/core/). Hibernate only checks
+  that the entities match (`ddl-auto: validate`) and refuses to start if they don't.
+- **File name:** `V<yyyyMMddHHmm>__<module>_<what>.sql`, e.g. `V202612151430__account_customer.sql`.
+  The timestamp keeps versions unique when several people add migrations on different branches.
+- **Never edit a migration after it's merged to `dev`**: Flyway checks each file's checksum and stops if an
+  applied one changed. Add a new migration instead.
+- Column names and types follow the data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`).
+  For `char(n)` columns add `@JdbcTypeCode(SqlTypes.CHAR)` on the entity field (see `Country`).
+- Seed/test rows are not migrations; they belong to the seed loader (#30).
+- The review shards have their own databases and are opened by the review module (BE-M07), not here.
+
+## Redis and the object store
+
+- Two Redis servers with different jobs. Inject the one you need **by name**:
+  ```java
+  public LoginService(@Qualifier(RedisConfig.AUTH) StringRedisTemplate authRedis) { ... }
+  ```
+  `RedisConfig.AUTH`: revoked tokens, lockout counters, Google sign-in tickets (saved to disk).
+  `RedisConfig.CACHE`: rating statistics (disposable).
+- Avatars: inject `S3Client` (already path-style and pointed at RustFS) and `ObjectStoreSettings` for the
+  bucket name.
