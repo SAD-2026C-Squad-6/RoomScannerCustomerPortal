@@ -59,10 +59,12 @@ Numbers in brackets are the line numbers on the "BE - Booking and Payment" sheet
 
 ## 3. The interface and DTOs
 
-Package `com.roomscanner.cp.bookingpayment` (skeleton layout, #26):
+Package `com.roomscanner.cp.bookingpayment` (skeleton layout, #26, which follows the M1 BE design): the interface and
+its external DTOs live in **`bookingpayment/api/`**, the only package other modules may import. The service that
+implements it stays in `service/`. Premium's side is `com.roomscanner.cp.premium.api.PremiumApi` (#34).
 
 ```java
-// bookingpayment/service/BookingPaymentApi.java
+// bookingpayment/api/BookingPaymentApi.java
 // "Booking & payment API" — the module entry (BE-M03): the only interface other modules call. External DTOs only.
 public interface BookingPaymentApi {
 
@@ -78,14 +80,14 @@ public interface BookingPaymentApi {
     // "Check eligibility" for Review (line 17) is added here by the review card.
 }
 
-// bookingpayment/dto/PaySubscriptionRequest.java — external DTO
+// bookingpayment/api/PaySubscriptionRequest.java — external DTO
 public record PaySubscriptionRequest(
         UUID customerId,       // who pays (Stripe customer email/metadata)
         UUID subscriptionId,   // the PENDING_PAYMENT premium_subscription row Premium has just saved
         UUID purchaseKey       // the Idempotency-Key of POST /subscriptions
 ) {}
 
-// bookingpayment/dto/PremiumCheckout.java — external DTO
+// bookingpayment/api/PremiumCheckout.java — external DTO
 public record PremiumCheckout(
         String checkoutUrl,        // Stripe's hosted page: send the browser here
         Instant checkoutExpiresAt  // created + 30 minutes; unpaid by then → recordFailure
@@ -177,7 +179,8 @@ public PaymentService(..., ObjectProvider<PremiumApi> premiumApi) { this.premium
 premiumApi.getObject().activate(new PremiumPaymentSucceeded(...));
 ```
 
-Premium keeps a normal constructor parameter `BookingPaymentApi bookingPaymentApi`. The dev stub (§6) also takes
+Premium keeps a normal constructor parameter `BookingPaymentApi bookingPaymentApi` (imported from
+`bookingpayment.api`). The dev stub (§6) also takes
 `PremiumApi` lazily.
 
 ---
