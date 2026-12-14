@@ -27,7 +27,7 @@ also raises `schemaVersion` (`"1.0"` → `"1.1"`); adding an optional field does
 | **Where** | Team 11 hosts **one** Kafka broker in Docker on a machine with a stable public address | the address, the machine, a main + backup contact |
 | **How** | TLS + username/password (SASL/SCRAM), port 9092, firewall allows only our two teams, no VPN | the SCRAM variant, the Kafka version, how they send us the login and certificate |
 | **When** | broker up and topics created by **Fri 18 Dec**, connection tested by **Mon 21 Dec**, real messages in Sprint 4, kept running until the interview | that the dates work for them |
-| **What** | the same 7 topics, 1 partition each, 7-day retention; per-topic write/read permissions; message keys; resend rules | the 6 differences in §9 |
+| **What** | the same 7 topics, 1 partition each, 7-day retention; per-topic write/read permissions; message keys; resend, retry and replay rules | the 10 points in §9 |
 
 ---
 
@@ -124,15 +124,20 @@ the key, plus the topic settings the hosting plan (#38) left to this card.
 | Topic | Created by | Written by | Read by | Message key | Carries |
 |---|---|---|---|---|---|
 | `pp.requests` | PP | **CP** | PP | see §5 | CP's requests to PP: `catalogue.search`, `catalogue.provider.get`, `catalogue.cities.list`, `booking.quote.create`, `booking.create`, `booking.cancel`, `booking.eligibility.get`, `event.favorited` |
-| `pp.responses` | PP | **PP** | CP | `correlationId` | PP's replies to those requests |
+| `pp.responses` | PP | **PP** | CP | `correlationId` | PP's replies to those requests, except `event.favorited` (its answer comes on `cp.events`) |
 | `booking.outcome` | PP | **PP** | CP | `cpOrderId` | `booking.outcome.record`: booking confirmed, cancelled or rejected |
 | `payout.status` | PP | **PP** | CP | `cpOrderId` | `payout.status.record`: return-payout updates |
 | `cp.requests` | CP | **PP** | CP | `providerId` | PP's requests to CP: `rating.stats.get` |
 | `cp.responses` | CP | **CP** | PP | `correlationId` | CP's replies to `rating.stats.get`, and CP's acknowledgement (`recorded` / `duplicate`) of every `booking.outcome` and `payout.status` message |
-| `cp.events` | CP | **PP** | CP | `eventId` | `event.notification`: the event suggestion with its top 2 providers |
+| `cp.events` | CP | **PP** | CP | `eventId` | `event.notification`: the event suggestion with its top 2 providers. It **is the reply** to `event.favorited`: it repeats that request's `correlationId` (External contract 5c) |
 
 "Created by" follows the contract: CP creates `cp.events` itself (PP SRS, PP-EVENT-U01), so CP's login is allowed to
 create its three topics (§6).
+
+**The answer to `event.favorited` is `event.notification` on `cp.events`**, with the request's `correlationId`. There
+is no second answer on `pp.responses`. If PP can't make a suggestion, it still answers on `cp.events`: `ok: false`
+with the error, same `correlationId`. CP's resend logic (§7) waits on `cp.events` for this operation; waiting on
+`pp.responses` would resend a request that already succeeded, forever. Team 11 confirms this in §11.
 
 **Settings for every topic:**
 
@@ -169,17 +174,29 @@ Unchanged from the 3 Dec agreement; both contracts already match.
 
 ## 5. Message keys
 
-The key decides the partition. With one partition it doesn't change anything today, but it's fixed now so that adding
-partitions later can't break ordering.
+The key decides the partition. Every key below is a field the message already carries, so the sender never has to
+invent one.
 
 | Messages | Key | Reason |
 |---|---|---|
-| `booking.create`, `booking.cancel`, `booking.quote.create`, `booking.eligibility.get` | `cpOrderId` (eligibility: `bookingRef`) | everything about one order stays in order (a cancel never overtakes its create) |
-| `booking.outcome.record`, `payout.status.record` | `cpOrderId` | the per-order version numbers are applied in order |
+| `booking.create`, `booking.cancel` | `cpOrderId` | both are on `pp.requests`, so a cancel never overtakes its create |
+| `booking.quote.create` | `correlationId` | a quote comes **before** the order exists, so there is no `cpOrderId` yet (External 7a) |
+| `booking.eligibility.get` | `bookingRef` | the review check is about one booking (External 6c) |
+| `booking.outcome.record`, `payout.status.record` | `cpOrderId` | keeps each topic's messages for one order together |
 | `event.favorited`, `event.notification` | `eventId` | |
 | `rating.stats.get` | `providerId` | |
 | `catalogue.*` requests | `correlationId` | no ordering needed |
-| every reply (`pp.responses`, `cp.responses`) | `correlationId` | |
+| every other reply (`pp.responses`, `cp.responses`) | `correlationId` | |
+
+**What a key can't do.** A key keeps order **inside one topic** only. A booking outcome (`booking.outcome`) and a
+payout update (`payout.status`) for the same order can arrive in either order, for example payout v4 before
+cancellation v3. So CP never relies on arrival order across topics: it keeps the **last applied version of the booking
+part and of the payout part separately** (External 7e) and applies each message whose version is higher than the last
+one **for its own part**. In that example, with the booking part at v2, CP applies payout v4 and then still applies
+cancellation v3. §10 row 8 tests this.
+
+**Partitions stay at 1 until the interview.** Adding partitions moves keys to different partitions, which can reorder
+messages for one key in flight. It's a change to this frozen setup, so both teams would have to agree it first.
 
 ---
 
@@ -207,37 +224,74 @@ It is what the broker's access rules (ACLs) enforce, per login:
 
 ## 7. Resends, repeats and reply replay
 
-The 11 Dec rule, written once for both sides:
+The 11 Dec rule, written once for both sides, with the details both teams need to build it: what is stored, for how
+long, and what happens after a restart.
 
-1. The requester waits **5 s** for a reply.
-2. With no reply it resends **up to 3 times**, waiting **1 s, 3 s and 9 s** between tries. Each resend keeps the same
-   `messageId` and `correlationId`. On CP's side, Background jobs resend through the Partner client using the
-   `kafka_request` row (`request_id` = `correlationId`, `next_retry_at`, `attempt_count`; data dictionary §11).
-3. After the last resend the requester treats the partner as unavailable and **ignores any late reply**:
-   - **read requests are dropped**: `catalogue.*`, `booking.quote.create`, `booking.eligibility.get`,
-     `rating.stats.get`. A customer waiting on screen already got `504 PARTNER_TIMEOUT` after the first 5 s;
-   - **these are kept and retried later**, with the same `messageId`, until they get a reply: `booking.create`,
-     `booking.cancel`, `event.favorited`, and PP's `booking.outcome.record` and `payout.status.record` (until CP
-     acknowledges them). Nothing that moves money or sends a notification is ever lost. On CP's side, a booking
-     command stays `UNKNOWN` in `booking_command` and is retried with the same identity; a command's `messageId` is its
-     `core_outbox.message_id`.
-4. **Reply replay:** the receiver does the work once. For a `messageId` it has already handled, it answers again
-   without redoing the work:
-   - **PP** keeps its replies to CP's requests and sends the stored reply again;
-   - **CP** records each incoming PP message id in `inbox_message` (an outcome's `outcomeId`, otherwise the envelope
-     `messageId`). A repeated booking outcome or payout status is answered `duplicate` (point 5). A repeated
-     `rating.stats.get` only reads, so CP simply answers it again.
-   - These records are kept for at least **7 days** (the topic retention), so any resend or later retry is still
-     recognised.
-5. **Acknowledgements:** CP acknowledges each outcome and payout message on `cp.responses` with `recorded`, or with
-   `duplicate` when it had already applied it. PP resends an unacknowledged one by the same rule.
+**1. Resends.** The requester waits **5 s** for a reply. With no reply it resends **up to 3 times**, waiting **1 s, 3 s
+and 9 s** between tries. Each resend keeps the same `messageId` and `correlationId`.
+
+**2. After the last resend**, the requester treats the partner as unavailable:
+- **Read requests are dropped** and a late reply is ignored: `catalogue.*`, `booking.quote.create`,
+  `booking.eligibility.get`, `rating.stats.get`. A customer waiting on screen already got `504 PARTNER_TIMEOUT` after
+  the first 5 s. Asking again later is a **new** request with new ids.
+- **Commands are kept and retried later** with the same ids: `booking.create`, `booking.cancel`, `event.favorited`,
+  and PP's `booking.outcome.record` and `payout.status.record`. Nothing that moves money or sends a notification is
+  dropped. A late reply to a kept command is **still accepted**: on CP's side it closes the `UNKNOWN` booking command,
+  because the request stays open (`kafka_request.status = PENDING`) until a reply or the end of the retry window.
+
+**3. The retry window: 1 hour.** After the 1/3/9 s resends, a kept command is retried **every 60 seconds** for up to
+**1 hour** after its first send. That covers a backend restarting or a laptop waking up. After that the sender stops,
+marks it `FAILED` and alerts a person, who settles it with the other team. A booking command stays `UNKNOWN` until
+then: CP never books or charges again with new ids.
+
+The replay records in point 5 are kept for **7 days**, much longer than this window, so every resend is still
+recognised as a repeat. 7 days also matches the topic retention (§3): a consumer that restarts can read a message
+from the topic again even without a resend, and that has to be caught as a repeat too.
+
+**4. Same ids after a restart.** The ids of a kept command are saved **before** its first send, in the same database
+transaction as the business change, so a restart resends with exactly the same ids:
+- on CP's side, `messageId` = `core_outbox.message_id` and `correlationId` = `kafka_request.request_id` (data dictionary
+  §11). This covers `booking.create`, `booking.cancel` **and** `event.favorited` (the reminder job writes both rows when a
+  suggestion falls due);
+- on PP's side, the same for its outcome and payout messages (PP's own pending-message table).
+
+**5. Replay: the receiver does the work once and stores its answer.** For every request it handles, the receiver saves
+the **request's `messageId`, a hash of its body and the answer it sent**, and keeps them for at least **7 days**:
+- **A repeat** (same `messageId`, same hash) gets the **stored answer** again. The work is not redone, and a read is not
+  recomputed: a rating reply resent after a review changed must be the original reply, not a new page or
+  `COMMENTS_CHANGED`.
+- **A conflict** (same `messageId`, different body) is not processed. The receiver puts it aside for a person to check
+  (CP: `inbox_message.status = QUARANTINED`) and answers `ok: false`, `INVALID_REQUEST`, "messageId reused with a
+  different body".
+- **Order of steps:** save the answer, commit, then send. A crash after the commit and before the send is safe: the
+  resend gets the saved answer.
+- **On CP's side** this is `inbox_message`, keyed by the envelope `messageId` (an outcome's `outcomeId` as well, so a
+  repeated outcome sent under a new `messageId` is still caught). Today that table stores only what came in, so it gets
+  two columns for the answer: `response` and `responded_at` (§12, data dictionary). For a rating request the rating
+  is read from the review shard first, then the reply is saved in the core database and sent.
+- **On PP's side** PP keeps its replies to CP's requests the same way.
+
+**6. Acknowledgements for outcomes and payouts.** CP answers each `booking.outcome.record` and `payout.status.record`
+on `cp.responses`:
+- `recorded`: applied now (or ignored because its version is not higher for its part, §5); saved with the change in
+  one transaction;
+- `duplicate`: this `messageId` or `outcomeId` was already handled, for example because the first acknowledgement was
+  lost after a crash.
+
+Both mean "CP has it": PP stops resending on either. A message with no acknowledgement is resent by points 1–3.
 
 ---
 
 ## 8. Message bodies
 
 The bodies are those in the Internal contract (CP's side) and Team 11's External contract (PP's side). The Kafka body
-(`data`) is always the same as the REST body of the same operation. Only one body changed after 3 Dec:
+(`data`) is the REST body of the same operation, **plus every id that REST puts in the path or query string**, because
+a Kafka message has no URL. For example, `booking.cancel` carries `bookingRef` in `data` (REST:
+`POST /bookings/{bookingRef}/cancel`), `booking.eligibility.get` carries `bookingRef` and `customerId`,
+`catalogue.provider.get` carries `providerId` with the search fields, and `catalogue.search` carries its query fields.
+The names are the same as in REST.
+
+Only one body changed after 3 Dec:
 
 **`rating.stats.get` (PP → CP), comment paging** (agreed in chat on 13 Dec, PR #52):
 
@@ -264,6 +318,10 @@ What Team 11 must confirm so both documents say the same thing:
 | 4 | Topic permissions | "own request topics / own reply topics" | not written | **the table in §6** |
 | 5 | Rating comment paging | `commentsCursor` + `commentsLimit`, `COMMENTS_CHANGED` | `commentsCursor`, newest 20 | **§8** |
 | 6 | Hosting, dates, keys, partitions, retention, consumer groups | hosting plan only | not written | **§1, §2, §3, §5, §6** |
+| 7 | The answer to `event.favorited` | not written | `event.notification` on `cp.events` with the request's `correlationId` (5c) | **that message is the answer; errors come the same way; no reply on `pp.responses`** (§3) |
+| 8 | Ids in the URL on Kafka | not written | not written | **inside `data`, same names** (§8) |
+| 9 | Retry window and ids after a restart | "retried later" | "retried later" | **every 60 s for up to 1 hour, ids saved before the first send** (§7 points 3–4) |
+| 10 | Replay of answers | PP replays; CP re-reads ratings | PP replays stored replies | **both sides store the answer with the `messageId` and a body hash for 7 days; a different body is refused** (§7 point 5) |
 
 ---
 
@@ -278,10 +336,11 @@ shown in the evidence.
 | 2 | Address | each client is handed the public address, not `localhost` or a container name | Mon 21 Dec |
 | 3 | Logins and permissions | the right login works; a wrong password fails; each team can't write or read outside §6 | Mon 21 Dec |
 | 4 | Topics | exactly the 7 names, with the §3 settings; a misspelt topic is not created automatically | Mon 21 Dec |
-| 5 | Round trip | a test message each way on a temporary test topic agreed with the host, removed afterwards | Mon 21 Dec |
+| 5 | Round trip | a test message each way on a temporary topic `test.cp-pp`: the host creates it with write and read for both logins for that day only, then deletes the topic and those permissions | Mon 21 Dec |
 | 6 | Real messages | `catalogue.cities.list` CP → PP and back; `rating.stats.get` PP → CP and back; one `event.notification`; a booking with its outcome, payout status and acknowledgements | Sprint 4 |
-| 7 | Repeats | a resent message with the same `messageId` gets the same answer, and nothing happens twice | Sprint 4 |
-| 8 | Restart | the host restarts the broker with its volumes; topics and consumer positions are still there; both sides reconnect | Sprint 4 |
+| 7 | Repeats | a resent message with the same `messageId` gets the stored answer and nothing happens twice; a rating reply resent after a review changed is still the original; an answer whose send was cut off after the commit is sent on the resend; the same `messageId` with a different body is put aside | Sprint 4 |
+| 8 | Order across topics | payout v4 arrives before cancellation v3 while the booking part is at v2: CP applies both (§5) | Sprint 4 |
+| 9 | Restart | the host restarts the broker with its volumes; topics and consumer positions are still there; both sides reconnect. A backend restarted with a kept command pending resends it with the same ids | Sprint 4 |
 
 ---
 
@@ -317,17 +376,34 @@ answers everything at once. Their reply in the chat is the written confirmation 
 >    (The earlier wording "write only your own request topics, read only your own reply topics" would stop either of us
 >    answering, so we'd like to use this list for the broker's permissions.) Consumer groups: sea-cp and sea-pp (like
 >    the sea:cp / sea:pp names in our messages).
-> 7. **Message keys:** cpOrderId for booking messages and outcomes/payouts, eventId for events, providerId for rating
->    requests, correlationId for everything else.
-> 8. **Resends:** wait 5 s, then resend up to 3 times (1 s, 3 s, 9 s apart) with the same messageId. After that, read
->    requests are dropped; booking, cancel, outcome, payout and event messages are kept and retried later. A repeated
->    messageId never repeats the work: you send your stored reply again, and we answer "duplicate" for an outcome or
->    payout we already have. Your contract says 1/3/9 without the first 5 s wait. Could you add it?
-> 9. **Login on Kafka:** the username and password, plus the permissions above, replace the shared header on Kafka.
->    The header stays on REST calls. Your contract currently says every partner message carries it.
-> 10. **Rating comments:** rating.stats.get gets an optional commentsLimit (1–20, default 20) next to commentsCursor,
+> 7. **Message keys:** cpOrderId for booking create and cancel, outcomes and payouts; correlationId for a quote (there
+>    is no order yet); bookingRef for the review check; eventId for events; providerId for rating requests;
+>    correlationId for everything else. We keep one partition per topic until the interview.
+> 8. **Ids that REST puts in the address:** on Kafka they go inside data with the same names, for example bookingRef for
+>    a cancel and for the review check, and providerId for a provider's rooms.
+> 9. **The answer to an event request:** we'd treat your event.notification on cp.events (with our correlationId) as
+>    the answer to event.favorited, so you don't send anything on pp.responses for it. If you can't make a suggestion,
+>    you'd answer on cp.events too, with ok false and the error. If we resend the same request, you publish the same
+>    event.notification again. Is that OK, or would you rather send a separate short acknowledgement?
+> 10. **Resends:** wait 5 s, then resend up to 3 times (1 s, 3 s, 9 s apart) with the same messageId. After that, read
+>     requests are dropped; booking, cancel, outcome, payout and event messages are kept and retried every 60 seconds
+>     for up to an hour, then a person from each team settles it. Your contract says 1/3/9 without the first 5 s wait.
+>     Could you add it?
+> 11. **Repeats:** whoever receives a request saves the messageId, a hash of the body and the answer it sent, for at
+>     least 7 days. The same messageId again gets the saved answer, even for a read (so a resent rating request gets the
+>     first reply, not a new one). The same messageId with a different body is refused with INVALID_REQUEST. For your
+>     outcome and payout messages we answer "recorded" the first time and "duplicate" for a repeat; both mean we have
+>     it, so you can stop resending.
+> 12. **Outcomes and payouts in different topics** can arrive in either order, so we keep the last version of the
+>     booking part and of the payout part separately, as your contract says. Nothing to change on your side, just
+>     confirming.
+> 13. **Login on Kafka:** the username and password, plus the permissions above, replace the shared header on Kafka.
+>     The header stays on REST calls. Your contract currently says every partner message carries it.
+> 14. **Rating comments:** rating.stats.get gets an optional commentsLimit (1–20, default 20) next to commentsCursor,
 >     and two new errors: COMMENTS_CHANGED (start again from the first page) and INVALID_COMMENTS_LIMIT. This is
 >     what we agreed in chat on 13 Dec, so we only need it in your contract too.
+> 15. **Connection test:** on Mon 21 Dec, could you create a temporary topic test.cp-pp that both logins can write and
+>     read, just for that day, and delete it and its permissions afterwards?
 >
 > Thanks!
 
@@ -344,7 +420,10 @@ answers everything at once. Their reply in the chat is the written confirmation 
 - [ ] **CP–PP agreement**: the channels, resends and trust rules (the same three changes, in plain words).
 - [ ] **SharedDocumentation**: Team 12's contract files; Team 11 updates its own External contract (items 1, 3, 5 of §9).
 - [ ] **Data dictionary (Tài):** `inbox_message` "Enforced by" says "authenticate the PP caller (X-Service-Auth)":
-      add "on Kafka: the broker login and the §6 permissions".
+      add "on Kafka: the broker login and the §6 permissions". Add `response` (jsonb) and `responded_at` for the stored
+      answer (§7 point 5), keep rows at least 7 days, and note that `event.favorited` also goes through `core_outbox` +
+      `kafka_request` (§7 point 4). `kafka_request.next_retry_at`: after the 1/3/9 s resends, every 60 seconds up to
+      1 hour, then `FAILED`.
 - [ ] **Backend (Minh / Tài):** add the §1.5 Kafka settings to `application.yml` and `infra/.env.example` (values only
       in the private `.env`).
 - [ ] **Fake PP (#39)**: builds on §3–§8, on its own local broker.
