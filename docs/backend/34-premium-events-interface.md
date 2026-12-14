@@ -18,7 +18,7 @@ short PR"). Java is shown as signatures only; the code comes with the backend sk
 | **Premium module**: Premium status, buying the plan, activation after payment, the entitlement check other modules ask | Edward | ✅ all |
 | **Events** (in the Events & notifications module): regional event list, favourite / unfavourite, the favourites list | Edward | ✅ all |
 | Admin events: `POST /admin/events`, `PUT /admin/events/{eventId}` | not assigned yet | DTOs only (they share the `Event` shape); open question 1 |
-| Payment: Stripe checkout and webhook, the `PaymentPort` Premium calls | Ngọc Tài | what Premium **needs** from it (§4.4); the port itself is #33 |
+| Payment: Stripe checkout and webhook, the Booking & payment API (`BookingPaymentApi.paySubscription`) Premium calls | Ngọc Tài | what Premium **needs** from it (§4.4); the interface itself is #33 |
 | The 2-month reminder job (scan due favourites, send `event.favorited`) | Ngọc Tài | what it **reads** (`notify_at`, §5.5) |
 | Notifications (inbox, push, Premium expiry email) | Nhật Anh (#35) | what Premium **needs** from it (§4.5) |
 
@@ -123,7 +123,7 @@ interface PremiumInternalApi {
 1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge).
 2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS`.
 3. Otherwise save a `premium_subscription` row (`PENDING_PAYMENT`, `purchase_key` = the key, USD 100), then ask
-   Payment for a checkout page through `PaymentPort` (§4.4). The amount is fixed server-side; nothing comes from the client.
+   Payment for a checkout page through `BookingPaymentApi.paySubscription` (§4.4). The amount is fixed server-side; nothing comes from the client.
 
 ### 4.3 External API: `PremiumApi` (what other modules call)
 
@@ -158,22 +158,23 @@ record ExpiredPeriod(UUID subscriptionId, UUID customerId, LocalDate activeTo) {
 - **Renewal:** a new period starts at the later of `paidAt` and the end of the current period, so buying again early
   does not lose days. It ends one year later.
 
-### 4.4 What Premium needs from Booking & payment: `PaymentPort` (#33)
+### 4.4 What Premium needs from Booking & payment: "Pay subscription" (#33)
 
-Card #33 (Ngọc Tài) defines this port. What Premium needs from it:
+Card #33 (Ngọc Tài) defines it as the Booking & payment module's entry, named as on the M1 component diagram
+("Booking & payment API", line 15 "Pay subscription"; `docs/backend/33-payment-port.md`). What Premium needs from it:
 
 ```java
-interface PaymentPort {   // implemented by Booking & payment ("Pay subscription")
-    PremiumCheckout openPremiumCheckout(OpenPremiumCheckout request);
+interface BookingPaymentApi {   // the Booking & payment module entry; Premium uses only this method
+    PremiumCheckout paySubscription(PaySubscriptionRequest request);   // "Pay subscription"
 }
 
-record OpenPremiumCheckout(UUID customerId, UUID subscriptionId, UUID purchaseKey) {}   // amount fixed: USD 100
+record PaySubscriptionRequest(UUID customerId, UUID subscriptionId, UUID purchaseKey) {}   // amount fixed: USD 100
 record PremiumCheckout(String checkoutUrl, Instant checkoutExpiresAt) {}
 ```
 
 - The same `purchaseKey` again must return the same open page (the idempotency rule of 5a).
 - The payment result comes back later through `PremiumApi.activate` / `recordFailure` (§4.3), never as the return
-  value of `openPremiumCheckout`.
+  value of `paySubscription`.
 - **Dev stub until #33 is built:** returns `checkoutUrl = {frontend}/premium/result` and, after a few seconds, calls
   `activate` itself, so the whole flow works locally (the same idea as the frontend mocks). The stub is a bean of the
   **dev profile only** (`@Profile("dev")`), so it can never grant Premium in the deployed build.
