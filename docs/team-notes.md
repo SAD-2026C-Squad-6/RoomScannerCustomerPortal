@@ -41,7 +41,7 @@ Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The shor
 - [ ] **Minh (contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a `POST /subscriptions` and 7b `POST /payments` (#33 §4.4).
 - [ ] **Edward (#34 code):** the Payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes `BookingPaymentApi` normally (#33 §5.1).
 - [ ] **#37** Kafka with Team 11: `docs/infra/37-kafka-topics-freeze.md` covers hosting (where/how), the timeline (broker up Fri 18 Dec, connection test Mon 21 Dec, real messages 22–31 Dec) and the topic rules. PR open, Minh reviews. Then send its §11 message to Team 11 with the file attached, and do its §12 list once they confirm.
-- [ ] **#39** fake PP responder plan.
+- [ ] **#39** fake PP responder: plan in `docs/infra/39-fake-pp-responder-plan.md`, PR #68 open, Minh reviews. Built in Sprint 3 (its §9 has the card and "Done when" list).
 - [ ] **Send** the Kafka message to Team 11: #37 §11 now includes the hosting questions from the note "Ask Team 11 to confirm the Kafka setup" below, so one message covers both.
 - [ ] **Later (Sprint 3):** the Premium-expiry daily job and `timeZoneOf(cityId)` (note "Premium and events decisions"); the diagram updates (note "Diagram updates waiting").
 - [ ] **After #60 and #63 merge:** remove the local work folders `RSCP-26` and `RSCP-28` (`git worktree remove`).
