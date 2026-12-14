@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../shared/config/apiPaths'
 import { eventHandlers } from './handlers/events'
+import { notificationHandlers } from './handlers/notifications'
 import { reviewHandlers } from './handlers/reviews'
 
 // Mock responses copied from the API contract examples.
@@ -47,4 +48,5 @@ export const handlers = [
 
   ...reviewHandlers,
   ...eventHandlers,
+  ...notificationHandlers,
 ]

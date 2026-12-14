@@ -294,7 +294,8 @@ Missing stars, an option from the wrong group or more than 1,000 words → 400. 
 `PREMIUM_REQUIRED`. An unknown event → 404 `EVENT_NOT_FOUND`.
 
 **Notifications** start with one notice of each kind, two of them unread. The mock socket answers `auth` with
-`auth.ok`, then sends one live booking notice.
+`auth.ok`, then sends one live booking notice (only the first time, not on every
+reconnect). A wrong first message closes the socket with `4401`. An unknown notice → 404 `NOTIFICATION_NOT_FOUND`.
 
 Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the mocks against the contract.
 

@@ -20,7 +20,7 @@ function daysFromNow(days, time) {
 const event = (fields) => ({ version: 1, status: 'PUBLISHED', ...fields })
 
 // Soonest first, like the backend.
-const EVENTS = [
+export const EVENTS = [
   event({
     // Starts at 20:00 UTC: already the next day in Sydney. Good for checking the city time zone.
     eventId: 'mock-event-jazz', name: 'Sydney Harbour Jazz Festival', cityId: 'AU-SYD', timeZone: 'Australia/Sydney',
