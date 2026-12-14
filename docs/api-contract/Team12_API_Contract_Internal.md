@@ -1,10 +1,10 @@
 # RoomScanner API Contract — Customer Portal (CP) · Internal endpoints
 
-> **14 Dec 2026 · Draft for review.** Proposed Milestone 2 changes are tracked in [Customer Portal PR #59](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/59). The current baseline remains on `dev` pending team review. Partner-facing changes require Team 11 review before synchronization.
+> **15 Dec 2026 · Draft for review.** Proposed Milestone 2 changes are tracked in [Customer Portal PR #59](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/59). The current baseline remains on `dev` pending team review. Partner-facing changes require Team 11 review before synchronization.
 
-**Status:** Draft 13 Dec synchronization over the shared baseline agreed on 2026-11-27; new approval gates are listed above; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+**Status:** Milestone 2 draft based on the agreement of 2026-11-27. See the review requirements above and the earlier decisions in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-13 (draft contract sync; prior update 2026-12-11) (added §4: the frontend's search and room-list calls; Squad Meeting 2 decisions: search fields, resends, Kafka access, event suggestions) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-15 (draft contract sync over the 11 Dec baseline) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -787,15 +787,16 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "subscriptionId": "string",
   "purchaseStatus": "PENDING_PAYMENT",
   "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
-  "checkoutExpiresAt": "date-time"  // 30 minutes (Stripe's shortest page lifetime); unpaid by then → FAILED
+  "checkoutExpiresAt": "date-time"  // planned closure after 30 minutes. Wait for a confirmed unpaid expiry before reporting FAILED
 }
 // Response 409 → Error "PAYMENT_IN_PROGRESS" (another purchase is still waiting for payment — resend its key)
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
 // Recheck GET /subscriptions/me. Retry this same purchase explicitly with the original key only.
 // Reconcile any uncertain Session before another purchase. A 502 does not establish payment failure.
 // Stripe sends the browser back to {frontend}/premium/result, or to {frontend}/premium/result?cancelled=true when the
-// customer leaves Stripe's page. That page reads GET /subscriptions/me while lastPurchase.purchaseStatus is
-// PENDING_PAYMENT, with the same timing and buttons as the booking result page (7b); the browser coming back is
+// customer leaves Stripe's page. Match lastPurchase.subscriptionId to this account's saved subscriptionId before
+// using the result. Missing or mismatched IDs leave this purchase unresolved. See 7b for proposed recovery.
+// For a matching PENDING_PAYMENT, use the bounded checks in 7b. The browser returning from Stripe is
 // never taken as proof of payment.
 
 // GET /subscriptions/me — Response 200
@@ -1351,8 +1352,10 @@ the booking list, one order) and the Stripe webhook.
 ### <a id="ep-orders"></a>7g. Start checkout — quote + draft order  `[Internal]`  · M
 `POST /orders` — the customer has chosen a room, dates, quantity and tourist counts. CP asks PP for the quote
 (7a) and creates its own **draft order** holding it, so the customer sees the exact price before paying.
-Nothing is reserved yet: rooms are booked only after a successful payment (7b → 7c). A draft that is not paid
-before `expiresAt` expires; the customer starts again with a new order.
+A draft reserves no rooms. CP sends the booking request only after successful payment (7b → 7c).
+After `expiresAt`, stop offering payment on the quote and check the existing order (7j).
+Offer a replacement order only when CP confirms no attempt started or the attempt failed, with no unresolved creation.
+An expired `DRAFT` can still have a pending payment. A successful payment follows the existing order through 7c and 7e.
 
 **Frontend terms:** the frontend's "booking draft" is this draft order (`orderId`, total, `expiresAt`). Its
 "booking order" is the booking CP sends to PP after the payment (7c, `booking.create`).
@@ -1565,6 +1568,11 @@ order and its copy of PP's booking)
 **Purpose:** Show the payment result without trusting the browser's return from Stripe, and show one booking's details.
 **SRS:** CP-BOOK-S02, CP-MONEY-M01.
 
+**Proposed CP status mapping for review.** With no payment attempt return `NOT_STARTED`. Expose internal
+`CREATED`, `PENDING` and `UNKNOWN` as `PENDING` until the outcome is resolved. Preserve `SUCCEEDED` and `FAILED`.
+A decline on a still-open page, an expired quote or a lost response cannot by itself establish `FAILED`.
+If an earlier creation request is still unresolved, a single read of `NOT_STARTED` cannot authorize a replacement.
+
 **Schema**
 
 ```jsonc
@@ -1579,12 +1587,12 @@ order and its copy of PP's booking)
   "checkOut": "date",
   "quantity": "integer",
   "total": {},                           // Money — the quote total (charged once paid)
-  "status": "DRAFT|AWAITING_PP|PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",  // as in 7f, plus DRAFT = not paid yet
+  "status": "DRAFT|AWAITING_PP|PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",  // as in 7f, plus DRAFT = no confirmed payment yet
   "returnPayoutStatus": "PENDING|SUCCEEDED|FAILED|null",
   "reviewId": "string|null",
   "paymentStatus": "NOT_STARTED|PENDING|SUCCEEDED|FAILED",  // the latest attempt; PENDING until Stripe's webhook (7i) settles it
   "failureReason": "string|null",       // exact gateway cause when FAILED (CP-MONEY-M01)
-  "expiresAt": "date-time"              // pay before this time; a DRAFT past it has expired — start again with POST /orders
+  "expiresAt": "date-time"              // quote deadline. Check paymentStatus before offering a replacement (7g)
 }
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order, or it belongs to another customer)
 ```
@@ -1641,7 +1649,9 @@ On every `auth.ok`, buffer frames while fetching the newest inbox page and merge
 
 Refresh membership on reconciliation. Until an authoritative expiry boundary is available, #42 proposes checking only membership every 60 seconds while Premium content is visible. Hide that content and invalidate stale counts on a failed check. On expiry, purge EVENT payloads, including toasts and cached pages, and reload visible counts. Guard frames and REST responses by account, session and entitlement generation so stale responses cannot restore hidden data.
 
-**Proposed visibility (#35 and #42).** Save an authorized IN_APP notice with immutable `published_at` in the caller's core transaction. It becomes visible on commit, regardless of socket success. EMAIL has no publication time. GET and workers never publish. For EVENT, bind the original favorite instance and expected event version to the outgoing request in CP. Verify that context and current Premium, status and timing through commit. Definitive ineligibility creates no notice. Unknown eligibility remains retryable. Recheck before live delivery, including queued sends. Suppressing a later push preserves published history and read state.
+**Proposed visibility (#35 and #42).** Save an authorized IN_APP notice with immutable `published_at` in the caller's core transaction. It becomes visible on commit, regardless of socket success. EMAIL has no publication time. GET and workers never publish. For EVENT, bind the original favorite instance and expected event version to the outgoing request in CP. Verify that context and current Premium, status and timing through commit. Definitive ineligibility creates no notice. Unknown eligibility before publication or queue acceptance remains retryable. If the worker finds definitive ineligibility after publication but before queue acceptance, suppress the push and preserve the published row and read state.
+
+**Queued EVENT delivery proposal (#42).** Check eligibility again immediately before sending. After queue acceptance, discard an ineligible frame. If the check is unavailable, send no payload and close the affected connection with 1011 so the client can recover through REST. Neither case changes the worker’s accepted result, publication time or read state.
 
 List only the customer's published IN_APP notices. Published EVENT history survives unfavorite, is hidden while Premium is inactive and can reappear after confirmed renewal. Apply the same visibility to pages, totals, counts and mark-read. BOOKING and SUBSCRIPTION remain available to standard customers. Keep routing, publication and eligibility metadata private.
 

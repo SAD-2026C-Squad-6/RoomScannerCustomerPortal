@@ -1,10 +1,10 @@
 # RoomScanner API Contract — Customer Portal (CP) · External exchanges
 
-> **14 Dec 2026 · Draft for review.** Proposed Milestone 2 changes are tracked in [Customer Portal PR #59](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/59). The current baseline remains on `dev` pending team review. Partner-facing changes require Team 11 review before synchronization.
+> **15 Dec 2026 · Draft for review.** Proposed Milestone 2 changes are tracked in [Customer Portal PR #59](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/59). The current baseline remains on `dev` pending team review. Partner-facing changes require Team 11 review before synchronization.
 
-**Status:** Draft 13 Dec synchronization over the shared baseline agreed on 2026-11-27; new approval gates are listed above; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+**Status:** Milestone 2 draft based on the agreement of 2026-11-27. See the review requirements above and the earlier decisions in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-13 (draft contract sync; prior update 2026-12-11) (Squad Meeting 2 with Team 11: search fields, codes, filter rule, event ranking, resends, Kafka access) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-15 (draft contract sync over the 11 Dec baseline) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -205,7 +205,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 |---|---|---|---|
 | `INSUFFICIENT_AVAILABILITY` | 409 | 7a, 7c | not enough free rooms; in 7c the paid order is rejected and the money returned (7e `REJECTED`) |
 | `AMOUNT_MISMATCH` | 409 | 7c | the paid amount is not the quote total; rejected and returned the same way |
-| `QUOTE_EXPIRED` | 409 | 7c | paid after the quote expired; rejected and returned the same way (CP closes the payment page when the quote expires, so this should not happen) |
+| `QUOTE_EXPIRED` | 409 | 7c | `paidAt` falls after the quote deadline. PP rejects the order and returns the payment even if Checkout closure was delayed |
 | `CANCELLATION_CLOSED` | 409 | 7d | the first stay day has started in the property's time zone |
 | `NOT_FOUND` | 404 | any | unknown provider, room, quote or booking |
 | `INVALID_REQUEST` | 400 | any | a field is missing or wrong; `details[]` names it |
@@ -956,7 +956,7 @@ S02, PP-BOOK-S01.
     "packageId": "string",
     "version": "integer"
   },
-  "expiresAt": "date-time"                // CP must charge before this time, or request a new quote
+  "expiresAt": "date-time"                // quote deadline for payment.paidAt (7b). Resolve any prior attempt before requesting a replacement quote
 }
 // PP → CP response 409 — Error "INSUFFICIENT_AVAILABILITY"
 ```
@@ -1018,16 +1018,28 @@ read with `GET /orders/{orderId}` (7j).
 
 **The payment result page**
 
-- While `paymentStatus` is `PENDING`, the page asks `GET /orders/{orderId}` (7j) again: every **2 seconds** for the
+- On a normal return with `paymentStatus` still `PENDING`, the page asks `GET /orders/{orderId}` (7j) again: every **2 seconds** for the
   first 30 seconds, then every **5 seconds**, for at most **2 minutes**. It stops as soon as the status is
   `SUCCEEDED` or `FAILED`. Stripe's webhook usually arrives within a few seconds.
 - After 2 minutes it stops asking and says the payment is still being confirmed, with a **Check again** button.
   Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
 - While the browser tab is hidden it pauses, and asks once when the tab is shown again.
-- With `cancelled=true` the page does not ask again. **Back to payment** resends `POST /payments` with the **same**
-  Idempotency-Key, which returns the same open checkout page; a new key gets `409 PAYMENT_IN_PROGRESS` while that
-  page is open. After confirmed `FAILED`, use a new key only if the order is still payable. An expired quote requires a new order.
-- The Premium result page (5a) follows the same rules with `GET /subscriptions/me` and `POST /subscriptions`.
+- **Proposed return handling for CP review (#40, #43).** On `cancelled=true`, restore the session and read the order once.
+  The flag only means the customer left Checkout. Do not claim that nothing was charged. Offer **Check again** while
+  the result is unresolved. Do not start a new attempt automatically.
+- **Back to payment** can resume an existing open Session while the order is payable. Resend `POST /payments`
+  with the original order and Idempotency-Key. A different key gets `409 PAYMENT_IN_PROGRESS` while the Session is open.
+  If the key is missing, do not manufacture a replacement to resume the attempt. For a retry with a new key, require
+  a confirmed `FAILED` attempt and a still-payable order.
+- **Quote expiry.** Stop offering payment on this quote. Read `GET /orders/{orderId}` before offering a replacement.
+  A deadline or `409 ORDER_EXPIRED` alone cannot establish failure. If the attempt is pending or its outcome is
+  unknown, use the bounded checks above for the existing order. If it succeeded, show that order and any PP rejection or return payout.
+  Offer a fresh order only after CP confirms there was no attempt or that it failed, with no unresolved creation.
+- **Proposed Premium recovery (5a).** Read `GET /subscriptions/me` on return. Use `lastPurchase.purchaseStatus` for
+  this purchase only when `lastPurchase.subscriptionId` matches the saved `subscriptionId` for the current account.
+  A missing or mismatched ID leaves the original attempt unresolved. Do not infer its outcome from a later purchase.
+  Use the original purchase key only for explicit recovery of that same purchase. Do not start another purchase
+  while the result is uncertain. Premium has no booking quote deadline.
 
 **Schema**
 
@@ -1048,7 +1060,7 @@ read with `GET /orders/{orderId}` (7j).
   "checkoutExpiresAt": "date-time"  // planned CP closure deadline = order expiresAt. Verify actual closure separately.
 }
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
-// Response 409 → Error "ORDER_EXPIRED" (past the order's expiresAt — start again with POST /orders)
+// Response 409 → Error "ORDER_EXPIRED" (quote deadline passed). Check the existing order and attempt as above.
 // Response 409 → Error "ALREADY_PAID" (the order already has a successful payment)
 // Response 409 → Error "PAYMENT_IN_PROGRESS" (an attempt with another key is still open — resend that key to get its page back)
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
