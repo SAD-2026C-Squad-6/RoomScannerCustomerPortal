@@ -91,7 +91,7 @@ Your convention. The REST endpoints in the sections below are the Medium version
 
 ---
 
-> **13 Dec paging addendum, pending this contract-sync review:** E10 uses the same cursor/limit on REST and Kafka; invalid limit → `INVALID_COMMENTS_LIMIT` (400 REST), invalid cursor → `INVALID_CURSOR` (400), review changes between pages → `COMMENTS_CHANGED` (409). Restart from page one on change. Team 11 agreement is recorded by Tai in PR #52; this commit does not independently attest to the squad chat. See [review gates](../Contract-Sync-Review.md).
+> **E10 paging addendum, pending review.** Tài recorded the 13 Dec cursor, limit and restart agreement in PR #52. REST and Kafka use the same cursor and limit. Invalid limit → `INVALID_COMMENTS_LIMIT` (400 REST). Invalid cursor → `INVALID_CURSOR` (400). A valid cursor after a review change → `COMMENTS_CHANGED` (409). **Proposed clarification for Team 11** — at or after 15 minutes, expiry takes precedence and returns `INVALID_CURSOR`. Restart from page one without a cursor after either cursor error, preserving provider, scope and limit. Kafka uses the error code without an HTTP status.
 
 ## 6. Premium discount packages — PP SRS §2.8 · CP SRS §3 "Premium room discounts"
 

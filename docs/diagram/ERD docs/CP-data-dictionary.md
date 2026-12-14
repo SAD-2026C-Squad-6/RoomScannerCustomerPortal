@@ -66,7 +66,7 @@
 | **Core DB** | PostgreSQL (Supabase dev / Docker deploy) | [§4 Identity and login](#g-identity): [`account`](#tbl-account), [`sso_identity`](#tbl-sso_identity), [`customer`](#tbl-customer), [`activation_token`](#tbl-activation_token), [`refresh_token`](#tbl-refresh_token)<br>[§5 Reference data](#g-reference): [`country`](#tbl-country), [`currency`](#tbl-currency), [`city`](#tbl-city)<br>[§6 Premium membership](#g-membership): [`premium_subscription`](#tbl-premium_subscription)<br>[§7 Regional events](#g-events): [`regional_event`](#tbl-regional_event), [`event_favorite`](#tbl-event_favorite)<br>[§8 Notifications](#g-notifications): [`notification`](#tbl-notification), [`notification_suggestion`](#tbl-notification_suggestion)<br>[§9 Booking and payment](#g-booking): [`booking_order`](#tbl-booking_order), [`payment_attempt`](#tbl-payment_attempt), [`booking_command`](#tbl-booking_command), [`booking_mirror`](#tbl-booking_mirror), [`return_payout`](#tbl-return_payout)<br>[§10 Reviews and rating statistics](#g-reviews): [`review_shard`](#tbl-review_shard), [`review_bucket_map`](#tbl-review_bucket_map), [`review_locator`](#tbl-review_locator)<br>[§11 Integration (Kafka, outbox, inbox)](#g-integration): [`core_outbox`](#tbl-core_outbox), [`inbox_message`](#tbl-inbox_message), [`kafka_request`](#tbl-kafka_request) |
 | **Review shard 0 and shard 1** | PostgreSQL, identical schema on each shard | [§10 Reviews and rating statistics](#g-reviews): [`provider_review_state`](#tbl-provider_review_state), [`rating_category`](#tbl-rating_category), [`feedback_option`](#tbl-feedback_option), [`review`](#tbl-review), [`review_score`](#tbl-review_score), [`review_feedback`](#tbl-review_feedback), [`review_archive`](#tbl-review_archive), [`review_outbox`](#tbl-review_outbox) |
 | **Provider Portal (Group 11)** | Their database — Group 11's real tables on the shared ERD; §12 lists the fields CP uses | [§12 Provider Portal tables (Group 11)](#g-pp): [PP `City`](#tbl-pp_city), [PP `Branch`](#tbl-pp_branch), [PP `Provider Account`](#tbl-pp_provider), [PP `Room Identity`](#tbl-pp_room), [PP `Discount Package`](#tbl-pp_discount_package), [PP `Quote`](#tbl-pp_quote), [PP `Booking`](#tbl-pp_booking), [PP `Return Payout`](#tbl-pp_return_payout) |
-| **Auth Redis** (dedicated) | Redis | `revoked:{jti}`, `login-fail:{account_id}`, `login-lock:{account_id}`, `sso-state:{state}`, `sso-ticket:{ticket}` — [§4 Identity and login](#g-identity) |
+| **Auth Redis** (dedicated) | Redis | `revoked:{jti}`, `login-fail:{account_id}`, `login-lock:{account_id}`, `sso-state:{stateDigest}`, `sso-ticket:{ticketDigest}` — [§4 Identity and login](#g-identity) |
 | **Cache Redis** | Redis | `rating:{provider_id}:{statistics_version}`, 60 s TTL — [§10 Reviews and rating statistics](#g-reviews) |
 | **Object storage** | S3-compatible | resized avatars, `customer.avatar_object_key` — [§4 Identity and login](#g-identity) |
 
@@ -79,7 +79,7 @@
 
 **Tables:** [`account`](#tbl-account) · [`sso_identity`](#tbl-sso_identity) · [`customer`](#tbl-customer) · [`activation_token`](#tbl-activation_token) · [`refresh_token`](#tbl-refresh_token)
 
-**Not in tables:** the dedicated **Auth Redis** holds `revoked:{jti}`, `login-fail:{account_id}` and `login-lock:{account_id}` (CP-LOGIN-M02–M04). For Google sign-in it also holds `sso-state:{state}` (the sign-in state and its PKCE verifier) and `sso-ticket:{ticket}` (the one-time ticket the frontend exchanges for a session, deleted on first use); both expire after 10 minutes (CP-REG-U01, CP-LOGIN-U01). Resized avatars live in **object storage**, referenced by `customer.avatar_object_key` (CP-PROFILE-M01).
+**Not in tables:** the dedicated **Auth Redis** holds `revoked:{jti}`, `login-fail:{account_id}` and `login-lock:{account_id}` (CP-LOGIN-M02–M04). For Google sign-in, `sso-state:{stateDigest}` holds the PKCE verifier, nonce, redirect URI and browser-binding digest. `sso-ticket:{ticketDigest}` holds the verified identity, intended purpose and binding digest. Derive suffixes with SHA-256. Each record expires ten minutes after issue. Atomically consume only on matching binding and, for a ticket, matching purpose (CP-REG-U01, CP-LOGIN-U01). Resized avatars live in **object storage**, referenced by `customer.avatar_object_key` (CP-PROFILE-M01).
 
 **Relationships**
 
@@ -394,19 +394,21 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `favorite_instance_id` | `uuid` | REF | yes | event_favorite.favorite_id that triggered it |
 | `event_version` | `bigint` |  | yes | event version shown |
 | `channel` | `text` |  |  | 'IN_APP' | 'EMAIL' |
-| `content_snapshot` | `jsonb` |  |  | title, body, city search link (/search?cityId=…) |
-| `dedupe_key` | `text` | UQ |  | includes customer, kind, channel and stable business identity (e.g. outcome, favourite instance + version, or subscription period/event); retry preserves it |
+| `content_snapshot` | `jsonb` |  |  | Plain text title and body plus kind-specific details (EVENT, including city search link, BOOKING or SUBSCRIPTION). Suggestions remain separate. Use favorite_instance_id and event_version for private delivery checks. Keep correlation data out of the public DTO. |
+| `dedupe_key` | `text` | UQ |  | Customer + channel + stable event identity. BOOKING uses order id and PP version, EVENT uses favorite instance and expected version, PREMIUM_ACTIVATED and PREMIUM_EXPIRED each use their kind of change and subscription id. Preserve the key on retries. |
 | `delivery_status` | `text` |  |  | PENDING / SENT / FAILED / SUPPRESSED; delivery handling, not proof of browser display |
-| `published_at` | `timestamptz` |  | yes | First authorized IN_APP inbox publication; immutable once set, independent of socket success; accepted in #51, migration/ERD update pending |
+| `published_at` | `timestamptz` |  | yes | Immutable on authorized IN_APP save, visible on commit. NULL for EMAIL. Timing proposed in #35/#42. ERD and migration pending. |
 | `created_at` | `timestamptz` |  |  | now() |
 | `delivered_at` | `timestamptz` |  | yes |  |
 | `read_at` | `timestamptz` |  | yes | in-app only |
 
 **Rules:** `num_nonnulls(event_id, order_id, subscription_id) = 1` · `kind matches the non-null subject column`
 
-**Indexes:** `(customer_id, created_at DESC)`
+**Indexes:** `(customer_id, created_at DESC, notification_id DESC)`
 
-**Enforced by:** Notification service transaction publishes eligible IN_APP work and sets published_at; no GET side effect. Only definitively ineligible unpublished work is SUPPRESSED; dependency outage retries. Published history is retained, but EVENT history is hidden when Premium is inactive. Apply the same visibility predicate to inbox pagination, counts and mark-read. For IN_APP only, SENT/delivered_at means best-effort delivery workflow completed, never browser receipt. EMAIL retains its channel-specific send outcome and dedupe; it does not use inbox published_at. Socket send occurs after commit. See contract-sync draft and #51; the diagram and migration must be updated separately.
+**Enforced by:** Notification joins the caller's core transaction. Validate eligibility through commit. For EVENT, correlate the original favorite instance and expected version with the request before checking current state. Store that request context durably in CP without extending the PP wire contract. Definitive ineligibility creates no visible notice. On dependency failure retry the input. Insert suggestion children and outbox work only when the corresponding channel row was inserted.
+
+For IN_APP, publish on save. Recheck eligibility before sending after commit. A later disqualification ends the push as SUPPRESSED while preserving publication and read history. Retry transient failures. SENT and delivered_at describe completed best-effort handling, including offline completion. Neither indicates browser receipt. EMAIL has separate delivery handling. Hide published EVENT history while Premium is inactive. Apply identical visibility to list, counts and mark-read. The first successful read sets read_at once.
 
 #### <a id="tbl-notification_suggestion"></a>`notification_suggestion`
 *Core DB* — The top-2 provider suggestions PP returned for an event notification (display snapshot, not inventory).  
@@ -507,7 +509,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `gateway` | `text` |  |  | e.g. 'STRIPE_SANDBOX' |
 | `gateway_payment_ref` | `text` | UQ | yes | payment_ref sent to PP |
 | `checkout_session_id` | `text` | UQ | yes | Stripe Checkout Session id (cs_…), saved when the page is created. Used to give a retry the same page, to close the page at expiry, and to match Stripe's webhook to this attempt |
-| `checkout_expires_at` | `timestamptz` |  | yes | when CP closes the page: the order's `expires_at` for a booking, 30 minutes after creation for Premium |
+| `checkout_expires_at` | `timestamptz` |  | yes | planned closure deadline, independent of confirmed gateway closure — the order's `expires_at` for a booking, 30 minutes after creation for Premium |
 | `idempotency_key` | `uuid` | UQ |  | booking: Idempotency-Key header of POST /payments; Premium: derived from purchase_key. Forwarded to the gateway |
 | `amount_minor` | `bigint` |  |  | = order total / 10000 USD |
 | `currency` | `char(3)` | FK |  | → currency |
@@ -870,7 +872,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `reply_topic` | `text` |  |  | e.g. 'pp.responses' |
 | `operation` | `text` |  |  | e.g. 'booking.create' (one request channel per portal; this says what was asked) |
 | `aggregate_type` | `text` |  |  | 'BOOKING_ORDER' | 'EVENT_FAVORITE' | 'SEARCH' … |
-| `aggregate_key` | `text` |  |  |  |
+| `aggregate_key` | `text` |  |  | Proposed for EVENT_FAVORITE pending #35/#37 review. Persist `<favorite UUID>:<scheduled_event_version>` with the request before sending. On reply resolve by correlationId and compare both original values. Keep this key out of the PP payload. |
 | `payload` | `jsonb` |  |  | request body |
 | `status` | `text` |  |  | 'PENDING' | 'REPLIED' | 'FAILED' |
 | `attempt_count` | `integer` |  |  | default 0 |

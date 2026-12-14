@@ -1,6 +1,6 @@
 # RoomScanner API Contract — Customer Portal (CP) · External exchanges
 
-> **13 Dec contract-sync draft:** changes in this branch are for coordinated review, not implemented or fully approved. See [review gates and source decisions](Contract-Sync-Review.md). Existing accepted baseline remains on `dev` until this PR is approved and merged.
+> **14 Dec 2026 · Draft for review.** Proposed Milestone 2 changes are tracked in [Customer Portal PR #59](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/59). The current baseline remains on `dev` pending team review. Partner-facing changes require Team 11 review before synchronization.
 
 **Status:** Draft 13 Dec synchronization over the shared baseline agreed on 2026-11-27; new approval gates are listed above; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
@@ -593,6 +593,8 @@ count, and a subcategory's percentages can add up to more than 100 % (two picks 
 
 **Rating comment pagination — recorded Team 11 agreement (Tai, PR #52, 13 Dec):** REST query and Kafka `rating.stats.get` payload both accept optional `commentsCursor` (opaque string) and `commentsLimit` (integer 1–20, default 20). Preserve `providerId` and optional `scope`; the response's `commentsCursor` is the next cursor or null. Unsupported limit => `INVALID_COMMENTS_LIMIT` (400 REST). Malformed/cross-query cursor => `INVALID_CURSOR` (400 REST). If review data changes between pages, return `COMMENTS_CHANGED` (409 REST); discard the old page sequence and restart without a cursor. Kafka returns the same code through its error envelope. Do not mix pages from different versions or expose internal shard/version fields.
 
+**Proposed expiry clarification (#36).** At or after the 15-minute cursor expiry return `400 INVALID_CURSOR`, even if reviews also changed. Reserve `409 COMMENTS_CHANGED` for an otherwise valid cursor from an older generation. For either error discard the old pages and request page one without `commentsCursor`, preserving provider, scope and limit. Use a fresh request identity for a new Kafka read. The error envelope carries the code without an HTTP status field.
+
 When scope excludes OVERALL, `overall`, `comments`, `commentsCursor` are null; a supplied cursor is invalid and commentsLimit is ignored (validate its range if supplied). When OVERALL is selected, comments is an array (possibly empty). A selected category with zero ratings has average null/count 0; unselected categories are null. Category feedback includes all six configured options with count/percent, including zeros; Overall has no preset feedback. Percent denominator is category review count, so options can sum above 100%. Review eligibility counts active reviews: deletion permits a later review for the booking.
 
 ```jsonc
@@ -820,7 +822,7 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 ```
 
 **Agreed with Group 11 (B6):**
-- Baseline path/response ownership: CP calculates; PP displays and never recalculates (PP-RATING-M01). The new paging and draft null/error refinements are separately labelled above and need the review gates in Contract-Sync-Review.md.
+- CP calculates and PP displays the result (PP-RATING-M01). Team 11 still needs to review the draft expiry, rounding, null and error refinements.
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
 - PP's REST calls are authenticated with `X-Service-Auth` (A10); on Kafka, PP's own username and password. REST stays the fallback for the Kafka operation.
 - **Provider level (Squad Meeting 2):** a rating request names one `providerId` only, with no branch. A review is about
@@ -1009,8 +1011,8 @@ read with `GET /orders/{orderId}` (7j).
    The browser coming back is **never** taken as proof of payment.
 4. Stripe's signed webhook (7i) settles the attempt: `SUCCEEDED`, after which CP sends 7c by itself, or `FAILED`
    when the checkout page expires unpaid.
-5. CP closes the checkout page at the order's `expiresAt` (the quote's 15 minutes), so nobody pays for an expired
-   quote. Stripe's own shortest page lifetime is 30 minutes, so CP expires the page itself.
+5. CP schedules Checkout closure at the order's `expiresAt` (the 15-minute quote deadline). Closure can race with payment.
+   Confirm the gateway outcome separately. PP evaluates `paidAt` against the quote deadline under R2/R3. A late payment follows `QUOTE_EXPIRED` rejection and return payout.
    To do this, and to hand the same page back to a retry, CP keeps the Checkout Session id and its expiry on the
    payment attempt (`checkout_session_id`, `checkout_expires_at`).
 
@@ -1024,7 +1026,7 @@ read with `GET /orders/{orderId}` (7j).
 - While the browser tab is hidden it pauses, and asks once when the tab is shown again.
 - With `cancelled=true` the page does not ask again. **Back to payment** resends `POST /payments` with the **same**
   Idempotency-Key, which returns the same open checkout page; a new key gets `409 PAYMENT_IN_PROGRESS` while that
-  page is open. After `FAILED`, **Try again** uses a new key.
+  page is open. After confirmed `FAILED`, use a new key only if the order is still payable. An expired quote requires a new order.
 - The Premium result page (5a) follows the same rules with `GET /subscriptions/me` and `POST /subscriptions`.
 
 **Schema**
@@ -1032,8 +1034,8 @@ read with `GET /orders/{orderId}` (7j).
 ```jsonc
 // POST /payments — Request
 // Header: Idempotency-Key: <uuid> — required; one key per payment attempt, forwarded to Stripe. A retry with the same
-//         key (e.g. after a timeout, or after the customer left Stripe's page) returns the same checkout page and
-//         never charges twice. A new attempt after FAILED uses a new key.
+//         key reuses the same attempt and existing Session when available.
+//         Create a new key only for a new attempt after confirmed failure and while the order is still payable.
 {
   "orderId": "string"               // CP checkout order holding the quote (7a)
 }                                    // amount = the quote total, read server-side, never from the client
@@ -1043,12 +1045,15 @@ read with `GET /orders/{orderId}` (7j).
   "paymentStatus": "PENDING",       // the result arrives by webhook (7i); read it with GET /orders/{orderId} (7j)
   "amount": {},                      // Money to be charged = the quote total
   "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
-  "checkoutExpiresAt": "date-time"  // = the order's expiresAt; the page is closed after this
+  "checkoutExpiresAt": "date-time"  // planned CP closure deadline = order expiresAt. Verify actual closure separately.
 }
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
 // Response 409 → Error "ORDER_EXPIRED" (past the order's expiresAt — start again with POST /orders)
 // Response 409 → Error "ALREADY_PAID" (the order already has a successful payment)
 // Response 409 → Error "PAYMENT_IN_PROGRESS" (an attempt with another key is still open — resend that key to get its page back)
+// Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
+// Recheck GET /orders/{orderId}. Retry the same payable attempt explicitly with the original key and order.
+// Resolve any uncertain Session first. A 502 alone never proves failure or authorizes a fresh charge.
 ```
 
 **Example**

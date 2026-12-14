@@ -1,6 +1,6 @@
 # RoomScanner API Contract — Customer Portal (CP) · Internal endpoints
 
-> **13 Dec contract-sync draft:** changes in this branch are for coordinated review, not implemented or fully approved. See [review gates and source decisions](Contract-Sync-Review.md). Existing accepted baseline remains on `dev` until this PR is approved and merged.
+> **14 Dec 2026 · Draft for review.** Proposed Milestone 2 changes are tracked in [Customer Portal PR #59](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/59). The current baseline remains on `dev` pending team review. Partner-facing changes require Team 11 review before synchronization.
 
 **Status:** Draft 13 Dec synchronization over the shared baseline agreed on 2026-11-27; new approval gates are listed above; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
@@ -178,8 +178,20 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 
 **Shared common types** _(proposals)_
 
+**CP browser REST errors (draft, #26).** Use the Error object below with a safe message and a `details` array, empty when no field is involved. Endpoint-specific codes take precedence. For shared failures use the following defaults.
+
+| Status and code | Meaning |
+|---|---|
+| 400 `VALIDATION_FAILED` | Invalid fields. Each detail identifies a field and issue. |
+| 400 `MALFORMED_REQUEST` | The request could not be parsed. |
+| 404 `NOT_FOUND` | No matching route or resource. |
+| 405 `METHOD_NOT_ALLOWED` | Unsupported HTTP method. Include the `Allow` header. |
+| 500 `INTERNAL_ERROR` | Unexpected server error. Omit internal exception details. |
+
+Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as 415 for unsupported media. A handler must preserve any required protocol headers. A browser client should tolerate an empty or non-JSON response from a proxy or failed content negotiation. Never infer that a mutation failed solely because the response could not be parsed.
+
 ```jsonc
-// Error — returned on any 4xx/5xx
+// Error — JSON error responses
 {
   "code": "string",            // machine code, e.g. "DUPLICATE_EMAIL"
   "message": "string",         // human-readable summary
@@ -228,7 +240,7 @@ Register a local customer account.
 
 **Protocol · direction:** REST · POST · `[Internal]`
 **Data exchanged:** email, phone (calling code + number), country of residence, birthday, optional
-passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status (or `409 DUPLICATE_EMAIL`).
+passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status (or `409 DUPLICATE_EMAIL` or `409 DUPLICATE_PHONE`).
 **Purpose:** Create a local account so the customer can activate it by email and then log in.
 **SRS:** CP-REG-S01, S02; validation M01–M04.
 
@@ -325,34 +337,35 @@ first Google registration (CP-REG-U01/U02) and a later Google login (CP-LOGIN-U0
 **Protocol · direction:** REST · GET (browser redirects) · `[Internal]` CP frontend → CP backend → Google (OpenID Connect)
 **Data exchanged:** no body. `GET /auth/sso/google` → `302` to Google's sign-in page. Google → `GET
 /auth/sso/google/callback?code=…&state=…` → CP swaps the code for Google's tokens, verifies the ID token, and sends
-`302` to the frontend's sign-in result page with a one-time `ticket` and `next = LOGIN | REGISTER`.
+`302` to the frontend result page with either a one-time `ticket` and `next` or a single allowed `error`.
 **Purpose:** Prove the customer's Google identity on the server, then give the frontend a short-lived ticket it
 exchanges for a CP session (`POST /auth/sso/session`) or a new account (`POST /auth/sso/register`).
 **SRS:** CP-REG-U01, U02; CP-LOGIN-U01.
 
 **Steps**
 
-1. The frontend sends the browser to `GET /auth/sso/google`. CP creates a random `state` and a PKCE verifier, keeps
-   them for 10 minutes, and redirects to Google with `scope=openid email profile`.
-2. Google sends the browser to `GET /auth/sso/google/callback`. CP checks `state`, swaps `code` (with the PKCE
+1. The frontend sends the browser to `GET /auth/sso/google`. CP creates a random `state`, OIDC nonce, browser binding and PKCE verifier.
+   Store the bound flow in Auth Redis for 10 minutes before redirecting to Google with the nonce, state, S256 challenge and `scope=openid email profile`. Keep the verifier private.
+2. Google sends the browser to `GET /auth/sso/google/callback`. CP atomically validates and consumes the browser-bound state before exchanging `code` (with the PKCE
    verifier and the client secret, which stays on the backend) for Google's tokens, and verifies the ID token
-   (signature, `iss`, `aud`, `exp`).
-3. CP looks up `sso_identity` by Google's `sub`: found → `next=LOGIN`; not found → `next=REGISTER`.
-4. CP keeps a one-time `ticket` in Auth Redis (Google `sub`, email, name; valid **10 minutes**, deleted on first
-   use) and redirects the browser to the frontend.
+   (signature, `iss`, `aud`, `exp`, nonce and verified identity).
+3. Look up Google's verified `sub` in `sso_identity`. A match selects LOGIN. A new subject requires verified email and no email conflict before REGISTER.
+4. CP stores the verified identity, browser-binding digest and LOGIN or REGISTER purpose under a one-time ticket in Auth Redis
+   for 10 minutes and redirects the browser to the frontend. Consume only on a matching exchange.
 
 **Schema**
 
 ```jsonc
 // GET /auth/sso/google — no parameters
 // Response 302 → Location: https://accounts.google.com/o/oauth2/v2/auth?client_id=…&redirect_uri=…/auth/sso/google/callback
-//                &response_type=code&scope=openid%20email%20profile&state=…&code_challenge=…&code_challenge_method=S256
+//                &response_type=code&scope=openid%20email%20profile&state=…&nonce=…&code_challenge=…&code_challenge_method=S256
 
 // GET /auth/sso/google/callback — query parameters from Google
 { "code": "string", "state": "string" }     // or { "error": "string", "state": "string" } when the customer cancels at Google
 // Response 302 → Location: {frontend}/auth/sso/result?ticket=…&next=LOGIN|REGISTER   (the frontend's sign-in result page)
 // Response 302 → Location: {frontend}/auth/sso/result?error=SSO_UNAVAILABLE (provider/Redis outage)
 // Response 302 → Location: {frontend}/auth/sso/result?error=SSO_FAILED                (cancelled at Google, bad state, or the ID token failed the check)
+// Response 302 → Location: {frontend}/auth/sso/result?error=SSO_ACCOUNT_CONFLICT (email in use, no ticket)
 ```
 
 **Example**
@@ -362,10 +375,12 @@ GET /auth/sso/google/callback?code=4/0AeanS0b...&state=st_7f3a9c
 → 302 Location: https://app.roomscanner.example/auth/sso/result?ticket=sso_01HQ9AB222&next=REGISTER
 ```
 
-**Setup:** the callback address is registered in the Google Cloud console as an authorized redirect URI; the client
+**Setup:** register the exact callback URI in Google Cloud before enabling the flow. The client
 secret stays on the backend.
 
-SSO security contract (#41, pending frontend review): identify by verified Google subject, never auto-link by email. New registration requires `email_verified=true`, without CP local-email validation. State and ticket are bound to the same short-lived HttpOnly browser cookie; validate purpose/binding before atomic consume. Preserve state/PKCE/nonce and Google ID-token validation. Tickets expire after 10 minutes and are consumed once before DB mutation; an ambiguous consumed result restarts Google sign-in. SSO result handling captures/removes the URL ticket before ordinary session restoration and serializes refresh, logout, exchange and CSRF bootstrap; an existing account requires explicit switch. Reject client role/account/Premium overrides.
+**Browser binding and failures (#41).** Bind state and ticket to the short-lived HttpOnly browser cookie. Validate and consume matching state atomically even on cancellation. Wrong-browser callbacks never consume valid state. Encode redirect parameters with a URI builder. The only failure values are `SSO_FAILED`, `SSO_UNAVAILABLE` and `SSO_ACCOUNT_CONFLICT`. Never forward raw provider errors or issue a ticket on failure. Capture the result in memory and immediately remove the entire query using `history.replaceState`. Reject missing, repeated, mixed or unexpected parameters. Suppress query logging and referrers. Do this before ordinary session restoration.
+
+**Ticket exchange.** Serialize CSRF bootstrap, refresh, logout and exchange. Require an explicit account switch for an existing session. Validate the live ticket, browser binding and intended LOGIN or REGISTER purpose before atomic consumption. A mismatch leaves a valid record untouched. Use a fixed ten-minute lifetime and consume only once before database mutation. Restart Google sign-in after a consumed or uncertain result. Never trust a client role, account ID, membership or Google identity. New accounts use verified provider email without CP's local-email regex. Never auto-link by email. Even an expired activation link leaves the local account reserved until a separately approved cleanup commits. A callback cannot release it.
 
 ### <a id="ep-sso-register"></a>`POST /auth/sso/register`  · U
 Register via **Google** SSO, prompt missing fields, **no local-password access**, no local email
@@ -389,8 +404,8 @@ _(Account sharding, CP-REG-U03, is out of scope — see Level strategy.)_
     "callingCode": "string",              // required · e.g. "+84"
     "number": "string"                     // required · digits only, < 13 after the code
   },
-  "countryOfResidence": "string",         // prompted if missing from the provider profile
-  "birthday": "date"                        // prompted if missing
+  "countryOfResidence": "string",         // required country code
+  "birthday": "date"                        // required
 }
 // Response 201 → { customerId, status, authMethod: "SSO", accessToken, tokenType, expiresIn, role }
 //   the session fields are the same as in POST /auth/login
@@ -398,7 +413,11 @@ _(Account sharding, CP-REG-U03, is out of scope — see Level strategy.)_
 // Response 503: SSO_UNAVAILABLE; no automatic ticket retry after unknown/consumed outcome.
 // Wrong-purpose or browser-binding mismatch: SSO_TICKET_INVALID without consuming a valid record.
 // Response 401 → Error "SSO_TICKET_INVALID" (unknown, already used or older than 10 minutes — sign in with Google again)
-// Response 409 → Error "SSO_ACCOUNT_CONFLICT" (email belongs to another account; no automatic linking) or "DUPLICATE_PHONE"; after consumption restart the Google flow.
+// Response 409 → SSO_ACCOUNT_CONFLICT on an email race. Never link by email.
+// Response 409 → DUPLICATE_PHONE with one phone detail. Rate-limit the preflight and check the bound REGISTER ticket before disclosing a conflict.
+//   {"field":"phone","issue":"already_registered"} only after confirming the ticket is still live. Correct and resubmit before expiry.
+//   {"field":"phone","issue":"restart_sso"} for a collision after consumption, including a database uniqueness race.
+//   If the hint is missing or the result is uncertain, restart. A country invalidated after consumption gives 401 SSO_TICKET_INVALID.
 // Response 409 → Error "SSO_ALREADY_REGISTERED" (this Google account already has a CP account — start a fresh Google flow; the consumed ticket cannot be reused)
 ```
 
@@ -434,7 +453,7 @@ SRS: CP-LOGIN-S01–S02, M01–M04, U01–U06. Purpose: authenticate and manage 
 
 Browser writes use the CSRF bootstrap/header above and exact trusted Origin. Serialize session-changing operations in one active tab; generation guards prevent stale response application and replay of another account's request but do not undo cookie writes. Unknown refresh outcome requires fresh sign-in, not automatic retry; only guaranteed pre-commit failures are explicitly retryable. A refresh 401 during restoration leaves a guest anonymous on public routes, prompting login only for protected routes. Preserve payment idempotency keys and re-read authoritative payment/order state after Stripe. Multi-tab coordination remains later work.
 
-**Authentication failure/replay contract:** an authentication-layer `401 ACCESS_TOKEN_EXPIRED` permits at most one shared refresh and at most one replay of the original business request, only if rejected before its handler ran and its original session generation is still current. Preserve body and Idempotency-Key. `401 ACCESS_TOKEN_INVALID` is not refreshable. Do not auto-refresh/replay auth or SSO exchange errors, 403 ownership/Premium/CSRF failures, or 423 lockout. Never replay a business request after an ambiguous network outcome merely because auth recovered.
+**Authentication failure/replay contract:** an authentication-layer `401 ACCESS_TOKEN_EXPIRED` permits at most one shared refresh and at most one replay of the original business request, only if rejected before its handler ran and its original session generation is still current. Preserve body and Idempotency-Key. `401 ACCESS_TOKEN_INVALID` is not refreshable. The only auth-endpoint exception is the bounded logout flow below. Never refresh or replay an SSO exchange, 403, 423 or 429 automatically. Never replay a business request after an ambiguous network outcome merely because auth recovered.
 
 Startup sequence is GET `/auth/csrf`, then one POST `/auth/refresh`. A **refresh** 401 sets anonymous state; it is not an expected CSRF-bootstrap result. Public routes remain usable. Dependency failure leaves protected identity unresolved; unknown refresh commit/cookie outcome ends automatic restoration and requires explicit fresh sign-in. Client CSRF bootstrap and subsequent session writes use one coordinator.
 
@@ -453,7 +472,7 @@ Startup sequence is GET `/auth/csrf`, then one POST `/auth/refresh`. A **refresh
 { "headerName": "X-XSRF-TOKEN", "cookieName": "XSRF-TOKEN" }
 ```
 
-The backend uses Spring's CookieCsrfTokenRepository with the compatible SPA handler, forces deferred token issuance, and sets a host-only readable `XSRF-TOKEN` cookie (Secure in deployment, Path=/). FE copies the **plain cookie value**, not a masked request-attribute token, into `X-XSRF-TOKEN`. Bootstrap again after authentication/logout clears CSRF state. This cookie is not the HttpOnly refresh credential. Missing/mismatched CSRF or untrusted Origin on browser writes returns `403 CSRF_INVALID` before business work. Separately matched service-only partner callbacks (including `POST /booking-outcomes`) require service credentials rather than browser cookies/CSRF; Stripe's exact webhook uses its signature.
+The backend uses Spring's CookieCsrfTokenRepository with the compatible SPA handler, forces deferred token issuance, and sets a host-only readable `XSRF-TOKEN` cookie (Secure in deployment, Path=/). FE copies the **plain cookie value**, not a masked request-attribute token, into `X-XSRF-TOKEN`. Login, successful SSO exchange and logout invalidate the previous CSRF state. Await a new bootstrap before the next browser write. This cookie is not the HttpOnly refresh credential. Missing/mismatched CSRF or untrusted Origin on browser writes returns `403 CSRF_INVALID` before business work. Separately matched service-only partner callbacks (including `POST /booking-outcomes`) require service credentials rather than browser cookies/CSRF; Stripe's exact webhook uses its signature.
 
 ### <a id="ep-login"></a>`POST /auth/login`  · S→M
 Authenticate an activated local account by **email or phone** + password (CP-LOGIN-S01).
@@ -484,6 +503,7 @@ Authenticate an activated local account by **email or phone** + password (CP-LOG
 | 401 `INVALID_CREDENTIALS` | Unknown account, wrong password, disabled account, or password login against SSO-only account; generic message. |
 | 403 `ACCOUNT_NOT_ACTIVATED` | Correct LOCAL password for PENDING_ACTIVATION, no active lock; no session and no password-failure increment. |
 | 423 `ACCOUNT_LOCKED` | Fifth failed password in rolling `(now-60s, now]`, or active lock. `Retry-After` is integer remaining seconds; lock lasts 900 seconds from failure five and blocked requests never extend it. Email/phone attempts share the account counter. |
+| 429 `LOGIN_RATE_LIMITED` | Before account lookup, admit up to 20 attempts per trusted source in a rolling 60 seconds (proposed staging limit). Reject excess with integer `Retry-After` seconds. Rejects do not change account counters. |
 | 503 `AUTH_DEPENDENCY_UNAVAILABLE` | Required dependency unavailable; no credentials issued and no password failure counted. |
 
 Example lock response: `Retry-After: 900` with `{ "code": "ACCOUNT_LOCKED", "message": "Try again later", "details": [] }`. FE uses the header countdown, not a fixed 04:59. After automatic expiry a fresh failure window begins.
@@ -556,7 +576,11 @@ login session so its refresh token stops working too.
 Revoke/invalidate the JWE; revoked/expired tokens are rejected (M03), checked via a dedicated Redis
 instance (M04). The access token carries its login session id, so the session's refresh tokens are revoked as
 well and the session can't be refreshed after logout. Send the token in the `Authorization` header.
-**Response 204** (no body). Clear only the matching family refresh cookie with the same attributes after revocation; a stale session must not clear a newer login cookie. Durable SQL family revocation plus Auth Redis invalidation follows #40; a partial failure returns controlled 503, not false success. A retry may use the narrowly scoped cleanup path for an otherwise valid unexpired JWE of the already-revoked family: repeat only idempotent revocation/cookie cleanup, never authorize business access. An expired bearer needs recovery/re-login; clearing UI alone is not server logout.
+**Response 204** ends the current session. Revoke the family in SQL first and invalidate in Auth Redis. Clear only the matching family cookie with its original attributes. A partial failure returns 503.
+
+**Expired access on logout.** Pause socket recovery, hide protected data, discard pending business retries and ignore late protected responses. Only a pre-handler `401 ACCESS_TOKEN_EXPIRED` permits one queued refresh and one logout retry with the new bearer and freshly read CSRF cookie. Before returning that code verify JWE integrity, purpose and family against the refresh cookie. A mismatch returns `401 ACCESS_TOKEN_INVALID` and leaves cookies unchanged. An expired bearer cannot authorize logout. Abort if the session generation changes. A second 401 ends recovery.
+
+**Unconfirmed sign-out.** If logout returns 503 or the response is lost, show an unfinished sign-out and keep protected data hidden. Allow explicit same-session cleanup with the same otherwise valid unexpired bearer after CSRF bootstrap. Even for a revoked family this path only repeats revocation and matching-cookie cleanup. A definite pre-commit refresh failure allows manual retry. An ambiguous refresh requires fresh sign-in. Never report successful logout based on local state alone.
 
 ### <a id="ep-refresh"></a>`POST /auth/refresh`  · U
 
@@ -569,6 +593,8 @@ Short-lived access + longer-lived refresh tokens; access tokens carrying identit
 (CP-LOGIN-U02). SSO (Google) login returns an application JWE with provider-derived identity + user id +
 role (U01). Every refresh **rotates** the refresh token: the old one stops working, and reusing an old one
 ends the whole login session, so the customer must log in again. Reuse revocation must commit before returning 401; never roll it back with an exception.
+
+An ordinary same-family refresh validates Origin and CSRF and preserves the readable `XSRF-TOKEN`. If the framework clears it, issue its replacement in the refresh response. Read the current cookie for `X-XSRF-TOKEN` before replay. No second CSRF bootstrap is required for that replay.
 _(Shard routing U03/U04 and the login circuit breaker U06 are out of scope — see Level
 strategy.)_
 
@@ -728,7 +754,7 @@ The CP frontend calls the CP backend on **the same path, with the same query par
 - **Errors:** PP's errors are passed on in the same `{ code, message, details }` shape. If PP doesn't answer within **5 s**, CP answers `504 PARTNER_TIMEOUT` straight away (the customer is waiting on the screen), the same code as for quotes ([7g](#ep-orders)).
 - **Order:** the frontend shows the providers in the order PP returns them and never re-sorts them, so pages never repeat or skip a provider.
 - **No room count:** search and room lists carry no room count or guest count. The customer picks a room, then enters the number of rooms, adults and children, which go into the quote ([7g](#ep-orders)).
-- **Open point: can guests search?** Nothing in our docs decides whether searching and browsing rooms need a signed-in customer. The frontend skeleton (PR #47) shows them to guests. Settle it in the security plan (#40).
+- **Guest access.** Allow `GET /cities`, `GET /search` and `GET /providers/{providerId}/rooms` with throttling. CP supplies the partner credentials on the server. Require CUSTOMER sign-in to fetch rating statistics or start checkout.
 
 ---
 
@@ -752,8 +778,9 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 
 ```jsonc
 // POST /subscriptions
-// Header: Idempotency-Key: <uuid> — required; one key per purchase attempt, forwarded to Stripe. A retry with the
-//         same key returns the same purchase and checkout page and never charges twice.
+// Header: Idempotency-Key: <uuid> — required. The browser preserves this purchase key on retry.
+//         CP derives a stable Premium payment-attempt key from it and forwards the derived key to Stripe.
+//         Reuse the existing purchase and Checkout Session when available.
 // Request — no body (the price is fixed: USD 100/year)
 // Response 201
 {
@@ -763,6 +790,9 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "checkoutExpiresAt": "date-time"  // 30 minutes (Stripe's shortest page lifetime); unpaid by then → FAILED
 }
 // Response 409 → Error "PAYMENT_IN_PROGRESS" (another purchase is still waiting for payment — resend its key)
+// Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
+// Recheck GET /subscriptions/me. Retry this same purchase explicitly with the original key only.
+// Reconcile any uncertain Session before another purchase. A 502 does not establish payment failure.
 // Stripe sends the browser back to {frontend}/premium/result, or to {frontend}/premium/result?cancelled=true when the
 // customer leaves Stripe's page. That page reads GET /subscriptions/me while lastPurchase.purchaseStatus is
 // PENDING_PAYMENT, with the same timing and buttons as the booking result page (7b); the browser coming back is
@@ -1089,7 +1119,7 @@ endpoint and response** as the rating-statistics service CP supplies to PP (`Tea
 **Data exchanged:** `providerId` → Overall + Service/Friendliness/Room averages and counts, the percentage per
 preset feedback option, `totalReviews`, and up to commentsLimit newest comments with `commentsCursor`.
 **Purpose:** Show a provider's ratings and recent comments on the provider page (frontend Provider and Rating modules).
-**Auth:** the customer's JWE access token (`Authorization: Bearer …`), for this internal rating endpoint (guest catalogue browsing remains public). PP calls the same
+**Auth:** CUSTOMER JWE (`Authorization: Bearer …`) for the frontend. Guests can search and browse rooms and see a sign-in prompt for ratings. Skip the ratings request until signed in. PP calls the same
 path with `X-Service-Auth`, or uses the Kafka operation `rating.stats.get`.
 **SRS:** CP-RATING-M03, U02.
 
@@ -1253,6 +1283,7 @@ the booking list, one order) and the Stripe webhook.
 > The calls below are how the frontend starts them: `POST /orders` → 7a quote · `POST /payments` (7b) → Stripe's checkout
 > page → 7c booking · `POST /orders/{orderId}/cancel` → 7d. Stripe confirms every payment result through
 > `POST /webhooks/stripe`, and `GET /orders/{orderId}` (7j) shows it to the customer.
+> For `502 PAYMENT_GATEWAY_UNAVAILABLE` on `POST /payments`, check the order and reuse the original Idempotency-Key for that attempt. See [§7b](Team12_API_Contract_External.md#ep-payments).
 
 ### <a id="ep-bookings-me"></a>7f. Booking display groups  · S
 `GET /bookings/me` groups bookings as **Pending & Active**, **Not Reviewed**, **Past** (CP-BOOK-S02).
@@ -1491,7 +1522,7 @@ follows only a confirmed success.
         "purpose": "BOOKING|PREMIUM",
         "orderId": "string|null",      // BOOKING only
         "subscriptionId": "string|null", // PREMIUM only
-        "idempotencyKey": "string"     // the attempt's Idempotency-Key (7b / 5a)
+        "idempotencyKey": "string"     // payment-attempt key (7b direct, 5a derived from the purchase key)
       },
       "last_payment_error": {          // payment_intent.payment_failed only → failureReason "code: decline_code" (as in 7j)
         "code": "string",
@@ -1606,13 +1637,17 @@ External and backend socket path: `/ws/notifications` (separate Upgrade proxy; R
 
 Recheck current account/family/revocation state before sends and during heartbeat; close at expiry/logout. Refresh only through the shared Auth coordinator, then reconnect; no in-band account switching. One consecutive 4401 recovery budget avoids refresh loops; reset only after stable authenticated operation/new explicit login. Use bounded exponential reconnect backoff/jitter; stop on logout/protocol/role rejection. Enforce bounded message/queue sizes and serialized sends; initial topology is one backend process.
 
-On every auth.ok, buffer frames while fetching the newest inbox page, merge by notificationId, and paginate history normally. Preserve confirmed readAt; a toast is not a read acknowledgement. Reconcile on reconnect/focus and periodically while visible, guarded by session and entitlement generations so stale REST/socket responses cannot restore another account's or expired Premium data. Offline published history is recoverable; no guarantee of every toast or exactly-once delivery. Payment/booking pages re-read authoritative state.
+On every `auth.ok`, buffer frames while fetching the newest inbox page and merge by `notificationId`. Preserve confirmed `readAt`. A toast does not mark a notice as read. Reconcile on reconnect, focus, opening the inbox and manual refresh. Fetch the unread-filtered total for the bell. Without a periodic inbox poll, a lost frame on a continuously focused tab may wait for the next trigger. Paginate older history normally. Payment and booking pages re-read authoritative state.
 
-**Visibility:** only own IN_APP rows with `published_at` are in the inbox. Publication is a Notification service transaction, independent of best-effort socket success. Before first EVENT publication, recheck current Premium/favorite instance/event version/timing; definitive ineligibility suppresses unpublished work, dependency failure retries. Never resurrect suppressed work. Previously published EVENT history is hidden while Premium is inactive and may be read on confirmed re-subscription, even after unfavorite; new pushes still require current eligibility. Apply the same predicate to paging/total/unread counts and mark-read. On reconciliation, also re-read membership. An authoritative inactive response removes EVENT items/toasts/cached pages and replaces visible page/count state; do not merely upsert and retain stale EVENT payloads. This cannot erase information previously received. Standard customers still receive BOOKING/SUBSCRIPTION notices. No new publication field is exposed in the public DTO.
+Refresh membership on reconciliation. Until an authoritative expiry boundary is available, #42 proposes checking only membership every 60 seconds while Premium content is visible. Hide that content and invalidate stale counts on a failed check. On expiry, purge EVENT payloads, including toasts and cached pages, and reload visible counts. Guard frames and REST responses by account, session and entitlement generation so stale responses cannot restore hidden data.
+
+**Proposed visibility (#35 and #42).** Save an authorized IN_APP notice with immutable `published_at` in the caller's core transaction. It becomes visible on commit, regardless of socket success. EMAIL has no publication time. GET and workers never publish. For EVENT, bind the original favorite instance and expected event version to the outgoing request in CP. Verify that context and current Premium, status and timing through commit. Definitive ineligibility creates no notice. Unknown eligibility remains retryable. Recheck before live delivery, including queued sends. Suppressing a later push preserves published history and read state.
+
+List only the customer's published IN_APP notices. Published EVENT history survives unfavorite, is hidden while Premium is inactive and can reappear after confirmed renewal. Apply the same visibility to pages, totals, counts and mark-read. BOOKING and SUBSCRIPTION remain available to standard customers. Keep routing, publication and eligibility metadata private.
 
 ### <a id="ep-notifications"></a>9a. Notification inbox & real-time push  `[Internal]`  · M
-- `GET /notifications` — the customer's notifications, newest first (paged).
-- `POST /notifications/{notificationId}/read` — mark one as read. **204**.
+- `GET /notifications` — 20 newest visible rows per page ordered by `(created_at DESC, notification_id DESC)`. Bind the opaque cursor to the customer and filter. `unreadOnly` defaults to false. Return integer `total` over all visible matching rows before pagination. Use `unreadOnly=true` for the unread count.
+- `POST /notifications/{notificationId}/read` — **204** on first and repeat reads, preserving the first `readAt`. Missing, foreign, EMAIL and currently hidden rows all return `404 NOTIFICATION_NOT_FOUND`.
 - `WS /ws/notifications` — WebSocket; CP attempts to push each newly published notification
   (the "real-time in-app notification" of CP-EVENT-M03 and CP-MONEY-M02), after committed publication. Push is best effort; published history remains retrievable via the paged inbox after reconnect, not a guarantee of every toast.
 - **Emails** (booking confirmed — CP-MONEY-S01; Premium expiry — CP-SUB-S02) are sent by the CP backend and
@@ -1628,8 +1663,8 @@ socket → best-effort notification after committed publication.
 
 ```jsonc
 // GET /notifications?unreadOnly=false&cursor=… — Response 200 → Page of Notification
-// POST /notifications/{notificationId}/read — no body · Response 204 (own notifications only)
-// WS /ws/notifications — connect with the access token; server → client message:
+// POST /notifications/{notificationId}/read — no body · 204 for a visible notice, otherwise 404 NOTIFICATION_NOT_FOUND
+// WS /ws/notifications — authenticate in the first frame. Server → client after auth.ok
 {
   "type": "notification.created",
   "notification": {
@@ -1667,7 +1702,7 @@ socket → best-effort notification after committed publication.
       "pricePerNight": {} /* Money */,  // lowest base (undiscounted) nightly price
       "roomName": "string", "roomType": "BUNK|SINGLE_TWIN|DOUBLE" }
   ],                                 // 0–2 providers; may be empty when the city has none
-  "searchLink": "string|null",      // kind = EVENT: opens CP search for the event city
+  "searchLink": "string",           // EVENT only, /search?cityId=…
   "booking": {                       // kind = BOOKING only
     "orderId": "string", "bookingRef": "string|null",
     "bookingStatus": "PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",
