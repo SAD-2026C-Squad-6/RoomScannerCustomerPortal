@@ -1,0 +1,332 @@
+# Reviews, events and notifications pages — components and API calls (#46)
+
+**Card:** #46 · **Owner:** Ngọc Tài · **Assignee:** Nhật Anh · **Reviewer:** Ngọc Tài (Edward is away)
+**Sources:** FE container (`docs/diagram/FE docs/CP-frontend-container.md`), API contract with the changes of PR #59
+(Internal 5b, 6a, 9a, 9a.1; External 5c, 6), team notes (13 Dec), wireframes §05 Notifications, §08 Reviews and
+§09 Regional events (`docs/ui-ux/sections/`).
+**Mocks:** `reviews.js`, `events.js` and `notifications.js` in `frontend/src/mocks/handlers/`.
+
+This is the plan the pages are built from in Sprint 3. Each page lists its components by layer, the API calls it
+makes, what it reads or writes in Shared state, and the states the wireframe shows.
+
+**In other documents:**
+- Hotel ratings and "All reviews" (§08 frame 1): the Provider module, card #45, PR #61
+  (`docs/frontend/search-booking-pages.md` §3.2).
+- The header around the bell: card #44, PR #56 (`docs/frontend/account-pages-layout.md` §2).
+
+---
+
+## 1. Pages at a glance
+
+| Page (`src/pages/`) | Route | Composes | Wireframe | API calls |
+|---|---|---|---|---|
+| **ReviewsPage** | `/reviews` | `MyReviews` (Rating) | §08: list, empty list, delete window | `GET /reviews/me`, `DELETE /reviews/{reviewId}`, `GET /bookings/me` |
+| **ReviewFormPage** *(new)* | `/reviews/new?bookingRef=…` | `ReviewForm` (Rating), create mode | §08: write a review | `GET /bookings/me`, `POST /reviews` |
+| **ReviewFormPage** *(new)* | `/reviews/:reviewId/edit` | `ReviewForm` (Rating), edit mode | §08: edit review | `GET /reviews/me`, `GET /bookings/me`, `PUT /reviews/{reviewId}` |
+| **EventsPage** | `/events` | `EventList` (Event) | §09: list, upgrade message | `GET /events`, `GET /events/favorites`, `GET /cities`, `POST` / `DELETE /events/{eventId}/favorite` |
+| **EventDetailPage** *(new)* | `/events/:eventId` | `EventDetails` (Event) | §09: event details | `GET /cities`, `POST` / `DELETE /events/{eventId}/favorite` |
+| **NotificationsPage** | `/notifications` | `NotificationList` (Notification) | §05 | `GET /notifications`, `POST /notifications/{notificationId}/read`, `GET /cities` |
+| *(every page)* | — | `NotificationBell`, `NotificationToasts` (Notification), in `AppLayout` | §09: live message | `GET /notifications`, `WS /ws/notifications` |
+
+- All these pages need a signed-in customer (`RequireSignedIn`). `/events` is outside that guard today and moves
+  inside it.
+- The *(new)* routes are added to `routes.js` and `routeConfig.jsx` in Sprint 3, with the pages.
+- **Write review** in My bookings (#45) opens `/reviews` today. It changes to `/reviews/new?bookingRef=…`.
+
+---
+
+## 2. Components
+
+### 2.1 Rating module (exports `MyReviews`, `ReviewForm`)
+
+| Layer | Component | Does | Used by |
+|---|---|---|---|
+| UI | **MyReviews** | The customer's reviews, **Load more**, the empty list | ReviewsPage |
+| UI | **ReviewCard** | Hotel, stay dates, overall stars, comment, **Edit**, **Delete** | MyReviews |
+| UI | **DeleteReviewDialog** | "Delete this review? It will be archived and removed from public lists." | MyReviews |
+| UI | **ReviewForm** | The form for both create and edit. Props: `bookingRef` or `reviewId` | ReviewFormPage |
+| UI | **CategoryRating** | One category: stars, then its two feedback options | ReviewForm (×3) |
+| UI | **StarInput** | 1 to 5 stars, as radio buttons so the keyboard works too | ReviewForm, CategoryRating |
+| Hook | **useMyReviews** | Loads the pages, adds hotel and dates (§3.1), deletes | MyReviews |
+| Hook | **useReviewForm** | Form values, form rules (§3.2), word count, submit, errors | ReviewForm |
+| Service | **reviewService** | The four review calls and `GET /bookings/me` | useMyReviews, useReviewForm |
+| Constant | **FEEDBACK_OPTIONS** | The 18 codes and labels, by category and star group (External contract §6) | CategoryRating |
+
+The placeholder `RatingStats` is removed once #45 is merged: the Provider module shows the ratings.
+
+### 2.2 Event module (exports `EventList`, `EventDetails`)
+
+| Layer | Component | Does | Used by |
+|---|---|---|---|
+| UI | **EventList** | City and date filter, **All** / **Favorites**, the cards, **Load more** | EventsPage |
+| UI | **EventCard** | Dates, city, name, **Favorite** / **Favorited**; opens the details | EventList |
+| UI | **EventDetails** | Dates, location, description, favourite button, **Search stays in [city]** | EventDetailPage |
+| UI | **UpgradePrompt** | "Upgrade to Premium to view events" + a link to `/premium` | EventList, EventDetails |
+| Hook | **useEvents** | Loads events or favourites; reports `403 PREMIUM_REQUIRED` (§4.3) | EventList |
+| Hook | **useFavorite** | Adds or removes one favourite | EventCard, EventDetails |
+| Service | **eventService** | The event calls and `GET /cities` | useEvents, useFavorite |
+
+### 2.3 Notification module (exports `NotificationList`, `NotificationBell`, `NotificationToasts`)
+
+| Layer | Component | Does | Used by |
+|---|---|---|---|
+| UI | **NotificationList** | **All** / **Unread**, the notices, **Load more** | NotificationsPage |
+| UI | **NotificationCard** | Label (Booking, Event, Membership), time, text, **Mark as read** | NotificationList |
+| UI | **EventSuggestion** | Event, location, up to 2 hotels, search link | NotificationCard, NotificationToasts |
+| UI | **NotificationBell** | The bell with the unread number; opens `/notifications` | `AppLayout` (#44) |
+| UI | **NotificationToasts** | The live message at the top right; closes by itself after 8 s | `AppLayout` (#44) |
+| Hook | **useNotifications** | Loads the list, marks as read; **writes `notifications`** | NotificationList, NotificationBell |
+| Hook | **useLiveNotifications** | Opens the socket after sign in, merges live notices (§5.3), closes it on sign out | NotificationToasts (mounted once) |
+| Service | **notificationService** | The two notification calls and `GET /cities` | useNotifications, useLiveNotifications |
+
+The socket itself stays in `shared/socket/socketClient.js`.
+
+### 2.4 Shared parts
+
+- **Common UI:** `Button`, `Label`; `ErrorBox` comes with #45. New, because two modules need it: **`RatingLabel`**
+  ("4.6 / 5", or "No ratings yet" for `null`).
+- **Formatting:** `formatMoney` and `formatDateRange` come with #45. New:
+  **`formatEventDates(startsAt, endsAt, timeZone)`**.
+
+| Store | Read by | Written by |
+|---|---|---|
+| `notifications` | NotificationBell, NotificationList, My bookings (#45) | Notification module |
+| `membership` | EventList, EventDetails | **useMembership** only (Membership, #43) |
+| `auth` | useLiveNotifications (access token) | Auth module |
+
+---
+
+## 3. Reviews
+
+### 3.1 My reviews — `/reviews`
+
+```
+GET /reviews/me?cursor=…
+→ 200 { items: [{ reviewId, version, providerId, bookingRef, overall, comment,
+                  subcategories: { service: { stars, feedbackOptions[] }, friendliness, room },
+                  createdAt, updatedAt }], nextCursor, total }
+```
+
+- **Hotel name and stay dates** are on the wireframe but not in a review. `reviewService` also loads
+  `GET /bookings/me`, and the hook matches the two by `bookingRef` (question 1). If that call fails, the reviews
+  still show, without name and dates.
+- **Delete** asks first, then sends `DELETE /reviews/{reviewId}` → `204`, and the row leaves the list. The booking is
+  then "Not Reviewed" again, and the customer may write a new review for it (PR #52).
+
+### 3.2 The review form
+
+| Field | Rule |
+|---|---|
+| **Overall** | Required, 1–5. Its own score: never worked out from the categories, and it has no options |
+| **Service**, **Friendliness**, **Room** | Required, 1–5 each: the database keeps exactly three category scores per review. The wireframe marks only Overall, so the form marks these too |
+| **Feedback options** | 0, 1 or 2 per category, only from the group that matches its stars |
+| **Comment** | Optional, up to 1,000 words, with a live count |
+
+**Feedback options follow the stars** (team notes, 13 Dec):
+
+| Stars | Group | Example for Service |
+|---|---|---|
+| none yet | — | no options |
+| 1–2 | LOW | `SERVICE_LOW_1`, `SERVICE_LOW_2` |
+| 3 | MID | `SERVICE_MID_1`, `SERVICE_MID_2` |
+| 4–5 | HIGH | `SERVICE_HIGH_1`, `SERVICE_HIGH_2` |
+
+- 4★ → 5★ is the same group: the ticks stay.
+- 5★ → 2★ is another group: the options change and the ticks are cleared. This gets its own test.
+
+### 3.3 Write a review — `/reviews/new?bookingRef=…`
+
+The form finds the booking in `GET /bookings/me` (`notReviewed`) for the hotel name, dates and `providerId`.
+If it is not there: "This booking can't be reviewed." + **Back to My bookings**.
+
+```
+POST /reviews
+{ "providerId": "…", "bookingRef": "…", "overall": 4, "comment": "…" | null,
+  "subcategories": { "service":      { "stars": 4, "feedbackOptions": ["SERVICE_HIGH_2"] },
+                     "friendliness": { "stars": 5, "feedbackOptions": [] },
+                     "room":         { "stars": 3, "feedbackOptions": ["ROOM_MID_1"] } } }
+→ 201 Review (version 1), then go to /reviews
+```
+
+### 3.4 Edit a review — `/reviews/:reviewId/edit`
+
+There is no call for one review, so the form takes it from the list, or loads `GET /reviews/me` after a page reload
+(with `cursor`, until it is found). It sends the `version` it read:
+
+```
+PUT /reviews/{reviewId}
+{ "version": 1, "overall": 5, "comment": "…", "subcategories": { all three } }
+→ 200 Review (version + 1)
+```
+
+### 3.5 Errors
+
+| Error | Shown as |
+|---|---|
+| `400 VALIDATION_FAILED` | The message next to the field named in `details` |
+| `403 REVIEW_NOT_ELIGIBLE` | `STAY_NOT_STARTED`: "You can review this stay from your check-in day." · `BOOKING_CANCELLED`: "This booking was cancelled, so it can't be reviewed." · others: "This booking can't be reviewed." |
+| `409 REVIEW_EXISTS` | "You have already reviewed this stay." + **Go to My reviews** |
+| `409 VERSION_CONFLICT` | "This review was changed somewhere else." + **Load the latest version**. The customer's text stays until they press it |
+| `404 REVIEW_NOT_FOUND` (question 5) | "This review no longer exists." + **Back to My reviews** |
+| `NETWORK_ERROR` / 5xx | The message + **Try again**; the form keeps what was typed |
+
+---
+
+## 4. Events (Premium only)
+
+### 4.1 Event list — `/events`
+
+```
+GET /events?cityId=&from=&cursor=       all published events
+GET /events/favorites?cursor=           only the customer's favourites (agreed in PR #57)
+→ 200 { items: [{ eventId, version, name, cityId, timeZone, location, startsAt, endsAt,
+                  description, status, isFavorite }], nextCursor, total }
+→ 403 PREMIUM_REQUIRED
+```
+
+- **Dates are shown in the event's `timeZone`**, not the browser's. `2027-04-11T17:00:00Z` in `Asia/Ho_Chi_Minh` is
+  12 April. An event that ends at exactly 00:00 city time ends on the day before.
+- The **city name** comes from `GET /cities`, matched by `cityId`.
+- The filter and the order are the backend's work; the page shows events in the order they arrive.
+
+**Favourites:**
+
+| Action | Call | Result |
+|---|---|---|
+| **Favorite** | `POST /events/{eventId}/favorite` → `201`, or `200` if it already was one | "Favorited" |
+| **Favorited** | `DELETE /events/{eventId}/favorite` → `204` | "Favorite"; the event leaves the Favorites list |
+| Event cancelled meanwhile | `404 EVENT_NOT_FOUND` | "This event is no longer available.", and the list reloads |
+
+The button is off while the call runs, and changes only after the answer.
+
+### 4.2 Event details — `/events/:eventId`
+
+There is no call for one event. The list passes the event along when the customer opens it. After a page reload it
+is gone, so the page goes back to `/events` (question 2). **Search stays in [city]** opens `/search?cityId=…`.
+
+### 4.3 Premium required
+
+The backend checks Premium on every call; the browser only decides what to show.
+
+1. A call answers `403 PREMIUM_REQUIRED`, for example because Premium ended while the tab was open.
+2. The Event module calls its `onPremiumRequired` prop. The page connects this to the Membership module, which reloads
+   `GET /subscriptions/me` and writes `membership` (question 7).
+3. The page shows **UpgradePrompt** instead of the events.
+
+A Standard customer who opens `/events` gets the same message.
+
+---
+
+## 5. Notifications
+
+### 5.1 Inbox — `/notifications`
+
+```
+GET /notifications?unreadOnly=&cursor=      newest first
+→ 200 { items: [{ notificationId, kind: "EVENT|BOOKING|SUBSCRIPTION", title, body, createdAt, readAt,
+                  event, suggestions[], searchLink | booking | subscription }], nextCursor, total }
+POST /notifications/{notificationId}/read
+→ 204
+```
+
+| `kind` | Label | Extra content |
+|---|---|---|
+| `BOOKING` | Booking | Link to `/bookings` |
+| `EVENT` | Event | Event, location, date, up to 2 hotels (logo, name, type, rating, price per night) and a link to `/search?cityId=…` (CP-EVENT-M03) |
+| `SUBSCRIPTION` | Membership | Link to `/premium` |
+
+- **No hotels** (`suggestions: []`): only the event and the search link. **No rating** (`overallRating: null`): "No
+  ratings yet".
+- **Mark as read** changes the notice after the `204`. Seeing a live message does not mark it as read.
+- **Empty:** "You have no notifications yet", or "No unread notifications" in the Unread tab.
+
+### 5.2 The bell
+
+The number is `total` of `GET /notifications?unreadOnly=true` (question 4). It goes up with each live notice and down
+with each **Mark as read**.
+
+### 5.3 Live messages (`useLiveNotifications`, contract 9a.1)
+
+1. After sign in, open `/ws/notifications` and send `{ "type": "auth", "accessToken": "…" }` as the first message.
+   The token is never in the URL.
+2. Wait for `{ "type": "auth.ok" }`. Keep live notices that arrive from now on aside.
+3. Load `GET /notifications`, then merge both by `notificationId`, so no notice shows twice. A notice already marked as
+   read stays read.
+4. Each later `{ "type": "notification.created", "notification": { … } }` is added on top and shown as a toast.
+   Answer `{ "type": "ping" }` with `{ "type": "pong" }`.
+
+| When | Then |
+|---|---|
+| Connection lost | Connect again after 1 s, then wait longer each time, up to 30 s. Then repeat steps 1–3 |
+| The customer comes back to the tab | Reload the list and the membership |
+| Closed with `4401` (token not valid) | Refresh the token **once** and connect again; if that fails, ask to sign in |
+| Closed with `4403` (wrong role) | Stop |
+| Premium ended | Hide the event notices |
+| Sign out, or another account | Close the socket, clear the store, ignore late answers from the old session |
+
+`socketClient.js` does not do this yet: it treats an open connection as ready, sends no token and waits 1, 3, 9 and
+15 s. It changes in Sprint 3.
+
+**Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML
+(no `dangerouslySetInnerHTML`). `searchLink` is not followed as received: the page builds `/search?cityId=…` from
+`event.cityId`.
+
+---
+
+## 6. Mock responses (MSW)
+
+Turn on with `VITE_USE_MOCKS=true`. The mock data is kept in memory, so a page reload starts again.
+
+**Reviews** start with one review, `mock-review-1`. The booking numbers are the ones in the mock bookings of #45.
+
+| `bookingRef` in `POST /reviews` | Answer |
+|---|---|
+| `bkg_mock_0003`, `bkg_mock_0004` | 201 |
+| `bkg_mock_0006` | 409 `REVIEW_EXISTS`, until `mock-review-1` is deleted |
+| `bkg_mock_0001` | 403 `REVIEW_NOT_ELIGIBLE`, `STAY_NOT_STARTED` |
+| `bkg_mock_0005` | 403 `REVIEW_NOT_ELIGIBLE`, `BOOKING_CANCELLED` |
+
+Missing stars, an option from the wrong group or more than 1,000 words → 400. An old `version` in `PUT` → 409
+`VERSION_CONFLICT`. An unknown review → 404.
+
+**Events** answer as for a Premium customer. `setMockPremium(false)` makes the Premium-only calls answer 403
+`PREMIUM_REQUIRED`. An unknown event → 404 `EVENT_NOT_FOUND`.
+
+**Notifications** start with one notice of each kind, two of them unread. The mock socket answers `auth` with
+`auth.ok`, then sends one live booking notice.
+
+Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the mocks against the contract.
+
+---
+
+## 7. Decisions and open questions
+
+**Decided**
+- **Membership after `403 PREMIUM_REQUIRED`:** reload it, then show the upgrade message (PR #57).
+- **Live notices:** wait for `auth.ok`, then load the list and merge (PR #51).
+- **No reload every 60 seconds** in the first version: the list reloads on reconnect and on return to the tab. PR #51
+  proposes the 60 seconds. *Waiting for Kiếm Minh.*
+
+**Differences from the wireframe or the team notes**
+- **Wireframe fixes carried to Milestone 2** (review on card #20), all included here:
+  - on Edit review, the three category scores can be changed, not only read;
+  - the empty My reviews list says "Stays you can review appear in Not Reviewed under My bookings.", not "Completed
+    stays": reviewing starts on the first stay day;
+  - suggested hotels show their logo and type;
+  - the toast shows their rating too, not only the price.
+- **Feedback options:** the wireframe has older texts (e.g. "Beds are okay"). The form uses the 18 agreed labels.
+- **Field name:** the team notes write `feedback`, the contract `feedbackOptions`. The contract is used.
+- **All / Favorites on the event list** is not on the wireframe. It is the place for `GET /events/favorites`.
+
+**Open questions.** None of them blocks this card; the mocks follow the proposals.
+
+| # | Question | Ask | Proposal |
+|---|---|---|---|
+| 1 | Where do the hotel name and stay dates of a review come from? | Ngọc Tài | `GET /bookings/me`, matched by `bookingRef`. No contract change |
+| 2 | Is there a call for one event? | Ngọc Tài | Not needed: reuse the event from the list |
+| 3 | Where is the reason in `403 REVIEW_NOT_ELIGIBLE`? The contract says only "+ PP's reason" | Kiếm Minh | `details: [{ field: "bookingRef", issue: "STAY_NOT_STARTED" }]` |
+| 4 | Which call gives the unread number? | Kiếm Minh | `total` with `unreadOnly=true`, as in the #35 document (PR #62) |
+| 5 | Which error for an unknown review, or another customer's? | Kiếm Minh | `404 REVIEW_NOT_FOUND` for both |
+| 6 | An event notice has no `timeZone`. How do we show its date in city time? | Kiếm Minh | Take it from `GET /cities` by `cityId` |
+| 7 | The Event module may not import Membership. How does it reload the membership? | Edward, Ngọc Tài | The page connects them with a prop (§4.3) |
+| 8 | Where does a Standard customer see the upgrade message? PR #55 and the FE container use the `RequirePremium` guard, which sends them to `/premium`; wireframe §09 shows it on `/events` | Edward, Ngọc Tài | On `/events`, as in the wireframe, without the guard |
