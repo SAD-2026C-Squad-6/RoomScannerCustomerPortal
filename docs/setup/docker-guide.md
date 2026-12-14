@@ -139,6 +139,9 @@ review shards use port `5433` or `5434` with database `cp_review`.
 **"port is already allocated"** means something else on your laptop uses that port, for example a
 Postgres installed on Windows using 5432. Change the port in **your `.env`** (e.g.
 `CORE_DB_PORT=5442`) and run `docker compose up -d` again. Don't change `.env.example` for this.
+`.env` only changes Compose: the backend is started separately, so give it the same new value as an
+environment variable too (e.g. `CORE_DB_PORT=5442`, or `S3_ENDPOINT=http://localhost:9010` after
+changing `S3_API_PORT`). See `backend/README.md` for the variable names.
 
 ---
 
@@ -195,10 +198,12 @@ so the download is smaller.
 
 ```yaml
   ports:
-    - "${CORE_DB_PORT}:5432"
+    - "127.0.0.1:${CORE_DB_PORT}:5432"
 ```
 
 - **`ports`** opens a door from your laptop into the box, written **`laptop:container`**.
+- **`127.0.0.1:`** in front keeps that door **on your laptop only**. Without it, other devices on the
+  same Wi-Fi could reach the databases with the example passwords. Every port in the file has it.
   Postgres always listens on 5432 inside; we expose it on `CORE_DB_PORT` outside.
 - That's why the shards use `5433:5432` and `5434:5432`: inside each box Postgres is on 5432, but
   outside they need different numbers, because two programs can't share one laptop port.
@@ -264,20 +269,25 @@ container diagram.
 
 ```yaml
 object-store:
-  image: rustfs/rustfs:latest
+  image: rustfs/rustfs:1.0.7
   environment:
     RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
     RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
     RUSTFS_ADDRESS: ":9000"
     RUSTFS_CONSOLE_ENABLE: "true"
     RUSTFS_CONSOLE_ADDRESS: ":9001"
-  ports: ["${S3_API_PORT}:9000", "${S3_CONSOLE_PORT}:9001"]
+  ports: ["127.0.0.1:${S3_API_PORT}:9000", "127.0.0.1:${S3_CONSOLE_PORT}:9001"]
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health/ready || exit 1"]
 ```
 
 - It stores avatar images and speaks the **S3 protocol** (the one Amazon S3 uses), so the backend
   uses the normal AWS S3 library.
 - **Port 9000** is the S3 API the backend talks to. **Port 9001** is the web console.
 - **Access key / secret key** are S3's username and password.
+- **Pinned version (`1.0.7`), not `latest`:** the health check uses RustFS's `/health/ready`, which
+  answers 200 only when it is ready. A pinned version keeps that behaviour on a new pull, so the
+  bucket job never starts too early.
 - **Why not MinIO?** The card first said MinIO, but MinIO stopped publishing free Docker images in
   2026. Our design only needs "S3-compatible storage", so RustFS replaces it without any code change.
 - To learn how to configure any image, read its Docker Hub page or run it with `--help`. That's

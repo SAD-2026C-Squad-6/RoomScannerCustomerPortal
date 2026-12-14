@@ -14,7 +14,7 @@ services:
       POSTGRES_USER: ${CORE_DB_USER}
       POSTGRES_PASSWORD: ${CORE_DB_PASSWORD}
     ports:
-      - "${CORE_DB_PORT}:5432"
+      - "127.0.0.1:${CORE_DB_PORT}:5432"
     volumes:
       - core-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -31,7 +31,7 @@ services:
       POSTGRES_USER: ${REVIEW_DB_USER}
       POSTGRES_PASSWORD: ${REVIEW_DB_PASSWORD}
     ports:
-      - "${REVIEW_SHARD_1_PORT}:5432"
+      - "127.0.0.1:${REVIEW_SHARD_1_PORT}:5432"
     volumes:
       - review-shard-1-data:/var/lib/postgresql/data
     healthcheck:
@@ -47,7 +47,7 @@ services:
       POSTGRES_USER: ${REVIEW_DB_USER}
       POSTGRES_PASSWORD: ${REVIEW_DB_PASSWORD}
     ports:
-      - "${REVIEW_SHARD_2_PORT}:5432"
+      - "127.0.0.1:${REVIEW_SHARD_2_PORT}:5432"
     volumes:
       - review-shard-2-data:/var/lib/postgresql/data
     healthcheck:
@@ -64,7 +64,7 @@ services:
     environment:
       REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD}
     ports:
-      - "${AUTH_REDIS_PORT}:6379"
+      - "127.0.0.1:${AUTH_REDIS_PORT}:6379"
     volumes:
       - auth-redis-data:/data
     healthcheck:
@@ -81,7 +81,7 @@ services:
     environment:
       REDIS_PASSWORD: ${CACHE_REDIS_PASSWORD}
     ports:
-      - "${CACHE_REDIS_PORT}:6379"
+      - "127.0.0.1:${CACHE_REDIS_PORT}:6379"
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
       interval: 5s
@@ -91,7 +91,7 @@ services:
   # Object store for avatars: RustFS, an S3-compatible server (MinIO stopped publishing free images in 2025-26).
   # The backend talks plain S3, so swapping the image needs no code change. Web console: http://localhost:<S3_CONSOLE_PORT>/rustfs/console/
   object-store:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.0.7   # pinned to the tested version: a new pull keeps the health check below working
     environment:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
@@ -99,12 +99,12 @@ services:
       RUSTFS_CONSOLE_ENABLE: "true"
       RUSTFS_CONSOLE_ADDRESS: ":9001"
     ports:
-      - "${S3_API_PORT}:9000"
-      - "${S3_CONSOLE_PORT}:9001"
+      - "127.0.0.1:${S3_API_PORT}:9000"
+      - "127.0.0.1:${S3_CONSOLE_PORT}:9001"
     volumes:
       - object-store-data:/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:9000/ || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health/ready || exit 1"]   # 200 only when RustFS is ready
       interval: 5s
       timeout: 3s
       retries: 10
