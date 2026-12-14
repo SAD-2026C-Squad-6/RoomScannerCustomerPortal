@@ -48,6 +48,7 @@ export const API_PATHS = {
   },
   events: {
     list: '/events',
+    favorites: '/events/favorites',
     favorite: (eventId) => `/events/${encodeURIComponent(eventId)}/favorite`,
   },
   notifications: {
