@@ -11,12 +11,25 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 15 Dec — Backend package rule: follow the M1 design (PR #63, #26)
+**For:** everyone writing backend code; Edward (#34, PR #57) and Nhật Anh (#35, PR #62) have a rename to do
+**Why:** card #26 had split the modules by person (`premiumevents`, `notification`) and dropped the internal API layer. Our graded M1 backend design (`docs/diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events & notifications as one module, and controllers calling an internal API interface. We follow M1, so the code matches the diagrams and nothing needs redrawing. Card #26's text is updated to match.
+
+- **Modules (fixed; don't add or rename without changing card #26 first):** `account`, `search`, `bookingpayment`, `premium`, `eventnotification`, `review`, `shared`.
+- **5 folders in every business module:** `api/` (external interface + external DTOs, the only thing other modules may import), `controller/`, `service/` (internal API interface + the services that implement it), `repository/` (entities + repositories), `dto/` (request/response DTOs). No `web/`, `internal/`, `impl/` or `util/`.
+- **Layers:** controller → `XxxInternalApi` (interface in `service/`) → `XxxService` → repository. A service usually implements two interfaces: the internal one and the `api/` one. Example: `CountryController` → `CountryInternalApi` ← `CountryService`.
+- **Shared module:** `eventnotification` has two owners. Edward's classes start with `Event…`, Nhật Anh's with `Notification…`.
+- **Where the interfaces live:** `bookingpayment.api` → `BookingPaymentApi` (#33) · `premium.api` → `PremiumApi` (#34) · `eventnotification.api` → `EventApi` (#34), `NotificationApi`, `NotificationPusher` (#35) · `review.api` → `RatingReadApi`, `BookingReviewReadApi` (#36).
+- [ ] **Edward (PR #57 §2.1):** Events moves into `eventnotification`; `web/` → `controller/` (DTOs → `dto/`); `internal/` interfaces → `service/`. Asked on #57.
+- [ ] **Nhật Anh (PR #62 §2):** `notification` → `eventnotification`; keep `NotificationInternalApi` in `service/`. Asked on #62.
+- [x] **Tài:** PR #63 skeleton renamed and given `api/` + `CountryInternalApi` (`5d0b205`); card #26 text updated; #33 doc moved `BookingPaymentApi` + its DTOs to `bookingpayment/api/` (PR #65).
+
 ### 14 Dec — Sprint 2 wrap-up: what's still open
 **For:** everyone (each line names who)
 **Why:** Sprint 2 ends today. This is the single list of what's left, so nothing depends on anyone's memory. Tick lines as they're done; anything not done by the sprint review moves to Sprint 3 as carry-over.
 
 **Reviews waiting**
-- [ ] **Minh:** review **PR #60** (#28 docker-compose + `docs/setup/docker-guide.md`), then **PR #63** (#26 backend skeleton). Merge #60 first: the #26 guides link to the Docker guide.
+- [ ] **Minh:** review **PR #60** (#28 docker-compose + `docs/setup/docker-guide.md`), then re-review **PR #63** (#26 backend skeleton): both review rounds are answered in `5d0b205`, including the M1 package names (note "Backend package rule" above). Merge #60 first: the #26 guides link to the Docker guide.
 - [ ] **Tài:** re-review **PR #49, #50, #51** (Minh pushed fixes after the first review; approvals on #50/#51 were dismissed). Edward still to review #49 and #50, Nhật Anh #51.
 - [ ] **Tài:** review **PR #59** (Minh's contract sync). Before merging: drop `Contract-Sync-Review.md` and the AI-review mention; Team 11 must see the External contract and agreement changes.
 - [ ] **Nhật Anh:** second reviews on **PR #52** (#36 rating read) and **PR #57** (#34 Premium & events). #52 is far behind `dev`: press "Update branch" before merging.
@@ -27,7 +40,7 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 **After #26 (PR #63) merges: the backend skeleton**
 Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The short version:
 - [ ] **Everyone:** install Docker Desktop (`docs/setup/docker-guide.md`) and JDK 25; check that `./mvnw verify` passes in `backend/` and `/actuator/health` shows UP.
-- [ ] **Everyone:** one package per module, each with `controller` / `service` / `repository` / `dto`; copy `GET /countries`. Call other modules' services, never their repositories.
+- [ ] **Everyone:** one package per module, each with `api` / `controller` / `service` / `repository` / `dto` (note "Backend package rule" above); copy `GET /countries`. Call other modules only through their `api` interface, never their services or repositories.
 - [ ] **Everyone:** errors: throw `ApiException(status, CODE, message)`; never write your own exception handler.
 - [ ] **Everyone:** tables only by Flyway files in `backend/src/main/resources/db/migration/core/`, named `V<yyyyMMddHHmm>__<module>_<what>.sql`. Never edit a migration once it's on `dev`.
 - [ ] **Everyone:** Redis: inject by name, `@Qualifier(RedisConfig.AUTH)` (tokens, lockout) or `RedisConfig.CACHE` (rating stats).
@@ -37,7 +50,7 @@ Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The shor
 - [ ] **Minh (review module):** the review shards are not in `application.yml`; the review module opens them from the `review_shard` table (BE-M07).
 
 **Tài's own cards and follow-ups**
-- [ ] **#33** payment port: Premium pays through `BookingPaymentApi.paySubscription` (named after the M1 diagram), designed in `docs/backend/33-payment-port.md`. PR #65 open, Edward reviews. Code (port, DTOs, dev stub) follows in a short PR once #63 is on `dev`.
+- [ ] **#33** payment port: Premium pays through `bookingpayment.api.BookingPaymentApi.paySubscription` (named after the M1 diagram), designed in `docs/backend/33-payment-port.md`. PR #65 open, Edward reviews. Code (port, DTOs, dev stub) follows in a short PR once #63 is on `dev`.
 - [ ] **Minh (contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a `POST /subscriptions` and 7b `POST /payments` (#33 §4.4).
 - [ ] **Edward (#34 code):** the Payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes `BookingPaymentApi` normally (#33 §5.1).
 - [ ] **#37** Kafka with Team 11: `docs/infra/37-kafka-topics-freeze.md` covers hosting (where/how), the timeline (broker up Fri 18 Dec, connection test Mon 21 Dec, real messages 22–31 Dec) and the topic rules. PR open, Minh reviews. Then send its §11 message to Team 11 with the file attached, and do its §12 list once they confirm.
