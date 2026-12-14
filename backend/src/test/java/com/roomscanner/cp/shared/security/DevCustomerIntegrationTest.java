@@ -1,0 +1,99 @@
+package com.roomscanner.cp.shared.security;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.roomscanner.cp.TestcontainersConfiguration;
+import jakarta.servlet.http.HttpServletRequest;
+import java.security.Principal;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@SpringBootTest
+@ActiveProfiles("dev")
+@Import(TestcontainersConfiguration.class)
+@Transactional
+class DevCustomerIntegrationTest {
+
+    private static final String A1 = "10000000-0000-4000-8000-000000000001";
+    private static final String A2 = "10000000-0000-4000-8000-000000000002";
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    DevCustomerFilter filter;
+
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.standaloneSetup(new CustomerProbe()).addFilters(filter).build();
+        // Temporary tables on this test's PostgreSQL connection, independent of future migrations and #30.
+        jdbc.sql("""
+                CREATE TEMP TABLE account (
+                    account_id uuid PRIMARY KEY, email_normalized text, role text, auth_method text,
+                    status text, activated_at timestamptz
+                ) ON COMMIT DROP
+                """).update();
+        jdbc.sql("CREATE TEMP TABLE customer (customer_id uuid PRIMARY KEY) ON COMMIT DROP").update();
+        jdbc.sql("""
+                INSERT INTO account VALUES
+                    ('10000000-0000-4000-8000-000000000001','liv.parker@example.com','CUSTOMER','LOCAL','ACTIVE',now())
+                """).update();
+        jdbc.sql("INSERT INTO customer SELECT account_id FROM account").update();
+    }
+
+    @Test
+    void springMvcReceivesTheSeedIdAndIgnoresClientOverrides() throws Exception {
+        mvc.perform(get("/customers/me").param("customerId", A2).header("X-Role", "ADMIN").header("X-User-Id", A2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(A1))
+                .andExpect(jsonPath("$.customer").value(true))
+                .andExpect(jsonPath("$.admin").value(false))
+                .andExpect(jsonPath("$.premium").value(false));
+    }
+
+    @Test
+    void revokedOrMissingCustomerCannotKeepUsingAnEarlierIdentity() throws Exception {
+        mvc.perform(get("/customers/me")).andExpect(status().isOk());
+        jdbc.sql("UPDATE account SET status = 'DISABLED'").update();
+        expectUnavailable();
+        jdbc.sql("UPDATE account SET status = 'ACTIVE', role = 'ADMIN'").update();
+        expectUnavailable();
+        jdbc.sql("UPDATE account SET role = 'CUSTOMER', email_normalized = 'other@example.com'").update();
+        expectUnavailable();
+        jdbc.sql("UPDATE account SET email_normalized = 'liv.parker@example.com'").update();
+        jdbc.sql("DELETE FROM customer").update();
+        expectUnavailable();
+    }
+
+    private void expectUnavailable() throws Exception {
+        mvc.perform(get("/customers/me"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("DEV_CUSTOMER_UNAVAILABLE"))
+                .andExpect(jsonPath("$.details").isEmpty());
+    }
+
+    // Only instantiated by standaloneSetup. Keep the probe outside application component scanning.
+    @RestController
+    private class CustomerProbe {
+        @GetMapping("/customers/me")
+        Map<String, Object> me(Principal principal, HttpServletRequest request) {
+            return Map.of("id", principal.getName(), "customer", request.isUserInRole("CUSTOMER"),
+                    "admin", request.isUserInRole("ADMIN"), "premium", request.isUserInRole("PREMIUM"));
+        }
+    }
+}
