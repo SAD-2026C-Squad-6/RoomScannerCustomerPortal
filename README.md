@@ -36,7 +36,8 @@ Keep both the backend and the Vite proxy local. Never expose this mode through a
 - A controller can accept `java.security.Principal principal`. For a CUSTOMER, pass
   `UUID.fromString(principal.getName())` to the owning service. Require the principal and CUSTOMER role first.
   Ownership and active Premium checks still belong to the service. The fixture creates no token or session.
-- Each eligible request checks A1 against the core database. A missing schema, unavailable database or
+- The filter in `shared.security` calls `account.api.DevCustomerLookup` on each eligible request.
+  Only Account queries the seed through its repository. A missing schema, unavailable database or
   missing/inactive A1 gives `503 DEV_CUSTOMER_UNAVAILABLE`. Check migrations and the #30 loader.
   The fixture never inserts seed rows. With A1 available but no profile controller yet, that request reaches
   the framework and returns 404. Once the controller lands, expect A1's profile.

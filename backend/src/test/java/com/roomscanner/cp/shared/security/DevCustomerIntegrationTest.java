@@ -67,6 +67,14 @@ class DevCustomerIntegrationTest {
     }
 
     @Test
+    void requiresAnActivatedLocalAccountEvenWhenStatusIsActive() throws Exception {
+        jdbc.sql("UPDATE account SET activated_at = NULL").update();
+        expectUnavailable();
+        jdbc.sql("UPDATE account SET activated_at = now(), auth_method = 'SSO'").update();
+        expectUnavailable();
+    }
+
+    @Test
     void revokedOrMissingCustomerCannotKeepUsingAnEarlierIdentity() throws Exception {
         mvc.perform(get("/customers/me")).andExpect(status().isOk());
         jdbc.sql("UPDATE account SET status = 'DISABLED'").update();

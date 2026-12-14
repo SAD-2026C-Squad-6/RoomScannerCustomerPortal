@@ -1,6 +1,6 @@
 package com.roomscanner.cp.shared.security;
 
-import com.roomscanner.cp.account.service.DevCustomerLookup;
+import com.roomscanner.cp.account.api.DevCustomerLookup;
 import com.roomscanner.cp.shared.error.ErrorResponse;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

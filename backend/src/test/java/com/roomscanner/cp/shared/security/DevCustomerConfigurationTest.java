@@ -2,7 +2,7 @@ package com.roomscanner.cp.shared.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.roomscanner.cp.account.service.DevCustomerLookup;
+import com.roomscanner.cp.account.api.DevCustomerLookup;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

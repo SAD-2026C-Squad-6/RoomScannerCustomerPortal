@@ -1,4 +1,4 @@
-package com.roomscanner.cp.account.service;
+package com.roomscanner.cp.account.api;
 
 import java.util.Optional;
 import java.util.UUID;

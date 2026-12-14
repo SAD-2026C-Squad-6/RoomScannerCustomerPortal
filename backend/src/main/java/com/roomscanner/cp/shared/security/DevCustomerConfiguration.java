@@ -1,6 +1,6 @@
 package com.roomscanner.cp.shared.security;
 
-import com.roomscanner.cp.account.service.DevCustomerLookup;
+import com.roomscanner.cp.account.api.DevCustomerLookup;
 import java.util.Arrays;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
