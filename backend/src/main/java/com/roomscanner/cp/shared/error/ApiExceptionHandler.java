@@ -1,14 +1,22 @@
 package com.roomscanner.cp.shared.error;
 
+import java.lang.annotation.Annotation;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.MethodParameter;
+import org.springframework.core.annotation.MergedAnnotation;
+import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -25,7 +33,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorResponse> handleApi(ApiException e) {
-        return ResponseEntity.status(e.status()).body(e.toResponse());
+        return ResponseEntity.status(e.status()).headers(e.headers()).body(e.toResponse());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -37,12 +45,21 @@ public class ApiExceptionHandler {
                 new ErrorResponse(CommonErrorCodes.VALIDATION_FAILED, "Some fields are not valid.", issues));
     }
 
+    private static final List<Class<? extends Annotation>> NAMED_PARAMETERS =
+            List.of(RequestParam.class, PathVariable.class, RequestHeader.class, CookieValue.class);
+
     @ExceptionHandler(HandlerMethodValidationException.class)
     ResponseEntity<ErrorResponse> handleInvalidParameter(HandlerMethodValidationException e) {
+        if (e.isForReturnValue()) {
+            // Our own answer broke its constraints: a server bug, not the client's fault. Don't show the rule.
+            log.error("A controller returned a value that fails its own validation", e);
+            return status(HttpStatus.INTERNAL_SERVER_ERROR,
+                    ErrorResponse.of(CommonErrorCodes.INTERNAL_ERROR, "Something went wrong. Please try again."));
+        }
         List<ErrorResponse.FieldIssue> issues = e.getParameterValidationResults().stream()
                 .flatMap(r -> r.getResolvableErrors().stream()
                         .map(err -> new ErrorResponse.FieldIssue(
-                                r.getMethodParameter().getParameterName(), err.getDefaultMessage())))
+                                clientName(r.getMethodParameter()), err.getDefaultMessage())))
                 .toList();
         return status(HttpStatus.BAD_REQUEST,
                 new ErrorResponse(CommonErrorCodes.VALIDATION_FAILED, "Some fields are not valid.", issues));
@@ -61,8 +78,9 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     ResponseEntity<ErrorResponse> handleMethod(HttpRequestMethodNotSupportedException e) {
-        return status(HttpStatus.METHOD_NOT_ALLOWED,
-                ErrorResponse.of(CommonErrorCodes.METHOD_NOT_ALLOWED, "This method is not allowed here."));
+        // e.getHeaders() carries "Allow" with the supported methods (RFC 9110 §15.5.6: a 405 must send it).
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).headers(e.getHeaders())
+                .body(ErrorResponse.of(CommonErrorCodes.METHOD_NOT_ALLOWED, "This method is not allowed here."));
     }
 
     /**
@@ -77,11 +95,27 @@ public class ApiExceptionHandler {
             String code = status == HttpStatus.NOT_FOUND ? CommonErrorCodes.NOT_FOUND
                     : status == HttpStatus.METHOD_NOT_ALLOWED ? CommonErrorCodes.METHOD_NOT_ALLOWED
                     : CommonErrorCodes.MALFORMED_REQUEST;
-            return status(status, ErrorResponse.of(code, status.getReasonPhrase() + "."));
+            return ResponseEntity.status(status).headers(springError.getHeaders())
+                    .body(ErrorResponse.of(code, status.getReasonPhrase() + "."));
         }
         log.error("Unexpected error", e);
         return status(HttpStatus.INTERNAL_SERVER_ERROR,
                 ErrorResponse.of(CommonErrorCodes.INTERNAL_ERROR, "Something went wrong. Please try again."));
+    }
+
+    /**
+     * The name the client used: {@code @RequestParam("commentsLimit") int limit} reports {@code commentsLimit},
+     * not the Java name {@code limit}. Falls back to the Java name when none is declared.
+     */
+    private static String clientName(MethodParameter parameter) {
+        MergedAnnotations annotations = MergedAnnotations.from(parameter.getParameterAnnotations());
+        for (Class<? extends Annotation> type : NAMED_PARAMETERS) {
+            MergedAnnotation<? extends Annotation> annotation = annotations.get(type);
+            if (annotation.isPresent() && !annotation.getString("name").isEmpty()) {
+                return annotation.getString("name");
+            }
+        }
+        return parameter.getParameterName();
     }
 
     private static ResponseEntity<ErrorResponse> status(HttpStatus status, ErrorResponse body) {

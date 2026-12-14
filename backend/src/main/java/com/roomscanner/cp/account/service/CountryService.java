@@ -7,11 +7,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The country-of-residence list (CP-REG-S04). Services hold the rules and the transaction, read through
- * repositories, and turn entities into DTOs before returning to the controller.
+ * The country-of-residence list (CP-REG-S04). Implements the internal API the controller calls. Services hold
+ * the rules and the transaction, read through repositories, and turn entities into DTOs before returning.
  */
 @Service
-public class CountryService {
+public class CountryService implements CountryInternalApi {
 
     private final CountryRepository countries;
 
@@ -19,6 +19,7 @@ public class CountryService {
         this.countries = countries;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public CountryListResponse listCountries() {
         return new CountryListResponse(countries.findAllByOrderByNameAsc().stream()

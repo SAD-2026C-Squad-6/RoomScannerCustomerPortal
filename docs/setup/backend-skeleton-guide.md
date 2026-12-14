@@ -5,8 +5,9 @@ module's endpoints and explain the design in the M2 interview. For the short rul
 [backend/README.md](../../backend/README.md). For Docker and the data stores, see
 [docker-guide.md](docker-guide.md).
 
-**In one sentence:** one Spring Boot app split into six modules; each module has controller → service →
-repository layers with DTOs at the edge; one shared handler gives every error the same shape; Flyway owns the
+**In one sentence:** one Spring Boot app split into the six modules of the M1 container diagram; each module has
+controller → internal API → service → repository layers with DTOs at the edge, and an `api/` package as its only
+door for other modules; one shared handler gives every error the same shape; Flyway owns the
 tables and Hibernate only checks them; two Redis connections (one per job) and an S3 client for avatars, all
 visible on `/actuator/health`.
 
@@ -23,8 +24,8 @@ backend/
    ├─ main/
    │  ├─ java/com/roomscanner/cp/
    │  │  ├─ CpBackendApplication.java     the start point (main method)
-   │  │  ├─ account/  search/  bookingpayment/  premiumevents/  notification/  review/
-   │  │  │   └─ controller/  service/  repository/  dto/      ← the same 4 in every module
+   │  │  ├─ account/  search/  bookingpayment/  premium/  eventnotification/  review/
+   │  │  │   └─ api/  controller/  service/  repository/  dto/   ← the same 5 in every module
    │  │  └─ shared/
    │  │      ├─ error/    the one error format
    │  │      └─ config/   Redis + object-store connections
@@ -50,15 +51,16 @@ backend/
 ## 2. A modular monolith: one app, separate modules
 
 There is **one** application, one `java -jar`. Inside it the code is split into **modules** that match the
-BE container diagram:
+M1 BE container diagram (`CP-backend-container.md` §2.2). The package names are fixed: don't add a module or rename
+one without changing card #26 and the diagram first.
 
 | Package | Module |
 |---|---|
 | `account` | registration, activation, login/logout, Google sign-in, profile, avatar |
 | `search` | accommodation search and room lists (asks the Provider Portal) |
 | `bookingpayment` | orders, quotes, Stripe payments, booking commands, cancellations |
-| `premiumevents` | Premium membership, regional events, favourites, reminders |
-| `notification` | in-app notifications, live WebSocket push, emails |
+| `premium` | the USD 100 yearly membership, entitlement, expiry |
+| `eventnotification` | **Events & notifications** (one M1 module, two owners): regional events, favourites and the 2-month reminder (Edward, classes named `Event…`); the inbox, live WebSocket push and emails (Nhật Anh, classes named `Notification…`) |
 | `review` | reviews, the review shards, rating statistics |
 | `shared` | code every module uses: error format, connections. **No business rules.** |
 
@@ -66,28 +68,69 @@ BE container diagram:
 and the module packages still keep each person's code separate. If asked: *a monolith on the outside, modules
 on the inside.*
 
-**The boundary rule:** a module may call another module's **service**, never its **repository**.
+**The boundary rule:** a module calls another module only through that module's **public interface**, with
+**DTOs**. Never its service class, its repository or its entities.
 
-> Example: booking needs to know whether the customer has Premium. It calls `PremiumService`; it never reads
-> the `premium_subscription` table itself. That way the Premium rules live in exactly one place.
+Each module's **`api/`** package holds its public interface(s) and the DTOs they use. It is the only part of a
+module that another module may import. The service implements the interface; everything else stays private.
+
+> Example: a booking quote needs the customer's membership tier. Booking & payment depends on `PremiumApi`
+> (designed in #34) and gets a value back; it never reads the `premium_subscription` table, and it never names
+> the class that implements `PremiumApi`. The Premium rules live in exactly one place, and Premium can change
+> its insides without breaking Booking.
+
+```java
+// premium/api/PremiumApi.java: the door other modules use
+public interface PremiumApi {
+    MembershipTier tierOf(UUID customerId);          // MembershipTier lives in premium/api too
+}
+
+// premium/service/PremiumService.java: implements it; no other module names this class
+@Service
+class PremiumService implements PremiumApi { ... }
+
+// bookingpayment/service/QuoteService.java: depends on the interface only
+@Service
+class QuoteService {
+    private final PremiumApi premium;                 // Spring injects PremiumService here
+    QuoteService(PremiumApi premium) { this.premium = premium; }
+    ... premium.tierOf(customerId) ...
+}
+```
+
+**Which interface lives where** (from the Sprint 2 design cards):
+
+| Module package | `api/` holds | Card |
+|---|---|---|
+| `bookingpayment.api` | `BookingPaymentApi` | #33 |
+| `premium.api` | `PremiumApi` | #34 |
+| `eventnotification.api` | `EventApi` (#34), `NotificationApi`, `NotificationPusher` (#35) | #34, #35 |
+| `review.api` | `RatingReadApi`, `BookingReviewReadApi` | #36 |
+
+**Inside a module** the controller doesn't name the service class either: it calls the module's **internal API**,
+an interface in `service/` that the service implements (M1 BE design §2.2, "internal vs external"). So a
+service usually implements two interfaces: the internal one for its own controllers, the `api/` one for other
+modules. The worked example below shows the internal one (`CountryController` → `CountryInternalApi` ←
+`CountryService`).
 
 ---
 
-## 3. Four layers inside every module
+## 3. The layers inside every module
 
 Every request goes down through the layers and the answer comes back up:
 
 ```
-Browser ──HTTP──▶ controller ──▶ service ──▶ repository ──▶ PostgreSQL
-                      ◀── DTO ◀──  DTO  ◀── entity ◀──
+Browser ──HTTP──▶ controller ──▶ internal API ──▶ service ──▶ repository ──▶ PostgreSQL
+                      ◀── DTO ◀───────  DTO  ◀───────── entity ◀──
 ```
 
 | Layer | Its job | Must not |
 |---|---|---|
-| **controller** | Turn an HTTP request into **one** service call; return a DTO | contain rules, touch repositories |
-| **service** | **The rules** and the transaction (`@Transactional`); turn entities into DTOs | know about HTTP |
+| **controller** | Turn an HTTP request into **one** internal API call; return a DTO | contain rules, touch repositories, name a service class |
+| **service** | The **internal API** interface(s), and the `@Service` classes that implement them (and the `api/` interface): **the rules** and the transaction (`@Transactional`); entities → DTOs | know about HTTP |
 | **repository** | Read and write this module's tables (Spring Data writes the SQL from the method name) | be used by another module |
 | **dto** | Java `record`s with the exact JSON shape from the API contract | contain logic |
+| **api** | The interface(s) other modules call, plus the DTOs they use | depend on this module's other packages' classes |
 
 **Entities** (like `Country`) are the Java mirror of a table row. They live in `repository` and **never leave
 the module**: controllers return DTOs. Two reasons:
@@ -104,9 +147,11 @@ The skeleton has one real endpoint from the contract (§1, CP-REG-S04) so everyo
    `http://localhost:8080/countries`. **So backend paths are written exactly as in the contract.**
 2. Spring finds `@GetMapping("/countries")` in
    [CountryController](../../backend/src/main/java/com/roomscanner/cp/account/controller/CountryController.java).
-3. The controller calls `countryService.listCountries()`. That's all it does.
-4. [CountryService](../../backend/src/main/java/com/roomscanner/cp/account/service/CountryService.java) opens a
-   read-only transaction and asks the repository.
+3. The controller calls `countries.listCountries()` on
+   [CountryInternalApi](../../backend/src/main/java/com/roomscanner/cp/account/service/CountryInternalApi.java), an
+   interface. That's all it does.
+4. Spring passes in [CountryService](../../backend/src/main/java/com/roomscanner/cp/account/service/CountryService.java), the class that implements
+   it. It opens a read-only transaction and asks the repository.
 5. [CountryRepository](../../backend/src/main/java/com/roomscanner/cp/account/repository/CountryRepository.java)
    has one method, `findAllByOrderByNameAsc()`. From the name alone Spring Data runs
    `SELECT country_code, name FROM country ORDER BY name`, and Hibernate turns each row into a `Country`.
@@ -119,7 +164,8 @@ The skeleton has one real endpoint from the contract (§1, CP-REG-S04) so everyo
 
 **Who creates these objects?** You never write `new CountryService(...)`. At startup Spring creates one of each
 class marked `@RestController`, `@Service` or repository, and passes them into each other's constructors.
-That's **dependency injection**: a class just asks for what it needs in its constructor.
+That's **dependency injection**: a class just asks for what it needs in its constructor. When it asks for an
+interface (`CountryInternalApi`), Spring gives it the one class that implements it (`CountryService`).
 
 ---
 
@@ -127,7 +173,8 @@ That's **dependency injection**: a class just asks for what it needs in its cons
 
 ### 5.1 One error format (`shared/error/`)
 
-The contract says every 4xx/5xx has this body:
+The contract says every 4xx/5xx has this body (for clients that accept JSON, which our frontend and PP do;
+a request asking only for another type, e.g. `Accept: text/plain`, gets Spring's `406` with no body):
 
 ```json
 { "code": "DUPLICATE_EMAIL", "message": "This email is already registered.", "details": [] }
@@ -153,11 +200,20 @@ What the handler sends for each case:
 | a `@Valid` request body failed | `400 VALIDATION_FAILED`, with `details` naming each field |
 | the JSON couldn't be read | `400 MALFORMED_REQUEST` |
 | no such path | `404 NOT_FOUND` |
-| wrong HTTP method | `405 METHOD_NOT_ALLOWED` |
+| wrong HTTP method | `405 METHOD_NOT_ALLOWED`, with the `Allow` header listing the methods that work |
 | anything unexpected | `500 INTERNAL_ERROR`; the real cause goes to the server log, **never** to the user |
 
 So: **don't write your own `@ExceptionHandler`, and don't return error maps.** Throw `ApiException` with the code
 the contract gives for your endpoint.
+
+**When the client must wait** (423 `ACCOUNT_LOCKED`, login throttling), add the wait as a header; the body stays
+the same JSON:
+
+```java
+throw new ApiException(HttpStatus.LOCKED, "ACCOUNT_LOCKED", "Too many attempts.").retryAfter(remaining);
+```
+
+`retryAfter` sends `Retry-After` in whole seconds, rounded up.
 
 ### 5.2 Connections (`shared/config/`)
 
@@ -210,7 +266,7 @@ Tables are created **only** by SQL files in
 Then Hibernate (`validate`) checks the entities against what Flyway built.
 
 **Rules:**
-- **File name:** `V<yyyyMMddHHmm>__<module>_<what>.sql`, e.g. `V202612151430__notification_tables.sql`.
+- **File name:** `V<yyyyMMddHHmm>__<module>_<what>.sql`, e.g. `V202612151430__eventnotification_notification.sql`.
   A timestamp means two people on different branches never pick the same version. If both of you wrote `V2`,
   the second merge would break.
 - **Never edit a migration after it's merged to `dev`.** Flyway sees the checksum changed and stops. Write a new
@@ -260,19 +316,22 @@ that happens, run `docker compose ps` in `infra/` to see which container isn't r
 
 ## 10. Adding your feature: a walk-through
 
-Example: `GET /notifications` in the notification module.
+Example: `GET /notifications` in the `eventnotification` module (Nhật Anh's part).
 
-1. **Table:** `db/migration/core/V2026…__notification_tables.sql` with `CREATE TABLE notification (...)`,
+1. **Table:** `db/migration/core/V2026…__eventnotification_notification.sql` with `CREATE TABLE notification (...)`,
    copied from the data dictionary.
-2. **Entity + repository:** `notification/repository/Notification.java` and `NotificationRepository.java`.
-3. **DTOs:** records in `notification/dto/` with the contract's field names.
-4. **Service:** `notification/service/NotificationService.java`: the rules (e.g. a customer sees only their
-   own), `@Transactional`, entity → DTO.
-5. **Controller:** `notification/controller/NotificationController.java` with
-   `@GetMapping("/notifications")`, calling one service method.
+2. **Entity + repository:** `eventnotification/repository/Notification.java` and `NotificationRepository.java`.
+3. **DTOs:** records in `eventnotification/dto/` with the contract's field names.
+4. **Internal API + service:** `eventnotification/service/NotificationInternalApi.java` (the interface) and
+   `NotificationService.java` implementing it: the rules (e.g. a customer sees only their own),
+   `@Transactional`, entity → DTO.
+5. **Controller:** `eventnotification/controller/NotificationController.java` with
+   `@GetMapping("/notifications")`, calling one `NotificationInternalApi` method.
 6. **Errors:** throw `ApiException` with the contract's codes.
-7. **Tests:** copy the two country tests: one web test, plus a case in a full-app test if you touch the DB.
-8. **Check:** `./mvnw verify` locally, then run the app and call your endpoint.
+7. **Other modules need it?** Add the method to `eventnotification/api/NotificationApi.java` (with its DTOs in
+   `api/`) and implement it in the service. Never let them import `service/` or `repository/`.
+8. **Tests:** copy the two country tests: one web test, plus a case in a full-app test if you touch the DB.
+9. **Check:** `./mvnw verify` locally, then run the app and call your endpoint.
 
 Nothing in `shared/` or another module needs to change. If you think it does, ask Tài first.
 

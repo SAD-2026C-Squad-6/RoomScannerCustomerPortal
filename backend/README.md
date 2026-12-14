@@ -22,8 +22,8 @@ it explains the modules, layers, errors, migrations and tests with a worked exam
    ```
 3. **Start the backend:**
    ```bash
-   cd backend
-   ./mvnw spring-boot:run            # Windows cmd/PowerShell: mvnw.cmd spring-boot:run
+   cd ../backend                     # from infra/ (or `cd backend` from the repo root)
+   ./mvnw spring-boot:run            # PowerShell: .\mvnw.cmd spring-boot:run · cmd: mvnw.cmd spring-boot:run
    ```
    It listens on http://localhost:8080. Flyway creates or updates the tables on start.
 4. **Check it:**
@@ -54,20 +54,22 @@ com.roomscanner.cp
 ├─ account/          registration, login, Google sign-in, profile    ← has the worked example
 ├─ search/           search and room lists (asks the Provider Portal)
 ├─ bookingpayment/   orders, payments, booking commands, cancellations
-├─ premiumevents/    Premium membership, regional events, favourites
-├─ notification/     in-app notifications, live push, emails
+├─ premium/          the yearly membership, entitlement, expiry
+├─ eventnotification/  Events & notifications: events, favourites, reminders (Event…) + inbox, push, emails (Notification…)
 ├─ review/           reviews, the review shards, rating statistics
 └─ shared/
    ├─ error/         the one error format (ErrorResponse, ApiException, ApiExceptionHandler)
    └─ config/        connection settings for Redis and the object store
 ```
 
-Every module has the same four packages:
+Module names follow the M1 BE container diagram; don't add or rename one without changing card #26 first.
+Every module has the same five packages:
 
 | Package | Holds | Rule |
 |---|---|---|
-| `controller` | `@RestController` classes | Map HTTP to **one** service call and return a DTO. No rules, no repositories. |
-| `service` | `@Service` classes | The module's rules and `@Transactional`. **Other modules call these**, never another module's repository. |
+| `api` | the module's public interface(s) + their DTOs | **The only package other modules may import** (e.g. `premium.api.PremiumApi`). The service implements it. |
+| `controller` | `@RestController` classes | Map HTTP to **one** internal API call and return a DTO. No rules, no repositories, never name a service class. |
+| `service` | the internal API interface(s) + `@Service` classes | The internal API is what this module's controllers call. The services implement it (and the `api` interface) with the rules and `@Transactional`. Other modules never import these. |
 | `repository` | Spring Data repositories + JPA entities | Only this module's tables. Entities never leave the module. |
 | `dto` | Java `record`s | What goes in and out of the API, field names exactly as in the API contract. |
 
@@ -78,6 +80,7 @@ Every module has the same four packages:
 | Layer | File |
 |---|---|
 | controller | [account/controller/CountryController.java](src/main/java/com/roomscanner/cp/account/controller/CountryController.java) |
+| internal API | [account/service/CountryInternalApi.java](src/main/java/com/roomscanner/cp/account/service/CountryInternalApi.java) |
 | service | [account/service/CountryService.java](src/main/java/com/roomscanner/cp/account/service/CountryService.java) |
 | repository + entity | [account/repository/CountryRepository.java](src/main/java/com/roomscanner/cp/account/repository/CountryRepository.java), [Country.java](src/main/java/com/roomscanner/cp/account/repository/Country.java) |
 | dto | [account/dto/CountryListResponse.java](src/main/java/com/roomscanner/cp/account/dto/CountryListResponse.java), [CountryResponse.java](src/main/java/com/roomscanner/cp/account/dto/CountryResponse.java) |
@@ -92,7 +95,8 @@ Every module has the same four packages:
 
 ## Errors
 
-Every 4xx/5xx has the contract's error body:
+Every 4xx/5xx sent to a JSON client has the contract's error body (a request asking only for another type, e.g.
+`Accept: text/plain`, gets Spring's `406` with no body):
 
 ```json
 { "code": "DUPLICATE_EMAIL", "message": "This email is already registered.", "details": [] }
@@ -104,7 +108,10 @@ Every 4xx/5xx has the contract's error body:
 - **Don't** write your own `@ExceptionHandler` or return error maps from controllers; the shared
   [ApiExceptionHandler](src/main/java/com/roomscanner/cp/shared/error/ApiExceptionHandler.java) does it.
 - Codes the handler uses on its own: `VALIDATION_FAILED` (400), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404),
-  `METHOD_NOT_ALLOWED` (405), `INTERNAL_ERROR` (500; the cause goes to the log, never to the response).
+  `METHOD_NOT_ALLOWED` (405, with the `Allow` header), `INTERNAL_ERROR` (500; the cause goes to the log, never to
+  the response).
+- **When the client must wait** (423 `ACCOUNT_LOCKED`, throttling): `throw new ApiException(...).retryAfter(duration);`
+  adds `Retry-After` in seconds.
 
 ## Database changes: Flyway
 

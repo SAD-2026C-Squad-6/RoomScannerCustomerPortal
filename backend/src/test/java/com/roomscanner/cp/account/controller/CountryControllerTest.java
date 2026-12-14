@@ -3,13 +3,16 @@ package com.roomscanner.cp.account.controller;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.roomscanner.cp.account.dto.CountryListResponse;
 import com.roomscanner.cp.account.dto.CountryResponse;
-import com.roomscanner.cp.account.service.CountryService;
+import com.roomscanner.cp.account.service.CountryInternalApi;
 import com.roomscanner.cp.shared.error.ApiException;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,11 +32,11 @@ class CountryControllerTest {
     MockMvc mvc;
 
     @MockitoBean
-    CountryService countryService;
+    CountryInternalApi countries;
 
     @Test
     void returnsTheContractShape() throws Exception {
-        given(countryService.listCountries()).willReturn(new CountryListResponse(List.of(
+        given(countries.listCountries()).willReturn(new CountryListResponse(List.of(
                 new CountryResponse("TW", "Taiwan"), new CountryResponse("VN", "Vietnam"))));
 
         mvc.perform(get("/countries"))
@@ -45,7 +48,7 @@ class CountryControllerTest {
 
     @Test
     void apiExceptionBecomesTheSharedErrorBody() throws Exception {
-        given(countryService.listCountries())
+        given(countries.listCountries())
                 .willThrow(new ApiException(HttpStatus.CONFLICT, "SOME_RULE", "A rule was broken."));
 
         mvc.perform(get("/countries"))
@@ -57,7 +60,7 @@ class CountryControllerTest {
 
     @Test
     void unexpectedErrorIsA500WithoutInternals() throws Exception {
-        given(countryService.listCountries()).willThrow(new IllegalStateException("db password is wrong"));
+        given(countries.listCountries()).willThrow(new IllegalStateException("db password is wrong"));
 
         mvc.perform(get("/countries"))
                 .andExpect(status().isInternalServerError())
@@ -69,7 +72,20 @@ class CountryControllerTest {
     void wrongMethodUsesTheSharedErrorBody() throws Exception {
         mvc.perform(post("/countries"))
                 .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("GET")))
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+    }
+
+    @Test
+    void retryAfterIsSentWithTheSharedErrorBody() throws Exception {
+        given(countries.listCountries()).willThrow(
+                new ApiException(HttpStatus.LOCKED, "ACCOUNT_LOCKED", "Too many attempts.")
+                        .retryAfter(Duration.ofMillis(89_500)));
+
+        mvc.perform(get("/countries"))
+                .andExpect(status().isLocked())
+                .andExpect(header().string("Retry-After", "90"))
+                .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
     }
 
     @Test
