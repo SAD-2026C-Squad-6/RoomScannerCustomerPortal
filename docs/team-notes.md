@@ -11,6 +11,46 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 14 Dec — Sprint 2 wrap-up: what's still open
+**For:** everyone (each line names who)
+**Why:** Sprint 2 ends today. This is the single list of what's left, so nothing depends on anyone's memory. Tick lines as they're done; anything not done by the sprint review moves to Sprint 3 as carry-over.
+
+**Reviews waiting**
+- [ ] **Minh:** review **PR #60** (#28 docker-compose + `docs/setup/docker-guide.md`), then **PR #63** (#26 backend skeleton). Merge #60 first: the #26 guides link to the Docker guide.
+- [ ] **Tài:** re-review **PR #49, #50, #51** (Minh pushed fixes after the first review; approvals on #50/#51 were dismissed). Edward still to review #49 and #50, Nhật Anh #51.
+- [ ] **Tài:** review **PR #59** (Minh's contract sync). Before merging: drop `Contract-Sync-Review.md` and the AI-review mention; Team 11 must see the External contract and agreement changes.
+- [ ] **Nhật Anh:** second reviews on **PR #52** (#36 rating read) and **PR #57** (#34 Premium & events). #52 is far behind `dev`: press "Update branch" before merging.
+- [ ] **Edward:** retarget **PR #55** from `feature/27-frontend-skeleton` to `dev` (#56 is stacked on it).
+- [ ] **Tài:** card #31 names Minh as reviewer, but Nhật Anh reviewed PR #54. Settle which counts (contribution tracker ⚠).
+
+**After #26 (PR #63) merges: the backend skeleton**
+Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The short version:
+- [ ] **Everyone:** install Docker Desktop (`docs/setup/docker-guide.md`) and JDK 25; check that `./mvnw verify` passes in `backend/` and `/actuator/health` shows UP.
+- [ ] **Everyone:** one package per module, each with `controller` / `service` / `repository` / `dto`; copy `GET /countries`. Call other modules' services, never their repositories.
+- [ ] **Everyone:** errors: throw `ApiException(status, CODE, message)`; never write your own exception handler.
+- [ ] **Everyone:** tables only by Flyway files in `backend/src/main/resources/db/migration/core/`, named `V<yyyyMMddHHmm>__<module>_<what>.sql`. Never edit a migration once it's on `dev`.
+- [ ] **Everyone:** Redis: inject by name, `@Qualifier(RedisConfig.AUTH)` (tokens, lockout) or `RedisConfig.CACHE` (rating stats).
+- [ ] **Minh:** #29 (dev profile with a fake signed-in user) can start on the skeleton.
+- [ ] **Nhật Anh:** #30 (seed loader) can start: the migration tool is **Flyway**. Seed rows are not schema migrations; say in the #32 plan how they load (e.g. a separate Flyway location used only in the dev profile).
+- [ ] **Minh (contract sync):** add the shared error codes to the Internal contract's error section: `VALIDATION_FAILED` (400, with `details`), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `INTERNAL_ERROR` (500).
+- [ ] **Minh (review module):** the review shards are not in `application.yml`; the review module opens them from the `review_shard` table (BE-M07).
+
+**Tài's own cards and follow-ups**
+- [ ] **#33** payment port: design drafted in `docs/backend/33-payment-port.md` (branch `docs/33-tai-payment-port`), PR to open, Edward reviews. Code (port, DTOs, dev stub) follows in a short PR once #63 is on `dev`.
+- [ ] **Minh (contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a `POST /subscriptions` and 7b `POST /payments` (#33 §4.4).
+- [ ] **Edward (#34 code):** the Payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes `PaymentPort` normally (#33 §5.1).
+- [ ] **#37** Kafka freeze: proposal drafted in `docs/infra/37-kafka-topics-freeze.md` (branch `docs/37-tai-kafka-freeze`), PR to open, Minh reviews. Then send its §8 message to Team 11 **together with** the hosting questions below, and update the contracts once they confirm (its §9).
+- [ ] **#39** fake PP responder plan.
+- [ ] **Send** the Kafka confirmation message to Team 11 (note "Ask Team 11 to confirm the Kafka setup" below).
+- [ ] **Later (Sprint 3):** the Premium-expiry daily job and `timeZoneOf(cityId)` (note "Premium and events decisions"); the diagram updates (note "Diagram updates waiting").
+- [ ] **After #60 and #63 merge:** remove the local work folders `RSCP-26` and `RSCP-28` (`git worktree remove`).
+
+**End of sprint (Tài)**
+- [ ] Move merged cards one stage at a time: Review → Staging → Deployment → Done (Deployment N/A for docs cards, with the reason).
+- [ ] **Mon 14 Dec:** a teammate opens `dev` → `main`; Tài approves; merge; then merge `main` back into `dev`.
+- [ ] **By Tue 15 Dec:** sprint review + retro, Sprint 3 planning with the carry-over from this list; fill the Sprint 3 table in `docs/M2-contribution-tracker.md`.
+- [ ] After the sprint: delete merged branches, including `Tai-review-docs`.
+
 ### 13 Dec — Premium and events decisions (PR #57, #34)
 **For:** Tài (#26 jobs, city sync, diagrams), Minh (contract-sync PR), Edward (#34, #43), Nhật Anh (#35)
 **Why:** decided in the review of Edward's Premium & events interface (`docs/backend/34-premium-events-interface.md`), including internal meeting #6 insight 3 (Premium eligibility, §4.6).
