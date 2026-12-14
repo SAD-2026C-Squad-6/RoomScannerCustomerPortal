@@ -187,7 +187,8 @@ GET /events/favorites?cursor=           only the customer's favourites (agreed i
 - **Dates are shown in the event's `timeZone`**, not the browser's. `2027-04-11T17:00:00Z` in `Asia/Ho_Chi_Minh` is
   12 April. An event that ends at exactly 00:00 city time ends on the day before.
 - The **city name** comes from `GET /cities`, matched by `cityId`.
-- The filter and the order are the backend's work; the page shows events in the order they arrive.
+- The filter and the order are the backend's work; the page shows events in the order they arrive. `from` is a
+  date-time compared with `startsAt`; without it, the backend uses the current time (PR #57).
 
 **Favourites:**
 
@@ -330,3 +331,4 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 | 6 | An event notice has no `timeZone`. How do we show its date in city time? | Kiếm Minh | Take it from `GET /cities` by `cityId` |
 | 7 | The Event module may not import Membership. How does it reload the membership? | Edward, Ngọc Tài | The page connects them with a prop (§4.3) |
 | 8 | Where does a Standard customer see the upgrade message? PR #55 and the FE container use the `RequirePremium` guard, which sends them to `/premium`; wireframe §09 shows it on `/events` | Edward, Ngọc Tài | On `/events`, as in the wireframe, without the guard |
+| 9 | Should the list show events that have started but not ended? By PR #57 it starts from `startsAt` = now, so they are hidden and can't be favourited, but CP-EVENT-U03 also covers ongoing events | Edward, Ngọc Tài | Without `from`, list events whose `endsAt` is still ahead |
