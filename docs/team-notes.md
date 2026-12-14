@@ -20,6 +20,7 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 - [ ] **Tài:** re-review **PR #49, #50, #51** (Minh pushed fixes after the first review; approvals on #50/#51 were dismissed). Edward still to review #49 and #50, Nhật Anh #51.
 - [ ] **Tài:** review **PR #59** (Minh's contract sync). Before merging: drop `Contract-Sync-Review.md` and the AI-review mention; Team 11 must see the External contract and agreement changes.
 - [ ] **Nhật Anh:** second reviews on **PR #52** (#36 rating read) and **PR #57** (#34 Premium & events). #52 is far behind `dev`: press "Update branch" before merging.
+- [ ] **Tài + Nhật Anh:** approve **PR #57** again: both approvals were reset by Edward's `866421f` (checked, fine) and Tài's rename `0a72584` (`PaymentPort` → `BookingPaymentApi.paySubscription`, to match the M1 diagram).
 - [ ] **Edward:** retarget **PR #55** from `feature/27-frontend-skeleton` to `dev` (#56 is stacked on it).
 - [ ] **Tài:** card #31 names Minh as reviewer, but Nhật Anh reviewed PR #54. Settle which counts (contribution tracker ⚠).
 
@@ -36,12 +37,12 @@ Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The shor
 - [ ] **Minh (review module):** the review shards are not in `application.yml`; the review module opens them from the `review_shard` table (BE-M07).
 
 **Tài's own cards and follow-ups**
-- [ ] **#33** payment port: design drafted in `docs/backend/33-payment-port.md` (branch `docs/33-tai-payment-port`), PR to open, Edward reviews. Code (port, DTOs, dev stub) follows in a short PR once #63 is on `dev`.
+- [ ] **#33** payment port: Premium pays through `BookingPaymentApi.paySubscription` (named after the M1 diagram), designed in `docs/backend/33-payment-port.md`. PR #65 open, Edward reviews. Code (port, DTOs, dev stub) follows in a short PR once #63 is on `dev`.
 - [ ] **Minh (contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a `POST /subscriptions` and 7b `POST /payments` (#33 §4.4).
-- [ ] **Edward (#34 code):** the Payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes `PaymentPort` normally (#33 §5.1).
-- [ ] **#37** Kafka freeze: proposal drafted in `docs/infra/37-kafka-topics-freeze.md` (branch `docs/37-tai-kafka-freeze`), PR to open, Minh reviews. Then send its §8 message to Team 11 **together with** the hosting questions below, and update the contracts once they confirm (its §9).
+- [ ] **Edward (#34 code):** the Payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes `BookingPaymentApi` normally (#33 §5.1).
+- [ ] **#37** Kafka with Team 11: `docs/infra/37-kafka-topics-freeze.md` covers hosting (where/how), the timeline (broker up Fri 18 Dec, connection test Mon 21 Dec, real messages 22–31 Dec) and the topic rules. PR open, Minh reviews. Then send its §11 message to Team 11 with the file attached, and do its §12 list once they confirm.
 - [ ] **#39** fake PP responder plan.
-- [ ] **Send** the Kafka confirmation message to Team 11 (note "Ask Team 11 to confirm the Kafka setup" below).
+- [ ] **Send** the Kafka message to Team 11: #37 §11 now includes the hosting questions from the note "Ask Team 11 to confirm the Kafka setup" below, so one message covers both.
 - [ ] **Later (Sprint 3):** the Premium-expiry daily job and `timeZoneOf(cityId)` (note "Premium and events decisions"); the diagram updates (note "Diagram updates waiting").
 - [ ] **After #60 and #63 merge:** remove the local work folders `RSCP-26` and `RSCP-28` (`git worktree remove`).
 
