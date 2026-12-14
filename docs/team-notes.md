@@ -62,9 +62,15 @@ Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The shor
 - [ ] **After #60 and #63 merge:** remove the local work folders `RSCP-26` and `RSCP-28` (`git worktree remove`).
 
 **End of sprint (Tài)**
-- [ ] Move merged cards one stage at a time: Review → Staging → Deployment → Done (Deployment N/A for docs cards, with the reason).
-- [ ] **Mon 14 Dec:** a teammate opens `dev` → `main`; Tài approves; merge; then merge `main` back into `dev`.
-- [ ] **By Tue 15 Dec:** sprint review + retro, Sprint 3 planning with the carry-over from this list; fill the Sprint 3 table in `docs/M2-contribution-tracker.md`.
+- [ ] Move merged cards one stage at a time: Review → Staging → Deployment → Done (Deployment N/A for docs cards, with the reason). **15 Dec:** #25, #27, #31, #36 moved to Done, each with its Deployment N/A reason on the card. The rest follow as their PRs merge.
+- [x] **15 Dec:** Sprint 2 table in `docs/M2-contribution-tracker.md` updated from the PRs (reviews, merges, what's still open).
+- [ ] **`dev` → `main`** (was due Mon 14 Dec): once #60 and #63 are merged, so the skeleton reaches `main` this sprint. A teammate opens it; Tài approves; merge; then merge `main` back into `dev`.
+- [ ] **Ping Minh by tonight (15 Dec)** if PR #66 isn't approved yet: the Team 11 message asks for their answer by Wed 16 Dec and the broker is due Fri 18 Dec.
+- [ ] **Sprint review + retro minutes (Tài):** draft before the meeting, fill in during it. Review: what was merged in Sprint 2, what wasn't and why (late PRs, two review rounds on most plans, approvals reset by pushes). Retro: what to keep (PR reviews together, team notes, the package rule), what to change (open PRs earlier, approve instead of only commenting when there's no blocker, small PRs). Save in `docs/meeting-minutes/`.
+- [ ] **Sprint 3 planning draft for Wed 16 Dec (Tài):** prepare the list so the meeting only confirms it, then fill the Sprint 3 table in the contribution tracker.
+  - **Carry-over** (new target dates): #32 seed-data plan (Nhật Anh, PR still to open), #30 seed-data loader (Nhật Anh), #29 dev fake user (Minh, draft PR #67), #38 Kafka hosting (Minh, waiting for Team 11), #37 (Tài, Done only after Team 11 confirms), and any Sprint 2 PR not merged by then.
+  - **New build cards:** fake PP responder (#39 §9), the Partner client (Kafka settings, profile check, resends, inbox/outbox), each person's module code on the skeleton (Account + Security, Booking & payment, Premium, Events & notifications, Review), and the frontend pages from #43 – #46 against MSW mocks.
+  - **Fixed dates to plan around:** Team 11 broker Fri 18 Dec, connection test Mon 21 Dec (Sprint 3 ends), real messages 22 – 31 Dec.
 - [ ] After the sprint: delete merged branches, including `Tai-review-docs`.
 
 ### 13 Dec — Premium and events decisions (PR #57, #34)
