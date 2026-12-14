@@ -44,22 +44,25 @@ short PR"). Java is shown as signatures only; the code comes with the backend sk
 ### 2.1 Packages
 
 ```
-<root>.premium
+com.roomscanner.cp.premium
   ├─ api/          PremiumApi + its external DTOs           ← the only door for other modules
-  ├─ web/          SubscriptionController + response DTOs
-  ├─ internal/     PremiumInternalApi                        ← what the controller uses
-  ├─ service/      PremiumService (implements both APIs)
-  └─ repository/   PremiumSubscriptionRepository + entity
-<root>.event
-  ├─ api/          EventApi (for the reminder job)
-  ├─ web/          EventController, AdminEventController + request/response DTOs
-  ├─ internal/     EventInternalApi
-  ├─ service/      EventService, NotifyAtCalculator
-  └─ repository/   RegionalEventRepository, EventFavoriteRepository + entities
+  ├─ controller/   SubscriptionController
+  ├─ service/      PremiumInternalApi (what the controller uses), PremiumService (implements both APIs)
+  ├─ repository/   PremiumSubscriptionRepository + entity
+  └─ dto/          response DTOs
+com.roomscanner.cp.eventnotification            ← shared with Nhật Anh's Notification… classes (#35)
+  ├─ api/          EventApi + its external DTOs (for the reminder job and Notifications)
+  ├─ controller/   EventController, AdminEventController
+  ├─ service/      EventInternalApi (what the controllers use), EventService, NotifyAtCalculator
+  ├─ repository/   RegionalEventRepository, EventFavoriteRepository + entities
+  └─ dto/          request/response DTOs
 ```
 
-`<root>` is decided by the backend skeleton (#26). The Events part is a package of its own inside the Events &
-notifications module, so Nhật Anh's notification packages and mine never edit the same files.
+These follow the package rule agreed for every module (team notes, "Backend package rule"; M1 BE component
+diagrams §2.2): root `com.roomscanner.cp`, one package per M1 module, each with `api/`, `controller/`, `service/`,
+`repository/` and `dto/`. Events lives in the `eventnotification` module (M1: Events & notifications), next to
+Nhật Anh's notification classes. My classes start with `Event…` and hers with `Notification…`, so we never edit the
+same files; in the shared `api/` folder each interface is its own file.
 
 ---
 
@@ -182,13 +185,18 @@ record PremiumCheckout(String checkoutUrl, Instant checkoutExpiresAt) {}
 ### 4.5 What Premium needs from Notifications (#35)
 
 The Premium **expiry** notice (CP-SUB-S02) and, if wanted, a "Premium activated" notice go through Nhật Anh's
-**Notification API**. Proposal for #35:
+**Notification API**, as agreed with #35 (PR #62, open question 1):
 
 ```java
 // in NotificationApi (#35)
-void notifyPremiumActivated(UUID customerId, LocalDate activeTo);
-void notifyPremiumExpired(UUID customerId, LocalDate activeTo);    // in-app + email (CP-SUB-S02)
+void notifyPremiumActivated(UUID customerId, UUID subscriptionId, LocalDate activeTo);
+void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo);    // in-app + email (CP-SUB-S02)
 ```
+
+`subscriptionId` is needed because each `notification` row points to exactly one event, order or subscription, and
+it makes the notice unique (`PREMIUM_EXPIRED:{subscriptionId}`), so a retried call never sends it twice. Premium has
+it at both calls: in `activate` (`PremiumPaymentSucceeded.subscriptionId`) and in the expiry job
+(`ExpiredPeriod.subscriptionId`).
 
 **Decided 13 Dec (open question 3):** the SRS evidence for CP-SUB-S02 says "Expiry updates status/access and **sends
 configured emails**", so the expiry email is required. Ngọc Tài's daily background job (the same job runner as the
@@ -310,6 +318,26 @@ record DueFavorite(
 
 The job checks Premium (`PremiumApi`), `status == PUBLISHED`, `endsAt > now` and `eventVersion ==
 scheduledEventVersion` before it sends.
+
+**For Notifications (#35, PR #62, open question 3):** PP's event suggestion comes back later, and the notice is pushed
+later still. Nhật Anh's module asks again at both moments, through the same API:
+
+```java
+// in EventApi
+// Empty when the favourite is gone, Premium is inactive, the event is cancelled or over,
+// or its version changed since notify_at was worked out (decision E3).
+Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now);
+
+record NotifiableFavorite(
+    UUID favoriteId, UUID customerId, UUID eventId, long eventVersion,
+    String name, String cityId, String location, Instant startsAt
+) {}
+```
+
+- It is read-only, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
+  rules of its own.
+- **Empty** means "do not notify". A failure (for example the database is down) is thrown as an error, never returned
+  as empty, so the caller retries instead of dropping the notice.
 
 ---
 
