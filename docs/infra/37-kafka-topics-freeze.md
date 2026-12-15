@@ -134,10 +134,16 @@ the key, plus the topic settings the hosting plan (#38) left to this card.
 "Created by" follows the contract: CP creates `cp.events` itself (PP SRS, PP-EVENT-U01), so CP's login is allowed to
 create its three topics (§6).
 
-**The answer to `event.favorited` is `event.notification` on `cp.events`**, with the request's `correlationId`. There
-is no second answer on `pp.responses`. If PP can't make a suggestion, it still answers on `cp.events`: `ok: false`
-with the error, same `correlationId`. CP's resend logic (§7) waits on `cp.events` for this operation; waiting on
-`pp.responses` would resend a request that already succeeded, forever. Team 11 confirms this in §11.
+**The answer to `event.favorited` is `event.notification` on `cp.events`**, with the request's `correlationId`. This
+is the **one exception** to the usual rule that a reply repeats the request's `operation`. There is no second answer
+on `pp.responses`. It uses the reply envelope of §4, keyed by the request's `eventId` (§5):
+
+- **Success:** `ok: true`, `error: null`, `data` = the suggestion. A city with no providers to suggest is still a
+  success, with `providers: []` (as agreed for a city with no providers).
+- **Failure:** `ok: false`, `data: null`, `error` set, same `correlationId`.
+
+CP's resend logic (§7) waits on `cp.events` for this operation; waiting on `pp.responses` would resend a request that
+already succeeded, forever. Team 11 confirms this in §11.
 
 **Settings for every topic:**
 
@@ -165,6 +171,8 @@ Unchanged from the 3 Dec agreement; both contracts already match.
 ```
 
 - `messageId`: new for every message; a **resend keeps it**.
+- Every reply carries both `ok` and `error`, including `event.notification` (§3). Our External contract §5c example
+  still shows a successful `event.notification` without them; the contract sync adds `"ok": true, "error": null`.
 - `correlationId`: chosen by the requester; the reply repeats it.
 - `booking.outcome.record` and `payout.status.record` are sent by PP like requests, with their own `messageId` and
   `correlationId`; CP's acknowledgement on `cp.responses` repeats the `correlationId`. The `outcomeId` inside `data`
@@ -259,7 +267,7 @@ transaction as the business change, so a restart resends with exactly the same i
 the **request's `messageId`, a hash of its body and the answer it sent**, and keeps them for at least **7 days**:
 - **A repeat** (same `messageId`, same hash) gets the **stored answer** again. The work is not redone, and a read is not
   recomputed: a rating reply resent after a review changed must be the original reply, not a new page or
-  `COMMENTS_CHANGED`.
+  `COMMENTS_CHANGED`. The one exception is CP's acknowledgement of a repeated outcome or payout (point 6).
 - **A conflict** (same `messageId`, different body) is not processed. The receiver puts it aside for a person to check
   (CP: `inbox_message.status = QUARANTINED`) and answers `ok: false`, `INVALID_REQUEST`, "messageId reused with a
   different body".
@@ -273,12 +281,16 @@ the **request's `messageId`, a hash of its body and the answer it sent**, and ke
 
 **6. Acknowledgements for outcomes and payouts.** CP answers each `booking.outcome.record` and `payout.status.record`
 on `cp.responses`:
-- `recorded`: applied now (or ignored because its version is not higher for its part, §5); saved with the change in
-  one transaction;
-- `duplicate`: this `messageId` or `outcomeId` was already handled, for example because the first acknowledgement was
-  lost after a crash.
+- **first time** — `recorded: true, duplicate: false`: applied now (or ignored because its version is not higher for
+  its part, §5); saved with the change in one transaction;
+- **any repeat** — `recorded: true, duplicate: true`: this `messageId` or `outcomeId` was already handled, for example
+  because the first acknowledgement was lost after a crash.
 
 Both mean "CP has it": PP stops resending on either. A message with no acknowledgement is resent by points 1–3.
+
+**This is the one exception to the replay in point 5:** a repeated outcome or payout gets the `duplicate`
+acknowledgement, not a copy of the first one, so PP can tell a repeat from a first delivery. The first acknowledgement
+stays saved unchanged. Replies to reads and to other commands are replayed exactly as stored.
 
 ---
 
@@ -291,7 +303,17 @@ a Kafka message has no URL. For example, `booking.cancel` carries `bookingRef` i
 `catalogue.provider.get` carries `providerId` with the search fields, and `catalogue.search` carries its query fields.
 The names are the same as in REST.
 
-Only one body changed after 3 Dec:
+**Search fields (agreed at the squad meeting on 11 Dec).** `catalogue.search` uses the new names; `catalogue.provider.get`
+takes the same data plus `providerId`:
+
+```json
+{"cityId":"VN-HCM","keyword":"wifi","providerTypes":["HOTEL"],"roomTypes":["DOUBLE"],"amenities":["FREE_WIFI"],"checkIn":"2027-01-15","checkOut":"2027-01-18","cursor":null,"pageSize":20}
+```
+
+Team 11's v2.1 §§2.1–2.2 still shows the old names (`term`, single filters, `services`, `guests`). A receiver that
+ignores unknown fields would silently drop our filters, so both sides test this exact message (§9 row 11).
+
+One more body changed after 3 Dec:
 
 **`rating.stats.get` (PP → CP), comment paging** (agreed in chat on 13 Dec, PR #52):
 
@@ -318,10 +340,11 @@ What Team 11 must confirm so both documents say the same thing:
 | 4 | Topic permissions | "own request topics / own reply topics" | not written | **the table in §6** |
 | 5 | Rating comment paging | `commentsCursor` + `commentsLimit`, `COMMENTS_CHANGED` | `commentsCursor`, newest 20 | **§8** |
 | 6 | Hosting, dates, keys, partitions, retention, consumer groups | hosting plan only | not written | **§1, §2, §3, §5, §6** |
-| 7 | The answer to `event.favorited` | not written | `event.notification` on `cp.events` with the request's `correlationId` (5c) | **that message is the answer; errors come the same way; no reply on `pp.responses`** (§3) |
+| 7 | The answer to `event.favorited` | External §5c: `event.notification` repeats the request's `correlationId` (the example has no `ok` / `error`) | §2.10 names `cp.events`, but doesn't say it is the only answer | **that message is the only answer: `ok: true, error: null` on success, `ok: false, data: null` on failure, `providers: []` is a success; nothing on `pp.responses`** (§3) |
 | 8 | Ids in the URL on Kafka | not written | not written | **inside `data`, same names** (§8) |
 | 9 | Retry window and ids after a restart | "retried later" | "retried later" | **every 60 s for up to 1 hour, ids saved before the first send** (§7 points 3–4) |
-| 10 | Replay of answers | PP replays; CP re-reads ratings | PP replays stored replies | **both sides store the answer with the `messageId` and a body hash for 7 days; a different body is refused** (§7 point 5) |
+| 10 | Replay of answers | PP replays; CP re-reads ratings | PP replays stored replies | **both sides store the answer with the `messageId` and a body hash for 7 days; a different body is refused; a repeated outcome or payout gets `duplicate: true`** (§7 points 5–6) |
+| 11 | Search fields | `cityId`, `keyword`, `providerTypes[]`, `roomTypes[]`, `amenities[]`, `checkIn`, `checkOut`, `cursor`, `pageSize` (agreed 11 Dec) | §§2.1–2.2: `term`, single filters, `services`, `guests` | **the agreed names**; both sides decode the §8 example (§8) |
 
 ---
 
@@ -337,8 +360,8 @@ shown in the evidence.
 | 3 | Logins and permissions | the right login works; a wrong password fails; each team can't write or read outside §6 | Mon 21 Dec |
 | 4 | Topics | exactly the 7 names, with the §3 settings; a misspelt topic is not created automatically | Mon 21 Dec |
 | 5 | Round trip | a test message each way on a temporary topic `test.cp-pp`: the host creates it with write and read for both logins for that day only, then deletes the topic and those permissions | Mon 21 Dec |
-| 6 | Real messages | `catalogue.cities.list` CP → PP and back; `rating.stats.get` PP → CP and back; one `event.notification`; a booking with its outcome, payout status and acknowledgements | Sprint 4 |
-| 7 | Repeats | a resent message with the same `messageId` gets the stored answer and nothing happens twice; a rating reply resent after a review changed is still the original; an answer whose send was cut off after the commit is sent on the resend; the same `messageId` with a different body is put aside | Sprint 4 |
+| 6 | Real messages | `catalogue.cities.list` CP → PP and back; `rating.stats.get` PP → CP and back; one successful and one failed `event.notification`, and one with `providers: []`; `catalogue.search` with the §8 example; a booking with its outcome, payout status and acknowledgements | Sprint 4 |
+| 7 | Repeats | a resent message with the same `messageId` gets the stored answer and nothing happens twice; a rating reply resent after a review changed is still the original; an answer whose send was cut off after the commit is sent on the resend; the same `messageId` with a different body is put aside; a repeated outcome or payout gets `duplicate: true` | Sprint 4 |
 | 8 | Order across topics | payout v4 arrives before cancellation v3 while the booking part is at v2: CP applies both (§5) | Sprint 4 |
 | 9 | Restart | the host restarts the broker with its volumes; topics and consumer positions are still there; both sides reconnect. A backend restarted with a kept command pending resends it with the same ids | Sprint 4 |
 
@@ -380,11 +403,17 @@ answers everything at once. Their reply in the chat is the written confirmation 
 >    is no order yet); bookingRef for the review check; eventId for events; providerId for rating requests;
 >    correlationId for everything else. We keep one partition per topic until the interview.
 > 8. **Ids that REST puts in the address:** on Kafka they go inside data with the same names, for example bookingRef for
->    a cancel and for the review check, and providerId for a provider's rooms.
-> 9. **The answer to an event request:** we'd treat your event.notification on cp.events (with our correlationId) as
->    the answer to event.favorited, so you don't send anything on pp.responses for it. If you can't make a suggestion,
->    you'd answer on cp.events too, with ok false and the error. If we resend the same request, you publish the same
->    event.notification again. Is that OK, or would you rather send a separate short acknowledgement?
+>    a cancel and for the review check, and providerId for a provider's rooms. **Search fields:** your contract's search
+>    example (sections 2.1–2.2) still uses term, services, guests and single filters. Could you update it to the names we
+>    agreed on 11 Dec? An old name would be ignored and drop a filter without any error. Can both of us read this
+>    catalogue.search data, and the same plus providerId for catalogue.provider.get?
+>    `{"cityId":"VN-HCM","keyword":"wifi","providerTypes":["HOTEL"],"roomTypes":["DOUBLE"],"amenities":["FREE_WIFI"],"checkIn":"2027-01-15","checkOut":"2027-01-18","cursor":null,"pageSize":20}`
+> 9. **The answer to an event request:** normally a reply repeats the request's operation. This is the one exception:
+>    your event.notification on cp.events (with our correlationId) is the only answer to event.favorited, for both
+>    success and failure, and nothing comes on pp.responses. On success it has ok true and error null; a city with no
+>    hotels to suggest is still a success, with an empty providers list. On failure it has ok false, data null and the
+>    error. If we resend the same request, you publish the same event.notification again. Is that OK, or would you
+>    rather send a separate short acknowledgement?
 > 10. **Resends:** wait 5 s, then resend up to 3 times (1 s, 3 s, 9 s apart) with the same messageId. After that, read
 >     requests are dropped; booking, cancel, outcome, payout and event messages are kept and retried every 60 seconds
 >     for up to an hour, then a person from each team settles it. Your contract says 1/3/9 without the first 5 s wait.
@@ -392,8 +421,9 @@ answers everything at once. Their reply in the chat is the written confirmation 
 > 11. **Repeats:** whoever receives a request saves the messageId, a hash of the body and the answer it sent, for at
 >     least 7 days. The same messageId again gets the saved answer, even for a read (so a resent rating request gets the
 >     first reply, not a new one). The same messageId with a different body is refused with INVALID_REQUEST. For your
->     outcome and payout messages we answer "recorded" the first time and "duplicate" for a repeat; both mean we have
->     it, so you can stop resending.
+>     outcome and payout messages we answer recorded true, duplicate false the first time and recorded true,
+>     duplicate true for any repeat (the one case where a repeat doesn't get a copy of the first answer); both mean we
+>     have it, so you can stop resending.
 > 12. **Outcomes and payouts in different topics** can arrive in either order, so we keep the last version of the
 >     booking part and of the payout part separately, as your contract says. Nothing to change on your side, just
 >     confirming.
@@ -423,7 +453,15 @@ answers everything at once. Their reply in the chat is the written confirmation 
       add "on Kafka: the broker login and the §6 permissions". Add `response` (jsonb) and `responded_at` for the stored
       answer (§7 point 5), keep rows at least 7 days, and note that `event.favorited` also goes through `core_outbox` +
       `kafka_request` (§7 point 4). `kafka_request.next_retry_at`: after the 1/3/9 s resends, every 60 seconds up to
-      1 hour, then `FAILED`.
+      1 hour, then `FAILED`. Also (Minh, #66 review):
+      - store the **first-send time or the retry deadline** on `kafka_request`, so a restart at minute 59 doesn't
+        start another hour;
+      - `inbox_message` has one source-event id today: write how **both** identities are enforced (the envelope
+        `messageId` and an outcome's `outcomeId`, e.g. a unique index on each);
+      - a conflicting body (§7 point 5) is stored as its own quarantined row and **never overwrites** the original
+        replay record.
+- [ ] **External contract §5c:** add `"ok": true, "error": null` to the `event.notification` example, plus a failure
+      example (§3).
 - [ ] **Backend (Minh / Tài):** add the §1.5 Kafka settings to `application.yml` and `infra/.env.example` (values only
       in the private `.env`).
 - [ ] **Fake PP (#39)**: builds on §3–§8, on its own local broker.
