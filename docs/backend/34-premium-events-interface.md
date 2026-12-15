@@ -19,7 +19,7 @@ short PR"). Java is shown as signatures only; the code comes with the backend sk
 | **Events** (in the Events & notifications module): regional event list, favourite / unfavourite, the favourites list | Edward | ✅ all |
 | Admin events: `POST /admin/events`, `PUT /admin/events/{eventId}` | not assigned yet | DTOs only (they share the `Event` shape); open question 1 |
 | Payment: Stripe checkout and webhook, the Booking & payment API (`BookingPaymentApi.paySubscription`) Premium calls | Ngọc Tài | what Premium **needs** from it (§4.4); the interface itself is #33 |
-| The 2-month reminder job (scan due favourites, send `event.favorited`) | Ngọc Tài | what it **reads** (`notify_at`, §5.5) |
+| The 2-month **Reminder scheduler** (M1 Events component, class `ReminderScheduler`: scan due favourites, send `event.favorited`) | Ngọc Tài | what it **reads** (`notify_at`, §5.5) |
 | Notifications (inbox, push, Premium expiry email) | Nhật Anh (#35) | what Premium **needs** from it (§4.5) |
 
 ---
@@ -51,7 +51,7 @@ com.roomscanner.cp.premium
   ├─ repository/   PremiumSubscriptionRepository + entity
   └─ dto/          response DTOs
 com.roomscanner.cp.eventnotification            ← shared with Nhật Anh's Notification… classes (#35)
-  ├─ api/          EventApi + its external DTOs (for the reminder job and Notifications)
+  ├─ api/          EventApi + its external DTOs (for the Reminder scheduler and Notifications)
   ├─ controller/   EventController, AdminEventController
   ├─ service/      EventInternalApi (what the controllers use), EventService, NotifyAtCalculator
   ├─ repository/   RegionalEventRepository, EventFavoriteRepository + entities
@@ -210,11 +210,15 @@ configured emails**", so the expiry email is required. Ngọc Tài's daily backg
 `premium_subscription.expiry_notified_at timestamptz null` (data dictionary §6 and the ERD, so a restart never sends
 the email twice).
 
+**Where `paymentRef` and `failureReason` are kept:** in two new nullable columns, `premium_subscription.payment_ref`
+and `failure_reason` (#33 §10). Premium copies them from `activate` and `recordFailure`; it never reads
+`payment_attempt`, which belongs to Booking & payment.
+
 ### 4.6 Premium eligibility (internal meeting #6, insight 3)
 
 - **When the Premium module is called:** on every Premium-only request, server-side: `GET /events`, favourite,
   `GET /events/favorites` (Events, through `PremiumApi.isActivePremium`), the tier for a quote (Booking & payment),
-  and again by the reminder job at send time (E3). It is one indexed query on `premium_subscription`
+  and again by the Reminder scheduler at send time (E3). It is one indexed query on `premium_subscription`
   (`customer_id`, PAID, `starts_at <= now < ends_at`), so no cache is needed.
 - **Expiry can't be bypassed:** the access token carries **no Premium claim**, and the frontend's stored status only
   drives the UI. The backend never trusts either; the answer is worked out from the paid period at request time, so
@@ -299,13 +303,16 @@ final class NotifyAtCalculator {
 - 12 April 2027 (Hồ Chí Minh time) → 00:00 on **11 Feb** → `2027-02-10T17:00:00Z`. A favourite on 15 Feb → now.
 - Month ends: 30 April → `minusMonths(2)` gives 28 Feb (clamped) → minus 1 day → **27 Feb** (decision E2).
 - The time zone comes from the **Search** module's city list through its external API:
-  `SearchApi.timeZoneOf(String cityId) → ZoneId` (the "City time zone" line on the container diagram; open question 5).
+  `search.api.SearchApi.timeZoneOf(String cityId) → ZoneId` (the "City time zone" line on the container diagram; open
+  question 5). `SearchApi` is on the agreed interface list (naming audit, 15 Dec).
 - `scheduled_event_version` = the event's version when `notify_at` was worked out.
 
-### 5.5 External API: `EventApi` (what the reminder job calls)
+### 5.5 External API: `EventApi` (what the Reminder scheduler calls)
 
-Ngọc Tài's reminder job reads due favourites and re-checks them at send time (decision E3). It goes through this
-API, never through the repositories:
+The **Reminder scheduler** (the M1 Events component; class `ReminderScheduler`, built by Ngọc Tài) reads due
+favourites and re-checks them at send time (decision E3). It goes through this API, never through the repositories.
+Three calls go through `EventApi`: `claimDueFavorites` and `markNotified` (the scheduler), and `findNotifiable`
+(Notifications, below).
 
 ```java
 interface EventApi {
@@ -366,4 +373,4 @@ record NotifiableFavorite(
 | 2 | Card #34 asks for a **favourites list**, but the contract has no such endpoint; `GET /events` only marks `isFavorite` | Ngọc Tài | **Decided 13 Dec:** add `GET /events/favorites` (same `PageResponse<EventResponse>`), since favourites can span cities; added to the Internal contract in the contract-sync |
 | 3 | Premium expiry notice (CP-SUB-S02). Expiry itself needs nothing: Premium is derived from the paid period (D8), so the customer becomes Standard by themselves. But the "Premium expiring" email needs something to trigger it | Ngọc Tài (Background jobs), Nhật Anh (#35) | **Decided 13 Dec:** required by the SRS evidence. Ngọc Tài's daily job, sent on the day Premium ends, no earlier reminder (§4.3, §4.5); new column `expiry_notified_at` |
 | 4 | `GET /subscriptions/me` after expiry: the contract says `activeTo` is null when not Premium, but the frontend shows "Expired on [date]" | Ngọc Tài | **Accepted 13 Dec:** return the last period's `activeFrom` / `activeTo` with `membershipTier: STANDARD`; the contract wording becomes "null when never Premium" (contract-sync) |
-| 5 | Search's external API must give a city's time zone; nobody owns the Search backend in sprint planning #2 | Ngọc Tài | **Accepted 13 Dec:** the time zone comes from CP's city copy (synced from PP, decision B1); Ngọc Tài provides `timeZoneOf(cityId) → ZoneId` with the city sync; until then a stub reads the `city` table |
+| 5 | Search's external API must give a city's time zone; nobody owns the Search backend in sprint planning #2 | Ngọc Tài | **Accepted 13 Dec:** the time zone comes from CP's city copy (synced from PP, decision B1); Ngọc Tài provides `timeZoneOf(cityId) → ZoneId` with the city sync; until then a stub **of `SearchApi`, inside the Search module**, reads the `city` table, so Events never reads Search's table |
