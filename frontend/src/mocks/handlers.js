@@ -3,6 +3,9 @@ import { API_BASE_URL, API_PATHS } from '../shared/config/apiPaths'
 import { searchHandlers } from './handlers/search'
 import { providerHandlers } from './handlers/provider'
 import { bookingHandlers } from './handlers/booking'
+import { eventHandlers } from './handlers/events'
+import { notificationHandlers } from './handlers/notifications'
+import { reviewHandlers } from './handlers/reviews'
 
 // Mock responses copied from the API contract examples.
 // Each module keeps its handlers in its own file under handlers/ (fewer merge conflicts)
@@ -49,4 +52,7 @@ export const handlers = [
   ...searchHandlers,
   ...providerHandlers,
   ...bookingHandlers,
+  ...reviewHandlers,
+  ...eventHandlers,
+  ...notificationHandlers,
 ]
