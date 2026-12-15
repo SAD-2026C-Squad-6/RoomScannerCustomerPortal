@@ -292,6 +292,14 @@ Both mean "CP has it": PP stops resending on either. A message with no acknowled
 acknowledgement, not a copy of the first one, so PP can tell a repeat from a first delivery. The first acknowledgement
 stays saved unchanged. Replies to reads and to other commands are replayed exactly as stored.
 
+**Same `outcomeId`, different data is a conflict, not a repeat.** `duplicate: true` is only for an outcome or payout
+with the **same data**. If outcome O1 was applied from message M1 and O1 comes again in a new message M2 with a
+different order, status or version content, CP does **not** apply M2 and does **not** call it a duplicate. It puts M2
+aside for a person to check (as in point 5, `QUARANTINED`), answers `ok: false`, `INVALID_REQUEST`, "outcomeId reused
+with different data", and the original result stays available for replay. Test: apply O1 under M1, then receive O1
+under M2 with a different status; the booking is unchanged, M2 is quarantined and M1's acknowledgement can still be
+replayed.
+
 ---
 
 ## 8. Message bodies
@@ -361,7 +369,7 @@ shown in the evidence.
 | 4 | Topics | exactly the 7 names, with the §3 settings; a misspelt topic is not created automatically | Mon 21 Dec |
 | 5 | Round trip | a test message each way on a temporary topic `test.cp-pp`: the host creates it with write and read for both logins for that day only, then deletes the topic and those permissions | Mon 21 Dec |
 | 6 | Real messages | `catalogue.cities.list` CP → PP and back; `rating.stats.get` PP → CP and back; one successful and one failed `event.notification`, and one with `providers: []`; `catalogue.search` with the §8 example; a booking with its outcome, payout status and acknowledgements | Sprint 4 |
-| 7 | Repeats | a resent message with the same `messageId` gets the stored answer and nothing happens twice; a rating reply resent after a review changed is still the original; an answer whose send was cut off after the commit is sent on the resend; the same `messageId` with a different body is put aside; a repeated outcome or payout gets `duplicate: true` | Sprint 4 |
+| 7 | Repeats | a resent message with the same `messageId` gets the stored answer and nothing happens twice; a rating reply resent after a review changed is still the original; an answer whose send was cut off after the commit is sent on the resend; the same `messageId` with a different body is put aside; a repeated outcome or payout gets `duplicate: true`; the same `outcomeId` with different data is quarantined, not acknowledged as a duplicate (§7 point 6) | Sprint 4 |
 | 8 | Order across topics | payout v4 arrives before cancellation v3 while the booking part is at v2: CP applies both (§5) | Sprint 4 |
 | 9 | Restart | the host restarts the broker with its volumes; topics and consumer positions are still there; both sides reconnect. A backend restarted with a kept command pending resends it with the same ids | Sprint 4 |
 
@@ -459,7 +467,11 @@ answers everything at once. Their reply in the chat is the written confirmation 
       - `inbox_message` has one source-event id today: write how **both** identities are enforced (the envelope
         `messageId` and an outcome's `outcomeId`, e.g. a unique index on each);
       - a conflicting body (§7 point 5) is stored as its own quarantined row and **never overwrites** the original
-        replay record.
+        replay record;
+      - **a second row reusing an `outcomeId` must not fail to insert** (Minh, #66 review): with a unique index on each
+        id, the conflicting message (§7 point 6, same `outcomeId`, different data) couldn't even be saved. Keep the
+        quarantine evidence in a **separate place** (a quarantine table or column), or make the unique indexes cover
+        only the accepted, canonical rows.
 - [ ] **External contract §5c:** add `"ok": true, "error": null` to the `event.notification` example, plus a failure
       example (§3).
 - [ ] **Backend (Minh / Tài):** add the §1.5 Kafka settings to `application.yml` and `infra/.env.example` (values only
