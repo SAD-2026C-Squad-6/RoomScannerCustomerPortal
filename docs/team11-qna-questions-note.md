@@ -4,29 +4,34 @@ Every open question we have for Team 11, in one place. When something new comes 
 they answer, write the answer and the date next to it, then update the doc it came from.
 
 **How to use this file**
-- Questions are written in plain words, so they can be pasted into the squad chat as they are.
-- **Status:** `to send` → `sent <date>` → `answered <date>`. Tài sends the messages; anyone may add a question.
-- Their reply in the squad chat is the written confirmation. Quote or screenshot it on the card named in "Source".
+- **This file is what we send.** Team 11 gets this one file, not separate messages: whenever questions are added,
+  Tài sends the updated file in the squad chat and says which numbers are new.
+- **Cards link here.** A card that waits for an answer links its section of this file (e.g. `…#a-kafka`) in a
+  comment, instead of repeating the question. The "Cards" column below says which cards wait on which section.
+- Questions are written in plain words, so Team 11 can answer them directly.
+- **Status:** `to send` → `sent <date>` → `answered <date>`. Tài sends the file; anyone may add a question.
+- Their reply in the squad chat is the written confirmation. Write the answer and date here, and quote or
+  screenshot it on the card.
 
-**Last updated:** 15 Dec 2026
+**Last updated:** 16 Dec 2026
 
 ---
 
 ## Summary
 
-| Group | Questions | Send how | Status |
+| Group | Questions | Cards waiting on it | Status |
 |---|---|---|---|
-| A. Kafka setup | A1 – A15 | one message: `docs/infra/37-kafka-topics-freeze.md` §11, with that file attached | to send, once Minh approves PR #66 |
-| B. Test data | B1 – B2 | add to the same message (they need the A answers anyway) | to send |
-| C. Contract details | C1 – C4 | with the External contract changes, once Minh's contract-sync PR #59 is merged | waiting for PR #59 |
-| D. Older items to check | D1 – D3 | short follow-up in the chat | to check |
+| [A. Kafka setup](#a-kafka) | A1 – A15 | #37 (Kafka freeze), #38 (Kafka hosting) | to send, once Minh approves PR #66 |
+| [B. Test data](#b-test-data) | B1 – B2 | #30 (seed loader) | to send |
+| [C. Contract details](#c-contract) | C1 – C8 | #36 (rating read: C1 – C3), #38 (REST credential: C4); the Search backend and Booking & payment core cards from Sprint 3 (C5 – C8) | waiting for PR #70 (contract lock 1) and the copy to `SharedDocumentation` |
+| [D. Older items to check](#d-older) | D1 – D3 | #38 (base URLs: D1), #37 (their contract update: D3) | to check |
 
 **Asked for by:** A answers by **Wed 16 Dec** (or two days after sending, if later), because the broker has to be up
 by **Fri 18 Dec**. B and C before real messages start (22 Dec).
 
 ---
 
-## A. Kafka setup (card #37, PR #66)
+## <a id="a-kafka"></a>A. Kafka setup (card #37, PR #66)
 
 The full text is the message in `docs/infra/37-kafka-topics-freeze.md` §11. One line each here, so answers can be
 tracked.
@@ -51,7 +56,7 @@ tracked.
 
 ---
 
-## B. Test data (card #32, Nhật Anh's seed-data plan)
+## <a id="b-test-data"></a>B. Test data (card #32, Nhật Anh's seed-data plan)
 
 Local testing doesn't need these: the fake PP (#39) uses our ids. They matter when we test against the real Provider
 Portal in Sprint 4, so that the same test steps work on both.
@@ -66,21 +71,26 @@ agreed it.
 
 ---
 
-## C. Contract details (from Minh's contract-sync PR #59)
+## <a id="c-contract"></a>C. Contract details (from Minh's contract-sync PR #59 and the contract lock 1, PR #70)
 
 These are small refinements that are only written on our side so far. Send them with the External contract changes
-once PR #59 is merged, so Team 11 sees the actual text.
+once PR #70 is merged and the contract files are copied to `SharedDocumentation`, so Team 11 can read the text the
+questions refer to.
 
 | # | Question | Why we need it | Status | Answer |
 |---|---|---|---|---|
-| C1 | Rating comments paging: a cursor that is broken or belongs to another query gets INVALID_CURSOR; a cursor is valid for 15 minutes, and after that you also get INVALID_CURSOR (expiry is checked first). After either, start again from page one. OK? | completes the 13 Dec paging agreement | waiting for PR #59 | |
-| C2 | Rating statistics errors: an id that isn't a valid UUID → INVALID_PROVIDER_ID; an empty or unknown scope → INVALID_SCOPE; a provider with no reviews gets empty statistics (not "not found"); if our review database is down you get REVIEW_READ_UNAVAILABLE, never zero ratings. OK? | so you know what each answer means | waiting for PR #59 | |
-| C3 | Averages and percentages in the rating statistics are rounded half up to one decimal (4.25 → 4.3). Is that how you want to show them? | both portals should show the same numbers | waiting for PR #59 | |
+| C1 | Rating comments paging: a cursor that is broken or belongs to another query gets INVALID_CURSOR; a cursor is valid for 15 minutes, and after that you also get INVALID_CURSOR (expiry is checked first). After either, start again from page one. OK? | completes the 13 Dec paging agreement | waiting for PR #70 | |
+| C2 | Rating statistics errors: an id that isn't a valid UUID → INVALID_PROVIDER_ID; an empty or unknown scope → INVALID_SCOPE; a provider with no reviews gets empty statistics (not "not found"); if our review database is down you get REVIEW_READ_UNAVAILABLE, never zero ratings. OK? | so you know what each answer means | waiting for PR #70 | |
+| C3 | Averages and percentages in the rating statistics are rounded half up to one decimal (4.25 → 4.3). Is that how you want to show them? | both portals should show the same numbers | waiting for PR #70 | |
 | C4 | For REST calls we still use the shared header (X-Service-Auth). Do you want to replace it with a token or API key, or keep the header for M2? | left open "until the next squad meeting" | to send | |
+| C5 | The room list (`GET /providers/{providerId}/rooms`, and `catalogue.provider.get` on Kafka) takes `cursor` and `pageSize`, but its answer had no `nextCursor`. We added `nextCursor` (null on the last page), the same as search. Can you return it? | without it the room list can't page | waiting for PR #70 | |
+| C6 | Our error object is `{ code, message, details }`. Your draft also had `retryable` and `recoveryCpOrderId`. Do you want to keep them? If yes, we add them as optional fields; if no, we drop them from your side. | the error format must be the same on both sides | to send | |
+| C7 | The quote answer calls it `availableQuantity`, the room list calls it `quantityAvailable`. Can we use one name for both? We suggest `quantityAvailable`. | one meaning, one name | to send | |
+| C8 | When you send us a booking outcome by REST (`POST /booking-outcomes`), we answer 200 (`recorded`, `duplicate`), or 400 `INVALID_REQUEST` (a field is wrong), 401 `UNAUTHORIZED` (header missing or wrong) or 404 `NOT_FOUND` (we have no order with that `cpOrderId`). OK? | so you know what each answer means | waiting for PR #70 | |
 
 ---
 
-## D. Older items to check
+## <a id="d-older"></a>D. Older items to check
 
 | # | Question | Why we need it | Status | Answer |
 |---|---|---|---|---|
