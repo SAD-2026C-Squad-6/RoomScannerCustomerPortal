@@ -41,8 +41,14 @@ export const API_PATHS = {
     create: '/subscriptions',
     mine: '/subscriptions/me',
   },
+  reviews: {
+    create: '/reviews',
+    mine: '/reviews/me',
+    byId: (reviewId) => `/reviews/${encodeURIComponent(reviewId)}`,
+  },
   events: {
     list: '/events',
+    favorites: '/events/favorites',
     favorite: (eventId) => `/events/${encodeURIComponent(eventId)}/favorite`,
   },
   notifications: {
