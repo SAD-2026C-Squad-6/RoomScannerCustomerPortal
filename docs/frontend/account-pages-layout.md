@@ -75,6 +75,9 @@ The layout does not call the backend itself. Each value has one writer (FE-M03):
 | Unread count | **useNotifications** (Notification) | after sign in; each WebSocket push | `GET /notifications`, `WS /ws/notifications` |
 | Email and avatar for the header | **useProfileSummary** (Profile) into `profileStore` (`email`, `avatarUrl` only) | after a CUSTOMER signs in or the app starts signed in; after an avatar upload; once again when the avatar image fails to load | `GET /customers/me` |
 
+**`profileStore` is a fifth global store, on purpose:** the header shows the avatar on every page. The M1 FE container
+lists four global stores; the diagram is updated to add it (team notes, naming audit, 15 Dec).
+
 `profileStore` never holds the birthday or the passport, and nothing about the profile goes into localStorage or
 sessionStorage. An admin has no customer profile, so it is not loaded for `ADMIN`. The avatar URL is a signed link
 that expires after 15 minutes: when the image fails, `useProfileSummary` reloads the profile **once**; if the new
@@ -129,14 +132,15 @@ The pages above do not change.
 | UI | **ActivationStatus** *(exists)* | **Activate account** button (off while the call runs) → "Your account is active. Sign in now." + **Sign in** · or the error (§3.3). Differs from wireframe §01 frame 2 (spinner on open): an email scanner or a second render must not use up the link |
 | UI (shared) | **PhoneInput** | Calling code + number; used by register, login, Google result, profile |
 | UI (shared) | **CountrySelect** | Country list from `useCountries`; used by register, Google result, profile |
-| UI (shared) | **GoogleButton** | "Continue with Google": sends the browser to `GET /auth/sso/google` (a page change, not an API call) |
+| UI | **GoogleButton** | "Continue with Google": sends the browser to `GET /auth/sso/google` (a page change, not an API call) |
 | Hook | **useRegister** | Checks the fields (§3.2), calls the service, maps errors to fields |
 | Hook | **useActivate** | Reads `token` from the URL; calls the service when the button is pressed; then removes the token from the address bar (`navigate(…, { replace: true })`) |
 | Hook | **useCountries** | `GET /countries` once per visit and keeps the list in memory |
 | Service | **authService** | `register`, `activate`, `countries` (+ login, logout, SSO below) |
 
-`PhoneInput`, `CountrySelect` and `GoogleButton` go in `src/shared/ui/` because the Auth and Profile modules both
-use them, and modules must not import each other (FE-M02).
+`PhoneInput` and `CountrySelect` go in `src/shared/ui/` because the Auth and Profile modules both use them, and
+modules must not import each other (FE-M02). `GoogleButton` stays in the **Auth** module: only Auth's sign-in and
+create-account pages use it, and `shared/ui` is only for parts two or more modules use (naming audit, 15 Dec).
 
 ### 3.2 Calls and checks
 
