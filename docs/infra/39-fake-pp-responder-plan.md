@@ -42,8 +42,10 @@ fallback is not covered. It is used until the Sprint 4 end-to-end test and kept 
   the CP backend is fine at any time (that's what CP's restart tests need). Restarting the fake is not, because the
   local broker still holds old messages the fake no longer knows about. So a fake restart always goes with a
   **broker reset** (§1.2): both start empty together.
-- A small control page on `http://localhost:8099/fake/...` (§5) triggers the PP → CP messages. It listens on
-  `127.0.0.1` only.
+- A small control page on `http://localhost:8099/fake/...` (§5) triggers the PP → CP messages. **Only your own machine
+  can reach it:** Compose publishes it as `127.0.0.1:8099:8099`, and inside the container the app listens on all
+  container interfaces (`0.0.0.0:8099`). If the app listened on the container's own loopback (`127.0.0.1`), the port
+  published on the host would reach nothing and the control page would not open.
 
 ### 1.2 Docker
 
@@ -61,17 +63,32 @@ docker compose logs -f fake-pp                # every message in and out, one li
 docker compose --profile fake-pp down         # stop everything, keep all data
 ```
 
-**Don't use `down -v` to reset the fake.** `-v` deletes **every** volume of the Compose project, including CP's
-databases, Redis and object store, not just the broker. To reset only the fake and its broker:
+**Why a reset needs care.** The fake keeps its replay records in memory (§1.1), so a fake that restarts has forgotten
+every reply it gave. CP does **not** forget: stopping the CP backend keeps its unsent messages in the database
+(`core_outbox`, and `kafka_request` rows still `PENDING`). If the fake and broker are reset while CP still holds such a
+row, CP resends the same command to a fake with no record of it, and the fake books it a second time. So there are two
+safe ways to reset:
 
-```bash
-docker compose --profile fake-pp rm -sf fake-pp kafka-local kafka-local-init   # stop and remove the 3 containers
-docker volume rm infra_kafka-local-data                                       # the broker's data only (check the name: docker volume ls)
-docker compose --profile fake-pp up -d                                         # fresh broker, topics and fake
-```
+1. **A fresh run of everything (the default).** Stop the backend, then
+   `docker compose --profile fake-pp down -v`. `-v` deletes **every** volume of the project (CP's databases, Redis,
+   object store **and** the broker), so CP and the fake start empty together. Reload the seed afterwards (#30).
+   Don't use `-v` if you want to keep your CP data.
+2. **Broker and fake only, keeping CP's data.** First make CP **quiet**: stop the backend and check that nothing is
+   waiting to be sent: no `core_outbox` row unsent and no `kafka_request` row with status `PENDING`. Only then:
 
-Before a reset, stop the CP backend or let its pending requests finish: a request still waiting would be resent to a
-fake that has never seen it.
+   ```bash
+   docker compose --profile fake-pp rm -sf fake-pp kafka-local kafka-local-init   # stop and remove the 3 containers
+   docker volume ls --filter label=com.docker.compose.project=roomscanner-cp --filter label=com.docker.compose.volume=kafka-local-data
+   docker volume rm <the one volume that command printed>                          # the broker's own data only
+   docker compose --profile fake-pp up -d                                           # fresh broker, topics and fake
+   ```
+
+   The project is named `roomscanner-cp` (`infra/docker-compose.yml`), so the volume is **not** called
+   `infra_kafka-local-data`. Never type a volume name from memory: run the `ls` line, check that it prints exactly one
+   volume and that it belongs to `kafka-local`, and only then remove it.
+
+**The opposite case needs no reset.** To test CP restarting (the retry after a restart, the same ids), restart **only
+the CP backend** and keep the fake and the broker running. That is the restart the fake's guarantees are built for.
 
 ### 1.3 The CP backend against the fake
 
@@ -187,11 +204,16 @@ PP → CP requests don't come from a CP action, so a tester triggers them. All a
 | `/fake/bookings/{bookingRef}/confirm` · `/reject` | the receptionist's outcome now, instead of waiting for the delay | |
 | `/fake/outcomes/{outcomeId}/resend` | the same outcome again, same `messageId` | CP must answer `duplicate` and change nothing |
 | `/fake/outcomes/{cpOrderId}/old-version?part=booking\|payout` | a message for that part whose `version` is **not higher than the last one CP applied for the same part** | CP must ignore it |
-| `/fake/outcomes/{cpOrderId}/out-of-order` | for a booking at v2: payout `PENDING` **v4 first**, then cancellation **v3** | CP must apply **both**, because it keeps the booking part and the payout part separately (#37 §5) |
+| `/fake/outcomes/{cpOrderId}/out-of-order` | for a booking at v2: payout `PENDING` **v4 first**; **waits for CP's acknowledgement of that message**; only then the cancellation **v3**. If the first acknowledgement doesn't arrive within 30 s, it stops and logs `FAILED: no acknowledgement for payout v4` (it never sends v3 anyway) | the final booking is `CANCELLED` at **v3** and its payout is still `PENDING` at **v4**: CP applies both, because it keeps the booking part and the payout part separately (#37 §5) |
 | `/fake/mode` | changes the §6 modes without a restart | |
 | `GET /fake/state` | quotes, bookings, unacknowledged outcomes, the last 50 messages | |
 
 The same calls are what our Sprint 3 automated tests use (§9).
+
+**Why the out-of-order call waits.** Publishing payout v4 first does not mean CP *applies* it first: the two topics can be
+consumed in either order (#37 §5). If CP happened to read cancellation v3 first, even a broken single version counter
+would pass the test. So the call sends v4, waits for CP's acknowledgement (which CP sends only after it has committed the
+change, #37 §7 point 6), and only then releases v3. Nothing in it is a sleep, so it is repeatable.
 
 ---
 
@@ -216,9 +238,10 @@ A few **fixture values** also trigger cases directly, so frontend testers can re
 | Use | Gets |
 |---|---|
 | room `room-last-one` (a fake-only extra room of P1, stock 1) booked twice for the same nights | the second `booking.create` → `INSUFFICIENT_AVAILABILITY` + `REJECTED` outcome with a return payout |
-| booking B6 or B7 (future, accepted) | cancellable; eligibility `STAY_NOT_STARTED` |
-| booking B8 (stay in the past) | not cancellable (`CANCELLATION_CLOSED`); eligibility `eligible: true` |
-| a booking cancelled in the fake (cancel B6 first) | eligibility `BOOKING_CANCELLED` |
+| booking B7 (future, confirmed, 2 rooms) | cancellable; eligibility `STAY_NOT_STARTED` |
+| booking B6 (waiting for the receptionist) | stays `PENDING_APPROVAL` until a tester presses confirm or reject (§5) |
+| booking B8 (stay in the past, not reviewed) | not cancellable (`CANCELLATION_CLOSED`); eligibility `eligible: true` |
+| booking B11 (already cancelled), or B7 after you cancel it | eligibility `BOOKING_CANCELLED`; not reviewable |
 
 ---
 
@@ -264,21 +287,47 @@ prices, discount packages, `bookingRef`s); #32 owns CP's data (customers, orders
   code appears at least once.
 - **Extra room:** `room-last-one` (P1, stock 1) for the sold-out case. Rooms are PP's data, so a fake-only room needs
   nothing in CP's seed.
-- **Bookings:** one fake booking for each #32 order that PP knows about (SENT, ACCEPTED, UNKNOWN), with the **same
-  `cpOrderId`** (`40000000-…-0000000000NN`) and the `bookingRef` stored in #32's `booking_mirror` row. A DRAFT or PAID
-  order (B1, B2) has no booking in the fake, because CP hasn't sent it yet.
+- **Bookings:** the fake knows each #32 order the way PP would, with the **same `cpOrderId`**
+  (`40000000-0000-4000-8000-0000000000NN`). References are fixed and carry no dates: `bookingRef` = `bkg_seed_bNN`,
+  `quoteId` = `qte_seed_bNN`, discount package `pkg_seed_p4_10`. (A real PP reference contains the check-in date, but
+  our dates move with the day the seed is loaded, so the two sides would disagree.) When Team 11 gives us real ids,
+  the fixtures and #32 switch together.
 
-| #32 order | State in CP | In the fake |
-|---|---|---|
-| B1, B2 | DRAFT, PAID | no booking yet |
-| B3 | SENT | `PENDING_APPROVAL`, the receptionist confirms on start-up (or stays pending with `receptionist=manual`) |
-| B4 | UNKNOWN | **booked**, so CP's retry with the same ids gets the saved reply and closes `UNKNOWN` |
-| B5 | REJECTED | `REJECTED`, no booking |
-| B6, B7 | ACCEPTED, future | `CONFIRMED`, cancellable |
-| B8 – B11 | ACCEPTED, past | `CONFIRMED`, stay over, reviewable |
+**Ground rules**
+1. **The fake sends nothing by itself when it starts.** No row of #32 waits to be sent. It answers only when CP asks, or
+   when a tester presses a button on the control page (§5).
+2. **Dates are relative** to the day the seed is loaded (D). Reset CP and the fake together before a demo (§1.2).
+3. **One version counter per order for every message, payouts included:** accepted 1 → confirmed 2 → cancelled 3 →
+   payout pending 4 → payout succeeded or failed 5. A rejected order starts at 1 with its rejection.
+4. `kafka_request` is empty in the seed (#32 §10), so **an ordinary seed load can never trigger a resend**.
 
-**To agree with Nhật Anh** before the fixtures are written: this mapping, the `bookingRef` of each order, and the
-seeded customers who own them. When Team 11 confirms their ids (#32's "Q1"), the fixtures and #32 switch together.
+**Orders (agreed with Nhật Anh in #32 once he confirms; this table is what the fake builds from)**
+
+| Order | State in CP | In the fake | Use |
+|---|---|---|---|
+| B1 | DRAFT, payment failed | nothing: CP never sent it | not shown in My Bookings |
+| B2 | PAID, no command yet | no booking; knows quote `qte_seed_b02` | if CP sends it, the fake accepts it (paid before the quote expired, §3) |
+| B3 | SENT, no mirror | **no booking, and the fake stays silent at start-up**; knows quote `qte_seed_b03` | PP never received it: CP's resend creates the booking then |
+| B4 | UNKNOWN, no mirror | **already booked** (`bkg_seed_b04`, `PENDING_APPROVAL`, v1) with its reply saved | the lost-reply case, see below |
+| B5 | REJECTED (`INSUFFICIENT_AVAILABILITY`), payout PENDING | no booking; counter at v2 | shows as rejected, money on its way back |
+| **B6** | ACCEPTED, mirror `PENDING_APPROVAL` v1 | `bkg_seed_b06`, `PENDING_APPROVAL`, v1, **stays pending until a tester presses confirm or reject** (§5) | the receptionist test: confirm → `CONFIRMED` v2 live; reject → cancelled v2, payout v3 and v4 |
+| **B7** | ACCEPTED, mirror `CONFIRMED` v2, 2 rooms of P5, D+45 → D+48 | `bkg_seed_b07`, `CONFIRMED`, v2 | **the cancellation fixture:** cancel → `CANCELLED` v3, payout pending v4, payout succeeded v5 |
+| B8 | ACCEPTED, past, no review | `bkg_seed_b08`, `CONFIRMED`, v2 | write a review: eligible; cancel: `CANCELLATION_CLOSED` |
+| B9, B10 | CONFIRMED v2, past, reviewed | `bkg_seed_b09`, `bkg_seed_b10` | eligible; CP already has the reviews |
+| **B11** | **CANCELLED** v3 by the customer, payout succeeded | `bkg_seed_b11`, `CANCELLED`, counter at v5 | **not reviewable:** `BOOKING_CANCELLED` |
+| B12 | CANCELLED v3 by the receptionist, payout failed | `bkg_seed_b12`, `CANCELLED`, payout `FAILED` (`recipient_account_invalid`), v5 | the "payout failed" screen |
+| B13 | CONFIRMED v2, Premium 10% off on P4 | `bkg_seed_b13`, package `pkg_seed_p4_10` v1 | a Premium booking with a discount |
+| B14 – B46 | CONFIRMED v2, past (B46's review was deleted) | `bkg_seed_b14` … `bkg_seed_b46` | the bookings behind the rating statistics |
+
+**B4 (lost reply) can't be tested from the seed alone.** Nothing resends B4 by itself, because `kafka_request` is empty.
+To test the recovery, choose one:
+- **In the test:** write the matching `kafka_request` and `core_outbox` rows for B4 yourself (the same ids the fake
+  saved the reply for) and let CP's retry send them; **or**
+- **A fresh booking with `fake-pp.reply=lose-first-reply` (§6):** create a new booking, the fake does the work and
+  loses the first reply, and CP's resend gets the saved one. This needs no hand-written rows and is the better first test.
+
+**Still to agree with Nhật Anh** before the fixtures are written: this table (proposed on card #32, comment of 15 Dec),
+the `bookingRef` of each order, and the seeded customers who own them.
 
 ---
 
@@ -307,7 +356,13 @@ It needs #26 (skeleton) merged and the backend's Kafka settings (#37 §12).
 - [ ] **Paid in time:** a `booking.create` paid before the quote expired but delivered after it is accepted.
 - [ ] **Post-payment rejections:** `INSUFFICIENT_AVAILABILITY` / `AMOUNT_MISMATCH` / `QUOTE_EXPIRED` send payouts;
       `NOT_FOUND` / `INVALID_REQUEST` send `returnPayout: null` and no payouts.
-- [ ] **Order across topics:** `/fake/outcomes/{cpOrderId}/out-of-order` → CP applies payout v4 and then cancellation v3.
+- [ ] **Order across topics:** start with a confirmed booking at v2; `/fake/outcomes/{cpOrderId}/out-of-order` sends
+      payout v4, waits for CP's acknowledgement and checks the payout is recorded, only then releases cancellation v3.
+      The final booking is `CANCELLED` at v3 and its payout still `PENDING` at v4. The call times out and fails if the
+      first acknowledgement never arrives.
+- [ ] **Reset:** after `down -v` (CP and fake together) a booking runs the whole way again; the broker-only reset
+      commands in §1.2 print exactly one `kafka-local` volume; the control page opens at `http://localhost:8099/fake/state`
+      from the host.
 - [ ] §7 checks: the fake started with a non-local address or a SASL setting stops with a clear error; the CP
       backend's `dev` profile with a dummy non-local address + `SASL_SSL` stops before connecting.
 - [ ] Tests in `tools/fake-pp` (Testcontainers Kafka) cover §3, the replay rule and the §7 checks, and run in CI.
@@ -322,5 +377,5 @@ It needs #26 (skeleton) merged and the backend's Kafka settings (#37 §12).
 | 1 | The broker version: use the one Team 11 pins (#37 §1.2), once they confirm | Tài, after Team 11's reply (Wed 16 Dec) |
 | 2 | The answer to `event.favorited`: proposed as the `event.notification` on `cp.events`, errors included (#37 §3). Asked in the #37 message (§11 item 9). If Team 11 want a separate acknowledgement instead, the fake adds it | Tài, after Team 11's reply |
 | 3 | The quote's message key is `correlationId` (#37 §5, a quote has no `cpOrderId`). It's in the #37 message (§11 item 7); the fake hard-codes it only after Team 11 confirm | Tài, after Team 11's reply |
-| 4 | The §8 mapping with #32 (orders, `bookingRef`s, owners) | Tài + Nhật Anh, before the fixtures are written |
+| 4 | The §8 mapping with #32 (orders, `bookingRef`s, owners): proposed on card #32, waiting for Nhật Anh's answer | Tài + Nhật Anh, before the fixtures are written |
 | 5 | The backend's Kafka settings and the profile check (§1.3, §7 point 5) are written with the Partner client work, not in the fake | whoever takes the Partner client card in Sprint 3 |
