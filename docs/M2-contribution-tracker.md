@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sun 13 Dec 2026 (end of Sprint 2)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Tue 15 Dec 2026 (Sprint 2 closing)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -104,38 +104,38 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #25 | Repo layout, branch rules, README (PR #48) | 11 Dec | **Do** ✓ 12 Dec | Review ✓ 12 Dec | **Do** ✓ 12 Dec | Review ✓ 12 Dec |
-| #28 | docker-compose for the data stores | 12 Dec | **Do** … (branch pushed, no PR) | Review — | | |
-| #30 | Seed-data loader | 14 Dec | Review — | | | **Do** — |
-| #31 | CI: build and test frontend and backend (PR #54) | 13 Dec | | Review — ⚠ | **Do** ✓ 12 Dec | Review ✓ 12 Dec ⚠ |
-| #32 | Seed-data plan | 11 Dec | Review — | | | **Do** — (overdue) |
-| #37 | Freeze Kafka topics and message shapes with Team 11 | 14 Dec | **Do** — | Review — | | |
+| #28 | docker-compose for the data stores (PR #60) | 12 Dec | **Do** … (PR #60; both review rounds answered in `3fe7f27`, waiting for approval) | Review ✓ 14 Dec (2 rounds; no blocker left, approval pending) | | |
+| #30 | Seed-data loader | 14 Dec | Review — | | | **Do** — (not started; needs #32 and #26: carry over) |
+| #31 | CI: build and test frontend and backend (PR #54) | 13 Dec | | Review ✓ 13 Dec (comment review) | **Do** ✓ 12 Dec | Review ✓ 12 Dec ⚠ |
+| #32 | Seed-data plan | 11 Dec | Review … (fake PP mapping proposed on the card, 15 Dec) | | | **Do** … (plan on branch `docs/32-nhatanh-seed-data-plan`, no PR yet; overdue, carry over) |
+| #37 | Freeze Kafka topics and message shapes with Team 11 (PR #66) | 14 Dec | **Do** … (PR #66; review answered in `c151c16`; then the Team 11 message) | Review ✓ 14 Dec | | |
 | #38 | Agree where Kafka runs (PR #53) | 12 Dec | Review ✓ 13 Dec | **Do** ✓ 13 Dec (plan; card open until Team 11 confirms) | | |
-| #39 | Plan the fake Provider Portal responder | 14 Dec | **Do** — | Review — | | |
+| #39 | Plan the fake Provider Portal responder (PR #68) | 14 Dec | **Do** … (PR #68; review answered in `2444413`) | Review ✓ 14 Dec | | |
 
 #### Back-end development (skeleton and module design)
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| #26 | Backend skeleton: Spring Boot, one package per module | 12 Dec | **Do** … | Review — | | |
-| #29 | Dev profile with a fake signed-in user | 13 Dec | Review — | **Do** — | | |
-| #33 | Interface + DTOs: payment port used by Premium | 13 Dec | **Do** — | | Review — | |
-| #34 | Interface + DTOs: Premium & events (PR #57) | 13 Dec | Review ✓ 13 Dec | | **Do** … (in PR) | Review — (Premium eligibility) |
-| #35 | Interface + DTOs: notifications | 13 Dec | | Review — | | **Do** — |
-| #36 | Interface + DTOs: rating read (PR #52) | 13 Dec | Review ✓ 13 Dec | **Do** … (in PR) | | Review — |
-| #40 | Security plan: JWE tokens and lockout (PR #49) | 13 Dec | Review ✓ 13 Dec (changes requested) | **Do** … (in PR) | Review — | |
+| #26 | Backend skeleton: Spring Boot, one package per module (PR #63) | 12 Dec | **Do** … (PR #63; both review rounds answered in `5d0b205`, M1 package rule) | Review ✓ 14 Dec (2 rounds; re-review pending) | | |
+| #29 | Dev profile with a fake signed-in user (PR #67) | 13 Dec | Review — | **Do** … (draft PR #67) | | |
+| #33 | Interface + DTOs: payment port used by Premium (PR #65) | 13 Dec | **Do** … (PR #65) | | Review — | |
+| #34 | Interface + DTOs: Premium & events (PR #57) | 13 Dec | Review ✓ 13 Dec (approval reset by later commits; package rule 14 Dec) | | **Do** … (PR #57; package rename asked 14 Dec) | Review ✓ 14 Dec (Premium eligibility; approval reset) |
+| #35 | Interface + DTOs: notifications (PR #62) | 13 Dec | | Review ✓ 14 Dec (comment review) | | **Do** … (PR #62; module rename asked 14 Dec) |
+| #36 | Interface + DTOs: rating read (PR #52) | 13 Dec | Review ✓ 13 Dec | **Do** ✓ 14 Dec | | Review ✓ 14 Dec |
+| #40 | Security plan: JWE tokens and lockout (PR #49) | 13 Dec | Review ✓ 14 Dec (approved; changes requested 13 Dec) | **Do** … (in PR) | Review ✓ 13 Dec (changes requested; re-review pending) | |
 | #40 | Account/profile contract addendum (PR #58) | 13 Dec | Review ✓ 13 Dec | **Do** ✓ 13 Dec | Review ✓ 12 Dec | |
-| #41 | Google SSO plan (PR #50) | 13 Dec | Review … (re-review: Minh pushed after approval) | **Do** … (in PR) | Review — | |
-| #42 | WebSocket connection and auth plan (PR #51) | 13 Dec | Review … (re-review: Minh pushed after approval) | **Do** … (in PR) | | Review — |
+| #41 | Google SSO plan (PR #50) | 13 Dec | Review ✓ 14 Dec (approved again after Minh's fixes) | **Do** … (in PR) | Review ✓ 13 Dec (approval reset by new commits; re-review pending) | |
+| #42 | WebSocket connection and auth plan (PR #51) | 13 Dec | Review ✓ 14 Dec (approved again after Minh's fixes) | **Do** … (in PR) | | Review … (frontend points answered 14 Dec; approval pending) |
 
 #### Front-end development (skeleton and page design)
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #27 | Frontend skeleton: React + Vite, routing, API client (PR #47) | 11 Dec | | Review ✓ 12 Dec ⚠ | **Do** ✓ 12 Dec | Review ✓ 12 Dec (changes requested) |
-| #43 | Components + API calls: payment and Premium pages (PR #55) | 13 Dec | | | **Do** … (in PR, retarget to `dev`) | Review — |
+| #43 | Components + API calls: payment and Premium pages (PR #55) | 13 Dec | | | **Do** … (in PR) | Review — |
 | #44 | Components + API calls: account pages and layout (PR #56) | 13 Dec | | | **Do** … (in PR, stacked on #55) | Review — |
-| #45 | Components + API calls: search, booking, my bookings | 13 Dec | | | Review — | **Do** … (code on branch, no PR) |
-| #46 | Components + API calls: reviews, events, notifications | 13 Dec | | | Review — | **Do** — |
+| #45 | Components + API calls: search, booking, my bookings (PR #61) | 13 Dec | | | Review — | **Do** … (in PR) |
+| #46 | Components + API calls: reviews, events, notifications (PR #64) | 13 Dec | | | Review — | **Do** … (in PR) |
 
 #### Reporting, teamwork and records
 
@@ -145,10 +145,10 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #24 | Viva prep: cross-explain the design (carried over) | 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec |
 | #2 | Internal stand-up minutes (recurring) | each meeting | **Do** … | Review … | Review … | Review … |
 | #13 | Sprint review and retro minutes | 19 Dec | **Do** … | **Do** … | Review — | Review — |
-| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #53, #54, #58; small fixes on #49–#53, #57, #58) | | | |
+| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #52, #53, #54, #58; small fixes on #49–#53, #57, #58; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/team11-qna-questions-note.md`) | | | |
 
 **Notes (⚠):**
-- **#31:** the card names Kiếm Minh as reviewer, but Nhật Anh reviewed and approved PR #54. That approval was reset when the PR moved to `dev`. Either add Nhật Anh as reviewer on the card, or have Minh review it too.
+- **#31:** the card names Kiếm Minh as reviewer. Nhật Anh reviewed and approved PR #54 first (approval reset when the PR moved to `dev`), and Minh then reviewed it too (comment review, 13 Dec). Count Nhật Anh's as an extra review.
 - **#27:** Kiếm Minh wasn't the card's reviewer, but he reviewed PR #47 as well and found 4 issues, all fixed before merge. Count it as an extra review.
 - **#25, #31:** Nhật Anh's approvals were reset when the PRs were retargeted to `dev` (12 Dec), so keep the screenshot as evidence.
 
