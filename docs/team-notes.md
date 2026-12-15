@@ -78,7 +78,7 @@ Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The shor
 - [ ] **Minh (review module):** the review shards are not in `application.yml`; the review module opens them from the `review_shard` table (BE-M07).
 
 **Tài's own cards and follow-ups**
-- [ ] **#33** payment port: Premium pays through `bookingpayment.api.BookingPaymentApi.paySubscription` (named after the M1 diagram), designed in `docs/backend/33-payment-port.md`. PR #65 open, Edward reviews. Code (port, DTOs, dev stub) follows in a short PR once #63 is on `dev`.
+- [x] **#33** `BookingPaymentApi.paySubscription` (card renamed from "payment port" on 16 Dec): Premium pays through `bookingpayment.api.BookingPaymentApi.paySubscription` (named after the M1 diagram), designed in `docs/backend/33-payment-port.md`. PR #65 merged 15 Dec (Edward approved). Code (interface, DTOs, dev stub) is the Sprint 3 "Interface stubs" card.
 - [ ] **Minh (contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a `POST /subscriptions` and 7b `POST /payments` (#33 §4.4).
 - [ ] **Edward (#34 code):** the Payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes `BookingPaymentApi` normally (#33 §5.1).
 - [ ] **#37** Kafka with Team 11: `docs/infra/37-kafka-topics-freeze.md` covers hosting (where/how), the timeline (broker up Fri 18 Dec, connection test Mon 21 Dec, real messages 22–31 Dec) and the topic rules. PR #66: Minh's review answered in `c151c16` (keys, event answer, replay, retry every 60 s for up to 1 hour, ordering); waiting for his approval.

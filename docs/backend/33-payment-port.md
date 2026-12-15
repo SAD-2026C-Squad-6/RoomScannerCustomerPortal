@@ -1,6 +1,6 @@
 # Premium pays through the Booking & payment API ("Pay subscription") — interface, DTOs and dev stub (#33)
 
-**Card:** #33 ("payment port used by Premium") · **Owner:** Ngọc Tài · **Reviewer:** Edward
+**Card:** #33 ("`BookingPaymentApi.paySubscription` used by Premium"; first titled "payment port") · **Owner:** Ngọc Tài · **Reviewer:** Edward
 **Sources:** BE component diagram "BE - Booking and Payment" (`docs/diagram/BE docs/BE-component-diagrams.md` §3:
 lines 4–16, decisions B3–B6, B10); Edward's Premium & events interface (`docs/backend/34-premium-events-interface.md`,
 PR #57: §4.3 `PremiumApi`, §4.4 what Premium needs); API contract Internal 5a (`POST /subscriptions`) and 7i (Stripe
@@ -11,7 +11,7 @@ external interface, the **Booking & payment API** ("Pay subscription", component
 payment tells Premium the result later through `PremiumApi` ("Activate Premium", line 14; decision B10). This doc
 fixes that call so Edward can build Premium now, against a stub, while the real Stripe side is built separately.
 
-**Names follow the M1 diagram:** the card calls it a "payment port"; in code it is the module entry
+**Names follow the M1 diagram:** the card was first planned as a "payment port"; in code it is the module entry
 `BookingPaymentApi` with the method `paySubscription`, so the code reads the same as the diagram. It is the module's
 **only** door (BE-M03): Review's "Check eligibility" (line 17) is added to the same interface by the review card.
 

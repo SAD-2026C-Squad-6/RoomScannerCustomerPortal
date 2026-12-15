@@ -119,7 +119,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 |---|---|---|---|---|---|---|
 | #26 | Backend skeleton: Spring Boot, one package per module (PR #63) | 12 Dec | **Do** … (PR #63; both review rounds answered in `5d0b205`, M1 package rule) | Review ✓ 14 Dec (2 rounds; re-review pending) | | |
 | #29 | Dev profile with a fake signed-in user (PR #67) | 13 Dec | Review — | **Do** … (draft PR #67) | | |
-| #33 | Interface + DTOs: payment port used by Premium (PR #65) | 13 Dec | **Do** … (PR #65) | | Review — | |
+| #33 | Interface + DTOs: `BookingPaymentApi.paySubscription` used by Premium (PR #65; first titled "payment port") | 13 Dec | **Do** ✓ 15 Dec | | Review ✓ 15 Dec | |
 | #34 | Interface + DTOs: Premium & events (PR #57) | 13 Dec | Review ✓ 13 Dec (approval reset by later commits; package rule 14 Dec) | | **Do** … (PR #57; package rename asked 14 Dec) | Review ✓ 14 Dec (Premium eligibility; approval reset) |
 | #35 | Interface + DTOs: notifications (PR #62) | 13 Dec | | Review ✓ 14 Dec (comment review) | | **Do** … (PR #62; module rename asked 14 Dec) |
 | #36 | Interface + DTOs: rating read (PR #52) | 13 Dec | Review ✓ 13 Dec | **Do** ✓ 14 Dec | | Review ✓ 14 Dec |
