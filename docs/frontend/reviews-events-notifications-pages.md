@@ -1,6 +1,6 @@
 # Reviews, events and notifications pages — components and API calls (#46)
 
-**Card:** #46 · **Owner:** Ngọc Tài · **Assignee:** Nhật Anh · **Reviewer:** Ngọc Tài (Edward is away)
+**Card:** #46 · **Owner:** Ngọc Tài · **Assignee:** Nhật Anh · **Reviewer:** Edward (frontend), Ngọc Tài (lead)
 **Sources:** FE container (`docs/diagram/FE docs/CP-frontend-container.md`), API contract with the changes of PR #59
 (Internal 5b, 6a, 9a, 9a.1; External 5c, 6), team notes (13 Dec), wireframes §05 Notifications, §08 Reviews and
 §09 Regional events (`docs/ui-ux/sections/`).
@@ -188,7 +188,8 @@ GET /events/favorites?cursor=           only the customer's favourites (agreed i
   12 April. An event that ends at exactly 00:00 city time ends on the day before.
 - The **city name** comes from `GET /cities`, matched by `cityId`.
 - The filter and the order are the backend's work; the page shows events in the order they arrive. `from` is a
-  date-time compared with `startsAt`; without it, the backend uses the current time (PR #57).
+  date-time compared with `endsAt`; without it, the backend uses the current time, so events that have started
+  but not ended stay in the list and can be favourited (question 9, agreed in PR #64; #34 §5.3 is updated to match).
 
 **Favourites:**
 
@@ -320,16 +321,17 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 - **Field name:** the team notes write `feedback`, the contract `feedbackOptions`. The contract is used.
 - **All / Favorites on the event list** is not on the wireframe. It is the place for `GET /events/favorites`.
 
-**Open questions.** None of them blocks this card; the mocks follow the proposals.
+**Open questions.** None of them blocks this card; the mocks follow the proposals. Questions 1, 2, 7, 8 and 9 were
+answered in the review of PR #64 (15 Dec); 3–6 wait for the contract sync (PR #59).
 
-| # | Question | Ask | Proposal |
-|---|---|---|---|
-| 1 | Where do the hotel name and stay dates of a review come from? | Ngọc Tài | `GET /bookings/me`, matched by `bookingRef`. No contract change |
-| 2 | Is there a call for one event? | Ngọc Tài | Not needed: reuse the event from the list |
-| 3 | Where is the reason in `403 REVIEW_NOT_ELIGIBLE`? The contract says only "+ PP's reason" | Kiếm Minh | `details: [{ field: "bookingRef", issue: "STAY_NOT_STARTED" }]` |
-| 4 | Which call gives the unread number? | Kiếm Minh | `total` with `unreadOnly=true`, as in the #35 document (PR #62) |
-| 5 | Which error for an unknown review, or another customer's? | Kiếm Minh | `404 REVIEW_NOT_FOUND` for both |
-| 6 | An event notice has no `timeZone`. How do we show its date in city time? | Kiếm Minh | Take it from `GET /cities` by `cityId` |
-| 7 | The Event module may not import Membership. How does it reload the membership? | Edward, Ngọc Tài | The page connects them with a prop (§4.3) |
-| 8 | Where does a Standard customer see the upgrade message? PR #55 and the FE container use the `RequirePremium` guard, which sends them to `/premium`; wireframe §09 shows it on `/events` | Edward, Ngọc Tài | On `/events`, as in the wireframe, without the guard |
-| 9 | Should the list show events that have started but not ended? By PR #57 it starts from `startsAt` = now, so they are hidden and can't be favourited, but CP-EVENT-U03 also covers ongoing events | Edward, Ngọc Tài | Without `from`, list events whose `endsAt` is still ahead |
+| # | Question | Ask | Proposal | Answer |
+|---|---|---|---|---|
+| 1 | Where do the hotel name and stay dates of a review come from? | Ngọc Tài | `GET /bookings/me`, matched by `bookingRef`. No contract change | **Agreed** (Tài): `GET /bookings/me` is not paged, so one call gives every booking |
+| 2 | Is there a call for one event? | Ngọc Tài | Not needed: reuse the event from the list | **Agreed** (Tài) |
+| 3 | Where is the reason in `403 REVIEW_NOT_ELIGIBLE`? The contract says only "+ PP's reason" | Kiếm Minh | `details: [{ field: "bookingRef", issue: "STAY_NOT_STARTED" }]` | Open (#59) |
+| 4 | Which call gives the unread number? | Kiếm Minh | `total` with `unreadOnly=true`, as in the #35 document (PR #62) | Open (#59) |
+| 5 | Which error for an unknown review, or another customer's? | Kiếm Minh | `404 REVIEW_NOT_FOUND` for both | Open (#59) |
+| 6 | An event notice has no `timeZone`. How do we show its date in city time? | Kiếm Minh | Take it from `GET /cities` by `cityId` | Open (#59) |
+| 7 | The Event module may not import Membership. How does it reload the membership? | Edward, Ngọc Tài | The page connects them with a prop (§4.3) | **Agreed** (Edward): Membership exports a small reload hook |
+| 8 | Where does a Standard customer see the upgrade message? PR #55 and the FE container use the `RequirePremium` guard, which sends them to `/premium`; wireframe §09 shows it on `/events` | Edward, Ngọc Tài | On `/events`, as in the wireframe, without the guard | **Agreed** (Edward): #43 drops its banner row |
+| 9 | Should the list show events that have started but not ended? By PR #57 it starts from `startsAt` = now, so they are hidden and can't be favourited, but CP-EVENT-U03 also covers ongoing events | Edward, Ngọc Tài | Without `from`, list events whose `endsAt` is still ahead | **Agreed** (Edward): `from` compares with `endsAt` (§4.1) |
