@@ -1,10 +1,8 @@
 # RoomScanner API Contract — Customer Portal (CP) · External exchanges
 
-> **15 Dec 2026 · Draft for review.** Proposed Milestone 2 changes are tracked in [Customer Portal PR #59](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/59). The current baseline remains on `dev` pending team review. Partner-facing changes require Team 11 review before synchronization.
-
-**Status:** Milestone 2 draft based on the agreement of 2026-11-27. See the review requirements above and the earlier decisions in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+**Status:** Milestone 2. Items marked proposed or open still need confirmation. See the [earlier agreement notes](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-15 (draft contract sync over the 11 Dec baseline) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-15 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -125,7 +123,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
 
 - PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
-- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction (#37/#38): this historical shorthand is not a deployable ACL rule. Each operation also needs its responder request-consume/reply-produce permissions, including CP serving E10. Tai/Team 11 must supply the explicit per-topic, principal and consumer-group matrix before deployment.**
+- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction.** The 11 Dec shorthand only covers the caller. Responders also need permission to consume requests and publish replies. For example, CP reads `cp.requests` and writes `cp.responses` for rating statistics. Before deployment, both teams must confirm the topics, permitted operations and consumer groups for each Kafka principal.
 - REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
 **Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
@@ -164,7 +162,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 {
   "code": "string",            // machine code, e.g. "DUPLICATE_EMAIL"
   "message": "string",         // human-readable summary
-  "details": [                 // optional field-level problems
+  "details": [                 // always an array, [] when there are no field-level problems
     { "field": "string", "issue": "string" }
   ]
 }
@@ -220,7 +218,7 @@ Annual Premium membership at US$100.00
 | `AMOUNT_MISMATCH` | 409 | 7c | the paid amount is not the quote total; rejected and returned the same way |
 | `QUOTE_EXPIRED` | 409 | 7c | `paidAt` falls after the quote deadline. PP rejects the order and returns the payment even if Checkout closure was delayed |
 | `CANCELLATION_CLOSED` | 409 | 7d | the first stay day has started in the property's time zone |
-| `NOT_FOUND` | 404 | any | unknown provider, room, quote or booking |
+| `NOT_FOUND` | 404 | partner resource lookups | Unknown provider, room, quote or booking. Under the proposed [E10 rule](#ep-rating-stats), a valid provider ID with no CP reviews returns empty statistics. |
 | `INVALID_REQUEST` | 400 | any | a field is missing or wrong; `details[]` names it |
 | `UNAUTHORIZED` | 401 | any | REST: `X-Service-Auth` is missing or wrong (Kafka refuses unknown users at connection) |
 
@@ -535,7 +533,9 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
 }
 ```
 
-CP then shows an in-app notification with event info + the two providers + a link into CP's search UI
+**Open correction.** CP and PP still need to confirm the reply to `event.favorited`. CP proposes a single `event.notification` on `cp.events` with no separate acknowledgement on `pp.responses`. Success carries `ok: true` and `error: null`, including when `providers: []`. Failure carries `ok: false`, `data: null` and the error object. Both repeat the request’s `correlationId`. The example above retains the current format pending agreement.
+
+On success, CP shows an in-app notification with event info, up to two providers and a link into the search UI
 for the event city (CP-EVENT-M03), e.g. `/search?cityId=VN-VTR`. It is delivered only to eligible
 active-Premium favorites (CP-EVENT-U02).
 
@@ -604,11 +604,13 @@ count, and a subcategory's percentages can add up to more than 100 % (two picks 
 | Room | HIGH (4–5★) | `ROOM_HIGH_1` | Room was clean and comfortable |
 | Room | HIGH (4–5★) | `ROOM_HIGH_2` | Room facilities were well maintained |
 
-**Rating comment pagination — recorded Team 11 agreement (Tai, PR #52, 13 Dec):** REST query and Kafka `rating.stats.get` payload both accept optional `commentsCursor` (opaque string) and `commentsLimit` (integer 1–20, default 20). Preserve `providerId` and optional `scope`; the response's `commentsCursor` is the next cursor or null. Unsupported limit => `INVALID_COMMENTS_LIMIT` (400 REST). Malformed/cross-query cursor => `INVALID_CURSOR` (400 REST). If review data changes between pages, return `COMMENTS_CHANGED` (409 REST); discard the old page sequence and restart without a cursor. Kafka returns the same code through its error envelope. Do not mix pages from different versions or expose internal shard/version fields.
+**Rating comment pagination (agreed on 13 Dec).** The REST query and Kafka `rating.stats.get` payload both accept optional `commentsCursor` (opaque string) and `commentsLimit` (integer 1–20, default 20). Keep `providerId` and any `scope` unchanged. The response carries the next `commentsCursor` or null. An unsupported limit returns `INVALID_COMMENTS_LIMIT` (400 REST). A malformed cursor or one from a different query returns `INVALID_CURSOR` (400 REST). If reviews change between pages, return `COMMENTS_CHANGED` (409 REST). Discard earlier pages and restart without a cursor. Kafka uses the same codes in its error envelope. Keep internal shard and version fields private.
 
-**Proposed expiry clarification (#36).** At or after the 15-minute cursor expiry return `400 INVALID_CURSOR`, even if reviews also changed. Reserve `409 COMMENTS_CHANGED` for an otherwise valid cursor from an older generation. For either error discard the old pages and request page one without `commentsCursor`, preserving provider, scope and limit. Use a fresh request identity for a new Kafka read. The error envelope carries the code without an HTTP status field.
+**Proposed cursor expiry rule.** At or after the 15-minute cursor expiry return `400 INVALID_CURSOR`, even if reviews also changed. Reserve `409 COMMENTS_CHANGED` for an otherwise valid cursor from an older generation. For either error discard the old pages and request page one without `commentsCursor`, preserving provider, scope and limit. Use a fresh request identity for a new Kafka read. The error envelope carries the code without an HTTP status field.
 
-When scope excludes OVERALL, `overall`, `comments`, `commentsCursor` are null; a supplied cursor is invalid and commentsLimit is ignored (validate its range if supplied). When OVERALL is selected, comments is an array (possibly empty). A selected category with zero ratings has average null/count 0; unselected categories are null. Category feedback includes all six configured options with count/percent, including zeros; Overall has no preset feedback. Percent denominator is category review count, so options can sum above 100%. Review eligibility counts active reviews: deletion permits a later review for the booking.
+**Proposed scope and empty results.** When scope excludes `OVERALL`, `overall`, `comments` and `commentsCursor` are null. A supplied cursor is invalid. Validate `commentsLimit` if supplied, then ignore it. When `OVERALL` is selected, `comments` is an array, possibly empty. A selected category with zero ratings has a null average and count 0. Unselected categories are null.
+
+Category feedback includes all six configured options with counts and percentages, including zeros. Overall has no preset feedback. Percentages use the category review count as the denominator, so options can sum above 100%. Only active reviews count for eligibility. Deleting a review permits a later review for the booking.
 
 ```jsonc
 // Kafka rating.stats.get request payload; same optional fields on REST query
@@ -620,7 +622,12 @@ When scope excludes OVERALL, `overall`, `comments`, `commentsCursor` are null; a
 { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL"], "commentsLimit": 10 }
 ```
 
-**Draft E10 adapter semantics from #36 (not an additional independently verified Team 11 agreement):** invalid UUID => `400 INVALID_PROVIDER_ID`; empty/unknown scope => `400 INVALID_SCOPE`; omitted scope means all and duplicate valid scopes are deduplicated. A syntactically valid provider with no local review data returns empty statistics; CP is not PP's provider catalogue and cannot infer 404. Database/routing unavailability returns `503 REVIEW_READ_UNAVAILABLE`, never false zero ratings; inconsistent stored review data returns `500 REVIEW_DATA_INTEGRITY`. Kafka carries the same code in the existing error envelope. The general unknown-provider error convention does not override this E10-specific rule. Proposed averages/percentages use HALF_UP to one decimal; Tai/Nhat Anh/PP must confirm this rule before claiming a finalized numeric contract. Cursor/limit agreement alone does not approve every draft refinement.
+**Proposed rating errors and rounding, pending agreement between CP and PP.**
+- An invalid UUID returns `400 INVALID_PROVIDER_ID`. An empty or unknown scope returns `400 INVALID_SCOPE`. Omitting scope selects all categories. Duplicate valid scopes count once.
+- An otherwise valid provider ID with no local review data returns empty statistics. Only PP can establish whether that provider exists.
+- An unavailable database or shard route returns `503 REVIEW_READ_UNAVAILABLE`. Inconsistent stored data returns `500 REVIEW_DATA_INTEGRITY`. Never substitute empty statistics for a failed read.
+- Kafka returns the same code in the error envelope without an HTTP status.
+- CP rounds averages and percentages once, to one decimal place using HALF_UP (4.25 → 4.3).
 
 ### <a id="ep-rating-stats"></a>6b. Rating statistics service  `[Partner — PP→CP]`
 PP requests CP-calculated provider-level statistics (PP must not recalculate them).
@@ -652,7 +659,7 @@ means, counts, and per-preset-feedback counts/percentages.
     "room":         { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ] } // all 6 codes, or whole category null when not selected
   },
   "totalReviews": "integer",            // reviews with no preset selected are still counted
-  "comments": [                         // newest first, up to 20 — PP displays CP's comments (PP-RATING-S01)
+  "comments": [                         // newest first, up to `commentsLimit` per page — PP displays CP's comments (PP-RATING-S01)
     { "reviewId": "string", "overallStars": "integer", "comment": "string", "createdAt": "date-time" }
   ],
   "commentsCursor": "string|null"       // pass back as ?commentsCursor= for older comments
@@ -1042,7 +1049,7 @@ read with `GET /orders/{orderId}` (7j).
 - After 2 minutes it stops asking and says the payment is still being confirmed, with a **Check again** button.
   Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
 - While the browser tab is hidden it pauses, and asks once when the tab is shown again.
-- **Proposed return handling for CP review (#40, #43).** On `cancelled=true`, restore the session and read the order once.
+- **Proposed CP handling after a Checkout return.** On `cancelled=true`, restore the session and read the order once.
   The flag only means the customer left Checkout. Show the result of that read even if it contradicts the redirect.
   Do not start another attempt automatically.
 

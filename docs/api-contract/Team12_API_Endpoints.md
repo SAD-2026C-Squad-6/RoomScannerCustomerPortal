@@ -1,10 +1,8 @@
 # RoomScanner API Contract — Customer Portal (CP)
 
-> **15 Dec 2026 · Draft for review.** Proposed Milestone 2 changes are tracked in [Customer Portal PR #59](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/59). The current baseline remains on `dev` pending team review. Partner-facing changes require Team 11 review before synchronization.
-
-**Status:** Milestone 2 draft based on the agreement of 2026-11-27. See the review requirements above and the earlier decisions in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+**Status:** Milestone 2. Items marked proposed or open still need confirmation. See the [earlier agreement notes](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-15 (draft contract sync over the 11 Dec baseline) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-15 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
 > This file documents the Customer Portal subsystem's API surface, organized **feature by feature
@@ -30,6 +28,7 @@ Legend for Tag: `[I]` Internal (CP only) · `[P]` Partner (crosses to PP). Direc
 | 4 | Registration | [`GET /auth/sso/google`](#ep-sso-google) | [I] | — → redirect to Google's sign-in page; start a Google registration or login | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
 | 5 | Registration | [`GET /auth/sso/google/callback`](#ep-sso-google) | [I] Google→CP | code + state → ID token verified; redirect to the frontend with a one-time ticket + next step (LOGIN / REGISTER) | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
 | 6 | Registration | [`POST /auth/sso/register`](#ep-sso-register) | [I] | one-time ticket + missing fields → SSO customer id + session (access JSON + HttpOnly refresh cookie); register via Google | REST · POST | CP-REG-U01/U02 |
+| 6a | Login | [`GET /auth/csrf`](#ep-csrf) | [I] | public browser request → CSRF cookie and header/cookie names for subsequent writes | REST · GET | Browser security |
 | 7 | Login | [`POST /auth/login`](#ep-login) | [I] | email or phone + password → access token (JWS→JWE) + HttpOnly refresh cookie + role; authenticate a local account | REST · POST | CP-LOGIN-S01/S02, M01/M02 |
 | 8 | Login | [`POST /auth/sso/session`](#ep-sso-session) | [I] | one-time ticket → access token (JWE) + HttpOnly refresh cookie + role; log in with a Google-linked account | REST · POST | CP-LOGIN-U01/U02 |
 | 9 | Login | [`POST /auth/logout`](#ep-logout) | [I] | bearer token → 204; revoke the token in Redis and end the login session (its refresh token stops working) | REST · POST | CP-LOGIN-M03/M04 |
@@ -46,6 +45,7 @@ Legend for Tag: `[I]` Internal (CP only) · `[P]` Partner (crosses to PP). Direc
 | 20 | Events | [`PUT /admin/events/{id}`](#ep-events) | [I] | event id + version + changed fields / CANCELLED → saved event; admin manages or cancels an event | REST · PUT | CP-EVENT-S01, U03 |
 | 21 | Events | [`GET /cities`](#ep-events) | [I] | — → CP's copy of PP's city list (id, name, country, time zone); pick an event's city / search city | REST · GET | CP-EVENT-S01, CP-SEARCH-S01 |
 | 22 | Events | [`GET /events`](#ep-events) | [I] | bearer token (Premium) + city/date filters → page of events; browse Premium-only events | REST · GET | CP-EVENT-S01/M01 |
+| 22a | Events | [`GET /events/favorites`](#ep-events) | [I] | CUSTOMER with active Premium + optional cursor → page of the customer’s favourite events | REST · GET | CP-EVENT-M01 |
 | 23 | Events | [`POST /events/{id}/favorite`](#ep-events) | [I] | event id → saved favorite + notification due time; Premium favorites an event | REST · POST | CP-EVENT-M01 |
 | 24 | Events | [`DELETE /events/{id}/favorite`](#ep-events) | [I] | event id → 204; signed-in customer removes own favorite, even after Premium expires | REST · DELETE | CP-EVENT-M01 |
 | 25 | Events | [Event → provider suggestions](#ep-event-suggestions) | [P] CP→PP, PP→CP | event id + city → top-2 providers in that city; suggest stays for a favorited event | Kafka (REST fallback) | CP-EVENT-M02/M03, U01–U03 / PP-EVENT-S02/M01/U01-02 |
@@ -71,8 +71,6 @@ Legend for Tag: `[I]` Internal (CP only) · `[P]` Partner (crosses to PP). Direc
 | 45 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → best-effort push after committed publication; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
 
 ---
-
-Additional internal operations in this draft: [`GET /auth/csrf`](#ep-csrf) (public browser CSRF bootstrap) and `GET /events/favorites` (CUSTOMER + current Premium, Page<Event>; see [events](#ep-events)).
 
 ## How to read this file
 
@@ -166,7 +164,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
 
 - PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
-- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction (#37/#38): this historical shorthand is not a deployable ACL rule. Each operation also needs its responder request-consume/reply-produce permissions, including CP serving E10. Tai/Team 11 must supply the explicit per-topic, principal and consumer-group matrix before deployment.**
+- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction.** The 11 Dec shorthand only covers the caller. Responders also need permission to consume requests and publish replies. For example, CP reads `cp.requests` and writes `cp.responses` for rating statistics. Before deployment, both teams must confirm the topics, permitted operations and consumer groups for each Kafka principal.
 - REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
 **Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
@@ -200,7 +198,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 
 **Shared common types** _(proposals)_
 
-**CP browser REST errors (draft, #26).** Use the Error object below with a safe message and a `details` array, empty when no field is involved. Endpoint-specific codes take precedence. For shared failures use the following defaults.
+**CP browser REST errors.** Use the Error object below with a safe message and a `details` array, empty when no field is involved. Endpoint-specific codes take precedence. For shared failures use the following defaults.
 
 | Status and code | Meaning |
 |---|---|
@@ -217,7 +215,7 @@ Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as
 {
   "code": "string",            // machine code, e.g. "DUPLICATE_EMAIL"
   "message": "string",         // human-readable summary
-  "details": [                 // auth/profile errors always include this array; [] when no field-level problems
+  "details": [                 // always an array, [] when there are no field-level problems
     { "field": "string", "issue": "string" }
   ]
 }
@@ -273,7 +271,7 @@ Annual Premium membership at US$100.00
 | `AMOUNT_MISMATCH` | 409 | 7c | the paid amount is not the quote total; rejected and returned the same way |
 | `QUOTE_EXPIRED` | 409 | 7c | `paidAt` falls after the quote deadline. PP rejects the order and returns the payment even if Checkout closure was delayed |
 | `CANCELLATION_CLOSED` | 409 | 7d | the first stay day has started in the property's time zone |
-| `NOT_FOUND` | 404 | any | unknown provider, room, quote or booking |
+| `NOT_FOUND` | 404 | partner resource lookups | Unknown provider, room, quote or booking. Under the proposed [E10 rule](#ep-rating-stats), a valid provider ID with no CP reviews returns empty statistics. |
 | `INVALID_REQUEST` | 400 | any | a field is missing or wrong; `details[]` names it |
 | `UNAUTHORIZED` | 401 | any | REST: `X-Service-Auth` is missing or wrong (Kafka refuses unknown users at connection) |
 
@@ -335,7 +333,7 @@ passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status
 ### <a id="ep-activate"></a>`GET /auth/activate?token=…`  · S
 Activate via the emailed link; login is denied until activated (CP-REG-S03).
 
-Email links target the configured FE `/activate?token=...` page. The page waits for an explicit Activate action before calling this GET through `/api`; route prefetch/render must not consume it. Token lifetime is 24 hours, one use; expiry at exactly the deadline is invalid. Atomically activate the account and invalidate its outstanding activation tokens before returning success; do not create a session automatically. Clear the FE token URL after a terminal result. Missing/malformed, unknown, expired, consumed or otherwise unusable token returns `400 ACTIVATION_TOKEN_INVALID`; infrastructure failure returns `503 AUTH_DEPENDENCY_UNAVAILABLE`. On an ambiguous result, offer sign-in/checking the original link rather than declaring activation failed. Never log the token; use no-store/no-referrer and redact URL queries. The GET mutation is retained for compatibility and is not a guarantee against all link scanners. Resend/recovery is a separate unresolved flow.
+Email links target the configured FE `/activate?token=...` page. The page waits for an explicit Activate action before calling this GET through `/api`; route prefetch/render must not consume it. Token lifetime is 24 hours, one use; expiry at exactly the deadline is invalid. Atomically activate the account and invalidate its outstanding activation tokens before returning success; do not create a session automatically. Clear the FE token URL after a terminal result. Missing/malformed, unknown, expired, consumed or otherwise unusable token returns `400 ACTIVATION_TOKEN_INVALID`. The proposed response to an infrastructure failure is `503 AUTH_DEPENDENCY_UNAVAILABLE`. On an ambiguous result, offer sign-in/checking the original link rather than declaring activation failed. Never log the token; use no-store/no-referrer and redact URL queries. The GET mutation is retained for compatibility and is not a guarantee against all link scanners. Resend/recovery is a separate unresolved flow.
 
 
 
@@ -555,7 +553,7 @@ Authenticate an activated local account by **email or phone** + password (CP-LOG
 | 403 `ACCOUNT_NOT_ACTIVATED` | Correct LOCAL password for PENDING_ACTIVATION, no active lock; no session and no password-failure increment. |
 | 423 `ACCOUNT_LOCKED` | Fifth failed password in rolling `(now-60s, now]`, or active lock. `Retry-After` is integer remaining seconds; lock lasts 900 seconds from failure five and blocked requests never extend it. Email/phone attempts share the account counter. |
 | 429 `LOGIN_RATE_LIMITED` | Before account lookup, admit up to 20 attempts per trusted source in a rolling 60 seconds (proposed staging limit). Reject excess with integer `Retry-After` seconds. Rejects do not change account counters. |
-| 503 `AUTH_DEPENDENCY_UNAVAILABLE` | Required dependency unavailable; no credentials issued and no password failure counted. |
+| 503 `AUTH_DEPENDENCY_UNAVAILABLE` (proposed) | Required dependency unavailable; no credentials issued and no password failure counted. |
 
 Example lock response: `Retry-After: 900` with `{ "code": "ACCOUNT_LOCKED", "message": "Try again later", "details": [] }`. FE uses the header countdown, not a fixed 04:59. After automatic expiry a fresh failure window begins.
 
@@ -1214,6 +1212,7 @@ notification is due; (unfavorite) `eventId` → 204.
                                      // (start date − 2 calendar months − 1 day) (CP-EVENT-U03)
 }
 // Response 403 → Error "PREMIUM_REQUIRED"
+// Response 404 → Error "EVENT_NOT_FOUND" for an unknown or cancelled event
 
 // DELETE /events/{eventId}/favorite — Response 204
 
@@ -1359,7 +1358,9 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
 }
 ```
 
-CP then shows an in-app notification with event info + the two providers + a link into CP's search UI
+**Open correction.** CP and PP still need to confirm the reply to `event.favorited`. CP proposes a single `event.notification` on `cp.events` with no separate acknowledgement on `pp.responses`. Success carries `ok: true` and `error: null`, including when `providers: []`. Failure carries `ok: false`, `data: null` and the error object. Both repeat the request’s `correlationId`. The example above retains the current format pending agreement.
+
+On success, CP shows an in-app notification with event info, up to two providers and a link into the search UI
 for the event city (CP-EVENT-M03), e.g. `/search?cityId=VN-VTR`. It is delivered only to eligible
 active-Premium favorites (CP-EVENT-U02).
 
@@ -1438,13 +1439,13 @@ Validate the client fields, then ask PP to check the requested `bookingRef` agai
 | Missing or invalid input | `400 VALIDATION_FAILED` before calling PP |
 | PP times out | `504 PARTNER_TIMEOUT` |
 | PP returns `NOT_FOUND` for this booking | Generic `404 NOT_FOUND` |
-| PP is unreachable, returns another error or supplies malformed or inconsistent evidence | `502 REVIEW_ELIGIBILITY_UNAVAILABLE`. Never expose the raw reply or trigger customer login or refresh for a PP credential failure. |
+| PP is unreachable, returns another error or supplies malformed or inconsistent evidence | Proposed `502 REVIEW_ELIGIBILITY_UNAVAILABLE`. Never expose the raw reply or trigger customer login or refresh for a PP credential failure. |
 | Valid `eligible: false` decision | `403 REVIEW_NOT_ELIGIBLE`. Use `field: "bookingRef"` with issue `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER`. Keep the message generic. |
 | Valid `eligible: true` decision for a different provider than the client submitted | `400 VALIDATION_FAILED` with `field: "providerId"` and `issue: "booking_provider_mismatch"`. Do not disclose the expected ID. |
 
 For `eligible: true`, verify that PP's `bookingRef` matches the requested booking, `customerId` matches the signed-in customer and `providerId` identifies a valid PP provider. A missing or mismatched booking or customer is inconsistent evidence. Only after these checks, use **PP's verified provider ID** to select the shard and store the review with its eligibility evidence. No rejected request may create a review or update rating statistics.
 
-For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. Return the same `404 REVIEW_NOT_FOUND` response for an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
+For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. The proposed `404 REVIEW_NOT_FOUND` response covers an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
 
 **Example of an ineligible stay**
 
@@ -1494,7 +1495,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 }
 // Response 200 → Review (version + 1) · 409 → Error "VERSION_CONFLICT" (edited elsewhere — reload and retry)
 
-// PUT and DELETE → 404 REVIEW_NOT_FOUND when the caller has no active review with this ID
+// Proposed for PUT and DELETE → 404 REVIEW_NOT_FOUND when the caller has no active review with this ID
 // DELETE /reviews/{reviewId} — own review only · Response 204
 // The review moves to the archive: it leaves GET /reviews/me and the rating statistics (CP-RATING-S04)
 
@@ -1574,11 +1575,13 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 }
 ```
 
-**Rating comment pagination — recorded Team 11 agreement (Tai, PR #52, 13 Dec):** REST query and Kafka `rating.stats.get` payload both accept optional `commentsCursor` (opaque string) and `commentsLimit` (integer 1–20, default 20). Preserve `providerId` and optional `scope`; the response's `commentsCursor` is the next cursor or null. Unsupported limit => `INVALID_COMMENTS_LIMIT` (400 REST). Malformed/cross-query cursor => `INVALID_CURSOR` (400 REST). If review data changes between pages, return `COMMENTS_CHANGED` (409 REST); discard the old page sequence and restart without a cursor. Kafka returns the same code through its error envelope. Do not mix pages from different versions or expose internal shard/version fields.
+**Rating comment pagination (agreed on 13 Dec).** The REST query and Kafka `rating.stats.get` payload both accept optional `commentsCursor` (opaque string) and `commentsLimit` (integer 1–20, default 20). Keep `providerId` and any `scope` unchanged. The response carries the next `commentsCursor` or null. An unsupported limit returns `INVALID_COMMENTS_LIMIT` (400 REST). A malformed cursor or one from a different query returns `INVALID_CURSOR` (400 REST). If reviews change between pages, return `COMMENTS_CHANGED` (409 REST). Discard earlier pages and restart without a cursor. Kafka uses the same codes in its error envelope. Keep internal shard and version fields private.
 
-**Proposed expiry clarification (#36).** At or after the 15-minute cursor expiry return `400 INVALID_CURSOR`, even if reviews also changed. Reserve `409 COMMENTS_CHANGED` for an otherwise valid cursor from an older generation. For either error discard the old pages and request page one without `commentsCursor`, preserving provider, scope and limit. Use a fresh request identity for a new Kafka read. The error envelope carries the code without an HTTP status field.
+**Proposed cursor expiry rule.** At or after the 15-minute cursor expiry return `400 INVALID_CURSOR`, even if reviews also changed. Reserve `409 COMMENTS_CHANGED` for an otherwise valid cursor from an older generation. For either error discard the old pages and request page one without `commentsCursor`, preserving provider, scope and limit. Use a fresh request identity for a new Kafka read. The error envelope carries the code without an HTTP status field.
 
-When scope excludes OVERALL, `overall`, `comments`, `commentsCursor` are null; a supplied cursor is invalid and commentsLimit is ignored (validate its range if supplied). When OVERALL is selected, comments is an array (possibly empty). A selected category with zero ratings has average null/count 0; unselected categories are null. Category feedback includes all six configured options with count/percent, including zeros; Overall has no preset feedback. Percent denominator is category review count, so options can sum above 100%. Review eligibility counts active reviews: deletion permits a later review for the booking.
+**Proposed scope and empty results.** When scope excludes `OVERALL`, `overall`, `comments` and `commentsCursor` are null. A supplied cursor is invalid. Validate `commentsLimit` if supplied, then ignore it. When `OVERALL` is selected, `comments` is an array, possibly empty. A selected category with zero ratings has a null average and count 0. Unselected categories are null.
+
+Category feedback includes all six configured options with counts and percentages, including zeros. Overall has no preset feedback. Percentages use the category review count as the denominator, so options can sum above 100%. Only active reviews count for eligibility. Deleting a review permits a later review for the booking.
 
 ```jsonc
 // Kafka rating.stats.get request payload; same optional fields on REST query
@@ -1590,7 +1593,12 @@ When scope excludes OVERALL, `overall`, `comments`, `commentsCursor` are null; a
 { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL"], "commentsLimit": 10 }
 ```
 
-**Draft E10 adapter semantics from #36 (not an additional independently verified Team 11 agreement):** invalid UUID => `400 INVALID_PROVIDER_ID`; empty/unknown scope => `400 INVALID_SCOPE`; omitted scope means all and duplicate valid scopes are deduplicated. A syntactically valid provider with no local review data returns empty statistics; CP is not PP's provider catalogue and cannot infer 404. Database/routing unavailability returns `503 REVIEW_READ_UNAVAILABLE`, never false zero ratings; inconsistent stored review data returns `500 REVIEW_DATA_INTEGRITY`. Kafka carries the same code in the existing error envelope. The general unknown-provider error convention does not override this E10-specific rule. Proposed averages/percentages use HALF_UP to one decimal; Tai/Nhat Anh/PP must confirm this rule before claiming a finalized numeric contract. Cursor/limit agreement alone does not approve every draft refinement.
+**Proposed rating errors and rounding, pending agreement between CP and PP.**
+- An invalid UUID returns `400 INVALID_PROVIDER_ID`. An empty or unknown scope returns `400 INVALID_SCOPE`. Omitting scope selects all categories. Duplicate valid scopes count once.
+- An otherwise valid provider ID with no local review data returns empty statistics. Only PP can establish whether that provider exists.
+- An unavailable database or shard route returns `503 REVIEW_READ_UNAVAILABLE`. Inconsistent stored data returns `500 REVIEW_DATA_INTEGRITY`. Never substitute empty statistics for a failed read.
+- Kafka returns the same code in the error envelope without an HTTP status.
+- CP rounds averages and percentages once, to one decimal place using HALF_UP (4.25 → 4.3).
 
 ### <a id="ep-rating-stats"></a>6b. Rating statistics service  `[Partner — PP→CP]`
 PP requests CP-calculated provider-level statistics (PP must not recalculate them).
@@ -1622,7 +1630,7 @@ means, counts, and per-preset-feedback counts/percentages.
     "room":         { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ] } // all 6 codes, or whole category null when not selected
   },
   "totalReviews": "integer",            // reviews with no preset selected are still counted
-  "comments": [                         // newest first, up to 20 — PP displays CP's comments (PP-RATING-S01)
+  "comments": [                         // newest first, up to `commentsLimit` per page — PP displays CP's comments (PP-RATING-S01)
     { "reviewId": "string", "overallStars": "integer", "comment": "string", "createdAt": "date-time" }
   ],
   "commentsCursor": "string|null"       // pass back as ?commentsCursor= for older comments
@@ -1833,7 +1841,7 @@ path with `X-Service-Auth`, or uses the Kafka operation `rating.stats.get`.
 - For a fresh read, Review opens a read-only snapshot on the provider's shard and reads `statistics_version`
   before looking up aggregates in Cache Redis (`rating:{provider_id}:{statistics_version}`, 60 s TTL).
   Read requested comments and compute any missing aggregates on that same snapshot. Exclude archived reviews.
-- If Redis is unavailable, compute on the shard. If the shard is unavailable, return `503 REVIEW_READ_UNAVAILABLE`
+- If Redis is unavailable, compute on the shard. If the shard is unavailable, the proposed response is `503 REVIEW_READ_UNAVAILABLE`
   even if an earlier result is cached. See [the rating read plan](../review/36-rating-read-plan.md) for CP-RATING-U02 and CP-RATING-S04.
 - The response shape is the one agreed with PP and does not change for this caller. If the provider page ever needs
   more per review (for example each review's subcategory stars), that goes in a separate internal endpoint, not here.
@@ -2179,7 +2187,7 @@ read with `GET /orders/{orderId}` (7j).
 - After 2 minutes it stops asking and says the payment is still being confirmed, with a **Check again** button.
   Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
 - While the browser tab is hidden it pauses, and asks once when the tab is shown again.
-- **Proposed return handling for CP review (#40, #43).** On `cancelled=true`, restore the session and read the order once.
+- **Proposed CP handling after a Checkout return.** On `cancelled=true`, restore the session and read the order once.
   The flag only means the customer left Checkout. Show the result of that read even if it contradicts the redirect.
   Do not start another attempt automatically.
 
@@ -2949,6 +2957,8 @@ real time. No partner: PP's messages arrive through §5c and §7e, and CP turns 
 
 ### <a id="ep-ws-protocol"></a>9a.1 Live connection control and recovery
 
+**Proposed WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are pending review.
+
 External and backend socket path: `/ws/notifications` (separate Upgrade proxy; REST uses `/api`). WSS in deployment, exact allowed browser Origin. Open initially unauthenticated: no data or recipient registration before one valid CUSTOMER JWE in the first text frame within 5 seconds. Never put tokens in URL/subprotocol/cookie authentication or accept a client customer ID. Server derives the destination from validated account/session state. Auth Redis/DB unavailability fails closed.
 
 ```jsonc
@@ -2961,7 +2971,7 @@ External and backend socket path: `/ws/notifications` (separate Upgrade proxy; R
 { "type": "pong" }
 ```
 
-`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Initial close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
+`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Proposed close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
 
 Recheck current account/family/revocation state before sends and during heartbeat; close at expiry/logout. Refresh only through the shared Auth coordinator, then reconnect; no in-band account switching. One consecutive 4401 recovery budget avoids refresh loops; reset only after stable authenticated operation/new explicit login. Use bounded exponential reconnect backoff/jitter; stop on logout/protocol/role rejection. Enforce bounded message/queue sizes and serialized sends; initial topology is one backend process.
 
@@ -2971,7 +2981,7 @@ Refresh membership on reconciliation. Until an authoritative expiry boundary is 
 
 **Proposed visibility (#35 and #42).** Save an authorized IN_APP notice with immutable `published_at` in the caller's core transaction. It becomes visible on commit, regardless of socket success. EMAIL has no publication time. GET and workers never publish. For EVENT, bind the original favorite instance and expected event version to the outgoing request in CP. Verify that context and current Premium, status and timing through commit. Definitive ineligibility creates no notice. Unknown eligibility before publication or queue acceptance remains retryable. If the worker finds definitive ineligibility after publication but before queue acceptance, suppress the push and preserve the published row and read state.
 
-**Queued EVENT delivery proposal (#42).** Check eligibility again immediately before sending. After queue acceptance, discard an ineligible frame. If the check is unavailable, send no payload and close the affected connection with 1011 so the client can recover through REST. Neither case changes the worker’s accepted result, publication time or read state.
+**Queued EVENT delivery.** The worker calls `NotificationPushEligibility.mayPush(customerId, notificationId)` before queueing. A negative result suppresses the push. An unavailable check is retryable. After acceptance, the socket adapter checks again immediately before sending. A negative result drops the frame. If the check fails, send no payload and close only that socket with the proposed code 1011 for REST recovery. Neither outcome after acceptance changes the worker result, publication time or read state.
 
 List only the customer's published IN_APP notices. Published EVENT history survives unfavorite, is hidden while Premium is inactive and can reappear after confirmed renewal. Apply the same visibility to pages, totals, counts and mark-read. BOOKING and SUBSCRIPTION remain available to standard customers. Keep routing, publication and eligibility metadata private.
 
@@ -2979,7 +2989,7 @@ For an EVENT notice, resolve `event.cityId` against `GET /cities` and format `ev
 
 ### <a id="ep-notifications"></a>9a. Notification inbox & real-time push  `[Internal]`  · M
 - `GET /notifications` — 20 newest visible rows per page ordered by `(created_at DESC, notification_id DESC)`. Bind the opaque cursor to the customer and filter. `unreadOnly` defaults to false. Return integer `total` over all visible matching rows before pagination. Use `unreadOnly=true` for the unread count.
-- `POST /notifications/{notificationId}/read` — **204** on first and repeat reads, preserving the first `readAt`. Missing, foreign, EMAIL and currently hidden rows all return `404 NOTIFICATION_NOT_FOUND`.
+- `POST /notifications/{notificationId}/read` — **204** on first and repeat reads, preserving the first `readAt`. The proposed response for missing, foreign, EMAIL and currently hidden rows is `404 NOTIFICATION_NOT_FOUND`.
 - `WS /ws/notifications` — WebSocket; CP attempts to push each newly published notification
   (the "real-time in-app notification" of CP-EVENT-M03 and CP-MONEY-M02), after committed publication. Push is best effort; published history remains retrievable via the paged inbox after reconnect, not a guarantee of every toast.
 - **Emails** (booking confirmed — CP-MONEY-S01; Premium expiry — CP-SUB-S02) are sent by the CP backend and
@@ -2995,8 +3005,8 @@ socket → best-effort notification after committed publication.
 
 ```jsonc
 // GET /notifications?unreadOnly=false&cursor=… — Response 200 → Page of Notification
-// POST /notifications/{notificationId}/read — no body · 204 for a visible notice, otherwise 404 NOTIFICATION_NOT_FOUND
-// WS /ws/notifications — authenticate in the first frame. Server → client after auth.ok
+// POST /notifications/{notificationId}/read — no body · 204 for a visible notice, otherwise 404 NOTIFICATION_NOT_FOUND (proposed)
+// Proposed WS /ws/notifications frame — authenticate in the first frame. Server → client after auth.ok
 {
   "type": "notification.created",
   "notification": {
@@ -3082,7 +3092,7 @@ socket → best-effort notification after committed publication.
 ```
 
 ```json
-// WS /ws/notifications — server → client
+// Proposed WS /ws/notifications frame — server → client
 {
   "type": "notification.created",
   "notification": {

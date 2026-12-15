@@ -1,10 +1,10 @@
 # RoomScanner Customer Portal — Data Model & Data Dictionary
 
-**Team 12 · Milestone 1 (M1-D01 / M1-P01)** · Last updated: 2026-12-03 · Diagram: [`CP-diagram.drawio`](../CP-diagram.drawio), sheet "Shared ERD v6"
+**Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 15 Dec 2026 · Milestone 1 diagram in [`CP-diagram.drawio`](../CP-diagram.drawio), sheet "Shared ERD v6"
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
-**Aligned with:** `docs/api-contract/` (revision of 2026-11-28) and Provider Portal (Group 11) draft v1.0, 20 Nov 2026. Decisions agreed with PP: [`PP-agreement-notes.md`](../../api-contract/PP-Agreement/PP-agreement-notes.md).
+The Milestone 2 definitions follow the [CP contracts](../../api-contract/Team12_API_Endpoints.md). See the [partner notes](../../api-contract/PP-Agreement/PP-agreement-notes.md) for earlier decisions. Diagram updates and database migrations are tracked separately.
 
-**Size:** 24 core tables + 8 review-shard tables = **32 CP tables**, plus 8 Provider Portal reference boxes · **261 columns** · **63 relationships**.
+**Dictionary scope** · 24 core and 8 review-shard tables (**32 CP tables**, **265 CP columns**), 8 Provider Portal reference boxes and 71 relationships in the appendix. Each review-shard table is counted once.
 
 ## Contents
 1. [How to read this document](#1-how-to-read-this-document)
@@ -49,7 +49,7 @@
 | D5 | **Countries: Australia + Vietnam.** Money = integer minor units + currency. Rooms priced/charged in the property's currency (AUD or VND); **Premium = USD 100** (10000). | Matches the SRS fixed Premium price; no FX rates stored — the gateway handles card-side conversion. |
 | D6 | **Quote → pay → book.** `booking_order` holds PP's quote; `payment_attempt` must succeed before a `booking_command` CREATE. | CP-MONEY-M01 / PP-MONEY-M01; PP-DISCOUNT-S02 (PP calculates the discount). Contract §7a–7c. |
 | D7 | **Money back = `return_payout`**, a separate provider→customer payout, recorded from PP's replies. | PP-MONEY-M02/M03 — not a refund of the original charge; cancellation and payout status are separate. |
-| D8 | **Membership is derived** from PAID `premium_subscription` periods, not stored as a flag. | No expiry job; the entitlement check is `starts_at <= now < ends_at` (CP-SUB-S02). |
+| D8 | **Membership is derived** from PAID `premium_subscription` periods. | Check `starts_at <= now < ends_at` for access. The daily job only schedules expiry notices (CP-SUB-S02). |
 | D9 | **Google SSO + refresh tokens** (`sso_identity`, `refresh_token`); access-token revocation, lockout and the short-lived Google sign-in state and tickets stay in Redis. | Locked scope: CP-REG-U01/U02, CP-LOGIN-U01/U02; CP-LOGIN-M04 needs a dedicated Redis. |
 | D10 | **Durable messaging:** `kafka_request` (correlation + resend), `inbox_message` (dedupe incoming), `core_outbox` / `review_outbox` (same-transaction delivery). | INT-U01–U03 Kafka evidence; nothing is lost or double-applied on crashes or retries. |
 | D11 | **City IDs** (`VN-HCM`, `AU-SYD` …): `city` is a copy of PP's city list; events have **`ends_at`** and a **`version`**. | Shared with PP search/events; `ends_at` tells whether an event is ongoing (CP-EVENT-U03). |
@@ -107,7 +107,7 @@
 | `calling_code` | `varchar(4)` |  |  | e.g. '+84', '+61' |
 | `national_number` | `varchar(12)` |  |  | digits only, < 13 (CP-REG-M03) |
 | `phone_e164` | `varchar(16)` | UQ |  | generated: calling_code || national_number |
-| `password_hash` | `text` |  | yes | Argon2id/bcrypt; NULL for SSO accounts |
+| `password_hash` | `text` |  | yes | LOCAL uses the Argon2id PHC string starting with `$argon2id$` without a `{argon2}` prefix. NULL for SSO. |
 | `auth_method` | `text` |  |  | 'LOCAL' | 'SSO' |
 | `role` | `text` |  |  | 'CUSTOMER' | 'ADMIN' (public sign-up is always CUSTOMER) |
 | `status` | `text` |  |  | 'PENDING_ACTIVATION' | 'ACTIVE' | 'DISABLED' |
@@ -119,6 +119,8 @@
 **Rules:** `(auth_method = 'LOCAL') = (password_hash IS NOT NULL)` · `status <> 'ACTIVE' OR activated_at IS NOT NULL` · `role IN ('CUSTOMER','ADMIN')`
 
 **Enforced by:** DB: unique email/phone, checks. Service: email/password/phone validation (also in UI), Redis lockout.
+
+**Proposed password baseline.** Registration, login and the development seed loader use the same Spring `PasswordEncoder`. Start with `Argon2PasswordEncoder(16, 32, 1, 19456, 2)` (16-byte salt, 32-byte hash, one lane, 19,456 KiB, two iterations). Generate a fresh salt for each LOCAL password. Store only the encoded value and check resource usage on the deployment target.
 
 #### <a id="tbl-sso_identity"></a>`sso_identity` ★
 *Core DB* — Links an account to its Google identity (the squad-selected SSO provider). The provider subject, not the email, identifies the user.  
@@ -263,7 +265,7 @@
 **Tables in this group**
 
 #### <a id="tbl-premium_subscription"></a>`premium_subscription`
-*Core DB* — One row per annual Premium purchase. Membership is derived: a customer is Premium while a PAID row has starts_at <= now < ends_at (no mutable flag, no expiry job).  
+*Core DB* — One row per annual Premium purchase. A customer has Premium access while a PAID period satisfies `starts_at <= now < ends_at`. Access ends at the boundary even if the notification job runs later.
 **Requirements:** CP-SUB-S01, S02
 
 | Column | Type | Key | Null | Notes |
@@ -273,9 +275,12 @@
 | `purchase_key` | `uuid` | UQ |  | Idempotency-Key header of POST /subscriptions; a retry returns the same purchase |
 | `amount_minor` | `bigint` |  |  | 10000 (USD 100) |
 | `currency` | `char(3)` | FK |  | → currency; 'USD' |
-| `purchase_status` | `text` |  |  | 'PENDING_PAYMENT' | 'PAID' | 'FAILED' |
+| `purchase_status` | `text` |  |  | `PENDING_PAYMENT`, `PAID` or `FAILED` |
 | `starts_at` | `timestamptz` |  | yes | set when PAID |
 | `ends_at` | `timestamptz` |  | yes | starts_at + 1 year |
+| `payment_ref` | `text` |  | yes | Payment reference copied from `activate` on verified success. |
+| `failure_reason` | `text` |  | yes | Final failure reason copied from `recordFailure`. A retryable card decline leaves the purchase pending. |
+| `expiry_notified_at` | `timestamptz` |  | yes | Time the expiry notices were recorded for this period. NULL until then. |
 | `created_at` | `timestamptz` |  |  | now() |
 
 **Rules:** `amount_minor = 10000 AND currency = 'USD'` · `(purchase_status = 'PAID') = (starts_at IS NOT NULL AND ends_at IS NOT NULL)`
@@ -283,6 +288,10 @@
 **Indexes:** `UNIQUE (customer_id) WHERE purchase_status = 'PENDING_PAYMENT'` · `EXCLUDE overlapping PAID periods per customer (btree_gist)`
 
 **Enforced by:** Service: activate only after verified payment; renewal = new row starting at the latest ends_at.
+
+Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Payment owns `payment_attempt`.
+
+**Expiry notices.** The daily job selects PAID periods with `ends_at <= now`, NULL `expiry_notified_at` and no later PAID period for that customer. Record the IN_APP and EMAIL notices, their outbox work and the period marker in one core transaction. On retry, reuse the same per-channel keys in [§8](#g-notifications). The marker records scheduling only. An email can still be delivered twice if a worker stops after sending and before recording the result.
 
 ---
 
@@ -395,7 +404,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `event_version` | `bigint` |  | yes | event version shown |
 | `channel` | `text` |  |  | 'IN_APP' | 'EMAIL' |
 | `content_snapshot` | `jsonb` |  |  | Plain text title and body plus kind-specific details (EVENT, including city search link, BOOKING or SUBSCRIPTION). Suggestions remain separate. Use favorite_instance_id and event_version for private delivery checks. Keep correlation data out of the public DTO. |
-| `dedupe_key` | `text` | UQ |  | Customer + channel + stable event identity. BOOKING uses order id and PP version, EVENT uses favorite instance and expected version, PREMIUM_ACTIVATED and PREMIUM_EXPIRED each use their kind of change and subscription id. Preserve the key on retries. |
+| `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
 | `delivery_status` | `text` |  |  | PENDING / SENT / FAILED / SUPPRESSED; delivery handling, not proof of browser display |
 | `published_at` | `timestamptz` |  | yes | Immutable on authorized IN_APP save, visible on commit. NULL for EMAIL. Timing proposed in #35/#42. ERD and migration pending. |
 | `created_at` | `timestamptz` |  |  | now() |
@@ -510,7 +519,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `gateway_payment_ref` | `text` | UQ | yes | payment_ref sent to PP |
 | `checkout_session_id` | `text` | UQ | yes | Stripe Checkout Session id (cs_…), saved when the page is created. Used to give a retry the same page, to close the page at expiry, and to match Stripe's webhook to this attempt |
 | `checkout_expires_at` | `timestamptz` |  | yes | planned closure deadline, independent of confirmed gateway closure — the order's `expires_at` for a booking, 30 minutes after creation for Premium |
-| `idempotency_key` | `uuid` | UQ |  | booking: Idempotency-Key header of POST /payments; Premium: derived from purchase_key. Forwarded to the gateway |
+| `idempotency_key` | `uuid` | UQ |  | Booking uses the `Idempotency-Key` of `POST /payments`. Premium uses `UUID.nameUUIDFromBytes(("PREMIUM:" + purchaseKey).getBytes(UTF_8))`. Forward this stable attempt key to the gateway. |
 | `amount_minor` | `bigint` |  |  | = order total / 10000 USD |
 | `currency` | `char(3)` | FK |  | → currency |
 | `status` | `text` |  |  | 'CREATED' | 'PENDING' | 'UNKNOWN' | 'SUCCEEDED' | 'FAILED' |
