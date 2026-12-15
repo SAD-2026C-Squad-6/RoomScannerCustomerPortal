@@ -259,7 +259,7 @@ from the topic again even without a resend, and that has to be caught as a repea
 **4. Same ids after a restart.** The ids of a kept command are saved **before** its first send, in the same database
 transaction as the business change, so a restart resends with exactly the same ids:
 - on CP's side, `messageId` = `core_outbox.message_id` and `correlationId` = `kafka_request.request_id` (data dictionary
-  §11). This covers `booking.create`, `booking.cancel` **and** `event.favorited` (the reminder job writes both rows when a
+  §11). This covers `booking.create`, `booking.cancel` **and** `event.favorited` (the **Reminder scheduler**, M1 BE component, writes both rows when a
   suggestion falls due);
 - on PP's side, the same for its outcome and payout messages (PP's own pending-message table).
 
@@ -276,7 +276,8 @@ the **request's `messageId`, a hash of its body and the answer it sent**, and ke
 - **On CP's side** this is `inbox_message`, keyed by the envelope `messageId` (an outcome's `outcomeId` as well, so a
   repeated outcome sent under a new `messageId` is still caught). Today that table stores only what came in, so it gets
   two columns for the answer: `response` and `responded_at` (§12, data dictionary). For a rating request the rating
-  is read from the review shard first, then the reply is saved in the core database and sent.
+  is read the usual way (Cache Redis first, the review shard on a miss, M1 BE-M08), then the reply is saved in the
+  core database and sent.
 - **On PP's side** PP keeps its replies to CP's requests the same way.
 
 **6. Acknowledgements for outcomes and payouts.** CP answers each `booking.outcome.record` and `payout.status.record`
@@ -346,7 +347,7 @@ What Team 11 must confirm so both documents say the same thing:
 | 2 | What is kept after the last resend | only event requests | booking, cancel, outcome, payout and event messages; read requests dropped | **Team 11's list** (CP already retries booking commands with the same identity), as in §7 |
 | 3 | Trust on Kafka | SASL/SCRAM login over TLS | the shared header on every partner message | **login + permission table on Kafka; header on REST only** (§6) |
 | 4 | Topic permissions | "own request topics / own reply topics" | not written | **the table in §6** |
-| 5 | Rating comment paging | `commentsCursor` + `commentsLimit`, `COMMENTS_CHANGED` | `commentsCursor`, newest 20 | **§8** |
+| 5 | Rating comment paging | External §6b has `commentsCursor`; `commentsLimit`, `COMMENTS_CHANGED` and `INVALID_COMMENTS_LIMIT` were agreed on 13 Dec and are added by the contract sync (#59) | `commentsCursor`, newest 20 | **§8** |
 | 6 | Hosting, dates, keys, partitions, retention, consumer groups | hosting plan only | not written | **§1, §2, §3, §5, §6** |
 | 7 | The answer to `event.favorited` | External §5c: `event.notification` repeats the request's `correlationId` (the example has no `ok` / `error`) | §2.10 names `cp.events`, but doesn't say it is the only answer | **that message is the only answer: `ok: true, error: null` on success, `ok: false, data: null` on failure, `providers: []` is a success; nothing on `pp.responses`** (§3) |
 | 8 | Ids in the URL on Kafka | not written | not written | **inside `data`, same names** (§8) |
@@ -452,7 +453,7 @@ answers everything at once. Their reply in the chat is the written confirmation 
 - [ ] **Tài:** record their answer on card #37 (screenshot or quote) and set **Status** above to "frozen on <date>".
 - [ ] **Minh:** fill the hosting plan's agreement record (#38 §8) with their answers (address, version, contacts,
       SCRAM variant), and point its "Topic/group/retention freeze reference" row to this file. Card #38 can then move on.
-- [ ] **Internal contract**, "Kafka topics and envelope": add the written-by / read-by / key columns; replace the
+- [ ] **Internal and External contracts, and `Team12_API_Endpoints.md`** (all three repeat these sections), "Kafka topics and envelope": add the written-by / read-by / key columns; replace the
       "Kafka access" permission sentence with the §6 table; update "Resend and repeats" to §7 (the kept-and-retried
       list and the reply replay).
 - [ ] **CP–PP agreement**: the channels, resends and trust rules (the same three changes, in plain words).
@@ -461,7 +462,8 @@ answers everything at once. Their reply in the chat is the written confirmation 
       add "on Kafka: the broker login and the §6 permissions". Add `response` (jsonb) and `responded_at` for the stored
       answer (§7 point 5), keep rows at least 7 days, and note that `event.favorited` also goes through `core_outbox` +
       `kafka_request` (§7 point 4). `kafka_request.next_retry_at`: after the 1/3/9 s resends, every 60 seconds up to
-      1 hour, then `FAILED`. Also (Minh, #66 review):
+      1 hour, then `FAILED`. `kafka_request.reply_topic`: its example says `'pp.responses'`; add `'cp.events'` for
+      `event.favorited` (§3). Also (Minh, #66 review):
       - store the **first-send time or the retry deadline** on `kafka_request`, so a restart at minute 59 doesn't
         start another hour;
       - `inbox_message` has one source-event id today: write how **both** identities are enforced (the envelope
