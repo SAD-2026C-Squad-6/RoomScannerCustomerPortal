@@ -11,6 +11,12 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 16 Dec — API contract: plain words before the 1 Jan deadline (PR #59 follow-ups)
+**For:** Minh (contract owner), Tài (checks before it goes to the squad repo)
+- [ ] **External contract:** it still cites our internal decision codes from `PP-agreement-notes.md` ("decision A9", "(B6)", "(A10)" and so on, 29 places). Team 11 doesn't know these codes. Replace each with the rule in words (or with the Agreement's own item number, e.g. E4, which Team 11 can see). These were already on `dev` before PR #59, so #59 merged without this.
+- [ ] **CP–PP Agreement, line 3:** the "Updated" list stops at 11 Dec. Add the 13 Dec comment-paging agreement (`commentsCursor` + `commentsLimit`, `COMMENTS_CHANGED`) and, once Team 11 answers, the `event.notification` reply (E4) and the Kafka permissions.
+- **Why:** the M2 API contract goes into the squad repo by **Fri 1 Jan, 18:00** (Sprint 4 row "M2 API contract final"), and anything written for Team 11 uses plain words.
+
 ### 15 Dec — Naming audit against M1: one name for each thing
 **For:** everyone (each line names who)
 **Why:** all open PRs were checked against the M1 design (BE/FE container and component diagrams, data dictionary) and the 15 Dec package rule. The merged code on `dev` matches. These are the places where two PRs, or a PR and M1, name the same thing differently. Tài's own docs are already fixed (`e0b24f6` #66, `9969665` #68, `c2c3896` #33/#36).
