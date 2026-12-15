@@ -134,8 +134,8 @@ the code shown.
 | `catalogue.cities.list` | The 4 cities of §8 (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`) with time zones | — |
 | `catalogue.search` | Providers from the fixtures that match, filtered and ordered by the 11 Dec rules (city and provider type narrow; keyword words, room types and amenities score one point each; best room's score, then name). `quantityAvailable` per room: see "Rooms left" below the table. Pages of `pageSize` with an opaque `nextCursor`. | `INVALID_REQUEST`: no `cityId`, check-out not after check-in, more than 30 nights, check-in before today in the city's time zone |
 | `catalogue.provider.get` | That provider's rooms with `premiumDiscount` (or `null`), rooms left as below | `NOT_FOUND`: unknown `providerId` |
-| `booking.quote.create` | `quoteId`, `nights`, `subtotal` = price × nights × quantity, `discount` (only when `membershipTier` is `PREMIUM` and the room has a package; percent or fixed; rounded as in Conventions: AUD/USD to the cent, VND to 1,000 ₫), `total`, `timeZone`, `expiresAt` = now + 15 min | `INSUFFICIENT_AVAILABILITY` (quantity above rooms left), `INVALID_REQUEST` (quantity > adults + children), `NOT_FOUND` |
-| `booking.create` | `bookingRef` (`bkg_<checkIn yyyyMMdd>_<4 digits>`), `PENDING_APPROVAL`, `version: 1`, the `paymentRef` echoed. Then the receptionist step of §4. | `QUOTE_EXPIRED` only when **`payment.paidAt`** is after the quote's `expiresAt`. A payment made in time is accepted even if the message arrives late (a slow broker or a resend must not cancel a paid order). `AMOUNT_MISMATCH` (paid amount ≠ quote total), `INSUFFICIENT_AVAILABILITY` (rooms left, below). Each sends a `REJECTED` outcome **with an automatic return payout** (§4.1). `NOT_FOUND` / `INVALID_REQUEST` after payment (mode `create-error`, §6): a `REJECTED` outcome with `returnPayout: null`, because that money goes back **by hand** (External 7c/7e). |
+| `booking.quote.create` | `quoteId`, `nights`, `availableQuantity`, `price` (as in External 7a): `price.subtotal` = nightly price × nights × quantity, `price.discount` (only when `membershipTier` is `PREMIUM` and the room has a package; percent or fixed; rounded as in Conventions: AUD/USD to the cent, VND to 1,000 ₫), `price.total`; `discountPolicy` (package id + version, `null` for Standard or no package), `timeZone`, `expiresAt` = now + 15 min | `INSUFFICIENT_AVAILABILITY` (quantity above rooms left), `INVALID_REQUEST` (quantity > adults + children), `NOT_FOUND` |
+| `booking.create` | `bookingRef` (the fake's own format `bkg_<checkIn yyyyMMdd>_<4 digits>`; CP never reads anything out of it), `PENDING_APPROVAL`, `version: 1`, the `paymentRef` echoed. Then the receptionist step of §4. | `QUOTE_EXPIRED` only when **`payment.paidAt`** is after the quote's `expiresAt`. A payment made in time is accepted even if the message arrives late (a slow broker or a resend must not cancel a paid order). `AMOUNT_MISMATCH` (paid amount ≠ quote total), `INSUFFICIENT_AVAILABILITY` (rooms left, below). Each sends a `REJECTED` outcome **with an automatic return payout** (§4.1). `NOT_FOUND` / `INVALID_REQUEST` after payment (mode `create-error`, §6): a `REJECTED` outcome with `returnPayout: null`, because that money goes back **by hand** (External 7c/7e). |
 | `booking.cancel` | `CANCELLED`, `cancelledBy: CUSTOMER`, `originalPaymentRef`, next `version`, `returnPayout` with status `PENDING`. Then the payout updates of §4. | `CANCELLATION_CLOSED` (first stay day has started in the property's time zone); `NOT_FOUND` for an unknown `bookingRef` |
 | `booking.eligibility.get` | `eligible: true` once check-in has arrived in the property's time zone; otherwise `false` with `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER` | `NOT_FOUND`: unknown `bookingRef` |
 | `event.favorited` | Nothing on `pp.responses`: the answer is the `event.notification` on `cp.events` with the same `correlationId` (#37 §3; §4.2) | `INVALID_REQUEST` (no `cityId`), also on `cp.events` with the same `correlationId` |
@@ -289,8 +289,9 @@ prices, discount packages, `bookingRef`s); #32 owns CP's data (customers, orders
   nothing in CP's seed.
 - **Bookings:** the fake knows each #32 order the way PP would, with the **same `cpOrderId`**
   (`40000000-0000-4000-8000-0000000000NN`). References are fixed and carry no dates: `bookingRef` = `bkg_seed_bNN`,
-  `quoteId` = `qte_seed_bNN`, discount package `pkg_seed_p4_10`. (A real PP reference contains the check-in date, but
-  our dates move with the day the seed is loaded, so the two sides would disagree.) When Team 11 gives us real ids,
+  `quoteId` = `qte_seed_bNN`, discount package `pkg_seed_p4_10`. (PP's references are text in its own format that CP stores and
+  never reads into (contract Conventions); seed refs carry no date because seed dates move with the day the seed is
+  loaded.) When Team 11 gives us real ids,
   the fixtures and #32 switch together.
 
 **Ground rules**
@@ -367,6 +368,9 @@ It needs #26 (skeleton) merged and the backend's Kafka settings (#37 §12).
       backend's `dev` profile with a dummy non-local address + `SASL_SSL` stops before connecting.
 - [ ] Tests in `tools/fake-pp` (Testcontainers Kafka) cover §3, the replay rule and the §7 checks, and run in CI.
 - [ ] A short "How to use the fake PP" section in `docs/setup/backend-skeleton-guide.md`.
+- [ ] `infra/docker-compose.yml` (header comment "Kafka is not here") and `docs/setup/docker-guide.md` ("What isn't
+      here: Kafka") say that Team 11's broker is still not here, and the local broker runs only under the `fake-pp`
+      profile.
 
 ---
 
