@@ -13,6 +13,41 @@ RoomScannerCustomerPortal/
 └─ .github/    CI workflows
 ```
 
+## Local customer for backend development (#29)
+
+Use the backend skeleton (#26), PostgreSQL and the #30 development seed. A1 from #32 is
+`liv.parker@example.com` with account and customer ID `10000000-0000-4000-8000-000000000001`.
+With the data stores running, start the backend from `backend/` on your own machine.
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev -Dspring-boot.run.arguments=--server.address=127.0.0.1
+```
+
+In PowerShell use `./mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"`.
+Keep both the backend and the Vite proxy local. Never expose this mode through a shared proxy, tunnel or deployment.
+
+- Only an explicit, sole active `dev` profile enables the fixture. No profile, a default profile called dev,
+  any mixed profile (including dev with prod) and `CP_DEV_CUSTOMER_ENABLED=false` all leave the
+  filter, Account lookup and its repository unregistered.
+  Restart without `dev` or disable it before testing real login.
+- Local customer routes in the #40 access matrix get A1 when the request has no identity or credentials.
+  Try `curl -i http://127.0.0.1:8080/customers/me` without bearer or session cookies. Existing credentials follow the
+  normal chain. The fixture never validates them or grants them a fallback identity. Public routes, admin,
+  partner callbacks, Stripe and WebSockets are outside its scope.
+- A controller can accept `java.security.Principal principal`. For a CUSTOMER, pass
+  `UUID.fromString(principal.getName())` to the owning service. Require the principal and CUSTOMER role first.
+  Ownership and active Premium checks still belong to the service. The fixture creates no token or session.
+- The filter in `shared.security` calls `account.api.DevCustomerLookup` on each eligible request.
+  Only Account queries the seed through its repository. A missing schema, unavailable database or
+  missing/inactive A1 gives `503 DEV_CUSTOMER_UNAVAILABLE`. Check migrations and the #30 loader.
+  The fixture never inserts seed rows. With A1 available but no profile controller yet, that request reaches
+  the framework and returns 404. Once the controller lands, expect A1's profile.
+- This is a backend fixture only. The frontend still redirects signed-out users and sends a bearer when signed in.
+  For local proxy requests, start Vite with `VITE_USE_MOCKS=false` and `BACKEND_URL=http://127.0.0.1:8080`.
+  Calling the API directly avoids the frontend login guard.
+- Run `./mvnw verify` with Docker running. The tests use temporary PostgreSQL tables and a test-only
+  controller, so they work before the seed loader lands. No diagnostic HTTP endpoint is added to the app.
+
 ## Prerequisites
 
 | Tool | Version | Used for |
@@ -20,7 +55,7 @@ RoomScannerCustomerPortal/
 | Git | any recent | cloning, branches |
 | JDK | **25** (e.g. Eclipse Temurin 25) | the backend. Set `JAVA_HOME` to it and put its `bin` first on `PATH`; check with `java -version` |
 | Node.js | **22**, version 22.22.2 or newer | the frontend. Install with `npm ci` (exact versions from the lockfile), run with `npm run dev` |
-| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, RustFS) and Kafka |
+| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, RustFS); Kafka is hosted by Team 11. Install and use: [docs/setup/docker-guide.md](docs/setup/docker-guide.md) |
 
 Maven does **not** need installing: the backend includes the Maven wrapper, so run `./mvnw` (Windows: `mvnw.cmd`).
 
@@ -29,6 +64,7 @@ Shared editor settings are in `.editorconfig` (2-space indent, 4 for Java and XM
 How to run the stack and how to add a module or a page are added here as #26 (backend), #27 (frontend) and #28 (docker-compose) are merged. Until then:
 
 - **Frontend (#27, merged):** see [frontend/README.md](frontend/README.md). In short: `cd frontend`, `npm ci`, `npm run dev`.
+- **Backend (#26):** see [backend/README.md](backend/README.md). In short: start the data stores in `infra/` (#28), then `cd backend` and `./mvnw spring-boot:run`.
 
 ## How we work
 

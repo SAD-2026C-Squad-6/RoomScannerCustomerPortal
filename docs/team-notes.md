@@ -11,6 +11,90 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 15 Dec — Naming audit against M1: one name for each thing
+**For:** everyone (each line names who)
+**Why:** all open PRs were checked against the M1 design (BE/FE container and component diagrams, data dictionary) and the 15 Dec package rule. The merged code on `dev` matches. These are the places where two PRs, or a PR and M1, name the same thing differently. Tài's own docs are already fixed (`e0b24f6` #66, `9969665` #68, `c2c3896` #33/#36).
+
+**Frontend**
+- [ ] **Shared error box is `ErrorBox`** (`shared/ui`, already in #61). **Edward (#55):** rename the planned `Alert`.
+- [ ] **One shared `RatingLabel`** (`shared/ui`): "4.6 / 5", or "No ratings yet" for `null`, as planned in #46. **Nhật Anh (#61):** use it in `ProviderHeader` and `ProviderCard` instead of inline text.
+- [ ] **Store names end in `Store`**, as the files do: `authStore`, `bookingDraftStore`, `membershipStore`, `notificationStore`. **Edward (#55)** and the #46 plan write them this way.
+- [ ] **`profileStore` (#56)** is a fifth global store; M1 says "only four things are global". Keep it (the header needs the avatar on every page) and add it to the FE diagram update below.
+- [ ] **Folders:** `shared/hooks/` (#55) is allowed; inside a module, `constants/` and `utils/` are allowed next to `ui/`, `hooks/`, `services/`. **Edward:** list them in the frontend README. **Nhật Anh (#61):** `ui/my-booking` → `ui/my-bookings` (M1 "My Bookings").
+- [ ] **`shared/ui` is only for parts two or more modules use.** **Edward (#56):** `GoogleButton` moves into the Auth module; `PhoneInput`, `CountrySelect` (register and profile) and `BackLink` (layout) stay shared.
+
+**Backend**
+- [ ] **Two read-only interfaces join the agreed list:** `search.api.SearchApi.timeZoneOf(cityId)` (**Edward, #57**: call it instead of a stub that reads Search's `city` table) and `account.api.AccountApi.emailOf(customerId)` (**Nhật Anh, #62**).
+- [ ] **Reminder scheduler** (M1 Events component): **Edward (#57)**, name the class `ReminderScheduler` and say which calls go through `EventApi` (`claimDueFavorites`, `findNotifiable`).
+- [ ] **Push eligibility:** #51 adds `NotificationPushEligibility.mayPush`, #62 says the socket never needs Premium or event rules. **Minh + Nhật Anh:** pick one on #62; no extra interface unless it's needed.
+- [ ] **`dedupe_key`** follows the #59 dictionary text (customer + channel + stable event identity). **Nhật Anh (#62):** align §5 and the index.
+- [ ] **Premium payment fields:** `premium_subscription` gets nullable `payment_ref` and `failure_reason` (#33 §10), so Premium never reads `payment_attempt`. **Edward (#57):** refer to these columns.
+
+**Diagrams (Tài, with "Diagram updates waiting")**
+- [ ] FE: `PaymentCheckout` (UI) vs `PaymentPage` (route page), `profileStore`, `shared/hooks`, `RatingLabel`, `ErrorBox`. BE: `SearchApi`, `AccountApi`, `EventApi` on the component diagram.
+
+### 15 Dec — Backend package rule: follow the M1 design (PR #63, #26)
+**For:** everyone writing backend code; Edward (#34, PR #57) and Nhật Anh (#35, PR #62) have a rename to do
+**Why:** card #26 had split the modules by person (`premiumevents`, `notification`) and dropped the internal API layer. Our graded M1 backend design (`docs/diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events & notifications as one module, and controllers calling an internal API interface. We follow M1, so the code matches the diagrams and nothing needs redrawing. Card #26's text is updated to match.
+
+- **Modules (fixed; don't add or rename without changing card #26 first):** `account`, `search`, `bookingpayment`, `premium`, `eventnotification`, `review`, `shared`.
+- **5 folders in every business module:** `api/` (external interface + external DTOs, the only thing other modules may import), `controller/`, `service/` (internal API interface + the services that implement it), `repository/` (entities + repositories), `dto/` (request/response DTOs). No `web/`, `internal/`, `impl/` or `util/`.
+- **Layers:** controller → `XxxInternalApi` (interface in `service/`) → `XxxService` → repository. A service usually implements two interfaces: the internal one and the `api/` one. Example: `CountryController` → `CountryInternalApi` ← `CountryService`.
+- **Shared module:** `eventnotification` has two owners. Edward's classes start with `Event…`, Nhật Anh's with `Notification…`.
+- **Where the interfaces live:** `bookingpayment.api` → `BookingPaymentApi` (#33) · `premium.api` → `PremiumApi` (#34) · `eventnotification.api` → `EventApi` (#34), `NotificationApi`, `NotificationPusher` (#35) · `review.api` → `RatingReadApi`, `BookingReviewReadApi` (#36).
+- [ ] **Edward (PR #57 §2.1):** Events moves into `eventnotification`; `web/` → `controller/` (DTOs → `dto/`); `internal/` interfaces → `service/`. Asked on #57.
+- [ ] **Nhật Anh (PR #62 §2):** `notification` → `eventnotification`; keep `NotificationInternalApi` in `service/`. Asked on #62.
+- [x] **Tài:** PR #63 skeleton renamed and given `api/` + `CountryInternalApi` (`5d0b205`); card #26 text updated; #33 doc moved `BookingPaymentApi` + its DTOs to `bookingpayment/api/` (PR #65).
+
+### 14 Dec — Sprint 2 wrap-up: what's still open
+**For:** everyone (each line names who)
+**Why:** Sprint 2 ends today. This is the single list of what's left, so nothing depends on anyone's memory. Tick lines as they're done; anything not done by the sprint review moves to Sprint 3 as carry-over.
+
+**Reviews waiting**
+- [ ] **Minh:** review **PR #60** (#28 docker-compose + `docs/setup/docker-guide.md`), then re-review **PR #63** (#26 backend skeleton): both review rounds are answered in `5d0b205`, including the M1 package names (note "Backend package rule" above). Merge #60 first: the #26 guides link to the Docker guide.
+- [ ] **Tài:** re-review **PR #49, #50, #51** (Minh pushed fixes after the first review; approvals on #50/#51 were dismissed). Edward still to review #49 and #50, Nhật Anh #51.
+- [ ] **Tài:** review **PR #59** (Minh's contract sync). Before merging: drop `Contract-Sync-Review.md` and the AI-review mention; Team 11 must see the External contract and agreement changes.
+- [ ] **Nhật Anh:** second reviews on **PR #52** (#36 rating read) and **PR #57** (#34 Premium & events). #52 is far behind `dev`: press "Update branch" before merging.
+- [ ] **Tài + Nhật Anh:** approve **PR #57** again: both approvals were reset by Edward's `866421f` (checked, fine) and Tài's rename `0a72584` (`PaymentPort` → `BookingPaymentApi.paySubscription`, to match the M1 diagram).
+- [ ] **Edward:** retarget **PR #55** from `feature/27-frontend-skeleton` to `dev` (#56 is stacked on it).
+- [ ] **Tài:** card #31 names Minh as reviewer, but Nhật Anh reviewed PR #54. Settle which counts (contribution tracker ⚠).
+
+**After #26 (PR #63) merges: the backend skeleton**
+Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The short version:
+- [ ] **Everyone:** install Docker Desktop (`docs/setup/docker-guide.md`) and JDK 25; check that `./mvnw verify` passes in `backend/` and `/actuator/health` shows UP.
+- [ ] **Everyone:** one package per module, each with `api` / `controller` / `service` / `repository` / `dto` (note "Backend package rule" above); copy `GET /countries`. Call other modules only through their `api` interface, never their services or repositories.
+- [ ] **Everyone:** errors: throw `ApiException(status, CODE, message)`; never write your own exception handler.
+- [ ] **Everyone:** tables only by Flyway files in `backend/src/main/resources/db/migration/core/`, named `V<yyyyMMddHHmm>__<module>_<what>.sql`. Never edit a migration once it's on `dev`.
+- [ ] **Everyone:** Redis: inject by name, `@Qualifier(RedisConfig.AUTH)` (tokens, lockout) or `RedisConfig.CACHE` (rating stats).
+- [ ] **Minh:** #29 (dev profile with a fake signed-in user): PR #67 approved by Tài on 15 Dec, waiting to merge. **For #40's code:** the dev filter only wraps the request (`getUserPrincipal`), because Spring Security isn't on the classpath yet. When #40 adds Security, replace or adapt this filter so it fills the security context; otherwise the fake customer stops working. Also: confirm the hard-coded A1 id and email match the #32 seed. **PR #67 is merged (15 Dec, `10a0282`), but card #29 stays open:** when the seed loader (#30) lands, if the two sides don't line up (A1 id/email, the active and activated conditions, the route lists), #29 gets a small follow-up PR before it moves from Staging to Deployment; the seed only changes if the #32 plan is wrong.
+- [ ] **Nhật Anh:** #30 (seed loader) can start: the migration tool is **Flyway**. Seed rows are not schema migrations; say in the #32 plan how they load (e.g. a separate Flyway location used only in the dev profile).
+- [ ] **Minh (contract sync):** add the shared error codes to the Internal contract's error section: `VALIDATION_FAILED` (400, with `details`), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `INTERNAL_ERROR` (500).
+- [ ] **Minh (review module):** the review shards are not in `application.yml`; the review module opens them from the `review_shard` table (BE-M07).
+
+**Tài's own cards and follow-ups**
+- [ ] **#33** payment port: Premium pays through `bookingpayment.api.BookingPaymentApi.paySubscription` (named after the M1 diagram), designed in `docs/backend/33-payment-port.md`. PR #65 open, Edward reviews. Code (port, DTOs, dev stub) follows in a short PR once #63 is on `dev`.
+- [ ] **Minh (contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a `POST /subscriptions` and 7b `POST /payments` (#33 §4.4).
+- [ ] **Edward (#34 code):** the Payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes `BookingPaymentApi` normally (#33 §5.1).
+- [ ] **#37** Kafka with Team 11: `docs/infra/37-kafka-topics-freeze.md` covers hosting (where/how), the timeline (broker up Fri 18 Dec, connection test Mon 21 Dec, real messages 22–31 Dec) and the topic rules. PR #66: Minh's review answered in `c151c16` (keys, event answer, replay, retry every 60 s for up to 1 hour, ordering); waiting for his approval.
+- [ ] **#39** fake PP: plan in `docs/infra/39-fake-pp-responder-plan.md`; Minh's review answered in `2444413` (PR #68), waiting for his approval. Built in Sprint 3 (its §9 has the card and "Done when" list).
+- **All our questions for Team 11** are collected in `docs/team11-qna-questions-note.md` (Kafka setup, test data, contract details, older items), with their status and answers. Add new ones there first.
+- [ ] **Send** the Kafka message to Team 11 **as soon as Minh approves PR #66**: #37 §11 (15 points, plain words) with `docs/infra/37-kafka-topics-freeze.md` attached, in the squad chat. It includes the hosting questions from the note "Ask Team 11 to confirm the Kafka setup" below, so one message covers both. It asks for their answer by **Wed 16 Dec**; if it goes out later than the 15th, move that date to two days after sending, and the broker date (Fri 18 Dec) stays. Their reply in the chat is the written confirmation: then merge #66 and do #37 §12.
+- [ ] **Tài + Nhật Anh:** agree the fake PP's test data with the #32 seed plan (#39 §8): which orders the fake knows, their `bookingRef`s, owners and version numbers. Before the fake PP is built in Sprint 3.
+- [ ] **Later (Sprint 3):** the Premium-expiry daily job and `timeZoneOf(cityId)` (note "Premium and events decisions"); the diagram updates (note "Diagram updates waiting").
+- [ ] **After #60 and #63 merge:** remove the local work folders `RSCP-26` and `RSCP-28` (`git worktree remove`).
+
+**End of sprint (Tài)**
+- [ ] Move merged cards one stage at a time: Review → Staging → Deployment → Done (Deployment N/A for docs cards, with the reason). **15 Dec:** #25, #27, #31, #36 moved to Done, each with its Deployment N/A reason on the card. The rest follow as their PRs merge.
+- [x] **15 Dec:** Sprint 2 table in `docs/M2-contribution-tracker.md` updated from the PRs (reviews, merges, what's still open).
+- [ ] **`dev` → `main`** (was due Mon 14 Dec): once #60 and #63 are merged, so the skeleton reaches `main` this sprint. A teammate opens it; Tài approves; merge; then merge `main` back into `dev`.
+- [ ] **Ping Minh by tonight (15 Dec)** if PR #66 isn't approved yet: the Team 11 message asks for their answer by Wed 16 Dec and the broker is due Fri 18 Dec.
+- [ ] **Sprint review + retro minutes (Tài):** draft before the meeting, fill in during it. Review: what was merged in Sprint 2, what wasn't and why (late PRs, two review rounds on most plans, approvals reset by pushes). Retro: what to keep (PR reviews together, team notes, the package rule), what to change (open PRs earlier, approve instead of only commenting when there's no blocker, small PRs). Save in `docs/meeting-minutes/`.
+- [ ] **Sprint 3 planning draft for Wed 16 Dec (Tài):** prepare the list so the meeting only confirms it, then fill the Sprint 3 table in the contribution tracker.
+  - **Carry-over** (new target dates): #32 seed-data plan (Nhật Anh, PR still to open), #30 seed-data loader (Nhật Anh), #29 dev fake user (Minh, draft PR #67), #38 Kafka hosting (Minh, waiting for Team 11), #37 (Tài, Done only after Team 11 confirms), and any Sprint 2 PR not merged by then.
+  - **New build cards:** fake PP responder (#39 §9), the Partner client (Kafka settings, profile check, resends, inbox/outbox), each person's module code on the skeleton (Account + Security, Booking & payment, Premium, Events & notifications, Review), and the frontend pages from #43 – #46 against MSW mocks.
+  - **Fixed dates to plan around:** Team 11 broker Fri 18 Dec, connection test Mon 21 Dec (Sprint 3 ends), real messages 22 – 31 Dec.
+- [ ] After the sprint: delete merged branches, including `Tai-review-docs`.
+
 ### 13 Dec — Premium and events decisions (PR #57, #34)
 **For:** Tài (#26 jobs, city sync, diagrams), Minh (contract-sync PR), Edward (#34, #43), Nhật Anh (#35)
 **Why:** decided in the review of Edward's Premium & events interface (`docs/backend/34-premium-events-interface.md`), including internal meeting #6 insight 3 (Premium eligibility, §4.6).
