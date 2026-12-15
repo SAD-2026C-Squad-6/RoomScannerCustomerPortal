@@ -131,10 +131,27 @@ The fields are the ones Edward's #34 §4.4 asked for, renamed to the diagram's n
 
 ### 4.3 Transactions
 
-Premium saves its `premium_subscription` row and calls `paySubscription` inside one transaction. The Payment service **commits the
-`CREATED` attempt before calling Stripe** (its own short transaction), so a Stripe failure never loses the record of
-what was asked. If Stripe answers but the app crashes before saving `PENDING`, the next call with the same key asks
-Stripe again with the same idempotency key, and Stripe returns the same session.
+**No transaction is open while `paySubscription` runs.** Each side commits its own row first, in its own short
+transaction:
+
+1. **Premium** saves the `PENDING_PAYMENT` `premium_subscription` row and **commits**.
+2. Premium then calls `paySubscription` **outside any transaction**.
+3. **Payment** commits the `CREATED` attempt (short transaction 1), calls Stripe with **no transaction open**, then
+   saves `checkout_session_id`, `checkout_expires_at` and `PENDING` (short transaction 2).
+
+Why:
+
+- `payment_attempt.subscription_id` is a foreign key to `premium_subscription` (R21). If Premium's row were still
+  uncommitted, Payment's insert would wait for it, while Premium waits for `paySubscription` in the same thread: the
+  request would hang until the lock times out.
+- A Stripe call (up to the adapter's timeout) never holds a database connection or locks.
+- A Stripe failure never loses anything: Premium's row and the `CREATED` attempt are both already committed (§4.4).
+- If Stripe answers but the app crashes before transaction 2, the next call with the same key asks Stripe again with
+  the same idempotency key, and Stripe returns the same session.
+
+**Enforced in code:** the real `paySubscription` is `@Transactional(propagation = Propagation.NEVER)`, so calling it
+inside an open transaction fails at once (`IllegalTransactionStateException`) instead of hanging. Transactions 1 and 2
+are separate `@Transactional` methods on another bean (or a `TransactionTemplate`), so Spring's proxy applies them.
 
 ### 4.4 When Stripe is down
 
@@ -142,9 +159,32 @@ Stripe again with the same idempotency key, and Stripe returns the same session.
   `ApiException(BAD_GATEWAY, "PAYMENT_GATEWAY_UNAVAILABLE", "The payment service is not responding. Please try again.")`.
 - The attempt stays `CREATED` and Premium's row stays `PENDING_PAYMENT`. The frontend shows "try again", and the
   retry **with the same Idempotency-Key** continues from step 2. Because of Premium's 409 rule, a new key would be
-  refused while the old purchase is pending, so the frontend must reuse the key (it already does for 5a retries).
+  refused while the old purchase can still be paid, so the frontend must reuse the key (it already does for 5a retries).
+  If the key is lost anyway, §4.5 keeps the customer from being stuck.
+- Both rows really do stay: they were committed before the Stripe call (§4.3), so the 502 rolls nothing back.
 - **New error code:** `502 PAYMENT_GATEWAY_UNAVAILABLE` on `POST /subscriptions` (and on `POST /payments`, 7b, for the
   same reason). It needs adding to the Internal contract (contract sync).
+
+### 4.5 A purchase that never opened a Stripe page
+
+**This rule is for Premium only.** A booking order has its own attempt, and several bookings can be paid at the same
+time.
+
+After a 502 there is no Stripe session, so `checkout.session.expired` never comes for it. If the customer loses the
+Idempotency-Key (it lives in `sessionStorage`; closing the tab is enough), they could be stuck behind
+`409 PAYMENT_IN_PROGRESS` for good. So a pending purchase only blocks while it can still be paid:
+
+- **Premium (#34 §4.2, Edward):** a `PENDING_PAYMENT` row blocks a new purchase only while
+  - its `checkoutExpiresAt` is in the future, or
+  - it has no Stripe page yet and was created **less than 35 minutes ago**.
+
+  An older one is marked `FAILED` (`checkout_not_opened`) and the new purchase starts.
+- **Why 35, not 30:** the Stripe session (if Stripe did create one before a crash, §4.3) is created a moment *after*
+  the row and lives 30 minutes. 35 minutes is safely past that, so a row Premium gives up on can never still be paid.
+- **Payment:** a sweep every 5 minutes marks attempts still `CREATED` (no `checkout_session_id`) more than 35 minutes
+  old as `FAILED`, `failure_reason = checkout_not_opened`, and calls `PremiumApi.recordFailure` in the same
+  transaction (idempotent if Premium already failed the row). Nothing stays `CREATED` for ever, and the payment and
+  the membership agree even if the customer never comes back.
 
 ---
 
@@ -222,6 +262,9 @@ class DevBookingPaymentApiStub implements BookingPaymentApi { ... }
 | `paySubscription` twice with the same key → the same `checkoutUrl`, one Stripe session, one attempt row | ✅ | ✅ |
 | The request carries no amount; the Stripe session is for exactly USD 100 | — | ✅ (fake Stripe adapter) |
 | Stripe down → `502 PAYMENT_GATEWAY_UNAVAILABLE`; the retry with the same key succeeds | — | ✅ |
+| After the 502, Premium's `PENDING_PAYMENT` row and the `CREATED` attempt are both still in the database | — | ✅ |
+| Calling `paySubscription` inside an open transaction fails at once (`IllegalTransactionStateException`), never hangs | — | ✅ |
+| An attempt still `CREATED` after 35 minutes → the sweep marks it `FAILED` (`checkout_not_opened`) and calls `recordFailure` once | — | ✅ |
 | `checkout.session.completed` → `activate` once, even if the event arrives twice | ✅ (one activation) | ✅ |
 | `checkout.session.expired` → `recordFailure` with the cause | ✅ (`stub-outcome=FAILED`) | ✅ |
 | The app context starts with both modules present (no circular reference) | ✅ | ✅ |
@@ -248,6 +291,14 @@ stub calls `PremiumApi`, so that PR either comes together with Edward's first `P
   on the frontend (#43).
 - The startup-loop rule (§5.1): Payment takes `PremiumApi` lazily, Premium takes `BookingPaymentApi` normally. OK?
 - The stub: 3 seconds, `PAID` by default, `FAILED` by setting. Enough to build and demo Premium?
+
+**Changed after Edward's review (15 Dec):**
+
+- §4.3: Premium commits its `PENDING_PAYMENT` row first and calls `paySubscription` with no transaction open; Payment
+  keeps its own short commits around the Stripe call (`Propagation.NEVER` enforces it). Fixes the lock wait on the
+  `subscription_id` foreign key and makes §4.4 true.
+- §4.5 (new): a pending purchase only blocks while it can still be paid (35-minute rule), and a 5-minute sweep fails
+  attempts left `CREATED`. Edward updates the 409 rule in #34 §4.2 to match.
 
 ## 10. Follow-ups outside this card
 
