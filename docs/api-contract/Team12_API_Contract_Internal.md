@@ -380,7 +380,9 @@ secret stays on the backend.
 
 **Browser binding and failures (#41).** Bind state and ticket to the short-lived HttpOnly browser cookie. Validate and consume matching state atomically even on cancellation. Wrong-browser callbacks never consume valid state. Encode redirect parameters with a URI builder. The only failure values are `SSO_FAILED`, `SSO_UNAVAILABLE` and `SSO_ACCOUNT_CONFLICT`. Never forward raw provider errors or issue a ticket on failure. Capture the result in memory and immediately remove the entire query using `history.replaceState`. Reject missing, repeated, mixed or unexpected parameters. Suppress query logging and referrers. Do this before ordinary session restoration.
 
-**Ticket exchange.** Serialize CSRF bootstrap, refresh, logout and exchange. Require an explicit account switch for an existing session. Validate the live ticket, browser binding and intended LOGIN or REGISTER purpose before atomic consumption. A mismatch leaves a valid record untouched. Use a fixed ten-minute lifetime and consume only once before database mutation. Restart Google sign-in after a consumed or uncertain result. Never trust a client role, account ID, membership or Google identity. New accounts use verified provider email without CP's local-email regex. Never auto-link by email. Even an expired activation link leaves the local account reserved until a separately approved cleanup commits. A callback cannot release it.
+**Ticket exchange.** Serialize CSRF bootstrap, refresh, logout and exchange. Require an explicit account switch for an existing session. Validate the live ticket, browser binding and intended LOGIN or REGISTER purpose before atomic consumption. A mismatch leaves a valid record untouched. Use a fixed ten-minute lifetime and consume only once before database mutation. Restart Google sign-in after a consumed or uncertain result. Never trust a client role, account ID, membership or Google identity. New accounts use verified provider email without CP's local-email regex. Never auto-link by email. An expired activation link does not release the email or phone. The conflict remains until the daily Account cleanup commits. The callback cannot remove an account.
+
+**Pending LOCAL registrations (#41, Sprint 4).** The [agreed cleanup policy](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/50#pullrequestreview-6336183735) applies only to a never-activated LOCAL CUSTOMER still in `PENDING_ACTIVATION`. Under the account lock, verify that at least one link was issued, all links expired, none were consumed and no identity, session or unrelated business record exists. Skip the account if any check fails. A later registration gets a new identity. Do not promise a release time from the expiry of a single link.
 
 ### <a id="ep-sso-register"></a>`POST /auth/sso/register`  · U
 Register via **Google** SSO, prompt missing fields, **no local-password access**, no local email
@@ -461,7 +463,7 @@ Startup sequence is GET `/auth/csrf`, then one POST `/auth/refresh`. A **refresh
 
 **Protocol · direction:** REST GET · `[Internal]`, public, `Cache-Control: no-store`.
 **Purpose:** force issuance of the CSRF cookie before browser writes; this does not sign in a user.
-**Trace:** #40 S1/S5, pending Edward's frontend review.
+See the [#40 security plan](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/dev/docs/security/40-security-plan.md) for decisions S1 and S5 on session credentials and the same-origin proxy.
 
 ```jsonc
 // Response 200
@@ -845,6 +847,10 @@ The server checks current paid-period entitlement on every Premium-only request.
   re-schedules the favorites' 2-month notification (CP-EVENT-U03).
 - `GET /events/favorites` — same Page<Event> shape and pagination as `GET /events`, restricted to this customer's favourites; **active Premium only**.
 - `GET /events` — list published events. **Active Premium only** (`403 PREMIUM_REQUIRED` otherwise).
+  Include ongoing and upcoming events and order them by `startsAt` ascending. The optional `from` is an instant.
+  Include an event when `endsAt > from`, using the server's current instant if `from` is absent. An event ending
+  exactly at the cutoff is excluded. For example, an event from 09:00 to 11:00 UTC is visible at 10:00 UTC
+  and drops out at 11:00 UTC. Favouriting an ongoing event sets `notifyAt` to now (CP-EVENT-U03).
 - `GET /cities` — CP's copy of **PP's city list** (id, name, country, time zone; synced from PP's `GET /cities`,
   decision B1), used to pick an event's city
   and by the search UI; the same `cityId`s are used with PP.
@@ -995,7 +1001,20 @@ SRS: CP-RATING-S01–S04, M01/M02. CP owns reviews (Primary Resource); customers
 
 ### <a id="ep-reviews"></a>6a. Review CRUD  `[Internal]`  · S→M
 Create from the **first day** of the booked stay; eligibility uses PP booking info (CP-RATING-S01).
-Before creating a review, CP calls **Review eligibility** (`Team12_API_Contract_External.md` §6c) and rejects it with `403 REVIEW_NOT_ELIGIBLE` (+ PP's reason) when `eligible` is false; PP's answer is stored with the review as evidence.
+Before creating a review, CP checks eligibility with PP (`Team12_API_Contract_External.md` §6c). A successful check with `eligible: false` returns `403 REVIEW_NOT_ELIGIBLE`. Put the reason in `details` under `field: "bookingRef"`. The `issue` is one of `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER`. Use a generic message for `NOT_OWNER` and expose no other customer's details. A failed partner call does not establish ineligibility. Store the eligibility evidence with a successfully created review.
+
+For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. Return the same `404 REVIEW_NOT_FOUND` response for an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
+
+**Example of an ineligible stay**
+
+```json
+{
+  "code": "REVIEW_NOT_ELIGIBLE",
+  "message": "This booking cannot be reviewed.",
+  "details": [{ "field": "bookingRef", "issue": "STAY_NOT_STARTED" }]
+}
+```
+
 Feedback option codes (18, by subcategory + star group) are listed in the **Feedback option catalogue** in `Team12_API_Contract_External.md` §6.
 
 **Protocol · direction:** REST · POST/GET/PUT/DELETE · `[Internal]`
@@ -1020,7 +1039,8 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
   }
 }
 // Response 201 → Review (version 1)
-// Response 403 → Error "REVIEW_NOT_ELIGIBLE" (+ PP's reason) · 409 → Error "REVIEW_EXISTS" (one active review per booking)
+// Response 403 → Error "REVIEW_NOT_ELIGIBLE" with the bookingRef issue shown above
+// Response 409 → Error "REVIEW_EXISTS" (one active review per booking)
 
 // PUT /reviews/{reviewId} — Request · own review only; send the fields being changed, plus version
 {
@@ -1031,6 +1051,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 }
 // Response 200 → Review (version + 1) · 409 → Error "VERSION_CONFLICT" (edited elsewhere — reload and retry)
 
+// PUT and DELETE → 404 REVIEW_NOT_FOUND when the caller has no active review with this ID
 // DELETE /reviews/{reviewId} — own review only · Response 204
 // The review moves to the archive: it leaves GET /reviews/me and the rating statistics (CP-RATING-S04)
 
@@ -1647,13 +1668,15 @@ Recheck current account/family/revocation state before sends and during heartbea
 
 On every `auth.ok`, buffer frames while fetching the newest inbox page and merge by `notificationId`. Preserve confirmed `readAt`. A toast does not mark a notice as read. Reconcile on reconnect, focus, opening the inbox and manual refresh. Fetch the unread-filtered total for the bell. Without a periodic inbox poll, a lost frame on a continuously focused tab may wait for the next trigger. Paginate older history normally. Payment and booking pages re-read authoritative state.
 
-Refresh membership on reconciliation. Until an authoritative expiry boundary is available, #42 proposes checking only membership every 60 seconds while Premium content is visible. Hide that content and invalidate stale counts on a failed check. On expiry, purge EVENT payloads, including toasts and cached pages, and reload visible counts. Guard frames and REST responses by account, session and entitlement generation so stale responses cannot restore hidden data.
+Refresh membership on reconciliation. Until an authoritative expiry boundary is available, check only membership every 60 seconds while Premium content is visible. Hide that content and invalidate stale counts on a failed check. On expiry, purge EVENT payloads, including toasts and cached pages, and reload visible counts. Guard frames and REST responses by account, session and entitlement generation so stale responses cannot restore hidden data.
 
 **Proposed visibility (#35 and #42).** Save an authorized IN_APP notice with immutable `published_at` in the caller's core transaction. It becomes visible on commit, regardless of socket success. EMAIL has no publication time. GET and workers never publish. For EVENT, bind the original favorite instance and expected event version to the outgoing request in CP. Verify that context and current Premium, status and timing through commit. Definitive ineligibility creates no notice. Unknown eligibility before publication or queue acceptance remains retryable. If the worker finds definitive ineligibility after publication but before queue acceptance, suppress the push and preserve the published row and read state.
 
 **Queued EVENT delivery proposal (#42).** Check eligibility again immediately before sending. After queue acceptance, discard an ineligible frame. If the check is unavailable, send no payload and close the affected connection with 1011 so the client can recover through REST. Neither case changes the worker’s accepted result, publication time or read state.
 
 List only the customer's published IN_APP notices. Published EVENT history survives unfavorite, is hidden while Premium is inactive and can reappear after confirmed renewal. Apply the same visibility to pages, totals, counts and mark-read. BOOKING and SUBSCRIPTION remain available to standard customers. Keep routing, publication and eligibility metadata private.
+
+For an EVENT notice, resolve `event.cityId` against `GET /cities` and format `event.startsAt` with the matching IANA `timeZone`. The full Event returned by `GET /events` already includes its zone. If the city cannot be resolved, show a clearly labelled UTC time until the lookup succeeds. The browser's local zone may differ from the event's.
 
 ### <a id="ep-notifications"></a>9a. Notification inbox & real-time push  `[Internal]`  · M
 - `GET /notifications` — 20 newest visible rows per page ordered by `(created_at DESC, notification_id DESC)`. Bind the opaque cursor to the customer and filter. `unreadOnly` defaults to false. Return integer `total` over all visible matching rows before pagination. Use `unreadOnly=true` for the unread count.
