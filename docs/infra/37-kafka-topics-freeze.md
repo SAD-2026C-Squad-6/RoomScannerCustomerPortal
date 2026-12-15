@@ -275,16 +275,19 @@ the **request's `messageId`, a hash of its body and the answer it sent**, and ke
   resend gets the saved answer.
 - **On CP's side** this is `inbox_message`, keyed by the envelope `messageId` (an outcome's `outcomeId` as well, so a
   repeated outcome sent under a new `messageId` is still caught). Today that table stores only what came in, so it gets
-  two columns for the answer: `response` and `responded_at` (§12, data dictionary). For a rating request the rating
-  is read the usual way (Cache Redis first, the review shard on a miss, M1 BE-M08), then the reply is saved in the
-  core database and sent.
+  two columns for the answer: `response` and `responded_at` (§12, data dictionary). For a **new** rating request, CP
+  reads the provider's statistics version on the selected review shard, then looks up the aggregates in Cache Redis
+  **under that version**; comments and any missing aggregates are read on the same shard snapshot (#36 §4). The reply
+  is saved in the core database before it is sent, and an identical retry replays the saved reply. So a cached older
+  version is never served to a fresh request, and if the shard is down a fresh request reports unavailability even on
+  a cache hit.
 - **On PP's side** PP keeps its replies to CP's requests the same way.
 
 **6. Acknowledgements for outcomes and payouts.** CP answers each `booking.outcome.record` and `payout.status.record`
 on `cp.responses`:
 - **first time** — `recorded: true, duplicate: false`: applied now (or ignored because its version is not higher for
   its part, §5); saved with the change in one transaction;
-- **any repeat** — `recorded: true, duplicate: true`: this `messageId` or `outcomeId` was already handled, for example
+- **a repeat with the same data** — `recorded: true, duplicate: true`: this `messageId` or `outcomeId` was already handled with the same content, for example
   because the first acknowledgement was lost after a crash.
 
 Both mean "CP has it": PP stops resending on either. A message with no acknowledgement is resent by points 1–3.
@@ -431,7 +434,7 @@ answers everything at once. Their reply in the chat is the written confirmation 
 >     least 7 days. The same messageId again gets the saved answer, even for a read (so a resent rating request gets the
 >     first reply, not a new one). The same messageId with a different body is refused with INVALID_REQUEST. For your
 >     outcome and payout messages we answer recorded true, duplicate false the first time and recorded true,
->     duplicate true for any repeat (the one case where a repeat doesn't get a copy of the first answer); both mean we
+>     duplicate true for a repeat with the same outcome id and the same data (the one case where a repeat doesn't get a copy of the first answer); both mean we
 >     have it, so you can stop resending.
 > 12. **Outcomes and payouts in different topics** can arrive in either order, so we keep the last version of the
 >     booking part and of the payout part separately, as your contract says. Nothing to change on your side, just
