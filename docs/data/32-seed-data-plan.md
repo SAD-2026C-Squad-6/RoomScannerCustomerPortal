@@ -83,6 +83,17 @@ row's own ID.
    `review_feedback`, `review_archive`
 6. Core: `review_locator`, `notification`, `notification_suggestion`
 
+**How the rows are loaded.** This is a proposal; #30 works out the details.
+
+- **Flyway loads them**, the tool that also creates the tables. The seed files are in their own folder, not between the
+  migrations, and the folder is switched on only for development.
+- **Repeatable files** (`R__…sql`): Flyway runs them after all normal migrations, so the tables already exist, and again
+  only when a file changes. `ON CONFLICT DO NOTHING` makes the second run safe.
+- **One set of files per database:** core, shard 0 and shard 1. Today the backend runs Flyway only on core, so #30 and the
+  review module (#36) have to add the shards.
+- **Our own lists (§4.1) go in separate files.** The app always needs them, also without the test accounts.
+- **After a change to a seed file, start with an empty database.** Rows that already exist are not updated.
+
 ---
 
 ## 3. Accounts
