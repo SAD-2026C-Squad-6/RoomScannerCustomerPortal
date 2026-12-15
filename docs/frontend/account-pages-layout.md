@@ -7,7 +7,7 @@ contract (Internal §1 registration, §2 login, §3 profile), wireframes §01 Si
 **Mocks:** `frontend/src/mocks/handlers/auth.js`, `frontend/src/mocks/handlers/profile.js`.
 **Decisions:** the seven open questions were answered by the account/profile addendum, accepted by Tài on 13 Dec
 (`docs/api-contract/Account-Profile-Addendum-Proposed.md`, PR #58; team notes 13 Dec). It goes into the Internal
-contract together with the #40 security plan (PR #49). The mocks already follow it.
+contract through the contract sync (PR #59), with the #40 security plan. The mocks already follow it.
 
 This is the plan the pages are built from in Sprint 3. Each page lists its components by layer, the API calls it
 makes, what it reads or writes in Shared state, and the states the wireframe shows.
@@ -80,8 +80,20 @@ sessionStorage. An admin has no customer profile, so it is not loaded for `ADMIN
 that expires after 15 minutes: when the image fails, `useProfileSummary` reloads the profile **once**; if the new
 image also fails, the header shows the first letter of the email (addendum §7).
 
-**Sign out** (UserMenu) → `useLogout` (Auth) → `POST /auth/logout` → `authStore.clearSession()`, then go to `/login`.
-The session is cleared **even if** the call fails, so a customer is never stuck signed in.
+**Sign out** (UserMenu) → `useLogout` (Auth) → `POST /auth/logout` → `204` → `authStore.clearSession()`, then go to
+`/login`. Because the refresh token is a cookie (below), clearing the page alone does **not** sign the customer out:
+a reload would refresh from the cookie and sign them back in. So `useLogout` follows #40 §7 (PR #49):
+
+| Logout answer | What the page does |
+|---|---|
+| `204` | Clear the session and go to `/login` |
+| `401 ACCESS_TOKEN_EXPIRED` | Refresh **once** from the cookie, then send logout **once** more with the new token (the only `/auth/` call that refreshes) |
+| That refresh answers `401 REFRESH_TOKEN_INVALID` | The session is already unusable: clear it and go to `/login` |
+| `503`, no answer, or the refresh fails with `503` / no answer | Hide the customer's data and show "Sign-out didn't finish. Try again." Never show the customer as signed out |
+| Any other error, or a second `401` | Stop; hide the data and ask the customer to sign in again |
+
+While signing out, queued retries and late answers for the old session are ignored, and the session `generation`
+stays the same until the sign-out ends.
 
 Auth does **not** clear the other stores itself: that would make it a second writer of membership, notifications and
 the booking draft (FE-M03). Instead, `clearSession()` changes the session `generation` (PR #47), and in
@@ -90,9 +102,19 @@ the booking draft (FE-M03). Instead, `clearSession()` changes the session `gener
 socket client **reset themselves** when the generation changes. The same happens on an account switch, and when a
 rejected refresh ends the session. A reply that arrives for the old session is dropped.
 
-**Coming with #40 (PR #49):** the refresh token moves to an **HttpOnly cookie**, so the session survives a reload and
-the return from Stripe. The HTTP library changes once Minh puts it into the Internal contract (`GET /auth/csrf`,
-`role` in the refresh reply); the pages above do not change.
+**Decided by #40 (PR #49, merged):** the refresh token is in an **HttpOnly cookie**, so the session survives a reload
+and the return from Stripe. The HTTP library and `authStore` change in Sprint 3, once the contract sync (PR #59)
+merges; until then the mocks keep the current JSON refresh token. What changes:
+
+- On app start: `GET /auth/csrf`, then **one** refresh from the cookie, while the guards show a "restoring" state
+  instead of sending the customer to `/login`.
+- Refresh sends **no body**; its reply carries `role`. `XSRF-TOKEN` / `X-XSRF-TOKEN` are Axios's defaults, so the
+  header is added by itself. `GET /auth/csrf` again after sign in, Google sign in and sign out.
+- Login, logout, Google sign in and refresh go through **one queue**, so they never overlap. One browser tab is
+  supported in Sprint 3.
+- A refresh with no answer (network error) means "sign in again" instead of a retry; a `503` keeps the session.
+
+The pages above do not change.
 
 ---
 
@@ -160,7 +182,7 @@ The form checks the same rules as the backend before sending, so most mistakes s
 | UI | **LockoutBanner** | "Too many failed attempts. Try again in [m:ss]." + a countdown from `retryAfterSeconds`; the **Sign in** button is off until 0:00 |
 | Hook | **useLogin** *(exists)* | Tells email from phone, calls the service, **writes the session** to `authStore`, maps errors (§4.3) and returns `retryAfterSeconds` for a 423; after sign in, returns to `location.state.from` (the guard's saved page) |
 | UI | **SsoResult** *(exists)* | Google result: signs in, or shows the short form (#41) |
-| Hook | **useLogout** | `POST /auth/logout`, then `clearSession()` even if the call fails (§2.3) |
+| Hook | **useLogout** | `POST /auth/logout`; on an expired token, one refresh and one retry; clears the session only when sign-out really happened (§2.3) |
 | Hook | **useSsoResult** | Google result page: `next=LOGIN` → session; `next=REGISTER` → the short form (#41) |
 | Service | **authService** *(exists)* | `login`, `logout`, `ssoSession`, `ssoRegister` |
 
@@ -184,6 +206,7 @@ Email or phone: an identifier with only digits is a phone number, so the form sh
 | `401 INVALID_CREDENTIALS` | "Email/phone or password is incorrect." (also for an unknown account, so the page never says which accounts exist) |
 | `403 ACCOUNT_NOT_ACTIVATED` (only after the right password) | "Your account is not activated. Check your email for the activation link." |
 | `423 ACCOUNT_LOCKED` (CP-LOGIN-M02) | **LockoutBanner**; the countdown length comes from the `Retry-After` header, which the HTTP library already parses into `ApiError.retryAfterSeconds` (seconds or a date; missing → "Please try again later.", no timer). 5 wrong passwords in 60 s lock the account for **15 minutes**; `Retry-After` is the time left. The countdown runs from a deadline (right after a tab comes back too); at 0:00 **Sign in** turns on again but nothing is sent by itself |
+| `429 LOGIN_RATE_LIMITED` (#40, PR #49) | Too many attempts from this network, before any account is checked: "Too many sign-in attempts. Try again in [m:ss]." The same **LockoutBanner** countdown from `Retry-After`; it is not an account lock and does not count as a wrong password |
 | `503 AUTH_DEPENDENCY_UNAVAILABLE` | "Can't sign in right now. Try again in a moment." (not counted as a wrong password) |
 | `400 VALIDATION_FAILED` (`callingCode`) | Under the field: "Phone login needs country code." |
 | `NETWORK_ERROR` / 5xx | "Can't reach RoomScanner. Try again." |
@@ -254,6 +277,7 @@ Turn on with `VITE_USE_MOCKS=true`. Every mock account's password is **`Str0ng!p
 | `lock-ending@example.com` | 423 `ACCOUNT_LOCKED`, `Retry-After: 60` (a lock that is almost over, to try the end of the countdown) |
 | any other, or a wrong password | 401 `INVALID_CREDENTIALS` |
 | digits without a calling code | 400 `VALIDATION_FAILED` (`callingCode`) |
+| `rate-limited@example.com` | 429 `LOGIN_RATE_LIMITED`, `Retry-After: 30` (too many attempts from one network) |
 
 **Sign up and activation:** the register mock checks the rules in §3.2 and returns field `details`.
 `taken@example.com` → 409 `DUPLICATE_EMAIL`; phone `999999999` → 409 `DUPLICATE_PHONE`.
@@ -276,7 +300,7 @@ directly, because the test browser (jsdom) cannot read multipart bodies.
 ## 7. Decisions (were the open questions)
 
 Answered by the account/profile addendum (PR #58), accepted by Tài on 13 Dec with two changes (masked passport,
-JPEG/PNG only). The codes are no longer "proposed"; they reach the Internal contract with #40 (PR #49).
+JPEG/PNG only). The codes are no longer "proposed"; they reach the Internal contract through the contract sync (PR #59).
 
 | # | Question | Decision |
 |---|---|---|
@@ -288,5 +312,12 @@ JPEG/PNG only). The codes are no longer "proposed"; they reach the Internal cont
 | 6 | Header avatar | The frontend loads `GET /customers/me` after sign in and keeps only `email` and `avatarUrl` in `profileStore` (§2.3) |
 | 7 | Birthday and passport on §04 | `birthday` and `passportNumberMasked` (last 4 characters) in `GET`/`PUT` replies, read only; the full passport is **never** returned (§5.2) |
 
-Still open, outside this card: the refresh-token cookie and CSRF (#40, PR #49), and resending an activation link that
-has expired (no endpoint yet).
+**Decided later, by the security and Google plans (both merged):**
+
+| # | Question | Decision |
+|---|---|---|
+| 8 | Where the refresh token is kept | HttpOnly cookie, CSRF with `XSRF-TOKEN` / `X-XSRF-TOKEN`, sign-out with one refresh and retry (#40, PR #49; §2.3) |
+| 9 | Too many sign-in attempts from one network | `429 LOGIN_RATE_LIMITED` with `Retry-After`, 20 per minute per source (#40, PR #49; §4.3) |
+| 10 | Errors on the Google result page | Only `?error=SSO_FAILED`, `SSO_UNAVAILABLE` or `SSO_ACCOUNT_CONFLICT`; the page removes the whole query from the address bar first. A duplicate phone on the short form (`409 DUPLICATE_PHONE`, `phone/already_registered`) can be corrected and sent again; `phone/restart_sso` means start Google sign-in again (#41, PR #50) |
+
+Still open, outside this card: resending an activation link that has expired (no endpoint yet).

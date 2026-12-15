@@ -17,6 +17,7 @@ export const MOCK_ACCOUNTS = {
   pending: 'pending@example.com', // not activated yet → 403 with the right password
   locked: 'locked@example.com', // → 423 ACCOUNT_LOCKED, Retry-After 900 (just locked: 15 minutes)
   lockEnding: 'lock-ending@example.com', // → 423, Retry-After 60 (a lock that is almost over)
+  rateLimited: 'rate-limited@example.com', // → 429 LOGIN_RATE_LIMITED, Retry-After 30 (too many attempts from one source)
   admin: 'admin@example.com', // role ADMIN
   takenEmail: 'taken@example.com', // register → 409 DUPLICATE_EMAIL
   takenPhone: '999999999', // register → 409 DUPLICATE_PHONE
@@ -31,6 +32,7 @@ export const MOCK_TICKETS = {
 
 const LOCK_SECONDS = 15 * 60 // 5 wrong passwords in 60 s lock the account for 15 minutes
 const LOCK_ENDING_SECONDS = 60
+const RATE_LIMIT_SECONDS = 30
 const USED_TOKENS = 'auth.usedActivationTokens'
 const PASSWORD_RULE = /^(?=.*\d)(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}$/ // CP-REG-M01
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/ // CP-REG-M02
@@ -106,6 +108,12 @@ export const authHandlers = [
   // POST /auth/login — email or phone + password
   http.post(url(API_PATHS.auth.login), async ({ request }) => {
     const { identifier, callingCode, password } = await request.json()
+    // The per-source limit (#40, PR #49) runs before anything else, even before the account is looked up.
+    if (identifier === MOCK_ACCOUNTS.rateLimited) {
+      return error(429, 'LOGIN_RATE_LIMITED', 'Too many sign-in attempts. Try again later.', [], {
+        'Retry-After': String(RATE_LIMIT_SECONDS),
+      })
+    }
     if (!identifier || !password) {
       return error(400, 'VALIDATION_FAILED', 'Email or phone and password are required.', [
         ...(identifier ? [] : [{ field: 'identifier', issue: 'required' }]),

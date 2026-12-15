@@ -98,6 +98,14 @@ describe('auth mocks', () => {
       await expect(login(MOCK_ACCOUNTS.locked)).rejects.toMatchObject({ status: 423, retryAfterSeconds: 900 })
       await expect(login(MOCK_ACCOUNTS.lockEnding)).rejects.toMatchObject({ status: 423, retryAfterSeconds: 60 })
     })
+
+    it('rejects too many attempts from one source with 429 and Retry-After, before looking at the account', async () => {
+      await expect(login(MOCK_ACCOUNTS.rateLimited, 'any-password')).rejects.toMatchObject({
+        status: 429,
+        code: 'LOGIN_RATE_LIMITED',
+        retryAfterSeconds: 30,
+      })
+    })
   })
 
   describe('Google sign-in', () => {
