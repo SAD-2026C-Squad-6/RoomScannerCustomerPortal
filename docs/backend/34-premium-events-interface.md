@@ -124,9 +124,14 @@ interface PremiumInternalApi {
 
 `startPurchase` rules (contract 5a, data dictionary §6):
 1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge).
-2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS`.
-3. Otherwise save a `premium_subscription` row (`PENDING_PAYMENT`, `purchase_key` = the key, USD 100), then ask
-   Payment for a checkout page through `BookingPaymentApi.paySubscription` (§4.4). The amount is fixed server-side; nothing comes from the client.
+2. Another purchase is still `PENDING_PAYMENT` **and can still be paid** → `409 PAYMENT_IN_PROGRESS`. It can still be
+   paid while its `checkoutExpiresAt` is in the future, or, when it has no Stripe page yet (e.g. after a `502`), while
+   it is less than **35 minutes** old (#33 §4.5). An older one is marked `FAILED` (`checkout_not_opened`) and the new
+   purchase goes on to rule 3, so a customer who lost the Idempotency-Key (closed tab) is never stuck.
+3. Otherwise save a `premium_subscription` row (`PENDING_PAYMENT`, `purchase_key` = the key, USD 100) and **commit
+   it**, then ask Payment for a checkout page through `BookingPaymentApi.paySubscription` (§4.4) **with no
+   transaction open** (#33 §4.3: the payment attempt's foreign key needs the committed row, and the Stripe call must
+   not hold a database transaction). The amount is fixed server-side; nothing comes from the client.
 
 ### 4.3 External API: `PremiumApi` (what other modules call)
 
@@ -274,7 +279,7 @@ interface EventInternalApi {
 |---|---|
 | List, favourite and the favourites list need **active Premium** → else `403 PREMIUM_REQUIRED` (checked with `PremiumApi.isActivePremium`) | 5b, CP-EVENT-M01 |
 | Unfavourite does **not** need Premium, so a page opened before Premium ended can still remove a favourite instead of failing with 403. Standard customers have no favourites screen, and the reminder job re-checks Premium at send time (E3), so old favourites cause no reminders | proposal |
-| The list shows `PUBLISHED` events, soonest first; `from` filters by `startsAt` (default: now, so ended events drop off) | 5b, index `(city_id, starts_at)` |
+| The list shows `PUBLISHED` events that have not ended yet, soonest first: `from` is compared with `endsAt` (`endsAt > from`; default: now), so an ongoing event stays listed and can be favourited, and an ended one drops off | 5b, CP-EVENT-U03; agreed in #64 (question 9) |
 | Favouriting twice returns the existing favourite (200) | 5b |
 | Favouriting an unknown or cancelled event → `404 EVENT_NOT_FOUND` (only a stale tab or a hand-made call can do this) | to add to the contract (contract-sync) |
 | Admin update: a stale `version` → `409 VERSION_CONFLICT`; a changed `startsAt` recomputes `notify_at` of unsent favourites; `CANCELLED` events are never deleted | 5b, E2 |
@@ -345,8 +350,10 @@ record NotifiableFavorite(
 
 - `NotifyAtCalculator`: the SRS example (12 Apr → 11 Feb), favourite after the mark (→ now), the 30 April month end,
   and an Australian city across a daylight-saving change.
-- `PremiumService`: same key → same purchase; a second key while pending → 409; `activate` twice → one PAID period;
-  renewal starts at the end of the current period; tier at the exact `ends_at` instant is STANDARD.
+- `PremiumService`: same key → same purchase; a second key while pending → 409; a second key after a `502`, once the
+  pending purchase is 35 minutes old → it is marked `FAILED` and the new purchase starts; `activate` twice → one PAID
+  period; renewal starts at the end of the current period; tier at the exact `ends_at` instant is STANDARD.
+- `EventService` list: an event that has started but not ended is listed; one ending exactly at `from` is not.
 - Controllers (`@WebMvcTest`): JSON field names match the contract; `403 PREMIUM_REQUIRED`; `409 VERSION_CONFLICT`.
 
 ---
