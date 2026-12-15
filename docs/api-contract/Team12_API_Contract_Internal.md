@@ -214,11 +214,24 @@ Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as
 }
 ```
 
+**Money examples**
+
+A Sydney room at A$189.00 per night
+
 ```json
-// Example — Money (one per currency)
-{ "amount": 18900,   "currency": "AUD" }   // A$189.00 — a Sydney room per night
-{ "amount": 1800000, "currency": "VND" }   // 1,800,000 ₫ — a Ho Chi Minh City room per night
-{ "amount": 10000,   "currency": "USD" }   // US$100.00 — annual Premium membership
+{ "amount": 18900, "currency": "AUD" }
+```
+
+A Ho Chi Minh City room at 1,800,000 ₫ per night
+
+```json
+{ "amount": 1800000, "currency": "VND" }
+```
+
+Annual Premium membership at US$100.00
+
+```json
+{ "amount": 10000, "currency": "USD" }
 ```
 
 ```json
@@ -854,10 +867,10 @@ The server checks current paid-period entitlement on every Premium-only request.
 - `GET /cities` — CP's copy of **PP's city list** (id, name, country, time zone; synced from PP's `GET /cities`,
   decision B1), used to pick an event's city
   and by the search UI; the same `cityId`s are used with PP.
-Unknown or cancelled event on favouriting returns `404 EVENT_NOT_FOUND`; never create a favourite for it.
 
 - `POST /events/{eventId}/favorite` — active-Premium only; favorites are **events**, not cities
   (CP-EVENT-M01). Favoriting an event twice returns the existing favorite.
+  An unknown or cancelled event returns `404 EVENT_NOT_FOUND`. Do not create a favourite in either case.
 - `DELETE /events/{eventId}/favorite` — remove the favorite. Notifications already sent stay in the
   customer's history. **204**.
 
@@ -910,7 +923,9 @@ notification is due; (unfavorite) `eventId` → 204.
   "isFavorite": "boolean"           // GET /events and GET /events/favorites (true there) — has the caller favorited it
 }
 
-// GET /events?cityId=&from=&cursor= — Response 200 → Page of Event (published only)
+// GET /events — Response 200 → Page of Event (published only)
+// Optional cityId, from (ISO-8601 instant) and cursor. Omit from to use server time.
+// GET /events/favorites — same response shape, optional cursor only
 // Response 403 → Error "PREMIUM_REQUIRED"
 
 // POST /events/{eventId}/favorite — no body · Response 201 (200 when already favorited)
@@ -1001,7 +1016,20 @@ SRS: CP-RATING-S01–S04, M01/M02. CP owns reviews (Primary Resource); customers
 
 ### <a id="ep-reviews"></a>6a. Review CRUD  `[Internal]`  · S→M
 Create from the **first day** of the booked stay; eligibility uses PP booking info (CP-RATING-S01).
-Before creating a review, CP checks eligibility with PP (`Team12_API_Contract_External.md` §6c). A successful check with `eligible: false` returns `403 REVIEW_NOT_ELIGIBLE`. Put the reason in `details` under `field: "bookingRef"`. The `issue` is one of `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER`. Use a generic message for `NOT_OWNER` and expose no other customer's details. A failed partner call does not establish ineligibility. Store the eligibility evidence with a successfully created review.
+Validate the client fields, then ask PP to check the requested `bookingRef` against the **signed-in customer's ID** (`Team12_API_Contract_External.md` §6c). Ignore unrelated replies and keep the original deadline.
+
+**Proposed CP handling for POST /reviews**
+
+| Result | CP response |
+|---|---|
+| Missing or invalid input | `400 VALIDATION_FAILED` before calling PP |
+| PP times out | `504 PARTNER_TIMEOUT` |
+| PP returns `NOT_FOUND` for this booking | Generic `404 NOT_FOUND` |
+| PP is unreachable, returns another error or supplies malformed or inconsistent evidence | `502 REVIEW_ELIGIBILITY_UNAVAILABLE`. Never expose the raw reply or trigger customer login or refresh for a PP credential failure. |
+| Valid `eligible: false` decision | `403 REVIEW_NOT_ELIGIBLE`. Use `field: "bookingRef"` with issue `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER`. Keep the message generic. |
+| Valid `eligible: true` decision for a different provider than the client submitted | `400 VALIDATION_FAILED` with `field: "providerId"` and `issue: "booking_provider_mismatch"`. Do not disclose the expected ID. |
+
+For `eligible: true`, verify that PP's `bookingRef` matches the requested booking, `customerId` matches the signed-in customer and `providerId` identifies a valid PP provider. A missing or mismatched booking or customer is inconsistent evidence. Only after these checks, use **PP's verified provider ID** to select the shard and store the review with its eligibility evidence. No rejected request may create a review or update rating statistics.
 
 For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. Return the same `404 REVIEW_NOT_FOUND` response for an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
 
@@ -1029,7 +1057,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 // POST /reviews — Request
 {
   "providerId": "string",
-  "bookingRef": "string",           // proves eligibility (PP owns booking evidence)
+  "bookingRef": "string",           // CP asks PP to verify this stay for the signed-in customer
   "overall": "integer",              // 1..5, entered independently, no presets (CP-RATING-S02)
   "comment": "string|null",          // optional, <= 1000 words (CP-RATING-S03)
   "subcategories": {                 // M: CP-RATING-M01/M02
@@ -1039,8 +1067,11 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
   }
 }
 // Response 201 → Review (version 1)
+// Response 400 → Error "VALIDATION_FAILED" if providerId differs from the eligible booking's provider
 // Response 403 → Error "REVIEW_NOT_ELIGIBLE" with the bookingRef issue shown above
+// Proposed response 404 → Error "NOT_FOUND" for an unknown booking
 // Response 409 → Error "REVIEW_EXISTS" (one active review per booking)
+// Proposed CP errors for a failed check → 502 REVIEW_ELIGIBILITY_UNAVAILABLE or 504 PARTNER_TIMEOUT
 
 // PUT /reviews/{reviewId} — Request · own review only; send the fields being changed, plus version
 {
@@ -1756,7 +1787,7 @@ socket → best-effort notification after committed publication.
   "items": [
     {
       "notificationId": "677a8695-ede1-594d-bc08-3490246d3eca", "kind": "BOOKING",
-      "title": "Booking cancelled", "body": "Your Sheraton Hotel booking was cancelled. Your return payout is on its way.",
+      "title": "Booking cancelled", "body": "Your booking was cancelled. Return payout is pending.",
       "createdAt": "2027-03-20T02:10:05Z", "readAt": null,
       "booking": { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007",
                    "bookingStatus": "CANCELLED", "returnPayoutStatus": "PENDING" }

@@ -183,11 +183,24 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
+**Money examples**
+
+A Sydney room at A$189.00 per night
+
 ```json
-// Example — Money (one per currency)
-{ "amount": 18900,   "currency": "AUD" }   // A$189.00 — a Sydney room per night
-{ "amount": 1800000, "currency": "VND" }   // 1,800,000 ₫ — a Ho Chi Minh City room per night
-{ "amount": 10000,   "currency": "USD" }   // US$100.00 — annual Premium membership
+{ "amount": 18900, "currency": "AUD" }
+```
+
+A Ho Chi Minh City room at 1,800,000 ₫ per night
+
+```json
+{ "amount": 1800000, "currency": "VND" }
+```
+
+Annual Premium membership at US$100.00
+
+```json
+{ "amount": 10000, "currency": "USD" }
 ```
 
 ```json
@@ -415,7 +428,7 @@ and the city list `catalogue.cities.list` the same way.
 // → pp.requests
 {
   "schemaVersion": "1.0", "messageId": "msg_7f01", "correlationId": "req_search_1c90",
-  "operation": "catalogue.search", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-01T09:00:00Z",
+  "operation": "catalogue.search", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-01-10T09:00:00Z",
   "data": { "cityId": "VN-HCM", "keyword": "wifi", "amenities": ["FREE_WIFI"],
             "checkIn": "2027-01-15", "checkOut": "2027-01-18", "cursor": null, "pageSize": 20 }
 }
@@ -425,7 +438,7 @@ and the city list `catalogue.cities.list` the same way.
 // → pp.responses
 {
   "schemaVersion": "1.0", "messageId": "msg_7f02", "correlationId": "req_search_1c90",
-  "operation": "catalogue.search", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-01T09:00:01Z",
+  "operation": "catalogue.search", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-01-10T09:00:01Z",
   "ok": true, "data": { "providers": [], "nextCursor": null }, "error": null
 }
 ```
