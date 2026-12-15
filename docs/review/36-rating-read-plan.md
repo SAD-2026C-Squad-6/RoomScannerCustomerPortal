@@ -14,7 +14,7 @@ This draft supplies concrete type signatures and semantic rules before the backe
 
 ## 2. External Java API proposal
 
-Place the port and its immutable cross-module DTOs under `review.api` / `review.api.dto` (exact package prefix follows #26). Keep persistence/query/cache implementation and internal DTOs private to Review. Transport request DTOs and Kafka envelopes are separate from these types.
+Place the port and its immutable cross-module DTOs under `review.api` (the external DTOs live in `api/` itself, per the 15 Dec package rule; full prefix `com.roomscanner.cp.review.api`). Keep persistence/query/cache implementation and internal DTOs private to Review. Transport request DTOs and Kafka envelopes are separate from these types.
 
 ```java
 public interface RatingReadApi {

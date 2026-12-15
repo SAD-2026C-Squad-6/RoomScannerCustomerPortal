@@ -242,7 +242,7 @@ class DevBookingPaymentApiStub implements BookingPaymentApi { ... }
 |---|---|
 | Returns at once | `checkoutUrl = {cp.frontend-url}/premium/result`, `checkoutExpiresAt = now + 30 min`. The browser skips Stripe and lands straight on the result page. |
 | "Pays" a moment later | After **3 seconds** (Spring `TaskScheduler`), calls `PremiumApi.activate(new PremiumPaymentSucceeded(subscriptionId, "dev_pay_" + first 8 chars of purchaseKey, now))`. The result page's polling of `GET /subscriptions/me` then sees `PAID`, exactly as with Stripe. |
-| Can also fail | `cp.payment.stub-outcome=FAILED` → calls `recordFailure(subscriptionId, "card_declined: insufficient_funds")` instead, to test the failure screen. Default `PAID`. |
+| Can also fail | `cp.payment.stub-outcome=FAILED` → calls `recordFailure(new PremiumPaymentFailed(subscriptionId, "card_declined: insufficient_funds"))` instead, to test the failure screen. Default `PAID`. |
 | Same key, same answer | Remembers the purchase keys it has seen (in memory) and returns the same page without scheduling a second activation. `activate` is idempotent anyway. |
 | Writes nothing | No `payment_attempt` rows: there was no payment. |
 
@@ -305,5 +305,9 @@ stub calls `PremiumApi`, so that PR either comes together with Edward's first `P
 - **Contract (Minh, contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a (`POST /subscriptions`) and 7b
   (`POST /payments`).
 - **Data dictionary (Tài):** `payment_attempt.idempotency_key` note: write the Premium derivation from §4.2.
+- **Data dictionary (Tài):** `premium_subscription` has no `payment_ref` or `failure_reason` column (only
+  `payment_attempt` has them), but Premium receives both in `activate` / `recordFailure` and `GET /subscriptions/me`
+  shows `paymentRef` and `lastPurchase.failureReason`. Add the two nullable columns to `premium_subscription` (a copy
+  taken from the payment side, as `booking_order` copies prices), so Premium never reads Payment's table.
 - **Settings (Tài, with the code):** `cp.frontend-url`, `cp.payment.stub`, `cp.payment.stub-outcome` in
   `application.yml`.
