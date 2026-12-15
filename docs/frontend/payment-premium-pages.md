@@ -74,8 +74,17 @@ and Membership modules may not import each other:
 
 | Store | Read by | Written by |
 |---|---|---|
-| `bookingDraft` | usePaymentCheckout | Booking writes; **usePaymentStatus clears it on SUCCEEDED** only (FP5) |
-| `membership` | Security config (`RequirePremium`), Event, Profile | **useMembership** only |
+| `bookingDraft` | usePaymentCheckout | Booking writes (`useBookingQuote`, #45); **usePaymentStatus clears it on SUCCEEDED** only (FP5) |
+| `membership` | Event (the upgrade message on `/events`), Profile, the header badge | **useMembership** only |
+
+The draft written by #45 holds `orderId`, `subtotal`, `discount`, `total`, `expiresAt`, a copy of the stay for
+**OrderSummary** (`providerName`, `roomName`, `checkIn`, `checkOut`, `nights`, `quantity`, `adults`, `children`) and
+**`roomLink`**, the room page's path and query. **Back to room** opens `roomLink` as it is, because the room page
+needs the city and dates in its link (asked on PR #61).
+
+**No `RequirePremium` guard.** A Standard customer who opens `/events` sees the upgrade message on that page, as in
+wireframe §09 (#64, question 8). No route needs the guard any more, so it is removed from the skeleton when the
+pages are built in Sprint 3. The backend still checks Premium on every call.
 
 The Idempotency-Key is **not** Shared state. It is private to the Payment module and kept in sessionStorage under
 `payment.attempt.<orderId>` (or `payment.attempt.premium`), because "Back to payment" must resend the same key after
@@ -87,8 +96,9 @@ the browser has been to Stripe and back (a full page load).
 
 ### 3.1 Payment checkout — `/payment` (wireframe §07 frame 1)
 
-1. **usePaymentCheckout** reads the booking draft (`orderId`, totals, `expiresAt`).
-   - No draft (e.g. a new tab): show "Your booking has expired. Please choose the room again." and **Back to room**.
+1. **usePaymentCheckout** reads the booking draft (`orderId`, totals, `expiresAt`, `roomLink`; §2.4).
+   - No draft (e.g. a new tab): show "Your booking has expired. Please choose the room again." and **Back to search**
+     (without a draft there is no room link).
 2. The page shows **OrderSummary** and "Price held until [hh:mm] (15 minutes)" from `expiresAt`.
 3. **Pay with Stripe** → `paymentCheckoutService.pay(orderId, key)`:
 
@@ -108,7 +118,8 @@ Idempotency-Key: <uuid, new for this attempt>
 | `409 ALREADY_PAID` | Go to the result page for this order (it shows the success state) |
 | `409 PAYMENT_IN_PROGRESS` | Resend with the stored key (opens the same Stripe page) |
 | `404 ORDER_NOT_FOUND` | "We couldn't find this booking." + **Back to search** |
-| `NETWORK_ERROR` / 5xx | "Can't reach the payment service. Try again." (same key) |
+| `502 PAYMENT_GATEWAY_UNAVAILABLE` | "The payment service is not responding. Try again." **Try again** resends with the **same** key (#33 §4.4) |
+| `NETWORK_ERROR` / other 5xx | "Can't reach the payment service. Try again." (same key) |
 
 ### 3.2 Payment result — `/payment/result?orderId=…` (wireframe §07 frame 2)
 
@@ -136,8 +147,8 @@ GET /orders/{orderId}
 |---|---|---|---|
 | **Back to payment** | 4 Cancelled | **same** key | The same open Stripe page |
 | **Try again** | 3 Failed | **new** key | A new attempt. For a booking, shown only while `expiresAt` is in the future (decision 3, §7) |
-| **Back to room** | 4 Cancelled | — | Room page; the draft stays until it expires |
-| **Cancel booking** | 4 Cancelled | — | Clears the draft and goes to the room page (see open question 1) |
+| **Back to room** | 4 Cancelled | — | Opens `bookingDraft.roomLink`; the draft stays until it expires |
+| **Cancel booking** | 4 Cancelled | — | Clears the draft and opens the room page (`roomLink`, read before clearing); no backend call (decision 1, §7) |
 
 ---
 
@@ -167,7 +178,9 @@ On state 2 for a booking, **usePaymentStatus clears the booking draft**. On stat
 | `STANDARD`, `activeTo: null` | — (Standard is "Current plan") | **Buy Premium** |
 | `PREMIUM` | "Your Premium is active until [activeTo]" + **Active** label | — |
 | `STANDARD`, `activeTo` in the past | Premium card: "Expired on [activeTo]" | **Buy Premium again** |
-| Arrived from `RequirePremium` (e.g. opened `/events`) | "Premium is required to view regional events" + **Locked** label | **Buy Premium** |
+
+The "Premium is required to view regional events" message is shown on `/events` itself (#46, `UpgradePrompt`), with
+a link here; this page has no extra banner for it (§2.4).
 
 ### 5.2 Premium checkout — `/premium/checkout` (wireframe §10 frame 2)
 
@@ -179,8 +192,16 @@ POST /subscriptions
 Idempotency-Key: <uuid>
 (no body — the price is fixed)
 → 201 { subscriptionId, purchaseStatus: "PENDING_PAYMENT", checkoutUrl, checkoutExpiresAt }
-→ 409 PAYMENT_IN_PROGRESS (another purchase still waiting — resend its key)
+→ 409 PAYMENT_IN_PROGRESS (another purchase can still be paid)
+→ 502 PAYMENT_GATEWAY_UNAVAILABLE (Stripe not reachable)
 ```
+
+| Error | Shown as |
+|---|---|
+| `409 PAYMENT_IN_PROGRESS`, key stored (`payment.attempt.premium`) | Resend with that key: it opens the same Stripe page |
+| `409 PAYMENT_IN_PROGRESS`, no stored key (e.g. the tab was closed) | "A Premium purchase is already in progress. Try again in a few minutes." The old purchase stops blocking once it can no longer be paid: its Stripe page has expired, or, without a page, after 35 minutes (#33 §4.5, #34 §4.2) |
+| `502 PAYMENT_GATEWAY_UNAVAILABLE` | "The payment service is not responding. Try again." **Try again** resends with the **same** key (#33 §4.4) |
+| `NETWORK_ERROR` / other 5xx | "Can't reach the payment service. Try again." (same key) |
 
 ### 5.3 Premium result — `/premium/result` (wireframe §10 frame 4)
 
@@ -228,22 +249,22 @@ Tests: `payment.test.js`, `membership.test.js` check the mocks against the contr
 
 ---
 
-## 7. Decisions and open questions
+## 7. Decisions (were the open questions)
 
 | # | Topic | Status |
 |---|---|---|
-| 1 | "Cancel booking" on the Cancelled state | **Open**, asked Ngọc Tài, waiting for an answer |
-| 2 | Signed out after Stripe | **Accepted for now**, final fix in #40 |
+| 1 | "Cancel booking" on the Cancelled state | **Decided** (Ngọc Tài, 15 Dec) |
+| 2 | Signed out after Stripe | **Decided** by #40 (PR #49, merged) |
 | 3 | "Try again" for an expired booking | **Decided** |
 
-1. **"Cancel booking" on the Cancelled state (wireframe §07, state 4). Open.** The contract has no call to cancel a
-   DRAFT order (`POST /orders/{orderId}/cancel` is for a booking PP has accepted). Proposal: the button clears the
-   draft and returns to the room page; the DRAFT order expires by itself at `expiresAt`. Asked Ngọc Tài; this
-   section is updated when he answers.
-2. **Signed out after Stripe. Accepted for now.** Tokens are in memory only, so the result page asks the customer to
-   sign in again; the guard then brings them back to `/payment/result?orderId=…`, and the page reads the order as
-   usual. Nothing is lost: the draft is in sessionStorage and the payment result is on the backend (agreed on
-   PR #47). Card #40 decides where the refresh token is kept; only `authStore` and `refreshSession()` change then.
+1. **"Cancel booking" on the Cancelled state (wireframe §07, state 4). Decided.** The contract has no call to cancel a
+   DRAFT order (`POST /orders/{orderId}/cancel` is for a booking PP has accepted), and none is needed: nothing was
+   charged and PP has no booking yet. The button clears the draft and returns to the room page; the DRAFT order
+   expires by itself at `expiresAt`.
+2. **Signed out after Stripe. Decided by #40.** The refresh token is kept in an HttpOnly cookie (PR #49), so the
+   session survives the full page load on the way back from Stripe: on start the app refreshes once from the cookie,
+   then the result page reads the order as usual. Only the HTTP library and `authStore` change for this (Sprint 3,
+   after the contract sync); the pages here do not.
 3. **"Try again" for an expired booking. Decided.** A booking becomes FAILED only when the Stripe page expires,
    which is when the quote expires, so a new attempt would get `409 ORDER_EXPIRED`.
    - On the Failed state, the page compares the order's `expiresAt` with the current time. If it has passed, it
