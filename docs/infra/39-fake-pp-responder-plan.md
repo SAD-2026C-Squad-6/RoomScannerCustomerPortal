@@ -60,7 +60,7 @@ Added to `infra/docker-compose.yml` under the Compose profile `fake-pp`, so the 
 ```bash
 docker compose --profile fake-pp up -d        # data stores + local broker + fake PP
 docker compose logs -f fake-pp                # every message in and out, one line each
-docker compose --profile fake-pp down         # stop everything, keep all data
+docker compose --profile fake-pp down         # stop everything; CP's data and the broker volume stay, the fake's memory is lost (§1.1)
 ```
 
 **Why a reset needs care.** The fake keeps its replay records in memory (§1.1), so a fake that restarts has forgotten
@@ -73,8 +73,14 @@ safe ways to reset:
    `docker compose --profile fake-pp down -v`. `-v` deletes **every** volume of the project (CP's databases, Redis,
    object store **and** the broker), so CP and the fake start empty together. Reload the seed afterwards (#30).
    Don't use `-v` if you want to keep your CP data.
-2. **Broker and fake only, keeping CP's data.** First make CP **quiet**: stop the backend and check that nothing is
-   waiting to be sent: no `core_outbox` row unsent and no `kafka_request` row with status `PENDING`. Only then:
+2. **Broker and fake only, keeping CP's data. Only while CP's data still matches the original seed:** no test since
+   the last fresh run has changed a seeded order (no confirm, reject, cancel or payout), and no fake outcome or payout is
+   still pending. Empty queues are not enough. Example: cancel B7, let payout v5 and every acknowledgement arrive; both
+   queues are empty, but CP has B7 `CANCELLED` at v3 while a restarted fake reloads B7 `CONFIRMED` at v2 and counts its
+   two rooms as taken again, so the next test starts from data that disagree. **After any test that changed state, use
+   option 1** (both sides back to the same seed date). When the data still match, first make CP **quiet**: stop the
+   backend and check that nothing is waiting to be sent: no `core_outbox` row unsent and no `kafka_request` row with
+   status `PENDING`. Only then:
 
    ```bash
    docker compose --profile fake-pp rm -sf fake-pp kafka-local kafka-local-init   # stop and remove the 3 containers
@@ -134,7 +140,7 @@ the code shown.
 | `catalogue.cities.list` | The 4 cities of §8 (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`) with time zones | — |
 | `catalogue.search` | Providers from the fixtures that match, filtered and ordered by the 11 Dec rules (city and provider type narrow; keyword words, room types and amenities score one point each; best room's score, then name). `quantityAvailable` per room: see "Rooms left" below the table. Pages of `pageSize` with an opaque `nextCursor`. | `INVALID_REQUEST`: no `cityId`, check-out not after check-in, more than 30 nights, check-in before today in the city's time zone |
 | `catalogue.provider.get` | That provider's rooms with `premiumDiscount` (or `null`), rooms left as below | `NOT_FOUND`: unknown `providerId` |
-| `booking.quote.create` | `quoteId`, `nights`, `availableQuantity`, `price` (as in External 7a): `price.subtotal` = nightly price × nights × quantity, `price.discount` (only when `membershipTier` is `PREMIUM` and the room has a package; percent or fixed; rounded as in Conventions: AUD/USD to the cent, VND to 1,000 ₫), `price.total`; `discountPolicy` (package id + version, `null` for Standard or no package), `timeZone`, `expiresAt` = now + 15 min | `INSUFFICIENT_AVAILABILITY` (quantity above rooms left), `INVALID_REQUEST` (quantity > adults + children), `NOT_FOUND` |
+| `booking.quote.create` | `quoteId`, `nights`, `availableQuantity`, `price` (as in External 7a): `price.subtotal` = nightly price × nights × quantity, `price.discount` (a **zero** Money value, with `discountPolicy: null`, for a Standard customer or a room without a package; otherwise only when `membershipTier` is `PREMIUM` and the room has a package; percent or fixed; rounded as in Conventions: AUD/USD to the cent, VND to 1,000 ₫), `price.total`; `discountPolicy` (package id + version, `null` for Standard or no package), `timeZone`, `expiresAt` = now + 15 min | `INSUFFICIENT_AVAILABILITY` (quantity above rooms left), `INVALID_REQUEST` (quantity > adults + children), `NOT_FOUND` |
 | `booking.create` | `bookingRef` (the fake's own format `bkg_<checkIn yyyyMMdd>_<4 digits>`; CP never reads anything out of it), `PENDING_APPROVAL`, `version: 1`, the `paymentRef` echoed. Then the receptionist step of §4. | `QUOTE_EXPIRED` only when **`payment.paidAt`** is after the quote's `expiresAt`. A payment made in time is accepted even if the message arrives late (a slow broker or a resend must not cancel a paid order). `AMOUNT_MISMATCH` (paid amount ≠ quote total), `INSUFFICIENT_AVAILABILITY` (rooms left, below). Each sends a `REJECTED` outcome **with an automatic return payout** (§4.1). `NOT_FOUND` / `INVALID_REQUEST` after payment (mode `create-error`, §6): a `REJECTED` outcome with `returnPayout: null`, because that money goes back **by hand** (External 7c/7e). |
 | `booking.cancel` | `CANCELLED`, `cancelledBy: CUSTOMER`, `originalPaymentRef`, next `version`, `returnPayout` with status `PENDING`. Then the payout updates of §4. | `CANCELLATION_CLOSED` (first stay day has started in the property's time zone); `NOT_FOUND` for an unknown `bookingRef` |
 | `booking.eligibility.get` | `eligible: true` once check-in has arrived in the property's time zone; otherwise `false` with `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER` | `NOT_FOUND`: unknown `bookingRef` |
@@ -283,7 +289,8 @@ prices, discount packages, `bookingRef`s); #32 owns CP's data (customers, orders
   provider; the "no providers" case uses the mode `empty-results` (§6), not a special city.
 - **Providers:** P1 – P6 of #32, with **#32's `providerId`s** and room ids (`room-saigon-river-twin` …), types, cities
   and prices. P5 is in `AU-MEL`. The fake adds what #32 doesn't have: stock, amenities, more rooms per provider, and
-  Premium discount packages (one `PERCENT` in VND, one `FIXED` in AUD), so every provider type, room type and amenity
+  Premium discount packages (`pkg_seed_p4_10`: 10 % `PERCENT` on P4 in AUD, as in #32; plus one `FIXED` package on a
+  VND provider, fake-only), so every provider type, room type and amenity
   code appears at least once.
 - **Extra room:** `room-last-one` (P1, stock 1) for the sold-out case. Rooms are PP's data, so a fake-only room needs
   nothing in CP's seed.
