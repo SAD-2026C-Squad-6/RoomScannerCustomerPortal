@@ -66,7 +66,7 @@ A module exports components, never pages, and never imports another module (FE-M
 `Button`, `Label` (exist). New, in `src/shared/ui/` (FE-M01), because **both** result pages use them and the Payment
 and Membership modules may not import each other:
 - **`ResultStatePanel`**: one of the 5 result states (§4); the title, message, summary and buttons come as props.
-- **`Spinner`** for "Confirming your payment…", and **`Alert`** (red outline) for errors.
+- **`Spinner`** for "Confirming your payment…", and **`ErrorBox`** (red outline) for errors: the shared error box from #61, not a second one (naming audit, 15 Dec).
 - The polling schedule (§3.3) is the same for both, so it is one small shared hook, **`usePolling`**, in
   `src/shared/hooks/`: `usePaymentStatus` and `usePremiumStatus` each pass it their own fetch.
 
@@ -74,8 +74,8 @@ and Membership modules may not import each other:
 
 | Store | Read by | Written by |
 |---|---|---|
-| `bookingDraft` | usePaymentCheckout | Booking writes (`useBookingQuote`, #45); **usePaymentStatus clears it on SUCCEEDED** only (FP5) |
-| `membership` | Event (the upgrade message on `/events`), Profile, the header badge | **useMembership** only |
+| `bookingDraftStore` | usePaymentCheckout | Booking writes (`useBookingQuote`, #45); **usePaymentStatus clears it on SUCCEEDED** only (FP5) |
+| `membershipStore` | Event (the upgrade message on `/events`), `MembershipCard` on the profile page, the header badge | **useMembership** only |
 
 The draft written by #45 holds `orderId`, `subtotal`, `discount`, `total`, `expiresAt`, a copy of the stay for
 **OrderSummary** (`providerName`, `roomName`, `checkIn`, `checkOut`, `nights`, `quantity`, `adults`, `children`) and

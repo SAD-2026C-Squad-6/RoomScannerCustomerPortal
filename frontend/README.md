@@ -23,10 +23,11 @@ Docker: `docker build -t cp-frontend .` serves the build with nginx and proxies 
 src/
 ├── app/                 Route config, security/guards (Security config), layout
 ├── pages/               Pages: one thin file per URL, composing module components (e.g. RoomDetailPage)
-├── modules/<feature>/   12 feature modules, each with ui/ · hooks/ · services/ and an index.js that exports components
+├── modules/<feature>/   12 feature modules, each with ui/ · hooks/ · services/ (plus constants/ · utils/ when needed) and an index.js that exports components
 ├── shared/
-│   ├── ui/              Common UI: Button, Label (FE-M01)
-│   ├── state/           Shared state, Zustand: auth, membership, notifications, booking draft (FE-L05)
+│   ├── ui/              Common UI used by two or more modules: Button, Label; ErrorBox (#61), RatingLabel (#46) (FE-M01)
+│   ├── hooks/           Hooks used by two or more modules, e.g. usePolling
+│   ├── state/           Shared state, Zustand: authStore, membershipStore, notificationStore, bookingDraftStore (FE-L05)
 │   ├── http/            HTTP library: Bearer token, one refresh on 401, one ApiError shape (FE-S03)
 │   ├── config/          URL configs: API paths and browser routes (FE-S02)
 │   └── socket/          Socket client for WS /ws/notifications
