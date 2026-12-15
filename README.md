@@ -27,7 +27,8 @@ In PowerShell use `./mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev" "
 Keep both the backend and the Vite proxy local. Never expose this mode through a shared proxy, tunnel or deployment.
 
 - Only an explicit, sole active `dev` profile enables the fixture. No profile, a default profile called dev,
-  any mixed profile (including dev with prod) and `CP_DEV_CUSTOMER_ENABLED=false` all leave it off.
+  any mixed profile (including dev with prod) and `CP_DEV_CUSTOMER_ENABLED=false` all leave the
+  filter, Account lookup and its repository unregistered.
   Restart without `dev` or disable it before testing real login.
 - Local customer routes in the #40 access matrix get A1 when the request has no identity or credentials.
   Try `curl -i http://127.0.0.1:8080/customers/me` without bearer or session cookies. Existing credentials follow the

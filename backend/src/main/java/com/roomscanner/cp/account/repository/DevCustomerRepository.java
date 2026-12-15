@@ -1,14 +1,14 @@
 package com.roomscanner.cp.account.repository;
 
+import com.roomscanner.cp.shared.config.ConditionalOnDevCustomer;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** Reads the shared seed, never creates an account or modifies the schema. */
 @Repository
-@Profile("dev")
+@ConditionalOnDevCustomer
 public class DevCustomerRepository {
 
     private final JdbcClient jdbc;

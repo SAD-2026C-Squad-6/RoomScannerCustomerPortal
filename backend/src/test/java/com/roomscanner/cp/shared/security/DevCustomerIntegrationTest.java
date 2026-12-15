@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@SpringBootTest
+@SpringBootTest(properties = "cp.dev-customer.enabled=true")
 @ActiveProfiles("dev")
 @Import(TestcontainersConfiguration.class)
 @Transactional

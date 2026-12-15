@@ -2,13 +2,13 @@ package com.roomscanner.cp.account.service;
 
 import com.roomscanner.cp.account.api.DevCustomerLookup;
 import com.roomscanner.cp.account.repository.DevCustomerRepository;
+import com.roomscanner.cp.shared.config.ConditionalOnDevCustomer;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 @Service
-@Profile("dev")
+@ConditionalOnDevCustomer
 class SeededCustomerLookup implements DevCustomerLookup {
 
     // A1 in #32. Account and customer share this ID. No request value selects the user.
