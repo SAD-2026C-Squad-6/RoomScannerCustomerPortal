@@ -44,7 +44,7 @@ Read `docs/setup/backend-skeleton-guide.md` before adding backend code. The shor
 - [ ] **Everyone:** errors: throw `ApiException(status, CODE, message)`; never write your own exception handler.
 - [ ] **Everyone:** tables only by Flyway files in `backend/src/main/resources/db/migration/core/`, named `V<yyyyMMddHHmm>__<module>_<what>.sql`. Never edit a migration once it's on `dev`.
 - [ ] **Everyone:** Redis: inject by name, `@Qualifier(RedisConfig.AUTH)` (tokens, lockout) or `RedisConfig.CACHE` (rating stats).
-- [ ] **Minh:** #29 (dev profile with a fake signed-in user) can start on the skeleton.
+- [ ] **Minh:** #29 (dev profile with a fake signed-in user): PR #67 approved by Tài on 15 Dec, waiting to merge. **For #40's code:** the dev filter only wraps the request (`getUserPrincipal`), because Spring Security isn't on the classpath yet. When #40 adds Security, replace or adapt this filter so it fills the security context; otherwise the fake customer stops working. Also: confirm the hard-coded A1 id and email match the #32 seed.
 - [ ] **Nhật Anh:** #30 (seed loader) can start: the migration tool is **Flyway**. Seed rows are not schema migrations; say in the #32 plan how they load (e.g. a separate Flyway location used only in the dev profile).
 - [ ] **Minh (contract sync):** add the shared error codes to the Internal contract's error section: `VALIDATION_FAILED` (400, with `details`), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `INTERNAL_ERROR` (500).
 - [ ] **Minh (review module):** the review shards are not in `application.yml`; the review module opens them from the `review_shard` table (BE-M07).
