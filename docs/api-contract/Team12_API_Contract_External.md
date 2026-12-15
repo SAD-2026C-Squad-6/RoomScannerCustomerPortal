@@ -834,6 +834,11 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 }
 ```
 
+**Retrying a Kafka rating request (K3).** If the reply is lost, resend the original request with unchanged IDs and data.
+CP returns the stored reply even if a review has changed since that read. To get current ratings or restart after
+`COMMENTS_CHANGED`, issue a new request with fresh IDs and omit the cursor. For example, if a review is added
+after `msg_r201` was handled, retrying `msg_r201` still returns the empty result above. A fresh read includes the review.
+
 **Agreed with Group 11 (B6):**
 - CP calculates and PP displays the result (PP-RATING-M01). Team 11 still needs to review the draft expiry, rounding, null and error refinements.
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
@@ -1038,12 +1043,22 @@ read with `GET /orders/{orderId}` (7j).
   Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
 - While the browser tab is hidden it pauses, and asks once when the tab is shown again.
 - **Proposed return handling for CP review (#40, #43).** On `cancelled=true`, restore the session and read the order once.
-  The flag only means the customer left Checkout. Do not claim that nothing was charged. Offer **Check again** while
-  the result is unresolved. Do not start a new attempt automatically.
+  The flag only means the customer left Checkout. Show the result of that read even if it contradicts the redirect.
+  Do not start another attempt automatically.
+
+  | Result of the order read | What the customer sees |
+  |---|---|
+  | `SUCCEEDED` | Payment received. Show the separate booking status and any payout. |
+  | `PENDING` | Payment still being checked. Offer **Check again** on this order. |
+  | `FAILED` or `NOT_STARTED` while another creation request is unresolved | Keep checking the existing order. Do not create another attempt. |
+  | `FAILED` with no unresolved creation request | Show the confirmed failure. Offer a retry only if the order is still payable. |
+  | `NOT_STARTED` with no unresolved request | No payment started. Return to checkout only while the quote is valid. |
+  | No authoritative result | Keep the result unconfirmed. Restore access or retry the read before offering payment. |
+
 - **Back to payment** can resume an existing open Session while the order is payable. Resend `POST /payments`
   with the original order and Idempotency-Key. A different key gets `409 PAYMENT_IN_PROGRESS` while the Session is open.
   If the key is missing, do not manufacture a replacement to resume the attempt. For a retry with a new key, require
-  a confirmed `FAILED` attempt and a still-payable order.
+  a confirmed `FAILED` attempt, no unresolved creation request and a still-payable order.
 - **Quote expiry.** Stop offering payment on this quote. Read `GET /orders/{orderId}` before offering a replacement.
   A deadline or `409 ORDER_EXPIRED` alone cannot establish failure. If the attempt is pending or its outcome is
   unknown, use the bounded checks above for the existing order. If it succeeded, show that order and any PP rejection or return payout.
@@ -1052,7 +1067,9 @@ read with `GET /orders/{orderId}` (7j).
   this purchase only when `lastPurchase.subscriptionId` matches the saved `subscriptionId` for the current account.
   A missing or mismatched ID leaves the original attempt unresolved. Do not infer its outcome from a later purchase.
   Use the original purchase key only for explicit recovery of that same purchase. Do not start another purchase
-  while the result is uncertain. Premium has no booking quote deadline.
+  while the result is uncertain. Premium has no booking quote deadline. On `cancelled=true`, make the same
+  authenticated status read before showing a result. A matching `PAID` confirms this purchase. Use the current
+  `membershipTier` separately for access. If the key was lost, check status without generating a replacement key.
 
 **Schema**
 
@@ -1060,7 +1077,7 @@ read with `GET /orders/{orderId}` (7j).
 // POST /payments — Request
 // Header: Idempotency-Key: <uuid> — required; one key per payment attempt, forwarded to Stripe. A retry with the same
 //         key reuses the same attempt and existing Session when available.
-//         Create a new key only for a new attempt after confirmed failure and while the order is still payable.
+//         After failure, use a new key only if no creation request is unresolved and the order remains payable.
 {
   "orderId": "string"               // CP checkout order holding the quote (7a)
 }                                    // amount = the quote total, read server-side, never from the client

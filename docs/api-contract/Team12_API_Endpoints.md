@@ -646,6 +646,22 @@ role (U01). Every refresh **rotates** the refresh token: the old one stops worki
 ends the whole login session, so the customer must log in again. Reuse revocation must commit before returning 401; never roll it back with an exception.
 
 An ordinary same-family refresh validates Origin and CSRF and preserves the readable `XSRF-TOKEN`. If the framework clears it, issue its replacement in the refresh response. Read the current cookie for `X-XSRF-TOKEN` before replay. No second CSRF bootstrap is required for that replay.
+
+**Refresh during sign-out or page restoration (#40, #44).** The client must distinguish a failed logout from a lost
+refresh response. Reusing the old cookie after rotation can revoke the entire session.
+
+| Result of `POST /auth/refresh` | Client action |
+|---|---|
+| 200 in the original session generation | Read the current CSRF cookie. During sign-out, retry logout once and keep protected data hidden. |
+| 401 or a changed session generation | Stop recovery. Never send an old request under another session. |
+| 503 with the CP error `AUTH_DEPENDENCY_UNAVAILABLE` (proposed for refresh) | Allow manual retry only if CP guarantees that rotation did not commit and the session is unchanged. |
+| Timeout, lost reply, generic 503 or uncertain commit | Stop refresh and request a fresh sign-in. Keep protected data hidden. |
+
+Reserve the proposed refresh error for a verified failure before commit. If CP cannot make that guarantee, the client
+must follow the uncertain-outcome row. On that path, stop background restoration and abort or settle the outstanding
+refresh request before enabling a replacement sign-in. Ignoring stale JSON cannot prevent a late cookie write.
+A failed logout itself still follows **Unconfirmed sign-out** above.
+
 _(Shard routing U03/U04 and the login circuit breaker U06 are out of scope — see Level
 strategy.)_
 
@@ -1050,7 +1066,8 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
   "checkoutExpiresAt": "date-time"  // planned closure after 30 minutes. Wait for a confirmed unpaid expiry before reporting FAILED
 }
-// Response 409 → Error "PAYMENT_IN_PROGRESS" (another purchase is still waiting for payment — resend its key)
+// Response 409 → Error "PAYMENT_IN_PROGRESS" (another purchase is pending). Read GET /subscriptions/me.
+// Resume only with that purchase's original key. If it was lost, show the pending state and offer Check again.
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
 // Recheck GET /subscriptions/me. Retry this same purchase explicitly with the original key only.
 // Reconcile any uncertain Session before another purchase. A 502 does not establish payment failure.
@@ -1066,8 +1083,8 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "activeFrom": "date|null",       // last paid period start; null only when never Premium
   "activeTo": "date|null",         // last paid period end, retained with STANDARD after expiry
   "pricePaid": {},                  // Money — always { 10000, "USD" } (USD 100/year, CP-SUB-S01); null when not Premium
-  "paymentRef": "string|null",
-  "lastPurchase": {                 // the latest POST /subscriptions; null if there is none
+  "paymentRef": "string|null",       // current paid period only, null when STANDARD
+  "lastPurchase": {                 // latest purchase for this customer, null if none
     "subscriptionId": "string",
     "purchaseStatus": "PENDING_PAYMENT|PAID|FAILED",   // PENDING_PAYMENT until Stripe's webhook (7i) settles it
     "failureReason": "string|null"  // exact gateway cause when FAILED
@@ -1091,6 +1108,19 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "membershipTier": "PREMIUM", "activeFrom": "2026-11-21", "activeTo": "2027-11-21",
   "pricePaid": { "amount": 10000, "currency": "USD" }, "paymentRef": "pay_01HQsub01",
   "lastPurchase": { "subscriptionId": "759f8c90-9a4f-5097-8b93-3f89ae106353", "purchaseStatus": "PAID", "failureReason": null }
+}
+```
+
+**Expired period with a new purchase pending.** The last paid dates remain visible. The current tier determines
+access. Compare the full saved `subscriptionId` for the current account with the returned ID. A return for the
+previous purchase in the example above must not display the new purchase as its own.
+
+```json
+// GET /subscriptions/me after the previous period expired and a new Checkout started
+{
+  "membershipTier": "STANDARD", "activeFrom": "2026-11-21", "activeTo": "2027-11-21",
+  "pricePaid": null, "paymentRef": null,
+  "lastPurchase": { "subscriptionId": "759f8c90-9a4f-5097-8b93-3f89ae106354", "purchaseStatus": "PENDING_PAYMENT", "failureReason": null }
 }
 ```
 
@@ -1774,6 +1804,11 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 }
 ```
 
+**Retrying a Kafka rating request (K3).** If the reply is lost, resend the original request with unchanged IDs and data.
+CP returns the stored reply even if a review has changed since that read. To get current ratings or restart after
+`COMMENTS_CHANGED`, issue a new request with fresh IDs and omit the cursor. For example, if a review is added
+after `msg_r201` was handled, retrying `msg_r201` still returns the empty result above. A fresh read includes the review.
+
 **Agreed with Group 11 (B6):**
 - CP calculates and PP displays the result (PP-RATING-M01). Team 11 still needs to review the draft expiry, rounding, null and error refinements.
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
@@ -1795,8 +1830,11 @@ preset feedback option, `totalReviews`, and up to commentsLimit newest comments 
 path with `X-Service-Auth`, or uses the Kafka operation `rating.stats.get`.
 **SRS:** CP-RATING-M03, U02.
 
-- One Review service answers all callers: the same Cache Redis entry (`rating:{provider_id}:{statistics_version}`,
-  60 s) and, on a miss, only that provider's shard (CP-RATING-U02). Archived reviews are not counted (CP-RATING-S04).
+- For a fresh read, Review opens a read-only snapshot on the provider's shard and reads `statistics_version`
+  before looking up aggregates in Cache Redis (`rating:{provider_id}:{statistics_version}`, 60 s TTL).
+  Read requested comments and compute any missing aggregates on that same snapshot. Exclude archived reviews.
+- If Redis is unavailable, compute on the shard. If the shard is unavailable, return `503 REVIEW_READ_UNAVAILABLE`
+  even if an earlier result is cached. See [the rating read plan](../review/36-rating-read-plan.md) for CP-RATING-U02 and CP-RATING-S04.
 - The response shape is the one agreed with PP and does not change for this caller. If the provider page ever needs
   more per review (for example each review's subcategory stars), that goes in a separate internal endpoint, not here.
 
@@ -2142,12 +2180,22 @@ read with `GET /orders/{orderId}` (7j).
   Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
 - While the browser tab is hidden it pauses, and asks once when the tab is shown again.
 - **Proposed return handling for CP review (#40, #43).** On `cancelled=true`, restore the session and read the order once.
-  The flag only means the customer left Checkout. Do not claim that nothing was charged. Offer **Check again** while
-  the result is unresolved. Do not start a new attempt automatically.
+  The flag only means the customer left Checkout. Show the result of that read even if it contradicts the redirect.
+  Do not start another attempt automatically.
+
+  | Result of the order read | What the customer sees |
+  |---|---|
+  | `SUCCEEDED` | Payment received. Show the separate booking status and any payout. |
+  | `PENDING` | Payment still being checked. Offer **Check again** on this order. |
+  | `FAILED` or `NOT_STARTED` while another creation request is unresolved | Keep checking the existing order. Do not create another attempt. |
+  | `FAILED` with no unresolved creation request | Show the confirmed failure. Offer a retry only if the order is still payable. |
+  | `NOT_STARTED` with no unresolved request | No payment started. Return to checkout only while the quote is valid. |
+  | No authoritative result | Keep the result unconfirmed. Restore access or retry the read before offering payment. |
+
 - **Back to payment** can resume an existing open Session while the order is payable. Resend `POST /payments`
   with the original order and Idempotency-Key. A different key gets `409 PAYMENT_IN_PROGRESS` while the Session is open.
   If the key is missing, do not manufacture a replacement to resume the attempt. For a retry with a new key, require
-  a confirmed `FAILED` attempt and a still-payable order.
+  a confirmed `FAILED` attempt, no unresolved creation request and a still-payable order.
 - **Quote expiry.** Stop offering payment on this quote. Read `GET /orders/{orderId}` before offering a replacement.
   A deadline or `409 ORDER_EXPIRED` alone cannot establish failure. If the attempt is pending or its outcome is
   unknown, use the bounded checks above for the existing order. If it succeeded, show that order and any PP rejection or return payout.
@@ -2156,7 +2204,9 @@ read with `GET /orders/{orderId}` (7j).
   this purchase only when `lastPurchase.subscriptionId` matches the saved `subscriptionId` for the current account.
   A missing or mismatched ID leaves the original attempt unresolved. Do not infer its outcome from a later purchase.
   Use the original purchase key only for explicit recovery of that same purchase. Do not start another purchase
-  while the result is uncertain. Premium has no booking quote deadline.
+  while the result is uncertain. Premium has no booking quote deadline. On `cancelled=true`, make the same
+  authenticated status read before showing a result. A matching `PAID` confirms this purchase. Use the current
+  `membershipTier` separately for access. If the key was lost, check status without generating a replacement key.
 
 **Schema**
 
@@ -2164,7 +2214,7 @@ read with `GET /orders/{orderId}` (7j).
 // POST /payments — Request
 // Header: Idempotency-Key: <uuid> — required; one key per payment attempt, forwarded to Stripe. A retry with the same
 //         key reuses the same attempt and existing Session when available.
-//         Create a new key only for a new attempt after confirmed failure and while the order is still payable.
+//         After failure, use a new key only if no creation request is unresolved and the order remains payable.
 {
   "orderId": "string"               // CP checkout order holding the quote (7a)
 }                                    // amount = the quote total, read server-side, never from the client
@@ -2734,7 +2784,10 @@ order and its copy of PP's booking)
 **Proposed CP status mapping for review.** With no payment attempt return `NOT_STARTED`. Expose internal
 `CREATED`, `PENDING` and `UNKNOWN` as `PENDING` until the outcome is resolved. Preserve `SUCCEEDED` and `FAILED`.
 A decline on a still-open page, an expired quote or a lost response cannot by itself establish `FAILED`.
-If an earlier creation request is still unresolved, a single read of `NOT_STARTED` cannot authorize a replacement.
+The read shows the latest persisted attempt. For example, if attempt A failed and the request for B lost its reply,
+the read could still show A's `FAILED`. While creation is unresolved, neither `NOT_STARTED` nor `FAILED` permits
+another attempt. Recover B using its original key and order when still payable. If recovery data is missing, check
+the existing order and seek reconciliation before issuing a new key.
 
 **Schema**
 
