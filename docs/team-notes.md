@@ -16,19 +16,19 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 **Why:** all open PRs were checked against the M1 design (BE/FE container and component diagrams, data dictionary) and the 15 Dec package rule. The merged code on `dev` matches. These are the places where two PRs, or a PR and M1, name the same thing differently. Tài's own docs are already fixed (`e0b24f6` #66, `9969665` #68, `c2c3896` #33/#36).
 
 **Frontend**
-- [ ] **Shared error box is `ErrorBox`** (`shared/ui`, already in #61). **Edward (#55):** rename the planned `Alert`.
+- [x] **Shared error box is `ErrorBox`** (`shared/ui`, already in #61). **Edward (#55):** rename the planned `Alert`. Done by Tài in #55 (`1c14b36`).
 - [ ] **One shared `RatingLabel`** (`shared/ui`): "4.6 / 5", or "No ratings yet" for `null`, as planned in #46. **Nhật Anh (#61):** use it in `ProviderHeader` and `ProviderCard` instead of inline text.
-- [ ] **Store names end in `Store`**, as the files do: `authStore`, `bookingDraftStore`, `membershipStore`, `notificationStore`. **Edward (#55)** and the #46 plan write them this way.
-- [ ] **`profileStore` (#56)** is a fifth global store; M1 says "only four things are global". Keep it (the header needs the avatar on every page) and add it to the FE diagram update below.
-- [ ] **Folders:** `shared/hooks/` (#55) is allowed; inside a module, `constants/` and `utils/` are allowed next to `ui/`, `hooks/`, `services/`. **Edward:** list them in the frontend README. **Nhật Anh (#61):** `ui/my-booking` → `ui/my-bookings` (M1 "My Bookings").
-- [ ] **`shared/ui` is only for parts two or more modules use.** **Edward (#56):** `GoogleButton` moves into the Auth module; `PhoneInput`, `CountrySelect` (register and profile) and `BackLink` (layout) stay shared.
+- [ ] **Store names end in `Store`**, as the files do: `authStore`, `bookingDraftStore`, `membershipStore`, `notificationStore`. **Edward (#55)** and the #46 plan write them this way. #55 done (`1c14b36`); the #46 plan on `dev` still says `notifications` / `membership`.
+- [x] **`profileStore` (#56)** is a fifth global store; M1 says "only four things are global". Keep it (the header needs the avatar on every page) and add it to the FE diagram update below. Noted in #56 (`674a226`).
+- [ ] **Folders:** `shared/hooks/` (#55) is allowed; inside a module, `constants/` and `utils/` are allowed next to `ui/`, `hooks/`, `services/`. **Edward:** list them in the frontend README (done by Tài in #55, `1c14b36`). **Nhật Anh (#61):** `ui/my-booking` → `ui/my-bookings` (M1 "My Bookings").
+- [x] **`shared/ui` is only for parts two or more modules use.** **Edward (#56):** `GoogleButton` moves into the Auth module; `PhoneInput`, `CountrySelect` (register and profile) and `BackLink` (layout) stay shared. Done by Tài in #56 (`674a226`).
 
 **Backend**
-- [ ] **Two read-only interfaces join the agreed list:** `search.api.SearchApi.timeZoneOf(cityId)` (**Edward, #57**: call it instead of a stub that reads Search's `city` table) and `account.api.AccountApi.emailOf(customerId)` (**Nhật Anh, #62**).
-- [ ] **Reminder scheduler** (M1 Events component): **Edward (#57)**, name the class `ReminderScheduler` and say which calls go through `EventApi` (`claimDueFavorites`, `findNotifiable`).
+- [x] **Two read-only interfaces join the agreed list:** `search.api.SearchApi.timeZoneOf(cityId)` (**Edward, #57**: call it instead of a stub that reads Search's `city` table) and `account.api.AccountApi.emailOf(customerId)` (**Nhật Anh, #62**). Written into #57 (`ece4cc7`) and #62 (`97f6c5c`) by Tài.
+- [x] **Reminder scheduler** (M1 Events component): **Edward (#57)**, name the class `ReminderScheduler` and say which calls go through `EventApi` (`claimDueFavorites`, `findNotifiable`). Done by Tài in #57 (`ece4cc7`).
 - [ ] **Push eligibility:** #51 adds `NotificationPushEligibility.mayPush`, #62 says the socket never needs Premium or event rules. **Minh + Nhật Anh:** pick one on #62; no extra interface unless it's needed.
-- [ ] **`dedupe_key`** follows the #59 dictionary text (customer + channel + stable event identity). **Nhật Anh (#62):** align §5 and the index.
-- [ ] **Premium payment fields:** `premium_subscription` gets nullable `payment_ref` and `failure_reason` (#33 §10), so Premium never reads `payment_attempt`. **Edward (#57):** refer to these columns.
+- [x] **`dedupe_key`** follows the #59 dictionary text (customer + channel + stable event identity). **Nhật Anh (#62):** align §5 and the index. Done by Tài in #62 (`97f6c5c`); #62 also now uses `eventnotification` and `Notification…` class names.
+- [x] **Premium payment fields:** `premium_subscription` gets nullable `payment_ref` and `failure_reason` (#33 §10), so Premium never reads `payment_attempt`. **Edward (#57):** refer to these columns. Done by Tài in #57 (`ece4cc7`).
 
 **Diagrams (Tài, with "Diagram updates waiting")**
 - [ ] FE: `PaymentCheckout` (UI) vs `PaymentPage` (route page), `profileStore`, `shared/hooks`, `RatingLabel`, `ErrorBox`. BE: `SearchApi`, `AccountApi`, `EventApi` on the component diagram.
