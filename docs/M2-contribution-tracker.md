@@ -174,13 +174,15 @@ end-to-end test with Team 11) is Sprint 4.
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| new | `BookingPaymentApi` code: interface, DTOs, dev stub (#33 §8), so Premium compiles against it | Thu 17 Dec | **Do** | | Review | |
+| new | Interface stubs so everyone codes in parallel: interface, DTOs and a dev stub for each module others call (Minh's point 5, 15 Dec). Tài: `BookingPaymentApi` (#33 §8) + `BookingReviewReadApi`; Minh: `AccountApi`; Edward: `PremiumApi` / `EventApi`; Nhật Anh: `NotificationApi` + `EmailSender` | Thu 17 Dec | **Do** | **Do** | **Do** | **Do** |
+| new | Database migrations for each module from the data dictionary, so the seed has tables (Minh's point 1, 15 Dec). Tài: bookingpayment + shared; Minh: account + the review schema on both shards with the bucket map; Edward: premium / events; Nhật Anh: notifications | Fri 18 Dec | **Do** | **Do** | **Do** | **Do** |
 | new | Booking & payment core: quote → order → Stripe sandbox payment → booking command (hand-off to #43 / #45 pages) | Mon 21 Dec | **Do** | Review (BE) | Review (FE) | |
 | new | Partner client: Kafka settings, profile check (#39 §7), resends, outbox / inbox (#37 §7) | Mon 21 Dec | **Do** | Review | | |
+| new | Search backend: cities, search, provider rooms through the partner client (Minh's point 3, 15 Dec: this card was missing) | Mon 21 Dec | **Do** | Review | | |
+| new | Backend Dockerfile, added to Compose, so the Kafka connection test (#38) runs from the backend container (Minh's point 4, 15 Dec) | Sat 19 Dec | **Do** | Review | | |
 | new | Fake PP responder (#39 §9; plan merged in PR #68). Minh's build note: the seed date D stays the **original** CP seed date, also after a broker-only reset (seeded 15 Dec, B7 stays 29 Jan – 1 Feb after a restart on 16 Dec); pass the same D to both loaders, and test that next-day case | Sun 20 Dec | **Do** | Review | | |
 | new | Account + security: register, activate, login, refresh cookie, lockout (#40; hand-off to #44 pages) | Mon 21 Dec | Review (BE) | **Do** | Review (FE) | |
 | #59 | Contract sync: Internal / External contracts, dictionary (PR #59) | Thu 17 Dec | Review | **Do** | | |
-| new | Review module, first part: write / edit / delete, my reviews, rating stats (#36; scope of shards + cache to confirm, the rest is Sprint 4) | Mon 21 Dec | | **Do** | | Review (FE) |
 | new | Premium & events module (#34): subscriptions, events list, favourites, admin events | Mon 21 Dec | Review | | **Do** | |
 | new | Payment and Premium pages (#43) on MSW mocks, then the real backend | Mon 21 Dec | | | **Do** | Review |
 | new | Account pages and layout (#44) on MSW mocks | Mon 21 Dec | | Review | **Do** | |
@@ -188,11 +190,15 @@ end-to-end test with Team 11) is Sprint 4.
 | new | Search, booking and My Bookings pages (#45): the code already in PR #61 plus the code changes listed in `docs/frontend/search-booking-pages.md` §8 (no `rating-stats` call for guests, `roomLink` in the draft, `RatingLabel`, the `bookingDraftStore.js` comment, `ui/my-bookings`) | Mon 21 Dec | | | Review | **Do** |
 | #13, #2 | Sprint review / retro minutes, stand-up minutes | each meeting | **Do** | **Do** | | |
 
-**Load check (to discuss):** Tài has 4 build cards (Booking & payment core is the heaviest), Edward 3, Minh 2 + the
-contract sync, Nhật Anh 2 + the seed. If one runs late, the pull-forward rule works the other way too: drop the
-lowest card (account pages or the review module's second part) into Sprint 4 rather than slipping the seed.
+**Load check (to discuss):** Tài has 5 build cards besides the shared stubs and migrations (Booking & payment core
+is the heaviest), Edward 3, Minh 1 (Account + security, the heaviest of his) + the contract sync and the connection
+test, Nhật Anh 2 + the seed. Minh puts auth first, so the review module's code moves to Sprint 4; only its schema
+(both shards + bucket map) stays here because the seed needs reviews on both shards. If Tài runs late, Search backend
+or the Dockerfile can move to Edward. If one runs late, the pull-forward rule works the other way too: drop the
+lowest card (account pages) into Sprint 4 rather than slipping the seed.
 
-**Sprint 4 (to 31 Dec):** Google sign-in (#41), WebSocket live notices (#42), review shards + rating cache, the
+**Sprint 4 (to 31 Dec):** Google sign-in (#41), WebSocket live notices (#42), the review module (#36: write / edit /
+delete, my reviews, rating stats, shard routing) + rating cache, the
 2-month Reminder scheduler, event notices over Kafka, Premium-expiry daily job + `timeZoneOf`, reviews / events /
 notifications pages (#46), the M1 diagram updates, and the end-to-end test with Team 11.
 
