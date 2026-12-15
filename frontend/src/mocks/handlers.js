@@ -1,7 +1,10 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../shared/config/apiPaths'
+import { eventHandlers } from './handlers/events'
 import { membershipHandlers } from './handlers/membership'
+import { notificationHandlers } from './handlers/notifications'
 import { paymentHandlers } from './handlers/payment'
+import { reviewHandlers } from './handlers/reviews'
 
 // Mock responses copied from the API contract examples.
 // Each module keeps its handlers in its own file under handlers/ (fewer merge conflicts)
@@ -47,4 +50,7 @@ export const handlers = [
 
   ...paymentHandlers,
   ...membershipHandlers,
+  ...reviewHandlers,
+  ...eventHandlers,
+  ...notificationHandlers,
 ]
