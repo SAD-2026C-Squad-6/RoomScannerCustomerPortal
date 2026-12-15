@@ -11,6 +11,28 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 15 Dec — Naming audit against M1: one name for each thing
+**For:** everyone (each line names who)
+**Why:** all open PRs were checked against the M1 design (BE/FE container and component diagrams, data dictionary) and the 15 Dec package rule. The merged code on `dev` matches. These are the places where two PRs, or a PR and M1, name the same thing differently. Tài's own docs are already fixed (`e0b24f6` #66, `9969665` #68, `c2c3896` #33/#36).
+
+**Frontend**
+- [ ] **Shared error box is `ErrorBox`** (`shared/ui`, already in #61). **Edward (#55):** rename the planned `Alert`.
+- [ ] **One shared `RatingLabel`** (`shared/ui`): "4.6 / 5", or "No ratings yet" for `null`, as planned in #46. **Nhật Anh (#61):** use it in `ProviderHeader` and `ProviderCard` instead of inline text.
+- [ ] **Store names end in `Store`**, as the files do: `authStore`, `bookingDraftStore`, `membershipStore`, `notificationStore`. **Edward (#55)** and the #46 plan write them this way.
+- [ ] **`profileStore` (#56)** is a fifth global store; M1 says "only four things are global". Keep it (the header needs the avatar on every page) and add it to the FE diagram update below.
+- [ ] **Folders:** `shared/hooks/` (#55) is allowed; inside a module, `constants/` and `utils/` are allowed next to `ui/`, `hooks/`, `services/`. **Edward:** list them in the frontend README. **Nhật Anh (#61):** `ui/my-booking` → `ui/my-bookings` (M1 "My Bookings").
+- [ ] **`shared/ui` is only for parts two or more modules use.** **Edward (#56):** `GoogleButton` moves into the Auth module; `PhoneInput`, `CountrySelect` (register and profile) and `BackLink` (layout) stay shared.
+
+**Backend**
+- [ ] **Two read-only interfaces join the agreed list:** `search.api.SearchApi.timeZoneOf(cityId)` (**Edward, #57**: call it instead of a stub that reads Search's `city` table) and `account.api.AccountApi.emailOf(customerId)` (**Nhật Anh, #62**).
+- [ ] **Reminder scheduler** (M1 Events component): **Edward (#57)**, name the class `ReminderScheduler` and say which calls go through `EventApi` (`claimDueFavorites`, `findNotifiable`).
+- [ ] **Push eligibility:** #51 adds `NotificationPushEligibility.mayPush`, #62 says the socket never needs Premium or event rules. **Minh + Nhật Anh:** pick one on #62; no extra interface unless it's needed.
+- [ ] **`dedupe_key`** follows the #59 dictionary text (customer + channel + stable event identity). **Nhật Anh (#62):** align §5 and the index.
+- [ ] **Premium payment fields:** `premium_subscription` gets nullable `payment_ref` and `failure_reason` (#33 §10), so Premium never reads `payment_attempt`. **Edward (#57):** refer to these columns.
+
+**Diagrams (Tài, with "Diagram updates waiting")**
+- [ ] FE: `PaymentCheckout` (UI) vs `PaymentPage` (route page), `profileStore`, `shared/hooks`, `RatingLabel`, `ErrorBox`. BE: `SearchApi`, `AccountApi`, `EventApi` on the component diagram.
+
 ### 15 Dec — Backend package rule: follow the M1 design (PR #63, #26)
 **For:** everyone writing backend code; Edward (#34, PR #57) and Nhật Anh (#35, PR #62) have a rename to do
 **Why:** card #26 had split the modules by person (`premiumevents`, `notification`) and dropped the internal API layer. Our graded M1 backend design (`docs/diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events & notifications as one module, and controllers calling an internal API interface. We follow M1, so the code matches the diagrams and nothing needs redrawing. Card #26's text is updated to match.
