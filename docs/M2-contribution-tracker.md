@@ -154,11 +154,47 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 
 ### Sprint 3 (15 – 21 Dec)
 
-_To fill at Sprint 3 planning: carried-over cards first, with new target dates, then the new build cards._
+**DRAFT for the Sprint 3 planning meeting (Wed 16 Dec), not agreed yet.** Goal (§1): Simplex + Medium core, seed data.
+"new" = a card to create at the meeting. Hand-off cards (backend used by a frontend page) have a backend and a frontend
+reviewer. Ultimo work (Google sign-in, WebSocket, review shards + cache, 2-month reminder, event notices over Kafka,
+end-to-end test with Team 11) is Sprint 4.
+
+#### Carried over from Sprint 2
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| #32 | Seed-data plan (incl. the fake PP mapping) | Thu 17 Dec | Review | | | **Do** |
+| #30 | Seed-data loader (Flyway dev location) | Sat 19 Dec | Review | | | **Do** |
+| #29 | Dev fake user: follow-up if A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** | | |
+| #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
+| #38 | Kafka hosting: fill §8 with Team 11's answers; connection test | Mon 21 Dec | Review | **Do** | | |
+| #33 – #36, #40 – #46 | Sprint 2 design PRs still open (#51, #55, #56, #57, #61, #62, #68): merge as approved | Thu 17 Dec | per card | per card | per card | per card |
+
+#### New build cards
+
+| Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
+|---|---|---|---|---|---|---|
+| new | `BookingPaymentApi` code: interface, DTOs, dev stub (#33 §8), so Premium compiles against it | Thu 17 Dec | **Do** | | Review | |
+| new | Booking & payment core: quote → order → Stripe sandbox payment → booking command (hand-off to #43 / #45 pages) | Mon 21 Dec | **Do** | Review (BE) | Review (FE) | |
+| new | Partner client: Kafka settings, profile check (#39 §7), resends, outbox / inbox (#37 §7) | Mon 21 Dec | **Do** | Review | | |
+| new | Fake PP responder (#39 §9) | Sun 20 Dec | **Do** | Review | | |
+| new | Account + security: register, activate, login, refresh cookie, lockout (#40; hand-off to #44 pages) | Mon 21 Dec | Review (BE) | **Do** | Review (FE) | |
+| #59 | Contract sync: Internal / External contracts, dictionary (PR #59) | Thu 17 Dec | Review | **Do** | | |
+| new | Review module, first part: write / edit / delete, my reviews, rating stats (#36; scope of shards + cache to confirm, the rest is Sprint 4) | Mon 21 Dec | | **Do** | | Review (FE) |
+| new | Premium & events module (#34): subscriptions, events list, favourites, admin events | Mon 21 Dec | Review | | **Do** | |
+| new | Payment and Premium pages (#43) on MSW mocks, then the real backend | Mon 21 Dec | | | **Do** | Review |
+| new | Account pages and layout (#44) on MSW mocks | Mon 21 Dec | | Review | **Do** | |
+| new | Notifications core (#35): inbox, mark as read, Mailtrap emails | Mon 21 Dec | | Review | | **Do** |
+| new | Search, booking and My Bookings pages (#45; code already in PR #61) | Mon 21 Dec | | | Review | **Do** |
+| #13, #2 | Sprint review / retro minutes, stand-up minutes | each meeting | **Do** | **Do** | | |
+
+**Load check (to discuss):** Tài has 4 build cards (Booking & payment core is the heaviest), Edward 3, Minh 2 + the
+contract sync, Nhật Anh 2 + the seed. If one runs late, the pull-forward rule works the other way too: drop the
+lowest card (account pages or the review module's second part) into Sprint 4 rather than slipping the seed.
+
+**Sprint 4 (to 31 Dec):** Google sign-in (#41), WebSocket live notices (#42), review shards + rating cache, the
+2-month Reminder scheduler, event notices over Kafka, Premium-expiry daily job + `timeZoneOf`, reviews / events /
+notifications pages (#46), the M1 diagram updates, and the end-to-end test with Team 11.
 
 ### GitHub contribution (TW-E01, P2)
 
