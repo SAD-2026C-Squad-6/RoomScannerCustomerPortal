@@ -29,16 +29,18 @@ The rules in [#34 §2](34-premium-events-interface.md) apply here too: layers, i
 customer from the token, errors, Java style.
 
 ```
-<root>.notification
+com.roomscanner.cp.eventnotification          ← shared with Edward's Event… classes (#34)
   ├─ api/          NotificationApi, NotificationPusher + external DTOs   ← the only door for other modules
   ├─ controller/   NotificationController
-  ├─ service/      NotificationService, NotificationInternalApi, EmailComposer, LoggingNotificationPusher
+  ├─ service/      NotificationService, NotificationInternalApi, NotificationEmailComposer, NotificationLoggingPusher
   ├─ repository/   NotificationRepository + entities
   └─ dto/          internal DTOs
-<root>.shared.email   EmailSender, EmailTemplate, MailtrapEmailSender
+com.roomscanner.cp.shared.email   EmailSender, EmailTemplate, MailtrapEmailSender
 ```
 
-The folder names follow card #26, plus `api/` for what other modules may use (open question 9).
+The module and folders follow the 15 Dec package rule (team notes, "Backend package rule"; card #26): Events and
+notifications are one M1 module, `eventnotification`. My classes start with `Notification…` and Edward's with
+`Event…`, so we never edit the same files; in the shared `api/` folder each interface is its own file.
 
 ---
 
@@ -128,7 +130,7 @@ enum BookingNoticeType { CONFIRMED, CANCELLED, REJECTED, PAYOUT_SUCCEEDED, PAYOU
 record EventSuggestionNotice(UUID favoriteId, List<SuggestedProvider> providers) {}   // 0 to 2
 ```
 
-| Call | In-app | Email | `dedupe_key` (+ channel) |
+| Call | In-app | Email | Event part of `dedupe_key` |
 |---|---|---|---|
 | Booking `CONFIRMED` | ✅ | ✅ CP-MONEY-S01 | `BOOKING:{orderId}:{version}` |
 | Booking `CANCELLED`, `REJECTED`, `PAYOUT_SUCCEEDED`, `PAYOUT_FAILED` | ✅ CP-MONEY-M02 | no | `BOOKING:{orderId}:{version}` |
@@ -136,6 +138,9 @@ record EventSuggestionNotice(UUID favoriteId, List<SuggestedProvider> providers)
 | Premium activated | ✅ | no | `PREMIUM_ACTIVATED:{subscriptionId}` |
 | Premium expired | ✅ | ✅ CP-SUB-S02 | `PREMIUM_EXPIRED:{subscriptionId}` |
 
+- **The full `dedupe_key`** is `{customerId}:{channel}:` + the event part above (e.g.
+  `…:IN_APP:BOOKING:{orderId}:{version}`), as in the data dictionary (#59): customer + channel + a stable event identity.
+  So one unique index on `dedupe_key` covers the in-app row and the email row separately.
 - **`subscriptionId` is new** compared with #34 §4.5. The `notification` table needs exactly one of event, order or
   subscription, so the notice can't be saved without it (open question 1).
 - **Why `version` and not `outcomeId`:** when the customer cancels, PP answers directly and there is no `outcomeId`.
@@ -161,7 +166,7 @@ enum PushResult { ACCEPTED, OFFLINE, RETRY }
 - `RETRY`: a technical problem, try again later (§7).
 - **We check, the socket sends.** For an event notice, the module asks again whether the customer may still get it (§8)
   right before the push. The socket part never needs Premium or event rules.
-- **Until the WebSocket channel exists,** `LoggingNotificationPusher` logs the notice's id and kind, never its text, and
+- **Until the WebSocket channel exists,** `NotificationLoggingPusher` logs the notice's id and kind, never its text, and
   answers `OFFLINE`. It is replaced by Minh's adapter.
 
 ---
@@ -227,7 +232,7 @@ record NotifiableFavorite(
     String name, String cityId, String location, Instant startsAt
 ) {}
 
-// AccountApi (Kiếm Minh): for the two emails
+// account.api.AccountApi (Kiếm Minh), on the agreed interface list (naming audit, 15 Dec): for the two emails
 String emailOf(UUID customerId);
 
 // PremiumApi (Edward): already in #34 §4.3, for the inbox condition in §7
