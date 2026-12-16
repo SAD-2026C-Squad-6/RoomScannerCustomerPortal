@@ -12,10 +12,23 @@ import { clearMockState, readMockState, writeMockState } from '../mockState'
 
 const STATE = 'membership' // { purchase: { subscriptionId, key, polls } | null }
 const PENDING_POLLS = 2
+
+// Which story the mock plays. Change it here (then open the site in a new tab, so an old mock
+// purchase is forgotten), or call setMockPremiumCase() in a test.
+//   'success'  PENDING_PAYMENT twice, then PREMIUM
+//   'failed'   PENDING_PAYMENT twice, then FAILED with an exact gateway cause
+//   'slow'     stays PENDING_PAYMENT → "Check again" after 2 minutes
+//   'expired'  starts as STANDARD with an old end date; buying again works as in 'success'
+let premiumCase = 'success'
+export const setMockPremiumCase = (value) => {
+  premiumCase = value
+}
+
 const url = (path) => `${API_BASE_URL}${path}`
 
 export function resetMembershipMocks() {
   clearMockState(STATE)
+  premiumCase = 'success'
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -38,7 +51,7 @@ export const membershipHandlers = [
 
     const state = readMockState(STATE, { purchase: null })
     const open = state.purchase
-    const stillPending = open && open.polls < PENDING_POLLS
+    const stillPending = open && (premiumCase === 'slow' || open.polls < PENDING_POLLS)
     if (stillPending && open.key !== key) {
       return HttpResponse.json(
         { code: 'PAYMENT_IN_PROGRESS', message: 'Another Premium purchase is still waiting for payment.', details: [] },
@@ -67,14 +80,33 @@ export const membershipHandlers = [
     const purchase = state.purchase
     const standard = { membershipTier: 'STANDARD', activeFrom: null, activeTo: null, pricePaid: null, paymentRef: null }
 
-    if (!purchase) return HttpResponse.json({ ...standard, lastPurchase: null })
+    // After Premium ends, the backend answers STANDARD but keeps the dates of the last period
+    if (premiumCase === 'expired') {
+      standard.activeFrom = '2025-11-01'
+      standard.activeTo = '2026-11-01'
+    }
+
+    if (!purchase) {
+      const oldPurchase = { subscriptionId: 'mock-sub-old', purchaseStatus: 'PAID', failureReason: null }
+      return HttpResponse.json({ ...standard, lastPurchase: premiumCase === 'expired' ? oldPurchase : null })
+    }
 
     purchase.polls += 1
     writeMockState(STATE, state)
-    if (purchase.polls <= PENDING_POLLS) {
+    if (premiumCase === 'slow' || purchase.polls <= PENDING_POLLS) {
       return HttpResponse.json({
         ...standard,
         lastPurchase: { subscriptionId: purchase.subscriptionId, purchaseStatus: 'PENDING_PAYMENT', failureReason: null },
+      })
+    }
+    if (premiumCase === 'failed') {
+      return HttpResponse.json({
+        ...standard,
+        lastPurchase: {
+          subscriptionId: purchase.subscriptionId,
+          purchaseStatus: 'FAILED',
+          failureReason: 'card_declined: insufficient_funds',
+        },
       })
     }
     return HttpResponse.json({

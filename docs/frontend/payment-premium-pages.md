@@ -247,6 +247,16 @@ Same key again → the same `checkoutUrl`; a new key while open → 409 `PAYMENT
 **Premium:** starts `STANDARD`. After `POST /subscriptions`, `GET /subscriptions/me` returns `PENDING_PAYMENT` twice,
 then `PREMIUM` for one year (USD 100). Same key → same purchase; a new key while pending → 409; no key → 400.
 
+Buying Premium sends no id, so the case is chosen with `premiumCase` at the top of `membership.js`
+(in a test: `setMockPremiumCase()`):
+
+| `premiumCase` | `GET /subscriptions/me` | Shows |
+|---|---|---|
+| `success` (default) | `PENDING_PAYMENT` × 2, then `PREMIUM` | 1 → 2 |
+| `failed` | `PENDING_PAYMENT` × 2, then `FAILED`, `card_declined: insufficient_funds` | 1 → 3 |
+| `slow` | always `PENDING_PAYMENT` | 1 → 5 |
+| `expired` | `STANDARD` with `activeTo` in the past; after buying again, as `success` | "Expired on [activeTo]" (§5.1) |
+
 Tests: `payment.test.js`, `membership.test.js` check the mocks against the contract.
 
 ---
