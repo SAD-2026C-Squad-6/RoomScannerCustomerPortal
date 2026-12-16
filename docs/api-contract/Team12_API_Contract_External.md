@@ -1,8 +1,8 @@
 # RoomScanner API Contract — Customer Portal (CP) · External exchanges
 
-**Status:** Shared decisions agreed between Team 12 (CP) and Group 11 (PP) on 2026-11-27; the decision record and the few points still open are in [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md).
+**Status:** Milestone 2. Items marked proposed or open still need confirmation. See the [earlier agreement notes](PP-Agreement/PP-agreement-notes.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-11 (Squad Meeting 2 with Team 11: search fields, codes, filter rule, event ranking, resends, Kafka access) · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-15 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -123,7 +123,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
 
 - PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
-- Topic permissions: each team writes only to its own request topics and reads only its own reply topics.
+- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction.** The 11 Dec shorthand only covers the caller. Responders also need permission to consume requests and publish replies. For example, CP reads `cp.requests` and writes `cp.responses` for rating statistics. Before deployment, both teams must confirm the topics, permitted operations and consumer groups for each Kafka principal.
 - REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
 **Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
@@ -162,7 +162,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 {
   "code": "string",            // machine code, e.g. "DUPLICATE_EMAIL"
   "message": "string",         // human-readable summary
-  "details": [                 // optional field-level problems
+  "details": [                 // always an array, [] when there are no field-level problems
     { "field": "string", "issue": "string" }
   ]
 }
@@ -181,11 +181,24 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
+**Money examples**
+
+A Sydney room at A$189.00 per night
+
 ```json
-// Example — Money (one per currency)
-{ "amount": 18900,   "currency": "AUD" }   // A$189.00 — a Sydney room per night
-{ "amount": 1800000, "currency": "VND" }   // 1,800,000 ₫ — a Ho Chi Minh City room per night
-{ "amount": 10000,   "currency": "USD" }   // US$100.00 — annual Premium membership
+{ "amount": 18900, "currency": "AUD" }
+```
+
+A Ho Chi Minh City room at 1,800,000 ₫ per night
+
+```json
+{ "amount": 1800000, "currency": "VND" }
+```
+
+Annual Premium membership at US$100.00
+
+```json
+{ "amount": 10000, "currency": "USD" }
 ```
 
 ```json
@@ -203,9 +216,9 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 |---|---|---|---|
 | `INSUFFICIENT_AVAILABILITY` | 409 | 7a, 7c | not enough free rooms; in 7c the paid order is rejected and the money returned (7e `REJECTED`) |
 | `AMOUNT_MISMATCH` | 409 | 7c | the paid amount is not the quote total; rejected and returned the same way |
-| `QUOTE_EXPIRED` | 409 | 7c | paid after the quote expired; rejected and returned the same way (CP closes the payment page when the quote expires, so this should not happen) |
+| `QUOTE_EXPIRED` | 409 | 7c | `paidAt` falls after the quote deadline. PP rejects the order and returns the payment even if Checkout closure was delayed |
 | `CANCELLATION_CLOSED` | 409 | 7d | the first stay day has started in the property's time zone |
-| `NOT_FOUND` | 404 | any | unknown provider, room, quote or booking |
+| `NOT_FOUND` | 404 | partner resource lookups | Unknown provider, room, quote or booking. Under the proposed [E10 rule](#ep-rating-stats), a valid provider ID with no CP reviews returns empty statistics. |
 | `INVALID_REQUEST` | 400 | any | a field is missing or wrong; `details[]` names it |
 | `UNAUTHORIZED` | 401 | any | REST: `X-Service-Auth` is missing or wrong (Kafka refuses unknown users at connection) |
 
@@ -413,7 +426,7 @@ and the city list `catalogue.cities.list` the same way.
 // → pp.requests
 {
   "schemaVersion": "1.0", "messageId": "msg_7f01", "correlationId": "req_search_1c90",
-  "operation": "catalogue.search", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-01T09:00:00Z",
+  "operation": "catalogue.search", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-01-10T09:00:00Z",
   "data": { "cityId": "VN-HCM", "keyword": "wifi", "amenities": ["FREE_WIFI"],
             "checkIn": "2027-01-15", "checkOut": "2027-01-18", "cursor": null, "pageSize": 20 }
 }
@@ -423,7 +436,7 @@ and the city list `catalogue.cities.list` the same way.
 // → pp.responses
 {
   "schemaVersion": "1.0", "messageId": "msg_7f02", "correlationId": "req_search_1c90",
-  "operation": "catalogue.search", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-01T09:00:01Z",
+  "operation": "catalogue.search", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-01-10T09:00:01Z",
   "ok": true, "data": { "providers": [], "nextCursor": null }, "error": null
 }
 ```
@@ -520,7 +533,9 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
 }
 ```
 
-CP then shows an in-app notification with event info + the two providers + a link into CP's search UI
+**Open correction.** CP and PP still need to confirm the reply to `event.favorited`. CP proposes a single `event.notification` on `cp.events` with no separate acknowledgement on `pp.responses`. Success carries `ok: true` and `error: null`, including when `providers: []`. Failure carries `ok: false`, `data: null` and the error object. Both repeat the request’s `correlationId`. The example above retains the current format pending agreement.
+
+On success, CP shows an in-app notification with event info, up to two providers and a link into the search UI
 for the event city (CP-EVENT-M03), e.g. `/search?cityId=VN-VTR`. It is delivered only to eligible
 active-Premium favorites (CP-EVENT-U02).
 
@@ -589,6 +604,31 @@ count, and a subcategory's percentages can add up to more than 100 % (two picks 
 | Room | HIGH (4–5★) | `ROOM_HIGH_1` | Room was clean and comfortable |
 | Room | HIGH (4–5★) | `ROOM_HIGH_2` | Room facilities were well maintained |
 
+**Rating comment pagination (agreed on 13 Dec).** The REST query and Kafka `rating.stats.get` payload both accept optional `commentsCursor` (opaque string) and `commentsLimit` (integer 1–20, default 20). Keep `providerId` and any `scope` unchanged. The response carries the next `commentsCursor` or null. An unsupported limit returns `INVALID_COMMENTS_LIMIT` (400 REST). A malformed cursor or one from a different query returns `INVALID_CURSOR` (400 REST). If reviews change between pages, return `COMMENTS_CHANGED` (409 REST). Discard earlier pages and restart without a cursor. Kafka uses the same codes in its error envelope. Keep internal shard and version fields private.
+
+**Proposed cursor expiry rule.** At or after the 15-minute cursor expiry return `400 INVALID_CURSOR`, even if reviews also changed. Reserve `409 COMMENTS_CHANGED` for an otherwise valid cursor from an older generation. For either error discard the old pages and request page one without `commentsCursor`, preserving provider, scope and limit. Use a fresh request identity for a new Kafka read. The error envelope carries the code without an HTTP status field.
+
+**Proposed scope and empty results.** When scope excludes `OVERALL`, `overall`, `comments` and `commentsCursor` are null. A supplied cursor is invalid. Validate `commentsLimit` if supplied, then ignore it. When `OVERALL` is selected, `comments` is an array, possibly empty. A selected category with zero ratings has a null average and count 0. Unselected categories are null.
+
+Category feedback includes all six configured options with counts and percentages, including zeros. Overall has no preset feedback. Percentages use the category review count as the denominator, so options can sum above 100%. Only active reviews count for eligibility. Deleting a review permits a later review for the booking.
+
+```jsonc
+// Kafka rating.stats.get request payload; same optional fields on REST query
+// optional cursor: omit for first page; optional limit: 1..20, default 20
+{ "providerId": "string", "scope": ["OVERALL"], "commentsCursor": "string", "commentsLimit": "integer" }
+```
+
+```json
+{ "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL"], "commentsLimit": 10 }
+```
+
+**Proposed rating errors and rounding, pending agreement between CP and PP.**
+- An invalid UUID returns `400 INVALID_PROVIDER_ID`. An empty or unknown scope returns `400 INVALID_SCOPE`. Omitting scope selects all categories. Duplicate valid scopes count once.
+- An otherwise valid provider ID with no local review data returns empty statistics. Only PP can establish whether that provider exists.
+- An unavailable database or shard route returns `503 REVIEW_READ_UNAVAILABLE`. Inconsistent stored data returns `500 REVIEW_DATA_INTEGRITY`. Never substitute empty statistics for a failed read.
+- Kafka returns the same code in the error envelope without an HTTP status.
+- CP rounds averages and percentages once, to one decimal place using HALF_UP (4.25 → 4.3).
+
 ### <a id="ep-rating-stats"></a>6b. Rating statistics service  `[Partner — PP→CP]`
 PP requests CP-calculated provider-level statistics (PP must not recalculate them).
 
@@ -603,23 +643,23 @@ means, counts, and per-preset-feedback counts/percentages.
 **Schema**
 
 ```jsonc
-// GET /providers/{providerId}/rating-stats?scope=OVERALL,SERVICE — PP → CP request (query params)
+// GET /providers/{providerId}/rating-stats?commentsLimit=20 — PP → CP request (query params)
 // scope: optional, any of OVERALL | SERVICE | FRIENDLINESS | ROOM; left out = all. OVERALL includes the comments;
 //        parts not asked for come back as null.
 // PP → CP response 200 (CP-RATING-M03)
 {
   "providerId": "string",
-  "overall": { "average": "number", "count": "integer" },   // independent 1..5, no presets
+  "overall": { "average": "number|null", "count": "integer" },   // or null when OVERALL not selected; independent 1..5
   "subcategories": {
     "service": {
-      "average": "number", "count": "integer",
+      "average": "number|null", "count": "integer",
       "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ]  // all 6 codes of the subcategory
     },
-    "friendliness": { "average": "number", "count": "integer", "feedback": [] },
-    "room":         { "average": "number", "count": "integer", "feedback": [] }
+    "friendliness": { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ] }, // all 6 codes, or whole category null when not selected
+    "room":         { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ] } // all 6 codes, or whole category null when not selected
   },
   "totalReviews": "integer",            // reviews with no preset selected are still counted
-  "comments": [                         // newest first, up to 20 — PP displays CP's comments (PP-RATING-S01)
+  "comments": [                         // newest first, up to `commentsLimit` per page — PP displays CP's comments (PP-RATING-S01)
     { "reviewId": "string", "overallStars": "integer", "comment": "string", "createdAt": "date-time" }
   ],
   "commentsCursor": "string|null"       // pass back as ?commentsCursor= for older comments
@@ -628,34 +668,153 @@ means, counts, and per-preset-feedback counts/percentages.
 
 **Example**
 
+All scopes selected, provider with no active reviews (all configured feedback options remain present):
+
 ```json
 {
   "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
-  "overall": { "average": 4.3, "count": 128 },
+  "overall": {
+    "average": null,
+    "count": 0
+  },
   "subcategories": {
     "service": {
-      "average": 4.1, "count": 128,
+      "average": null,
+      "count": 0,
       "feedback": [
-        { "optionCode": "SERVICE_HIGH_1", "label": "The food is delicious", "count": 77, "percent": 60.2 },
-        { "optionCode": "SERVICE_HIGH_2", "label": "The services are highly convenient and efficient", "count": 44, "percent": 34.4 }
+        {
+          "optionCode": "SERVICE_LOW_1",
+          "label": "Service was slow",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_LOW_2",
+          "label": "Services were unreliable",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_MID_1",
+          "label": "Service was adequate",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_MID_2",
+          "label": "Service could be more consistent",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_HIGH_1",
+          "label": "The food is delicious",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "SERVICE_HIGH_2",
+          "label": "The services are highly convenient and efficient",
+          "count": 0,
+          "percent": 0
+        }
       ]
     },
-    "friendliness": { "average": 4.6, "count": 128, "feedback": [] },
-    "room":         { "average": 4.2, "count": 128, "feedback": [] }
+    "friendliness": {
+      "average": null,
+      "count": 0,
+      "feedback": [
+        {
+          "optionCode": "FRIENDLINESS_LOW_1",
+          "label": "Staff were unwelcoming",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_LOW_2",
+          "label": "Staff were unhelpful",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_MID_1",
+          "label": "Staff were polite",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_MID_2",
+          "label": "Help was available when requested",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_HIGH_1",
+          "label": "Staff were welcoming",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "FRIENDLINESS_HIGH_2",
+          "label": "Staff went out of their way to help",
+          "count": 0,
+          "percent": 0
+        }
+      ]
+    },
+    "room": {
+      "average": null,
+      "count": 0,
+      "feedback": [
+        {
+          "optionCode": "ROOM_LOW_1",
+          "label": "Room cleanliness needs improvement",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_LOW_2",
+          "label": "Room facilities were poorly maintained",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_MID_1",
+          "label": "Room met basic needs",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_MID_2",
+          "label": "Room comfort was adequate",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_HIGH_1",
+          "label": "Room was clean and comfortable",
+          "count": 0,
+          "percent": 0
+        },
+        {
+          "optionCode": "ROOM_HIGH_2",
+          "label": "Room facilities were well maintained",
+          "count": 0,
+          "percent": 0
+        }
+      ]
+    }
   },
-  "totalReviews": 128,
-  "comments": [
-    { "reviewId": "08333180-7ac3-5070-b414-50e85f380bb8", "overallStars": 5, "comment": "Great location and very friendly staff.",
-      "createdAt": "2027-04-15T02:00:00Z" }
-  ],
-  "commentsCursor": "c_20"
+  "totalReviews": 0,
+  "comments": [],
+  "commentsCursor": null
 }
 ```
 
 **Ultimo — planned  · U · Kafka:** PP sends operation `rating.stats.get` on `cp.requests`; CP
 replies on `cp.responses`, correlated by `correlationId` (CP-RATING-U01, INT-U02/U03). No
 real-time push. **Shard-scoped retrieval:** reviews are sharded by `providerId` (BE-M07), so stats read
-from only the relevant shard (CP-RATING-U02). PP sends only `providerId` (its own id, a UUID) and no shard number;
+from only the relevant shard (CP-RATING-U02). PP sends `providerId` (a provider UUID) with optional `scope`, `commentsCursor` and `commentsLimit` and no shard number;
 CP works out the shard from the lower-case, hyphenated form of `providerId`, so the same provider always lands on
 the same shard. Ultimo rating requests continue through a redundant service
 when the primary fails (CP-RATING §3 / PP-RATING-U01).
@@ -667,7 +826,7 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 {
   "schemaVersion": "1.0", "messageId": "msg_r201", "correlationId": "req_rating_8f2a",
   "operation": "rating.stats.get", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-02T10:15:00Z",
-  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL", "SERVICE"] }
+  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "scope": ["OVERALL"], "commentsLimit": 10 }
 }
 ```
 
@@ -676,12 +835,19 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 {
   "schemaVersion": "1.0", "messageId": "msg_r202", "correlationId": "req_rating_8f2a",
   "operation": "rating.stats.get", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-02T10:15:01Z", "ok": true,
-  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "overall": { "average": 4.3, "count": 128 } }, "error": null
+  "data": { "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "overall": { "average": null, "count": 0 },
+    "subcategories": { "service": null, "friendliness": null, "room": null },
+    "totalReviews": 0, "comments": [], "commentsCursor": null }, "error": null
 }
 ```
 
+**Retrying a Kafka rating request (K3).** If the reply is lost, resend the original request with unchanged IDs and data.
+CP returns the stored reply even if a review has changed since that read. To get current ratings or restart after
+`COMMENTS_CHANGED`, issue a new request with fresh IDs and omit the cursor. For example, if a review is added
+after `msg_r201` was handled, retrying `msg_r201` still returns the empty result above. A fresh read includes the review.
+
 **Agreed with Group 11 (B6):**
-- The path and response shape above. CP calculates; PP displays and never recalculates (PP-RATING-M01).
+- CP calculates and PP displays the result (PP-RATING-M01). Team 11 still needs to review the draft expiry, rounding, null and error refinements.
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
 - PP's REST calls are authenticated with `X-Service-Auth` (A10); on Kafka, PP's own username and password. REST stays the fallback for the Kafka operation.
 - **Provider level (Squad Meeting 2):** a rating request names one `providerId` only, with no branch. A review is about
@@ -815,7 +981,7 @@ S02, PP-BOOK-S01.
     "packageId": "string",
     "version": "integer"
   },
-  "expiresAt": "date-time"                // CP must charge before this time, or request a new quote
+  "expiresAt": "date-time"                // quote deadline for payment.paidAt (7b). Resolve any prior attempt before requesting a replacement quote
 }
 // PP → CP response 409 — Error "INSUFFICIENT_AVAILABILITY"
 ```
@@ -870,31 +1036,55 @@ read with `GET /orders/{orderId}` (7j).
    The browser coming back is **never** taken as proof of payment.
 4. Stripe's signed webhook (7i) settles the attempt: `SUCCEEDED`, after which CP sends 7c by itself, or `FAILED`
    when the checkout page expires unpaid.
-5. CP closes the checkout page at the order's `expiresAt` (the quote's 15 minutes), so nobody pays for an expired
-   quote. Stripe's own shortest page lifetime is 30 minutes, so CP expires the page itself.
+5. CP schedules Checkout closure at the order's `expiresAt` (the 15-minute quote deadline). Closure can race with payment.
+   Confirm the gateway outcome separately. PP evaluates `paidAt` against the quote deadline under R2/R3. A late payment follows `QUOTE_EXPIRED` rejection and return payout.
    To do this, and to hand the same page back to a retry, CP keeps the Checkout Session id and its expiry on the
    payment attempt (`checkout_session_id`, `checkout_expires_at`).
 
 **The payment result page**
 
-- While `paymentStatus` is `PENDING`, the page asks `GET /orders/{orderId}` (7j) again: every **2 seconds** for the
+- On a normal return with `paymentStatus` still `PENDING`, the page asks `GET /orders/{orderId}` (7j) again: every **2 seconds** for the
   first 30 seconds, then every **5 seconds**, for at most **2 minutes**. It stops as soon as the status is
   `SUCCEEDED` or `FAILED`. Stripe's webhook usually arrives within a few seconds.
 - After 2 minutes it stops asking and says the payment is still being confirmed, with a **Check again** button.
   Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
 - While the browser tab is hidden it pauses, and asks once when the tab is shown again.
-- With `cancelled=true` the page does not ask again. **Back to payment** resends `POST /payments` with the **same**
-  Idempotency-Key, which returns the same open checkout page; a new key gets `409 PAYMENT_IN_PROGRESS` while that
-  page is open. After `FAILED`, **Try again** uses a new key.
-- The Premium result page (5a) follows the same rules with `GET /subscriptions/me` and `POST /subscriptions`.
+- **Proposed CP handling after a Checkout return.** On `cancelled=true`, restore the session and read the order once.
+  The flag only means the customer left Checkout. Show the result of that read even if it contradicts the redirect.
+  Do not start another attempt automatically.
+
+  | Result of the order read | What the customer sees |
+  |---|---|
+  | `SUCCEEDED` | Payment received. Show the separate booking status and any payout. |
+  | `PENDING` | Payment still being checked. Offer **Check again** on this order. |
+  | `FAILED` or `NOT_STARTED` while another creation request is unresolved | Keep checking the existing order. Do not create another attempt. |
+  | `FAILED` with no unresolved creation request | Show the confirmed failure. Offer a retry only if the order is still payable. |
+  | `NOT_STARTED` with no unresolved request | No payment started. Return to checkout only while the quote is valid. |
+  | No authoritative result | Keep the result unconfirmed. Restore access or retry the read before offering payment. |
+
+- **Back to payment** can resume an existing open Session while the order is payable. Resend `POST /payments`
+  with the original order and Idempotency-Key. A different key gets `409 PAYMENT_IN_PROGRESS` while the Session is open.
+  If the key is missing, do not manufacture a replacement to resume the attempt. For a retry with a new key, require
+  a confirmed `FAILED` attempt, no unresolved creation request and a still-payable order.
+- **Quote expiry.** Stop offering payment on this quote. Read `GET /orders/{orderId}` before offering a replacement.
+  A deadline or `409 ORDER_EXPIRED` alone cannot establish failure. If the attempt is pending or its outcome is
+  unknown, use the bounded checks above for the existing order. If it succeeded, show that order and any PP rejection or return payout.
+  Offer a fresh order only after CP confirms there was no attempt or that it failed, with no unresolved creation.
+- **Proposed Premium recovery (5a).** Read `GET /subscriptions/me` on return. Use `lastPurchase.purchaseStatus` for
+  this purchase only when `lastPurchase.subscriptionId` matches the saved `subscriptionId` for the current account.
+  A missing or mismatched ID leaves the original attempt unresolved. Do not infer its outcome from a later purchase.
+  Use the original purchase key only for explicit recovery of that same purchase. Do not start another purchase
+  while the result is uncertain. Premium has no booking quote deadline. On `cancelled=true`, make the same
+  authenticated status read before showing a result. A matching `PAID` confirms this purchase. Use the current
+  `membershipTier` separately for access. If the key was lost, check status without generating a replacement key.
 
 **Schema**
 
 ```jsonc
 // POST /payments — Request
 // Header: Idempotency-Key: <uuid> — required; one key per payment attempt, forwarded to Stripe. A retry with the same
-//         key (e.g. after a timeout, or after the customer left Stripe's page) returns the same checkout page and
-//         never charges twice. A new attempt after FAILED uses a new key.
+//         key reuses the same attempt and existing Session when available.
+//         After failure, use a new key only if no creation request is unresolved and the order remains payable.
 {
   "orderId": "string"               // CP checkout order holding the quote (7a)
 }                                    // amount = the quote total, read server-side, never from the client
@@ -904,12 +1094,15 @@ read with `GET /orders/{orderId}` (7j).
   "paymentStatus": "PENDING",       // the result arrives by webhook (7i); read it with GET /orders/{orderId} (7j)
   "amount": {},                      // Money to be charged = the quote total
   "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
-  "checkoutExpiresAt": "date-time"  // = the order's expiresAt; the page is closed after this
+  "checkoutExpiresAt": "date-time"  // planned CP closure deadline = order expiresAt. Verify actual closure separately.
 }
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
-// Response 409 → Error "ORDER_EXPIRED" (past the order's expiresAt — start again with POST /orders)
+// Response 409 → Error "ORDER_EXPIRED" (quote deadline passed). Check the existing order and attempt as above.
 // Response 409 → Error "ALREADY_PAID" (the order already has a successful payment)
 // Response 409 → Error "PAYMENT_IN_PROGRESS" (an attempt with another key is still open — resend that key to get its page back)
+// Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
+// Recheck GET /orders/{orderId}. Retry the same payable attempt explicitly with the original key and order.
+// Resolve any uncertain Session first. A 502 alone never proves failure or authorizes a fresh charge.
 ```
 
 **Example**

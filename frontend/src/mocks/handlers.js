@@ -4,7 +4,9 @@ import { searchHandlers } from './handlers/search'
 import { providerHandlers } from './handlers/provider'
 import { bookingHandlers } from './handlers/booking'
 import { eventHandlers } from './handlers/events'
+import { membershipHandlers } from './handlers/membership'
 import { notificationHandlers } from './handlers/notifications'
+import { paymentHandlers } from './handlers/payment'
 import { reviewHandlers } from './handlers/reviews'
 
 // Mock responses copied from the API contract examples.
@@ -52,6 +54,8 @@ export const handlers = [
   ...searchHandlers,
   ...providerHandlers,
   ...bookingHandlers,
+  ...paymentHandlers,
+  ...membershipHandlers,
   ...reviewHandlers,
   ...eventHandlers,
   ...notificationHandlers,
