@@ -19,14 +19,14 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 
 | Who | What | Details |
 |---|---|---|
-| **Ngọc Tài** | Send Team 11 the questions file (`docs/team11-qna-questions-note.md`): group A once Minh approves PR #66, group C once PR #70 is merged and copied to `SharedDocumentation` | [Team 11](#team-11-and-kafka) |
+| **Ngọc Tài** | Follow up Team 11's answers to the questions file (sent 16 Dec, asked by Mon 21); record them and update the plans | [Team 11](#team-11-and-kafka) |
 | | After PR #70 merges: copy the five contract and agreement files to `SharedDocumentation`; contract lock 2 once Team 11 answers (by Fri 1 Jan) | [Contracts](#api-contract-lock) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: sprint review + retro (card #13), Sprint 3 planning, stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43` (merged); `-37`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
-| | #38: fill §8 of the hosting plan when Team 11 answers; connection test Mon 21 Dec | [Team 11](#team-11-and-kafka) |
+| | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | PR #56 (#44): answer the review comments; it now targets `dev`, so press **Update branch** so CI runs | [Open design PRs](#open-design-prs) |
 | | Re-review PR #61 (#45): changes requested, Nhật Anh answered | [Open design PRs](#open-design-prs) |
@@ -41,14 +41,14 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 
 ## Team 11 and Kafka
 
-**Why:** the broker is due Fri 18 Dec (Team 11 hosts it), the connection test is Mon 21 Dec, real messages 22 – 31 Dec.
+**Why:** Team 11 told us in chat (13 – 15 Dec) that there is **no shared broker during development**: each team runs its own
+Kafka in Docker, and we connect to theirs only at the demo. So the broker date (Fri 18) and the Mon 21 connection test are
+off. Sprint 3 is not affected (it uses the PP stub); the Kafka link from 22 Dec is built on a local broker with the fake PP.
 Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one file is what we send.
 
-- [ ] **Tài:** send the questions file in the squad chat. Group A (Kafka setup, #37 §11) waits for Minh's approval of PR
-  #66; group C (contract details) waits for PR #70 to be merged and the contract files copied to `SharedDocumentation`.
-  Say which numbers are new. Team 11's reply in the chat is the written confirmation; then merge #66 and do #37 §12.
-  Team 11 was first asked to answer by Wed 16 Dec; if the file goes out later, move that date to two days after sending
-  (the broker date stays Fri 18 Dec).
+- [x] **Tài:** questions file and a short chat message sent (16 Dec), answers asked by **Mon 21 Dec**.
+- [ ] **Tài:** record Team 11's answers in the file; then finish PR #66 (#37 §12) and the hosting record (#38 §8).
+  A1 is answered: we connect over LAN. Most urgent now: a joint test date (A4) and the login method (A2).
 - [ ] **Minh:** approve PR #66 (his review comments were answered in `c151c16` and the commits after it).
 - [ ] **Minh (#38):** once Team 11 answers, fill §8 of `docs/infra/38-kafka-hosting-plan.md` (docs commit to `dev`), then
   card #38 can move on.

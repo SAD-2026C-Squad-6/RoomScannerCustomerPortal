@@ -203,8 +203,10 @@ How the SRS rating rules ("two preset feedback options for each rating group") b
 ## 8. Kafka and Team 11
 
 From Squad Meeting 2 (11 / 12 Dec) and the Kafka plans (#37, #38).
-- Team 11 hosts the broker. PP creates our Kafka username and password (SASL/SCRAM over TLS); we don't create Kafka
-  users ourselves. How each team's topic permissions work (who writes and reads which of the 7 topics) is still open:
+- **No shared broker during development** (Team 11, chat, 15 Dec): each team runs its own Kafka in Docker and we connect
+  to theirs only at the demo, over the local network (LAN). Develop against the local broker and fake PP (#39).
+- Team 11 hosts the broker for the demo. PP creates our Kafka username and password; we don't create Kafka users
+  ourselves (mechanism and TLS open, question A2). How each team's topic permissions work (who writes and reads which of the 7 topics) is still open:
   see `docs/team11-qna-questions-note.md`, group A.
 - **Resend rule for all partner calls:** wait 5 s for a reply, then resend up to 3 times after 1, 3 and 9 s, with the
   same `messageId` and `correlationId`. After the last resend, report the partner unavailable and ignore late replies.

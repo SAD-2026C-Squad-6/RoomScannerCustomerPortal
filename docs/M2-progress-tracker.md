@@ -87,7 +87,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Contracts synced (Internal, External, dictionary) | ✓ | PR #59 | |
 | Contract lock 1 (consistency, plain words for Team 11) | … | PR #70 | Minh reviews; then copy to `SharedDocumentation` |
 | Kafka topics and message rules with Team 11 | … | #37 (PR #66) | waits for Minh's approval and Team 11's answers |
-| Kafka hosting, connection test (Mon 21) | … | #38 | broker due Fri 18 from Team 11 |
+| Kafka hosting, joint connection test | … | #38 | Team 11's broker only at the demo, over LAN; test date to agree |
 | Seed-data loader | … | #30 | after migrations #75 – #78 |
 | Backend and frontend Dockerfiles | — | #81 | every build card needs it for Deployment |
 | Partner (PP) stub inside the backend | — | #72 | search and booking use it in Sprint 3 |
@@ -117,7 +117,7 @@ is still open, with its card.
 
 ## 6. Waiting on someone
 
-- **Team 11** (questions file, `docs/team11-qna-questions-note.md`): Kafka setup (group A) blocks #37, #38 and the
+- **Team 11** (questions file, `docs/team11-qna-questions-note.md`): questions sent 16 Dec, answers asked by Mon 21. Kafka setup (group A) blocks #37, #38 and the
   Sprint 4 partner link; contract details (group C) touch #79, #80 and the rating module.
 - **Design PRs still open:** #56 (#44), #61 (#45). Their build cards (#87, #89) can start from the
   branches, but the plans should be merged first.
