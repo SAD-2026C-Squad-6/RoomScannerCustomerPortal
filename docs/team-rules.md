@@ -50,6 +50,8 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
   That is only for docs or editor-only cards. Anything runnable (Docker, infra, code) needs real Docker evidence; for
   example, #28 shows `docker compose up` working.
 - The card's Definition of Done says "Merged to `dev`".
+- **Pull requests on the board (16 Dec)** have two columns of their own: **PR Review** (open) and **Archive** (merged).
+  Cards never go into these two, and PRs never go into the card columns.
 
 **Tracking docs (16 Dec).** After a PR merges, update `docs/M2-progress-tracker.md`, `docs/M2-contribution-tracker.md`
 and the matching item in `docs/team-notes.md`. If your card moves and a file is behind, fix your own cells.
