@@ -162,6 +162,8 @@ GET /orders/{orderId}
 | 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
 | 5 | Still processing | still pending after 2 min | "We're still confirming your payment." | **Check again** |
 
+**`NOT_STARTED`** (a booking's result link was opened before paying): the page does not poll. It shows "This booking has not been paid yet." and **Go to payment**, which opens `/payment`.
+
 On state 2 for a booking, **usePaymentStatus clears the booking draft**. On state 2 for Premium,
 **useMembership** writes the new status to Shared state, so Premium-only pages open at once.
 
@@ -237,7 +239,7 @@ the whole flow can be clicked through. Mock state is kept in sessionStorage, so 
 | `mock-order-failed` | 201 | `FAILED`, `card_declined: insufficient_funds` | 3 |
 | `mock-order-slow` | 201 | always `PENDING` | 1 → 5 |
 | `mock-order-expired` | 409 `ORDER_EXPIRED` | — | checkout error |
-| `mock-order-paid` | 409 `ALREADY_PAID` | — | checkout error |
+| `mock-order-paid` | 409 `ALREADY_PAID` | `SUCCEEDED` | checkout error → 2 |
 | `mock-order-missing` | 404 `ORDER_NOT_FOUND` | 404 `ORDER_NOT_FOUND` | not found |
 
 Same key again → the same `checkoutUrl`; a new key while open → 409 `PAYMENT_IN_PROGRESS`; no key → 400.

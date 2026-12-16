@@ -43,6 +43,11 @@ describe('payment mocks', () => {
     })
   })
 
+  it('shows an already paid order as SUCCEEDED', async () => {
+    await expect(pay(MOCK_ORDER_IDS.paid, 'key-1')).rejects.toMatchObject({ status: 409, code: 'ALREADY_PAID' })
+    await expect(getOrder(MOCK_ORDER_IDS.paid)).resolves.toMatchObject({ paymentStatus: 'SUCCEEDED', status: 'AWAITING_PP' })
+  })
+
   it.each([
     [MOCK_ORDER_IDS.expired, 409, 'ORDER_EXPIRED'],
     [MOCK_ORDER_IDS.paid, 409, 'ALREADY_PAID'],
