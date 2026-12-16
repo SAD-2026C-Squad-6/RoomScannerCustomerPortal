@@ -159,7 +159,7 @@ GET /orders/{orderId}
 | 1 | Processing | `PENDING` / `PENDING_PAYMENT`, < 2 min | Spinner, "Confirming your payment… This can take a few seconds." | — |
 | 2 | Success | `SUCCEEDED` / `PAID` | Booking: "Payment received. Booking request sent to the hotel. You'll get a notification when the hotel confirms." + summary · Premium: "Premium activated · active until [date]" | **View my bookings** · **Go to events** |
 | 3 | Failed | `FAILED` | Red alert "Payment failed: [failureReason]" (the exact cause, CP-MONEY-M01). Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
-| 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Try again**, **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
+| 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
 | 5 | Still processing | still pending after 2 min | "We're still confirming your payment." | **Check again** |
 
 On state 2 for a booking, **usePaymentStatus clears the booking draft**. On state 2 for Premium,
@@ -220,7 +220,7 @@ Payment (FE-M02). The Payment module keeps the Premium Idempotency-Key (`payment
 | Button | Link | What PaymentCheckout does |
 |---|---|---|
 | **Back to payment** (state 4) | `/premium/checkout?resume=true` | Resends `POST /subscriptions` with the **same** key → the same open Stripe page |
-| **Try again** (states 3, 4) | `/premium/checkout` | Shows the checkout; **Pay with Stripe** uses a **new** key |
+| **Try again** (state 3) | `/premium/checkout` | Shows the checkout; **Pay with Stripe** uses a **new** key |
 
 ---
 
