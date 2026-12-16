@@ -148,4 +148,4 @@ This plan supports reproducible Docker deployment and cross-team API integration
 | Transport test evidence / later application test evidence | Not run |
 | Tài review + PR/merge reference | Pending |
 
-Tài asks Team 11 to confirm these points in the squad chat (tracked in `docs/team-notes.md`); record their answers here.
+Tài asks Team 11 to confirm these points in the squad chat (tracked in `docs/team11-qna-questions-note.md` and `docs/team-notes.md`); record their answers here.
