@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Tue 15 Dec 2026 (Sprint 2 closing)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Wed 16 Dec 2026 (Sprint 3 planning)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -105,28 +105,28 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #25 | Repo layout, branch rules, README (PR #48) | 11 Dec | **Do** ✓ 12 Dec | Review ✓ 12 Dec | **Do** ✓ 12 Dec | Review ✓ 12 Dec |
-| #28 | docker-compose for the data stores (PR #60) | 12 Dec | **Do** … (PR #60; both review rounds answered in `3fe7f27`, waiting for approval) | Review ✓ 14 Dec (2 rounds; no blocker left, approval pending) | | |
-| #30 | Seed-data loader | 14 Dec | Review — | | | **Do** — (not started; needs #32 and #26: carry over) |
+| #28 | docker-compose for the data stores (PR #60) | 12 Dec | **Do** ✓ 15 Dec (both review rounds answered in `3fe7f27`) | Review ✓ 15 Dec (2 rounds, then approved) | | |
+| #30 | Seed-data loader | 14 Dec | Review — | | | **Do** … (in progress; the plan #32 and the Flyway skeleton #26 are merged; carried into Sprint 3) |
 | #31 | CI: build and test frontend and backend (PR #54) | 13 Dec | | Review ✓ 13 Dec (comment review) | **Do** ✓ 12 Dec | Review ✓ 12 Dec ⚠ |
-| #32 | Seed-data plan | 11 Dec | Review … (fake PP mapping proposed on the card, 15 Dec) | | | **Do** … (plan on branch `docs/32-nhatanh-seed-data-plan`, no PR yet; overdue, carry over) |
-| #37 | Freeze Kafka topics and message shapes with Team 11 (PR #66) | 14 Dec | **Do** … (PR #66; review answered in `c151c16`; then the Team 11 message) | Review ✓ 14 Dec | | |
+| #32 | Seed-data plan (PR #69) | 11 Dec | Review ✓ 16 Dec (two rounds: fixes, then approved) | | | **Do** ✓ 16 Dec (late; Minh's password format and Tài's four fixes included) |
+| #37 | Freeze Kafka topics and message shapes with Team 11 (PR #66) | 14 Dec | **Do** … (PR #66 open; Minh's review answered; then the Team 11 questions file) | Review ✓ 14 Dec (comments; approval pending) | | |
 | #38 | Agree where Kafka runs (PR #53) | 12 Dec | Review ✓ 13 Dec | **Do** ✓ 13 Dec (plan; card open until Team 11 confirms) | | |
-| #39 | Plan the fake Provider Portal responder (PR #68) | 14 Dec | **Do** … (PR #68; review answered in `2444413`) | Review ✓ 14 Dec | | |
+| #39 | Plan the fake Provider Portal responder (PR #68) | 14 Dec | **Do** ✓ 15 Dec | Review ✓ 15 Dec (approved after several comment rounds) | | |
 
 #### Back-end development (skeleton and module design)
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| #26 | Backend skeleton: Spring Boot, one package per module (PR #63) | 12 Dec | **Do** … (PR #63; both review rounds answered in `5d0b205`, M1 package rule) | Review ✓ 14 Dec (2 rounds; re-review pending) | | |
-| #29 | Dev profile with a fake signed-in user (PR #67) | 13 Dec | Review — | **Do** … (draft PR #67) | | |
+| #26 | Backend skeleton: Spring Boot, one package per module (PR #63) | 12 Dec | **Do** ✓ 15 Dec (both review rounds answered in `5d0b205`, M1 package rule) | Review ✓ 15 Dec (2 rounds, then approved) | | |
+| #29 | Dev profile with a fake signed-in user (PR #67) | 13 Dec | Review ✓ 15 Dec | **Do** ✓ 15 Dec | | |
 | #33 | Interface + DTOs: `BookingPaymentApi.paySubscription` used by Premium (PR #65; first titled "payment port") | 13 Dec | **Do** ✓ 15 Dec | | Review ✓ 15 Dec | |
-| #34 | Interface + DTOs: Premium & events (PR #57) | 13 Dec | Review ✓ 13 Dec (approval reset by later commits; package rule 14 Dec) | | **Do** … (PR #57; package rename asked 14 Dec) | Review ✓ 14 Dec (Premium eligibility; approval reset) |
-| #35 | Interface + DTOs: notifications (PR #62) | 13 Dec | | Review ✓ 14 Dec (comment review) | | **Do** … (PR #62; module rename asked 14 Dec) |
+| #34 | Interface + DTOs: Premium & events (PR #57) | 13 Dec | Review ✓ 15 Dec (approved again after the package rename) | | **Do** ✓ 16 Dec | Review ✓ 16 Dec (Premium eligibility; approved) |
+| #35 | Interface + DTOs: notifications (PR #62) | 13 Dec | Review ✓ 16 Dec ⚠ (approved and merged; Minh had no blocker) | Review ✓ 15 Dec (comment review, "no further blocker") | | **Do** ✓ 16 Dec |
 | #36 | Interface + DTOs: rating read (PR #52) | 13 Dec | Review ✓ 13 Dec | **Do** ✓ 14 Dec | | Review ✓ 14 Dec |
-| #40 | Security plan: JWE tokens and lockout (PR #49) | 13 Dec | Review ✓ 14 Dec (approved; changes requested 13 Dec) | **Do** … (in PR) | Review ✓ 13 Dec (changes requested; re-review pending) | |
+| #40 | Security plan: JWE tokens and lockout (PR #49) | 13 Dec | Review ✓ 14 Dec (approved; changes requested 13 Dec) | **Do** ✓ 15 Dec | Review ✓ 14 Dec (approved; changes requested 13 Dec) | |
 | #40 | Account/profile contract addendum (PR #58) | 13 Dec | Review ✓ 13 Dec | **Do** ✓ 13 Dec | Review ✓ 12 Dec | |
-| #41 | Google SSO plan (PR #50) | 13 Dec | Review ✓ 14 Dec (approved again after Minh's fixes) | **Do** … (in PR) | Review ✓ 13 Dec (approval reset by new commits; re-review pending) | |
-| #42 | WebSocket connection and auth plan (PR #51) | 13 Dec | Review ✓ 14 Dec (approved again after Minh's fixes) | **Do** … (in PR) | | Review … (frontend points answered 14 Dec; approval pending) |
+| #41 | Google SSO plan (PR #50) | 13 Dec | Review ✓ 14 Dec (approved again after Minh's fixes) | **Do** ✓ 15 Dec | Review ✓ 14 Dec (approved) | |
+| #42 | WebSocket connection and auth plan (PR #51) | 13 Dec | Review ✓ 14 Dec (approved again after Minh's fixes) | **Do** ✓ 16 Dec | | Review ✓ 16 Dec (frontend points answered, approved) |
 
 #### Front-end development (skeleton and page design)
 
@@ -136,7 +136,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #43 | Components + API calls: payment and Premium pages (PR #55) | 13 Dec | | | **Do** … (in PR) | Review — |
 | #44 | Components + API calls: account pages and layout (PR #56) | 13 Dec | | | **Do** … (in PR, stacked on #55) | Review — |
 | #45 | Components + API calls: search, booking, my bookings (PR #61) | 13 Dec | | | Review — | **Do** … (in PR) |
-| #46 | Components + API calls: reviews, events, notifications (PR #64) | 13 Dec | | | Review — | **Do** … (in PR) |
+| #46 | Components + API calls: reviews, events, notifications (PR #64) | 13 Dec | | Review ✓ 15 Dec ⚠ (comment review) | Review ✓ 14 Dec | **Do** ✓ 15 Dec |
 
 #### Reporting, teamwork and records
 
@@ -146,20 +146,23 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #24 | Viva prep: cross-explain the design (carried over) | 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec |
 | #2 | Internal stand-up minutes (recurring) | each meeting | **Do** … | Review … | Review … | Review … |
 | #13 | Sprint review and retro minutes | 19 Dec | **Do** … | **Do** … | Review — | Review — |
-| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #52, #53, #54, #58; small fixes on #49–#53, #57, #58; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/team11-qna-questions-note.md`) | | | |
+| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #49, #50, #51, #52, #53, #54, #57, #58, #60, #62, #63, #64, #65, #67, #68, #69; small fixes on #49–#53, #55–#57, #62, #68; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/team11-qna-questions-note.md`) | | | |
 
 **Notes (⚠):**
 - **#31:** the card names Kiếm Minh as reviewer. Nhật Anh reviewed and approved PR #54 first (approval reset when the PR moved to `dev`), and Minh then reviewed it too (comment review, 13 Dec). Count Nhật Anh's as an extra review.
 - **#27:** Kiếm Minh wasn't the card's reviewer, but he reviewed PR #47 as well and found 4 issues, all fixed before merge. Count it as an extra review.
+- **#35:** the card names Kiếm Minh as reviewer; he reviewed PR #62 twice (14 and 15 Dec) with comments and "no further blocker", and Tài approved and merged it (16 Dec). Count Tài's as an extra review.
+- **#46:** the card names Edward as reviewer (approved 14 Dec); Kiếm Minh also reviewed PR #64 (comment review, 15 Dec). Count his as an extra review.
 - **#25, #31:** Nhật Anh's approvals were reset when the PRs were retargeted to `dev` (12 Dec), so keep the screenshot as evidence.
 
 ### Sprint 3 (15 – 21 Dec)
 
-**DRAFT for the Sprint 3 planning meeting (Wed 16 Dec), not agreed yet.** Goal (§1): Simplex + Medium core, seed data.
-"new" = a card to create at the meeting. Hand-off cards (backend used by a frontend page) have a backend and a frontend
-reviewer. Ultimo work (Google sign-in, WebSocket, review shards + cache, 2-month reminder, event notices over Kafka,
-end-to-end test with Team 11) is Sprint 4. So is the real partner link over Kafka: in Sprint 3 the backend talks to a
-PP stub inside the backend, because the Kafka contract waits for Team 11's answer (#37).
+**Plan for Sprint 3, adopted at the planning meeting on Wed 16 Dec; the cards are #71 – #89 (created the same day).**
+Goal (§1): Simplex + Medium core, seed data. Owners can still be readjusted: change the card and this table together.
+Hand-off cards (backend used by a frontend page) have a backend and a frontend reviewer. Ultimo work (Google sign-in,
+WebSocket, review shards + cache, 2-month reminder, event notices over Kafka, end-to-end test with Team 11) is Sprint 4.
+So is the real partner link over Kafka: in Sprint 3 the backend talks to a PP stub inside the backend, because the
+Kafka contract waits for Team 11's answer (#37).
 
 **Coverage check (16 Dec), against the Simplex and Medium endpoints in `Team12_API_Endpoints.md`:** registration,
 login, logout, lockout, profile + avatar, search, provider rooms, cities, quote, order, payment + Stripe webhook,
@@ -178,48 +181,58 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| #32 | Seed-data plan (incl. the fake PP mapping) | Thu 17 Dec | Review | | | **Do** |
-| #30 | Seed-data loader (Flyway dev location) | Sat 19 Dec | Review | | | **Do** |
+| #30 | Seed-data loader (Flyway dev location; the plan #32 is merged) | Sat 19 Dec | Review | | | **Do** |
 | #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** | | |
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: fill §8 with Team 11's answers; connection test | Mon 21 Dec | Review | **Do** | | |
-| #33 – #36, #40 – #46 | Sprint 2 design PRs still open (#51, #55, #56, #57, #61, #62, #68): merge as approved | Thu 17 Dec | per card | per card | per card | per card |
+| #43 – #45 | Sprint 2 design PRs still open (#55, #56, #61): merge as approved; their build cards are below | Thu 17 Dec | Review (#43 – #45, lead review) | | **Do** (#43, #44), Review (#45) | **Do** (#45), Review (#43, #44) |
+| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
 
-#### New build cards
+#### New build cards (#71 – #89)
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| new | Interface stubs so everyone codes in parallel: interface, DTOs and a dev stub for each module others call (Minh's point 5, 15 Dec). Tài: `BookingPaymentApi` (#33 §8) + `SearchApi` with `timeZoneOf` + a dev stub of the partner (PP) interface that answers from the seed data, so booking and search work without Kafka (favourites need it for `notify_at` already in Sprint 3, Edward's point 3); Minh: `AccountApi`; Edward: `PremiumApi` / `EventApi` (his PR A); Nhật Anh: `NotificationApi` incl. `notifyPremiumActivated` + `EmailSender` | Thu 17 Dec | **Do** | **Do** | **Do** | **Do** |
-| new | Database migrations for each module from the data dictionary, so the seed has tables (Minh's point 1, 15 Dec). Tài: bookingpayment + shared; Minh: account (the review schema on both shards + bucket map is optional here; it moves to Sprint 4 with the review module unless Minh already has it); Edward: premium / events (his PR A, Thu 17); Nhật Anh: notifications. Order matters: `customer` (Minh) and `city` (Tài) go first, because other tables point to them | Fri 18 Dec | **Do** | **Do** | **Do** | **Do** |
-| new | Data dictionary update: add `expiry_notified_at`, `payment_ref` and `failure_reason` to `premium_subscription` (agreed in PR #69 and the #33 doc, not in the dictionary yet), so Edward's migration matches it (Edward's point 2) | Thu 17 Dec | **Do** | | Review | |
-| new | Booking & payment core: quote → order (`POST /orders`, `GET /orders/{id}`) → Stripe sandbox payment + the Stripe webhook (also activates Premium) → booking command, against the partner (PP) stub; `GET /bookings/me` for the My Bookings page (CP-BOOK-S01/S02, CP-MONEY-M01; hand-off to #43 / #45 pages) | Sun 20 Dec | **Do** | Review (BE) | Review (FE) | |
-| new | Search backend: cities from the database (and the real `timeZoneOf` from the `city` table); search and provider rooms through the partner (PP) stub, later the Kafka client (Minh's point 3, 15 Dec: this card was missing) | Sun 20 Dec | **Do** | Review | | |
-| new | Backend and frontend Dockerfiles, added to Compose, so the Kafka connection test (#38) runs from the backend container and every card can pass the Deployment stage (Minh's point 4, 15 Dec; Edward's point 7). Minh owns it: it sets up his own #38 test | Sat 19 Dec | Review | **Do** | | |
-| new | Account + security: register, activate, login, logout, refresh cookie, lockout (CP-REG-S01–S04 / M01–M04, CP-LOGIN-S01/S02 / M01–M04; #40; hand-off to #44 pages) | Sun 20 Dec | Review (BE) | **Do** | Review (FE) | |
-| new | Profile backend: `GET` / `PUT /customers/me`, `passportNumberMasked`, avatar upload (JPEG / PNG, 5 MiB, resized to 256×256 in RustFS) (CP-PROFILE-S01 / M01; gap found 16 Dec). Backend for Edward's own #44 pages, inside Minh's account module | Sun 20 Dec | | Review | **Do** | |
-| #59 | Contract sync: Internal / External contracts, dictionary (PR #59) | Thu 17 Dec | Review | **Do** | | |
-| new | Premium & events module (#34), in 3 PRs (Edward's point 1). **A:** migrations + `PremiumApi` / `EventApi` with stubs (Thu 17, in the two shared rows above); **B:** Premium subscriptions (PR Sat 19); **C:** events list, favourites, admin events (PR Sun 20). If late, admin events moves to Sprint 4 first (no page uses it yet; the seed puts events straight into the database) | Sat 19 / Sun 20 Dec | Review | | **Do** | |
-| new | Payment and Premium pages (#43). Premium joins the real backend in Sprint 3 (with the payment stub): the first end-to-end flow for the demo. Booking payment stays on MSW mocks, because Booking & payment core is only due Mon 21; it joins the real backend in Sprint 4 (Edward's point 4) | Sun 20 Dec | | | **Do** | Review |
-| new | Account pages and layout (#44) on MSW mocks, plus the frontend switch to cookie + CSRF sessions (`httpClient`, `authStore`, restoring the session, the new logout, `profileStore`, store reset), after PR #59 merges (Edward's point 5) | Sun 20 Dec | | Review | **Do** | |
-| new | Notifications core (#35): inbox, mark as read, Mailtrap emails | Sun 20 Dec | | Review | | **Do** |
-| new | Search, booking and My Bookings pages (#45): the code already in PR #61 plus the code changes listed in `docs/frontend/search-booking-pages.md` §8 (no `rating-stats` call for guests, `roomLink` in the draft, `RatingLabel`, the `bookingDraftStore.js` comment, `ui/my-bookings`) | Sun 20 Dec | | | Review | **Do** |
+| #72 | Interface stubs: `BookingPaymentApi`, `SearchApi` (`timeZoneOf`) and the partner (PP) stub | Thu 17 Dec | **Do** | | Review | |
+| #71 | Interface stub: `AccountApi` | Thu 17 Dec | Review | **Do** | | |
+| #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) | Thu 17 Dec | Review | | **Do** | |
+| #74 | Interface stubs: `NotificationApi`, push and email | Thu 17 Dec | | Review | | **Do** |
+| #75 | Migrations: bookingpayment and shared tables (`city` first) | Fri 18 Dec | **Do** | Review | | |
+| #76 | Migrations: account and customer tables (review shards optional) | Fri 18 Dec | Review | **Do** | | |
+| #77 | Migrations: premium and events tables (after `customer` #76 and `city` #75; `payment_attempt` points at `premium_subscription`) | Fri 18 Dec | **Do** | | | Review |
+| #78 | Migrations: notification tables | Fri 18 Dec | | Review | | **Do** |
+| #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) | Sat 19 Dec | | **Do** | Review | |
+| #84 | Premium subscriptions (Premium & events, part B) | Sat 19 Dec | Review | | **Do** | |
+| #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages) | Sun 20 Dec | **Do** | Review (BE) | Review (FE) | |
+| #80 | Search backend: cities, search, provider rooms (PP stub from #72; real `timeZoneOf`) | Sun 20 Dec | | Review | | **Do** |
+| #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) | Sun 20 Dec | Review (BE) | **Do** | Review (FE) | |
+| #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) | Sun 20 Dec | Review (BE) | **Do** | Review (FE) | |
+| #85 | Events, favourites and admin events (Premium & events, part C; admin events moves to Sprint 4 first if late) | Sun 20 Dec | Review | | **Do** | |
+| #86 | Payment and Premium pages (#43 plan): Premium on the real backend, booking payment on MSW mocks | Sun 20 Dec | | | **Do** | Review |
+| #87 | Account pages and layout (#44 plan) + cookie / CSRF sessions | Sun 20 Dec | | | **Do** | Review |
+| #88 | Notifications core: inbox, mark as read, Mailtrap emails | Sun 20 Dec | | Review | | **Do** |
+| #89 | Search, booking and My Bookings pages (#45 plan): the code on the #45 branch plus the §8 changes in `docs/frontend/search-booking-pages.md` | Sun 20 Dec | | | Review | **Do** |
 | #13, #2 | Sprint review / retro minutes, stand-up minutes | each meeting | **Do** | **Do** | | |
 
-**Load check (to discuss, 16 Dec):** rough sizes: small = 1, medium = 2, large = 3.
+Contract sync (PR #59, Minh) was merged on 15 Dec, and it added the three `premium_subscription` columns to the data
+dictionary, so no separate dictionary card is needed.
 
-| Person | Sprint 3 work | Points |
+**Load check (16 Dec, after rebalancing).** Points are the board's Estimate: XS = 1, S = 2, M = 3, L = 5. The first split
+had Edward at 18 against 10 – 13 for the others; on 16 Dec four cards changed hands (#80 Tài → Nhật Anh, #83 Edward →
+Minh, #77 Edward → Tài) and two reviewers were swapped (#87, #81).
+
+| Person | Sprint 3 cards | Points |
 |---|---|---|
-| Ngọc Tài | #37 1, stubs + PP stub 1, migrations 2, dictionary update 1, Booking & payment core 3 (now with My Bookings), Search backend 2, minutes 1 | 11 + lead work (about 7 reviews, merges, Team 11) |
-| Kiếm Minh | #29 1 (only if needed), #38 2, stub 1, migrations 1, Account + security 3, #59 2, Dockerfiles 2, minutes 1 | 13 |
-| Edward | Premium A/B/C 6, #43 2, #44 + cookie / CSRF switch 3, profile backend 2 | 13 |
-| Nhật Anh | #32 2, #30 2, stub 1, migrations 1, Notifications core 2, #45 pages 2 | 10 |
+| Ngọc Tài | #72 3, #75 2, #77 2, #79 5 · #37 3 | **15** + lead work |
+| Kiếm Minh | #71 1, #76 2, #81 2, #82 5, #83 2 · #38 2, #29 1 (only if needed) | **15** |
+| Edward | #73 2, #84 3, #85 3, #86 3, #87 3 | **14** |
+| Nhật Anh | #74 2, #78 1, #80 3, #88 3, #89 3 · #30 2 | **14** |
 
-The first draft gave Tài 19 points. To even it out, the partner client over Kafka and the fake PP responder move to
-Sprint 4 (they need the frozen Kafka contract, and they belong with the end-to-end test), the `BookingReviewReadApi`
-stub moves with the review module, and the Dockerfiles go to Minh. Minh puts auth first, so the review module's code is
-Sprint 4. The seed matters most and is already late: check on it at each stand-up. If one runs late, the pull-forward
-rule works the other way too: move the lowest card into the first days of Sprint 4 (admin events first, then account
-pages) rather than slipping the seed. Both are Simplex, so they move, never drop.
+Board points count cards only. Tài's lead work (about 7 reviews, merges, Team 11, the contract files) and Minh's reviews
+are not in the numbers, so their real load is higher. Reviews per person: Tài 7, Minh 6, Edward 6, Nhật Anh 3.
+The seed matters most and is already late: check on it at each stand-up. Nhật Anh's seed loader (#30) comes first; if
+she runs short, the search backend (#80) is the card to move back. If anyone runs late, the pull-forward rule works the
+other way too: move the lowest card into the first days of Sprint 4 (admin events first, then the account pages) rather
+than slipping the seed. Both are Simplex, so they move, never drop.
 
 ### Sprint 4 (22 – 31 Dec)
 
