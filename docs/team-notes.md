@@ -24,14 +24,15 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: sprint review + retro (card #13), Sprint 3 planning, stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
-| | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39` (merged); `-37`, `-43`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
+| | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43` (merged); `-37`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; connection test Mon 21 Dec | [Team 11](#team-11-and-kafka) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | Answer the review comments on PR #55 (#43) and PR #56 (#44); after #55 merges, point #56 at `dev` (it is stacked on #55) | [Open design PRs](#open-design-prs) |
+| **Edward** | PR #56 (#44): answer the review comments; it now targets `dev`, so press **Update branch** so CI runs | [Open design PRs](#open-design-prs) |
 | | Re-review PR #61 (#45): changes requested, Nhật Anh answered | [Open design PRs](#open-design-prs) |
 | | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
-| **Nhật Anh** | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | Review PR #56 (#44) | [Open design PRs](#open-design-prs) |
+| | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
 | | PR #61 (#45): use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (now part of card #89) | [Open design PRs](#open-design-prs) |
 | | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
 | **Everyone** | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
@@ -70,8 +71,9 @@ line extended (13 Dec paging, the open list).
 
 ## Open design PRs
 
-- [ ] **Edward:** PR #55 (#43 payment and Premium pages) and PR #56 (#44 account pages, stacked on #55): answer the review
-  comments; once #55 is merged, point #56 at `dev`.
+- [ ] **Edward:** PR #56 (#44 account pages): answer the review comments. It was stacked on #55; since #55 merged (16 Dec) it
+  targets `dev`. CI has not run since the change, so press **Update branch**.
+- [ ] **Nhật Anh:** review PR #56 (card reviewer).
 - [ ] **Edward:** re-review **PR #61** (#45 search, booking, my bookings): changes requested earlier, Nhật Anh answered and
   moved the code changes to the Sprint 3 card #89.
 - [ ] **Nhật Anh (#61 / #89):** use the shared `RatingLabel` in `ProviderHeader` and `ProviderCard`; rename
@@ -121,7 +123,7 @@ the PNGs.
   package rule); change (open PRs earlier, approve instead of only commenting when there is no blocker, small PRs). Also
   the Sprint 3 planning meeting. Stand-up minutes go on card #2. Save in `docs/meeting-minutes/`.
 - [ ] **Tài:** after the PRs behind them merge, remove the local work folders: `RSCP-33`, `RSCP-34`, `RSCP-35`,
-  `RSCP-39` now; `RSCP-37` (PR #66), `RSCP-43` (#55), `RSCP-44` (#56) later (`git worktree remove`).
+  `RSCP-39`, `RSCP-43` now; `RSCP-37` (PR #66), `RSCP-44` (#56) later (`git worktree remove`).
 - [ ] **After the sprint:** delete merged branches, including `Tai-review-docs`.
 
 ---
@@ -130,6 +132,8 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **16 Dec — #43 payment and Premium pages plan** merged (PR #55): Nhật Anh reviewed, fixed three points and approved; card
+  moved to Done. Its pages are card #86. **Edward:** `git pull` if you go back to that branch.
 - **16 Dec — Progress tracker by module** created (`docs/M2-progress-tracker.md`); rules moved to `docs/team-rules.md`.
 - **16 Dec — Sprint 3 plan adopted:** cards #71 – #89 created, load rebalanced (15 / 15 / 14 / 14 points), gap check done.
 - **15 – 16 Dec — Sprint 2 reviews and merges:** #49, #50, #51, #52, #57, #59, #60, #62, #63, #64, #65, #67, #68 and #69
