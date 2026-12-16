@@ -5,6 +5,7 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
 - **Contribution table (§3):** the same information as the marker's Teamwork Contribution sheet (members side by side, task, target date, date completed), kept up to date as we go. At submission it is copied into `docs/template/TeamworkContribution.xlsx`.
+- **Progress by module:** how far each backend and frontend module has got is in `docs/M2-progress-tracker.md`; this file tracks people, that one tracks the product.
 - **Interview prep (§4):** in the M2 interview the lecturer asks each member about **every task their name is on**, as worker or reviewer (M2-P01 to P04). A member who can't explain their own task is treated as not having taken part.
 
 **Rule:** this file must match the board. The worker and reviewers are the card's Owner · Assignee · Reviewer line. If someone else reviewed or helped, write it down and mark it ⚠, so the sheet and the cards never disagree (that mismatch confused the M1 interview).

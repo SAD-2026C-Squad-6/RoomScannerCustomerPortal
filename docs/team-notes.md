@@ -11,6 +11,10 @@ Things everyone needs to know or act on that don't fit a single card: decisions 
 
 ## Open notes
 
+### 16 Dec — Progress tracker by module
+**For:** everyone
+- [ ] **New file `docs/M2-progress-tracker.md`:** one table for the backend modules and one for the frontend modules, with each step (design, contract, tables, interface, code, tests, Docker / plan, mocks, pages, real backend, mobile + desktop, Docker), the card for each step, and what the rubric checks per feature. Tài updates it at each stand-up and when a card reaches Done; if your card moves and the file is behind, fix your own cells.
+
 ### 16 Dec — API contract: plain words before the 1 Jan deadline (PR #59 follow-ups)
 **For:** Minh (contract owner), Tài (checks before it goes to the squad repo)
 - [ ] **External contract:** it still cites our internal decision codes from `PP-agreement-notes.md` ("decision A9", "(B6)", "(A10)" and so on, 29 places). Team 11 doesn't know these codes. Replace each with the rule in words (or with the Agreement's own item number, e.g. E4, which Team 11 can see). These were already on `dev` before PR #59, so #59 merged without this.
