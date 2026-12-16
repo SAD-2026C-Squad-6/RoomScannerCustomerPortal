@@ -6,7 +6,9 @@ import { clearMockState, readMockState, writeMockState } from '../mockState'
 // addendum accepted on 13 Dec (docs/api-contract/Account-Profile-Addendum-Proposed.md §6–§7, PR #58):
 // GET /customers/me, PUT /customers/me, POST /customers/me/avatar.
 // Saved changes (phone, country, avatar) are kept in sessionStorage, so a reload shows them.
+// That is only for the mocks: the real pages keep the profile in memory (addendum §7).
 // Birthday and the masked passport are read only and are never stored in the browser.
+// Signed in as no-passport@example.com, the profile has no passport ("Not provided").
 
 const STATE = 'profile'
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024 // 5 MiB
@@ -43,7 +45,12 @@ export function resetProfileMocks() {
 }
 
 const readProfile = () => readMockState(STATE, initialProfile())
-const withReadOnly = (profile) => ({ ...profile, ...READ_ONLY })
+const NO_PASSPORT_TOKEN = 'mock-access-token-no-passport' // MOCK_TOKENS.noPassport in auth.js
+const withReadOnly = (profile, request) => ({
+  ...profile,
+  ...READ_ONLY,
+  ...(request?.headers.get('Authorization') === `Bearer ${NO_PASSPORT_TOKEN}` ? { passportNumberMasked: null } : {}),
+})
 
 // Checks the uploaded file; returns null when it can be saved.
 // Kept apart from the handler so tests can check it: jsdom cannot read multipart bodies.
@@ -65,7 +72,7 @@ export function avatarProblem(file) {
 
 export const profileHandlers = [
   // GET /customers/me
-  http.get(url(API_PATHS.customers.me), () => HttpResponse.json(withReadOnly(readProfile()))),
+  http.get(url(API_PATHS.customers.me), ({ request }) => HttpResponse.json(withReadOnly(readProfile(), request))),
 
   // PUT /customers/me — only phone and countryOfResidence can change
   http.put(url(API_PATHS.customers.me), async ({ request }) => {
@@ -85,7 +92,7 @@ export const profileHandlers = [
     if (body.phone) saved.phone = body.phone
     if (body.countryOfResidence) saved.countryOfResidence = body.countryOfResidence
     writeMockState(STATE, saved)
-    return HttpResponse.json(withReadOnly(saved))
+    return HttpResponse.json(withReadOnly(saved, request))
   }),
 
   // POST /customers/me/avatar — multipart/form-data, field "file"

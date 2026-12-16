@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { API_PATHS } from '../../shared/config/apiPaths'
 import { httpClient } from '../../shared/http/httpClient'
-import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from './auth'
+import { MOCK_ACCOUNTS, MOCK_TICKETS, MOCK_TOKENS, resetAuthMocks } from './auth'
 
 // The account mocks must answer like the API contract (§1, §2), so pages built on them
 // keep working when the real backend replaces them.
@@ -109,11 +109,45 @@ describe('auth mocks', () => {
   })
 
   describe('Google sign-in', () => {
-    it('signs in an existing Google account and sends a new one to register', async () => {
-      await expect(httpClient.post(API_PATHS.auth.ssoSession, { ticket: MOCK_TICKETS.ssoLogin })).resolves.toMatchObject({ role: 'CUSTOMER' })
-      await expect(httpClient.post(API_PATHS.auth.ssoSession, { ticket: MOCK_TICKETS.ssoNew })).rejects.toMatchObject({
-        status: 404,
-        code: 'SSO_NOT_REGISTERED',
+    const ssoSession = (ticket) => httpClient.post(API_PATHS.auth.ssoSession, { ticket })
+    const ssoRegister = (ticket, number = '912345678') =>
+      httpClient.post(API_PATHS.auth.ssoRegister, {
+        ticket,
+        phone: { callingCode: '+84', number },
+        countryOfResidence: 'VN',
+        birthday: '2001-04-06',
+      })
+
+    it('signs in an existing Google account', async () => {
+      await expect(ssoSession(MOCK_TICKETS.ssoLogin)).resolves.toMatchObject({ role: 'CUSTOMER' })
+    })
+
+    it('rejects a ticket sent to the wrong endpoint with 401, and the right endpoint still takes it', async () => {
+      await expect(ssoSession(MOCK_TICKETS.ssoNew)).rejects.toMatchObject({ status: 401, code: 'SSO_TICKET_INVALID' })
+      await expect(ssoRegister(MOCK_TICKETS.ssoLogin)).rejects.toMatchObject({ status: 401, code: 'SSO_TICKET_INVALID' })
+      await expect(ssoRegister(MOCK_TICKETS.ssoNew)).resolves.toMatchObject({ authMethod: 'SSO' })
+    })
+
+    it.each([
+      ['no account any more', () => ssoSession(MOCK_TICKETS.ssoNotRegistered), 404, 'SSO_NOT_REGISTERED'],
+      ['an account that cannot use Google', () => ssoSession(MOCK_TICKETS.ssoAccountUnavailable), 403, 'SSO_ACCOUNT_UNAVAILABLE'],
+      ['Google sign-in down (session)', () => ssoSession(MOCK_TICKETS.ssoDown), 503, 'SSO_UNAVAILABLE'],
+      ['an already registered Google account', () => ssoRegister(MOCK_TICKETS.ssoAlreadyRegistered), 409, 'SSO_ALREADY_REGISTERED'],
+      ['an email taken meanwhile', () => ssoRegister(MOCK_TICKETS.ssoAccountConflict), 409, 'SSO_ACCOUNT_CONFLICT'],
+      ['Google sign-in down (register)', () => ssoRegister(MOCK_TICKETS.ssoDown), 503, 'SSO_UNAVAILABLE'],
+    ])('answers %s', async (_, call, status, code) => {
+      await expect(call()).rejects.toMatchObject({ status, code })
+    })
+
+    it('tells a duplicate phone that can be corrected from one that needs a new Google sign-in', async () => {
+      await expect(ssoRegister(MOCK_TICKETS.ssoNew, '999999999')).rejects.toMatchObject({
+        status: 409,
+        code: 'DUPLICATE_PHONE',
+        details: [{ field: 'phone', issue: 'already_registered' }],
+      })
+      await expect(ssoRegister(MOCK_TICKETS.ssoNew, '888888888')).rejects.toMatchObject({
+        status: 409,
+        details: [{ field: 'phone', issue: 'restart_sso' }],
       })
     })
 
@@ -128,6 +162,32 @@ describe('auth mocks', () => {
 
     it('rejects an unknown or used ticket', async () => {
       await expect(httpClient.post(API_PATHS.auth.ssoSession, { ticket: 'old' })).rejects.toMatchObject({ status: 401, code: 'SSO_TICKET_INVALID' })
+    })
+  })
+
+  describe('sign-out recovery (#40 §7)', () => {
+    const logout = (accessToken) =>
+      httpClient.post(API_PATHS.auth.logout, null, { headers: { Authorization: `Bearer ${accessToken}` } })
+    const refresh = (refreshToken) => httpClient.post(API_PATHS.auth.refresh, { refreshToken })
+
+    it('signs the recovery accounts in with the tokens that make sign-out fail', async () => {
+      await expect(login(MOCK_ACCOUNTS.expiredSession)).resolves.toMatchObject({ accessToken: MOCK_TOKENS.expired })
+      await expect(login(MOCK_ACCOUNTS.revokedSession)).resolves.toMatchObject({ refreshToken: MOCK_TOKENS.revokedRefresh })
+      await expect(login(MOCK_ACCOUNTS.logoutDown)).resolves.toMatchObject({ accessToken: MOCK_TOKENS.logoutDown })
+    })
+
+    it('expired token: logout 401, one refresh, then logout 204', async () => {
+      await expect(logout(MOCK_TOKENS.expired)).rejects.toMatchObject({ status: 401, code: 'ACCESS_TOKEN_EXPIRED' })
+      const { accessToken } = await refresh('mock-refresh-token')
+      await expect(logout(accessToken)).resolves.toBeDefined()
+    })
+
+    it('rejected refresh token: the refresh answers 401 REFRESH_TOKEN_INVALID', async () => {
+      await expect(refresh(MOCK_TOKENS.revokedRefresh)).rejects.toMatchObject({ status: 401, code: 'REFRESH_TOKEN_INVALID' })
+    })
+
+    it('auth service down: logout answers 503, so the customer is not signed out', async () => {
+      await expect(logout(MOCK_TOKENS.logoutDown)).rejects.toMatchObject({ status: 503, code: 'AUTH_DEPENDENCY_UNAVAILABLE' })
     })
   })
 })

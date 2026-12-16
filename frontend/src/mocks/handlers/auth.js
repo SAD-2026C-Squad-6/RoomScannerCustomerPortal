@@ -18,6 +18,11 @@ export const MOCK_ACCOUNTS = {
   locked: 'locked@example.com', // → 423 ACCOUNT_LOCKED, Retry-After 900 (just locked: 15 minutes)
   lockEnding: 'lock-ending@example.com', // → 423, Retry-After 60 (a lock that is almost over)
   rateLimited: 'rate-limited@example.com', // → 429 LOGIN_RATE_LIMITED, Retry-After 30 (too many attempts from one source)
+  // Sign-out recovery (#40 §7): these sign in normally, then logout / refresh fail as named.
+  expiredSession: 'expired-session@example.com', // logout → 401 ACCESS_TOKEN_EXPIRED; refresh works, then logout → 204
+  revokedSession: 'revoked-session@example.com', // logout → 401 ACCESS_TOKEN_EXPIRED; refresh → 401 REFRESH_TOKEN_INVALID
+  logoutDown: 'logout-down@example.com', // logout → 503 AUTH_DEPENDENCY_UNAVAILABLE (not signed out)
+  noPassport: 'no-passport@example.com', // profile without a passport → "Not provided"
   admin: 'admin@example.com', // role ADMIN
   takenEmail: 'taken@example.com', // register → 409 DUPLICATE_EMAIL
   takenPhone: '999999999', // register → 409 DUPLICATE_PHONE
@@ -26,8 +31,28 @@ export const MOCK_ACCOUNTS = {
 export const MOCK_TICKETS = {
   activationInvalid: 'mock-token-invalid', // GET /auth/activate → 400 (unknown or expired)
   // any other token activates once; a second use → 400 (links work once)
-  ssoLogin: 'mock-sso-login', // POST /auth/sso/session → session
-  ssoNew: 'mock-sso-new', // POST /auth/sso/session → 404 · POST /auth/sso/register → 201
+
+  // Google tickets (#41 §5, Internal contract). Each one is for LOGIN or for REGISTER. Sent to the other
+  // endpoint it is 401 SSO_TICKET_INVALID and is NOT used up, so the right endpoint still accepts it.
+  ssoLogin: 'mock-sso-login', // LOGIN: session → 200
+  ssoNew: 'mock-sso-new', // REGISTER: register → 201 (phone 999999999 → DUPLICATE_PHONE, 888888888 → restart_sso)
+  ssoNotRegistered: 'mock-sso-not-registered', // LOGIN: 404 SSO_NOT_REGISTERED (account removed meanwhile; start again)
+  ssoAccountUnavailable: 'mock-sso-unavailable-account', // LOGIN: 403 SSO_ACCOUNT_UNAVAILABLE
+  ssoAlreadyRegistered: 'mock-sso-already-registered', // REGISTER: 409 SSO_ALREADY_REGISTERED (start again)
+  ssoAccountConflict: 'mock-sso-conflict', // REGISTER: 409 SSO_ACCOUNT_CONFLICT (email taken meanwhile)
+  ssoDown: 'mock-sso-down', // both: 503 SSO_UNAVAILABLE
+}
+
+const SSO_LOGIN_TICKETS = [MOCK_TICKETS.ssoLogin, MOCK_TICKETS.ssoNotRegistered, MOCK_TICKETS.ssoAccountUnavailable]
+const SSO_REGISTER_TICKETS = [MOCK_TICKETS.ssoNew, MOCK_TICKETS.ssoAlreadyRegistered, MOCK_TICKETS.ssoAccountConflict]
+const RESTART_SSO_PHONE = '888888888'
+
+// Access and refresh tokens of the sign-out recovery accounts.
+export const MOCK_TOKENS = {
+  expired: 'mock-access-token-expired',
+  logoutDown: 'mock-access-token-logout-down',
+  noPassport: 'mock-access-token-no-passport',
+  revokedRefresh: 'mock-refresh-token-revoked',
 }
 
 const LOCK_SECONDS = 15 * 60 // 5 wrong passwords in 60 s lock the account for 15 minutes
@@ -41,14 +66,29 @@ const PHONE_RULE = /^\d{1,12}$/ // CP-REG-M03: digits only, < 13 after the code
 const url = (path) => `${API_BASE_URL}${path}`
 const error = (status, code, message, details = [], headers) =>
   HttpResponse.json({ code, message, details }, { status, headers })
+const ticketInvalid = () => error(401, 'SSO_TICKET_INVALID', 'Google sign-in has expired. Please try again.')
 
-const session = (role = 'CUSTOMER') => ({
-  accessToken: 'mock-access-token',
+const session = (role = 'CUSTOMER', { accessToken = 'mock-access-token', refreshToken = 'mock-refresh-token' } = {}) => ({
+  accessToken,
   tokenType: 'Bearer',
   expiresIn: 900,
-  refreshToken: 'mock-refresh-token',
+  refreshToken,
   role,
 })
+
+// The tokens each account signs in with (the recovery accounts get tokens that make logout / refresh fail).
+function sessionFor(identifier) {
+  if (identifier === MOCK_ACCOUNTS.admin) return session('ADMIN')
+  if (identifier === MOCK_ACCOUNTS.expiredSession) return session('CUSTOMER', { accessToken: MOCK_TOKENS.expired })
+  if (identifier === MOCK_ACCOUNTS.revokedSession) {
+    return session('CUSTOMER', { accessToken: MOCK_TOKENS.expired, refreshToken: MOCK_TOKENS.revokedRefresh })
+  }
+  if (identifier === MOCK_ACCOUNTS.logoutDown) return session('CUSTOMER', { accessToken: MOCK_TOKENS.logoutDown })
+  if (identifier === MOCK_ACCOUNTS.noPassport) return session('CUSTOMER', { accessToken: MOCK_TOKENS.noPassport })
+  return session()
+}
+
+const bearer = (request) => request.headers.get('Authorization')?.replace(/^Bearer /, '')
 
 function registerProblems(body, { sso = false } = {}) {
   const details = []
@@ -132,7 +172,15 @@ export const authHandlers = [
 
     const { activePhone } = MOCK_ACCOUNTS
     const known =
-      [MOCK_ACCOUNTS.active, MOCK_ACCOUNTS.pending, MOCK_ACCOUNTS.admin].includes(identifier) ||
+      [
+        MOCK_ACCOUNTS.active,
+        MOCK_ACCOUNTS.pending,
+        MOCK_ACCOUNTS.admin,
+        MOCK_ACCOUNTS.expiredSession,
+        MOCK_ACCOUNTS.revokedSession,
+        MOCK_ACCOUNTS.logoutDown,
+        MOCK_ACCOUNTS.noPassport,
+      ].includes(identifier) ||
       (identifier === activePhone.number && callingCode === activePhone.callingCode)
     if (!known || password !== MOCK_ACCOUNTS.password) {
       return error(401, 'INVALID_CREDENTIALS', 'Email/phone or password is incorrect.')
@@ -140,22 +188,27 @@ export const authHandlers = [
     if (identifier === MOCK_ACCOUNTS.pending) {
       return error(403, 'ACCOUNT_NOT_ACTIVATED', 'Your account is not activated.') // only after the right password
     }
-    return HttpResponse.json(session(identifier === MOCK_ACCOUNTS.admin ? 'ADMIN' : 'CUSTOMER'))
+    return HttpResponse.json(sessionFor(identifier))
   }),
 
-  // POST /auth/refresh — rotates the token pair
-  http.post(url(API_PATHS.auth.refresh), () =>
-    HttpResponse.json({
-      accessToken: 'mock-access-token-2',
-      tokenType: 'Bearer',
-      expiresIn: 900,
-      refreshToken: 'mock-refresh-token-2',
-      role: 'CUSTOMER',
-    }),
-  ),
+  // POST /auth/refresh — rotates the token pair (JSON body until the cookie lands with #82 / #87)
+  http.post(url(API_PATHS.auth.refresh), async ({ request }) => {
+    const { refreshToken } = await request.json().catch(() => ({}))
+    if (refreshToken === MOCK_TOKENS.revokedRefresh) {
+      return error(401, 'REFRESH_TOKEN_INVALID', 'Your session has ended. Please sign in again.')
+    }
+    return HttpResponse.json(session('CUSTOMER', { accessToken: 'mock-access-token-2', refreshToken: 'mock-refresh-token-2' }))
+  }),
 
-  // POST /auth/logout → 204
-  http.post(url(API_PATHS.auth.logout), () => new HttpResponse(null, { status: 204 })),
+  // POST /auth/logout → 204; the recovery accounts' tokens make it fail (#40 §7)
+  http.post(url(API_PATHS.auth.logout), ({ request }) => {
+    const token = bearer(request)
+    if (token === MOCK_TOKENS.expired) return error(401, 'ACCESS_TOKEN_EXPIRED', 'The access token has expired.')
+    if (token === MOCK_TOKENS.logoutDown) {
+      return error(503, 'AUTH_DEPENDENCY_UNAVAILABLE', 'Sign-out could not finish. Try again.')
+    }
+    return new HttpResponse(null, { status: 204 })
+  }),
 
   // Google sign-in (design in card #41). The redirect to Google cannot be mocked;
   // open /auth/sso/result?ticket=mock-sso-login&next=LOGIN (or mock-sso-new&next=REGISTER) instead.
@@ -163,24 +216,40 @@ export const authHandlers = [
   // POST /auth/sso/session { ticket } → the same session as login
   http.post(url(API_PATHS.auth.ssoSession), async ({ request }) => {
     const { ticket } = await request.json()
-    if (ticket === MOCK_TICKETS.ssoLogin) return HttpResponse.json(session())
-    if (ticket === MOCK_TICKETS.ssoNew) return error(404, 'SSO_NOT_REGISTERED', 'No account for this Google account yet.')
-    return error(401, 'SSO_TICKET_INVALID', 'Google sign-in has expired. Please try again.')
+    if (ticket === MOCK_TICKETS.ssoDown) return error(503, 'SSO_UNAVAILABLE', 'Google sign-in is not available right now.')
+    // An unknown ticket, or a REGISTER ticket sent here: 401, and the ticket is not used up.
+    if (!SSO_LOGIN_TICKETS.includes(ticket)) return ticketInvalid()
+    if (ticket === MOCK_TICKETS.ssoNotRegistered) {
+      return error(404, 'SSO_NOT_REGISTERED', 'There is no account for this Google account. Start Google sign-in again.')
+    }
+    if (ticket === MOCK_TICKETS.ssoAccountUnavailable) {
+      return error(403, 'SSO_ACCOUNT_UNAVAILABLE', 'This account cannot sign in with Google.')
+    }
+    return HttpResponse.json(session())
   }),
 
   // POST /auth/sso/register { ticket, phone, countryOfResidence, birthday } → 201 account + session
   http.post(url(API_PATHS.auth.ssoRegister), async ({ request }) => {
     const body = await request.json()
-    if (body.ticket === MOCK_TICKETS.ssoLogin) {
-      return error(409, 'SSO_ALREADY_REGISTERED', 'This Google account already has an account.')
-    }
-    if (body.ticket !== MOCK_TICKETS.ssoNew) {
-      return error(401, 'SSO_TICKET_INVALID', 'Google sign-in has expired. Please try again.')
-    }
+    if (body.ticket === MOCK_TICKETS.ssoDown) return error(503, 'SSO_UNAVAILABLE', 'Google sign-in is not available right now.')
+    // An unknown ticket, or a LOGIN ticket sent here: 401, and the ticket is not used up.
+    if (!SSO_REGISTER_TICKETS.includes(body.ticket)) return ticketInvalid()
+    // 400 comes before the ticket is used, so the customer can correct the form and send it again.
     const details = registerProblems(body, { sso: true })
     if (details.length) return error(400, 'VALIDATION_FAILED', 'Some fields are not valid.', details)
+    if (body.ticket === MOCK_TICKETS.ssoAlreadyRegistered) {
+      return error(409, 'SSO_ALREADY_REGISTERED', 'This Google account already has an account. Start Google sign-in again.')
+    }
+    if (body.ticket === MOCK_TICKETS.ssoAccountConflict) {
+      return error(409, 'SSO_ACCOUNT_CONFLICT', 'This email is already used by another account.')
+    }
     if (body.phone.number === MOCK_ACCOUNTS.takenPhone) {
+      // Found before the ticket is used: correct the phone and send again with the same ticket.
       return error(409, 'DUPLICATE_PHONE', 'This phone number is already registered.', [{ field: 'phone', issue: 'already_registered' }])
+    }
+    if (body.phone.number === RESTART_SSO_PHONE) {
+      // Found after the ticket was used (e.g. a race): only a new Google sign-in can continue.
+      return error(409, 'DUPLICATE_PHONE', 'This phone number is already registered.', [{ field: 'phone', issue: 'restart_sso' }])
     }
     return HttpResponse.json(
       { customerId: 'mock-customer-sso', status: 'ACTIVE', authMethod: 'SSO', ...session() },

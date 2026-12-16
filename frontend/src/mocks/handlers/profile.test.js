@@ -22,6 +22,11 @@ describe('profile mocks', () => {
     })
   })
 
+  it('returns no passport for a customer who has none ("Not provided")', async () => {
+    const headers = { Authorization: 'Bearer mock-access-token-no-passport' }
+    await expect(httpClient.get(API_PATHS.customers.me, { headers })).resolves.toMatchObject({ passportNumberMasked: null })
+  })
+
   it('never returns or stores the full passport number', async () => {
     const profile = await httpClient.get(API_PATHS.customers.me)
     expect(profile).not.toHaveProperty('passportNumber')

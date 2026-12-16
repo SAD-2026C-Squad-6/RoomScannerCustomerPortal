@@ -7,7 +7,9 @@ contract (Internal §1 registration, §2 login, §3 profile), wireframes §01 Si
 **Mocks:** `frontend/src/mocks/handlers/auth.js`, `frontend/src/mocks/handlers/profile.js`.
 **Decisions:** the seven open questions were answered by the account/profile addendum, accepted by Tài on 13 Dec
 (`docs/api-contract/Account-Profile-Addendum-Proposed.md`, PR #58; team notes 13 Dec). It goes into the Internal
-contract through the contract sync (PR #59), with the #40 security plan. The mocks already follow it.
+contract through the contract sync (PR #59), with the #40 security plan. The mocks already follow it, **except the
+refresh cookie**: they still send the refresh token as JSON until the cookie lands with the account backend (#82) and
+the account pages (#87).
 
 This is the plan the pages are built from in Sprint 3. Each page lists its components by layer, the API calls it
 makes, what it reads or writes in Shared state, and the states the wireframe shows.
@@ -85,14 +87,17 @@ image also fails, the header shows the first letter of the email (addendum §7).
 
 **Sign out** (UserMenu) → `useLogout` (Auth) → `POST /auth/logout` → `204` → `authStore.clearSession()`, then go to
 `/login`. Because the refresh token is a cookie (below), clearing the page alone does **not** sign the customer out:
-a reload would refresh from the cookie and sign them back in. So `useLogout` follows #40 §7 (PR #49):
+a reload would refresh from the cookie and sign them back in. So `useLogout` follows #40 §7 (PR #49) and the Internal
+contract ("Expired access on logout", "Unconfirmed sign-out", "Refresh during sign-out"):
 
 | Logout answer | What the page does |
 |---|---|
 | `204` | Clear the session and go to `/login` |
 | `401 ACCESS_TOKEN_EXPIRED` | Refresh **once** from the cookie, then send logout **once** more with the new token (the only `/auth/` call that refreshes) |
 | That refresh answers `401 REFRESH_TOKEN_INVALID` | The session is already unusable: clear it and go to `/login` |
-| `503`, no answer, or the refresh fails with `503` / no answer | Hide the customer's data and show "Sign-out didn't finish. Try again." Never show the customer as signed out |
+| That refresh answers `503 AUTH_DEPENDENCY_UNAVAILABLE` (CP confirms nothing changed) | Hide the data; "Sign-out didn't finish. Try again." **Try again** is allowed |
+| That refresh gets **no answer** (timeout, lost reply, a generic 503) | The refresh may have rotated the cookie, so it is **never retried**: hide the data and ask the customer to **sign in again** |
+| Logout itself answers `503` or gets no answer | Hide the data; "Sign-out didn't finish. Try again." **Try again** repeats logout with the same token (it only repeats the revocation). Never show the customer as signed out |
 | Any other error, or a second `401` | Stop; hide the data and ask the customer to sign in again |
 
 While signing out, queued retries and late answers for the old session are ignored, and the session `generation`
@@ -187,7 +192,7 @@ The form checks the same rules as the backend before sending, so most mistakes s
 | Hook | **useLogin** *(exists)* | Tells email from phone, calls the service, **writes the session** to `authStore`, maps errors (§4.3) and returns `retryAfterSeconds` for a 423; after sign in, returns to `location.state.from` (the guard's saved page) |
 | UI | **SsoResult** *(exists)* | Google result: signs in, or shows the short form (#41) |
 | Hook | **useLogout** | `POST /auth/logout`; on an expired token, one refresh and one retry; clears the session only when sign-out really happened (§2.3) |
-| Hook | **useSsoResult** | Google result page: `next=LOGIN` → session; `next=REGISTER` → the short form (#41) |
+| Hook | **useSsoResult** | Google result page: reads and removes the query first; `next=LOGIN` → session; `next=REGISTER` → the short form; errors in §4.4 (#41) |
 | Service | **authService** *(exists)* | `login`, `logout`, `ssoSession`, `ssoRegister` |
 
 ### 4.2 Calls
@@ -210,10 +215,37 @@ Email or phone: an identifier with only digits is a phone number, so the form sh
 | `401 INVALID_CREDENTIALS` | "Email/phone or password is incorrect." (also for an unknown account, so the page never says which accounts exist) |
 | `403 ACCOUNT_NOT_ACTIVATED` (only after the right password) | "Your account is not activated. Check your email for the activation link." |
 | `423 ACCOUNT_LOCKED` (CP-LOGIN-M02) | **LockoutBanner**; the countdown length comes from the `Retry-After` header, which the HTTP library already parses into `ApiError.retryAfterSeconds` (seconds or a date; missing → "Please try again later.", no timer). 5 wrong passwords in 60 s lock the account for **15 minutes**; `Retry-After` is the time left. The countdown runs from a deadline (right after a tab comes back too); at 0:00 **Sign in** turns on again but nothing is sent by itself |
-| `429 LOGIN_RATE_LIMITED` (#40, PR #49) | Too many attempts from this network, before any account is checked: "Too many sign-in attempts. Try again in [m:ss]." The same **LockoutBanner** countdown from `Retry-After`; it is not an account lock and does not count as a wrong password |
+| `429 LOGIN_RATE_LIMITED` (proposed in #40; added to the Internal contract by the contract sync, PR #59) | Too many attempts from this network, before any account is checked: "Too many sign-in attempts. Try again in [m:ss]." The same **LockoutBanner** countdown from `Retry-After`; it is not an account lock and does not count as a wrong password |
 | `503 AUTH_DEPENDENCY_UNAVAILABLE` | "Can't sign in right now. Try again in a moment." (not counted as a wrong password) |
 | `400 VALIDATION_FAILED` (`callingCode`) | Under the field: "Phone login needs country code." |
 | `NETWORK_ERROR` / 5xx | "Can't reach RoomScanner. Try again." |
+
+### 4.4 Google result page (`/auth/sso/result`, #41)
+
+**First, before anything else on the page** (also before the session is restored): read the query into memory, then
+remove the **whole** query from the address bar with `history.replaceState`. The page accepts exactly one of:
+`ticket` + `next=LOGIN|REGISTER`, or `error`. A missing, repeated, mixed (`ticket` and `error`) or unknown parameter
+→ "Google sign-in didn't work. Start Google sign-in again." and **Continue with Google**. Nothing is sent.
+
+**A reload** finds no query (it was removed), so the page shows the same "Start Google sign-in again" message. The ticket
+is never kept in storage and never sent twice.
+
+**Already signed in** as someone else: the page asks first ("You are signed in as [email]. Sign out and continue with
+Google?"). Only after **Sign out and continue** (a normal sign-out, §2.3) is the ticket sent. **Cancel** goes home and
+sends nothing.
+
+| Answer | Shown as |
+|---|---|
+| `?error=SSO_FAILED` | "Google sign-in didn't work or was cancelled." + **Continue with Google** |
+| `?error=SSO_UNAVAILABLE`, or `503 SSO_UNAVAILABLE` | "Google sign-in is not available right now. Try again later." Never resent by itself |
+| `?error=SSO_ACCOUNT_CONFLICT`, or `409 SSO_ACCOUNT_CONFLICT` on register | "This email already has a RoomScanner account. Sign in with your password." + **Sign in** |
+| `401 SSO_TICKET_INVALID` | "Google sign-in has expired. Start again." + **Continue with Google** |
+| `404 SSO_NOT_REGISTERED` (session) | "There's no account for this Google account yet." + **Continue with Google** (the ticket is used up) |
+| `409 SSO_ALREADY_REGISTERED` (register) | "This Google account already has an account." + **Continue with Google** |
+| `403 SSO_ACCOUNT_UNAVAILABLE` (session) | "This account can't sign in with Google." + **Sign in** |
+| `400 VALIDATION_FAILED` (short form) | Under the fields; correct and send again with the **same** ticket |
+| `409 DUPLICATE_PHONE`, `phone/already_registered` | Under the phone; correct and send again with the **same** ticket |
+| `409 DUPLICATE_PHONE`, `phone/restart_sso` (or no hint) | "This phone number is already registered. Start Google sign-in again." |
 
 ---
 
@@ -282,6 +314,10 @@ Turn on with `VITE_USE_MOCKS=true`. Every mock account's password is **`Str0ng!p
 | any other, or a wrong password | 401 `INVALID_CREDENTIALS` |
 | digits without a calling code | 400 `VALIDATION_FAILED` (`callingCode`) |
 | `rate-limited@example.com` | 429 `LOGIN_RATE_LIMITED`, `Retry-After: 30` (too many attempts from one network) |
+| `expired-session@example.com` | Signs in; **logout** → 401 `ACCESS_TOKEN_EXPIRED`, the refresh works, logout again → 204 |
+| `revoked-session@example.com` | Signs in; logout → 401 `ACCESS_TOKEN_EXPIRED`, then the refresh → 401 `REFRESH_TOKEN_INVALID` |
+| `logout-down@example.com` | Signs in; logout → 503 `AUTH_DEPENDENCY_UNAVAILABLE` (sign-out not finished) |
+| `no-passport@example.com` | Signs in; the profile has no passport ("Not provided") |
 
 **Sign up and activation:** the register mock checks the rules in §3.2 and returns field `details`.
 `taken@example.com` → 409 `DUPLICATE_EMAIL`; phone `999999999` → 409 `DUPLICATE_PHONE`.
@@ -290,10 +326,23 @@ Turn on with `VITE_USE_MOCKS=true`. Every mock account's password is **`Str0ng!p
 **Google result** (the redirect to Google cannot be mocked, so open the result page directly):
 `/auth/sso/result?ticket=mock-sso-login&next=LOGIN` signs in;
 `/auth/sso/result?ticket=mock-sso-new&next=REGISTER` shows the short form, and its submit creates the account.
+A ticket sent to the **other** endpoint → 401 `SSO_TICKET_INVALID` and is not used up (#41 §5).
+
+| Ticket | Endpoint | Answer |
+|---|---|---|
+| `mock-sso-not-registered` | session | 404 `SSO_NOT_REGISTERED` |
+| `mock-sso-unavailable-account` | session | 403 `SSO_ACCOUNT_UNAVAILABLE` |
+| `mock-sso-already-registered` | register | 409 `SSO_ALREADY_REGISTERED` |
+| `mock-sso-conflict` | register | 409 `SSO_ACCOUNT_CONFLICT` |
+| `mock-sso-down` | both | 503 `SSO_UNAVAILABLE` |
+| `mock-sso-new` + phone `999999999` / `888888888` | register | 409 `DUPLICATE_PHONE` with `already_registered` / `restart_sso` |
+
+The `?error=` pages need no mock: open `/auth/sso/result?error=SSO_FAILED` (or the other two).
 
 **Profile:** starts as Liv's profile from the contract example, with `birthday` `2001-04-06` and `passportNumberMasked`
 `•••••1234`. Saved changes and the uploaded avatar are kept in sessionStorage until the tab is closed; the birthday and
-passport never are. A `PUT` with any field other than phone or country → 400 `not_editable`. Avatar: empty → 400;
+passport never are. **This is only so the mocks remember a save: the real pages keep the profile in memory only**
+(addendum §7; §2.3). A `PUT` with any field other than phone or country → 400 `not_editable`. Avatar: empty → 400;
 not JPEG or PNG (also WebP, SVG) → 415; over 5 MiB → 413; a file named `corrupt.png` → 422.
 
 Tests: `auth.test.js`, `profile.test.js` check the mocks against the contract. The avatar file checks are tested
@@ -321,7 +370,7 @@ JPEG/PNG only). The codes are no longer "proposed"; they reach the Internal cont
 | # | Question | Decision |
 |---|---|---|
 | 8 | Where the refresh token is kept | HttpOnly cookie, CSRF with `XSRF-TOKEN` / `X-XSRF-TOKEN`, sign-out with one refresh and retry (#40, PR #49; §2.3) |
-| 9 | Too many sign-in attempts from one network | `429 LOGIN_RATE_LIMITED` with `Retry-After`, 20 per minute per source (#40, PR #49; §4.3) |
-| 10 | Errors on the Google result page | Only `?error=SSO_FAILED`, `SSO_UNAVAILABLE` or `SSO_ACCOUNT_CONFLICT`; the page removes the whole query from the address bar first. A duplicate phone on the short form (`409 DUPLICATE_PHONE`, `phone/already_registered`) can be corrected and sent again; `phone/restart_sso` means start Google sign-in again (#41, PR #50) |
+| 9 | Too many sign-in attempts from one network | `429 LOGIN_RATE_LIMITED` with `Retry-After`, 20 per minute per source: proposed in #40 (PR #49), in the Internal contract since the contract sync (PR #59; a proposed staging limit) (§4.3) |
+| 10 | Errors on the Google result page | Only `?error=SSO_FAILED`, `SSO_UNAVAILABLE` or `SSO_ACCOUNT_CONFLICT`; the page removes the whole query first and rejects anything else; a reload or a wrong ticket means "start Google sign-in again"; an account switch is asked first. Every answer of the two ticket calls is in §4.4 (#41, PR #50) |
 
 Still open, outside this card: resending an activation link that has expired (no endpoint yet).
