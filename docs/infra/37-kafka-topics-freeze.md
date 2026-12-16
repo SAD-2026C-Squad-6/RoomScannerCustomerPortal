@@ -1,8 +1,12 @@
 # Kafka with Team 11: hosting, timeline, topics and message rules (#37)
 
 **Card:** #37 · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh
-**Status:** proposal; waiting for Team 11's written confirmation (§11). Once they confirm, the Internal contract, the
-CP–PP agreement and the hosting plan's record are updated to match (§12) and this becomes the frozen reference.
+**Status:** proposal; waiting for Team 11's written answers (`docs/team11-qna-questions-note.md`, sent 16 Dec). Once they
+answer, the Internal contract, the CP–PP agreement and the hosting plan's record are updated to match (§12) and this
+becomes the frozen reference.
+**Update 16 Dec (from Team 11 in chat):** there is no shared broker during development. Each team runs its own Kafka
+in Docker, and the two portals connect **only at the demo, over the local network (LAN)**, to Team 11's broker. §1, §2
+and §10 are changed to match; the topics, envelope, keys, permissions and resend rules (§3 – §8) are unchanged.
 **Sources:** Kafka hosting plan (`docs/infra/38-kafka-hosting-plan.md`, PR #53: who hosts, network, security,
 storage); Internal contract "Kafka topics and envelope", "Resend and repeats", "Kafka access"; CP–PP agreement
 (`docs/api-contract/PP-Agreement/CP-PP-Agreement.md`: channels, resends, trust); Team 11's External contract v2.1
@@ -11,10 +15,10 @@ storage); Internal contract "Kafka topics and envelope", "Resend and repeats", "
 of 12–13 Dec.
 
 This one document is everything both teams need for Kafka: **where** the broker runs and **how** to connect (§1),
-**when** each step happens (§2), and **what** travels on it (§3–§8). The chat message in §11 asks Team 11 to confirm
-all of it at once.
+**when** each step happens (§2), and **what** travels on it (§3–§8). Our open questions to Team 11 are in
+`docs/team11-qna-questions-note.md`.
 
-**What "frozen" means:** from Sprint 3 both portals build against exactly these topics, keys, envelope and rules.
+**What "frozen" means:** from 22 Dec both portals build against exactly these topics, keys, envelope and rules.
 A change after that needs both teams to agree in writing. A change to a message body that the other side can't ignore
 also raises `schemaVersion` (`"1.0"` → `"1.1"`); adding an optional field does not.
 
@@ -24,27 +28,27 @@ also raises `schemaVersion` (`"1.0"` → `"1.1"`); adding an optional field does
 
 | | Decided (CP side) | Team 11 to confirm or tell us |
 |---|---|---|
-| **Where** | Team 11 hosts **one** Kafka broker in Docker on a machine with a stable public address | the address, the machine, a main + backup contact |
-| **How** | TLS + username/password (SASL/SCRAM), port 9092, firewall allows only our two teams, no VPN | the SCRAM variant, the Kafka version, how they send us the login and certificate |
-| **When** | broker up and topics created by **Fri 18 Dec**, connection tested by **Mon 21 Dec**, real messages in Sprint 4, kept running until the interview | that the dates work for them |
+| **Where** | Each team develops on its **own local broker**; at the demo CP connects to **Team 11's** broker over **LAN** | the LAN address on the day, a main + backup contact |
+| **How** | username/password (SASL), port 9092, both machines on the same network | the Kafka version, the SASL variant and whether they use TLS (A2) |
+| **When** | local development from 22 Dec; a joint test on Team 11's broker before the demo, proposed by **Thu 31 Dec** | the test date (A4) |
 | **What** | the same 7 topics, 1 partition each, 7-day retention; per-topic write/read permissions; message keys; resend, retry and replay rules | the 10 points in §9 |
 
 ---
 
 ## 1. Hosting: where and how
 
-Decided by Tài on 13 Dec (hosting plan #38, merged in PR #53). Team 11 still has to confirm it (§11).
+Decided by Tài on 13 Dec (hosting plan #38, PR #53) that Team 11 hosts; changed on 16 Dec to a LAN connection at the
+demo only.
 
 ### 1.1 Who and where
 
-- **Team 11 hosts and runs the broker.** They already create the Kafka logins (agreed 11 Dec), and logins live on the
-  broker, so hosting it keeps logins, permissions and topics in one place.
-- **Team 11 names a main and a backup contact** who can restart the broker, from setup until the interview.
-- **One machine with a stable public address**, preferably a DNS name (otherwise a fixed IP). It runs
-  **continuously** from setup until **Wed 13 Jan 2027, 18:00 and the interview**, with sleep turned off. Machine and
-  any cost are Team 11's choice; they tell us what they picked.
-- **If Team 11 can't host** by the date in §2, they tell us by **Wed 16 Dec** and both teams agree a fallback (one
-  nominated machine, same settings). It's recorded in the hosting plan with its limits.
+- **Development:** each team runs its own `apache/kafka` broker in Docker on its own machine (CP: with the fake Provider
+  Portal, `39-fake-pp-responder-plan.md`). Nothing is shared.
+- **Demo:** **Team 11 runs the broker** that both portals use. They create the logins, so logins, permissions and topics
+  stay in one place. CP connects from the same local network.
+- **Team 11 names a main and a backup contact** who can restart the broker for the joint test and the demo.
+- If the two machines can't reach each other on the venue network (some Wi-Fi blocks devices from seeing each other),
+  use a phone hotspot or a cable. Check this at the joint test, not on the day.
 
 ### 1.2 The broker
 
@@ -58,19 +62,20 @@ Decided by Tài on 13 Dec (hosting plan #38, merged in PR #53). Team 11 still ha
 
 ### 1.3 Network
 
-- **Client port 9092**, reachable only from the two teams' backend addresses (firewall allow-list). Each team sends its
-  backend's public address(es) to the host.
-- **Controller port 9093 is never opened** to the internet.
-- **No VPN.**
-- The broker **advertises its public address**, not `localhost` or a Docker service name, so the address Kafka hands
-  back to clients works from both teams' machines **and from inside their backend containers**.
+- **LAN only:** both teams' machines on the same network. No public address, VPN or firewall allow-list.
+- **Client port 9092**; Team 11's machine must allow it in from the local network.
+- The broker **advertises its LAN address** (an external listener), not `localhost` or a Docker service name, so the
+  address Kafka hands back works from our machine **and from inside our backend container**. Without this, the port
+  opens but the connection fails.
+- **Controller port 9093** stays inside their Docker network.
 - Browsers never connect to Kafka; each frontend talks only to its own backend.
 
 ### 1.4 Security and the logins
 
-- **TLS** on the client port, plus **SASL/SCRAM** username and password (proposed `SCRAM-SHA-256`).
+- A **username and password** (SASL) on the client port. The variant (PLAIN or SCRAM) and whether TLS is used on the LAN
+  are open with Team 11 (A2); CP's settings read both from environment variables.
 - **Team 11 creates both logins** (one for CP, one for PP) and the permissions in §6.
-- They send CP's username, password and the **CA certificate privately** (a direct message to Tài or Minh), never
+- They send CP's username and password (and a CA certificate, if they use TLS) **privately** (a direct message to Tài or Minh), never
   in a repository or the group chat. We keep them in our private `infra/.env`, which git ignores.
 - On Kafka the login replaces the shared `X-Service-Auth` header; the header stays for REST calls (§6).
 
@@ -80,9 +85,9 @@ Both teams use the same client settings (each maps them to its own Kafka client)
 
 | Setting | Value |
 |---|---|
-| Bootstrap servers | `<public address>:9092` |
-| Security protocol | `SASL_SSL` |
-| SASL mechanism | `SCRAM-SHA-256` (or the variant Team 11 confirms) |
+| Bootstrap servers | `<Team 11's LAN address>:9092` (development: the local broker) |
+| Security protocol | `SASL_PLAINTEXT` or `SASL_SSL`, as Team 11 answers (development: `PLAINTEXT`) |
+| SASL mechanism | as Team 11 answers (A2) |
 | Producer | `acks=all`, idempotence on |
 | Client id | `sea-cp-<environment>` / `sea-pp-<environment>` |
 | Consumer group | `sea-cp` / `sea-pp` (§6) |
@@ -100,19 +105,16 @@ with the values only in `infra/.env`. Only the **Partner client** connects to Ka
 
 ## 2. Timeline: when
 
-Proposed dates, built back from the M2 deadlines. Team 11 confirms or proposes others (§11).
+Changed on 16 Dec: nothing is shared until the joint test. Team 11 confirms the test date (A4).
 
 | By | What | Who |
 |---|---|---|
-| **Wed 16 Dec** | Team 11 confirms this document (or sends changes) and answers the hosting questions in §11 | Team 11 |
-| Wed 16 Dec | CP sends its backend address(es) for the allow-list | Tài / Minh |
-| **Fri 18 Dec** | Broker running at the public address; PP's 4 topics created; both logins and the §6 permissions set up; CP's login and CA certificate sent privately | Team 11 |
-| Fri 18 Dec | CP creates its 3 topics (`cp.requests`, `cp.responses`, `cp.events`) with its own login, using the §3 settings | Minh |
-| **Mon 21 Dec** (Sprint 3 ends) | Connection checks from both teams' backend containers: §10 rows 1–5 | Minh + a Team 11 member |
-| **22–31 Dec** (Sprint 4) | Real messages both ways: city list, rating statistics, an event suggestion, a booking with its outcome and payout status. End-to-end test with Team 11 by **Thu 31 Dec** | both teams |
+| **Mon 21 Dec** | Team 11 answers the questions file | Team 11 |
+| **22–31 Dec** (Sprint 4) | CP builds the Kafka link against its local broker and the fake PP | Tài |
+| **by Thu 31 Dec** (to agree) | Joint test on Team 11's broker over LAN: §10 rows 1–7, then a booking with its outcome and payout status | both teams |
 | **Fri 1 Jan, 18:00** | M2 API contract in the squad repo, with this frozen version | both teams |
 | **Wed 6 Jan** | Code freeze: no topic, key or message change after this | both teams |
-| **Wed 13 Jan, 18:00** + interview | The broker stays up at the same address with the same data, for the demo | Team 11 |
+| **Wed 13 Jan, 18:00** + interview | Both machines on the same network; Team 11's broker running | both teams |
 
 ---
 
@@ -143,7 +145,7 @@ on `pp.responses`. It uses the reply envelope of §4, keyed by the request's `ev
 - **Failure:** `ok: false`, `data: null`, `error` set, same `correlationId`.
 
 CP's resend logic (§7) waits on `cp.events` for this operation; waiting on `pp.responses` would resend a request that
-already succeeded, forever. Team 11 confirms this in §11.
+already succeeded, forever. Team 11 confirms this in their answers (questions file).
 
 **Settings for every topic:**
 
@@ -360,18 +362,18 @@ What Team 11 must confirm so both documents say the same thing:
 
 ---
 
-## 10. Checks once the broker is up
+## 10. Checks at the joint test
 
 From the hosting plan (#38 §6). Each row is recorded with the date, who ran it and from where; passwords are never
 shown in the evidence.
 
 | # | Check | Passes when | By |
 |---|---|---|---|
-| 1 | Network | both teams' machines **and backend containers** reach `<address>:9092`; another address is refused; port 9093 is closed from outside | Mon 21 Dec |
-| 2 | Address | each client is handed the public address, not `localhost` or a container name | Mon 21 Dec |
-| 3 | Logins and permissions | the right login works; a wrong password fails; each team can't write or read outside §6 | Mon 21 Dec |
-| 4 | Topics | exactly the 7 names, with the §3 settings; a misspelt topic is not created automatically | Mon 21 Dec |
-| 5 | Round trip | a test message each way on a temporary topic `test.cp-pp`: the host creates it with write and read for both logins for that day only, then deletes the topic and those permissions | Mon 21 Dec |
+| 1 | Network | our machine **and backend container** reach `<Team 11's LAN address>:9092` | joint test |
+| 2 | Address | each client is handed the LAN address, not `localhost` or a container name | joint test |
+| 3 | Logins and permissions | the right login works; a wrong password fails; each team can't write or read outside §6 | joint test |
+| 4 | Topics | exactly the 7 names, with the §3 settings; a misspelt topic is not created automatically | joint test |
+| 5 | Round trip | a test message each way on a temporary topic `test.cp-pp`: the host creates it with write and read for both logins for that day only, then deletes the topic and those permissions | joint test |
 | 6 | Real messages | `catalogue.cities.list` CP → PP and back; `rating.stats.get` PP → CP and back; one successful and one failed `event.notification`, and one with `providers: []`; `catalogue.search` with the §8 example; a booking with its outcome, payout status and acknowledgements | Sprint 4 |
 | 7 | Repeats | a resent message with the same `messageId` gets the stored answer and nothing happens twice; a rating reply resent after a review changed is still the original; an answer whose send was cut off after the commit is sent on the resend; the same `messageId` with a different body is put aside; a repeated outcome or payout gets `duplicate: true`; the same `outcomeId` with different data is quarantined, not acknowledged as a duplicate (§7 point 6) | Sprint 4 |
 | 8 | Order across topics | payout v4 arrives before cancellation v3 while the booking part is at v2: CP applies both (§5) | Sprint 4 |
@@ -379,75 +381,10 @@ shown in the evidence.
 
 ---
 
-## 11. Message to Team 11 (draft)
+## 11. Message to Team 11
 
-Plain words, no agreement codes. Tài sends it in the squad chat and attaches this file (Team 11 can't open our repo).
-It replaces the separate hosting questions from the team note "Ask Team 11 to confirm the Kafka setup", so Team 11
-answers everything at once. Their reply in the chat is the written confirmation the card asks for.
-
-> Hi Team 11! Before Sprint 3 we'd like to agree the whole Kafka setup so both portals build against the same thing.
-> The full write-up is attached (37-kafka-topics-freeze.md). Could you confirm these, or tell us what you'd change, by
-> **Wed 16 Dec**?
->
-> **Hosting**
-> 1. You host one Kafka broker (the official apache/kafka image in Docker) on a machine with a fixed public address,
->    running until our interview after 13 Jan. Who are the main and backup contacts if it goes down?
-> 2. What address and version will it be? We'd like port 9092 with TLS and a username/password (SCRAM-SHA-256), a
->    firewall that only lets in our two teams' backends, no VPN, and port 9093 closed to the outside.
-> 3. Please send our username, password and the CA certificate privately (a direct message), not in the group chat.
->    Which of our addresses do you need for the firewall? We'll send them.
->
-> **Dates**
-> 4. Broker up and topics created by **Fri 18 Dec**; a connection test from both backends by **Mon 21 Dec**; real
->    messages both ways during 22–31 Dec, with an end-to-end test by **Thu 31 Dec**; no changes after **Wed 6 Jan**.
->    Do these work for you?
->
-> **Topics and rules**
-> 5. **Topics:** the same seven names as now. You create pp.requests, pp.responses, booking.outcome and
->    payout.status; we create cp.requests, cp.responses and cp.events with our login. One partition each, 7-day
->    retention, automatic topic creation off.
-> 6. **Who writes and reads:** we write to pp.requests and cp.responses and read the other five; you write to
->    pp.responses, booking.outcome, payout.status, cp.requests and cp.events and read pp.requests and cp.responses.
->    (The earlier wording "write only your own request topics, read only your own reply topics" would stop either of us
->    answering, so we'd like to use this list for the broker's permissions.) Consumer groups: sea-cp and sea-pp (like
->    the sea:cp / sea:pp names in our messages).
-> 7. **Message keys:** cpOrderId for booking create and cancel, outcomes and payouts; correlationId for a quote (there
->    is no order yet); bookingRef for the review check; eventId for events; providerId for rating requests;
->    correlationId for everything else. We keep one partition per topic until the interview.
-> 8. **Ids that REST puts in the address:** on Kafka they go inside data with the same names, for example bookingRef for
->    a cancel and for the review check, and providerId for a provider's rooms. **Search fields:** your contract's search
->    example (sections 2.1–2.2) still uses term, services, guests and single filters. Could you update it to the names we
->    agreed on 11 Dec? An old name would be ignored and drop a filter without any error. Can both of us read this
->    catalogue.search data, and the same plus providerId for catalogue.provider.get?
->    `{"cityId":"VN-HCM","keyword":"wifi","providerTypes":["HOTEL"],"roomTypes":["DOUBLE"],"amenities":["FREE_WIFI"],"checkIn":"2027-01-15","checkOut":"2027-01-18","cursor":null,"pageSize":20}`
-> 9. **The answer to an event request:** normally a reply repeats the request's operation. This is the one exception:
->    your event.notification on cp.events (with our correlationId) is the only answer to event.favorited, for both
->    success and failure, and nothing comes on pp.responses. On success it has ok true and error null; a city with no
->    hotels to suggest is still a success, with an empty providers list. On failure it has ok false, data null and the
->    error. If we resend the same request, you publish the same event.notification again. Is that OK, or would you
->    rather send a separate short acknowledgement?
-> 10. **Resends:** wait 5 s, then resend up to 3 times (1 s, 3 s, 9 s apart) with the same messageId. After that, read
->     requests are dropped; booking, cancel, outcome, payout and event messages are kept and retried every 60 seconds
->     for up to an hour, then a person from each team settles it. Your contract says 1/3/9 without the first 5 s wait.
->     Could you add it?
-> 11. **Repeats:** whoever receives a request saves the messageId, a hash of the body and the answer it sent, for at
->     least 7 days. The same messageId again gets the saved answer, even for a read (so a resent rating request gets the
->     first reply, not a new one). The same messageId with a different body is refused with INVALID_REQUEST. For your
->     outcome and payout messages we answer recorded true, duplicate false the first time and recorded true,
->     duplicate true for a repeat with the same outcome id and the same data (the one case where a repeat doesn't get a copy of the first answer); both mean we
->     have it, so you can stop resending.
-> 12. **Outcomes and payouts in different topics** can arrive in either order, so we keep the last version of the
->     booking part and of the payout part separately, as your contract says. Nothing to change on your side, just
->     confirming.
-> 13. **Login on Kafka:** the username and password, plus the permissions above, replace the shared header on Kafka.
->     The header stays on REST calls. Your contract currently says every partner message carries it.
-> 14. **Rating comments:** rating.stats.get gets an optional commentsLimit (1–20, default 20) next to commentsCursor,
->     and two new errors: COMMENTS_CHANGED (start again from the first page) and INVALID_COMMENTS_LIMIT. This is
->     what we agreed in chat on 13 Dec, so we only need it in your contract too.
-> 15. **Connection test:** on Mon 21 Dec, could you create a temporary topic test.cp-pp that both logins can write and
->     read, just for that day, and delete it and its permissions afterwards?
->
-> Thanks!
+Replaced on 16 Dec: the questions were sent as group A of `docs/team11-qna-questions-note.md` (A1 – A15), together with
+the other open questions. Record Team 11's answers there.
 
 ---
 
