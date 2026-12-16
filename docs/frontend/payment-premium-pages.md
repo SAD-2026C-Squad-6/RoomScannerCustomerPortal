@@ -66,7 +66,7 @@ A module exports components, never pages, and never imports another module (FE-M
 `Button`, `Label` (exist). New, in `src/shared/ui/` (FE-M01), because **both** result pages use them and the Payment
 and Membership modules may not import each other:
 - **`ResultStatePanel`**: one of the 5 result states (§4); the title, message, summary and buttons come as props.
-- **`Spinner`** for "Confirming your payment…", and **`Alert`** (red outline) for errors.
+- **`Spinner`** for "Confirming your payment…", and **`ErrorBox`** (red outline) for errors: the shared error box from #61, not a second one (naming audit, 15 Dec).
 - The polling schedule (§3.3) is the same for both, so it is one small shared hook, **`usePolling`**, in
   `src/shared/hooks/`: `usePaymentStatus` and `usePremiumStatus` each pass it their own fetch.
 
@@ -74,8 +74,8 @@ and Membership modules may not import each other:
 
 | Store | Read by | Written by |
 |---|---|---|
-| `bookingDraft` | usePaymentCheckout | Booking writes (`useBookingQuote`, #45); **usePaymentStatus clears it on SUCCEEDED** only (FP5) |
-| `membership` | Event (the upgrade message on `/events`), Profile, the header badge | **useMembership** only |
+| `bookingDraftStore` | usePaymentCheckout | Booking writes (`useBookingQuote`, #45); **usePaymentStatus clears it on SUCCEEDED** only (FP5) |
+| `membershipStore` | Event (the upgrade message on `/events`), `MembershipCard` on the profile page, the header badge | **useMembership** only |
 
 The draft written by #45 holds `orderId`, `subtotal`, `discount`, `total`, `expiresAt`, a copy of the stay for
 **OrderSummary** (`providerName`, `roomName`, `checkIn`, `checkOut`, `nights`, `quantity`, `adults`, `children`) and
@@ -159,8 +159,10 @@ GET /orders/{orderId}
 | 1 | Processing | `PENDING` / `PENDING_PAYMENT`, < 2 min | Spinner, "Confirming your payment… This can take a few seconds." | — |
 | 2 | Success | `SUCCEEDED` / `PAID` | Booking: "Payment received. Booking request sent to the hotel. You'll get a notification when the hotel confirms." + summary · Premium: "Premium activated · active until [date]" | **View my bookings** · **Go to events** |
 | 3 | Failed | `FAILED` | Red alert "Payment failed: [failureReason]" (the exact cause, CP-MONEY-M01). Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
-| 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Try again**, **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
+| 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
 | 5 | Still processing | still pending after 2 min | "We're still confirming your payment." | **Check again** |
+
+**`NOT_STARTED`** (a booking's result link was opened before paying): the page does not poll. It shows "This booking has not been paid yet." and **Go to payment**, which opens `/payment`.
 
 On state 2 for a booking, **usePaymentStatus clears the booking draft**. On state 2 for Premium,
 **useMembership** writes the new status to Shared state, so Premium-only pages open at once.
@@ -220,7 +222,7 @@ Payment (FE-M02). The Payment module keeps the Premium Idempotency-Key (`payment
 | Button | Link | What PaymentCheckout does |
 |---|---|---|
 | **Back to payment** (state 4) | `/premium/checkout?resume=true` | Resends `POST /subscriptions` with the **same** key → the same open Stripe page |
-| **Try again** (states 3, 4) | `/premium/checkout` | Shows the checkout; **Pay with Stripe** uses a **new** key |
+| **Try again** (state 3) | `/premium/checkout` | Shows the checkout; **Pay with Stripe** uses a **new** key |
 
 ---
 
@@ -237,13 +239,23 @@ the whole flow can be clicked through. Mock state is kept in sessionStorage, so 
 | `mock-order-failed` | 201 | `FAILED`, `card_declined: insufficient_funds` | 3 |
 | `mock-order-slow` | 201 | always `PENDING` | 1 → 5 |
 | `mock-order-expired` | 409 `ORDER_EXPIRED` | — | checkout error |
-| `mock-order-paid` | 409 `ALREADY_PAID` | — | checkout error |
+| `mock-order-paid` | 409 `ALREADY_PAID` | `SUCCEEDED` | checkout error → 2 |
 | `mock-order-missing` | 404 `ORDER_NOT_FOUND` | 404 `ORDER_NOT_FOUND` | not found |
 
 Same key again → the same `checkoutUrl`; a new key while open → 409 `PAYMENT_IN_PROGRESS`; no key → 400.
 
 **Premium:** starts `STANDARD`. After `POST /subscriptions`, `GET /subscriptions/me` returns `PENDING_PAYMENT` twice,
 then `PREMIUM` for one year (USD 100). Same key → same purchase; a new key while pending → 409; no key → 400.
+
+Buying Premium sends no id, so the case is chosen with `premiumCase` at the top of `membership.js`
+(in a test: `setMockPremiumCase()`):
+
+| `premiumCase` | `GET /subscriptions/me` | Shows |
+|---|---|---|
+| `success` (default) | `PENDING_PAYMENT` × 2, then `PREMIUM` | 1 → 2 |
+| `failed` | `PENDING_PAYMENT` × 2, then `FAILED`, `card_declined: insufficient_funds` | 1 → 3 |
+| `slow` | always `PENDING_PAYMENT` | 1 → 5 |
+| `expired` | `STANDARD` with `activeTo` in the past; after buying again, as `success` | "Expired on [activeTo]" (§5.1) |
 
 Tests: `payment.test.js`, `membership.test.js` check the mocks against the contract.
 

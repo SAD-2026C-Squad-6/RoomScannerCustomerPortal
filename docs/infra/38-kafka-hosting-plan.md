@@ -1,5 +1,13 @@
 # #38 — Shared Kafka hosting proposal
 
+**Update 16 December 2026 (from Team 11 in chat):** there is no shared broker during development. Each team runs its own
+Kafka in Docker (CP: the local broker of `39-fake-pp-responder-plan.md`); CP connects to Team 11's broker **only at the
+demo**, with a username and password. A connection test before the demo is agreed, with no date yet. The broker date (18
+December) and the connection test on 21 December no longer apply. **The connection is over the local network (LAN):** both teams'
+machines are on the same network, so the public address, firewall allow-list and public certificate below are not
+needed. Open: Kafka version, login method and TLS (A2), topics (A5) and the test date (A4), in
+`docs/team11-qna-questions-note.md`.
+
 Status: **CP side decided by Tài, 13 December 2026: Team 11 (PP) hosts the broker; both teams reach it on a public address over TLS with SASL/SCRAM and a firewall allow-list (no VPN). Waiting for Team 11 to confirm and fill section 8.** Prepared for Minh on 11 December 2026 with AI assistance. Reviewer: Ngọc Tài. Target: 12 December; Sprint 2 ends 14 December under the 10 December re-plan.
 
 This is the infra note for [card #38](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/38). It proposes a concrete setup without claiming that a machine has been provisioned or that Team 11 has accepted it. Record their response in section 8 before treating the hosting decision as agreed.
@@ -134,18 +142,18 @@ This plan supports reproducible Docker deployment and cross-team API integration
 
 | Decision/evidence | Current value |
 | --- | --- |
-| Primary host/operator and backup contact | Team 11 hosts (CP decision, 13 Dec); operators pending Team 11 |
+| Primary host/operator and backup contact | Team 11 hosts, for the demo (chat, 13 – 15 Dec); operators pending Team 11 |
 | Machine or documented fallback; resources/cost | Team 11's choice; pending |
 | Availability through 13 January 2027 and interview | Pending |
-| Public DNS/IP, firewall allow-list (no VPN) | Pending Team 11; CP sends its backend address(es) |
+| Public DNS/IP, firewall allow-list (no VPN) | Not needed: the connection is over LAN (16 Dec). Their broker must advertise its LAN address as an external listener, and their machine must allow port 9092 |
 | Client port / private controller port | Proposed 9092 / 9093; pending |
 | Kafka image tag/digest; client versions | Pending |
-| TLS/CA, SCRAM principals and ACL provisioning owner | PP issues CP credentials per G7; detailed setup pending; no secrets here |
+| TLS/CA, SCRAM principals and ACL provisioning owner | Team 11 says username and password; mechanism and TLS open (question A2); no secrets here |
 | Volume paths, cluster identity storage, backup/restore owner | Pending |
 | Topic/group/retention freeze reference (#37) | Pending |
 | CP representative + dated agreement link | Pending |
-| Team 11 representative + dated agreement link | Pending |
-| Transport test evidence / later application test evidence | Not run |
+| Team 11 representative + dated agreement link | Chat, 13 – 15 Dec: own broker per team in development, connect to theirs at the demo |
+| Transport test evidence / later application test evidence | Not run; date to agree (question A4), proposed by 31 Dec |
 | Tài review + PR/merge reference | Pending |
 
-Tài asks Team 11 to confirm these points in the squad chat (tracked in `docs/team-notes.md`); record their answers here.
+Tài asks Team 11 to confirm these points in the squad chat (tracked in `docs/team11-qna-questions-note.md` and `docs/team-notes.md`); record their answers here.

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { API_PATHS } from '../../shared/config/apiPaths'
 import { httpClient } from '../../shared/http/httpClient'
-import { resetMembershipMocks } from './membership'
+import { resetMembershipMocks, setMockPremiumCase } from './membership'
 
 // The Premium mocks must answer like the API contract (5a).
 
@@ -40,6 +40,39 @@ describe('membership mocks', () => {
     const first = await buy('key-1')
     await expect(buy('key-1')).resolves.toMatchObject({ subscriptionId: first.subscriptionId })
     await expect(buy('key-2')).rejects.toMatchObject({ status: 409, code: 'PAYMENT_IN_PROGRESS' })
+  })
+
+  it('failed: ends as FAILED with the exact cause, and a new key can try again', async () => {
+    setMockPremiumCase('failed')
+    await buy('key-1')
+    await mine()
+    await mine()
+    await expect(mine()).resolves.toMatchObject({
+      membershipTier: 'STANDARD',
+      lastPurchase: { purchaseStatus: 'FAILED', failureReason: 'card_declined: insufficient_funds' },
+    })
+    await expect(buy('key-2')).resolves.toMatchObject({ purchaseStatus: 'PENDING_PAYMENT' })
+  })
+
+  it('slow: stays PENDING_PAYMENT', async () => {
+    setMockPremiumCase('slow')
+    await buy('key-1')
+    await mine()
+    await mine()
+    expect((await mine()).lastPurchase.purchaseStatus).toBe('PENDING_PAYMENT')
+    await expect(buy('key-2')).rejects.toMatchObject({ status: 409, code: 'PAYMENT_IN_PROGRESS' })
+  })
+
+  it('expired: STANDARD with an end date in the past, and Premium can be bought again', async () => {
+    setMockPremiumCase('expired')
+    const expired = await mine()
+    expect(expired.membershipTier).toBe('STANDARD')
+    expect(new Date(expired.activeTo).getTime()).toBeLessThan(Date.now())
+
+    await buy('key-1')
+    await mine()
+    await mine()
+    expect((await mine()).membershipTier).toBe('PREMIUM')
   })
 
   it('requires an Idempotency-Key', async () => {

@@ -14,7 +14,7 @@ export const MOCK_ORDER_IDS = {
   failed: 'mock-order-failed', // FAILED with an exact gateway cause
   slow: 'mock-order-slow', // stays PENDING → "Check again" after 2 minutes
   expired: 'mock-order-expired', // POST /payments → 409 ORDER_EXPIRED
-  paid: 'mock-order-paid', // POST /payments → 409 ALREADY_PAID
+  paid: 'mock-order-paid', // POST /payments → 409 ALREADY_PAID; the order itself is SUCCEEDED
   missing: 'mock-order-missing', // GET /orders/{orderId} → 404 ORDER_NOT_FOUND
 }
 
@@ -88,6 +88,9 @@ export const paymentHandlers = [
       return HttpResponse.json(order(orderId, { paymentStatus: 'FAILED', failureReason: 'card_declined: insufficient_funds' }))
     }
     if (orderId === MOCK_ORDER_IDS.slow) return HttpResponse.json(order(orderId, { paymentStatus: 'PENDING' }))
+    if (orderId === MOCK_ORDER_IDS.paid) {
+      return HttpResponse.json(order(orderId, { paymentStatus: 'SUCCEEDED', status: 'AWAITING_PP' }))
+    }
 
     const state = readMockState(STATE, {})
     const attempt = state[orderId]
