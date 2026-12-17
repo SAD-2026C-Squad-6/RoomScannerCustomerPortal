@@ -42,6 +42,9 @@ Keep both the backend and the Vite proxy local. Never expose this mode through a
   missing/inactive A1 gives `503 DEV_CUSTOMER_UNAVAILABLE`. Check migrations and the #30 loader.
   The fixture never inserts seed rows. With A1 available but no profile controller yet, that request reaches
   the framework and returns 404. Once the controller lands, expect A1's profile.
+- The same dev fixture supplies `account.api.AccountApi.emailOf(customerId)` for notification tests (#71).
+  It returns A1's test email for A1 only, even before #30 loads the seed. Other IDs return `Optional.empty()`.
+  This lookup never grants an identity. The request filter still checks the database as described above.
 - This is a backend fixture only. The frontend still redirects signed-out users and sends a bearer when signed in.
   For local proxy requests, start Vite with `VITE_USE_MOCKS=false` and `BACKEND_URL=http://127.0.0.1:8080`.
   Calling the API directly avoids the frontend login guard.
