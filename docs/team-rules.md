@@ -90,6 +90,23 @@ the diagrams.
 - Errors: throw `ApiException(status, CODE, message)`; never write your own exception handler.
 - Tables only by Flyway files in `backend/src/main/resources/db/migration/core/`, named
   `V<yyyyMMddHHmm>__<module>_<what>.sql`. Never edit a migration once it is on `dev`.
+- **Migration order (17 Dec, Minh's review of the Sprint 3 plan):** a migration's version must be later than every
+  migration that creates a table it points to, whichever PR merges first. Sprint 3 uses these slots:
+
+  | Version | Tables | Card | Needs |
+  |---|---|---|---|
+  | `V202612140100` | `country` (merged) | #26 | |
+  | `V202612171612` | `account`, `customer`, `sso_identity`, `activation_token`, `refresh_token` | #76 | `country` |
+  | `V202612180900__shared_reference` | `currency`, `city` | #75 | `country` |
+  | `V202612181000__premium_subscription` | `premium_subscription` | #77 | `customer`, `currency` |
+  | `V202612181100__bookingpayment_orders` | `booking_order`, `kafka_request`, `core_outbox` | #75 | `customer`, `currency` |
+  | `V202612181200__bookingpayment_payments` | `payment_attempt`, `booking_command`, `booking_mirror`, `return_payout` | #75 | `booking_order`, `premium_subscription`, `kafka_request` |
+  | `V202612181300__eventnotification_events` | `regional_event`, `event_favorite` | #77 | `city`, `account`, `customer` |
+  | `V202612181400__eventnotification_notifications` | `notification`, `notification_suggestion` | #78 | `booking_order`, `premium_subscription`, `regional_event` |
+
+  A card may use more files than shown, but each version stays inside its slot. A local database that already ran a
+  later version refuses an earlier one: run `docker compose down -v` after pulling. `inbox_message` comes with the Kafka
+  link in Sprint 4; the review tables with the review module.
 - Redis: inject by name, `@Qualifier(RedisConfig.AUTH)` (tokens, lockout) or `RedisConfig.CACHE` (rating stats).
 - The review shards are not in `application.yml`; the review module opens them from the `review_shard` table (BE-M07).
 - The payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes

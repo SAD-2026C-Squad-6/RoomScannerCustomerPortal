@@ -198,10 +198,10 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #71 | Interface stub: `AccountApi` | Thu 17 Dec | Review | **Do** | | |
 | #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) | Thu 17 Dec | Review | | **Do** | |
 | #74 | Interface stubs: `NotificationApi`, push and email | Thu 17 Dec | | Review | | **Do** |
-| #75 | Migrations: bookingpayment and shared tables (`city` first) | Fri 18 Dec | **Do** | Review | | |
+| #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) | Fri 18 Dec | **Do** | Review | | |
 | #76 | Migrations: account and customer tables (review shards optional) | Fri 18 Dec | Review | **Do** | | |
-| #77 | Migrations: premium and events tables (after `customer` #76 and `city` #75; `payment_attempt` points at `premium_subscription`) | Fri 18 Dec | **Do** | | | Review |
-| #78 | Migrations: notification tables | Fri 18 Dec | | Review | | **Do** |
+| #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) | Fri 18 Dec | **Do** | | | Review |
+| #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) | Fri 18 Dec | | Review | | **Do** |
 | #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) | Sat 19 Dec | | **Do** | Review | |
 | #84 | Premium subscriptions (Premium & events, part B) | Sat 19 Dec | Review | | **Do** | |
 | #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages) | Sun 20 Dec | **Do** | Review (BE) | Review (FE) | |
