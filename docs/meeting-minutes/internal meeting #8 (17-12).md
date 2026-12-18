@@ -2,7 +2,7 @@
 
 **Type:** Internal CP team meeting (TW-S04)
 **Present:** Huỳnh Ngọc Tài, Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (all four members)
-**Held:** Discord call, `[confirm: time]`
+**Held:** Discord call, 21:30 – 22:00, right after the sprint planning
 **Logged by:** Huỳnh Ngọc Tài _(notes only — no recording)_
 **Focus:** each member confirms their cards, reviewers and dates in [sprint planning #3](sprint%20planning%20%233%20(17-12).md), and the stand-up since internal meeting #7 (13 Dec)
 
@@ -14,7 +14,7 @@ _Rows checked against the board and the PRs._
 |--------|-----|----|--------|
 | Ngọc Tài | Merged #49, #50, #51, #55, #57, #59, #62, #69 and the other Sprint 2 design PRs; opened PR #70 (contract lock 1) and updated the Kafka plan in PR #66; sent the questions file to Team 11 (16 Dec); created the 19 Sprint 3 cards and rebalanced them; #72 interface stubs built and tested locally | #72 (PR), #75 and #77 (migrations), #79 (booking & payment core); reviews of PR #90, #91, #92 | No project blocker. Internship course takes time, so keeping up is harder |
 | Kiếm Minh | Opened PR #90 (#71 `AccountApi` + dev email stub) and PR #91 (#76 identity and token migrations) on 17 Dec; reviews on #66 | #81 (Dockerfiles), #82 (account + security), #83 (profile backend), #38 (Kafka hosting); review PR #66 and #70 | None |
-| Edward | His PRs #55 and #57 merged (15 – 16 Dec); fixed the review comments on PR #56 (16 Dec); opened PR #92 (#73 `PremiumApi` + `EventApi` with dev stubs) on 17 Dec | #84 (Premium), #85 (events), #86 and #87 (pages); PR #56 after Update branch | No project blocker. Operating-systems assessment coming up `[confirm: subject]` |
+| Edward | His PRs #55 and #57 merged (15 – 16 Dec); fixed the review comments on PR #56 (16 Dec); opened PR #92 (#73 `PremiumApi` + `EventApi` with dev stubs) on 17 Dec | #84 (Premium), #85 (events), #86 and #87 (pages); PR #56 after Update branch | No project blocker. Recovering from an ear operation, so less time this week |
 | Nhật Anh | Reviewed and approved PR #55 and fixed three points on it (16 Dec); answered the review on PR #61; started #30 (seed loader) | #74 and #78 (notification stubs and migrations), #80 (search backend), #88 (notifications), #89 (search pages), #30 (seed loader); review PR #56 | No project blocker. Cyber security test coming up |
 
 ## Topics discussed
@@ -90,4 +90,5 @@ Full list with targets and points: [sprint planning #3](sprint%20planning%20%233
 
 ## Next meeting
 
-Sprint 3 review and retro, then Sprint 4 planning, on **Mon 21 Dec**. `[confirm: time]`
+Internal meeting #9 (stand-up), Discord call: **Sat 19 Dec**, evening. Then the Sprint 3 review and retro, and Sprint 4
+planning, on **Mon 21 Dec**.

@@ -3,7 +3,7 @@
 **Type:** Sprint planning for Sprint 3, held before [internal meeting #8](internal%20meeting%20%238%20(17-12).md), where each member confirms their cards
 **Team:** Huỳnh Ngọc Tài · Trương Kiếm Minh · Nguyen Vo Truong Toan (Edward) · Kim Nhật Anh
 **Logged by:** Huỳnh Ngọc Tài _(notes only — no recording)_
-**Present:** all four members · **Held:** Discord call, `[confirm: time]`
+**Present:** all four members · **Held:** Discord call, 21:00 – 21:30
 **Plan in the tracker:** `docs/M2-contribution-tracker.md` §3 "Sprint 3"; the cards are #71 – #89 on the board (created on
 16 Dec and rebalanced the same day).
 
@@ -100,4 +100,4 @@ them are in [internal meeting #8](internal%20meeting%20%238%20(17-12).md#feedbac
 ## Next
 
 [Internal meeting #8](internal%20meeting%20%238%20(17-12).md): each member's stand-up and confirmation of their cards.
-Then Sprint 3 review and retro, and Sprint 4 planning, on **Mon 21 Dec**.
+Next stand-up (internal meeting #9): **Sat 19 Dec**. Sprint 3 review and retro, and Sprint 4 planning: **Mon 21 Dec**.
