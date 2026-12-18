@@ -1,0 +1,132 @@
+package com.roomscanner.cp.shared.partner;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.roomscanner.cp.shared.error.ApiException;
+import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.PartnerClient.BookingRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
+import com.roomscanner.cp.shared.partner.PartnerClient.ProviderSummary;
+import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
+import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
+import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class StubPartnerClientTest {
+
+    private static final LocalDate CHECK_IN = LocalDate.of(2027, 1, 15);
+    private static final LocalDate CHECK_OUT = LocalDate.of(2027, 1, 18);
+    private static final String BONDI = "a0000000-0000-4000-8000-000000000004";
+
+    private final PartnerClient partner =
+            new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC));
+
+    @Test
+    void searchNarrowsByCityAndByAProviderTypeTypedAsAKeyword() {
+        assertThat(names(query("VN-HCM", null, List.of(), 20, null)))
+                .containsExactly("Ben Thanh Guesthouse", "Saigon River Boutique");
+        assertThat(names(query("VN-HCM", "homestay", List.of(), 20, null)))
+                .containsExactly("Ben Thanh Guesthouse");
+    }
+
+    @Test
+    void roomFiltersKeepAnyMatchAndPutTheBestScoreFirst() {
+        // Saigon River matches "single" and "wifi" (2 points), Ben Thanh only "wifi" (1 point).
+        assertThat(names(query("VN-HCM", "single bed free wifi", List.of(), 20, null)))
+                .containsExactly("Saigon River Boutique", "Ben Thanh Guesthouse");
+        assertThat(names(query("VN-HCM", null, List.of("KITCHEN"), 20, null)))
+                .containsExactly("Ben Thanh Guesthouse");
+    }
+
+    @Test
+    void searchPagesWithACursor() {
+        var first = partner.search(query("VN-HCM", null, List.of(), 1, null));
+        assertThat(first.providers()).extracting(ProviderSummary::name).containsExactly("Ben Thanh Guesthouse");
+        var second = partner.search(query("VN-HCM", null, List.of(), 1, first.nextCursor()));
+        assertThat(second.providers()).extracting(ProviderSummary::name).containsExactly("Saigon River Boutique");
+        assertThat(second.nextCursor()).isNull();
+    }
+
+    @Test
+    void everyAmenityCodeAppearsSomewhere() {
+        assertThat(partner.cities().stream()
+                .flatMap(c -> partner.search(query(c.cityId(), null, List.of(), 20, null)).providers().stream())
+                .flatMap(p -> p.amenities().stream())
+                .distinct())
+                .containsExactlyInAnyOrder("FREE_WIFI", "KITCHEN", "WASHING_MACHINE", "PETS_ALLOWED",
+                        "PRIVATE_BATHROOM", "AIR_CONDITIONING", "DISABLED_FACILITIES");
+    }
+
+    @Test
+    void aPremiumQuoteOnBondiTakesTenPercentOff() {
+        Quote premium = partner.quote(quote(Tier.PREMIUM, BONDI, "room-bondi-double", 1));
+        assertThat(premium.nights()).isEqualTo(3);
+        assertThat(premium.price().subtotal()).isEqualTo(new Money(73_500, "AUD"));
+        assertThat(premium.price().discount()).isEqualTo(new Money(7_350, "AUD"));
+        assertThat(premium.price().total()).isEqualTo(new Money(66_150, "AUD"));
+        assertThat(premium.expiresAt()).isEqualTo(Instant.parse("2027-01-01T00:15:00Z"));
+
+        Quote standard = partner.quote(quote(Tier.STANDARD, BONDI, "room-bondi-double", 1));
+        assertThat(standard.price().discount().amount()).isZero();
+        assertThat(standard.discountPolicy()).isNull();
+    }
+
+    @Test
+    void quotingMoreRoomsThanAreLeftIsRefused() {
+        assertCode("INSUFFICIENT_AVAILABILITY", () -> partner.quote(
+                quote(Tier.STANDARD, "a0000000-0000-4000-8000-000000000001", "room-last-one", 2)));
+    }
+
+    @Test
+    void theSameOrderIsOnlyBookedOnce() {
+        Quote quote = partner.quote(quote(Tier.STANDARD, BONDI, "room-bondi-double", 1));
+        BookingRequest request = booking(UUID.randomUUID(), quote, quote.price().total(), quote.expiresAt());
+
+        var first = partner.createBooking(request);
+        var again = partner.createBooking(request);
+
+        assertThat(first.bookingStatus()).isEqualTo("PENDING_APPROVAL");
+        assertThat(again).isEqualTo(first);
+    }
+
+    @Test
+    void aWrongAmountOrALatePaymentIsRefused() {
+        Quote quote = partner.quote(quote(Tier.STANDARD, BONDI, "room-bondi-double", 1));
+
+        assertCode("AMOUNT_MISMATCH", () -> partner.createBooking(
+                booking(UUID.randomUUID(), quote, new Money(1, "AUD"), quote.expiresAt())));
+        assertCode("QUOTE_EXPIRED", () -> partner.createBooking(
+                booking(UUID.randomUUID(), quote, quote.price().total(), quote.expiresAt().plusSeconds(1))));
+    }
+
+    private static void assertCode(String code, Runnable call) {
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo(code));
+    }
+
+    private List<String> names(SearchQuery query) {
+        return partner.search(query).providers().stream().map(ProviderSummary::name).toList();
+    }
+
+    private static SearchQuery query(String cityId, String keyword, List<String> amenities, int pageSize,
+            String cursor) {
+        return new SearchQuery(cityId, keyword, List.of(), List.of(), amenities, CHECK_IN, CHECK_OUT, cursor, pageSize);
+    }
+
+    private static QuoteRequest quote(Tier tier, String providerId, String roomId, int quantity) {
+        return new QuoteRequest(UUID.randomUUID(), tier, providerId, roomId, quantity, 2, 0, CHECK_IN, CHECK_OUT);
+    }
+
+    private static BookingRequest booking(UUID orderId, Quote quote, Money amount, Instant paidAt) {
+        return new BookingRequest(orderId, quote.quoteId(), UUID.randomUUID(), Tier.STANDARD, quote.roomId(), 1, 2, 0,
+                CHECK_IN, CHECK_OUT, new PaymentProof("pi_test", amount, paidAt));
+    }
+}
