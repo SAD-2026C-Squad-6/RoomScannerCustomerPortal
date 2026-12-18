@@ -15,7 +15,7 @@ gets ✓ when its PR is merged into `dev`; "Docker" only gets ✓ when the card 
 | Area | Steps done | In progress | Not started (this sprint) | Later sprints |
 |---|---|---|---|---|
 | Backend (§2, 9 module rows × 7 steps; 2 not needed) | 21 of 61 | 2 | 33 | 5 |
-| Frontend (§3, 13 module rows × 6 steps) | 11 of 78 | 15 | 35 | 17 |
+| Frontend (§3, 13 module rows × 6 steps) | 19 of 78 | 9 | 33 | 17 |
 | Infrastructure and integration (§4, 14 items) | 7 of 14 | 4 | 2 | 1 |
 
 Most of the backend's ✓ are design and contract; no module has working endpoints yet apart from `GET /countries`.
@@ -61,10 +61,10 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Layout and app shell | … #44 (PR #56) | ✓ #27 (MSW set up) | … #27 skeleton; — #87 | — #87 | — #87 | — #81 #87 | S3 #87 |
 | `auth`: register, activate, login | … #44 (PR #56) | … #27 (login, refresh, logout only) | — #87 | — #87 (needs #82) | — #87 | — #87 | S3 #87 · S4 Google sign-in |
 | `profile` | … #44 (PR #56) | — #87 | — #87 | — #87 (needs #83) | — #87 | — #87 | S3 #87 |
-| `search` | … #45 (PR #61) | … #45 branch | … #45 branch | — #89 (needs #80) | — #89 | — #89 | S3 #89 |
-| `provider`: provider page, room list | … #45 (PR #61) | … #45 branch | — #89 | — #89 (needs #80) | — #89 | — #89 | S3 #89 |
-| `room`: room detail | … #45 (PR #61) | … #45 branch | — #89 | — #89 | — #89 | — #89 | S3 #89 |
-| `booking`: booking step, My Bookings | … #45 (PR #61) | … #45 branch | … #45 branch (My Bookings) | — #89 (needs #79) | — #89 | — #89 | S3 #89 · S4 cancel, outcomes |
+| `search` | ✓ #45 | ✓ #45 | … first version merged (#45); §8 changes in #89 | — #89 (needs #80) | — #89 | — #89 | S3 #89 |
+| `provider`: provider page, room list | ✓ #45 | ✓ #45 | … first version merged (#45); §8 changes in #89 | — #89 (needs #80) | — #89 | — #89 | S3 #89 |
+| `room`: room detail | ✓ #45 | ✓ #45 | … first version merged (#45); #89 | — #89 | — #89 | — #89 | S3 #89 |
+| `booking`: booking step, My Bookings | ✓ #45 | ✓ #45 | … first version merged (#45); #89 | — #89 (needs #79) | — #89 | — #89 | S3 #89 · S4 cancel, outcomes |
 | `payment`: booking payment, result page | ✓ #43 | ✓ #43 | — #86 | S4 (mocks until #79 joins) | — #86 | — #86 | S3 #86 · S4 real backend |
 | `membership`: Premium purchase and status | ✓ #43 | ✓ #43 | — #86 | — #86 (needs #84) | — #86 | — #86 | S3 #86 |
 | `event`: events list, favourites | ✓ #46 | ✓ #46 | S4 | S4 (backend #85 in S3) | S4 | S4 | S4 #46 pages |
@@ -119,8 +119,8 @@ is still open, with its card.
 
 - **Team 11** (questions file, `docs/team11-qna-questions-note.md`): questions sent 16 Dec, answers asked by Mon 21. Kafka setup (group A) blocks #37, #38 and the
   Sprint 4 partner link; contract details (group C) touch #79, #80 and the rating module.
-- **Design PRs still open:** #56 (#44), #61 (#45). Their build cards (#87, #89) can start from the
-  branches, but the plans should be merged first.
+- **Design PR still open:** #56 (#44). Its build card (#87) can start from the branch, but the plan should be merged
+  first.
 - **Not planned yet:** the admin events page (Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".
