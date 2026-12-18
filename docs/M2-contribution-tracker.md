@@ -136,7 +136,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #27 | Frontend skeleton: React + Vite, routing, API client (PR #47) | 11 Dec | | Review ✓ 12 Dec ⚠ | **Do** ✓ 12 Dec | Review ✓ 12 Dec (changes requested) |
 | #43 | Components + API calls: payment and Premium pages (PR #55) | 13 Dec | Review ✓ 15 Dec ⚠ (lead review + naming fix) | | **Do** ✓ 16 Dec | Review ✓ 16 Dec (three fixes pushed, then approved) |
 | #44 | Components + API calls: account pages and layout (PR #56) | 13 Dec | | | **Do** … (in PR, stacked on #55) | Review — |
-| #45 | Components + API calls: search, booking, my bookings (PR #61) | 13 Dec | | | Review — | **Do** … (in PR) |
+| #45 | Components + API calls: search, booking, my bookings (PR #61) | 13 Dec | | | Review ✓ 16 Dec (changes requested 14 Dec, then approved) | **Do** ✓ 18 Dec (plan, mocks and the first version of the pages) |
 | #46 | Components + API calls: reviews, events, notifications (PR #64) | 13 Dec | | Review ✓ 15 Dec ⚠ (comment review) | Review ✓ 14 Dec | **Do** ✓ 15 Dec |
 
 #### Reporting, teamwork and records
@@ -147,7 +147,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #24 | Viva prep: cross-explain the design (carried over) | 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec |
 | #2 | Internal stand-up minutes (recurring) | each meeting | **Do** … | Review … | Review … | Review … |
 | #13 | Sprint review and retro minutes | 19 Dec | **Do** … | **Do** … | Review — | Review — |
-| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #49, #50, #51, #52, #53, #54, #55, #57, #58, #60, #62, #63, #64, #65, #67, #68, #69; small fixes on #49–#53, #55–#57, #62, #68; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/team11-qna-questions-note.md`) | | | |
+| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #49, #50, #51, #52, #53, #54, #55, #57, #61, #58, #60, #62, #63, #64, #65, #67, #68, #69; small fixes on #49–#53, #55–#57, #62, #68; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/team11-qna-questions-note.md`) | | | |
 
 **Notes (⚠):**
 - **#31:** the card names Kiếm Minh as reviewer. Nhật Anh reviewed and approved PR #54 first (approval reset when the PR moved to `dev`), and Minh then reviewed it too (comment review, 13 Dec). Count Nhật Anh's as an extra review.
@@ -187,7 +187,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** | | |
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: fill §8 with Team 11's answers; joint connection test date (was Mon 21; no shared broker before the demo) | Mon 21 Dec | Review | **Do** | | |
-| #44, #45 | Sprint 2 design PRs still open (#56, #61): merge as approved; their build cards are below (#43 merged 16 Dec) | Thu 17 Dec | Review (#44, #45, lead review) | | **Do** (#44), Review (#45) | **Do** (#45), Review (#44) |
+| #44 | Sprint 2 design PR still open (#56): merge as approved; its build card is below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review (lead review) | | **Do** | Review |
 | PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
 
 #### New build cards (#71 – #89)
@@ -198,10 +198,10 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #71 | Interface stub: `AccountApi` | Thu 17 Dec | Review | **Do** | | |
 | #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) | Thu 17 Dec | Review | | **Do** | |
 | #74 | Interface stubs: `NotificationApi`, push and email | Thu 17 Dec | | Review | | **Do** |
-| #75 | Migrations: bookingpayment and shared tables (`city` first) | Fri 18 Dec | **Do** | Review | | |
+| #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) | Fri 18 Dec | **Do** | Review | | |
 | #76 | Migrations: account and customer tables (review shards optional) | Fri 18 Dec | Review | **Do** | | |
-| #77 | Migrations: premium and events tables (after `customer` #76 and `city` #75; `payment_attempt` points at `premium_subscription`) | Fri 18 Dec | **Do** | | | Review |
-| #78 | Migrations: notification tables | Fri 18 Dec | | Review | | **Do** |
+| #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) | Fri 18 Dec | **Do** | | | Review |
+| #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) | Fri 18 Dec | | Review | | **Do** |
 | #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) | Sat 19 Dec | | **Do** | Review | |
 | #84 | Premium subscriptions (Premium & events, part B) | Sat 19 Dec | Review | | **Do** | |
 | #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages) | Sun 20 Dec | **Do** | Review (BE) | Review (FE) | |

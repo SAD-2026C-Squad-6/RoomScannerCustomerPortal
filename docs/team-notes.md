@@ -29,11 +29,10 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | PR #56 (#44): answer the review comments; it now targets `dev`, so press **Update branch** so CI runs | [Open design PRs](#open-design-prs) |
-| | Re-review PR #61 (#45): changes requested, Nhật Anh answered | [Open design PRs](#open-design-prs) |
 | | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
 | **Nhật Anh** | Review PR #56 (#44) | [Open design PRs](#open-design-prs) |
 | | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
-| | PR #61 (#45): use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (now part of card #89) | [Open design PRs](#open-design-prs) |
+| | #89: use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (the §8 list of the #45 plan) | [Open design PRs](#open-design-prs) |
 | | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
 | **Everyone** | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
 
@@ -74,9 +73,7 @@ line extended (13 Dec paging, the open list).
 - [ ] **Edward:** PR #56 (#44 account pages): answer the review comments. It was stacked on #55; since #55 merged (16 Dec) it
   targets `dev`. CI has not run since the change, so press **Update branch**.
 - [ ] **Nhật Anh:** review PR #56 (card reviewer).
-- [ ] **Edward:** re-review **PR #61** (#45 search, booking, my bookings): changes requested earlier, Nhật Anh answered and
-  moved the code changes to the Sprint 3 card #89.
-- [ ] **Nhật Anh (#61 / #89):** use the shared `RatingLabel` in `ProviderHeader` and `ProviderCard`; rename
+- [ ] **Nhật Anh (#89):** use the shared `RatingLabel` in `ProviderHeader` and `ProviderCard`; rename
   `ui/my-booking` → `ui/my-bookings`.
 - [ ] **Nhật Anh:** update the #46 plan on `dev`: store names `notificationStore` / `membershipStore` (it says
   `notifications` / `membership`).
@@ -132,6 +129,9 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **18 Dec — #45 search, booking and My Bookings plan** merged (PR #61): Edward re-reviewed and approved on 16 Dec; the plan,
+  the mocks and the first version of the pages are on `dev`. The §8 changes are card #89. Card #45 waits in Staging for
+  Deployment evidence (Docker, #81).
 - **16 Dec — #43 payment and Premium pages plan** merged (PR #55): Nhật Anh reviewed, fixed three points and approved; card
   moved to Done. Its pages are card #86. **Edward:** `git pull` if you go back to that branch.
 - **16 Dec — Progress tracker by module** created (`docs/M2-progress-tracker.md`); rules moved to `docs/team-rules.md`.
