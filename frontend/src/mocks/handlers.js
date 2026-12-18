@@ -1,5 +1,8 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../shared/config/apiPaths'
+import { searchHandlers } from './handlers/search'
+import { providerHandlers } from './handlers/provider'
+import { bookingHandlers } from './handlers/booking'
 import { eventHandlers } from './handlers/events'
 import { membershipHandlers } from './handlers/membership'
 import { notificationHandlers } from './handlers/notifications'
@@ -48,6 +51,9 @@ export const handlers = [
 
   http.post(url(API_PATHS.auth.logout), () => new HttpResponse(null, { status: 204 })),
 
+  ...searchHandlers,
+  ...providerHandlers,
+  ...bookingHandlers,
   ...paymentHandlers,
   ...membershipHandlers,
   ...reviewHandlers,
