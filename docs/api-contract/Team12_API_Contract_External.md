@@ -122,7 +122,9 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
 
-- PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
+- PP creates CP's Kafka username and password and sends them to CP (a SASL login). **Open with Group 11:** which SCRAM
+  variant, and whether TLS is used on the local network. During development each team runs its own broker; the two
+  portals connect to Group 11's broker over the local network at the demo.
 - Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction.** The 11 Dec shorthand only covers the caller. Responders also need permission to consume requests and publish replies. For example, CP reads `cp.requests` and writes `cp.responses` for rating statistics. Before deployment, both teams must confirm the topics, permitted operations and consumer groups for each Kafka principal.
 - REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
@@ -1494,7 +1496,7 @@ cross-squad setup.
 
 _Agreed between Team 12 and Group 11 — the signed list is [`CP-PP-Agreement.md`](PP-Agreement/CP-PP-Agreement.md)._
 
-- **Inter-subsystem auth (INT-M03):** **Kafka** — PP creates CP's username and password (SASL/SCRAM over TLS) and
+- **Inter-subsystem auth (INT-M03):** **Kafka** — PP creates CP's username and password (a SASL login; the variant and TLS are still open) and
   topic permissions (agreed 11 Dec). **Open correction:** which team writes to and reads from each of the 7 topics,
   and the consumer groups, are still being agreed with Group 11 (each side must also be able to answer the other's
   requests).
