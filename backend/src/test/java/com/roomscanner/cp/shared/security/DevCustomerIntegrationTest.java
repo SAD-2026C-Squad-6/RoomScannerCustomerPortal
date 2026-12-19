@@ -1,19 +1,23 @@
 package com.roomscanner.cp.shared.security;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.account.api.AccountApi;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -34,13 +38,16 @@ class DevCustomerIntegrationTest {
     JdbcClient jdbc;
 
     @Autowired
-    DevCustomerFilter filter;
+    FilterChainProxy security;
+
+    @Autowired
+    AccountApi accounts;
 
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new CustomerProbe()).addFilters(filter).build();
+        mvc = MockMvcBuilders.standaloneSetup(new CustomerProbe()).addFilters(security).build();
         // Temporary tables on this test's PostgreSQL connection, independent of future migrations and #30.
         jdbc.sql("""
                 CREATE TEMP TABLE account (
@@ -57,6 +64,14 @@ class DevCustomerIntegrationTest {
     }
 
     @Test
+    void havingAStubEmailDoesNotGrantAnIdentityWithoutASeededCustomer() throws Exception {
+        jdbc.sql("DELETE FROM customer").update();
+
+        assertThat(accounts.emailOf(UUID.fromString(A1))).contains("liv.parker@example.com");
+        expectUnavailable();
+    }
+
+    @Test
     void springMvcReceivesTheSeedIdAndIgnoresClientOverrides() throws Exception {
         mvc.perform(get("/customers/me").param("customerId", A2).header("X-Role", "ADMIN").header("X-User-Id", A2))
                 .andExpect(status().isOk())
@@ -64,6 +79,16 @@ class DevCustomerIntegrationTest {
                 .andExpect(jsonPath("$.customer").value(true))
                 .andExpect(jsonPath("$.admin").value(false))
                 .andExpect(jsonPath("$.premium").value(false));
+    }
+
+    @Test
+    void explicitCredentialsAndRemoteRequestsNeverFallBackToA1() throws Exception {
+        mvc.perform(get("/customers/me").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/customers/me").with(request -> {
+            request.setRemoteAddr("192.0.2.10");
+            return request;
+        })).andExpect(status().isUnauthorized());
     }
 
     @Test
