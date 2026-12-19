@@ -8,12 +8,20 @@ The Customer Portal (CP) of RoomScanner, built by Team 12 (Squad 6). Customers u
 RoomScannerCustomerPortal/
 ├─ frontend/   React + Vite (one folder per module, mirroring the FE component diagrams)
 ├─ backend/    Spring Boot modular monolith (Maven + Java 25), one package per module
-├─ infra/      docker-compose for the data stores, seed-data scripts
+├─ infra/      Compose for the apps and data stores, seed-data scripts
 ├─ docs/       design documents, API contract, meeting minutes, viva notes
 └─ .github/    CI workflows
 ```
 
+## Run the local stack
+
+In `infra/`, copy `.env.example` to `.env` once. Run `docker compose up -d --build --wait`.
+Open http://localhost:5173 and check http://localhost:8080/actuator/health.
+For port conflicts, rebuilds and resets see the [Docker guide](docs/setup/docker-guide.md).
+
 ## Local customer for backend development (#29)
+
+To switch to host development, stop the application containers with `docker compose stop frontend backend` in `infra/`.
 
 Use the backend skeleton (#26), PostgreSQL and the #30 development seed. A1 from #32 is
 `liv.parker@example.com` with account and customer ID `10000000-0000-4000-8000-000000000001`.
@@ -42,6 +50,9 @@ Keep both the backend and the Vite proxy local. Never expose this mode through a
   missing/inactive A1 gives `503 DEV_CUSTOMER_UNAVAILABLE`. Check migrations and the #30 loader.
   The fixture never inserts seed rows. With A1 available but no profile controller yet, that request reaches
   the framework and returns 404. Once the controller lands, expect A1's profile.
+- The same dev fixture supplies `account.api.AccountApi.emailOf(customerId)` for notification tests (#71).
+  It returns A1's test email for A1 only, even before #30 loads the seed. Other IDs return `Optional.empty()`.
+  This lookup never grants an identity. The request filter still checks the database as described above.
 - This is a backend fixture only. The frontend still redirects signed-out users and sends a bearer when signed in.
   For local proxy requests, start Vite with `VITE_USE_MOCKS=false` and `BACKEND_URL=http://127.0.0.1:8080`.
   Calling the API directly avoids the frontend login guard.
@@ -60,6 +71,19 @@ database:
   100 days), and returns empty when A2 is not Premium or for any other favourite. No reminder is due.
 - Like the dev customer, they exist only when `dev` is the sole active profile, so they can never grant Premium in a
   deployed build. #84 and #85 delete them.
+
+## Stubs for notifications (#74)
+
+Until the real notifications land (#88) and the WebSocket (#42), stand-ins let other modules call these interfaces. They
+only write a log line, with ids, types and dates, never an email address or a notice's text:
+
+- `eventnotification.api.NotificationApi`: accepts every notice; nothing is saved or sent.
+- `eventnotification.api.NotificationPusher`: answers `OFFLINE`, because no browser can be connected yet.
+- `shared.email.EmailSender`: sends nothing.
+- Unlike the Premium and Events stubs, they are active in **every** profile: they can't grant anything, and a module that
+  needs `NotificationApi` must also start outside `dev`. #88 deletes the first and the last, the WebSocket adapter the
+  second.
+- `NotificationPushEligibility` has no stub. Nobody calls it before #88.
 
 ## Prerequisites
 
