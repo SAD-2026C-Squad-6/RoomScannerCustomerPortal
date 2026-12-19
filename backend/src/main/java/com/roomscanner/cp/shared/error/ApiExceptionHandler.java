@@ -31,6 +31,22 @@ public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    @ExceptionHandler({org.springframework.dao.DataAccessException.class,
+            org.springframework.transaction.TransactionException.class})
+    ResponseEntity<ErrorResponse> unavailable(Exception failure, jakarta.servlet.http.HttpServletRequest request) {
+        String path = request.getRequestURI();
+        if (path.startsWith("/auth/") || path.startsWith("/customers/me")) {
+            // A failed COMMIT acknowledgement cannot tell us whether cookie rotation committed.
+            if (path.equals("/auth/refresh") && failure instanceof org.springframework.transaction.TransactionException) {
+                return status(HttpStatus.SERVICE_UNAVAILABLE,
+                        ErrorResponse.of("REFRESH_OUTCOME_UNKNOWN", "Please sign in again."));
+            }
+            String code = path.startsWith("/auth/") ? "AUTH_DEPENDENCY_UNAVAILABLE" : "PROFILE_DEPENDENCY_UNAVAILABLE";
+            return status(HttpStatus.SERVICE_UNAVAILABLE, ErrorResponse.of(code, "Service temporarily unavailable."));
+        }
+        return status(HttpStatus.INTERNAL_SERVER_ERROR, ErrorResponse.of("INTERNAL_ERROR", "Unexpected server error."));
+    }
+
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorResponse> handleApi(ApiException e) {
         return ResponseEntity.status(e.status()).headers(e.headers()).body(e.toResponse());

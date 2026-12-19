@@ -3,6 +3,8 @@
 # The defaults match infra/.env.example, so with `docker compose up -d` in infra/ the app starts with no setup.
 
 spring:
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   application:
     name: cp-backend
 
@@ -36,6 +38,11 @@ server:
 
 # Our own connection settings (see shared/config)
 cp:
+  auth:
+    origin: ${CP_BROWSER_ORIGIN:http://localhost:5173}
+    access-key: ${CP_ACCESS_KEY:}
+    passport-key: ${CP_PASSPORT_KEY:}
+    local-key-dir: ${CP_LOCAL_KEY_DIR:${user.home}/.roomscanner/keys}
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}
