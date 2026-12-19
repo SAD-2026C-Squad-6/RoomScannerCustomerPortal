@@ -6,6 +6,7 @@ origin and CSRF header on writes. The request principal supplies the owner.
 
 - GET /customers/me returns phone, residence, birthday, masked passport and a short-lived avatar URL.
   A passport of four characters or fewer is fully masked to prevent returning the complete identifier.
+  An absent passport returns JSON null. An unreadable record fails with 503 instead of hiding data loss.
 - PUT /customers/me is a partial update. Use a phone object containing callingCode and number, a
   countryOfResidence from GET /countries, or both. An empty object reads back the saved profile.
   A duplicate phone rolls back the country change too.
@@ -13,6 +14,8 @@ origin and CSRF header on writes. The request principal supplies the owner.
   Static JPEG or PNG only, up to 5 MiB. The request including multipart framing must fit 6 MiB.
   The backend checks dimensions before reading pixels, honours orientation, crops the centre, flattens
   transparency and writes a metadata-free 256 × 256 JPEG at 0.85 quality, capped at 256 KiB.
+  A renamed GIF, WebP or recognisable SVG returns 415 even with generic MIME. Damaged images and
+  unrecognisable bytes return 422. Neither response creates an object.
 
 RustFS is private. The backend writes through S3_ENDPOINT on the internal network. S3_PUBLIC_ENDPOINT
 must be reachable by the browser, including scheme and port, before signing. Compose defaults to the
@@ -20,14 +23,18 @@ published localhost port. Set an external HTTPS origin for deployment. A presign
 Never log the signed URL. Refresh the profile to get a new one. See the
 [AWS presigning guide](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/examples-s3-presign.html).
 
-Every upload uses a fresh key. PostgreSQL locks the owner, replaces the pointer, then releases the old
-object after commit. A known rollback removes the attempted object. An unknown commit may leave an
-orphan. Read the profile again to reconcile before retrying. There is no distributed transaction.
+Every upload uses a fresh key. If RustFS loses the PUT response, SQL has never seen the key, so
+the backend attempts to delete only this new object. Once the PUT succeeds, PostgreSQL locks the
+owner and replaces the pointer. A confirmed rollback triggers cleanup of the new object. A confirmed
+commit triggers cleanup of the previous one. If commit is uncertain, keep both and read the profile
+again before retrying. Each delete has a two-second SDK timeout and is best effort. A late PUT or
+a failed delete can still leave an orphan. There is no distributed transaction or automatic sweep.
 
 ## Reproduce
 
 Run `./mvnw -B clean verify` from backend with JDK 25 and Docker. AuthFlowTest covers authorization,
-field rejection, conflict rollback and a simulated store failure. AvatarProcessorTest covers image
+field rejection, conflict rollback, a simulated lost PUT response and rollback after a SQL write.
+The store is mocked in these failure tests. AvatarProcessorTest covers image
 handling. ProfileFailureTest distinguishes a failed transaction start from an uncertain commit.
 
 For integration, start the local stack following the [Docker guide](docker-guide.md) and authenticate

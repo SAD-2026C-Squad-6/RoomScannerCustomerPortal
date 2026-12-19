@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.account.dto.AccountRequests.Login;
 import com.roomscanner.cp.account.repository.IdentityRepository;
+import com.roomscanner.cp.account.repository.ProfileRepository;
 import com.roomscanner.cp.account.service.AuthInternalApi;
 import com.roomscanner.cp.shared.config.RedisConfig;
 import com.roomscanner.cp.shared.email.EmailSender;
@@ -23,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +46,10 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.containers.GenericContainer;
+import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = "cp.auth.origin=https://portal.test")
@@ -84,6 +90,7 @@ class AuthFlowTest {
     @Autowired com.roomscanner.cp.shared.security.AccountKeys keys;
     @Autowired AuthInternalApi auth;
     @MockitoSpyBean IdentityRepository identities;
+    @MockitoSpyBean ProfileRepository profileRows;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
     @MockitoBean EmailSender sender;
     @MockitoBean software.amazon.awssdk.services.s3.S3Client storage;
@@ -325,6 +332,24 @@ class AuthFlowTest {
     }
 
     @Test
+    void profileMasksShortPassportsAndDistinguishesAbsentFromDamagedData() throws Exception {
+        mvc.perform(write("/auth/register").content(REGISTER.replace("PX1234567", "1234")))
+                .andExpect(status().isCreated());
+        activate();
+        String bearer = "Bearer " + credentials(mvc.perform(write("/auth/login").content(LOGIN))).bearer();
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passportNumberMasked").value("••••"));
+        db.update("UPDATE customer SET passport_ciphertext=NULL");
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passportNumberMasked").hasJsonPath())
+                .andExpect(jsonPath("$.passportNumberMasked").value(org.hamcrest.Matchers.nullValue()));
+        db.update("UPDATE customer SET passport_ciphertext=?", new byte[]{1});
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+    }
+
+    @Test
     void conflictingPhoneRollsBackCountryAndLeavesOtherCustomerUntouched() throws Exception {
         String bearer = "Bearer " + signIn().bearer();
         db.update("INSERT INTO country(country_code,name) VALUES('AU','Australia') ON CONFLICT DO NOTHING");
@@ -351,14 +376,19 @@ class AuthFlowTest {
                 .header("X-XSRF-TOKEN", csrf.getValue()).cookie(csrf).contentType("application/json").content(body));
     }
 
-    @Test
-    void avatarRejectsOwnerOverrideAndFailedStoreKeepsPreviousObject() throws Exception {
-        String bearer = "Bearer " + signIn().bearer();
+    private org.springframework.mock.web.MockPart pngFile() throws Exception {
         var image = new java.awt.image.BufferedImage(16, 20, java.awt.image.BufferedImage.TYPE_INT_RGB);
         var out = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(image, "png", out);
         var file = new org.springframework.mock.web.MockPart("file", "test.png", out.toByteArray());
         file.getHeaders().setContentType(org.springframework.http.MediaType.IMAGE_PNG);
+        return file;
+    }
+
+    @Test
+    void avatarRejectsOwnerOverrideAndFailedStoreKeepsPreviousObject() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        var file = pngFile();
         mvc.perform(write("/customers/me/avatar").header("Authorization", bearer).content("{}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         mvc.perform(upload(bearer, new org.springframework.mock.web.MockPart("file", "empty.jpg", new byte[0])))
@@ -369,13 +399,35 @@ class AuthFlowTest {
                 .andExpect(jsonPath("$.avatarUrl").value(org.hamcrest.Matchers.containsString("X-Amz-Expires=900")));
         String key = db.queryForObject("SELECT avatar_object_key FROM customer", String.class);
         assertThat(key).endsWith(".jpg").doesNotContain("test.png");
-        when(storage.putObject(org.mockito.ArgumentMatchers.<java.util.function.Consumer<
-                software.amazon.awssdk.services.s3.model.PutObjectRequest.Builder>>any(),
-                any(software.amazon.awssdk.core.sync.RequestBody.class)))
-                .thenThrow(software.amazon.awssdk.core.exception.SdkClientException.create("offline"));
+        clearInvocations(storage);
+        when(storage.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenThrow(SdkClientException.create("PUT response lost"));
         mvc.perform(upload(bearer, file)).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+        assertOnlyAttemptedUploadDiscarded(key);
+    }
+
+    @Test
+    void sqlRollbackRestoresPreviousAvatarAndDiscardsOnlyTheNewObject() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET avatar_object_key='previous.jpg'");
+        doAnswer(call -> {
+            call.callRealMethod();
+            throw new DataAccessResourceFailureException("failure after SQL write, before commit");
+        }).when(profileRows).avatar(any(), anyString());
+        mvc.perform(upload(bearer, pngFile())).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+        assertOnlyAttemptedUploadDiscarded("previous.jpg");
+    }
+
+    private void assertOnlyAttemptedUploadDiscarded(String key) {
         assertThat(db.queryForObject("SELECT avatar_object_key FROM customer", String.class)).isEqualTo(key);
+        var put = ArgumentCaptor.forClass(PutObjectRequest.class);
+        var delete = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(storage).putObject(put.capture(), any(RequestBody.class));
+        verify(storage).deleteObject(delete.capture());
+        assertThat(delete.getValue().key()).isEqualTo(put.getValue().key()).isNotEqualTo(key);
+        assertThat(delete.getValue().bucket()).isEqualTo(put.getValue().bucket());
     }
 
     private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder upload(

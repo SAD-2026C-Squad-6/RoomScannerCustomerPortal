@@ -1,5 +1,7 @@
 package com.roomscanner.cp.account.service;
 
+import com.drew.imaging.FileType;
+import com.drew.imaging.FileTypeDetector;
 import com.drew.imaging.jpeg.JpegMetadataReader;
 import com.drew.metadata.exif.ExifIFD0Directory;
 import com.drew.metadata.exif.ExifReader;
@@ -14,7 +16,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.zip.CRC32;
@@ -45,7 +49,7 @@ class AvatarProcessor {
         }
         boolean pngBytes = input.length >= 8 && Arrays.equals(input, 0, 8, PNG, 0, 8);
         boolean jpgBytes = input.length >= 2 && input[0] == -1 && input[1] == -40;
-        if (!pngBytes && !jpgBytes) throw invalid();
+        if (!pngBytes && !jpgBytes) throw formatError(input);
         if (png != pngBytes) throw unsupported();
 
         try (var stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(input))) {
@@ -65,6 +69,21 @@ class AvatarProcessor {
         } catch (Exception malformed) {
             throw invalid();
         }
+    }
+
+    // This only selects an error for rejected files. Never parse SVG or decode an unsupported format.
+    private ApiException formatError(byte[] bytes) {
+        try {
+            var type = FileTypeDetector.detectFileType(new ByteArrayInputStream(bytes));
+            if (type != FileType.Unknown && type != FileType.Png && type != FileType.Jpeg) return unsupported();
+        } catch (IOException malformed) {
+            return invalid();
+        }
+        for (var charset : List.of(StandardCharsets.UTF_8, StandardCharsets.UTF_16BE, StandardCharsets.UTF_16LE)) {
+            String prefix = new String(bytes, 0, Math.min(bytes.length, 1024), charset);
+            if (prefix.contains("<svg")) return unsupported();
+        }
+        return invalid();
     }
 
     private int orientation(byte[] bytes, boolean png) throws Exception {

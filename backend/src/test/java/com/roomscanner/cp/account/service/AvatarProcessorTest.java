@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,19 @@ class AvatarProcessorTest {
         reject("animated.png", "image/png", animation.array(), "INVALID_IMAGE");
         reject("wide.png", "image/png",
                 encode(new BufferedImage(8193, 2, BufferedImage.TYPE_INT_RGB), "png"), "INVALID_IMAGE");
+    }
+
+    @Test
+    void distinguishesUnsupportedFormatsFromCorruptImageDataWithGenericMime() throws Exception {
+        var gif = encode(new BufferedImage(3, 2, BufferedImage.TYPE_INT_RGB), "gif");
+        var webp = java.util.Base64.getDecoder().decode("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA");
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
+        for (byte[] bytes : new byte[][]{gif, webp, svg.getBytes(StandardCharsets.UTF_8),
+                svg.getBytes(StandardCharsets.UTF_16), svg.getBytes(StandardCharsets.UTF_16LE)}) {
+            reject("renamed.jpg", "application/octet-stream", bytes, "UNSUPPORTED_FILE_TYPE");
+            reject("renamed.png", null, bytes, "UNSUPPORTED_FILE_TYPE");
+        }
+        reject("broken.png", null, new byte[]{1, 2, 3}, "INVALID_IMAGE");
     }
 
     @Test

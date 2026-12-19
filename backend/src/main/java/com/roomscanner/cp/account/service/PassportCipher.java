@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 class PassportCipher {
+    private static final int NONCE_BYTES = 12;
+    private static final int TAG_BITS = 128;
     private final AccountKeys keys;
     private final SecureRandom random = new SecureRandom();
 
@@ -21,7 +23,7 @@ class PassportCipher {
 
     byte[] encrypt(UUID owner, String value) {
         if (value == null || value.isBlank()) return null;
-        byte[] nonce = new byte[12];
+        byte[] nonce = new byte[NONCE_BYTES];
         random.nextBytes(nonce);
         byte[] data = transform(Cipher.ENCRYPT_MODE, owner, nonce, value.getBytes(StandardCharsets.UTF_8));
         return ByteBuffer.allocate(nonce.length + data.length).put(nonce).put(data).array();
@@ -29,8 +31,11 @@ class PassportCipher {
 
     String masked(UUID owner, byte[] encrypted) {
         if (encrypted == null) return null;
+        if (encrypted.length < NONCE_BYTES + TAG_BITS / Byte.SIZE) {
+            throw new IllegalStateException("Incomplete passport record");
+        }
         var buffer = ByteBuffer.wrap(encrypted);
-        byte[] nonce = new byte[12];
+        byte[] nonce = new byte[NONCE_BYTES];
         buffer.get(nonce);
         byte[] ciphertext = new byte[buffer.remaining()];
         buffer.get(ciphertext);
@@ -44,7 +49,7 @@ class PassportCipher {
     private byte[] transform(int mode, UUID owner, byte[] nonce, byte[] data) {
         try {
             var cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(mode, keys.passport(), new GCMParameterSpec(128, nonce));
+            cipher.init(mode, keys.passport(), new GCMParameterSpec(TAG_BITS, nonce));
             cipher.updateAAD(owner.toString().getBytes(StandardCharsets.US_ASCII));
             return cipher.doFinal(data);
         } catch (GeneralSecurityException ex) {
