@@ -21,8 +21,9 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
   const navigate = useNavigate()
   const location = useLocation()
   const { isSignedIn } = useSession()
+  const roomLink = location.pathname + location.search // this page, with the search in the link
   const form = useBookingForm({ maxRooms, checkIn, checkOut })
-  const quote = useBookingQuote({ providerId, roomId, values: form.values })
+  const quote = useBookingQuote({ providerId, roomId, roomLink, values: form.values })
   const secondsLeft = useCountdown(quote.order?.expiresAt)
   const hasHold = quote.order && secondsLeft > 0
   const holdExpired = quote.order && secondsLeft === 0
@@ -30,7 +31,7 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
   const handleRequest = () => {
     // A booking needs an account: send guests to sign in and bring them back here afterwards.
     if (!isSignedIn) {
-      navigate(ROUTES.login, { state: { from: location.pathname + location.search } })
+      navigate(ROUTES.login, { state: { from: roomLink } })
       return
     }
     quote.requestQuote()
