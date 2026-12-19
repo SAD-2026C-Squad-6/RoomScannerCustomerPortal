@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL } from '../../../shared/config/apiPaths'
 import { ROUTES, toProvider } from '../../../shared/config/routes'
+import { useAuthStore } from '../../../shared/state/authStore'
 import { ProviderDetails } from './ProviderDetails'
 
 // Goes through every layer of the provider page, with the mocks of src/mocks/handlers/provider.js.
@@ -17,22 +18,66 @@ function RoomPageStandIn() {
   return <p>{`Room page ${pathname}${search}`}</p>
 }
 
+// Shows the page that the customer comes back to after signing in.
+function LoginPageStandIn() {
+  return <p>{`Login page, then ${useLocation().state.from}`}</p>
+}
+
 // Opens the page the way the search page does: the search in the link, the provider's name in the state.
 function renderProvider(providerId, { state = null, query = SEARCH } = {}) {
   const router = createMemoryRouter(
     [
       { path: ROUTES.provider, element: <ProviderDetails providerId={providerId} /> },
       { path: ROUTES.room, element: <RoomPageStandIn /> },
+      { path: ROUTES.login, element: <LoginPageStandIn /> },
     ],
-    { initialEntries: [{ pathname: toProvider(providerId), search: query, state }] },
+    { initialEntries: [{ pathname: toProvider(providerId), search: query && `?${query}`, state }] },
   )
   render(<RouterProvider router={router} />)
 }
 
+const signIn = () => useAuthStore.getState().setSession({ accessToken: 't', refreshToken: 'r', role: 'CUSTOMER' })
+const signOut = () => useAuthStore.getState().clearSession()
+
 const roomList = () => within(screen.getByRole('region', { name: 'Available rooms' }))
 
 describe('ProviderDetails', () => {
-  afterEach(cleanup)
+  beforeEach(signIn) // ratings and reviews are only for signed-in customers
+  afterEach(() => {
+    cleanup()
+    signOut()
+  })
+
+  it('shows a guest the rooms and a sign-in link, without asking for the ratings', async () => {
+    signOut()
+    let ratingCalls = 0
+    server.use(
+      http.get(`${API_BASE_URL}/providers/:providerId/rating-stats`, () => {
+        ratingCalls += 1
+      }),
+    )
+    renderProvider('mock-harborview-hostel')
+    expect(await roomList().findAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByRole('region', { name: 'Reviews' })).toBeNull()
+    expect(ratingCalls).toBe(0)
+
+    fireEvent.click(screen.getByRole('link', { name: 'Sign in to see ratings' }))
+    expect(await screen.findByText(`Login page, then /providers/mock-harborview-hostel?${SEARCH}`)).toBeTruthy()
+  })
+
+  it('loads the ratings once the guest has signed in, and hides them when the session ends', async () => {
+    signOut()
+    renderProvider('mock-harborview-hostel')
+    expect(screen.getByRole('link', { name: 'Sign in to see ratings' })).toBeTruthy()
+
+    act(signIn)
+    expect(await screen.findByText('(128 reviews)')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Sign in to see ratings' })).toBeNull()
+
+    act(signOut)
+    expect(screen.getByRole('link', { name: 'Sign in to see ratings' })).toBeTruthy()
+    expect(screen.queryByText('(128 reviews)')).toBeNull()
+  })
 
   it('shows the provider sent by the search page, and a link back', () => {
     renderProvider('mock-harborview-hostel', { state: { name: 'Harborview Hostel', subtitle: 'Motel/Hostel · Sydney, Australia' } })

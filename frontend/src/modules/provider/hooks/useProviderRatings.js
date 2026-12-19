@@ -3,16 +3,18 @@ import { providerService } from '../services/providerService'
 
 // Hook layer (FE-L03): loads the provider's rating statistics. The same answer also brings the 20 newest reviews
 // (`ratings.comments`); loadMoreReviews() adds the next 20 to them.
+// Only signed-in customers may see ratings: for a guest there is no call, and the status is 'guest'.
 
 const INITIAL = { ratings: null, status: 'loading', errorMessage: null }
 
-export function useProviderRatings(providerId) {
+export function useProviderRatings(providerId, isSignedIn) {
   const [state, setState] = useState(INITIAL)
   const [reloadKey, setReloadKey] = useState(0) // bump to ask again ("Try again")
   const [more, setMore] = useState({ isLoading: false, errorMessage: null }) // the "Load more reviews" request
 
   // `ignore` drops the answer when the customer has already left the page.
   useEffect(() => {
+    if (!isSignedIn) return undefined
     let ignore = false
     providerService
       .getRatings(providerId)
@@ -21,7 +23,7 @@ export function useProviderRatings(providerId) {
     return () => {
       ignore = true
     }
-  }, [providerId, reloadKey])
+  }, [providerId, isSignedIn, reloadKey])
 
   const reload = () => {
     setState(INITIAL)
@@ -60,5 +62,6 @@ export function useProviderRatings(providerId) {
     }
   }
 
+  if (!isSignedIn) return { ...INITIAL, status: 'guest' }
   return { ...state, reload, loadMoreReviews, isLoadingMore: more.isLoading, moreErrorMessage: more.errorMessage }
 }
