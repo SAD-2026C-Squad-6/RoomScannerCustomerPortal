@@ -80,6 +80,7 @@ class AuthFlowTest {
     @Autowired AuthInternalApi auth;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
     @MockitoBean EmailSender sender;
+    @MockitoBean software.amazon.awssdk.services.s3.S3Client storage;
     final AtomicReference<String> activation = new AtomicReference<>();
     MockMvc mvc;
     Cookie csrf;
@@ -243,6 +244,93 @@ class AuthFlowTest {
         db.update("UPDATE account SET auth_version = auth_version + 1");
         mvc.perform(get("/customers/me").header("Authorization", "Bearer " + jwe))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void onlyOwnerCanReadTheMaskedProfileAndChangePermittedFields() throws Exception {
+        var session = signIn();
+        String bearer = "Bearer " + session.bearer();
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("case@example.org"))
+                .andExpect(jsonPath("$.passportNumberMasked").value("•••••4567"))
+                .andExpect(jsonPath("$.passportNumber").doesNotExist())
+                .andExpect(jsonPath("$.membershipTier").doesNotExist())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+        for (String field : new String[]{"email", "customerId", "birthday", "role", "passportNumber", "avatarUrl"}) {
+            change(bearer, "{\"" + field + "\":\"replacement\"}").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details[0].field").value(field))
+                    .andExpect(jsonPath("$.details[0].issue").value("not_editable"));
+        }
+        change(bearer, "{\"phone\":null}").andExpect(status().isBadRequest());
+        change(bearer, "{\"countryOfResidence\":\"ZZ\"}").andExpect(status().isBadRequest());
+        change(bearer, "{}").andExpect(status().isOk());
+        change(bearer, "{\"phone\":{\"callingCode\":\"+61\",\"number\":\"412345678\"}}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone.number").value("412345678"));
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(jsonPath("$.phone.callingCode").value("+61"));
+        mvc.perform(get("/customers/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void conflictingPhoneRollsBackCountryAndLeavesOtherCustomerUntouched() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("INSERT INTO country(country_code,name) VALUES('AU','Australia') ON CONFLICT DO NOTHING");
+        db.update("""
+                WITH a AS (
+                  INSERT INTO account(email_normalized,calling_code,national_number,role,status,auth_method,activated_at)
+                  VALUES ('second@example.org','+61','412345678','CUSTOMER','ACTIVE','SSO',now())
+                  RETURNING account_id)
+                INSERT INTO customer(customer_id,birthday,residence_country_code)
+                SELECT account_id,'2000-01-01','AU' FROM a
+                """);
+        change(bearer, """
+                {"countryOfResidence":"AU","phone":{"callingCode":"+61","number":"412345678"}}
+                """).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DUPLICATE_PHONE"));
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(jsonPath("$.countryOfResidence").value("VN"));
+        change(bearer, "{\"countryOfResidence\":\"AU\"}").andExpect(jsonPath("$.countryOfResidence").value("AU"));
+        assertThat(db.queryForObject("SELECT phone_e164 FROM account WHERE email_normalized='second@example.org'",
+                String.class)).isEqualTo("+61412345678");
+    }
+
+    private ResultActions change(String bearer, String body) throws Exception {
+        return mvc.perform(put("/customers/me").secure(true).header("Authorization", bearer).header("Origin", ORIGIN)
+                .header("X-XSRF-TOKEN", csrf.getValue()).cookie(csrf).contentType("application/json").content(body));
+    }
+
+    @Test
+    void avatarRejectsOwnerOverrideAndFailedStoreKeepsPreviousObject() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        var image = new java.awt.image.BufferedImage(16, 20, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        var file = new org.springframework.mock.web.MockPart("file", "test.png", out.toByteArray());
+        file.getHeaders().setContentType(org.springframework.http.MediaType.IMAGE_PNG);
+        mvc.perform(write("/customers/me/avatar").header("Authorization", bearer).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(upload(bearer, new org.springframework.mock.web.MockPart("file", "empty.jpg", new byte[0])))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(upload(bearer, file).part(new org.springframework.mock.web.MockPart("customerId", new byte[]{1})))
+                .andExpect(status().isBadRequest());
+        mvc.perform(upload(bearer, file)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").value(org.hamcrest.Matchers.containsString("X-Amz-Expires=900")));
+        String key = db.queryForObject("SELECT avatar_object_key FROM customer", String.class);
+        assertThat(key).endsWith(".jpg").doesNotContain("test.png");
+        when(storage.putObject(org.mockito.ArgumentMatchers.<java.util.function.Consumer<
+                software.amazon.awssdk.services.s3.model.PutObjectRequest.Builder>>any(),
+                any(software.amazon.awssdk.core.sync.RequestBody.class)))
+                .thenThrow(software.amazon.awssdk.core.exception.SdkClientException.create("offline"));
+        mvc.perform(upload(bearer, file)).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+        assertThat(db.queryForObject("SELECT avatar_object_key FROM customer", String.class)).isEqualTo(key);
+    }
+
+    private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder upload(
+            String bearer, org.springframework.mock.web.MockPart part) {
+        var builder = multipart("/customers/me/avatar").part(part);
+        builder.secure(true).header("Authorization", bearer).header("Origin", ORIGIN).cookie(csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue());
+        return builder;
     }
 
     @Test

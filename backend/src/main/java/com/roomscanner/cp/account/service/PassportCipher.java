@@ -27,6 +27,20 @@ class PassportCipher {
         return ByteBuffer.allocate(nonce.length + data.length).put(nonce).put(data).array();
     }
 
+    String masked(UUID owner, byte[] encrypted) {
+        if (encrypted == null) return null;
+        var buffer = ByteBuffer.wrap(encrypted);
+        byte[] nonce = new byte[12];
+        buffer.get(nonce);
+        byte[] ciphertext = new byte[buffer.remaining()];
+        buffer.get(ciphertext);
+        String text = new String(transform(Cipher.DECRYPT_MODE, owner, nonce, ciphertext), StandardCharsets.UTF_8);
+        int length = text.codePointCount(0, text.length());
+        // A very short value would otherwise reveal the whole credential.
+        if (length <= 4) return "•".repeat(length);
+        return "•".repeat(length - 4) + text.substring(text.offsetByCodePoints(0, length - 4));
+    }
+
     private byte[] transform(int mode, UUID owner, byte[] nonce, byte[] data) {
         try {
             var cipher = Cipher.getInstance("AES/GCM/NoPadding");
