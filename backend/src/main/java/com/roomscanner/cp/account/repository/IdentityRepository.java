@@ -78,6 +78,13 @@ public class IdentityRepository {
                         rs.getLong(4), rs.getString(5)), params).stream().findFirst();
     }
 
+    public Optional<String> googleSubject(UUID id) {
+        return db.query("""
+                SELECT s.provider_subject FROM sso_identity s JOIN account a USING(account_id)
+                WHERE s.account_id=? AND s.provider='GOOGLE' AND a.auth_method='SSO' AND a.role='CUSTOMER'
+                """, (rs, i) -> rs.getString(1), id).stream().findFirst();
+    }
+
     public Optional<String> recipient(UUID id) {
         return db.query("""
                 SELECT a.email_normalized FROM account a JOIN customer c ON a.account_id=c.customer_id

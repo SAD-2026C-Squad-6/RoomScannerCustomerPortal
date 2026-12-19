@@ -159,12 +159,21 @@ class AuthService implements AuthInternalApi {
         return issue(owner, current.family(), now, current.expiry(), current.id());
     }
 
+    /** Called only inside the account transaction, after a locked Google identity check. */
+    Session startGoogleSession(Account account) {
+        Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        return issue(account, UUID.randomUUID(), now, now.plus(7, ChronoUnit.DAYS), null);
+    }
+
     private Session issue(Account account, UUID family, Instant now, Instant expiry, UUID prior) {
         UUID id = UUID.randomUUID();
         String raw = opaque();
         accounts.issue(id, account.id(), family, digest(raw), now, expiry);
         if (prior != null) accounts.link(prior, id);
-        var access = tokens.issue(new CurrentPrincipal(account.id(), account.role(), family), account.version(), expiry);
+        String googleSubject = account.passwordHash() == null
+                ? accounts.googleSubject(account.id()).orElseThrow(AuthService::badRefresh) : null;
+        var access = tokens.issue(new CurrentPrincipal(account.id(), account.role(), family),
+                account.version(), expiry, googleSubject);
         return new Session(new Credentials(access.value(), "Bearer", access.lifetime(), account.role()), raw, expiry);
     }
 

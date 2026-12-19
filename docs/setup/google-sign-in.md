@@ -1,0 +1,25 @@
+# Google sign-in integration draft
+
+Use the [#41 design](../security/41-google-sso-plan.md) and [internal contract](../api-contract/Team12_API_Contract_Internal.md). Disabled without the google Spring profile. This draft creates no Google project, credentials, test users or ownership grants.
+
+## Verify locally without Google
+
+Run `./mvnw -Dtest=Google*Test test` in backend with JDK 25 and Docker, or use `mvnw.cmd` on Windows. GoogleFlowTest replaces the provider exchange only, with separate tests for storage failure and a competing phone insert. PostgreSQL and Auth Redis run in disposable containers. GoogleTokensTest uses locally signed test tokens and [the RFC 7636 PKCE example](https://www.rfc-editor.org/rfc/rfc7636#appendix-B). No test contacts Google.
+
+## When the team has a sandbox
+
+- Agree the application origin and web client with Tài. Configure the exact callback `<CP_BROWSER_ORIGIN>/api/auth/sso/google/callback`. Use HTTPS except the local loopback dev origin. The proxy strips /api. Keep query strings, credentials and HTTP wire logs off at the edge, application and analytics.
+- Supply CP_GOOGLE_CLIENT_ID and CP_GOOGLE_CLIENT_SECRET only to backend via the ignored local environment or deployment secret store. Add `-f compose.google.yml` after `-f docker-compose.yml` in infra. The overlay activates only google. Do not enable dev identity. Never share expanded Compose output.
+- Start from the signed-out UI with a top-level navigation to `/api/auth/sso/google`. The backend uses the [Google authorization code flow](https://developers.google.com/identity/openid-connect/openid-connect), fixed Google key endpoint, Nimbus RS256 JWT processor and claim checks, PKCE S256, nonce and a short-lived HttpOnly browser binding. A single audience is supported. No Google tokens are stored. Changing a verified email never changes identity ownership.
+- On `/auth/sso/result` capture the one-time ticket and LOGIN or REGISTER in memory, immediately remove the entire query, reject duplicate or mixed results and bootstrap CSRF before exchanging. The frontend owns this step. Serialize exchange, refresh, sign-out and account switching. Use the new CSRF bootstrap after login. Never automatically replay an ambiguous exchange. A fresh Google flow discovers a committed account.
+- Exercise new registration, existing login, consent refusal, phone correction, email conflict, disabled account, expiry, logout and refresh. Verify HTTPS cookie attributes, query removal, response headers and logs using redacted evidence. No live provider, frontend or deployment evidence is claimed.
+
+### Differences from the original plan
+
+The application uses the existing CP_BROWSER_ORIGIN and derives the exact /api callback from that one trusted setting. This avoids a second, inconsistent origin. CP_GOOGLE_CLIENT_ID and CP_GOOGLE_CLIENT_SECRET follow the backend naming convention. Nimbus verifies Google signatures and required JWT claims. The adapter adds Google issuer, single-client audience, time and nonce policy. The JDK client performs the bounded HTTPS exchange. Using the existing Nimbus dependency preserves the existing ticket and session lifecycle. It leaves protocol glue and provider configuration to maintain here.
+
+## Account maintenance
+
+Daily pending-local cleanup is separately opt-in via `cp.google.cleanup-enabled=true` and is off in the overlay. Keep it off until the merged data model and job ownership are reviewed. It runs at 02:30 Vietnam time in ascending key batches of 100, locks each account, rechecks expiry and related records, and uses a separate transaction per candidate. Nonrestrictive incoming delete rules disable selection. Restrictive business references roll back that candidate. Cross-store references require a separate review before activation. The callback never retires accounts.
+
+Prepared with AI assistance for teammate review.

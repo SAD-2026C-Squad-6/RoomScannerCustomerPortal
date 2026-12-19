@@ -39,6 +39,10 @@ public class AccessTokens {
     public record Verified(CurrentPrincipal user, UUID tokenId, long version, Instant expiry) {}
 
     public Issued issue(CurrentPrincipal principal, long version, Instant familyExpiry) {
+        return issue(principal, version, familyExpiry, null);
+    }
+
+    public Issued issue(CurrentPrincipal principal, long version, Instant familyExpiry, String googleSubject) {
         Instant start = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         long lifetime = Math.min(900, ChronoUnit.SECONDS.between(start, familyExpiry));
         if (lifetime <= 0) throw invalid();
@@ -46,9 +50,10 @@ public class AccessTokens {
                 .subject(principal.getName()).jwtID(UUID.randomUUID().toString()).issueTime(Date.from(start))
                 .expirationTime(Date.from(start.plusSeconds(lifetime))).claim("role", principal.role())
                 .claim("sid", principal.familyId().toString()).claim("auth_version", version)
-                .claim("purpose", "ACCESS").build();
+                .claim("purpose", "ACCESS");
+        if (googleSubject != null) claims.claim("provider", "GOOGLE").claim("provider_subject", googleSubject);
         try {
-            var token = new EncryptedJWT(HEADER, claims);
+            var token = new EncryptedJWT(HEADER, claims.build());
             token.encrypt(new DirectEncrypter(keys.access()));
             return new Issued(token.serialize(), lifetime);
         } catch (JOSEException e) {
