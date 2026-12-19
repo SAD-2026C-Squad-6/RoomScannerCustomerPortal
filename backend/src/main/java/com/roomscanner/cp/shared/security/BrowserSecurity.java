@@ -72,6 +72,8 @@ class BrowserSecurity {
                                         ? "CSRF_INVALID" : "FORBIDDEN")))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // The Upgrade itself grants no data access. NotificationSocket authenticates the first frame.
+                        .requestMatchers(HttpMethod.GET, "/ws/notifications").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/db", "/auth/csrf", "/auth/activate",
                                 "/countries", "/cities", "/search", "/providers/*/rooms").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh").permitAll()

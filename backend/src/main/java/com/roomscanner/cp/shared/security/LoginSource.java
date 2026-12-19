@@ -16,6 +16,17 @@ public class LoginSource {
         this.proxy = proxy;
     }
 
+    public boolean secureTransport(HttpServletRequest request) {
+        if (request.isSecure()) return true;
+        if (proxy.isBlank() || !"https".equals(request.getHeader("X-Forwarded-Proto"))) return false;
+        try {
+            return Arrays.stream(InetAddress.getAllByName(proxy))
+                    .anyMatch(ip -> ip.getHostAddress().equals(request.getRemoteAddr()));
+        } catch (UnknownHostException ex) {
+            return false;
+        }
+    }
+
     public String of(HttpServletRequest request) {
         String peer = request.getRemoteAddr();
         String address = request.getHeader("X-Forwarded-For");
