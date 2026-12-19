@@ -1,8 +1,8 @@
 # RoomScanner API Contract — Customer Portal (CP) · Internal endpoints
 
-**Status:** Milestone 2. Items marked proposed or open still need confirmation. See the [earlier agreement notes](PP-Agreement/PP-agreement-notes.md).
+**Status:** Milestone 2. Everything is agreed except items marked **proposed** or **open**, which still need Group 11's confirmation. The rules agreed with Group 11 are listed in the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-15 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-16 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -48,6 +48,7 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 | 27 | Booking | [`POST /orders`](#ep-orders) | [I] | provider, room, dates, qty, tourist counts → order id + DRAFT + quoted price (subtotal/discount/total) + expiry; CP gets the quote from PP (7a) and keeps it in its own order | REST · POST | CP-BOOK-S01/S02, CP-MONEY-M01 |
 | 28 | Booking | [`POST /orders/{id}/cancel`](#ep-order-cancel) | [I] | order id (+ reason) → 202 REQUESTED; CP checks the cancellation window, then cancels at PP (7d); the result arrives via 7d / 7e | REST · POST | CP-MONEY-M02/M03 |
 | 29 | Booking | [`GET /orders/{id}`](#ep-order-get) | [I] | order id → one order: booking fields + payment status, exact failure cause, expiry; payment result page and booking details | REST · GET | CP-BOOK-S02, CP-MONEY-M01 |
+| 29a | Payment | [`POST /payments`](Team12_API_Contract_External.md#ep-payments) | [I] | CP order id → PENDING + Stripe checkout page; written up once, in the External contract (7b) | REST · POST | CP-MONEY-S01/M01 |
 | 30 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe checkout / payment event → 200; the only source of a payment's final result (booking and Premium) | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
 | 31 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
 | 32 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
@@ -69,7 +70,7 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 
 **Level strategy (this team — locked):** **Backend = Medium architecture + Ultimo Kafka integration.**
 Every CP↔PP exchange (search, event suggestions, rating-stats, booking, cancellation) is **planned over
-Kafka** (INT-U01/U02/U03); the Premium discount comes inside the room details (§4, decision B5). Also **in scope:**
+Kafka** (INT-U01/U02/U03); the Premium discount comes inside the room details (§4). Also **in scope:**
 **SSO (Google)** (REG/LOGIN-U01/U02), the **event 2-month timing** (CP-EVENT-U03), and **shard-scoped
 rating reads** (CP-RATING-U02 — reviews sharded by `providerId` per BE-M07).
 **Out of scope** (deliberately not implemented): escrow (CP-MONEY-U04), account sharding (CP-REG-U03,
@@ -84,7 +85,7 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 - **Kafka** — Ultimo integration (CommonRequirements §7.3; INT-U01/U02/U03). Every request has a
   send channel + a receive channel; responses correlate to their request; failed requests are resent.
 - **Socket** — only CP frontend ↔ CP backend live push (`WS /ws/notifications`). Event suggestions from PP use
-  Kafka instead of PP's Medium socket (PP-EVENT-M01) — decision B4.
+  Kafka instead of PP's Medium socket (PP-EVENT-M01).
 
 **Kafka topics and envelope** _(channel names proposed by Group 11, adopted on 3 Dec)_
 
@@ -146,16 +147,18 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
 
-- PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
+- PP creates CP's Kafka username and password and sends them to CP (a SASL login). **Open with Group 11:** which SCRAM
+  variant, and whether TLS is used on the local network. During development each team runs its own broker; the two
+  portals connect to Group 11's broker over the local network at the demo.
 - Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction.** The 11 Dec shorthand only covers the caller. Responders also need permission to consume requests and publish replies. For example, CP reads `cp.requests` and writes `cp.responses` for rating statistics. Before deployment, both teams must confirm the topics, permitted operations and consumer groups for each Kafka principal.
 - REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
-**Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
+**Conventions** _(agreed with Group 11 — see the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md))_
 
-- JSON field names in **`camelCase`** (squad convention, as Group 11 — decision A9). Enum values and error codes
+- JSON field names in **`camelCase`** (squad convention, as Group 11). Enum values and error codes
   stay `UPPER_SNAKE`; CP's database columns stay `snake_case`.
 - IDs are plain strings minted by their owner, with no `sea:…` prefix: PP mints `providerId`, `roomId`, `quoteId`,
-  `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued (decision B8).
+  `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued.
   CP's ids (`customerId`, `cpOrderId`, `reviewId`, `eventId`) and PP's `providerId` are UUIDs, sent as lower-case
   text with hyphens (agreed 3 Dec).
 - Timestamps in ISO-8601, UTC (e.g. `2027-04-12T00:00:00Z`).
@@ -164,17 +167,17 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   `18900` = A$189.00) or `VND` (zero-decimal, so `1800000` = 1,800,000 ₫). **Premium** is fixed by the SRS at
   **USD 100/year** = `{ "amount": 10000, "currency": "USD" }`. No conversion rates are stored; any
   card-side conversion is handled by the payment gateway.
-- **Rounding (decision A3):** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
+- **Rounding:** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
   `VND` to the nearest **1,000 ₫** (still sent in whole đồng, e.g. `3240000`).
 - Auth: application JWT/JWE in `Authorization: Bearer <token>` for protected internal calls. Public/bootstrap and cookie-refresh operations follow their endpoint rules. Partner REST calls carry the
-  shared squad secret in `X-Service-Auth` (decision A10); Kafka uses the per-team username and password PP issues
+  shared squad secret in `X-Service-Auth`; Kafka uses the per-team username and password PP issues
   (see *Kafka access*).
 - **Fixed codes (Squad Meeting 2):** the frontend sends and receives codes and shows its own labels. New codes may
   be added later; existing codes are never renamed or removed. Room types `BUNK`, `SINGLE_TWIN`, `DOUBLE`; amenities
   `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`,
   `DISABLED_FACILITIES`; provider types `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY`.
 
-**Shared common types** _(proposals)_
+**Shared common types** _(agreed with Group 11, 3 Dec)_
 
 **CP browser REST errors.** Use the Error object below with a safe message and a `details` array, empty when no field is involved. Endpoint-specific codes take precedence. For shared failures use the following defaults.
 
@@ -182,9 +185,12 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 |---|---|
 | 400 `VALIDATION_FAILED` | Invalid fields. Each detail identifies a field and issue. |
 | 400 `MALFORMED_REQUEST` | The request could not be parsed. |
+| 403 `FORBIDDEN` | Signed in, but this role can't use the call (e.g. a CUSTOMER on an admin call). |
 | 404 `NOT_FOUND` | No matching route or resource. |
 | 405 `METHOD_NOT_ALLOWED` | Unsupported HTTP method. Include the `Allow` header. |
 | 500 `INTERNAL_ERROR` | Unexpected server error. Omit internal exception details. |
+| 502 `PARTNER_UNAVAILABLE` | Provider Portal is down, answered with a 5xx, or refused CP's own partner credentials. Never makes the customer sign in again. |
+| 504 `PARTNER_TIMEOUT` | Provider Portal didn't answer within 5 s while the customer waits (search, room list, quote, review check). |
 
 Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as 415 for unsupported media. A handler must preserve any required protocol headers. A browser client should tolerate an empty or non-JSON response from a proxy or failed content negotiation. Never infer that a mutation failed solely because the response could not be parsed.
 
@@ -389,7 +395,7 @@ GET /auth/sso/google/callback?code=4/0AeanS0b...&state=st_7f3a9c
 **Setup:** register the exact callback URI in Google Cloud before enabling the flow. The client
 secret stays on the backend.
 
-**Browser binding and failures (#41).** Bind state and ticket to the short-lived HttpOnly browser cookie. Validate and consume matching state atomically even on cancellation. Wrong-browser callbacks never consume valid state. Encode redirect parameters with a URI builder. The only failure values are `SSO_FAILED`, `SSO_UNAVAILABLE` and `SSO_ACCOUNT_CONFLICT`. Never forward raw provider errors or issue a ticket on failure. Capture the result in memory and immediately remove the entire query using `history.replaceState`. Reject missing, repeated, mixed or unexpected parameters. Suppress query logging and referrers. Do this before ordinary session restoration.
+**Browser binding and failures (#41).** Bind state and ticket to the short-lived `__Host-rs-sso` browser cookie (HttpOnly, Secure, SameSite=Lax, Path=/, no Domain; set by `GET /auth/sso/google` for 10 minutes and renewed by the callback; it is not the refresh cookie). Validate and consume matching state atomically even on cancellation. Wrong-browser callbacks never consume valid state. Encode redirect parameters with a URI builder. The only failure values are `SSO_FAILED`, `SSO_UNAVAILABLE` and `SSO_ACCOUNT_CONFLICT`. Never forward raw provider errors or issue a ticket on failure. Capture the result in memory and immediately remove the entire query using `history.replaceState`. Reject missing, repeated, mixed or unexpected parameters. Suppress query logging and referrers. Do this before ordinary session restoration.
 
 **Ticket exchange.** Serialize CSRF bootstrap, refresh, logout and exchange. Require an explicit account switch for an existing session. Validate the live ticket, browser binding and intended LOGIN or REGISTER purpose before atomic consumption. A mismatch leaves a valid record untouched. Use a fixed ten-minute lifetime and consume only once before database mutation. Restart Google sign-in after a consumed or uncertain result. Never trust a client role, account ID, membership or Google identity. New accounts use verified provider email without CP's local-email regex. Never auto-link by email. An expired activation link does not release the email or phone. The conflict remains until the daily Account cleanup commits. The callback cannot remove an account.
 
@@ -718,7 +724,7 @@ restriction (CP-PROFILE-S01).
 **Schema**
 
 ```jsonc
-// Request — partial update: only phone and countryOfResidence are editable. Empty object is a no-op. Reject null/unknown/non-editable fields with 400 VALIDATION_FAILED; duplicate phone is 409 DUPLICATE_PHONE. Commit all changes atomically.
+// Request — partial update: only phone and countryOfResidence are editable. Empty object is a no-op. Reject null/unknown/non-editable fields with 400 VALIDATION_FAILED (a non-editable field gives issue "not_editable"); duplicate phone is 409 DUPLICATE_PHONE. Commit all changes atomically.
 {
   "phone": { "callingCode": "string", "number": "string" }, // optional
   "countryOfResidence": "string"                           // optional
@@ -780,7 +786,9 @@ SRS: CP-SEARCH-S01–S03, M01–M03. Added 2026-12-11: the frontend needs these 
 The CP frontend calls the CP backend on **the same path, with the same query parameters and the same response** as the CP → PP call. The CP backend adds nothing of its own: it checks the request, passes it to PP (REST at Medium, Kafka `catalogue.search` / `catalogue.provider.get` at Ultimo) and returns PP's answer.
 
 - **Schemas and examples:** [`Team12_API_Contract_External.md` §4](Team12_API_Contract_External.md#ep-search) (`GET /search`) and [§4 room list](Team12_API_Contract_External.md#ep-provider-rooms) (`GET /providers/{providerId}/rooms`). They are not copied here, so there is only one version to keep up to date.
-- **Errors:** PP's errors are passed on in the same `{ code, message, details }` shape. If PP doesn't answer within **5 s**, CP answers `504 PARTNER_TIMEOUT` straight away (the customer is waiting on the screen), the same code as for quotes ([7g](#ep-orders)).
+- **Errors:** PP's `400` and `404` errors are passed on in the same `{ code, message, details }` shape. PP's `401`
+  (a problem with CP's own partner credentials) and PP's `5xx` become `502 PARTNER_UNAVAILABLE`, so the customer is
+  never asked to sign in again. If PP doesn't answer within **5 s**, CP answers `504 PARTNER_TIMEOUT` straight away (the customer is waiting on the screen), the same code as for quotes ([7g](#ep-orders)).
 - **Order:** the frontend shows the providers in the order PP returns them and never re-sorts them, so pages never repeat or skip a provider.
 - **No room count:** search and room lists carry no room count or guest count. The customer picks a room, then enters the number of rooms, adults and children, which go into the quote ([7g](#ep-orders)).
 - **Guest access.** Allow `GET /cities`, `GET /search` and `GET /providers/{providerId}/rooms` with throttling. CP supplies the partner credentials on the server. Require CUSTOMER sign-in to fetch rating statistics or start checkout.
@@ -818,7 +826,9 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
   "checkoutExpiresAt": "date-time"  // planned closure after 30 minutes. Wait for a confirmed unpaid expiry before reporting FAILED
 }
-// Response 409 → Error "PAYMENT_IN_PROGRESS" (another purchase is pending). Read GET /subscriptions/me.
+// Response 409 → Error "PAYMENT_IN_PROGRESS": another purchase can still be paid (its checkoutExpiresAt is in the
+//   future, or it has no Stripe page yet and is less than 35 minutes old). An older pending purchase is closed as
+//   FAILED with failureReason "checkout_not_opened", and the new purchase starts. Read GET /subscriptions/me.
 // Resume only with that purchase's original key. If it was lost, show the pending state and offer Check again.
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
 // Recheck GET /subscriptions/me. Retry this same purchase explicitly with the original key only.
@@ -839,7 +849,7 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "lastPurchase": {                 // latest purchase for this customer, null if none
     "subscriptionId": "string",
     "purchaseStatus": "PENDING_PAYMENT|PAID|FAILED",   // PENDING_PAYMENT until Stripe's webhook (7i) settles it
-    "failureReason": "string|null"  // exact gateway cause when FAILED
+    "failureReason": "string|null"  // exact gateway cause when FAILED; "checkout_not_opened" when no Stripe page ever opened
   }
 }
 ```
@@ -892,8 +902,7 @@ The server checks current paid-period entitlement on every Premium-only request.
   Include an event when `endsAt > from`, using the server's current instant if `from` is absent. An event ending
   exactly at the cutoff is excluded. For example, an event from 09:00 to 11:00 UTC is visible at 10:00 UTC
   and drops out at 11:00 UTC. Favouriting an ongoing event sets `notifyAt` to now (CP-EVENT-U03).
-- `GET /cities` — CP's copy of **PP's city list** (id, name, country, time zone; synced from PP's `GET /cities`,
-  decision B1), used to pick an event's city
+- `GET /cities` — CP's copy of **PP's city list** (id, name, country, time zone; synced from PP's `GET /cities`), used to pick an event's city
   and by the search UI; the same `cityId`s are used with PP.
 
 - `POST /events/{eventId}/favorite` — active-Premium only; favorites are **events**, not cities
@@ -935,6 +944,7 @@ notification is due; (unfavorite) `eventId` → 204.
   "status": "PUBLISHED|CANCELLED"    // CANCELLED = cancel the event
 }
 // Response 200 → Event (version + 1) · Response 409 → Error "VERSION_CONFLICT"
+// Response 403 → Error "FORBIDDEN" (not an admin) · Response 404 → Error "EVENT_NOT_FOUND" (no such event)
 
 // Event — returned by the admin calls and listed by GET /events
 {
@@ -1020,7 +1030,7 @@ _(`startsAt` 2027-04-11T17:00Z = 12 April 00:00 in Vietnam, matching the SRS exa
 // 2 months away; it starts 12 Apr, so the notification is due at 00:00 Hồ Chí Minh time on 11 Feb)
 {
   "favoriteId": "6859f622-f58c-516c-8bcb-deb1aa3f8e46", "eventId": "2bff4741-5548-5c50-8846-5fd48e114218",
-  "favoritedAt": "2027-01-20T08:30:00Z", "notifyAt": "2027-02-10T17:00:00Z"
+  "favoritedAt": "2027-01-20T08:30:00Z", "notifyAt": "2027-02-11T17:00:00Z"
 }
 ```
 
@@ -1090,7 +1100,8 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
   "overall": "integer",              // 1..5, entered independently, no presets (CP-RATING-S02)
   "comment": "string|null",          // optional, <= 1000 words (CP-RATING-S03)
   "subcategories": {                 // M: CP-RATING-M01/M02
-    "service":      { "stars": "integer", "feedbackOptions": ["string"] }, // stars 1..5; 0–2 codes from the matching star group (feedback catalogue)
+    "service":      { "stars": "integer", "feedbackOptions": ["string"] }, // all three required; stars 1..5; 0–2 codes from the matching star group
+                                     // (feedback catalogue). A code from another star group → 400 VALIDATION_FAILED
     "friendliness": { "stars": "integer", "feedbackOptions": ["string"] },
     "room":         { "stars": "integer", "feedbackOptions": ["string"] }
   }
@@ -1534,7 +1545,8 @@ Kafka `booking.cancel`)
 - no other cancellation is open for this order.
 
 PP checks the same first-day rule. If it still refuses (`CANCELLATION_CLOSED`, e.g. the request reached PP just after
-midnight), the cancel command becomes `REJECTED` and the booking keeps its status.
+midnight), the cancel command becomes `REJECTED` and the booking keeps its status. The customer sees this as
+`cancellationStatus: "REJECTED"` on the order (7j) and as a BOOKING notification (§9).
 
 **Purpose:** Let the customer cancel with CP's own order id; PP decides the cancellation and the return payout.
 **SRS:** CP-MONEY-M02, M03 / PP-MONEY-M02, M03, PP-BOOK-S02.
@@ -1621,6 +1633,7 @@ follows only a confirmed success.
 }
 // Response 200 — {} (also for an event already applied)
 // Response 400 — bad or missing signature
+// Response 500 — CP could not apply the event (e.g. a database error): nothing is saved, and Stripe sends it again
 ```
 
 **Example**
@@ -1676,6 +1689,7 @@ the existing order and seek reconciliation before issuing a new key.
   "total": {},                           // Money — the quote total (charged once paid)
   "status": "DRAFT|AWAITING_PP|PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",  // as in 7f, plus DRAFT = no confirmed payment yet
   "returnPayoutStatus": "PENDING|SUCCEEDED|FAILED|null",
+  "cancellationStatus": "REQUESTED|REJECTED|null",  // the latest cancellation; REJECTED = PP refused it, the booking keeps its status
   "reviewId": "string|null",
   "paymentStatus": "NOT_STARTED|PENDING|SUCCEEDED|FAILED",  // the latest attempt; PENDING until Stripe's webhook (7i) settles it
   "failureReason": "string|null",       // exact gateway cause when FAILED (CP-MONEY-M01)
@@ -1692,7 +1706,7 @@ the existing order and seek reconciliation before issuing a new key.
   "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Sheraton Hotel",
   "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1,
   "total": { "amount": 3240000, "currency": "VND" }, "status": "AWAITING_PP", "returnPayoutStatus": null,
-  "reviewId": null, "paymentStatus": "SUCCEEDED", "failureReason": null, "expiresAt": "2027-03-05T04:05:00Z"
+  "cancellationStatus": null, "reviewId": null, "paymentStatus": "SUCCEEDED", "failureReason": null, "expiresAt": "2027-03-05T04:05:00Z"
 }
 ```
 

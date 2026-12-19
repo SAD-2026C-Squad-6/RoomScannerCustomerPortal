@@ -1103,7 +1103,7 @@ Shared decisions agreed between Team 12 and Group 11 on 2026-11-27. Full list wi
 
 **Also decided (no table change):** top 2 event suggestions = highest `overallRating`, then more reviews, then name, unrated providers fill the gaps (11 Dec); a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../api-contract/PP-Agreement/CP-PP-Agreement.md).
 
-**Still open:** the error format (B9), the squad code and both base URLs. None of them changes a table.
+**Still open:** both base URLs (the error format was agreed on 3 Dec, and Group 11's channel names replaced the squad code). Neither changes a table.
 
 
 ---

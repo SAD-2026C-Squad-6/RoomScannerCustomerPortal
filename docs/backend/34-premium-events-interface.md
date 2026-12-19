@@ -88,8 +88,8 @@ same files; in the shared `api/` folder each interface is its own file.
 // GET /subscriptions/me → 200
 record SubscriptionStatusResponse(
     MembershipTier membershipTier,   // STANDARD | PREMIUM
-    LocalDate activeFrom,            // null when not Premium
-    LocalDate activeTo,              // null when not Premium
+    LocalDate activeFrom,            // last paid period start; null only when never Premium
+    LocalDate activeTo,              // last paid period end, kept with STANDARD after expiry
     Money pricePaid,                 // { 10000, "USD" }; null when not Premium
     String paymentRef,               // null when not Premium
     LastPurchase lastPurchase        // the latest POST /subscriptions; null if none
