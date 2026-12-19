@@ -27,6 +27,17 @@ returns active customer addresses in that profile. The #71 fixture stays restric
    body and rotates the cookie. Logout requires the bearer, Origin and CSRF. Bootstrap again afterwards.
    A 503 REFRESH_OUTCOME_UNKNOWN requires a fresh sign-in. Never retry a lost rotation blindly.
 
+For a new local account use an unused address such as `liv_parker@example.org` and a fresh phone
+number. CP-REG-M02 permits letters, digits, hyphens and underscores before the @. The address
+`liv.parker@example.com` belongs to the A1 seed in #32. It works as an existing login identifier
+but does not meet the local registration rule.
+
+On refresh, only a 503 with `AUTH_DEPENDENCY_UNAVAILABLE` permits a manual retry in the same
+session. This response is reserved for an operation that failed inside the transaction and rolled
+back. A database exception during commit may mean the old cookie was already spent. Treat that
+case, a timeout or a lost response as uncertain and sign in again. Replaying a spent cookie
+revokes the whole session family.
+
 ## Verification and handoff
 
 Run `./mvnw -B clean verify` in backend with JDK 25 and Docker. AuthFlowTest captures a synthetic

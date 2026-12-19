@@ -34,10 +34,10 @@ public class ApiExceptionHandler {
     @ExceptionHandler({org.springframework.dao.DataAccessException.class,
             org.springframework.transaction.TransactionException.class})
     ResponseEntity<ErrorResponse> unavailable(Exception failure, jakarta.servlet.http.HttpServletRequest request) {
-        String path = request.getRequestURI();
+        String path = request.getRequestURI().substring(request.getContextPath().length());
         if (path.startsWith("/auth/") || path.startsWith("/customers/me")) {
-            // A failed COMMIT acknowledgement cannot tell us whether cookie rotation committed.
-            if (path.equals("/auth/refresh") && failure instanceof org.springframework.transaction.TransactionException) {
+            // Even a DataAccessException can escape during commit. AuthService handles known rollbacks.
+            if (path.equals("/auth/refresh")) {
                 return status(HttpStatus.SERVICE_UNAVAILABLE,
                         ErrorResponse.of("REFRESH_OUTCOME_UNKNOWN", "Please sign in again."));
             }

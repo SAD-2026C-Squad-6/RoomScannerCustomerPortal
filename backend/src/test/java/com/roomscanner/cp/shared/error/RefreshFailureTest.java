@@ -14,7 +14,9 @@ class RefreshFailureTest {
         var advice = new ApiExceptionHandler();
         assertThat(advice.unavailable(new TransactionSystemException("commit"), request).getBody().code())
                 .isEqualTo("REFRESH_OUTCOME_UNKNOWN");
-        assertThat(advice.unavailable(new DataAccessResourceFailureException("lookup"), request).getBody().code())
-                .isEqualTo("AUTH_DEPENDENCY_UNAVAILABLE");
+        var nested = new MockHttpServletRequest("POST", "/portal/auth/refresh");
+        nested.setContextPath("/portal");
+        assertThat(advice.unavailable(new DataAccessResourceFailureException("commit"), nested).getBody().code())
+                .isEqualTo("REFRESH_OUTCOME_UNKNOWN");
     }
 }
