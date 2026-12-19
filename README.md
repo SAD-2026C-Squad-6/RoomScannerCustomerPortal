@@ -8,12 +8,20 @@ The Customer Portal (CP) of RoomScanner, built by Team 12 (Squad 6). Customers u
 RoomScannerCustomerPortal/
 ├─ frontend/   React + Vite (one folder per module, mirroring the FE component diagrams)
 ├─ backend/    Spring Boot modular monolith (Maven + Java 25), one package per module
-├─ infra/      docker-compose for the data stores, seed-data scripts
+├─ infra/      Compose for the apps and data stores, seed-data scripts
 ├─ docs/       design documents, API contract, meeting minutes, viva notes
 └─ .github/    CI workflows
 ```
 
+## Run the local stack
+
+In `infra/`, copy `.env.example` to `.env` once. Run `docker compose up -d --build --wait`.
+Open http://localhost:5173 and check http://localhost:8080/actuator/health.
+For port conflicts, rebuilds and resets see the [Docker guide](docs/setup/docker-guide.md).
+
 ## Local customer for backend development (#29)
+
+To switch to host development, stop the application containers with `docker compose stop frontend backend` in `infra/`.
 
 Use the backend skeleton (#26), PostgreSQL and the #30 development seed. A1 from #32 is
 `liv.parker@example.com` with account and customer ID `10000000-0000-4000-8000-000000000001`.
