@@ -8,6 +8,7 @@ import { BookingPanel } from './BookingPanel'
 // UI → useBookingForm / useBookingQuote → bookingQuoteService → httpClient → the MSW mock of POST /orders.
 
 const PRICE = { amount: 12000, currency: 'AUD' }
+const ROOM_LINK = '/rooms/mock-hv-twin?cityId=AU-SYD&checkIn=2099-01-15&checkOut=2099-01-18'
 
 function renderPanel(props = {}) {
   const router = createMemoryRouter(
@@ -16,7 +17,7 @@ function renderPanel(props = {}) {
       { path: '/login', element: <p>Login page</p> },
       { path: '/payment', element: <p>Payment page</p> },
     ],
-    { initialEntries: ['/rooms/mock-hv-twin'] },
+    { initialEntries: [ROOM_LINK] },
   )
   render(<RouterProvider router={router} />)
 }
@@ -100,6 +101,8 @@ describe('BookingPanel', () => {
     const draft = useBookingDraftStore.getState().draft
     expect(draft).toMatchObject({ providerName: 'Harborview Hostel', roomName: 'Single/Twin Bed', nights: 3, total: { amount: 36000, currency: 'AUD' } })
     expect(draft.orderId).toMatch(/^mock-order-/)
+    expect(draft.roomLink).toBe(ROOM_LINK) // for "Back to room" on the payment page
+    expect(Object.values(draft)).not.toContain(undefined) // every field of the store is filled
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
     expect(await screen.findByText('Payment page')).toBeTruthy()
