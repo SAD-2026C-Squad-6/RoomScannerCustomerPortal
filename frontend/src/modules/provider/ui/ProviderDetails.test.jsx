@@ -48,7 +48,8 @@ describe('ProviderDetails', () => {
 
   it('shows the averages and the feedback options customers chose', async () => {
     renderProvider('mock-harborview-hostel')
-    expect(await screen.findByText('Rating: 4.6 / 5 (128 reviews)')).toBeTruthy()
+    expect(await screen.findByText('(128 reviews)')).toBeTruthy()
+    expect(screen.getAllByText('4.6 / 5')).toHaveLength(2) // header and statistics
     const service = within(screen.getByRole('region', { name: 'Service' }))
     expect(service.getByText('4.5 / 5')).toBeTruthy()
     const options = service.getAllByRole('listitem').map((item) => item.textContent)
@@ -75,7 +76,7 @@ describe('ProviderDetails', () => {
 
     isDown = false
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Rating: 4.6 / 5 (128 reviews)')).toBeTruthy()
+    expect(await screen.findByText('(128 reviews)')).toBeTruthy()
   })
 
   it('lists all rooms with rooms left and price, and opens one with the same search', async () => {
@@ -109,7 +110,7 @@ describe('ProviderDetails', () => {
     cleanup()
     renderProvider('mock-harborview-hostel', { query: `${SEARCH}&keyword=timeout` })
     expect((await roomList().findByRole('alert')).textContent).toContain('Provider Portal is not responding.')
-    expect(await screen.findByText('Rating: 4.6 / 5 (128 reviews)')).toBeTruthy() // the ratings still show
+    expect(await screen.findByText('(128 reviews)')).toBeTruthy() // the ratings still show
   })
 
   it('asks for a search when the link has none', () => {
