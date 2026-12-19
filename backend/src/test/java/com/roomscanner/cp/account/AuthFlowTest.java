@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.account.dto.AccountRequests.Login;
+import com.roomscanner.cp.account.repository.IdentityRepository;
 import com.roomscanner.cp.account.service.AuthInternalApi;
 import com.roomscanner.cp.shared.config.RedisConfig;
 import com.roomscanner.cp.shared.email.EmailSender;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
@@ -33,10 +35,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.ObjectMapper;
@@ -78,6 +83,7 @@ class AuthFlowTest {
     @Autowired AccessTokens tokens;
     @Autowired com.roomscanner.cp.shared.security.AccountKeys keys;
     @Autowired AuthInternalApi auth;
+    @MockitoSpyBean IdentityRepository identities;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
     @MockitoBean EmailSender sender;
     final AtomicReference<String> activation = new AtomicReference<>();
@@ -141,6 +147,53 @@ class AuthFlowTest {
         var session = credentials(mvc.perform(write("/auth/login").content(LOGIN)));
         bootstrap();
         return session;
+    }
+
+    @Test
+    void rolledBackRotationAllowsAnExplicitRetryWithTheSameCookie() throws Exception {
+        var session = signIn();
+        doThrow(new DataAccessResourceFailureException("link failed")).doCallRealMethod()
+                .when(identities).link(any(), any());
+
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AUTH_DEPENDENCY_UNAVAILABLE"))
+                .andExpect(cookie().doesNotExist("__Host-rs-refresh"));
+        assertThat(db.queryForObject("SELECT count(*) FROM refresh_token", Integer.class)).isOne();
+        credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+    }
+
+    @Test
+    void lostCommitAcknowledgementMustNotInviteReuseOfTheSpentCookie() throws Exception {
+        var session = signIn();
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    throw new DataAccessResourceFailureException("commit acknowledgement lost");
+                }
+            });
+            return null;
+        }).when(identities).link(any(), any());
+
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("REFRESH_OUTCOME_UNKNOWN"))
+                .andExpect(cookie().doesNotExist("__Host-rs-refresh"));
+        assertThat(db.queryForObject("SELECT count(*) FROM refresh_token WHERE replaced_by_id IS NOT NULL",
+                Integer.class)).isOne();
+    }
+
+    @Test
+    void registrationValidatesTheLocalPartButLoginAcceptsExistingSeedAddresses() throws Exception {
+        String seedAddress = "liv.parker@example.com";
+        mvc.perform(write("/auth/register").content(REGISTER.replace("Case@example.org", seedAddress)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details[0].field").value("email"));
+        register();
+        activate();
+        db.update("UPDATE account SET email_normalized=?", seedAddress);
+        credentials(mvc.perform(write("/auth/login").content(LOGIN.replace("case@example.org", seedAddress))));
     }
 
     @Test

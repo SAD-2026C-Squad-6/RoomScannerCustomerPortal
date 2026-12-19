@@ -38,11 +38,6 @@ server:
 
 # Our own connection settings (see shared/config)
 cp:
-  auth:
-    origin: ${CP_BROWSER_ORIGIN:http://localhost:5173}
-    access-key: ${CP_ACCESS_KEY:}
-    passport-key: ${CP_PASSPORT_KEY:}
-    local-key-dir: ${CP_LOCAL_KEY_DIR:${user.home}/.roomscanner/keys}
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}
@@ -58,6 +53,11 @@ cp:
     secret-key: ${S3_SECRET_KEY:cp_s3_dev_password}
     avatar-bucket: ${S3_AVATAR_BUCKET:avatars}
     region: us-east-1
+  auth:
+    origin: ${CP_BROWSER_ORIGIN:http://localhost:5173}
+    access-key: ${CP_ACCESS_KEY:}
+    passport-key: ${CP_PASSPORT_KEY:}
+    local-key-dir: ${CP_LOCAL_KEY_DIR:${user.home}/.roomscanner/keys}
 
 management:
   endpoints:

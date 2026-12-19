@@ -21,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -127,23 +128,35 @@ class AuthService implements AuthInternalApi {
         if (!wellFormed(cookie)) throw badRefresh();
         byte[] hash = digest(cookie);
         Session next = tx.execute(status -> {
-            Refresh first = accounts.refresh(hash).orElseThrow(AuthService::badRefresh);
-            Account owner = accounts.lock(first.owner()).orElseThrow(AuthService::badRefresh);
-            Refresh current = accounts.refresh(hash).orElseThrow(AuthService::badRefresh);
-            Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
-            if (current.replaced()) {
-                accounts.revoke(owner.id(), current.family(), now);
-                return null; // Commit reuse revocation BEFORE raising the 401.
+            try {
+                return rotate(hash);
+            } catch (DataAccessException unavailable) {
+                // Only failures inside this callback are known to precede commit.
+                // Throwing rolls back even if the replacement was already inserted.
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AUTH_DEPENDENCY_UNAVAILABLE",
+                        "Refresh did not complete. Please try again.");
             }
-            if (current.revoked() || !current.expiry().isAfter(now) || !"ACTIVE".equals(owner.status())) {
-                throw badRefresh();
-            }
-            redis.ensureAvailable();
-            accounts.revoke(owner.id(), current.family(), now);
-            return issue(owner, current.family(), now, current.expiry(), current.id());
         });
+        // Commit reuse revocation before raising the 401.
         if (next == null) throw badRefresh();
         return next;
+    }
+
+    private Session rotate(byte[] hash) {
+        Refresh first = accounts.refresh(hash).orElseThrow(AuthService::badRefresh);
+        Account owner = accounts.lock(first.owner()).orElseThrow(AuthService::badRefresh);
+        Refresh current = accounts.refresh(hash).orElseThrow(AuthService::badRefresh);
+        Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        if (current.replaced()) {
+            accounts.revoke(owner.id(), current.family(), now);
+            return null;
+        }
+        if (current.revoked() || !current.expiry().isAfter(now) || !"ACTIVE".equals(owner.status())) {
+            throw badRefresh();
+        }
+        redis.ensureAvailable();
+        accounts.revoke(owner.id(), current.family(), now);
+        return issue(owner, current.family(), now, current.expiry(), current.id());
     }
 
     private Session issue(Account account, UUID family, Instant now, Instant expiry, UUID prior) {

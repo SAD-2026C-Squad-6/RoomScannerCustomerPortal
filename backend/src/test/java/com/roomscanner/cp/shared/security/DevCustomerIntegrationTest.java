@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -37,7 +38,7 @@ class DevCustomerIntegrationTest {
     JdbcClient jdbc;
 
     @Autowired
-    DevCustomerFilter filter;
+    FilterChainProxy security;
 
     @Autowired
     AccountApi accounts;
@@ -46,7 +47,7 @@ class DevCustomerIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new CustomerProbe()).addFilters(filter).build();
+        mvc = MockMvcBuilders.standaloneSetup(new CustomerProbe()).addFilters(security).build();
         // Temporary tables on this test's PostgreSQL connection, independent of future migrations and #30.
         jdbc.sql("""
                 CREATE TEMP TABLE account (
@@ -78,6 +79,16 @@ class DevCustomerIntegrationTest {
                 .andExpect(jsonPath("$.customer").value(true))
                 .andExpect(jsonPath("$.admin").value(false))
                 .andExpect(jsonPath("$.premium").value(false));
+    }
+
+    @Test
+    void explicitCredentialsAndRemoteRequestsNeverFallBackToA1() throws Exception {
+        mvc.perform(get("/customers/me").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/customers/me").with(request -> {
+            request.setRemoteAddr("192.0.2.10");
+            return request;
+        })).andExpect(status().isUnauthorized());
     }
 
     @Test
