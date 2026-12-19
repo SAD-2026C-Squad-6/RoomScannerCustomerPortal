@@ -1,0 +1,324 @@
+package com.roomscanner.cp.review.service;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.account.api.SessionLookup;
+import com.roomscanner.cp.review.api.*;
+import com.roomscanner.cp.review.dto.ReviewData.*;
+import com.roomscanner.cp.review.repository.*;
+import com.roomscanner.cp.review.service.*;
+import com.roomscanner.cp.shared.config.RedisConfig;
+import com.roomscanner.cp.shared.error.ApiException;
+import com.roomscanner.cp.shared.security.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.*;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.context.*;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest(properties = {
+        "spring.flyway.locations=classpath:db/migration/core,classpath:db/review-prerequisite,classpath:db/migration/review-core",
+        "cp.auth.origin=https://portal.test", "CP_REVIEW_SERVICE_AUTH=test-only", "cp.review.relay-delay-ms=600000",
+        "REVIEW_DB_USER=test", "REVIEW_DB_PASSWORD=test"})
+@ActiveProfiles({"test", "reviews"})
+@Import(TestcontainersConfiguration.class)
+class ReviewFlowTest {
+    static final List<PostgreSQLContainer> SHARDS = List.of(
+            new PostgreSQLContainer("postgres:17-alpine"), new PostgreSQLContainer("postgres:17-alpine"));
+    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine")
+            .withCommand("redis-server", "--requirepass", "test-only").withExposedPorts(6379);
+    static final UUID OWNER = UUID.randomUUID();
+    static final UUID A = UUID.fromString("00000000-0000-4000-8000-000000000001");
+    static final UUID B = UUID.fromString("00000000-0000-4000-8000-000000000002");
+    static final Instant FIRST = Instant.parse("2026-12-18T17:00:00Z");
+    static final Set<RatingScope> ALL = EnumSet.allOf(RatingScope.class);
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        SHARDS.forEach(PostgreSQLContainer::start);
+        REDIS.start();
+        for (String prefix : List.of("cp.redis.auth.", "cp.redis.cache.")) {
+            registry.add(prefix + "host", REDIS::getHost);
+            registry.add(prefix + "port", REDIS::getFirstMappedPort);
+            registry.add(prefix + "password", () -> "test-only");
+        }
+        for (var key : List.of("cp.auth.access-key", "cp.auth.passport-key", "CP_REVIEW_CURSOR_KEY")) {
+            byte[] bytes = new byte[32];
+            new java.security.SecureRandom().nextBytes(bytes);
+            String value = Base64.getEncoder().encodeToString(bytes);
+            registry.add(key, () -> value);
+        }
+    }
+
+    @MockitoBean BookingEligibilityApi eligibility;
+    @MockitoBean SessionLookup sessions;
+    @Autowired AccessTokens tokens;
+    @Autowired ReviewInternalApi reviews;
+    @Autowired RatingReadApi ratings;
+    @Autowired BookingReviewReadApi bookings;
+    @Autowired ReviewIndex index;
+    @Autowired LocatorOutbox relay;
+    @Autowired ShardDirectory shards;
+    @Autowired JdbcTemplate core;
+    @Autowired @Qualifier(RedisConfig.CACHE) StringRedisTemplate cache;
+    @Autowired ObjectMapper json;
+    @Autowired WebApplicationContext context;
+    @Autowired FilterChainProxy filters;
+    MockMvc mvc;
+
+    @BeforeEach
+    void setup() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(filters).build();
+        core.update("INSERT INTO country(country_code,name) VALUES('VN','Vietnam') ON CONFLICT DO NOTHING");
+        core.update("""
+                INSERT INTO account(account_id,email_normalized,calling_code,national_number,auth_method,role,status,activated_at)
+                VALUES (?,'user@example.test','+84','912345678','SSO','CUSTOMER','ACTIVE',now()) ON CONFLICT DO NOTHING
+                """, OWNER);
+        core.update("INSERT INTO customer(customer_id,residence_country_code,birthday) VALUES (?,'VN','1999-01-01') ON CONFLICT DO NOTHING", OWNER);
+        for (int i=0; i<2; i++) {
+            var shard = SHARDS.get(i);
+            core.update("""
+                    INSERT INTO review_shard VALUES (?,?,?,?,'ACTIVE')
+                    ON CONFLICT (shard_no) DO UPDATE SET status='ACTIVE'
+                    """, i, shard.getHost(), shard.getFirstMappedPort(), shard.getDatabaseName());
+            shards.write(i, db -> db.update("TRUNCATE provider_review_state,review_outbox CASCADE"));
+        }
+        core.update("INSERT INTO review_bucket_map SELECT i,i/64,1 FROM generate_series(0,127) i ON CONFLICT DO NOTHING");
+        core.update("TRUNCATE booking_mirror CASCADE");
+        cache.delete(cache.keys("rating:*"));
+    }
+
+    Create request(UUID provider, String ref, int overall, String comment, int service, String... feedback) {
+        var extra = new Score(2, List.of());
+        return new Create(provider, ref, new Change(overall, comment,
+                new Scores(new Score(service, List.of(feedback)), extra, extra)));
+    }
+
+    BookingEligibilityApi.Decision proof(UUID provider, String ref, Instant checked) {
+        return new BookingEligibilityApi.Decision(ref, OWNER, provider, true,
+                LocalDate.of(2026,12,19), "Asia/Ho_Chi_Minh", null, checked);
+    }
+
+    void allow(UUID provider, String ref) {
+        core.update("INSERT INTO booking_mirror VALUES (?) ON CONFLICT DO NOTHING", ref);
+        when(eligibility.check(OWNER, ref)).thenReturn(proof(provider, ref, FIRST));
+    }
+
+    Review add(UUID provider, String ref, int overall, String comment, int service, String... feedback) {
+        allow(provider, ref);
+        return reviews.create(OWNER, request(provider, ref, overall, comment, service, feedback));
+    }
+
+    RatingStatsDto stats(String cursor) {
+        return ratings.getRatingStats(new RatingStatsQuery(A, ALL, cursor, 1));
+    }
+
+    @Test
+    void aggregatesUseAllActiveReviewsAndCommentsStayOutOfCache() {
+        assertThat(ShardDirectory.bucket(A)).isEqualTo(113);
+        assertThat(ShardDirectory.bucket(B)).isEqualTo(57);
+        assertThat(stats(null).overall().average()).isNull();
+        assertThat(stats(null).comments()).isEmpty();
+        add(A, "a", 5, "Nice stay", 4, "SERVICE_HIGH_1");
+        add(A, "b", 1, null, 5, "SERVICE_HIGH_1","SERVICE_HIGH_2");
+        var c = add(A, "c", 3, "Helpful staff", 3);
+        var page = stats(null);
+        assertThat(page.overall().average()).isEqualByComparingTo("3.0");
+        var service = page.subcategories().service();
+        assertThat(service.average()).isEqualByComparingTo("4.0");
+        assertThat(service.feedback()).hasSize(6);
+        assertThat(service.feedback().get(4).percent()).isEqualByComparingTo("66.7");
+        assertThat(service.feedback().get(5).percent()).isEqualByComparingTo("33.3");
+        String key = "rating:" + A + ":3";
+        assertThat(cache.getExpire(key)).isBetween(1L,60L);
+        assertThat(cache.opsForValue().get(key)).doesNotContain("Helpful staff");
+        assertThat(page.commentsCursor()).isNotNull();
+        assertThat(stats(page.commentsCursor()).comments().getFirst().comment()).isEqualTo("Nice stay");
+        assertThatThrownBy(() -> stats("bad")).isInstanceOf(ReviewReadException.class);
+        cache.opsForValue().set(key, "broken");
+        assertThat(stats(null).totalReviews()).isEqualTo(3);
+        reviews.archive(OWNER, c.reviewId());
+        assertThatThrownBy(() -> stats(page.commentsCursor())).isInstanceOfSatisfying(ReviewReadException.class,
+                ex -> assertThat(ex.code()).isEqualTo(ReviewReadErrorCode.COMMENTS_CHANGED));
+        var after = stats(null);
+        assertThat(after.totalReviews()).isEqualTo(2);
+        assertThat(after.subcategories().service().feedback().get(4).percent()).isEqualByComparingTo("100");
+        assertThat(after.subcategories().service().feedback().get(5).percent()).isEqualByComparingTo("50");
+        assertThat(after.commentsCursor()).isNull();
+        Integer count = shards.read(1, db -> db.queryForObject("SELECT count(*) FROM review_archive", Integer.class));
+        assertThat(count).isOne();
+        assertThat(add(A, "c", 2, null, 1).reviewId()).isNotEqualTo(c.reviewId());
+    }
+
+    @Test
+    void movesToANewerVersionOnceWhenTwoTabsEdit() throws Exception {
+        var r = add(A, "edit", 5, "before", 5);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var start = new CyclicBarrier(2);
+            Callable<String> update = () -> {
+                start.await(5, TimeUnit.SECONDS);
+                try {
+                    return "version-" + reviews.edit(OWNER, r.reviewId(), new Edit(1, null, true, "after", null)).version();
+                } catch (ApiException ex) {
+                    return ex.code();
+                }
+            };
+            var left = executor.submit(update);
+            var right = executor.submit(update);
+            assertThat(List.of(left.get(15,TimeUnit.SECONDS), right.get(15,TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("version-2", "VERSION_CONFLICT");
+        }
+        assertThat(stats(null).comments().getFirst().comment()).isEqualTo("after");
+        assertThatThrownBy(() -> reviews.archive(UUID.randomUUID(), r.reviewId()))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("REVIEW_NOT_FOUND"));
+        assertThatThrownBy(() -> reviews.create(OWNER, request(A, "edit", 1, null, 1)))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("REVIEW_EXISTS"));
+    }
+
+    @Test
+    void bookingLookupReadsBothShardsBeforeLocatorCatchesUp() {
+        var b = add(B, "b", 1, null, 2);
+        when(eligibility.check(OWNER, "a")).thenReturn(proof(A, "a", FIRST));
+        var a = reviews.create(OWNER, request(A, "a", 5, null, 1));
+        assertThat(index.owned(OWNER, a.reviewId())).isEmpty();
+        var keys = List.of(new BookingReviewKey(B,"b"), new BookingReviewKey(A,"a"), new BookingReviewKey(A,"missing"));
+        var result = bookings.findActiveReviews(new BookingReviewQuery(OWNER, keys));
+        assertThat(result).extracting(BookingReviewLookupDto::reviewId).containsExactly(b.reviewId(), a.reviewId(), null);
+        assertThat(bookings.findActiveReviews(new BookingReviewQuery(UUID.randomUUID(), keys)))
+                .allMatch(row -> row.reviewId() == null);
+        core.update("INSERT INTO booking_mirror VALUES ('a')");
+        shards.write(1, db -> db.update("UPDATE review_outbox SET available_at=now()"));
+        relay.relay();
+        assertThat(reviews.mine(OWNER, null).items()).hasSize(2);
+        reviews.archive(OWNER, a.reviewId());
+        index.apply(1, new ReviewIndex.Event(a.reviewId(), OWNER, A, "a",1,"ACTIVE"));
+        assertThat(index.owned(OWNER, a.reviewId())).isEmpty();
+        assertThat(bookings.findActiveReviews(new BookingReviewQuery(OWNER, keys)).get(1).reviewId()).isNull();
+        assertThatThrownBy(() -> bookings.findActiveReviews(new BookingReviewQuery(OWNER, List.of(keys.getFirst(), keys.getFirst()))))
+                .isInstanceOfSatisfying(ReviewReadException.class,
+                        ex -> assertThat(ex.code()).isEqualTo(ReviewReadErrorCode.INVALID_BOOKING_REVIEW_QUERY));
+    }
+
+    @Test
+    void rejectsInconsistentProofAndHonoursLocalMidnight() {
+        Create input = request(A, "ref", 5, null, 2);
+        when(eligibility.check(OWNER, "ref")).thenReturn(null, proof(A, "ref", FIRST.minusSeconds(1)),
+                proof(B, "ref", FIRST), new BookingEligibilityApi.Decision("ref",OWNER,A,false,null,null,"NOT_OWNER",FIRST));
+        for (var code : List.of("REVIEW_ELIGIBILITY_UNAVAILABLE","REVIEW_ELIGIBILITY_UNAVAILABLE",
+                "VALIDATION_FAILED","REVIEW_NOT_ELIGIBLE")) {
+            assertThatThrownBy(() -> reviews.create(OWNER, input))
+                    .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo(code));
+        }
+        assertThat(stats(null).totalReviews()).isZero();
+        assertThat(add(A, "ref", 5, null, 2).version()).isOne();
+    }
+
+    @Test
+    void ratingsRequireCustomerOrDedicatedServiceAndDoNotLeakPrivateFields() throws Exception {
+        add(A,"private",4,"public",5);
+        String path = "/providers/" + A + "/rating-stats";
+        String auth = "X-Service-Auth";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header(auth,"wrong")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mvc.perform(get(path).header(auth,"test-only","other")).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header(auth,"test-only").header("Authorization","Bearer bad"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/reviews/me").header(auth,"test-only")).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header(auth,"test-only").param("scope","ROOM,ROOM"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.overall").hasJsonPath()).andExpect(jsonPath("$.overall").isEmpty())
+                .andExpect(jsonPath("$.comments").isEmpty()).andExpect(jsonPath("$.subcategories.room.count").value(1));
+        var body = mvc.perform(get(path).header(auth,"test-only"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.comments[0].comment").value("public"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("customerId", "bookingRef", "version", "shard", OWNER.toString());
+        mvc.perform(get(path).header(auth,"test-only").param("scope","ROOM,"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_SCOPE"));
+        mvc.perform(get(path).header(auth,"test-only").param("commentsLimit","0"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_COMMENTS_LIMIT"));
+    }
+
+    @Test
+    void browserRequiresLiveTokenAndCsrfAndChecksInputBeforeCallingPartner() throws Exception {
+        var session = UUID.randomUUID();
+        var issued = tokens.issue(new CurrentPrincipal(OWNER,"CUSTOMER",session),1,Instant.now().plusSeconds(300));
+        when(sessions.active(OWNER,session,"CUSTOMER",1)).thenReturn(true);
+        var header = "Bearer " + issued.value();
+        var cookie = mvc.perform(get("/auth/csrf").secure(true)).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        String payload = """
+                {"providerId":"%s","bookingRef":"abc","overall":5,"comment":"abc",
+                 "subcategories":{"service":{"stars":4,"feedbackOptions":["SERVICE_HIGH_1"]},
+                   "friendliness":{"stars":1,"feedbackOptions":[]},"room":{"stars":2,"feedbackOptions":[]}}}
+                """.formatted(A);
+        String origin = "https://portal.test";
+        mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
+                .contentType("application/json").content(payload)).andExpect(status().isForbidden());
+        for (String bad : List.of(payload.replace("HIGH","LOW"), payload.replace("abc\",\n", "x ".repeat(1001) + "\",\n"),
+                payload.replace("\"overall\":5","\"overall\":\"5\""))) {
+            mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
+                    .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue()).contentType("application/json").content(bad))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+        verifyNoInteractions(eligibility);
+        allow(A, "abc");
+        var body = mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
+                .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue()).contentType("application/json").content(payload))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = json.readTree(body).get("reviewId").asString();
+        mvc.perform(get("/providers/" + A + "/rating-stats").header("Authorization",header)).andExpect(status().isOk());
+        mvc.perform(put("/reviews/" + id).header("Origin",origin).header("Authorization",header)
+                .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue()).contentType("application/json")
+                .content("{\"version\":1,\"comment\":null}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2)).andExpect(jsonPath("$.overall").value(5));
+        mvc.perform(delete("/reviews/" + id).header("Origin",origin).header("Authorization",header)
+                .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue())).andExpect(status().isNoContent());
+        mvc.perform(get("/reviews/me").header("Authorization",header)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void rejectsInvalidBatchMembersAndTamperedContinuations() {
+        assertThatThrownBy(() -> new BookingReviewQuery(OWNER, Collections.singletonList(null)))
+                .isInstanceOfSatisfying(ReviewReadException.class,
+                        ex -> assertThat(ex.code()).isEqualTo(ReviewReadErrorCode.INVALID_BOOKING_REVIEW_QUERY));
+        assertThat(bookings.findActiveReviews(new BookingReviewQuery(OWNER, List.of()))).isEmpty();
+        add(A,"c1",5,"old",4);
+        add(A,"c2",1,"new",2);
+        var cursor = stats(null).commentsCursor();
+        for (var invalid : List.of(new RatingStatsQuery(B,ALL,cursor,1),
+                new RatingStatsQuery(A,Set.of(RatingScope.ROOM),cursor,1),
+                new RatingStatsQuery(A,ALL,cursor.substring(0, cursor.length()-5),1))) {
+            assertThatThrownBy(() -> ratings.getRatingStats(invalid)).isInstanceOfSatisfying(ReviewReadException.class,
+                    ex -> assertThat(ex.code()).isEqualTo(ReviewReadErrorCode.INVALID_CURSOR));
+        }
+    }
+
+    @Test
+    void missingRouteNeverLooksLikeAnEmptyRatingEvenWithWarmCache() {
+        add(A, "active", 3, null, 3);
+        assertThat(stats(null).totalReviews()).isOne();
+        core.update("UPDATE review_shard SET status='READ_ONLY' WHERE shard_no=1");
+        assertThat(stats(null).totalReviews()).isOne();
+        assertThatThrownBy(() -> add(A, "second", 2, null, 1)).isInstanceOf(ReviewReadException.class);
+        core.update("DELETE FROM review_bucket_map WHERE bucket=113");
+        assertThatThrownBy(() -> stats(null)).isInstanceOfSatisfying(ReviewReadException.class,
+                ex -> assertThat(ex.code()).isEqualTo(ReviewReadErrorCode.REVIEW_READ_UNAVAILABLE));
+    }
+}

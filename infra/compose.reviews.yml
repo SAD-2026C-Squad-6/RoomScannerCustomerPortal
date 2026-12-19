@@ -1,0 +1,14 @@
+# Use with docker-compose.yml after #75 and #76 on a separate integration database.
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: reviews
+      REVIEW_DB_USER: ${REVIEW_DB_USER:?Provide the review database user}
+      REVIEW_DB_PASSWORD: ${REVIEW_DB_PASSWORD:?Provide the review database password}
+      CP_REVIEW_CURSOR_KEY: ${CP_REVIEW_CURSOR_KEY:?Provide an independent base64 32-byte key}
+      CP_REVIEW_SERVICE_AUTH: ${CP_REVIEW_SERVICE_AUTH:-}
+    depends_on:
+      review-shard-1:
+        condition: service_healthy
+      review-shard-2:
+        condition: service_healthy
