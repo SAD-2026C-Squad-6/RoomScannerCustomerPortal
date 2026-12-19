@@ -3,11 +3,17 @@
 # The defaults match infra/.env.example, so with `docker compose up -d` in infra/ the app starts with no setup.
 
 spring:
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   application:
     name: cp-backend
 
   # Core database (infra: core-db). The review shards are opened by the review module from the
   # review_shard table (BE-M07), not here.
+  servlet:
+    multipart:
+      max-file-size: 5242880B
+      max-request-size: 6291456B
   datasource:
     url: jdbc:postgresql://${CORE_DB_HOST:localhost}:${CORE_DB_PORT:5432}/${CORE_DB_NAME:cp_core}
     username: ${CORE_DB_USER:cp}
@@ -30,6 +36,8 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  tomcat:
+    max-swallow-size: 6MB
   error:
     whitelabel:
       enabled: false
@@ -47,10 +55,16 @@ cp:
       password: ${CACHE_REDIS_PASSWORD:cache_dev_password}
   object-store:                   # infra: object-store (RustFS, S3-compatible)
     endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:${S3_ENDPOINT:http://localhost:9000}}
     access-key: ${S3_ACCESS_KEY:cp_s3}
     secret-key: ${S3_SECRET_KEY:cp_s3_dev_password}
     avatar-bucket: ${S3_AVATAR_BUCKET:avatars}
     region: us-east-1
+  auth:
+    origin: ${CP_BROWSER_ORIGIN:http://localhost:5173}
+    access-key: ${CP_ACCESS_KEY:}
+    passport-key: ${CP_PASSPORT_KEY:}
+    local-key-dir: ${CP_LOCAL_KEY_DIR:${user.home}/.roomscanner/keys}
 
 management:
   endpoints:
