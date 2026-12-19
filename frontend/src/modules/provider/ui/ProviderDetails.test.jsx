@@ -235,6 +235,13 @@ describe('ProviderDetails', () => {
     hasChanged = true
     fireEvent.click(dialog.getByRole('button', { name: 'Load more reviews' }))
     expect(await dialog.findByText('Showing 20 of 128 reviews, newest first')).toBeTruthy()
+    expect(dialog.getByText('The reviews have changed. Showing the newest ones.')).toBeTruthy()
     expect(dialog.queryByRole('alert')).toBeNull()
+
+    // The next load works, so the message goes away.
+    hasChanged = false
+    fireEvent.click(dialog.getByRole('button', { name: 'Load more reviews' }))
+    expect(await dialog.findByText('Showing 40 of 128 reviews, newest first')).toBeTruthy()
+    expect(dialog.queryByText(/reviews have changed/)).toBeNull()
   })
 })

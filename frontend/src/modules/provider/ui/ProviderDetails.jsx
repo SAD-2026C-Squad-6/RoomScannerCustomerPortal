@@ -65,6 +65,7 @@ export function ProviderDetails({ providerId }) {
           hasMore={ratings.ratings.commentsCursor !== null}
           isLoadingMore={ratings.isLoadingMore}
           moreErrorMessage={ratings.moreErrorMessage}
+          reviewsChanged={ratings.reviewsChanged}
           onLoadMore={ratings.loadMoreReviews}
         />
       )}

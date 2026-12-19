@@ -313,6 +313,7 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 | Tick Kitchen, then open **Mai House** (Ho Chi Minh City) | Only the double room | Filtered, **Show all rooms** |
 | Open **Nha Be Garden Motel** (Ho Chi Minh City) | 2 reviews | No **See all reviews** |
 | Open **Banana Leaf Homestay** (Ho Chi Minh City) | No ratings | Not rated |
+| Open **Circular Quay Hotel** (Sydney), **See all reviews**, then **Load more reviews** twice | 20 more, then `409 COMMENTS_CHANGED` | Reviews changed: the newest 20 again, with the message. The next **Load more reviews** works and the message goes away |
 | Add `&keyword=timeout` to a provider page's link | `504 PARTNER_TIMEOUT` for the rooms | Partner unavailable |
 | Open **Harborview Hostel**, then **Single/Twin Bed** | 3 photos, 10% Premium discount | Room page |
 | Open **Mai House**, then each room | 1 photo, and no photos | Room page, no photos |
@@ -322,6 +323,9 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 | …then open Search, come back and cancel it again | `409 NOT_CANCELLABLE` | Not cancellable |
 | My bookings: cancel **Yarra Laneway Inn** | `409 CANCELLATION_WINDOW_CLOSED` | Stay has started |
 
+- **Sign in first** to see ratings and reviews. Any email and password work, except `locked@example.com`.
+- **Circular Quay Hotel** answers `COMMENTS_CHANGED` every time after its first 40 reviews, so it never shows more than 40 of
+  its 175. Use **Harborview Hostel** to page through all reviews. The case is in `provider.js`.
 - The search mock applies the filter rule in §3.1, but not PP's scoring.
 - **The mock rooms have no dates:** "rooms left" is a fixed number, the same for every stay. Only the order of the two dates
   is checked. The real PP counts the rooms free on the chosen nights, so this number will change with the dates.
