@@ -31,10 +31,11 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Review PR #103 (#75 files: `shared_reference`, `bookingpayment_orders`, `bookingpayment_payments`); Nhật Anh reviews the #77 files | [Seed and dev user](#seed-and-dev-user) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks) | [Code notes](#code-notes) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
+| **Edward** | Review PR #95 (#81 Dockerfiles; pin the nginx version) and PR #94 (#89 pages); Tài merges after you approve | [Open design PRs](#open-design-prs) |
+| | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
 | **Nhật Anh** | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
-| | #89: use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (the §8 list of the #45 plan) | [Open design PRs](#open-design-prs) |
+| | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); **Write review** must say which booking (#46) | [Open design PRs](#open-design-prs) |
 | | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
 | | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
 | **Everyone** | Backend reviews: check the five module rules in `docs/team-rules.md` §2 by hand until #102 merges | [Code notes](#code-notes) |
@@ -74,8 +75,18 @@ line extended (13 Dec paging, the open list).
 
 ## Open design PRs
 
-- [ ] **Nhật Anh (#89):** use the shared `RatingLabel` in `ProviderHeader` and `ProviderCard`; rename
-  `ui/my-booking` → `ui/my-bookings`.
+- [ ] **PR #94 (#89, Nhật Anh):** all §8 changes are in; Tài's lead check done 20 Dec (208 tests, lint, build pass).
+  Waiting for Edward's review. Two small points for him to raise: "The reviews have changed" stays visible when All
+  reviews is closed and reopened (`hasChanged` only resets on the next load); the provider name could travel in the
+  sign-in link's state. After merge #89 goes to **Staging**; its **Deployment moves to Sprint 4** after #80, because
+  Docker runs without mocks and search, rooms and booking need #79 and #80.
+- [ ] **Nhật Anh (Sprint 4, from the PR #94 review):** (1) after signing in from a provider page the title says
+  "Accommodation provider": carry the name through the login (§7 Q3); (2) **Write review** on My Bookings opens
+  `/reviews` without saying which booking: pass the booking (with the #46 reviews page).
+- [ ] **PR #95 (#81 Dockerfiles, Minh):** Tài's lead check done 20 Dec (the whole stack healthy, `/api` proxy, headers,
+  backend as a normal user). Waiting for Edward; his point: pin nginx (`nginx:stable-alpine` floats; `resolve` needs
+  ≥ 1.27.3). The rule on what Docker evidence can show before real login is in `docs/team-rules.md`. It also fixes the
+  old "Team 11 hosts Kafka" compose comment.
 - [ ] **Nhật Anh:** update the #46 plan on `dev`: store names `notificationStore` / `membershipStore` (it says
   `notifications` / `membership`).
 
