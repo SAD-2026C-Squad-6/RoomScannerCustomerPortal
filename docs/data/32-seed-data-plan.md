@@ -1,7 +1,9 @@
 # Seed-data plan (#32)
 
 **Card:** #32 · **Owner:** Ngọc Tài · **Author:** Nhật Anh · **Reviewer:** Ngọc Tài
-**Status:** ready for review. The answers received so far are filled in; what is still open is in §11
+**Status:** built in #30: start the backend in the `dev` profile (`backend/README.md`, "Start with test data"). Not loaded yet,
+because their tables come with the reviews in Sprint 4: `review_shard`, `review_bucket_map`, `review_locator`,
+`rating_category`, `feedback_option` and all of §7. What is still open is in §11
 **Sources:** data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`), API contracts, team notes, notifications
 interface (PR #62), Premium and events interface (PR #57), Docker stack (PR #60), security plan (PR #49), payment port
 (PR #65), fake Provider Portal plan (PR #68).
@@ -32,6 +34,9 @@ Password of every local account: `Str0ng!pass`
 | Rating statistics, comment paging | any account | provider P1: 24 reviews, 22 comments, so 2 pages |
 | "No ratings yet" | any account | providers P5 and P6 |
 
+**Until the reviews are loaded (Sprint 4):** My Reviews is empty, there are no rating statistics, and every past confirmed
+stay is under "Not Reviewed", so B9 and B10 too.
+
 Search results, rooms and prices come from Team 11. On a laptop the fake Provider Portal (card #39) plays their part, with
 the same IDs as this document.
 
@@ -42,7 +47,7 @@ the same IDs as this document.
 | Rule | Why |
 |---|---|
 | Every row has a fixed ID. Load with `INSERT … ON CONFLICT DO NOTHING` | Loading twice changes nothing |
-| Dates are relative: **T** = the moment of loading, **D** = its date. `D+14` = 14 days later | "Premium today" stays true whenever the data is loaded |
+| Dates are relative: **T** = the moment of loading, **D** = its date in UTC. `D+14` = 14 days later | "Premium today" stays true whenever the data is loaded |
 | Codes, not display text (`SINGLE_TWIN`) | Team notes, 12 Dec |
 | Money in the smallest unit: A$120 = `12000`, 1,800,000 ₫ = `1800000` | Data dictionary §5 |
 | No row waits to be sent | Background jobs would send seeded emails or Kafka messages when the app starts |
@@ -87,7 +92,7 @@ Two more columns need a unique UUID:
    `review_feedback`, `review_archive`
 6. Core: `review_locator`, `notification`, `notification_suggestion`
 
-**How the rows are loaded.** This is a proposal; #30 works out the details.
+**How the rows are loaded** (built in #30, files in `backend/src/main/resources/db/seed/core/`).
 
 - **Flyway loads them**, the tool that also creates the tables. The seed files are in their own folder, not between the
   migrations, and the folder is switched on only for development.
@@ -147,9 +152,10 @@ the picture is a file in RustFS. Both can be added on the Profile page.
 
 | ID | `account_id` | `token_hash` | `created_at` | `expires_at` | `consumed_at` |
 |---|---|---|---|---|---|
-| K1 | A5 | SHA-256 of `seed-activation-token-a5` | T | T + 24 hours | null |
+| K1 | A5 | SHA-256 of `seed-activation-token-a5-for-local-tests-00` | T | T + 24 hours | null |
 
-Use the token `seed-activation-token-a5` in the activation link. It works once, within 24 hours after loading.
+Use the token `seed-activation-token-a5-for-local-tests-00` in the activation link (43 characters: #82 refuses any
+other length). It works once, within 24 hours after loading.
 
 ### 3.5 A locked account: steps, not a row
 
@@ -261,7 +267,7 @@ One per order. `gateway` = `STRIPE_SANDBOX`, amount and currency = the order's t
 
 | Payments | `status` | Other values |
 |---|---|---|
-| PB1 | FAILED | `failure_reason` = `card_declined`, `gateway_payment_ref` null, `succeeded_at` null |
+| PB1 | FAILED | `failure_reason` = `card_declined: insufficient_funds`, `gateway_payment_ref` null, `succeeded_at` null |
 | PB2 to PB46 | SUCCEEDED | `gateway_payment_ref` = `pi_seed_b02` … `pi_seed_b46`, `succeeded_at` = the order's `created_at` + 5 minutes |
 
 `created_at` = the order's `created_at` + 2 minutes, for all of them.
@@ -313,7 +319,8 @@ booking to test a real payment.
 | M2 | PB11 | B11 | 1500000 VND | SUCCEEDED | `po_seed_b11` | 5 |
 | M3 | PB12 | B12 | 49000 AUD | FAILED | null | 5 |
 
-M3: `failure_reason` = `payout_failed: recipient_account_invalid`, the example of the External contract.
+- M3: `failure_reason` = `payout_failed: recipient_account_invalid`, the example of the External contract.
+- `updated_at`: M1 = T−3 days + 10 minutes (the rejection), M2 = T−48 days (as N8), M3 = T−2 days (the cancellation).
 
 ### 5.5 Extra bookings behind the reviews (B14 to B46)
 
@@ -352,7 +359,7 @@ A customer is Premium while a PAID period covers today. There is no flag.
   yet. They must be in the migration before this table is loaded.
 - S2 is marked as already notified, so the daily job doesn't send its email again.
 
-### 6.2 `regional_event` (created by A8, `version` 1, invented events)
+### 6.2 `regional_event` (created by A8, `version` 1, E5 `version` 2 because cancelling is an edit; invented events)
 
 | ID | `city_id` | `name` | `location` | `starts_at` | `ends_at` | `status` | Tests |
 |---|---|---|---|---|---|---|---|
@@ -473,11 +480,12 @@ for EMAIL (agreed in PR #51; the column is added to the data dictionary by PR #5
 | N6 | A1 | BOOKING | B7 | EMAIL | Your booking is confirmed | T−3 days | null |
 | N7 | A1 | BOOKING | B11 | IN_APP | Your booking was cancelled | T−50 days | T−49 days |
 | N8 | A1 | BOOKING | B11 | IN_APP | Your money has been returned | T−48 days | T−47 days |
-| N9 | A1 | BOOKING | B5 | IN_APP | Your booking was not accepted | T−3 days | null |
+| N9 | A1 | BOOKING | B5 | IN_APP | Your booking was not accepted | T−3 days + 10 minutes | null |
 
 - The inbox shows only IN_APP rows. Unread: A1 has 2, A2 has 1, A3 has 1. N4 and N6 check that email rows stay hidden.
 - N1: `event_version` = 1, `favorite_instance_id` = F1.
-- `content_snapshot`: title, body and the details of the notice (PR #62, §3.1). N1 also has the link
+- `content_snapshot`: title, body and the details of the notice (PR #62, §3.1), with the payout state at that moment:
+  PENDING for N7 and N9, SUCCEEDED for N8. N1 also has the link
   `/search?cityId=VN-HCM`.
 - `dedupe_key` starts with the customer and the channel (PR #62, §4). `{A1}` and `{B7}` stand for the full IDs:
 
