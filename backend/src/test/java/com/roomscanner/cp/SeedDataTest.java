@@ -31,9 +31,13 @@ class SeedDataTest {
             entry("sso_identity", 1),
             entry("activation_token", 1),
             entry("premium_subscription", 2),
-            entry("payment_attempt", 2),
+            entry("payment_attempt", 48), // 46 bookings and 2 memberships
             entry("regional_event", 5),
-            entry("event_favorite", 2));
+            entry("event_favorite", 2),
+            entry("booking_order", 46),
+            entry("booking_command", 45),
+            entry("booking_mirror", 41),
+            entry("return_payout", 3));
 
     @Autowired
     JdbcTemplate jdbc;
@@ -110,6 +114,57 @@ class SeedDataTest {
                 SELECT to_char(notify_at AT TIME ZONE 'Australia/Sydney', 'HH24:MI') FROM event_favorite
                 WHERE notified_at IS NULL
                 """, String.class)).containsExactly("00:00");
+    }
+
+    @Test
+    void livParkerHasABookingInEveryState() {
+        // Order status, Team 11's booking status, return payout status; "-" when there is none.
+        assertThat(jdbc.queryForList("""
+                SELECT concat_ws(' ', o.status, coalesce(m.booking_status, '-'), coalesce(r.status, '-'))
+                FROM booking_order o
+                JOIN account a ON a.account_id = o.customer_id
+                JOIN payment_attempt p ON p.order_id = o.order_id
+                LEFT JOIN booking_mirror m ON m.order_id = o.order_id
+                LEFT JOIN return_payout r ON r.payment_id = p.payment_id
+                WHERE a.email_normalized = 'liv.parker@example.com'
+                ORDER BY o.quote_id
+                """, String.class)).containsExactly(
+                "DRAFT - -",
+                "PAID - -",
+                "SENT - -",
+                "UNKNOWN - -",
+                "REJECTED - PENDING",
+                "ACCEPTED PENDING_APPROVAL -",
+                "ACCEPTED CONFIRMED -",
+                "ACCEPTED CONFIRMED -",
+                "ACCEPTED CONFIRMED -",
+                "ACCEPTED CONFIRMED -",
+                "ACCEPTED CANCELLED SUCCEEDED",
+                "ACCEPTED CANCELLED FAILED");
+    }
+
+    @Test
+    void paymentsAndPayoutsMatchTheirOrder() {
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM booking_order o
+                JOIN payment_attempt p ON p.order_id = o.order_id
+                LEFT JOIN return_payout r ON r.payment_id = p.payment_id
+                WHERE (p.amount_minor, p.currency) <> (o.total_minor, o.currency)
+                   OR (r.amount_minor, r.currency) <> (o.total_minor, o.currency)
+                """, Integer.class)).isZero();
+        assertThat(jdbc.queryForList("""
+                SELECT concat_ws(' ', subtotal_minor, discount_minor, total_minor, currency) FROM booking_order
+                WHERE membership_at_quote = 'PREMIUM'
+                """, String.class)).containsExactly("49000 4900 44100 AUD");
+    }
+
+    @Test
+    void nothingIsWaitingToBeSent() {
+        // Waiting rows would go to Team 11 or to customers for real as soon as the app starts.
+        assertThat(jdbc.queryForObject("""
+                SELECT (SELECT count(*) FROM kafka_request) + (SELECT count(*) FROM core_outbox)
+                     + (SELECT count(*) FROM booking_command WHERE status = 'QUEUED')
+                """, Integer.class)).isZero();
     }
 
     private Map<String, Integer> countRows() {
