@@ -27,7 +27,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43` (merged); `-37`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
-| | Real `AccountApi.emailOf` (reads the account table) before #88 merges; remove the stub's `emailOf` | [Code notes](#code-notes) |
+| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. Then: rebase #96 after #95 and #74 merge, mark it ready | [Code notes](#code-notes) |
 | | Review PR #103 (#75 files: `shared_reference`, `bookingpayment_orders`, `bookingpayment_payments`); Nhật Anh reviews the #77 files | [Seed and dev user](#seed-and-dev-user) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks) | [Code notes](#code-notes) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
@@ -136,6 +136,20 @@ line extended (13 Dec paging, the open list).
      second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
   4. Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
   5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
+- [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** still a draft that carries
+  Nhật Anh's unmerged #74 commits and PR #95. Merge order: #95 → Nhật Anh opens and merges the #74 PR (he waits for
+  Tài's module reply) → Minh rebases #96 on `dev`, marks it ready → review → merge. Tài's first review 20 Dec: 78 tests
+  pass merged with `dev`; it also brings the real `AccountApi.emailOf` (`IdentityQueries`), which unblocks #88.
+- [ ] **Tài (contract lock 2):** add the three error codes #96 uses that the Internal contract doesn't list:
+  `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only).
+- [ ] **Sprint 4 (Minh with #88, Nhật Anh):** "resend activation email". If the email fails after registration, the
+  account stays pending and a new try gets `409 DUPLICATE_EMAIL`, so the customer is stuck for 24 h. Needs an endpoint
+  (or retry in #88's delivery) and a line in the contract.
+- [ ] **Sprint 4 (Minh), if not fixed in #96:** a per-source limit on `/auth/register`, `/auth/activate` and
+  `/auth/refresh` (only login is limited; each register runs Argon2 and sends an email).
+- **Note for #87 and the demo (CP-REG-M02, from the SRS):** emails may only use letters, digits, `-` and `_` before
+  the `@`, so `john.doe@…` is refused at registration. Use underscores in demo accounts; the #87 form must use the same
+  pattern.
 - [ ] **Minh (Sprint 4, review module):** the review shards are opened from the `review_shard` table, not
   `application.yml` (BE-M07).
 
