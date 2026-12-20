@@ -1,13 +1,16 @@
 package com.roomscanner.cp.shared.security;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.account.api.AccountApi;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +39,9 @@ class DevCustomerIntegrationTest {
     @Autowired
     DevCustomerFilter filter;
 
+    @Autowired
+    AccountApi accounts;
+
     private MockMvc mvc;
 
     @BeforeEach
@@ -54,6 +60,14 @@ class DevCustomerIntegrationTest {
                     ('10000000-0000-4000-8000-000000000001','liv.parker@example.com','CUSTOMER','LOCAL','ACTIVE',now())
                 """).update();
         jdbc.sql("INSERT INTO customer SELECT account_id FROM account").update();
+    }
+
+    @Test
+    void havingAStubEmailDoesNotGrantAnIdentityWithoutASeededCustomer() throws Exception {
+        jdbc.sql("DELETE FROM customer").update();
+
+        assertThat(accounts.emailOf(UUID.fromString(A1))).contains("liv.parker@example.com");
+        expectUnavailable();
     }
 
     @Test
