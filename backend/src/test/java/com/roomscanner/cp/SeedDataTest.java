@@ -1,5 +1,6 @@
 package com.roomscanner.cp;
 
+import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roomscanner.cp.account.api.DevCustomerLookup;
@@ -21,14 +22,18 @@ import org.springframework.test.context.ActiveProfiles;
 class SeedDataTest {
 
     // Table -> number of rows in the seed-data plan (docs/data/32-seed-data-plan.md).
-    private static final Map<String, Integer> EXPECTED_ROWS = Map.of(
-            "country", 249,
-            "currency", 3,
-            "city", 4,
-            "account", 8,
-            "customer", 7,
-            "sso_identity", 1,
-            "activation_token", 1);
+    private static final Map<String, Integer> EXPECTED_ROWS = Map.ofEntries(
+            entry("country", 249),
+            entry("currency", 3),
+            entry("city", 4),
+            entry("account", 8),
+            entry("customer", 7),
+            entry("sso_identity", 1),
+            entry("activation_token", 1),
+            entry("premium_subscription", 2),
+            entry("payment_attempt", 2),
+            entry("regional_event", 5),
+            entry("event_favorite", 2));
 
     @Autowired
     JdbcTemplate jdbc;
@@ -75,6 +80,36 @@ class SeedDataTest {
                 SELECT count(DISTINCT password_hash) FROM account
                 WHERE auth_method = 'LOCAL' AND password_hash LIKE '$argon2id$v=19$m=19456,t=2,p=1$%'
                 """, Integer.class)).isEqualTo(7);
+    }
+
+    @Test
+    void onlyThePremiumAccountIsPremiumNow() {
+        assertThat(jdbc.queryForList("""
+                SELECT email_normalized FROM premium_subscription JOIN account ON account_id = customer_id
+                WHERE purchase_status = 'PAID' AND starts_at <= now() AND now() < ends_at
+                """, String.class)).containsExactly("premium@example.com");
+    }
+
+    @Test
+    void fourEventsArePublishedAndOneIsOnRightNow() {
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM regional_event WHERE status = 'PUBLISHED'", Integer.class)).isEqualTo(4);
+        assertThat(jdbc.queryForList("""
+                SELECT name FROM regional_event
+                WHERE status = 'PUBLISHED' AND starts_at <= now() AND now() < ends_at
+                """, String.class)).containsExactly("Yarra Riverside Food Week");
+    }
+
+    @Test
+    void noFavouriteNoticeIsDueAndTheNextOneIsAtMidnightInSydney() {
+        // A due notice would be sent for real as soon as the app starts.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM event_favorite WHERE notified_at IS NULL AND notify_at <= now()
+                """, Integer.class)).isZero();
+        assertThat(jdbc.queryForList("""
+                SELECT to_char(notify_at AT TIME ZONE 'Australia/Sydney', 'HH24:MI') FROM event_favorite
+                WHERE notified_at IS NULL
+                """, String.class)).containsExactly("00:00");
     }
 
     private Map<String, Integer> countRows() {
