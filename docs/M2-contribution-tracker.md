@@ -135,7 +135,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 |---|---|---|---|---|---|---|
 | #27 | Frontend skeleton: React + Vite, routing, API client (PR #47) | 11 Dec | | Review ✓ 12 Dec ⚠ | **Do** ✓ 12 Dec | Review ✓ 12 Dec (changes requested) |
 | #43 | Components + API calls: payment and Premium pages (PR #55) | 13 Dec | Review ✓ 15 Dec ⚠ (lead review + naming fix) | | **Do** ✓ 16 Dec | Review ✓ 16 Dec (three fixes pushed, then approved) |
-| #44 | Components + API calls: account pages and layout (PR #56) | 13 Dec | | | **Do** … (in PR, stacked on #55) | Review — |
+| #44 | Components + API calls: account pages and layout (PR #56) | 13 Dec | Lead review ✓ 18 Dec (7 points, all answered) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
 | #45 | Components + API calls: search, booking, my bookings (PR #61) | 13 Dec | | | Review ✓ 16 Dec (changes requested 14 Dec, then approved) | **Do** ✓ 18 Dec (plan, mocks and the first version of the pages) |
 | #46 | Components + API calls: reviews, events, notifications (PR #64) | 13 Dec | | Review ✓ 15 Dec ⚠ (comment review) | Review ✓ 14 Dec | **Do** ✓ 15 Dec |
 
@@ -187,7 +187,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** | | |
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: fill §8 with Team 11's answers; joint connection test date (was Mon 21; no shared broker before the demo) | Mon 21 Dec | Review | **Do** | | |
-| #44 | Sprint 2 design PR still open (#56): merge as approved; its build card is below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review (lead review) | | **Do** | Review |
+| #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
 | PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
 
 #### New build cards (#71 – #89)
@@ -195,11 +195,11 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #72 | Interface stubs: `BookingPaymentApi`, `SearchApi` (`timeZoneOf`) and the partner (PP) stub | Thu 17 Dec | **Do** | | Review | |
-| #71 | Interface stub: `AccountApi` | Thu 17 Dec | Review | **Do** | | |
-| #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) | Thu 17 Dec | Review | | **Do** | |
+| #71 | Interface stub: `AccountApi` (PR #90) | Thu 17 Dec | Review ✓ 20 Dec (approved; real `emailOf` to land before #88) | **Do** ✓ 20 Dec | | |
+| #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) (PR #92) | Thu 17 Dec | Review ✓ 18 Dec (approved; 4 small points moved to #84) | | **Do** ✓ 18 Dec | |
 | #74 | Interface stubs: `NotificationApi`, push and email | Thu 17 Dec | | Review | | **Do** |
 | #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) | Fri 18 Dec | **Do** | Review | | |
-| #76 | Migrations: account and customer tables (review shards optional) | Fri 18 Dec | Review | **Do** | | |
+| #76 | Migrations: account and customer tables (review shards optional) (PR #91) | Fri 18 Dec | Review ✓ 20 Dec (approved; 5 small points moved to Sprint 4) | **Do** ✓ 20 Dec | | |
 | #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) | Fri 18 Dec | **Do** | | | Review |
 | #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) | Fri 18 Dec | | Review | | **Do** |
 | #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) | Sat 19 Dec | | **Do** | Review | |

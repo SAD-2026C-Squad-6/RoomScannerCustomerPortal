@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Wed 16 Dec 2026 (start of Sprint 3)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sun 20 Dec 2026 (#76 and #71 merged)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -14,8 +14,8 @@ gets ✓ when its PR is merged into `dev`; "Docker" only gets ✓ when the card 
 
 | Area | Steps done | In progress | Not started (this sprint) | Later sprints |
 |---|---|---|---|---|
-| Backend (§2, 9 module rows × 7 steps; 2 not needed) | 21 of 61 | 2 | 33 | 5 |
-| Frontend (§3, 13 module rows × 6 steps) | 19 of 78 | 9 | 33 | 17 |
+| Backend (§2, 9 module rows × 7 steps; 2 not needed) | 26 of 61 | 1 | 29 | 5 |
+| Frontend (§3, 13 module rows × 6 steps) | 24 of 78 | 5 | 32 | 17 |
 | Infrastructure and integration (§4, 14 items) | 7 of 14 | 4 | 2 | 1 |
 
 Most of the backend's ✓ are design and contract; no module has working endpoints yet apart from `GET /countries`.
@@ -38,14 +38,14 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 
 | Module (package) | Design | Contract | Tables | Interface | Code | Tests | Docker | Cards |
 |---|---|---|---|---|---|---|---|---|
-| `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | … `country` ✓; rest — #76 | — #71 | — #82 | — #82 | — #82 | S3 #71 #76 #82 · S4 Google sign-in (#41 plan ✓) |
-| `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | — #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | — #83 | — #83 | — #83 | S3 #83 |
+| `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | ✓ #76 (`country` from #63) | ✓ #71 (dev stub; real `emailOf` before #88) | — #82 | — #82 | — #82 | S3 #71 #76 #82 · S4 Google sign-in (#41 plan ✓) |
+| `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | ✓ #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | — #83 | — #83 | — #83 | S3 #83 |
 | `search`: cities, search, provider rooms | ✓ contract §4 | ✓ #59 (C5, C7 open with Team 11) | — #75 (`city`) | — #72 (`SearchApi`, PP stub) | — #80 | — #80 | — #80 | S3 #72 #75 #80 · S4 Kafka client |
 | `bookingpayment`: quote, order, Stripe, booking command, My Bookings | ✓ #33 + contract §7 | ✓ #59 | — #75 | — #72 (`BookingPaymentApi`) | — #79 | — #79 | — #79 | S3 #72 #75 #79 · S4 outcomes, cancel, payouts |
-| `premium`: subscriptions, status | ✓ #34 | ✓ #59 | — #77 | — #73 (`PremiumApi`) | — #84 | — #84 | — #84 | S3 #73 #77 #84 · S4 expiry daily job |
-| `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | — #77 | — #73 (`EventApi`) | — #85 | — #85 | — #85 | S3 #85 · S4 2-month reminder, event notices over Kafka |
+| `premium`: subscriptions, status | ✓ #34 | ✓ #59 | — #77 | ✓ #73 (`PremiumApi` + dev stub) | — #84 | — #84 | — #84 | S3 #73 #77 #84 · S4 expiry daily job |
+| `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | — #77 | ✓ #73 (`EventApi` + dev stub) | — #85 | — #85 | — #85 | S3 #85 · S4 2-month reminder, event notices over Kafka |
 | `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | — #78 | — #74 | — #88 | — #88 | — #88 | S3 #74 #78 #88 · S4 WebSocket (#42 plan ✓) |
-| `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | S4 (optional in #76) | S4 | S4 | S4 | S4 | S4 review module, shards + cache |
+| `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | S4 (not in #76) | S4 | S4 | S4 | S4 | S4 review module, shards + cache |
 | `shared`: errors, Redis, object storage, health, dev user | ✓ #26 | ✓ #59 (shared errors) | ✓ (`country`, #26) | n/a (support code, no `api` package) | ✓ #26 #29 | ✓ #26 | … #81 | ✓ #26 #29 · S3 #81 |
 
 ---
@@ -58,9 +58,9 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 
 | Module | Plan | Mocks | Pages | Real backend | Mobile + desktop | Docker | Cards |
 |---|---|---|---|---|---|---|---|
-| Layout and app shell | … #44 (PR #56) | ✓ #27 (MSW set up) | … #27 skeleton; — #87 | — #87 | — #87 | — #81 #87 | S3 #87 |
-| `auth`: register, activate, login | … #44 (PR #56) | … #27 (login, refresh, logout only) | — #87 | — #87 (needs #82) | — #87 | — #87 | S3 #87 · S4 Google sign-in |
-| `profile` | … #44 (PR #56) | — #87 | — #87 | — #87 (needs #83) | — #87 | — #87 | S3 #87 |
+| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | … #27 skeleton; — #87 | — #87 | — #87 | — #81 #87 | S3 #87 |
+| `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | — #87 | — #87 (needs #82) | — #87 | — #87 | S3 #87 · S4 Google sign-in |
+| `profile` | ✓ #44 | ✓ #44 | — #87 | — #87 (needs #83) | — #87 | — #87 | S3 #87 |
 | `search` | ✓ #45 | ✓ #45 | … first version merged (#45); §8 changes in #89 | — #89 (needs #80) | — #89 | — #89 | S3 #89 |
 | `provider`: provider page, room list | ✓ #45 | ✓ #45 | … first version merged (#45); §8 changes in #89 | — #89 (needs #80) | — #89 | — #89 | S3 #89 |
 | `room`: room detail | ✓ #45 | ✓ #45 | … first version merged (#45); #89 | — #89 | — #89 | — #89 | S3 #89 |
@@ -119,8 +119,6 @@ is still open, with its card.
 
 - **Team 11** (questions file, `docs/team11-qna-questions-note.md`): questions sent 16 Dec, answers asked by Mon 21. Kafka setup (group A) blocks #37, #38 and the
   Sprint 4 partner link; contract details (group C) touch #79, #80 and the rating module.
-- **Design PR still open:** #56 (#44). Its build card (#87) can start from the branch, but the plan should be merged
-  first.
 - **Not planned yet:** the admin events page (Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".
