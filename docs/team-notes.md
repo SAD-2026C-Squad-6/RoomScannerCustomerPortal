@@ -139,6 +139,12 @@ line extended (13 Dec paging, the open list).
 - [ ] **PR #104 (#74, Nhật Anh; Minh reviews):** opened 20 Dec, the #74 commits on their own. Tài's lead check: 63
   tests pass merged with `dev`, the interfaces match #35 §4 – §6, no conflict with #93, #95 or #103. Waiting for
   Minh's approval; it can merge before #95. Then #96 and #97 follow.
+- [ ] **PR #105 (#78, Nhật Anh; Minh reviews):** opened 20 Dec, built on PR #103, so it merges right after #103.
+  Tài's lead check: 125 tests pass merged with `dev` (24 for these tables), columns, values and rules match dictionary
+  §8, slot `V202612181400` is the last one as planned. Docker evidence (empty database, second start changes nothing)
+  once #95 and #103 are in.
+- [ ] **Nhật Anh (#88, Sprint 4):** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
+  NULL` per customer; add a partial index for it in #88's own migration if the query plan needs it.
 - [ ] **Nhật Anh (#88) and whoever builds #42:** the #74 stubs run in **every** profile with no switch, so the real
   classes must delete them in the same PR or the app finds two beans and won't start: #88 deletes `NotificationApiStub`
   and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean
