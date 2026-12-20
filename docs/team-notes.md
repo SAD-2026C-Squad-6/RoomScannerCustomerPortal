@@ -96,6 +96,13 @@ line extended (13 Dec paging, the open list).
   and cities move to a normal migration later; (3) `room_snapshot` field names `providerName`, `roomName`, `roomType`,
   `images` for #79; (4) seed bookings B2 – B4 are unfinished on purpose, so the resend job must work from
   `kafka_request`.
+  Tài's first review 21 Dec: 163 tests pass merged with `dev`; the seed matches the #32 plan and the #39 fake PP data.
+  **Fix before merge:** countries, currencies and cities load only in `dev`, so in Docker and every other profile the
+  lists are empty and registration (#82) can't work: move them into a normal `V…` migration.
+- [ ] **Tài (#79, Sprint 4 partner link):** the resend job reads only `kafka_request`, never the order or command status;
+  the seed leaves B2 – B4 unfinished on purpose (#32 plan, PR #107).
+- [ ] **Everyone, before the demo and each `dev` run used as evidence:** `docker compose down -v`, then start
+  again. Seed dates are set at loading time, and changing a seed file doesn't update rows that are already there.
 - [ ] **Minh (#29):** PR #67 is merged but the card stays in Staging. When the seed loader lands, if the two sides don't
   line up (A1 id and email, the active and activated conditions, the route lists), #29 gets a small follow-up PR before it
   moves to Deployment; the seed only changes if the #32 plan is wrong. The dev filter only wraps the request
