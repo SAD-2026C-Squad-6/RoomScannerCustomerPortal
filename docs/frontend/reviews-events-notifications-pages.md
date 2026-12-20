@@ -75,7 +75,7 @@ The placeholder `RatingStats` is removed once #45 is merged: the Provider module
 | UI | **EventSuggestion** | Event, location, up to 2 hotels, search link | NotificationCard, NotificationToasts |
 | UI | **NotificationBell** | The bell with the unread number; opens `/notifications` | `AppLayout` (#44) |
 | UI | **NotificationToasts** | The live message at the top right; closes by itself after 8 s | `AppLayout` (#44) |
-| Hook | **useNotifications** | Loads the list, marks as read; **writes `notifications`** | NotificationList, NotificationBell |
+| Hook | **useNotifications** | Loads the list, marks as read; **writes `notificationStore`** | NotificationList, NotificationBell |
 | Hook | **useLiveNotifications** | Opens the socket after sign in, merges live notices (§5.3), closes it on sign out | NotificationToasts (mounted once) |
 | Service | **notificationService** | The two notification calls and `GET /cities` | useNotifications, useLiveNotifications |
 
@@ -90,9 +90,9 @@ The socket itself stays in `shared/socket/socketClient.js`.
 
 | Store | Read by | Written by |
 |---|---|---|
-| `notifications` | NotificationBell, NotificationList, My bookings (#45) | Notification module |
-| `membership` | EventList, EventDetails | **useMembership** only (Membership, #43) |
-| `auth` | useLiveNotifications (access token) | Auth module |
+| `notificationStore` | NotificationBell, NotificationList, My bookings (#45) | Notification module |
+| `membershipStore` | EventList, EventDetails | **useMembership** only (Membership, #43) |
+| `authStore` | useLiveNotifications (access token) | Auth module |
 
 ---
 
@@ -212,7 +212,7 @@ The backend checks Premium on every call; the browser only decides what to show.
 
 1. A call answers `403 PREMIUM_REQUIRED`, for example because Premium ended while the tab was open.
 2. The Event module calls its `onPremiumRequired` prop. The page connects this to the Membership module, which reloads
-   `GET /subscriptions/me` and writes `membership` (question 7).
+   `GET /subscriptions/me` and writes `membershipStore` (question 7).
 3. The page shows **UpgradePrompt** instead of the events.
 
 A Standard customer who opens `/events` gets the same message.
@@ -292,7 +292,8 @@ Missing stars, an option from the wrong group or more than 1,000 words → 400. 
 `VERSION_CONFLICT`. An unknown review → 404.
 
 **Events** answer as for a Premium customer. `setMockPremium(false)` makes the Premium-only calls answer 403
-`PREMIUM_REQUIRED`. An unknown event → 404 `EVENT_NOT_FOUND`.
+`PREMIUM_REQUIRED`, and hides the event notices from the inbox and the unread number. An unknown event → 404
+`EVENT_NOT_FOUND`.
 
 **Notifications** start with one notice of each kind, two of them unread. The mock socket answers `auth` with
 `auth.ok`, then sends one live booking notice (only the first time, not on every
