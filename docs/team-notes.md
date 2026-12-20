@@ -28,12 +28,9 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | PR #56 (#44): answer the review comments; it now targets `dev`, so press **Update branch** so CI runs | [Open design PRs](#open-design-prs) |
-| | Re-review PR #61 (#45): changes requested, Nhật Anh answered | [Open design PRs](#open-design-prs) |
-| | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
-| **Nhật Anh** | Review PR #56 (#44) | [Open design PRs](#open-design-prs) |
-| | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
-| | PR #61 (#45): use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (now part of card #89) | [Open design PRs](#open-design-prs) |
+| **Edward** | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
+| **Nhật Anh** | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
+| | #89: use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (the §8 list of the #45 plan) | [Open design PRs](#open-design-prs) |
 | | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
 | **Everyone** | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
 
@@ -71,12 +68,7 @@ line extended (13 Dec paging, the open list).
 
 ## Open design PRs
 
-- [ ] **Edward:** PR #56 (#44 account pages): answer the review comments. It was stacked on #55; since #55 merged (16 Dec) it
-  targets `dev`. CI has not run since the change, so press **Update branch**.
-- [ ] **Nhật Anh:** review PR #56 (card reviewer).
-- [ ] **Edward:** re-review **PR #61** (#45 search, booking, my bookings): changes requested earlier, Nhật Anh answered and
-  moved the code changes to the Sprint 3 card #89.
-- [ ] **Nhật Anh (#61 / #89):** use the shared `RatingLabel` in `ProviderHeader` and `ProviderCard`; rename
+- [ ] **Nhật Anh (#89):** use the shared `RatingLabel` in `ProviderHeader` and `ProviderCard`; rename
   `ui/my-booking` → `ui/my-bookings`.
 - [ ] **Nhật Anh:** update the #46 plan on `dev`: store names `notificationStore` / `membershipStore` (it says
   `notifications` / `membership`).
@@ -93,8 +85,10 @@ line extended (13 Dec paging, the open list).
 
 ## Code notes
 
-- [ ] **Edward (#73, #84):** the payment side takes `PremiumApi` through `ObjectProvider`; Premium takes
-  `BookingPaymentApi` normally (#33 §5.1).
+- [ ] **Edward (#84):** Premium takes `BookingPaymentApi` normally (#33 §5.1); the payment side already takes
+  `PremiumApi` through `ObjectProvider` (#72). Delete `DevPremiumStub` and `DevEventStub` in the same PR (or there are
+  two beans), test the `starts_at` / `ends_at` boundary, and pick up the 4 small points from the PR #92 review (a comment
+  that the stubs ignore `cp.dev-customer.enabled` on purpose, a README line, `at` ignored, a parameterized profile test).
 - [ ] **Tài (Sprint 4):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
   `markExpiryNotified`).
 - [ ] **Minh (Sprint 4, review module):** the review shards are opened from the `review_shard` table, not
@@ -123,7 +117,8 @@ the PNGs.
   package rule); change (open PRs earlier, approve instead of only commenting when there is no blocker, small PRs). Also
   the Sprint 3 planning meeting. Stand-up minutes go on card #2. Save in `docs/meeting-minutes/`.
 - [ ] **Tài:** after the PRs behind them merge, remove the local work folders: `RSCP-33`, `RSCP-34`, `RSCP-35`,
-  `RSCP-39`, `RSCP-43` now; `RSCP-37` (PR #66), `RSCP-44` (#56) later (`git worktree remove`).
+  `RSCP-39`, `RSCP-43` now; `RSCP-44`, `RSCP-56` (#56 merged 19 Dec) now; `RSCP-37` (PR #66), `RSCP-70` (#70), `RSCP-72` (#93),
+  `RSCP-90` / `RSCP-91` (review copies) later (`git worktree remove`).
 - [ ] **After the sprint:** delete merged branches, including `Tai-review-docs`.
 
 ---
@@ -132,6 +127,15 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **19 Dec — #44 account pages and layout plan** merged (PR #56): Tài's lead review (7 points, all answered), Nhật Anh
+  approved. Tài merged `dev` in to fix one conflict in `mocks/handlers.js`. **For everyone using mocks:** only the fake
+  accounts work now, password `Str0ng!pass` (`liv.parker@example.com`, `locked@…`, …; list in
+  `docs/frontend/account-pages-layout.md` §6). Card #44 waits in Staging for Deployment evidence (Docker, #81).
+- **18 Dec — #73 `PremiumApi` and `EventApi` with dev stubs** merged (PR #92): Tài reviewed and approved; the 4 small
+  points go to #84. PR #93 (#72) now targets `dev`. Card #73 waits in Staging for Deployment evidence (Docker, #81).
+- **18 Dec — #45 search, booking and My Bookings plan** merged (PR #61): Edward re-reviewed and approved on 16 Dec; the plan,
+  the mocks and the first version of the pages are on `dev`. The §8 changes are card #89. Card #45 waits in Staging for
+  Deployment evidence (Docker, #81).
 - **16 Dec — #43 payment and Premium pages plan** merged (PR #55): Nhật Anh reviewed, fixed three points and approved; card
   moved to Done. Its pages are card #86. **Edward:** `git pull` if you go back to that branch.
 - **16 Dec — Progress tracker by module** created (`docs/M2-progress-tracker.md`); rules moved to `docs/team-rules.md`.
