@@ -147,6 +147,13 @@ line extended (13 Dec paging, the open list).
   (or retry in #88's delivery) and a line in the contract.
 - [ ] **Sprint 4 (Minh), if not fixed in #96:** a per-source limit on `/auth/register`, `/auth/activate` and
   `/auth/refresh` (only login is limited; each register runs Argon2 and sends an email).
+- [ ] **PR #97 (#83, Minh; Tài reviews backend, Edward the frontend side):** draft stacked on #96; merges right after
+  it. Tài's first review 20 Dec: 88 tests pass merged with `dev`; every card #83 item is covered.
+- [ ] **Edward (#87):** the avatar upload must send a real file name ending in `.jpg`, `.jpeg` or `.png`
+  (`formData.append('file', file, 'avatar.jpg')`). The backend checks that the name matches the bytes, so a cropped
+  canvas blob sent as plain `blob` gets `415`.
+- [ ] **Sprint 4 (Minh), if not fixed in #97:** limit how many avatars are decoded at once (one 16-megapixel image is
+  about 64 MB in memory; a few at the same moment can exhaust the heap), or lower the pixel limit with a contract note.
 - **Note for #87 and the demo (CP-REG-M02, from the SRS):** emails may only use letters, digits, `-` and `_` before
   the `@`, so `john.doe@…` is refused at registration. Use underscores in demo accounts; the #87 form must use the same
   pattern.
