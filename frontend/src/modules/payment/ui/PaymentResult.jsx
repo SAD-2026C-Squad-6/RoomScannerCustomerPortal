@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
+import { paymentFailure } from '../../../shared/format/paymentFailure'
 import { useBookingDraftStore } from '../../../shared/state/bookingDraftStore'
 import { ResultStatePanel } from '../../../shared/ui'
 import { usePaymentCheckout } from '../hooks/usePaymentCheckout'
@@ -23,6 +24,7 @@ export function PaymentResult() {
     navigate(roomLink)
   }
 
+  const failure = paymentFailure(order?.failureReason)
   const panels = {
     processing: { isBusy: true, title: 'Confirming your payment…', message: 'This can take a few seconds.' },
     succeeded: {
@@ -34,7 +36,8 @@ export function PaymentResult() {
     failed: {
       tone: 'danger',
       title: 'Payment failed',
-      message: `Payment failed: ${order?.failureReason ?? 'no reason given'}.${isHoldOver ? ' Your price hold has expired.' : ''}`,
+      message: `${failure.reason} ${isHoldOver ? 'Your price hold has expired.' : failure.advice}`,
+      detail: failure.detail && `Reason from the payment provider: ${failure.detail}`,
       actions: [isHoldOver ? backToRoom : { label: 'Try again', onClick: () => pay(), disabled: isStarting }],
     },
     cancelled: {

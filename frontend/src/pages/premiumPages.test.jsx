@@ -78,7 +78,9 @@ describe('Premium pages', () => {
     setMockPremiumCase('failed')
     await buy()
     renderAt('/premium/result')
-    expect((await screen.findByRole('alert', {}, { timeout: 6_000 })).textContent).toContain('card_declined: insufficient_funds')
+    const alert = (await screen.findByRole('alert', {}, { timeout: 6_000 })).textContent
+    expect(alert).toContain("Your card doesn't have enough money. Try another card.")
+    expect(alert).toContain('card_declined: insufficient_funds')
     expect(screen.getByRole('link', { name: 'Try again' }).getAttribute('href')).toBe('/premium/checkout')
   }, 10_000)
 

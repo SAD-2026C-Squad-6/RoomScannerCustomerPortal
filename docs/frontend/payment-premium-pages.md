@@ -158,7 +158,7 @@ GET /orders/{orderId}
 |---|---|---|---|---|
 | 1 | Processing | `PENDING` / `PENDING_PAYMENT`, < 2 min | Spinner, "Confirming your payment… This can take a few seconds." | — |
 | 2 | Success | `SUCCEEDED` / `PAID` | Booking: "Payment received. Booking request sent to the hotel. You'll get a notification when the hotel confirms." + summary · Premium: "Premium activated · active until [date]" | **View my bookings** · **Go to events** |
-| 3 | Failed | `FAILED` | Red alert "Payment failed: [failureReason]" (the exact cause, CP-MONEY-M01). Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
+| 3 | Failed | `FAILED` | Red alert "Payment failed" with the reason in plain words, and the exact `failureReason` in small text (CP-MONEY-M01). A card reported lost, stolen or used for fraud only shows `card_declined`, as Stripe asks. Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
 | 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
 | 5 | Still processing | still pending after 2 min | "We're still confirming your payment." | **Check again** |
 

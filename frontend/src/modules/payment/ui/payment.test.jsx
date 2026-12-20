@@ -148,7 +148,9 @@ describe('PaymentResult', () => {
 
   it('shows the exact cause, and offers another try only while the price is held', async () => {
     renderAt(resultOf(MOCK_ORDER_IDS.failed))
-    expect((await screen.findByRole('alert')).textContent).toContain('card_declined: insufficient_funds')
+    const alert = (await screen.findByRole('alert')).textContent
+    expect(alert).toContain("Your card doesn't have enough money. Try another card.")
+    expect(alert).toContain('card_declined: insufficient_funds')
     press('Try again')
     await vi.waitFor(() => expect(goToStripe).toHaveBeenCalled())
     cleanup()

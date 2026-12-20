@@ -1,5 +1,6 @@
 import { ROUTES } from '../../../shared/config/routes'
 import { formatDay } from '../../../shared/format/formatDate'
+import { paymentFailure } from '../../../shared/format/paymentFailure'
 import { ResultStatePanel } from '../../../shared/ui'
 import { usePremiumStatus } from '../hooks/usePremiumStatus'
 
@@ -10,6 +11,7 @@ export function PremiumResult() {
   const { state, activeTo, failureReason, checkAgain } = usePremiumStatus()
   const checkAgainButton = { label: 'Check again', onClick: checkAgain }
 
+  const failure = paymentFailure(failureReason)
   const panels = {
     processing: { isBusy: true, title: 'Confirming your payment…', message: 'This can take a few seconds.' },
     succeeded: {
@@ -21,7 +23,8 @@ export function PremiumResult() {
     failed: {
       tone: 'danger',
       title: 'Payment failed',
-      message: `Payment failed: ${failureReason ?? 'no reason given'}.`,
+      message: `${failure.reason} ${failure.advice}`,
+      detail: failure.detail && `Reason from the payment provider: ${failure.detail}`,
       actions: [{ label: 'Try again', to: ROUTES.premiumCheckout }],
     },
     cancelled: {
