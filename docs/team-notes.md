@@ -27,11 +27,13 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43` (merged); `-37`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
+| | Real `AccountApi.emailOf` (reads the account table) before #88 merges; remove the stub's `emailOf` | [Code notes](#code-notes) |
 | | Review PR #103 (#75 files: `shared_reference`, `bookingpayment_orders`, `bookingpayment_payments`); Nhật Anh reviews the #77 files | [Seed and dev user](#seed-and-dev-user) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks) | [Code notes](#code-notes) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
 | **Nhật Anh** | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
+| | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
 | | #89: use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (the §8 list of the #45 plan) | [Open design PRs](#open-design-prs) |
 | | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
 | | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
@@ -106,6 +108,13 @@ line extended (13 Dec paging, the open list).
   for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
 - [ ] **Tài:** reply to Nhật Anh on his module-boundary findings: #74 goes ahead unchanged, option A with card #102
   (can he take it?), repositories stay in `repository/`, no Java Modules.
+- [ ] **Minh, before #88 merges (from the PR #90 review, 20 Dec):** `AccountApi` exists only under the dev fixture, so
+  once notifications (#88) injects it the app won't start in any other profile, including the default context test in
+  CI. Add the real `emailOf` (reads `account.email_normalized` for the customer, every profile) in a small follow-up or
+  in #96, and remove `emailOf` from `SeededCustomerLookup` in the same change (or dev gets two beans). This also gives
+  A2 (the seeded Premium customer with the event favourites) an email in dev.
+- [ ] **Nhật Anh (#88):** don't merge #88 before that real `emailOf` is on `dev`; if it's late, take `AccountApi`
+  through `ObjectProvider` and treat a missing bean as "no address".
 - [ ] **Minh (Sprint 4, from the PR #91 review, 20 Dec):** five small points on the account tables; none blocked the
   merge, so they must not get lost:
   1. Data dictionary §4: one line saying no foreign key has `ON DELETE`, so an account is deleted only after its
@@ -152,6 +161,8 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **20 Dec — #71 `AccountApi` with the dev email stub** merged (PR #90): Tài reviewed and approved (55 tests pass with
+  `dev`); the real `emailOf` must land before #88 (Code notes).
 - **20 Dec — #76 account and customer tables** merged (PR #91, `V202612171612__account_identity`): Tài reviewed and
   approved (columns match the dictionary §4, seed A1 – A8 fit, 53 tests pass); 5 small points moved to Sprint 4 (Code
   notes). Unblocks #75, #77, #78, #30, #82 and #83.
