@@ -3,3 +3,4 @@
 export { MembershipCard } from './ui/MembershipCard'
 export { MembershipPlans } from './ui/MembershipPlans'
 export { PremiumResult } from './ui/PremiumResult'
+export { PREMIUM_PLAN } from './premiumPlan'

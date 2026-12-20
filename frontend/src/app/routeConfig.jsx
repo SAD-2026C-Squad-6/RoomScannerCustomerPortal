@@ -8,6 +8,7 @@ import {
   NotificationsPage,
   PaymentPage,
   PaymentResultPage,
+  PremiumCheckoutPage,
   PremiumPage,
   PremiumResultPage,
   ProfilePage,
@@ -43,6 +44,11 @@ export const router = createBrowserRouter([
         element: <RequireSignedIn />,
         children: [
           { path: ROUTES.profile, element: <ProfilePage /> },
+          {
+            path: ROUTES.premiumCheckout,
+            element: <PremiumCheckoutPage />,
+            handle: { layout: 'task', back: { to: ROUTES.premium, label: 'Back to Premium' } },
+          },
           { path: ROUTES.myBookings, element: <MyBookingsPage /> },
           { path: ROUTES.payment, element: <PaymentPage /> },
           { path: ROUTES.paymentResult, element: <PaymentResultPage /> },
