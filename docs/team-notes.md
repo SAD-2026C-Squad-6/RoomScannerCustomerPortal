@@ -24,20 +24,19 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: sprint review + retro (card #13), Sprint 3 planning, stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
-| | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43` (merged); `-37`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
+| | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-37`, `-70`, `-75`, `-96`, `-97`, `-104`, `-105` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
+| | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
+| | Review PR #107 (#30 seed loader) and answer its 4 questions | [Seed and dev user](#seed-and-dev-user) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
-| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. Then: rebase #96 after #95 and #74 merge, mark it ready | [Code notes](#code-notes) |
+| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. Then: rebase #96 after #74 (PR #104) merges (#95 is in), mark it ready | [Code notes](#code-notes) |
 | | Review PR #103 (#75 files: `shared_reference`, `bookingpayment_orders`, `bookingpayment_payments`); Nhật Anh reviews the #77 files | [Seed and dev user](#seed-and-dev-user) |
-| | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks) | [Code notes](#code-notes) |
+| | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | Review PR #95 (#81 Dockerfiles; pin the nginx version) and PR #94 (#89 pages); Tài merges after you approve | [Open design PRs](#open-design-prs) |
-| | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
-| **Nhật Anh** | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
+| **Edward** | Code of the Premium & events module (#73, #84, #85): `BookingPaymentApi` is on `dev` now (#93), take it as a normal constructor parameter | [Code notes](#code-notes) |
+| **Nhật Anh** | #30 seed loader: PR #107 open, merges after #103 and #105; Tài answers its 4 questions | [Seed and dev user](#seed-and-dev-user) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
-| | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); **Write review** must say which booking (#46) | [Open design PRs](#open-design-prs) |
-| | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
-| | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
+| | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); **Write review** must say which booking (#46); reset `hasChanged` when All reviews closes | [Open design PRs](#open-design-prs) |
 | **Everyone** | Backend reviews: check the five module rules in `docs/team-rules.md` §2 by hand until #102 merges | [Code notes](#code-notes) |
 | | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
 
@@ -75,45 +74,46 @@ line extended (13 Dec paging, the open list).
 
 ## Open design PRs
 
-- [ ] **PR #94 (#89, Nhật Anh):** all §8 changes are in; Tài's lead check done 20 Dec (208 tests, lint, build pass).
-  Waiting for Edward's review. Two small points for him to raise: "The reviews have changed" stays visible when All
-  reviews is closed and reopened (`hasChanged` only resets on the next load); the provider name could travel in the
-  sign-in link's state. After merge #89 goes to **Staging**; its **Deployment moves to Sprint 4** after #80, because
-  Docker runs without mocks and search, rooms and booking need #79 and #80.
 - [ ] **Nhật Anh (Sprint 4, from the PR #94 review):** (1) after signing in from a provider page the title says
   "Accommodation provider": carry the name through the login (§7 Q3); (2) **Write review** on My Bookings opens
-  `/reviews` without saying which booking: pass the booking (with the #46 reviews page).
-- [ ] **PR #95 (#81 Dockerfiles, Minh):** Tài's lead check done 20 Dec (the whole stack healthy, `/api` proxy, headers,
-  backend as a normal user). Waiting for Edward; his point: pin nginx (`nginx:stable-alpine` floats; `resolve` needs
-  ≥ 1.27.3). The rule on what Docker evidence can show before real login is in `docs/team-rules.md`. It also fixes the
-  old "Team 11 hosts Kafka" compose comment.
-- [ ] **Nhật Anh:** update the #46 plan on `dev`: store names `notificationStore` / `membershipStore` (it says
-  `notifications` / `membership`).
+  `/reviews` without saying which booking: pass the booking (with the #46 reviews page); (3) "The reviews have changed"
+  stays visible after All reviews is closed and reopened: reset `hasChanged` on close (Edward's PR #94 review).
+- [ ] **Card #89 (Staging):** Deployment moves to Sprint 4, after #80 (Docker runs without mocks; search, rooms and
+  booking need #79 and #80).
+- [ ] **Minh (Sprint 4, from the PR #95 review):** pin the nginx image (`nginx:stable-alpine` floats; `resolve` in
+  `nginx.conf` needs ≥ 1.27.3). Edward suggests `nginx:1.30-alpine`.
+- [ ] **Everyone with a card in Staging:** #81 is merged, so Docker evidence can be added now, following the 20 Dec rule
+  in `docs/team-rules.md` (stack healthy, the card's migrations applied, what works without signing in).
 
 ## Seed and dev user
 
 - [ ] **PR #103 (#75 + #77 migrations, opened 20 Dec):** one PR because `payment_attempt` points at
   `premium_subscription`. Minh reviews the #75 files, Nhật Anh the #77 files (`premium_subscription`, `events`). Once
-  merged, #78 and #30 can go ahead; Docker evidence after #81 (PR #95) merges.
-- [ ] **Nhật Anh (#30):** the migration tool is Flyway; seed rows load from a separate Flyway location used only in the dev
-  profile. The loader runs after the migrations #75 – #78 (due Fri 18 Dec).
+  merged, #105 (#78) and #107 (#30) follow; Docker evidence can be added then (#81 is merged).
+- [ ] **PR #107 (#30 seed loader, Nhật Anh; Tài reviews):** opened 20 Dec, built on #105, so it merges after #103 and
+  #105. Loads the #32 seed in the `dev` profile only (138 tests pass). **Tài answers 4 questions:** (1) is a local `dev`
+  run on an empty Docker database enough as evidence (the 20 Dec team rule says yes); (2) should countries, currencies
+  and cities move to a normal migration later; (3) `room_snapshot` field names `providerName`, `roomName`, `roomType`,
+  `images` for #79; (4) seed bookings B2 – B4 are unfinished on purpose, so the resend job must work from
+  `kafka_request`.
 - [ ] **Minh (#29):** PR #67 is merged but the card stays in Staging. When the seed loader lands, if the two sides don't
   line up (A1 id and email, the active and activated conditions, the route lists), #29 gets a small follow-up PR before it
   moves to Deployment; the seed only changes if the #32 plan is wrong. The dev filter only wraps the request
   (`getUserPrincipal`), because Spring Security isn't on the classpath yet: card #82 replaces it when Security arrives.
-- [ ] **Minh:** Docker evidence on card #29 (needs the Dockerfiles, #81).
+- [ ] **Minh:** Docker evidence on card #29 (#81 is merged, so it can be added now).
 
 ## Code notes
 
-- [ ] **Edward (#84):** Premium takes `BookingPaymentApi` normally (#33 §5.1); the payment side already takes
-  `PremiumApi` through `ObjectProvider` (#72). Delete `DevPremiumStub` and `DevEventStub` in the same PR (or there are
+- [ ] **Edward (#84):** Premium takes `BookingPaymentApi` normally (#33 §5.1); it is on `dev` since PR #93 (dev payment
+  stub, `502 PAYMENT_GATEWAY_UNAVAILABLE` fallback in other profiles), and the payment side takes `PremiumApi` through
+  `ObjectProvider`. Delete `DevPremiumStub` and `DevEventStub` in the same PR (or there are
   two beans), test the `starts_at` / `ends_at` boundary, and pick up the 4 small points from the PR #92 review (a comment
   that the stubs ignore `cp.dev-customer.enabled` on purpose, a README line, `at` ignored, a parameterized profile test).
 - [ ] **Tài (Sprint 4):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
   `markExpiryNotified`).
 - [ ] **Module rules check (#102, Sprint 4 day 1):** Nhật Anh's findings (19 Dec) showed the module rules were checked
   only by reviewers. Decided 20 Dec: an ArchUnit test (option A), repositories stay in `repository/`; rules in
-  `docs/team-rules.md` §2. Proposed for Nhật Anh, confirm at Sprint 4 planning. Start after PRs #90, #91 and #93 merge.
+  `docs/team-rules.md` §2. Proposed for Nhật Anh, confirm at Sprint 4 planning. PRs #90, #91 and #93 are merged, so it can start.
   Until it merges, **every backend reviewer checks the five rules by hand.**
   **No Java Modules (decided by Tài, 20 Dec):** the automatic check is enough for Common Requirements §5.2, which asks
   for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
@@ -138,11 +138,11 @@ line extended (13 Dec paging, the open list).
   5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
 - [ ] **PR #104 (#74, Nhật Anh; Minh reviews):** opened 20 Dec, the #74 commits on their own. Tài's lead check: 63
   tests pass merged with `dev`, the interfaces match #35 §4 – §6, no conflict with #93, #95 or #103. Waiting for
-  Minh's approval; it can merge before #95. Then #96 and #97 follow.
+  Minh's approval (#95 is merged). Then #96 and #97 follow.
 - [ ] **PR #105 (#78, Nhật Anh; Minh reviews):** opened 20 Dec, built on PR #103, so it merges right after #103.
   Tài's lead check: 125 tests pass merged with `dev` (24 for these tables), columns, values and rules match dictionary
   §8, slot `V202612181400` is the last one as planned. Docker evidence (empty database, second start changes nothing)
-  once #95 and #103 are in.
+  once #103 is in (#95 is merged).
 - [ ] **Nhật Anh (#88, Sprint 4):** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
   NULL` per customer; add a partial index for it in #88's own migration if the query plan needs it.
 - [ ] **Nhật Anh (#88) and whoever builds #42:** the #74 stubs run in **every** profile with no switch, so the real
@@ -150,8 +150,8 @@ line extended (13 Dec paging, the open list).
   and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean
   yet: add it in #88 before anything injects it (Minh's note on card #74).
 - [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** still a draft that carries
-  Nhật Anh's unmerged #74 commits and PR #95. Merge order: #95 → Nhật Anh opens and merges the #74 PR (he waits for
-  Tài's module reply) → Minh rebases #96 on `dev`, marks it ready → review → merge. Tài's first review 20 Dec: 78 tests
+  Nhật Anh's unmerged #74 commits (#95 is on `dev` now). Merge order: #95 ✓ (21 Dec) → the #74 PR (#104, waits for Minh's
+  approval) → Minh rebases #96 on `dev`, marks it ready → review → merge. Tài's first review 20 Dec: 78 tests
   pass merged with `dev`; it also brings the real `AccountApi.emailOf` (`IdentityQueries`), which unblocks #88.
 - [ ] **Tài (contract lock 2):** add the three error codes #96 uses that the Internal contract doesn't list:
   `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only).
@@ -196,8 +196,8 @@ the PNGs.
   package rule); change (open PRs earlier, approve instead of only commenting when there is no blocker, small PRs). Also
   the Sprint 3 planning meeting. Stand-up minutes go on card #2. Save in `docs/meeting-minutes/`.
 - [ ] **Tài:** after the PRs behind them merge, remove the local work folders: `RSCP-33`, `RSCP-34`, `RSCP-35`,
-  `RSCP-39`, `RSCP-43` now; `RSCP-44`, `RSCP-56` (#56 merged 19 Dec) now; `RSCP-37` (PR #66), `RSCP-70` (#70), `RSCP-72` (#93),
-  `RSCP-90` / `RSCP-91` (review copies) later (`git worktree remove`).
+  `RSCP-39`, `RSCP-43` now; `RSCP-44`, `RSCP-56` (#56 merged 19 Dec) now; `RSCP-37` (PR #66), `RSCP-70` (#70), `RSCP-72` (#93 merged),
+  `RSCP-90`, `RSCP-91`, `RSCP-94`, `RSCP-95` (review copies) now (`git worktree remove`).
 - [ ] **After the sprint:** delete merged branches, including `Tai-review-docs`.
 
 ---
@@ -205,6 +205,15 @@ the PNGs.
 ## Done
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
+
+- **21 Dec — #81 backend and frontend Dockerfiles** merged (PR #95, Minh): Tài's lead check and Edward's review both ran
+  the whole stack in Compose. Card #81 → Staging. The nginx pin moves to Sprint 4 (Open design PRs).
+- **21 Dec — #72 `BookingPaymentApi`, `SearchApi` and the partner (PP) stub** merged (PR #93, Tài): Edward's 4 points
+  fixed, then approved (80 tests pass). Card #72 → Staging. Unblocks #79, #80 and #84.
+- **21 Dec — #89 search, booking and My Bookings pages** merged (PR #94, Nhật Anh): Tài's lead check and Edward's review
+  (208 tests, lint, build). Card #89 → Staging; Deployment in Sprint 4 after #80.
+- **21 Dec — #46 mock fixes** merged (PR #106, Nhật Anh; Edward approved): ongoing events show again, event notices are
+  hidden without Premium, and the #46 plan uses `notificationStore` / `membershipStore`.
 
 - **20 Dec — #71 `AccountApi` with the dev email stub** merged (PR #90): Tài reviewed and approved (55 tests pass with
   `dev`); the real `emailOf` must land before #88 (Code notes).
