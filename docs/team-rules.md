@@ -49,6 +49,10 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 - Docs and setup cards still pass through Deployment, with "Deployment check not applicable" and the reason on the card.
   That is only for docs or editor-only cards. Anything runnable (Docker, infra, code) needs real Docker evidence; for
   example, #28 shows `docker compose up` working.
+- **What Docker evidence can show before real login (20 Dec, #81).** The full stack runs the default profile, so the dev
+  customer and the dev stubs (payment, Premium, events) are off in Docker. Until #82 (real login) merges, evidence shows
+  the stack healthy, the card's migrations applied, and anything that works without signing in. Don't switch the stack
+  to the `dev` profile or fake a login to get signed-in evidence; show signed-in flows with the local `dev` run instead.
 - The card's Definition of Done says "Merged to `dev`".
 - **Pull requests on the board (16 Dec)** have two columns of their own: **PR Review** (open) and **Archive** (merged).
   Cards never go into these two, and PRs never go into the card columns.
@@ -92,8 +96,8 @@ the diagrams.
 - **Repositories stay in `repository/` (20 Dec).** We don't move them next to the services and make them non-public, as
   the Week 5 example does; rule 3 above gives the same protection without moving files in every open PR.
 - **Two-way calls between modules are allowed through `api/` only,** with `ObjectProvider` where Spring would otherwise
-  loop at start-up (#33 §5.1). We don't use Java Modules (`module-info.java`) for now, because they refuse two-way
-  imports; the lecturer's view is asked (team notes, "Code notes").
+  loop at start-up (#33 §5.1). We don't use Java Modules (`module-info.java`), because they refuse two-way imports
+  and the test above already enforces the rules (decided 20 Dec).
 - **Shared module:** `eventnotification` has two owners. Edward's classes start with `Event…`, Nhật Anh's with
   `Notification…`.
 - **Where the interfaces live:** `bookingpayment.api` → `BookingPaymentApi` (#33) · `premium.api` → `PremiumApi` (#34)

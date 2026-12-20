@@ -195,7 +195,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #72 | Interface stubs: `BookingPaymentApi`, `SearchApi` (`timeZoneOf`) and the partner (PP) stub | Thu 17 Dec | **Do** | | Review | |
-| #71 | Interface stub: `AccountApi` | Thu 17 Dec | Review | **Do** | | |
+| #71 | Interface stub: `AccountApi` (PR #90) | Thu 17 Dec | Review ✓ 20 Dec (approved; real `emailOf` to land before #88) | **Do** ✓ 20 Dec | | |
 | #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) (PR #92) | Thu 17 Dec | Review ✓ 18 Dec (approved; 4 small points moved to #84) | | **Do** ✓ 18 Dec | |
 | #74 | Interface stubs: `NotificationApi`, push and email | Thu 17 Dec | | Review | | **Do** |
 | #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) | Fri 18 Dec | **Do** | Review | | |

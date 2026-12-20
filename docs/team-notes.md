@@ -27,13 +27,17 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43` (merged); `-37`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
+| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. Then: rebase #96 after #95 and #74 merge, mark it ready | [Code notes](#code-notes) |
+| | Review PR #103 (#75 files: `shared_reference`, `bookingpayment_orders`, `bookingpayment_payments`); Nhật Anh reviews the #77 files | [Seed and dev user](#seed-and-dev-user) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks) | [Code notes](#code-notes) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
+| **Edward** | Review PR #95 (#81 Dockerfiles; pin the nginx version) and PR #94 (#89 pages); Tài merges after you approve | [Open design PRs](#open-design-prs) |
+| | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
 | **Nhật Anh** | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
-| | #89: use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (the §8 list of the #45 plan) | [Open design PRs](#open-design-prs) |
+| | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
+| | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); **Write review** must say which booking (#46) | [Open design PRs](#open-design-prs) |
 | | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
-| | Ask the lecturer: is an automatic module check enough, or is `module-info.java` expected? (#102) | [Code notes](#code-notes) |
+| | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
 | **Everyone** | Backend reviews: check the five module rules in `docs/team-rules.md` §2 by hand until #102 merges | [Code notes](#code-notes) |
 | | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
 
@@ -71,13 +75,26 @@ line extended (13 Dec paging, the open list).
 
 ## Open design PRs
 
-- [ ] **Nhật Anh (#89):** use the shared `RatingLabel` in `ProviderHeader` and `ProviderCard`; rename
-  `ui/my-booking` → `ui/my-bookings`.
+- [ ] **PR #94 (#89, Nhật Anh):** all §8 changes are in; Tài's lead check done 20 Dec (208 tests, lint, build pass).
+  Waiting for Edward's review. Two small points for him to raise: "The reviews have changed" stays visible when All
+  reviews is closed and reopened (`hasChanged` only resets on the next load); the provider name could travel in the
+  sign-in link's state. After merge #89 goes to **Staging**; its **Deployment moves to Sprint 4** after #80, because
+  Docker runs without mocks and search, rooms and booking need #79 and #80.
+- [ ] **Nhật Anh (Sprint 4, from the PR #94 review):** (1) after signing in from a provider page the title says
+  "Accommodation provider": carry the name through the login (§7 Q3); (2) **Write review** on My Bookings opens
+  `/reviews` without saying which booking: pass the booking (with the #46 reviews page).
+- [ ] **PR #95 (#81 Dockerfiles, Minh):** Tài's lead check done 20 Dec (the whole stack healthy, `/api` proxy, headers,
+  backend as a normal user). Waiting for Edward; his point: pin nginx (`nginx:stable-alpine` floats; `resolve` needs
+  ≥ 1.27.3). The rule on what Docker evidence can show before real login is in `docs/team-rules.md`. It also fixes the
+  old "Team 11 hosts Kafka" compose comment.
 - [ ] **Nhật Anh:** update the #46 plan on `dev`: store names `notificationStore` / `membershipStore` (it says
   `notifications` / `membership`).
 
 ## Seed and dev user
 
+- [ ] **PR #103 (#75 + #77 migrations, opened 20 Dec):** one PR because `payment_attempt` points at
+  `premium_subscription`. Minh reviews the #75 files, Nhật Anh the #77 files (`premium_subscription`, `events`). Once
+  merged, #78 and #30 can go ahead; Docker evidence after #81 (PR #95) merges.
 - [ ] **Nhật Anh (#30):** the migration tool is Flyway; seed rows load from a separate Flyway location used only in the dev
   profile. The loader runs after the migrations #75 – #78 (due Fri 18 Dec).
 - [ ] **Minh (#29):** PR #67 is merged but the card stays in Staging. When the seed loader lands, if the two sides don't
@@ -98,9 +115,17 @@ line extended (13 Dec paging, the open list).
   only by reviewers. Decided 20 Dec: an ArchUnit test (option A), repositories stay in `repository/`; rules in
   `docs/team-rules.md` §2. Proposed for Nhật Anh, confirm at Sprint 4 planning. Start after PRs #90, #91 and #93 merge.
   Until it merges, **every backend reviewer checks the five rules by hand.**
-- [ ] **Tài:** ask the lecturer whether an automatic test is enough or `module-info.java` (Java Modules, Week 5) is
-  expected. If Java Modules: one person does it once between sprints, when no backend PR is open, starting with a
-  two-module trial; `shared` must first be split so it no longer imports `account.api.DevCustomerLookup`.
+  **No Java Modules (decided by Tài, 20 Dec):** the automatic check is enough for Common Requirements §5.2, which asks
+  for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
+- [ ] **Tài:** reply to Nhật Anh on his module-boundary findings: #74 goes ahead unchanged, option A with card #102
+  (can he take it?), repositories stay in `repository/`, no Java Modules.
+- [ ] **Minh, before #88 merges (from the PR #90 review, 20 Dec):** `AccountApi` exists only under the dev fixture, so
+  once notifications (#88) injects it the app won't start in any other profile, including the default context test in
+  CI. Add the real `emailOf` (reads `account.email_normalized` for the customer, every profile) in a small follow-up or
+  in #96, and remove `emailOf` from `SeededCustomerLookup` in the same change (or dev gets two beans). This also gives
+  A2 (the seeded Premium customer with the event favourites) an email in dev.
+- [ ] **Nhật Anh (#88):** don't merge #88 before that real `emailOf` is on `dev`; if it's late, take `AccountApi`
+  through `ObjectProvider` and treat a missing bean as "no address".
 - [ ] **Minh (Sprint 4, from the PR #91 review, 20 Dec):** five small points on the account tables; none blocked the
   merge, so they must not get lost:
   1. Data dictionary §4: one line saying no foreign key has `ON DELETE`, so an account is deleted only after its
@@ -111,6 +136,27 @@ line extended (13 Dec paging, the open list).
      second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
   4. Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
   5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
+- [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** still a draft that carries
+  Nhật Anh's unmerged #74 commits and PR #95. Merge order: #95 → Nhật Anh opens and merges the #74 PR (he waits for
+  Tài's module reply) → Minh rebases #96 on `dev`, marks it ready → review → merge. Tài's first review 20 Dec: 78 tests
+  pass merged with `dev`; it also brings the real `AccountApi.emailOf` (`IdentityQueries`), which unblocks #88.
+- [ ] **Tài (contract lock 2):** add the three error codes #96 uses that the Internal contract doesn't list:
+  `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only).
+- [ ] **Sprint 4 (Minh with #88, Nhật Anh):** "resend activation email". If the email fails after registration, the
+  account stays pending and a new try gets `409 DUPLICATE_EMAIL`, so the customer is stuck for 24 h. Needs an endpoint
+  (or retry in #88's delivery) and a line in the contract.
+- [ ] **Sprint 4 (Minh), if not fixed in #96:** a per-source limit on `/auth/register`, `/auth/activate` and
+  `/auth/refresh` (only login is limited; each register runs Argon2 and sends an email).
+- [ ] **PR #97 (#83, Minh; Tài reviews backend, Edward the frontend side):** draft stacked on #96; merges right after
+  it. Tài's first review 20 Dec: 88 tests pass merged with `dev`; every card #83 item is covered.
+- [ ] **Edward (#87):** the avatar upload must send a real file name ending in `.jpg`, `.jpeg` or `.png`
+  (`formData.append('file', file, 'avatar.jpg')`). The backend checks that the name matches the bytes, so a cropped
+  canvas blob sent as plain `blob` gets `415`.
+- [ ] **Sprint 4 (Minh), if not fixed in #97:** limit how many avatars are decoded at once (one 16-megapixel image is
+  about 64 MB in memory; a few at the same moment can exhaust the heap), or lower the pixel limit with a contract note.
+- **Note for #87 and the demo (CP-REG-M02, from the SRS):** emails may only use letters, digits, `-` and `_` before
+  the `@`, so `john.doe@…` is refused at registration. Use underscores in demo accounts; the #87 form must use the same
+  pattern.
 - [ ] **Minh (Sprint 4, review module):** the review shards are opened from the `review_shard` table, not
   `application.yml` (BE-M07).
 
@@ -147,6 +193,8 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **20 Dec — #71 `AccountApi` with the dev email stub** merged (PR #90): Tài reviewed and approved (55 tests pass with
+  `dev`); the real `emailOf` must land before #88 (Code notes).
 - **20 Dec — #76 account and customer tables** merged (PR #91, `V202612171612__account_identity`): Tài reviewed and
   approved (columns match the dictionary §4, seed A1 – A8 fit, 53 tests pass); 5 small points moved to Sprint 4 (Code
   notes). Unblocks #75, #77, #78, #30, #82 and #83.
