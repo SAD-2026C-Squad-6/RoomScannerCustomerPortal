@@ -79,6 +79,21 @@ the diagrams.
 - **Layers:** controller → `XxxInternalApi` (interface in `service/`) → `XxxService` → repository. A service usually
   implements two interfaces: the internal one and the `api/` one. Example: `CountryController` → `CountryInternalApi`
   ← `CountryService`. Call other modules only through their `api` interface, never their services or repositories.
+- **These rules are checked by a test, not only by the reviewer (20 Dec, card #102).** Common Requirements §5.2 asks us
+  to _enforce_ layer access. An ArchUnit test makes `./mvnw verify` and CI fail when:
+  1. a class uses another business module except through its `api` package (`shared` may be used by everyone);
+  2. a controller uses anything but its module's `XxxInternalApi` and `dto/` (no repositories, entities or services);
+  3. a `repository/` class is used by anything but the `service/` and `repository/` classes of the same module;
+  4. an `api/` class uses its own module's `repository/`, `dto/`, `service/` or `controller/` (entities and internal DTOs
+     never leave the module; `api/` has its own DTOs);
+  5. a business module has a package other than the five folders.
+  Until #102 merges, reviewers check these by hand. A failing check is fixed in the code, never by loosening the rule;
+  a real need for an exception is raised with Tài first.
+- **Repositories stay in `repository/` (20 Dec).** We don't move them next to the services and make them non-public, as
+  the Week 5 example does; rule 3 above gives the same protection without moving files in every open PR.
+- **Two-way calls between modules are allowed through `api/` only,** with `ObjectProvider` where Spring would otherwise
+  loop at start-up (#33 §5.1). We don't use Java Modules (`module-info.java`) for now, because they refuse two-way
+  imports; the lecturer's view is asked (team notes, "Code notes").
 - **Shared module:** `eventnotification` has two owners. Edward's classes start with `Event…`, Nhật Anh's with
   `Notification…`.
 - **Where the interfaces live:** `bookingpayment.api` → `BookingPaymentApi` (#33) · `premium.api` → `PremiumApi` (#34)

@@ -199,7 +199,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) (PR #92) | Thu 17 Dec | Review ✓ 18 Dec (approved; 4 small points moved to #84) | | **Do** ✓ 18 Dec | |
 | #74 | Interface stubs: `NotificationApi`, push and email | Thu 17 Dec | | Review | | **Do** |
 | #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) | Fri 18 Dec | **Do** | Review | | |
-| #76 | Migrations: account and customer tables (review shards optional) | Fri 18 Dec | Review | **Do** | | |
+| #76 | Migrations: account and customer tables (review shards optional) (PR #91) | Fri 18 Dec | Review ✓ 20 Dec (approved; 5 small points moved to Sprint 4) | **Do** ✓ 20 Dec | | |
 | #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) | Fri 18 Dec | **Do** | | | Review |
 | #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) | Fri 18 Dec | | Review | | **Do** |
 | #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) | Sat 19 Dec | | **Do** | Review | |

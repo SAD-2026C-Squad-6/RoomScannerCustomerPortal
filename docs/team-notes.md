@@ -27,12 +27,15 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43` (merged); `-37`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
+| | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks) | [Code notes](#code-notes) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
 | **Nhật Anh** | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
 | | #89: use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (the §8 list of the #45 plan) | [Open design PRs](#open-design-prs) |
 | | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
-| **Everyone** | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
+| | Ask the lecturer: is an automatic module check enough, or is `module-info.java` expected? (#102) | [Code notes](#code-notes) |
+| **Everyone** | Backend reviews: check the five module rules in `docs/team-rules.md` §2 by hand until #102 merges | [Code notes](#code-notes) |
+| | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
 
 ---
 
@@ -91,6 +94,23 @@ line extended (13 Dec paging, the open list).
   that the stubs ignore `cp.dev-customer.enabled` on purpose, a README line, `at` ignored, a parameterized profile test).
 - [ ] **Tài (Sprint 4):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
   `markExpiryNotified`).
+- [ ] **Module rules check (#102, Sprint 4 day 1):** Nhật Anh's findings (19 Dec) showed the module rules were checked
+  only by reviewers. Decided 20 Dec: an ArchUnit test (option A), repositories stay in `repository/`; rules in
+  `docs/team-rules.md` §2. Proposed for Nhật Anh, confirm at Sprint 4 planning. Start after PRs #90, #91 and #93 merge.
+  Until it merges, **every backend reviewer checks the five rules by hand.**
+- [ ] **Tài:** ask the lecturer whether an automatic test is enough or `module-info.java` (Java Modules, Week 5) is
+  expected. If Java Modules: one person does it once between sprints, when no backend PR is open, starting with a
+  two-module trial; `shared` must first be split so it no longer imports `account.api.DevCustomerLookup`.
+- [ ] **Minh (Sprint 4, from the PR #91 review, 20 Dec):** five small points on the account tables; none blocked the
+  merge, so they must not get lost:
+  1. Data dictionary §4: one line saying no foreign key has `ON DELETE`, so an account is deleted only after its
+     customer, tokens and Google link (the Sprint 4 cleanup of unfinished registrations deletes children first).
+  2. Token renewal order: revoke the old refresh token, then insert the new one, then link them (inserting first hits
+     `uq_refresh_token_live_family`, error 23505). A comment next to the rotation columns, and a test in #82.
+  3. Tests to add (in #82 or a follow-up): `replaced_by_id` set while `revoked_at` is NULL, a token replacing itself, a
+     second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
+  4. Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
+  5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
 - [ ] **Minh (Sprint 4, review module):** the review shards are opened from the `review_shard` table, not
   `application.yml` (BE-M07).
 
@@ -127,6 +147,11 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **20 Dec — #76 account and customer tables** merged (PR #91, `V202612171612__account_identity`): Tài reviewed and
+  approved (columns match the dictionary §4, seed A1 – A8 fit, 53 tests pass); 5 small points moved to Sprint 4 (Code
+  notes). Unblocks #75, #77, #78, #30, #82 and #83.
+- **20 Dec — Module rules are enforced by a test** (Nhật Anh's findings, 19 Dec): ArchUnit check, card #102 for
+  Sprint 4; repositories stay in `repository/`; rules in `docs/team-rules.md` §2.
 - **19 Dec — #44 account pages and layout plan** merged (PR #56): Tài's lead review (7 points, all answered), Nhật Anh
   approved. Tài merged `dev` in to fix one conflict in `mocks/handlers.js`. **For everyone using mocks:** only the fake
   accounts work now, password `Str0ng!pass` (`liv.parker@example.com`, `locked@…`, …; list in
