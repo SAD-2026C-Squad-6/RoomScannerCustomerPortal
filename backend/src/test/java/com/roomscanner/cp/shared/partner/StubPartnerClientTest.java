@@ -87,8 +87,9 @@ class StubPartnerClientTest {
 
     @Test
     void theSameOrderIsOnlyBookedOnce() {
-        Quote quote = partner.quote(quote(Tier.STANDARD, BONDI, "room-bondi-double", 1));
-        BookingRequest request = booking(UUID.randomUUID(), quote, quote.price().total(), quote.expiresAt());
+        QuoteRequest asked = quote(Tier.STANDARD, BONDI, "room-bondi-double", 1);
+        Quote quote = partner.quote(asked);
+        BookingRequest request = booking(UUID.randomUUID(), asked, quote, quote.price().total(), quote.expiresAt());
 
         var first = partner.createBooking(request);
         var again = partner.createBooking(request);
@@ -99,12 +100,30 @@ class StubPartnerClientTest {
 
     @Test
     void aWrongAmountOrALatePaymentIsRefused() {
-        Quote quote = partner.quote(quote(Tier.STANDARD, BONDI, "room-bondi-double", 1));
+        QuoteRequest asked = quote(Tier.STANDARD, BONDI, "room-bondi-double", 1);
+        Quote quote = partner.quote(asked);
 
         assertCode("AMOUNT_MISMATCH", () -> partner.createBooking(
-                booking(UUID.randomUUID(), quote, new Money(1, "AUD"), quote.expiresAt())));
+                booking(UUID.randomUUID(), asked, quote, new Money(1, "AUD"), quote.expiresAt())));
         assertCode("QUOTE_EXPIRED", () -> partner.createBooking(
-                booking(UUID.randomUUID(), quote, quote.price().total(), quote.expiresAt().plusSeconds(1))));
+                booking(UUID.randomUUID(), asked, quote, quote.price().total(), quote.expiresAt().plusSeconds(1))));
+    }
+
+    @Test
+    void aBookingThatDoesNotRepeatItsQuoteIsRefused() {
+        QuoteRequest asked = quote(Tier.STANDARD, BONDI, "room-bondi-double", 1);
+        Quote quote = partner.quote(asked);
+        QuoteRequest otherDates = new QuoteRequest(asked.customerId(), asked.membershipTier(), asked.providerId(),
+                asked.roomId(), asked.quantity(), asked.adults(), asked.children(), CHECK_IN.plusDays(1), CHECK_OUT);
+        QuoteRequest otherCustomer = new QuoteRequest(UUID.randomUUID(), asked.membershipTier(), asked.providerId(),
+                asked.roomId(), asked.quantity(), asked.adults(), asked.children(), CHECK_IN, CHECK_OUT);
+        QuoteRequest moreRooms = new QuoteRequest(asked.customerId(), asked.membershipTier(), asked.providerId(),
+                asked.roomId(), 2, asked.adults(), asked.children(), CHECK_IN, CHECK_OUT);
+
+        for (QuoteRequest wrong : List.of(otherDates, otherCustomer, moreRooms)) {
+            assertCode("INVALID_REQUEST", () -> partner.createBooking(
+                    booking(UUID.randomUUID(), wrong, quote, quote.price().total(), quote.expiresAt())));
+        }
     }
 
     private static void assertCode(String code, Runnable call) {
@@ -125,8 +144,10 @@ class StubPartnerClientTest {
         return new QuoteRequest(UUID.randomUUID(), tier, providerId, roomId, quantity, 2, 0, CHECK_IN, CHECK_OUT);
     }
 
-    private static BookingRequest booking(UUID orderId, Quote quote, Money amount, Instant paidAt) {
-        return new BookingRequest(orderId, quote.quoteId(), UUID.randomUUID(), Tier.STANDARD, quote.roomId(), 1, 2, 0,
-                CHECK_IN, CHECK_OUT, new PaymentProof("pi_test", amount, paidAt));
+    /** A booking for {@code quote} that repeats what {@code asked} contains (the quote's own request, or a wrong one). */
+    private static BookingRequest booking(UUID orderId, QuoteRequest asked, Quote quote, Money amount, Instant paidAt) {
+        return new BookingRequest(orderId, quote.quoteId(), asked.customerId(), asked.membershipTier(), asked.roomId(),
+                asked.quantity(), asked.adults(), asked.children(), asked.checkIn(), asked.checkOut(),
+                new PaymentProof("pi_test", amount, paidAt));
     }
 }

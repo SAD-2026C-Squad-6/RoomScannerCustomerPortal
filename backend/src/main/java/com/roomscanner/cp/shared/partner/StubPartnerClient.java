@@ -28,7 +28,9 @@ import org.springframework.stereotype.Component;
  * (Sprint 4). The providers, rooms, prices and discount are the seed plan's (#32), the same ones the fake
  * Provider Portal uses (#39 §8).
  *
- * <p>It keeps quotes and bookings in memory only, and does not reduce the rooms left when one is booked.
+ * <p>It keeps quotes and bookings in memory only, and does not reduce the rooms left when one is booked. A booking
+ * must repeat its quote's customer, tier, room, quantity, guests and dates, or it is refused with
+ * {@code 400 INVALID_REQUEST}, so a wrong booking command from #79 fails here and not only at the real Provider Portal.
  */
 @Component
 @ConditionalOnProperty(name = "cp.partner.client", havingValue = "stub", matchIfMissing = true)
@@ -85,6 +87,8 @@ class StubPartnerClient implements PartnerClient {
 
     private final Clock clock;
     private final Map<String, Quote> quotes = new ConcurrentHashMap<>();
+    // What each quote was asked for, so a booking can be checked against it.
+    private final Map<String, QuoteRequest> quoteRequests = new ConcurrentHashMap<>();
     private final Map<UUID, BookingConfirmation> bookings = new ConcurrentHashMap<>();
     private final AtomicInteger bookingNumber = new AtomicInteger();
 
@@ -181,6 +185,7 @@ class StubPartnerClient implements PartnerClient {
                 discounted ? new DiscountPolicy(PACKAGE_ID, 1) : null,
                 clock.instant().plus(QUOTE_LIFETIME));
         quotes.put(quote.quoteId(), quote);
+        quoteRequests.put(quote.quoteId(), request);
         return quote;
     }
 
@@ -194,6 +199,9 @@ class StubPartnerClient implements PartnerClient {
         if (quote == null) {
             throw notFound("Unknown quote.");
         }
+        if (!matchesQuote(request, quoteRequests.get(request.quoteId()))) {
+            throw invalid("The booking does not match its quote.");
+        }
         Instant paidAt = request.payment().paidAt();
         if (paidAt.isAfter(quote.expiresAt())) {
             throw conflict("QUOTE_EXPIRED", "The quote expired before the payment was made.");
@@ -205,6 +213,17 @@ class StubPartnerClient implements PartnerClient {
                 request.checkIn().format(DateTimeFormatter.BASIC_ISO_DATE), bookingNumber.incrementAndGet());
         return new BookingConfirmation(bookingRef, request.cpOrderId(), "PENDING_APPROVAL",
                 request.payment().paymentRef(), 1);
+    }
+
+    private static boolean matchesQuote(BookingRequest booking, QuoteRequest quoted) {
+        return booking.customerId().equals(quoted.customerId())
+                && booking.membershipTier() == quoted.membershipTier()
+                && booking.roomId().equals(quoted.roomId())
+                && booking.quantity() == quoted.quantity()
+                && booking.adults() == quoted.adults()
+                && booking.children() == quoted.children()
+                && booking.checkIn().equals(quoted.checkIn())
+                && booking.checkOut().equals(quoted.checkOut());
     }
 
     /** What the filters and the typed keyword ask for. City and provider type narrow; the rest only scores. */

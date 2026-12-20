@@ -16,8 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Profile;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -27,12 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
  * Stands in for Stripe while Premium is being built (#33 §6): sends the browser straight to the result page and
  * reports the payment a few seconds later. It writes nothing, because no money moves.
  *
- * <p>Only exists under the {@code dev} profile, so a deployed build can never give Premium away. #79 replaces it
- * with the real implementation.
+ * <p>Only exists when {@code dev} is the only active profile and {@code cp.payment.stub} is not {@code false}
+ * ({@link DevPaymentStubCondition}), so a deployed build can never give Premium away; {@link UnavailableBookingPaymentApi}
+ * answers otherwise. #79 replaces both with the real implementation.
  */
 @Service
-@Profile("dev")
-@ConditionalOnProperty(name = "cp.payment.stub", havingValue = "true", matchIfMissing = true)
+@Conditional(DevPaymentStubCondition.class)
 class DevBookingPaymentApiStub implements BookingPaymentApi {
 
     static final Duration CHECKOUT_LIFETIME = Duration.ofMinutes(30);
