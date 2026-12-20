@@ -37,7 +37,9 @@ class SeedDataTest {
             entry("booking_order", 46),
             entry("booking_command", 45),
             entry("booking_mirror", 41),
-            entry("return_payout", 3));
+            entry("return_payout", 3),
+            entry("notification", 9),
+            entry("notification_suggestion", 2));
 
     @Autowired
     JdbcTemplate jdbc;
@@ -164,7 +166,31 @@ class SeedDataTest {
         assertThat(jdbc.queryForObject("""
                 SELECT (SELECT count(*) FROM kafka_request) + (SELECT count(*) FROM core_outbox)
                      + (SELECT count(*) FROM booking_command WHERE status = 'QUEUED')
+                     + (SELECT count(*) FROM notification WHERE delivery_status = 'PENDING')
                 """, Integer.class)).isZero();
+    }
+
+    @Test
+    void theBellShowsTheUnreadInAppNotices() {
+        assertThat(jdbc.queryForList("""
+                SELECT email_normalized || ' ' || count(*) FROM notification
+                JOIN account ON account_id = customer_id
+                WHERE channel = 'IN_APP' AND read_at IS NULL
+                GROUP BY email_normalized
+                """, String.class)).containsExactlyInAnyOrder(
+                "liv.parker@example.com 2", "premium@example.com 1", "expired@example.com 1");
+    }
+
+    @Test
+    void everyNoticeHasATitleATextAndTheDetailsOfItsKind() {
+        // ?& = the JSON has all of these fields. Doubled, because a single ? is a parameter in JDBC.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification
+                WHERE content_snapshot ??& CASE kind
+                    WHEN 'EVENT' THEN ARRAY['title', 'body', 'event', 'searchLink']
+                    WHEN 'BOOKING' THEN ARRAY['title', 'body', 'booking']
+                    ELSE ARRAY['title', 'body', 'subscription'] END
+                """, Integer.class)).isEqualTo(9);
     }
 
     private Map<String, Integer> countRows() {
