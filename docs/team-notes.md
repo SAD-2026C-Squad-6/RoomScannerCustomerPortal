@@ -136,6 +136,13 @@ line extended (13 Dec paging, the open list).
      second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
   4. Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
   5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
+- [ ] **PR #104 (#74, Nhật Anh; Minh reviews):** opened 20 Dec, the #74 commits on their own. Tài's lead check: 63
+  tests pass merged with `dev`, the interfaces match #35 §4 – §6, no conflict with #93, #95 or #103. Waiting for
+  Minh's approval; it can merge before #95. Then #96 and #97 follow.
+- [ ] **Nhật Anh (#88) and whoever builds #42:** the #74 stubs run in **every** profile with no switch, so the real
+  classes must delete them in the same PR or the app finds two beans and won't start: #88 deletes `NotificationApiStub`
+  and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean
+  yet: add it in #88 before anything injects it (Minh's note on card #74).
 - [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** still a draft that carries
   Nhật Anh's unmerged #74 commits and PR #95. Merge order: #95 → Nhật Anh opens and merges the #74 PR (he waits for
   Tài's module reply) → Minh rebases #96 on `dev`, marks it ready → review → merge. Tài's first review 20 Dec: 78 tests
