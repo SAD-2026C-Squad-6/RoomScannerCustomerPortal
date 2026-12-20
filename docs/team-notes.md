@@ -27,13 +27,14 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43` (merged); `-37`, `-44` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
+| | Review PR #103 (#75 files: `shared_reference`, `bookingpayment_orders`, `bookingpayment_payments`); Nhật Anh reviews the #77 files | [Seed and dev user](#seed-and-dev-user) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks) | [Code notes](#code-notes) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Code of the Premium & events module (#73, #84, #85): `PremiumApi` taken through `ObjectProvider` by the payment side | [Code notes](#code-notes) |
 | **Nhật Anh** | #30 seed loader (in progress): after migrations #75 – #78, due Sat 19 Dec | [Seed and dev user](#seed-and-dev-user) |
 | | #89: use the shared `RatingLabel`, rename `ui/my-booking` → `ui/my-bookings` (the §8 list of the #45 plan) | [Open design PRs](#open-design-prs) |
 | | The #46 plan on `dev` still says `notifications` / `membership` for the stores: rename to `notificationStore` / `membershipStore` | [Open design PRs](#open-design-prs) |
-| | Ask the lecturer: is an automatic module check enough, or is `module-info.java` expected? (#102) | [Code notes](#code-notes) |
+| | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
 | **Everyone** | Backend reviews: check the five module rules in `docs/team-rules.md` §2 by hand until #102 merges | [Code notes](#code-notes) |
 | | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
 
@@ -78,6 +79,9 @@ line extended (13 Dec paging, the open list).
 
 ## Seed and dev user
 
+- [ ] **PR #103 (#75 + #77 migrations, opened 20 Dec):** one PR because `payment_attempt` points at
+  `premium_subscription`. Minh reviews the #75 files, Nhật Anh the #77 files (`premium_subscription`, `events`). Once
+  merged, #78 and #30 can go ahead; Docker evidence after #81 (PR #95) merges.
 - [ ] **Nhật Anh (#30):** the migration tool is Flyway; seed rows load from a separate Flyway location used only in the dev
   profile. The loader runs after the migrations #75 – #78 (due Fri 18 Dec).
 - [ ] **Minh (#29):** PR #67 is merged but the card stays in Staging. When the seed loader lands, if the two sides don't
@@ -98,9 +102,10 @@ line extended (13 Dec paging, the open list).
   only by reviewers. Decided 20 Dec: an ArchUnit test (option A), repositories stay in `repository/`; rules in
   `docs/team-rules.md` §2. Proposed for Nhật Anh, confirm at Sprint 4 planning. Start after PRs #90, #91 and #93 merge.
   Until it merges, **every backend reviewer checks the five rules by hand.**
-- [ ] **Tài:** ask the lecturer whether an automatic test is enough or `module-info.java` (Java Modules, Week 5) is
-  expected. If Java Modules: one person does it once between sprints, when no backend PR is open, starting with a
-  two-module trial; `shared` must first be split so it no longer imports `account.api.DevCustomerLookup`.
+  **No Java Modules (decided by Tài, 20 Dec):** the automatic check is enough for Common Requirements §5.2, which asks
+  for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
+- [ ] **Tài:** reply to Nhật Anh on his module-boundary findings: #74 goes ahead unchanged, option A with card #102
+  (can he take it?), repositories stay in `repository/`, no Java Modules.
 - [ ] **Minh (Sprint 4, from the PR #91 review, 20 Dec):** five small points on the account tables; none blocked the
   merge, so they must not get lost:
   1. Data dictionary §4: one line saying no foreign key has `ON DELETE`, so an account is deleted only after its

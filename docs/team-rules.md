@@ -92,8 +92,8 @@ the diagrams.
 - **Repositories stay in `repository/` (20 Dec).** We don't move them next to the services and make them non-public, as
   the Week 5 example does; rule 3 above gives the same protection without moving files in every open PR.
 - **Two-way calls between modules are allowed through `api/` only,** with `ObjectProvider` where Spring would otherwise
-  loop at start-up (#33 §5.1). We don't use Java Modules (`module-info.java`) for now, because they refuse two-way
-  imports; the lecturer's view is asked (team notes, "Code notes").
+  loop at start-up (#33 §5.1). We don't use Java Modules (`module-info.java`), because they refuse two-way imports
+  and the test above already enforces the rules (decided 20 Dec).
 - **Shared module:** `eventnotification` has two owners. Edward's classes start with `Event…`, Nhật Anh's with
   `Notification…`.
 - **Where the interfaces live:** `bookingpayment.api` → `BookingPaymentApi` (#33) · `premium.api` → `PremiumApi` (#34)
