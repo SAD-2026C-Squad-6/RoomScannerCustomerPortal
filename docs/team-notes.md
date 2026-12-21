@@ -174,6 +174,12 @@ line extended (13 Dec paging, the open list).
   canvas blob sent as plain `blob` gets `415`.
 - [ ] **Sprint 4 (Minh), if not fixed in #97:** limit how many avatars are decoded at once (one 16-megapixel image is
   about 64 MB in memory; a few at the same moment can exhaust the heap), or lower the pixel limit with a contract note.
+- **Decided 21 Dec (PR #109, CP-MONEY-M01):** lost, stolen and fraud declines show only `card_declined`, as Stripe
+  advises; every other decline shows its exact cause. Already written in `docs/frontend/payment-premium-pages.md` row 3.
+- [ ] **Tài (#79):** add the Stripe test cards to the backend README ("try a payment") and the demo script:
+  `4242 4242 4242 4242` succeeds, `4000 0000 0000 9995` insufficient funds (the demo's "exact cause" example),
+  `4000 0000 0000 0069` expired card, `4000 0000 0000 0127` wrong CVC. Check them against Stripe's "Testing" page.
+  Test mode only, no real money; the card is typed on Stripe's page, never on ours.
 - **Note for #87 and the demo (CP-REG-M02, from the SRS):** emails may only use letters, digits, `-` and `_` before
   the `@`, so `john.doe@…` is refused at registration. Use underscores in demo accounts; the #87 form must use the same
   pattern.
