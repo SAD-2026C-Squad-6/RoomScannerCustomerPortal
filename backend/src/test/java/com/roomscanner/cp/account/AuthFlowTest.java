@@ -91,6 +91,7 @@ class AuthFlowTest {
     @Autowired AuthInternalApi auth;
     @MockitoSpyBean IdentityRepository identities;
     @MockitoSpyBean ProfileRepository profileRows;
+    @MockitoSpyBean com.roomscanner.cp.account.repository.AvatarStore avatars;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
     @MockitoBean EmailSender sender;
     @MockitoBean software.amazon.awssdk.services.s3.S3Client storage;
@@ -415,6 +416,31 @@ class AuthFlowTest {
     }
 
     @Test
+    void failingToBuildTheResponseDoesNotUndoTheUpdate() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET avatar_object_key='existing.jpg'");
+        doAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            throw SdkClientException.create("signing unavailable");
+        }).when(avatars).signedUrl("existing.jpg");
+        change(bearer, """
+                {"phone":{"callingCode":"+84","number":"912345679"}}
+                """).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+        assertThat(db.queryForObject("SELECT phone_e164 FROM account", String.class)).isEqualTo("+84912345679");
+    }
+
+    @Test
+    void unreadablePassportStillReportsFailureAfterThePhoneCommits() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET passport_ciphertext=?", new byte[]{1});
+        change(bearer, """
+                {"phone":{"callingCode":"+84","number":"912345679"}}
+                """).andExpect(status().isServiceUnavailable());
+        assertThat(db.queryForObject("SELECT phone_e164 FROM account", String.class)).isEqualTo("+84912345679");
+    }
+
+    @Test
     void conflictingPhoneRollsBackCountryAndLeavesOtherCustomerUntouched() throws Exception {
         String bearer = "Bearer " + signIn().bearer();
         db.update("INSERT INTO country(country_code,name) VALUES('AU','Australia') ON CONFLICT DO NOTHING");
@@ -470,6 +496,35 @@ class AuthFlowTest {
         mvc.perform(upload(bearer, file)).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
         assertOnlyAttemptedUploadDiscarded(key);
+    }
+
+    @Test
+    void twoConcurrentUploadsKeepOnlyTheCommittedWinner() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET avatar_object_key='previous.jpg'");
+        var bothStored = new java.util.concurrent.CyclicBarrier(2);
+        when(storage.putObject(any(PutObjectRequest.class), any(RequestBody.class))).thenAnswer(call -> {
+            bothStored.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return null;
+        });
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            java.util.concurrent.Callable<Integer> send = () ->
+                    mvc.perform(upload(bearer, pngFile())).andReturn().getResponse().getStatus();
+            var first = executor.submit(send);
+            var second = executor.submit(send);
+            assertThat(first.get()).isEqualTo(200);
+            assertThat(second.get()).isEqualTo(200);
+        }
+        String winner = db.queryForObject("SELECT avatar_object_key FROM customer", String.class);
+        var puts = ArgumentCaptor.forClass(PutObjectRequest.class);
+        var deletes = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(storage, times(2)).putObject(puts.capture(), any(RequestBody.class));
+        verify(storage, times(2)).deleteObject(deletes.capture());
+        var keys = puts.getAllValues().stream().map(PutObjectRequest::key).toList();
+        assertThat(keys).doesNotHaveDuplicates().contains(winner);
+        var replaced = keys.stream().filter(key -> !key.equals(winner)).findFirst().orElseThrow();
+        assertThat(deletes.getAllValues()).extracting(DeleteObjectRequest::key)
+                .containsExactlyInAnyOrder("previous.jpg", replaced);
     }
 
     @Test

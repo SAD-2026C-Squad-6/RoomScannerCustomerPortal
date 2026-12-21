@@ -39,10 +39,13 @@ class ProfileService implements ProfileInternalApi {
 
     @Override
     public Profile get(UUID owner) {
-        Row row = find(owner, false);
+        return response(find(owner, false));
+    }
+
+    private Profile response(Row row) {
         try {
-            return new Profile(owner, row.email(), row.phone(), row.country(), row.birthday(),
-                    passports.masked(owner, row.passport()), store.signedUrl(row.key()));
+            return new Profile(row.id(), row.email(), row.phone(), row.country(), row.birthday(),
+                    passports.masked(row.id(), row.passport()), store.signedUrl(row.key()));
         } catch (SdkException | IllegalStateException ex) {
             throw unavailable();
         }
@@ -53,19 +56,22 @@ class ProfileService implements ProfileInternalApi {
         if (change.phone() != null) phone(change.phone());
         String code = change.countryOfResidence();
         if (code != null) country(code);
+        Row saved;
         try {
-            return transactions.execute(status -> {
+            saved = transactions.execute(status -> {
                 find(owner, true);
                 if (code != null) {
                     if (!identities.countryExists(code)) throw invalid("countryOfResidence", "invalid");
                     profiles.country(owner, code);
                 }
                 if (change.phone() != null) profiles.phone(owner, change.phone());
-                return get(owner);
+                // Capture this update under the lock. URL signing and masking run only after commit.
+                return find(owner, false);
             });
         } catch (DuplicateKeyException conflict) {
             throw duplicate("phone");
         }
+        return response(saved);
     }
 
     @Override
