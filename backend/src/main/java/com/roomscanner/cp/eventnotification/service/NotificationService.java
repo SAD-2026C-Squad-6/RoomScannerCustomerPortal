@@ -1,6 +1,8 @@
 package com.roomscanner.cp.eventnotification.service;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.roomscanner.cp.eventnotification.api.BookingNotice;
+import com.roomscanner.cp.eventnotification.api.BookingNoticeType;
 import com.roomscanner.cp.eventnotification.api.NotificationKind;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.NotificationView.BookingInfo;
@@ -108,6 +110,35 @@ class NotificationService implements NotificationInternalApi {
         saveIfNew(subscriptionNotice(customerId, subscriptionId, EMAIL, "PREMIUM_EXPIRED",
                 new Snapshot(text.title(), text.body(), null, null, null, subscription,
                         Map.of("endedOn", activeTo.toString()))));
+    }
+
+    /**
+     * A booking has news: an inbox notice, and for {@code CONFIRMED} also the confirmation email. Each outcome version
+     * of the order is one notice. Saved in the caller's transaction.
+     */
+    @Transactional
+    public void notifyBookingOutcome(BookingNotice notice) {
+        NotificationTexts.Text text = NotificationTexts.booking(notice);
+        BookingInfo booking = new BookingInfo(notice.orderId(), notice.bookingRef(), notice.bookingStatus(),
+                notice.returnPayoutStatus());
+        saveIfNew(bookingNotice(notice, IN_APP,
+                new Snapshot(text.title(), text.body(), null, null, booking, null, null)));
+        if (notice.type() == BookingNoticeType.CONFIRMED) {
+            // What the BOOKING_CONFIRMED email shows (#35 §6).
+            Map<String, String> email = Map.of(
+                    "hotelName", notice.hotelName(), "roomName", notice.roomName(),
+                    "checkIn", notice.checkIn().toString(), "checkOut", notice.checkOut().toString(),
+                    "quantity", Integer.toString(notice.quantity()),
+                    "total", NotificationTexts.money(notice.total()), "bookingRef", notice.bookingRef());
+            saveIfNew(bookingNotice(notice, EMAIL,
+                    new Snapshot(text.title(), text.body(), null, null, booking, null, email)));
+        }
+    }
+
+    private NewNotice bookingNotice(BookingNotice notice, String channel, Snapshot snapshot) {
+        return new NewNotice(notice.customerId(), NotificationKind.BOOKING.name(), null, notice.orderId(), null, null,
+                null, channel, json.writeValueAsString(snapshot),
+                dedupeKey(notice.customerId(), channel, "BOOKING:" + notice.orderId() + ":" + notice.version()));
     }
 
     private NewNotice subscriptionNotice(UUID customerId, UUID subscriptionId, String channel, String what,

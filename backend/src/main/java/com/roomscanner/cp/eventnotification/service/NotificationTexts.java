@@ -1,7 +1,12 @@
 package com.roomscanner.cp.eventnotification.service;
 
+import com.roomscanner.cp.eventnotification.api.BookingNotice;
+import com.roomscanner.cp.eventnotification.api.PayoutStatus;
+import com.roomscanner.cp.shared.money.Money;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Currency;
 import java.util.Locale;
 
 /**
@@ -27,5 +32,30 @@ final class NotificationTexts {
     static Text premiumExpired(LocalDate activeTo) {
         return new Text("Your Premium membership has ended",
                 "It ended on " + DATE.format(activeTo) + ". Renew for USD 100 a year to see regional events again.");
+    }
+
+    /** One text per booking outcome. A cancelled or rejected paid booking also says the money is coming back. */
+    static Text booking(BookingNotice notice) {
+        String hotel = notice.hotelName();
+        String moneyBack = notice.returnPayoutStatus() == PayoutStatus.PENDING ? " Your money is on its way back." : "";
+        return switch (notice.type()) {
+            case CONFIRMED -> new Text("Your booking is confirmed", hotel + " confirmed your booking from "
+                    + DATE.format(notice.checkIn()) + " to " + DATE.format(notice.checkOut()) + ".");
+            case CANCELLED -> new Text("Your booking was cancelled",
+                    "Your booking at " + hotel + " was cancelled." + moneyBack);
+            case REJECTED -> new Text("Your booking was not accepted",
+                    hotel + " could not accept your booking." + moneyBack);
+            case PAYOUT_SUCCEEDED -> new Text("Your money has been returned",
+                    "We returned " + money(notice.total()) + " for your booking at " + hotel + ".");
+            case PAYOUT_FAILED -> new Text("We could not return your money",
+                    "Returning the money for your booking at " + hotel + " failed. Our team will look into it.");
+        };
+    }
+
+    /** "1,500,000 VND" or "189.00 AUD": the amount in minor units, with the currency's own number of decimals. */
+    static String money(Money money) {
+        int decimals = Currency.getInstance(money.currency()).getDefaultFractionDigits();
+        BigDecimal amount = BigDecimal.valueOf(money.amount(), decimals);
+        return String.format(Locale.ENGLISH, "%,." + decimals + "f %s", amount, money.currency());
     }
 }
