@@ -100,7 +100,9 @@ Two more columns need a unique UUID:
   only when a file changes. `ON CONFLICT DO NOTHING` makes the second run safe.
 - **One set of files per database:** core, shard 0 and shard 1. Today the backend runs Flyway only on core, so #30 and the
   review module (#36) have to add the shards.
-- **Our own lists (§4.1) go in separate files.** The app always needs them, also without the test accounts.
+- **Our own lists (§4.1) are a normal migration, not a seed file.** The app always needs them, also without the test
+  accounts: countries, currencies and cities are in `db/migration/core/V202612181500__reference_data.sql`, which runs
+  in every profile, Docker included.
 - **After a change to a seed file, start with an empty database.** Rows that already exist are not updated.
 
 ---

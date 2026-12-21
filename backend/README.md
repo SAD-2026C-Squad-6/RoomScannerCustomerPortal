@@ -29,8 +29,7 @@ it explains the modules, layers, errors, migrations and tests with a worked exam
 4. **Check it:**
    - http://localhost:8080/actuator/health shows `UP` for `db`, `redis` (auth + cache) and `objectStore`.
      If one is `DOWN`, that store isn't running: check `docker compose ps` in `infra/`.
-   - http://localhost:8080/countries returns `{"countries":[...]}` (empty, unless you
-     [start with test data](#start-with-test-data)).
+   - http://localhost:8080/countries returns `{"countries":[...]}` with all 249 countries.
 
 The settings in [application.yml](src/main/resources/application.yml) default to the values in
 `infra/.env.example`. If you changed a port in your `infra/.env`, set the same environment variable before
@@ -43,7 +42,8 @@ throwaway PostgreSQL in Docker for you. Redis and the object store will show `DO
 
 In the `dev` profile, Flyway also loads the test data in
 [src/main/resources/db/seed/core/](src/main/resources/db/seed/core/): accounts, bookings, events, notifications.
-Any other profile loads only the tables.
+Any other profile loads only the tables and the lists that every profile needs: countries, currencies and cities
+(migration `V202612181500__reference_data.sql`).
 
 ```bash
 SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
@@ -58,6 +58,8 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
   `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
 - **Changing a seed file:** give every row a fixed id and end every `INSERT` with `ON CONFLICT DO NOTHING`. Then change the
   numbers in `SeedDataTest` too.
+- **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
+  refuses to start on a database where an applied migration has changed.
 
 ## Build and test
 
