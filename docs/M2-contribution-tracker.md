@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Wed 16 Dec 2026 (Sprint 3 planning)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Mon 21 Dec 2026 (PRs #95, #93, #94 and #106 merged)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -135,9 +135,9 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 |---|---|---|---|---|---|---|
 | #27 | Frontend skeleton: React + Vite, routing, API client (PR #47) | 11 Dec | | Review ✓ 12 Dec ⚠ | **Do** ✓ 12 Dec | Review ✓ 12 Dec (changes requested) |
 | #43 | Components + API calls: payment and Premium pages (PR #55) | 13 Dec | Review ✓ 15 Dec ⚠ (lead review + naming fix) | | **Do** ✓ 16 Dec | Review ✓ 16 Dec (three fixes pushed, then approved) |
-| #44 | Components + API calls: account pages and layout (PR #56) | 13 Dec | | | **Do** … (in PR, stacked on #55) | Review — |
+| #44 | Components + API calls: account pages and layout (PR #56) | 13 Dec | Lead review ✓ 18 Dec (7 points, all answered) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
 | #45 | Components + API calls: search, booking, my bookings (PR #61) | 13 Dec | | | Review ✓ 16 Dec (changes requested 14 Dec, then approved) | **Do** ✓ 18 Dec (plan, mocks and the first version of the pages) |
-| #46 | Components + API calls: reviews, events, notifications (PR #64) | 13 Dec | | Review ✓ 15 Dec ⚠ (comment review) | Review ✓ 14 Dec | **Do** ✓ 15 Dec |
+| #46 | Components + API calls: reviews, events, notifications (PR #64; mock fix PR #106, merged 21 Dec) | 13 Dec | | Review ✓ 15 Dec ⚠ (comment review) | Review ✓ 14 Dec · #106 ✓ 20 Dec | **Do** ✓ 15 Dec · #106 ✓ 21 Dec |
 
 #### Reporting, teamwork and records
 
@@ -187,22 +187,22 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** | | |
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: fill §8 with Team 11's answers; joint connection test date (was Mon 21; no shared broker before the demo) | Mon 21 Dec | Review | **Do** | | |
-| #44 | Sprint 2 design PR still open (#56): merge as approved; its build card is below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review (lead review) | | **Do** | Review |
+| #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
 | PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
 
 #### New build cards (#71 – #89)
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| #72 | Interface stubs: `BookingPaymentApi`, `SearchApi` (`timeZoneOf`) and the partner (PP) stub | Thu 17 Dec | **Do** | | Review | |
-| #71 | Interface stub: `AccountApi` | Thu 17 Dec | Review | **Do** | | |
-| #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) | Thu 17 Dec | Review | | **Do** | |
+| #72 | Interface stubs: `BookingPaymentApi`, `SearchApi` (`timeZoneOf`) and the partner (PP) stub (PR #93) | Thu 17 Dec | **Do** ✓ 21 Dec | | Review ✓ 20 Dec (4 points, all fixed, then approved) | |
+| #71 | Interface stub: `AccountApi` (PR #90) | Thu 17 Dec | Review ✓ 20 Dec (approved; real `emailOf` to land before #88) | **Do** ✓ 20 Dec | | |
+| #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) (PR #92) | Thu 17 Dec | Review ✓ 18 Dec (approved; 4 small points moved to #84) | | **Do** ✓ 18 Dec | |
 | #74 | Interface stubs: `NotificationApi`, push and email | Thu 17 Dec | | Review | | **Do** |
 | #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) | Fri 18 Dec | **Do** | Review | | |
-| #76 | Migrations: account and customer tables (review shards optional) | Fri 18 Dec | Review | **Do** | | |
+| #76 | Migrations: account and customer tables (review shards optional) (PR #91) | Fri 18 Dec | Review ✓ 20 Dec (approved; 5 small points moved to Sprint 4) | **Do** ✓ 20 Dec | | |
 | #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) | Fri 18 Dec | **Do** | | | Review |
 | #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) | Fri 18 Dec | | Review | | **Do** |
-| #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) | Sat 19 Dec | | **Do** | Review | |
+| #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) (PR #95) | Sat 19 Dec | Lead check ✓ 20 Dec (ran the stack) | **Do** ✓ 21 Dec | Review ✓ 20 Dec (ran it in Compose; nginx pin suggested) | |
 | #84 | Premium subscriptions (Premium & events, part B) | Sat 19 Dec | Review | | **Do** | |
 | #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages) | Sun 20 Dec | **Do** | Review (BE) | Review (FE) | |
 | #80 | Search backend: cities, search, provider rooms (PP stub from #72; real `timeZoneOf`) | Sun 20 Dec | | Review | | **Do** |
@@ -212,7 +212,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #86 | Payment and Premium pages (#43 plan): Premium on the real backend, booking payment on MSW mocks | Sun 20 Dec | | | **Do** | Review |
 | #87 | Account pages and layout (#44 plan) + cookie / CSRF sessions | Sun 20 Dec | | | **Do** | Review |
 | #88 | Notifications core: inbox, mark as read, Mailtrap emails | Sun 20 Dec | | Review | | **Do** |
-| #89 | Search, booking and My Bookings pages (#45 plan): the code on the #45 branch plus the §8 changes in `docs/frontend/search-booking-pages.md` | Sun 20 Dec | | | Review | **Do** |
+| #89 | Search, booking and My Bookings pages (#45 plan): the code on the #45 branch plus the §8 changes in `docs/frontend/search-booking-pages.md` (PR #94) | Sun 20 Dec | Lead check ✓ 20 Dec | | Review ✓ 20 Dec | **Do** ✓ 21 Dec (Deployment in Sprint 4, after #80) |
 | #13, #2 | Sprint review / retro minutes, stand-up minutes | each meeting | **Do** | **Do** | | |
 
 Contract sync (PR #59, Minh) was merged on 15 Dec, and it added the three `premium_subscription` columns to the data
@@ -232,7 +232,7 @@ Minh, #77 Edward → Tài) and two reviewers were swapped (#87, #81).
 Board points count cards only. Tài's lead work (about 7 reviews, merges, Team 11, the contract files) and Minh's reviews
 are not in the numbers, so their real load is higher. Reviews per person: Tài 7, Minh 6, Edward 6, Nhật Anh 3.
 The seed matters most and is already late: check on it at each stand-up. Nhật Anh's seed loader (#30) comes first; if
-she runs short, the search backend (#80) is the card to move back. If anyone runs late, the pull-forward rule works the
+he runs short, the search backend (#80) is the card to move back. If anyone runs late, the pull-forward rule works the
 other way too: move the lowest card into the first days of Sprint 4 (admin events first, then the account pages) rather
 than slipping the seed. Both are Simplex, so they move, never drop.
 

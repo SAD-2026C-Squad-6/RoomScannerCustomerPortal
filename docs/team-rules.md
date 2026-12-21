@@ -49,6 +49,10 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 - Docs and setup cards still pass through Deployment, with "Deployment check not applicable" and the reason on the card.
   That is only for docs or editor-only cards. Anything runnable (Docker, infra, code) needs real Docker evidence; for
   example, #28 shows `docker compose up` working.
+- **What Docker evidence can show before real login (20 Dec, #81).** The full stack runs the default profile, so the dev
+  customer and the dev stubs (payment, Premium, events) are off in Docker. Until #82 (real login) merges, evidence shows
+  the stack healthy, the card's migrations applied, and anything that works without signing in. Don't switch the stack
+  to the `dev` profile or fake a login to get signed-in evidence; show signed-in flows with the local `dev` run instead.
 - The card's Definition of Done says "Merged to `dev`".
 - **Pull requests on the board (16 Dec)** have two columns of their own: **PR Review** (open) and **Archive** (merged).
   Cards never go into these two, and PRs never go into the card columns.
@@ -79,6 +83,21 @@ the diagrams.
 - **Layers:** controller → `XxxInternalApi` (interface in `service/`) → `XxxService` → repository. A service usually
   implements two interfaces: the internal one and the `api/` one. Example: `CountryController` → `CountryInternalApi`
   ← `CountryService`. Call other modules only through their `api` interface, never their services or repositories.
+- **These rules are checked by a test, not only by the reviewer (20 Dec, card #102).** Common Requirements §5.2 asks us
+  to _enforce_ layer access. An ArchUnit test makes `./mvnw verify` and CI fail when:
+  1. a class uses another business module except through its `api` package (`shared` may be used by everyone);
+  2. a controller uses anything but its module's `XxxInternalApi` and `dto/` (no repositories, entities or services);
+  3. a `repository/` class is used by anything but the `service/` and `repository/` classes of the same module;
+  4. an `api/` class uses its own module's `repository/`, `dto/`, `service/` or `controller/` (entities and internal DTOs
+     never leave the module; `api/` has its own DTOs);
+  5. a business module has a package other than the five folders.
+  Until #102 merges, reviewers check these by hand. A failing check is fixed in the code, never by loosening the rule;
+  a real need for an exception is raised with Tài first.
+- **Repositories stay in `repository/` (20 Dec).** We don't move them next to the services and make them non-public, as
+  the Week 5 example does; rule 3 above gives the same protection without moving files in every open PR.
+- **Two-way calls between modules are allowed through `api/` only,** with `ObjectProvider` where Spring would otherwise
+  loop at start-up (#33 §5.1). We don't use Java Modules (`module-info.java`), because they refuse two-way imports
+  and the test above already enforces the rules (decided 20 Dec).
 - **Shared module:** `eventnotification` has two owners. Edward's classes start with `Event…`, Nhật Anh's with
   `Notification…`.
 - **Where the interfaces live:** `bookingpayment.api` → `BookingPaymentApi` (#33) · `premium.api` → `PremiumApi` (#34)
@@ -144,6 +163,8 @@ desktop (a UX/UI rubric point).
   yet" for `null`.
 - Store names end in `Store`: `authStore`, `bookingDraftStore`, `membershipStore`, `notificationStore`.
   `profileStore` is a fifth global store (the header needs the avatar on every page).
+  `premiumPurchaseStore` is a sixth (21 Dec, PR #109): the Premium purchase started in this tab, written only by
+  Payment and read by Membership on `/premium/result`; it empties on a session change like the other customer stores.
 - Folders: `shared/hooks/` is allowed; inside a module `constants/` and `utils/` are allowed next to `ui/`, `hooks/`,
   `services/`. `ui/my-bookings` (M1 "My Bookings").
 - `shared/ui` is only for parts two or more modules use (`PhoneInput`, `CountrySelect`, `BackLink` stay shared;

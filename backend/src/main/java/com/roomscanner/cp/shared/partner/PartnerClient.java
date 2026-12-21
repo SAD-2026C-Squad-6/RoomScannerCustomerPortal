@@ -1,0 +1,88 @@
+package com.roomscanner.cp.shared.partner;
+
+import com.roomscanner.cp.shared.money.Money;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Everything CP asks the Provider Portal (M1 BE design: the "Partner client", the only part that will talk to
+ * Kafka). Business modules call this; they never know whether a stub or the real partner answers.
+ *
+ * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a and 7c. Cancel, review eligibility and
+ * event suggestions are added with the Kafka link in Sprint 4.
+ *
+ * <p>Every method reports a partner error as an {@code ApiException} with the contract's code, for example 404
+ * {@code NOT_FOUND} or 409 {@code INSUFFICIENT_AVAILABILITY}.
+ */
+public interface PartnerClient {
+
+    List<City> cities();
+
+    SearchResult search(SearchQuery query);
+
+    /** The rooms of one provider that fit the same filters as the search. */
+    RoomList providerRooms(String providerId, SearchQuery query);
+
+    Quote quote(QuoteRequest request);
+
+    /** Reserves the paid rooms. The same {@code cpOrderId} again returns the same booking. */
+    BookingConfirmation createBooking(BookingRequest request);
+
+    record City(String cityId, String name, String countryCode, String timeZone) {
+    }
+
+    /** {@code cursor} is the previous reply's {@code nextCursor}; lists may be empty but not null. */
+    record SearchQuery(String cityId, String keyword, List<String> providerTypes, List<String> roomTypes,
+            List<String> amenities, LocalDate checkIn, LocalDate checkOut, String cursor, int pageSize) {
+    }
+
+    record SearchResult(List<ProviderSummary> providers, String nextCursor) {
+    }
+
+    record ProviderSummary(String providerId, String name, String logoUrl, String type, Double overallRating,
+            List<String> amenities, List<String> roomTypes, List<RoomSummary> roomSummaries) {
+    }
+
+    record RoomSummary(String roomId, String roomType, int quantityAvailable, Money pricePerNight) {
+    }
+
+    record RoomList(List<Room> rooms, String nextCursor) {
+    }
+
+    record Room(String roomId, String branchId, String name, int quantityAvailable, Money pricePerNight,
+            List<String> images, List<String> amenities, PremiumDiscount premiumDiscount) {
+    }
+
+    record PremiumDiscount(String packageId, String name, String type, long value, String currency,
+            LocalDate effectiveUntil) {
+    }
+
+    enum Tier { STANDARD, PREMIUM }
+
+    record QuoteRequest(UUID customerId, Tier membershipTier, String providerId, String roomId, int quantity,
+            int adults, int children, LocalDate checkIn, LocalDate checkOut) {
+    }
+
+    record Quote(String quoteId, String roomId, String providerId, String timeZone, int nights, int availableQuantity,
+            Price price, DiscountPolicy discountPolicy, Instant expiresAt) {
+    }
+
+    record Price(Money subtotal, Money discount, Money total) {
+    }
+
+    record DiscountPolicy(String packageId, int version) {
+    }
+
+    record BookingRequest(UUID cpOrderId, String quoteId, UUID customerId, Tier membershipTier, String roomId,
+            int quantity, int adults, int children, LocalDate checkIn, LocalDate checkOut, PaymentProof payment) {
+    }
+
+    record PaymentProof(String paymentRef, Money amount, Instant paidAt) {
+    }
+
+    record BookingConfirmation(String bookingRef, UUID cpOrderId, String bookingStatus, String paymentRef,
+            long version) {
+    }
+}
