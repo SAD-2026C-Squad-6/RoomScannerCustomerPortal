@@ -161,6 +161,10 @@ line extended (13 Dec paging, the open list).
   429 with `Retry-After`); (3) small tests for empty list values (`amenities=`, `providerTypes=,`) and the room-list
   parameters; (4) Sprint 4, real PP client: give it its own HTTP timeout, because `SearchService` stops waiting after 5 s
   but the call keeps running, and its executor is never shut down.
+  **Partner stub, room list (card #72, Tài decided 21 Dec):** a city or provider type that doesn't match gives an empty
+  list `{ "rooms": [] }`, not an error; `404 NOT_FOUND` stays for an unknown provider id. **Nhật Anh** adds the check
+  and a mismatch test to `StubPartnerClient.providerRooms` in #110 (asked on card #72). Not asked to Team 11 yet:
+  check it at contract lock 2.
 - [ ] **Nhật Anh (#88, Sprint 4):** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
   NULL` per customer; add a partial index for it in #88's own migration if the query plan needs it.
 - [ ] **Nhật Anh (#88) and whoever builds #42:** the #74 stubs run in **every** profile with no switch, so the real
