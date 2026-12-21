@@ -38,6 +38,12 @@ server:
 
 # Our own connection settings (see shared/config)
 cp:
+  frontend-url: ${CP_FRONTEND_URL:http://localhost:5173}   # where a payment page sends the browser back to
+  payment:                        # dev profile only (#33 §6): pretends to be Stripe for Premium
+    stub: ${CP_PAYMENT_STUB:true}
+    stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
+  partner:
+    client: ${CP_PARTNER_CLIENT:stub}                       # stub until the Kafka client exists (Sprint 4)
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}
