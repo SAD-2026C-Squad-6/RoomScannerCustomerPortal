@@ -76,6 +76,7 @@ and Membership modules may not import each other:
 |---|---|---|
 | `bookingDraftStore` | usePaymentCheckout | Booking writes (`useBookingQuote`, #45); **usePaymentStatus clears it on SUCCEEDED** only (FP5) |
 | `membershipStore` | Event (the upgrade message on `/events`), `MembershipCard` on the profile page, the header badge | **useMembership** only |
+| `premiumPurchaseStore` | **usePremiumStatus** on `/premium/result`: shows a result only for the purchase this tab started; another one gives the `unknown` state ("We can't show the result of this purchase here", contract 5a) | **usePaymentCheckout** only, on `201` from `POST /subscriptions` |
 
 The draft written by #45 holds `orderId`, `subtotal`, `discount`, `total`, `expiresAt`, a copy of the stay for
 **OrderSummary** (`providerName`, `roomName`, `checkIn`, `checkOut`, `nights`, `quantity`, `adults`, `children`) and
@@ -89,6 +90,9 @@ pages are built in Sprint 3. The backend still checks Premium on every call.
 The Idempotency-Key is **not** Shared state. It is private to the Payment module and kept in sessionStorage under
 `payment.attempt.<orderId>` (or `payment.attempt.premium`), because "Back to payment" must resend the same key after
 the browser has been to Stripe and back (a full page load).
+
+`premiumPurchaseStore` and the `payment.attempt.*` keys are in sessionStorage too, so both empty themselves on sign
+in, sign out and account switch (`resetOnSessionChange`, #44 §2.3): the next customer on the tab never sees them.
 
 ---
 

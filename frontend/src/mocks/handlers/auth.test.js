@@ -168,22 +168,32 @@ describe('auth mocks', () => {
   describe('sign-out recovery (#40 §7)', () => {
     const logout = (accessToken) =>
       httpClient.post(API_PATHS.auth.logout, null, { headers: { Authorization: `Bearer ${accessToken}` } })
-    const refresh = (refreshToken) => httpClient.post(API_PATHS.auth.refresh, { refreshToken })
+    const refresh = () => httpClient.post(API_PATHS.auth.refresh) // no body: the session is in the cookie
 
     it('signs the recovery accounts in with the tokens that make sign-out fail', async () => {
       await expect(login(MOCK_ACCOUNTS.expiredSession)).resolves.toMatchObject({ accessToken: MOCK_TOKENS.expired })
-      await expect(login(MOCK_ACCOUNTS.revokedSession)).resolves.toMatchObject({ refreshToken: MOCK_TOKENS.revokedRefresh })
+      await expect(login(MOCK_ACCOUNTS.revokedSession)).resolves.toMatchObject({ accessToken: MOCK_TOKENS.expired })
       await expect(login(MOCK_ACCOUNTS.logoutDown)).resolves.toMatchObject({ accessToken: MOCK_TOKENS.logoutDown })
     })
 
-    it('expired token: logout 401, one refresh, then logout 204', async () => {
+    it('expired token: logout 401, one refresh, then logout 204 and the cookie is gone', async () => {
+      await login(MOCK_ACCOUNTS.expiredSession)
       await expect(logout(MOCK_TOKENS.expired)).rejects.toMatchObject({ status: 401, code: 'ACCESS_TOKEN_EXPIRED' })
-      const { accessToken } = await refresh('mock-refresh-token')
+      const { accessToken } = await refresh()
       await expect(logout(accessToken)).resolves.toBeDefined()
+      await expect(refresh()).rejects.toMatchObject({ status: 401 })
+    })
+
+    it('keeps the role of the signed-in account, and never puts the refresh token in the answer', async () => {
+      expect(await login(MOCK_ACCOUNTS.admin)).not.toHaveProperty('refreshToken')
+      const refreshed = await refresh()
+      expect(refreshed.role).toBe('ADMIN')
+      expect(refreshed).not.toHaveProperty('refreshToken')
     })
 
     it('rejected refresh token: the refresh answers 401 REFRESH_TOKEN_INVALID', async () => {
-      await expect(refresh(MOCK_TOKENS.revokedRefresh)).rejects.toMatchObject({ status: 401, code: 'REFRESH_TOKEN_INVALID' })
+      await login(MOCK_ACCOUNTS.revokedSession)
+      await expect(refresh()).rejects.toMatchObject({ status: 401, code: 'REFRESH_TOKEN_INVALID' })
     })
 
     it('auth service down: logout answers 503, so the customer is not signed out', async () => {
