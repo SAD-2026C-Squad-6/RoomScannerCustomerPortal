@@ -28,6 +28,9 @@ spring:
 
   flyway:
     locations: classpath:db/migration/core
+    ignore-migration-patterns:
+      - "*:future"                # Flyway's default: the database may be newer than this code
+      - "repeatable:missing"      # a database filled in dev mode also starts without the seed files (#30)
 
   data:
     redis:

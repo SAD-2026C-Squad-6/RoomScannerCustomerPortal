@@ -25,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@SpringBootTest(properties = "cp.dev-customer.enabled=true")
+// Only the tables, without the seed data (#30): this test makes its own rows.
+@SpringBootTest(properties = {"cp.dev-customer.enabled=true", "spring.flyway.locations=classpath:db/migration/core"})
 @ActiveProfiles("dev")
 @Import(TestcontainersConfiguration.class)
 @Transactional

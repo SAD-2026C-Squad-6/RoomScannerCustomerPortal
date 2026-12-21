@@ -54,10 +54,12 @@ Only use this mode directly over loopback. Never expose it via a proxy (includin
   A missing customer has no address. Database failures propagate to the delivery worker for retry.
   Only the request fixture selects A1. Looking up an address never signs anyone in.
 - This is a backend fixture only. The frontend still redirects signed-out users and sends a bearer when signed in.
-  Use this fixture only directly on loopback, never behind a same-host proxy. For Vite or nginx,
-  disable the fixture and sign in with a real account. Otherwise all proxied requests can appear local.
-- Run `./mvnw verify` with Docker running. The tests use temporary PostgreSQL tables and a test-only
-  controller, so they work before the seed loader lands. No diagnostic HTTP endpoint is added to the app.
+  Before using Vite or nginx, restart the backend with `CP_DEV_CUSTOMER_ENABLED=false` and sign in
+  with a real account. A same-host proxy can make every caller appear local. For Vite, set
+  `VITE_USE_MOCKS=false` and `BACKEND_URL=http://127.0.0.1:8080` after disabling the fixture.
+- Run `./mvnw verify` with Docker running. The fixture tests use temporary PostgreSQL tables and a
+  test-only controller without the dev seed. Separate tests exercise the #30 seed and confirm that
+  the default profile loads the reference lists without creating test accounts.
 
 ## Dev stubs for Premium and Events (#73)
 

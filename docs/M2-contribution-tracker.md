@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Mon 21 Dec 2026 (PRs #95, #93, #94 and #106 merged)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Mon 21 Dec 2026 (PRs #95, #93, #94, #106, then #103, #104, #105 and #107 merged)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -183,8 +183,8 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| #30 | Seed-data loader (Flyway dev location; the plan #32 is merged) | Sat 19 Dec | Review | | | **Do** |
-| #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** | | |
+| #30 | Seed-data loader (Flyway dev location; the plan #32 is merged) (PR #107) | Sat 19 Dec | Review ✓ 21 Dec (1 fix: the lists became a migration; approved) | | | **Do** ✓ 21 Dec |
+| #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** ✓ 21 Dec (they line up; no follow-up needed) | | |
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: fill §8 with Team 11's answers; joint connection test date (was Mon 21; no shared broker before the demo) | Mon 21 Dec | Review | **Do** | | |
 | #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
@@ -197,11 +197,11 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #72 | Interface stubs: `BookingPaymentApi`, `SearchApi` (`timeZoneOf`) and the partner (PP) stub (PR #93) | Thu 17 Dec | **Do** ✓ 21 Dec | | Review ✓ 20 Dec (4 points, all fixed, then approved) | |
 | #71 | Interface stub: `AccountApi` (PR #90) | Thu 17 Dec | Review ✓ 20 Dec (approved; real `emailOf` to land before #88) | **Do** ✓ 20 Dec | | |
 | #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) (PR #92) | Thu 17 Dec | Review ✓ 18 Dec (approved; 4 small points moved to #84) | | **Do** ✓ 18 Dec | |
-| #74 | Interface stubs: `NotificationApi`, push and email | Thu 17 Dec | | Review | | **Do** |
-| #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) | Fri 18 Dec | **Do** | Review | | |
+| #74 | Interface stubs: `NotificationApi`, push and email (PR #104) | Thu 17 Dec | Lead check ✓ 20 Dec | Review ✓ 21 Dec (approved) | | **Do** ✓ 21 Dec |
+| #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) (PR #103, with #77) | Fri 18 Dec | **Do** ✓ 21 Dec | Review ✓ 21 Dec (approved; quote checks moved to #79) | | |
 | #76 | Migrations: account and customer tables (review shards optional) (PR #91) | Fri 18 Dec | Review ✓ 20 Dec (approved; 5 small points moved to Sprint 4) | **Do** ✓ 20 Dec | | |
-| #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) | Fri 18 Dec | **Do** | | | Review |
-| #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) | Fri 18 Dec | | Review | | **Do** |
+| #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) (PR #103, with #75) | Fri 18 Dec | **Do** ✓ 21 Dec | | | Review ✓ 21 Dec (comment review, no blockers) |
+| #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) (PR #105) | Fri 18 Dec | Lead check ✓ 20 Dec | Review ✓ 21 Dec (approved) | | **Do** ✓ 21 Dec |
 | #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) (PR #95) | Sat 19 Dec | Lead check ✓ 20 Dec (ran the stack) | **Do** ✓ 21 Dec | Review ✓ 20 Dec (ran it in Compose; nginx pin suggested) | |
 | #84 | Premium subscriptions (Premium & events, part B) | Sat 19 Dec | Review | | **Do** | |
 | #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages) | Sun 20 Dec | **Do** | Review (BE) | Review (FE) | |
