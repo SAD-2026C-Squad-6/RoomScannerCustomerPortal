@@ -406,12 +406,12 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `content_snapshot` | `jsonb` |  |  | Plain text title and body plus kind-specific details (EVENT, including city search link, BOOKING or SUBSCRIPTION). Suggestions remain separate. Use favorite_instance_id and event_version for private delivery checks. Keep correlation data out of the public DTO. |
 | `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
 | `delivery_status` | `text` |  |  | PENDING / SENT / FAILED / SUPPRESSED; delivery handling, not proof of browser display |
-| `published_at` | `timestamptz` |  | yes | Immutable on authorized IN_APP save, visible on commit. NULL for EMAIL. Timing proposed in #35/#42. ERD and migration pending. |
+| `published_at` | `timestamptz` |  | yes | Immutable on authorized IN_APP save, visible on commit. NULL for EMAIL. Timing proposed in #35/#42. ERD pending. |
 | `created_at` | `timestamptz` |  |  | now() |
 | `delivered_at` | `timestamptz` |  | yes |  |
 | `read_at` | `timestamptz` |  | yes | in-app only |
 
-**Rules:** `num_nonnulls(event_id, order_id, subscription_id) = 1` · `kind matches the non-null subject column`
+**Rules:** `num_nonnulls(event_id, order_id, subscription_id) = 1` · `kind matches the non-null subject column` · `(channel = 'IN_APP') = (published_at IS NOT NULL)` · `read_at only for IN_APP` · `EVENT has favorite_instance_id and event_version` · `SENT has delivered_at`
 
 **Indexes:** `(customer_id, created_at DESC, notification_id DESC)`
 
@@ -437,7 +437,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `nightly_amount_minor` | `bigint` |  |  |  |
 | `currency` | `char(3)` | FK |  | → currency |
 
-**Rules:** `rank IN (1,2)` · `UNIQUE (notification_id, provider_id)`
+**Rules:** `rank IN (1,2)` · `UNIQUE (notification_id, provider_id)` · `overall_rating BETWEEN 1 AND 5` · `nightly_amount_minor > 0`
 
 ---
 
