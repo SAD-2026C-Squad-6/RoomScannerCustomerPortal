@@ -1,6 +1,6 @@
 # #38 — Shared Kafka hosting proposal
 
-**19 December 2026.** Team 11 will host the demo broker on the LAN. Development uses separate local brokers. The shared session still needs an address, port, SASL mechanism, TLS decision and test date. The public host and 18/21 December setup and test dates from the earlier proposal have been retired.
+**21 December 2026.** Team 11 will host the demo broker on the LAN. Development uses separate local brokers. The shared session still needs an address, port, SASL mechanism, TLS decision and test date. The public host and 18/21 December setup and test dates from the earlier proposal have been retired.
 
 [Card #38](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/38) belongs to Minh, with Tài reviewing. The [17 December meeting](../meeting-minutes/internal%20meeting%20%238%20%2817-12%29.md) resolves the misleading SCRAM/TLS wording in the earlier proposal. Use [Team 11's answers](../team11-qna-questions-note.md) for the agreement record in §8. No shared connection has been tested.
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Sprint 3 | CP calls the in-process PP stub | Local API behaviour only |
 | Sprint 4 development | CP uses a local Docker broker with the [fake PP](39-fake-pp-responder-plan.md) | Local message exchange and replay tests |
-| Agreed joint test and demo | CP and real PP use Team 11's LAN broker, fake PP disabled | Metadata from both containers, authorised round trips, then a booking outcome |
+| Joint test (date pending) and demo | CP and real PP use Team 11's LAN broker, fake PP disabled | Metadata from both containers, authorised round trips, then a booking outcome |
 
 ## 1. Existing decisions and scope
 
@@ -84,7 +84,11 @@ Use stable, distinct consumer groups for the CP and PP logical consumers. Agree 
 
 Propose seven-day delete retention for development topics, with disk usage monitored and a capacity limit documented before startup. This is an operational proposal, not a business recovery guarantee: account for bounded storage, segment deletion delay and a test dataset size. Do not use compaction for request/reply channels. Agree retention/replay expectations in #37; application deduplication and reply-replay records have their own retention needs.
 
-Producer `acks=all` and idempotence are proposed client defaults. They do not make a one-replica broker survive host loss or prevent repeated business work across application retries. [Apache producer settings](https://kafka.apache.org/41/configuration/producer-configs/) explain these producer guarantees. K3's same-ID resend and durable same-reply handling remain application work. CP's `kafka_request` has no stored reply body and does not itself implement receiver replay. The [#37 proposal](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/66) is awaiting A10–A11. After a five-second wait, resend with the same IDs at intervals of 1, 3 and 9 seconds. The search UI stops waiting at five seconds. After the resends, drop reads (catalogue, quote, eligibility, ratings) and ignore their late replies. Keep booking, cancellation, outcome, payout and event commands. Accept a matching late reply and retry unresolved commands every 60 seconds for up to one hour from first send, then reconcile with the other team. A timed-out command may already have taken effect.
+Producer `acks=all` and idempotence are proposed client defaults. They do not make a one-replica broker survive host loss or prevent repeated business work across application retries. [Apache producer settings](https://kafka.apache.org/41/configuration/producer-configs/) explain these producer guarantees. CP's `kafka_request` has no stored reply body and does not itself implement receiver replay.
+
+**Recorded K3 agreement (11 December).** The [agreement](../api-contract/PP-Agreement/CP-PP-Agreement.md) sets a five-second wait and up to three resends at intervals of 1, 3 and 9 seconds. Reuse both `messageId` and `correlationId`. The receiver returns the saved reply without repeating the work. After the last resend, report the partner unavailable and ignore late replies. Keep event requests for later retries.
+
+**Proposed change in [#37](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/66), pending [A10 and A11](../team11-qna-questions-note.md).** Stop waiting on the search screen after five seconds. After the initial resends, drop reads (catalogue, quote, eligibility, ratings) and ignore their late replies. Keep booking, cancellation, outcome, payout and event commands. Accept a matching late reply and retry unresolved commands every 60 seconds for up to one hour from first send, then reconcile with the other team. The proposed repeat handling for outcome and payout acknowledgements also needs confirmation. Record both answers in §8 before treating this as the joint recovery procedure.
 
 ## 5. Persistence and basic operations
 
@@ -92,7 +96,7 @@ Persist both Kafka data and KRaft metadata in named volumes, with the selected i
 
 The runbook must include: start/status/stop without deleting volumes; readiness check using the Kafka protocol; topic description; consumer lag and disk checks; log location; contact for an outage; and recovery with the same storage. Distinguish broker readiness from CP/PP handler readiness. Do not reset offsets, delete topics or use volume-deleting commands on shared integration data during routine troubleshooting.
 
-On an outage, applications follow updated K3 and retain durable business recovery evidence; a timeout is not proof that an operation had no effect; they must not claim a booking or payout succeeded because a message was queued. Record a controlled restart and recovery test. Kafka transactions, if adopted, do not atomically commit external SQL or Stripe operations.
+On an outage, retain the request IDs and durable evidence needed for recovery. A timed-out command may already have taken effect. Only report a booking or payout as successful after receiving confirmation. Record a controlled restart and recovery test. Kafka transactions, if adopted, do not atomically commit external SQL or Stripe operations.
 
 ## 6. Verification to run after agreement and setup
 
@@ -106,7 +110,7 @@ All rows are **not run**. Keep dated evidence and the person/environment used; r
 | Topic inventory | Seven exact contract names, agreed partitions/replication/retention; unknown topic not auto-created |
 | Broker transport round trips | The proposed temporary topic `test.cp-pp` (A15) and permitted groups `sea-cp` and `sea-pp` (A6) prove publish/consume from CP to PP and reverse; remove only this agreed test data afterward |
 | Application integration, once #37/handlers exist | CP `catalogue.cities.list` request/PP reply and PP `rating.stats.get` request/CP reply with valid test IDs, envelope, authenticated clients and correlated responses; one PP event and booking/payout acknowledgements |
-| Duplicate handling, once handlers exist | Same message IDs replay safely, reply loss recovers according to agreed K3, no duplicate business side effect |
+| Duplicate handling, once handlers exist | Record the agreement revision under test. Verify safe replay after a lost reply and check that the operation takes effect once. Label any A10 or A11 trial as provisional until both teams confirm it. |
 | Controlled restart | Operator restarts with volumes retained; topic records and committed offsets remain; both clients reconnect |
 | Isolation, once #39 controls exist | Fake profile rejects the integration endpoint, receives no integration credentials, and cannot authenticate there; developer runs do not consume integration replies |
 
@@ -131,6 +135,7 @@ This plan supports reproducible Docker deployment and cross-team API integration
 | Login and permissions (A2, A6, A13) | SASL login confirmed. Mechanism, TLS, CA if applicable and ACL operator pending |
 | Volume paths, cluster identity storage, backup/restore owner | Pending |
 | Topic/group/retention freeze reference (#37) | [PR #66 §3–7](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/53c2a86/docs/infra/37-kafka-topics-freeze.md) proposed, joint confirmation pending |
+| Recovery and duplicate handling (A10, A11) | K3 dated 11 Dec is the recorded baseline. Extended retries, late command replies and acknowledgement changes await confirmation |
 | CP representative + dated agreement link | Pending |
 | Team 11 representative + dated agreement link | Chat, 13–15 Dec and LAN confirmation on 16 Dec. Named contact pending |
 | Transport test evidence / later application test evidence | Not run; date to agree (question A4), proposed by 31 Dec, separate from the 21 Dec answer request |
