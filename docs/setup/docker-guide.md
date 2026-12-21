@@ -130,7 +130,7 @@ The first run builds both apps and downloads images, Maven dependencies and npm 
   `object-store-init` shows **Exited (0)**. That's normal: it created the bucket and stopped.
 - Open http://localhost:5173/ and refresh a route such as `/payment/result`. The React app should load.
 - Check http://localhost:8080/actuator/health for `UP`. Compare http://localhost:5173/api/countries
-  with http://localhost:8080/countries. Both should return the same JSON, possibly empty before #30.
+  with http://localhost:8080/countries. Both should return the same JSON: all 249 countries.
   The production bundle uses the real backend. Screens awaiting their APIs may still return errors.
 - Follow startup failures with `docker compose logs --tail 80 backend frontend object-store-init`.
   If downloads fail, check network access to the registries and rerun the build.
