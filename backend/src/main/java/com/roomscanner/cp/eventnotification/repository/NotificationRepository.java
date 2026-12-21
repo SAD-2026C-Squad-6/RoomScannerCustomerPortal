@@ -68,6 +68,17 @@ public class NotificationRepository {
                 .query(Long.class).single();
     }
 
+    /**
+     * Marks the notice as read if the customer may see it. A notice already read keeps its first time. False when no
+     * visible notice has this ID: unknown, another customer's, an email row, or an event notice hidden without Premium.
+     */
+    public boolean markRead(UUID customerId, UUID notificationId, boolean withEvents) {
+        return jdbc.sql("UPDATE notification SET read_at = COALESCE(read_at, now()) WHERE notification_id = :id AND "
+                        + VISIBLE)
+                .param("id", notificationId).param("customerId", customerId).param("unreadOnly", false)
+                .param("withEvents", withEvents).update() == 1;
+    }
+
     /** The suggested places to stay of these notices, best rank first, in one query for the whole page. */
     public Map<UUID, List<SuggestedProvider>> findSuggestions(Collection<UUID> notificationIds) {
         Map<UUID, List<SuggestedProvider>> byNotice = new HashMap<>();

@@ -10,11 +10,13 @@ import com.roomscanner.cp.eventnotification.dto.NotificationPage;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository.InboxRow;
 import com.roomscanner.cp.premium.api.PremiumApi;
+import com.roomscanner.cp.shared.error.ApiException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -24,6 +26,7 @@ import tools.jackson.databind.ObjectMapper;
 class NotificationService implements NotificationInternalApi {
 
     static final int PAGE_SIZE = 20;
+    static final String NOTIFICATION_NOT_FOUND = "NOTIFICATION_NOT_FOUND";
 
     /** The details saved in {@code content_snapshot}, already with the contract's field names (seed #30). */
     private record Snapshot(String title, String body, EventInfo event, String searchLink, BookingInfo booking,
@@ -65,6 +68,14 @@ class NotificationService implements NotificationInternalApi {
                     new NotificationCursor.After(last.createdAt(), last.notificationId()));
         }
         return new NotificationPage(items, nextCursor, notifications.count(customerId, unreadOnly, withEvents));
+    }
+
+    @Override
+    @Transactional
+    public void markRead(UUID customerId, UUID notificationId) {
+        if (!notifications.markRead(customerId, notificationId, isPremium(customerId))) {
+            throw new ApiException(HttpStatus.NOT_FOUND, NOTIFICATION_NOT_FOUND, "This notification was not found.");
+        }
     }
 
     private boolean isPremium(UUID customerId) {

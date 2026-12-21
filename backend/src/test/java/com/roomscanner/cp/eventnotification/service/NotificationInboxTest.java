@@ -174,6 +174,50 @@ class NotificationInboxTest {
         assertThatThrownBy(() -> inbox.list(OTHER, false, cursor)).isInstanceOf(ApiException.class);
     }
 
+    @Test
+    void markAsReadSetsReadAtAndASecondCallKeepsTheFirstTime() {
+        UUID unread = insertBooking(A2, "IN_APP", NOW.minusSeconds(2), null);
+        UUID alreadyRead = insertBooking(A2, "IN_APP", NOW.minusSeconds(1), NOW.minusSeconds(60));
+
+        inbox.markRead(A2, unread);
+        inbox.markRead(A2, alreadyRead);
+
+        assertThat(readAt(unread)).isNotNull();
+        assertThat(readAt(alreadyRead)).isEqualTo(NOW.minusSeconds(60));
+        assertThat(inbox.list(A2, true, null).total()).isZero();
+    }
+
+    @Test
+    void aNoticeTheCustomerCantSeeIsNotFoundForEveryReason() {
+        UUID othersNotice = insertBooking(OTHER, "IN_APP", NOW, null);
+        UUID emailRow = insertBooking(A2, "EMAIL", NOW, null);
+        UUID hiddenEvent = insertEvent(A2, NOW);
+
+        for (UUID id : List.of(othersNotice, emailRow, hiddenEvent, UUID.randomUUID())) {
+            assertThatThrownBy(() -> inbox.markRead(A2, id))
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code())
+                            .isEqualTo(NotificationService.NOTIFICATION_NOT_FOUND));
+        }
+        assertThat(readAt(othersNotice)).isNull();
+        assertThat(readAt(hiddenEvent)).isNull();
+    }
+
+    @Test
+    void anEventNoticeCanBeMarkedReadWhilePremiumIsActive() {
+        UUID id = insertEvent(A2, NOW);
+        given(premium.isActivePremium(eq(A2), any())).willReturn(true);
+
+        inbox.markRead(A2, id);
+
+        assertThat(readAt(id)).isNotNull();
+    }
+
+    private Instant readAt(UUID notificationId) {
+        java.time.OffsetDateTime value = jdbc.queryForObject("SELECT read_at FROM notification WHERE notification_id = ?",
+                java.time.OffsetDateTime.class, notificationId);
+        return value == null ? null : value.toInstant();
+    }
+
     private void insertCustomer(UUID id, String email, String phone) {
         jdbc.update("""
                 INSERT INTO account (account_id, email_normalized, calling_code, national_number,

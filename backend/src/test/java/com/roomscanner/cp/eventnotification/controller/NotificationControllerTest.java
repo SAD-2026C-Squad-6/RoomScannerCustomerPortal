@@ -1,8 +1,11 @@
 package com.roomscanner.cp.eventnotification.controller;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +14,7 @@ import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.NotificationView.SubscriptionInfo;
 import com.roomscanner.cp.eventnotification.dto.NotificationPage;
 import com.roomscanner.cp.eventnotification.service.NotificationInternalApi;
+import com.roomscanner.cp.shared.error.ApiException;
 import java.security.Principal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,6 +23,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -63,6 +68,26 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.items.length()").value(0))
                 .andExpect(jsonPath("$.nextCursor").isEmpty())
                 .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void markAsReadIs204() throws Exception {
+        UUID id = UUID.fromString("60000000-0000-4000-8000-000000000005");
+
+        mvc.perform(post("/notifications/{id}/read", id).principal(SIGNED_IN))
+                .andExpect(status().isNoContent());
+        verify(notifications).markRead(CUSTOMER, id);
+    }
+
+    @Test
+    void markAsReadOfANoticeTheCustomerCantSeeIs404() throws Exception {
+        UUID id = UUID.fromString("60000000-0000-4000-8000-000000000005");
+        willThrow(new ApiException(HttpStatus.NOT_FOUND, "NOTIFICATION_NOT_FOUND", "This notification was not found."))
+                .given(notifications).markRead(CUSTOMER, id);
+
+        mvc.perform(post("/notifications/{id}/read", id).principal(SIGNED_IN))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOTIFICATION_NOT_FOUND"));
     }
 
     @Test
