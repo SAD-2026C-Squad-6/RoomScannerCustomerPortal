@@ -68,8 +68,78 @@ public class NotificationRepository {
         if (afterId != null) {
             query = query.param("afterCreatedAt", afterCreatedAt.atOffset(ZoneOffset.UTC)).param("afterId", afterId);
         }
-        return query.query((rs, n) -> new InboxRow(rs.getObject("notification_id", UUID.class), rs.getString("kind"),
-                instant(rs, "created_at"), instant(rs, "read_at"), rs.getString("content_snapshot"))).list();
+        return query.query(NotificationRepository::inboxRow).list();
+    }
+
+    /** One notice as the inbox would read it, any channel; empty for an unknown ID. For sending. */
+    public Optional<InboxRow> findInboxRow(UUID notificationId) {
+        return jdbc.sql("""
+                SELECT notification_id, kind, created_at, read_at, content_snapshot::text AS content_snapshot
+                  FROM notification WHERE notification_id = :id
+                """)
+                .param("id", notificationId).query(NotificationRepository::inboxRow).optional();
+    }
+
+    private static InboxRow inboxRow(ResultSet rs, int rowNum) throws SQLException {
+        return new InboxRow(rs.getObject("notification_id", UUID.class), rs.getString("kind"),
+                instant(rs, "created_at"), instant(rs, "read_at"), rs.getString("content_snapshot"));
+    }
+
+    /**
+     * One outbox row waiting to send a notice.
+     *
+     * @param attempts how many times sending already failed
+     */
+    public record OutboxJob(UUID messageId, UUID notificationId, String eventType, int attempts) {
+    }
+
+    /**
+     * Takes the oldest due notification outbox row and locks it until the end of the transaction. {@code SKIP LOCKED}:
+     * a row another sender is working on is passed over, so no notice is sent twice at the same time.
+     */
+    public Optional<OutboxJob> claimDueJob(List<String> eventTypes) {
+        return jdbc.sql("""
+                SELECT message_id, aggregate_key, event_type, attempt_count FROM core_outbox
+                 WHERE aggregate_type = 'NOTIFICATION' AND event_type IN (:eventTypes)
+                   AND delivered_at IS NULL AND available_at <= now()
+                 ORDER BY available_at
+                 LIMIT 1
+                 FOR UPDATE SKIP LOCKED
+                """)
+                .param("eventTypes", eventTypes)
+                .query((rs, n) -> new OutboxJob(rs.getObject("message_id", UUID.class),
+                        UUID.fromString(rs.getString("aggregate_key")), rs.getString("event_type"),
+                        rs.getInt("attempt_count")))
+                .optional();
+    }
+
+    /**
+     * The end of a job: the notice gets its final {@code delivery_status} (SENT, SUPPRESSED or FAILED) and the outbox
+     * row is closed. {@code error} is null unless it failed.
+     */
+    public void finishJob(OutboxJob job, String deliveryStatus, String error) {
+        jdbc.sql("""
+                UPDATE notification SET delivery_status = :status,
+                       delivered_at = CASE WHEN CAST(:status AS text) = 'SENT' THEN now() END
+                 WHERE notification_id = :id
+                """)
+                .param("status", deliveryStatus).param("id", job.notificationId()).update();
+        jdbc.sql("""
+                UPDATE core_outbox SET delivered_at = now(), last_error = CAST(:error AS text),
+                       attempt_count = attempt_count + CASE WHEN CAST(:error AS text) IS NULL THEN 0 ELSE 1 END
+                 WHERE message_id = :messageId
+                """)
+                .param("error", error).param("messageId", job.messageId()).update();
+    }
+
+    /** Sending failed but may work later: count the attempt and try again after {@code delaySeconds}. */
+    public void retryJobLater(OutboxJob job, int delaySeconds, String error) {
+        jdbc.sql("""
+                UPDATE core_outbox SET attempt_count = attempt_count + 1, last_error = :error,
+                       available_at = now() + make_interval(secs => CAST(:delay AS double precision))
+                 WHERE message_id = :messageId
+                """)
+                .param("error", error).param("delay", delaySeconds).param("messageId", job.messageId()).update();
     }
 
     /** How many notices {@link #findPage} would show over all pages. */

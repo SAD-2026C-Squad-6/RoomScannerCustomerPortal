@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.eventnotification.api.BookingNotice;
@@ -14,16 +17,22 @@ import com.roomscanner.cp.eventnotification.api.EventApi;
 import com.roomscanner.cp.eventnotification.api.EventSuggestionNotice;
 import com.roomscanner.cp.eventnotification.api.NotifiableFavorite;
 import com.roomscanner.cp.eventnotification.api.NotificationPushEligibility;
+import com.roomscanner.cp.eventnotification.api.NotificationPusher;
+import com.roomscanner.cp.eventnotification.api.NotificationView;
+import com.roomscanner.cp.eventnotification.api.PushResult;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
 import com.roomscanner.cp.premium.api.PremiumApi;
 import com.roomscanner.cp.shared.money.Money;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -61,6 +70,9 @@ class NotificationDeliveryTest {
 
     @MockitoBean
     EventApi events;
+
+    @MockitoBean
+    NotificationPusher pusher;
 
     private UUID event;
 
@@ -107,12 +119,109 @@ class NotificationDeliveryTest {
         assertThat(withoutEvents.mayPush(A2, saveBookingNotice())).isTrue();
     }
 
+    @Test
+    void anOfflineCustomerCountsAsSentAndTheOutboxRowIsClosed() {
+        UUID notice = saveBookingNotice();
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.OFFLINE);
+
+        service.deliverPending(10);
+
+        ArgumentCaptor<NotificationView> pushed = ArgumentCaptor.forClass(NotificationView.class);
+        verify(pusher).pushToCustomer(eq(A2), pushed.capture());
+        assertThat(pushed.getValue().notificationId()).isEqualTo(notice);
+        assertThat(pushed.getValue().title()).isEqualTo("Your booking was cancelled");
+        assertThat(status(notice)).isEqualTo("SENT");
+        assertThat(jdbc.queryForObject("SELECT delivered_at IS NOT NULL FROM notification WHERE notification_id = ?",
+                Boolean.class, notice)).isTrue();
+        assertThat(outbox(notice)).containsEntry("attempt_count", 0).containsEntry("last_error", null)
+                .extractingByKey("delivered_at").isNotNull();
+    }
+
+    @Test
+    void anEventNoticeTheCustomerMayNoLongerGetIsSuppressedNotPushedAndStaysInTheInbox() {
+        UUID notice = saveEventNotice();
+        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.empty()); // favourite removed meanwhile
+
+        service.deliverPending(10);
+
+        verifyNoInteractions(pusher);
+        assertThat(status(notice)).isEqualTo("SUPPRESSED");
+        assertThat(outbox(notice).get("delivered_at")).isNotNull();
+    }
+
+    @Test
+    void whenThePushCheckFailsNothingIsPushedAndItIsTriedAgainAfterOneSecond() {
+        UUID notice = saveEventNotice();
+        given(events.findNotifiable(eq(FAVORITE), any())).willThrow(new IllegalStateException("database down"));
+
+        service.deliverPending(10);
+
+        verifyNoInteractions(pusher);
+        assertThat(status(notice)).isEqualTo("PENDING");
+        assertThat(outbox(notice)).containsEntry("attempt_count", 1).containsEntry("last_error", "IllegalStateException")
+                .containsEntry("delivered_at", null);
+        assertThat(secondsUntilDue(notice)).isEqualTo(1.0);
+    }
+
+    @Test
+    void afterFiveFailedPushesTheNoticeIsFailedAndNoLongerTried() {
+        UUID notice = saveBookingNotice();
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.RETRY);
+        List<Double> waits = new ArrayList<>();
+
+        for (int round = 1; round <= 5; round++) {
+            service.deliverPending(10);
+            if (round < 5) {
+                waits.add(secondsUntilDue(notice));
+                jdbc.update("UPDATE core_outbox SET available_at = now() WHERE aggregate_key = ?", notice.toString());
+            }
+        }
+        service.deliverPending(10);
+
+        assertThat(waits).containsExactly(1.0, 5.0, 15.0, 60.0);
+        verify(pusher, times(5)).pushToCustomer(eq(A2), any());
+        assertThat(status(notice)).isEqualTo("FAILED");
+        assertThat(outbox(notice)).containsEntry("attempt_count", 5).extractingByKey("delivered_at").isNotNull();
+        assertThat(service.list(A2, false, null).items()).extracting(NotificationView::notificationId)
+                .containsExactly(notice);
+    }
+
+    @Test
+    void aRowThatIsNotDueYetIsLeftAloneAndTheLimitIsKept() {
+        UUID later = saveBookingNotice();
+        jdbc.update("UPDATE core_outbox SET available_at = now() + interval '1 hour' WHERE aggregate_key = ?",
+                later.toString());
+        saveBookingNotice();
+        saveBookingNotice();
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.ACCEPTED);
+
+        service.deliverPending(1);
+
+        verify(pusher, times(1)).pushToCustomer(eq(A2), any());
+        assertThat(status(later)).isEqualTo("PENDING");
+    }
+
+    private String status(UUID notice) {
+        return jdbc.queryForObject("SELECT delivery_status FROM notification WHERE notification_id = ?", String.class,
+                notice);
+    }
+
+    private Map<String, Object> outbox(UUID notice) {
+        return jdbc.queryForMap("SELECT attempt_count, last_error, delivered_at FROM core_outbox WHERE aggregate_key = ?",
+                notice.toString());
+    }
+
+    private double secondsUntilDue(UUID notice) {
+        return jdbc.queryForObject("SELECT extract(epoch FROM available_at - now()) FROM core_outbox WHERE aggregate_key = ?",
+                Double.class, notice.toString());
+    }
+
     private UUID saveBookingNotice() {
         UUID order = jdbc.queryForObject("""
                 INSERT INTO booking_order (customer_id, provider_id, room_id, quote_id, quote_expires_at, check_in, check_out,
                                            property_time_zone, quantity, adults, children, membership_at_quote,
                                            subtotal_minor, total_minor, currency, room_snapshot)
-                VALUES (?, 'a0000000-0000-4000-8000-000000000001', 'room-1', 'qte_test_1', now(), DATE '2027-03-01',
+                VALUES (?, 'a0000000-0000-4000-8000-000000000001', 'room-1', 'qte_' || gen_random_uuid(), now(), DATE '2027-03-01',
                         DATE '2027-03-03', 'Australia/Sydney', 1, 2, 0, 'STANDARD', 36000, 36000, 'AUD', '{}')
                 RETURNING order_id
                 """, UUID.class, A2);

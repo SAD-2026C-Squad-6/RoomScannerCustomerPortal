@@ -34,7 +34,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import tools.jackson.databind.ObjectMapper;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
@@ -75,7 +74,10 @@ class NotificationSavingTest {
     NotificationRepository repository;
 
     @Autowired
-    ObjectMapper mapper;
+    NotificationSnapshots snapshots;
+
+    @Autowired
+    NotificationDelivery delivery;
 
     @MockitoBean
     PremiumApi premium;
@@ -274,7 +276,7 @@ class NotificationSavingTest {
         UUID event = insertEvent();
         StaticListableBeanFactory none = new StaticListableBeanFactory();
         NotificationService withoutEvents = new NotificationService(repository,
-                none.getBeanProvider(PremiumApi.class), none.getBeanProvider(EventApi.class), mapper);
+                none.getBeanProvider(PremiumApi.class), none.getBeanProvider(EventApi.class), snapshots, delivery);
 
         assertThatThrownBy(() -> withoutEvents.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of())))
                 .isInstanceOf(IllegalStateException.class);
