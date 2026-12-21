@@ -56,6 +56,8 @@ cp:
   frontend-url: ${CP_FRONTEND_URL:http://localhost:5173}   # where a payment page sends the browser back to
   mail:
     from: ${CP_MAIL_FROM:RoomScanner <no-reply@roomscanner.example>}   # the sender of our emails (#88)
+  notifications:
+    delivery-timer: ${CP_NOTIFICATIONS_DELIVERY_TIMER:true}   # sends saved notices every 5 s until the job runner exists
   payment:                        # dev profile only (#33 §6): pretends to be Stripe for Premium
     stub: ${CP_PAYMENT_STUB:true}
     stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
