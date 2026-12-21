@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -47,13 +48,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/** Sending saved notices on a real PostgreSQL (#35 §5 to §7): the push check, the outbox, retries and emails. */
-@SpringBootTest
+/**
+ * Sending saved notices on a real PostgreSQL (#35 §5 to §7): the push check, the outbox, retries and emails. Not one
+ * rolled-back transaction per test: sending refuses to run inside an open transaction, so the test data is committed
+ * and deleted after each test. The 5 s timer is off, so it can't send that data in the middle of a test.
+ */
+@SpringBootTest(properties = "cp.notifications.delivery-timer=false")
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
-@Transactional
 class NotificationDeliveryTest {
 
     private static final UUID A2 = UUID.fromString("10000000-0000-4000-8000-000000000002");
@@ -71,6 +76,9 @@ class NotificationDeliveryTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    PlatformTransactionManager transactions;
 
     @MockitoBean
     PremiumApi premium;
@@ -98,6 +106,43 @@ class NotificationDeliveryTest {
                 VALUES ('AU-SYD', ?, 'Harbour Lights Festival', 'Test event.', 'Circular Quay', now(), now() + interval '1 day')
                 RETURNING event_id
                 """, UUID.class, A2);
+    }
+
+    @AfterEach
+    void deleteTestData() {
+        jdbc.update("""
+                DELETE FROM core_outbox WHERE aggregate_key IN
+                    (SELECT CAST(notification_id AS text) FROM notification WHERE customer_id IN (?, ?))
+                """, A2, OTHER);
+        jdbc.update("""
+                DELETE FROM notification_suggestion WHERE notification_id IN
+                    (SELECT notification_id FROM notification WHERE customer_id IN (?, ?))
+                """, A2, OTHER);
+        jdbc.update("DELETE FROM notification WHERE customer_id IN (?, ?)", A2, OTHER);
+        jdbc.update("DELETE FROM premium_subscription WHERE customer_id IN (?, ?)", A2, OTHER);
+        jdbc.update("DELETE FROM booking_order WHERE customer_id IN (?, ?)", A2, OTHER);
+        jdbc.update("DELETE FROM regional_event WHERE created_by_account_id IN (?, ?)", A2, OTHER);
+        jdbc.update("DELETE FROM customer WHERE customer_id IN (?, ?)", A2, OTHER);
+        jdbc.update("DELETE FROM account WHERE account_id IN (?, ?)", A2, OTHER);
+    }
+
+    @Test
+    void insideAnOpenTransactionNothingIsSentAndTheSavedNoticesRollBackWithTheCaller() {
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.ACCEPTED);
+        given(accounts.emailOf(A2)).willReturn(Optional.of("a2@example.com"));
+        TransactionTemplate caller = new TransactionTemplate(transactions);
+
+        assertThatThrownBy(() -> caller.executeWithoutResult(status -> {
+            saveConfirmedBooking();
+            service.deliverPending(10);
+        })).isInstanceOf(IllegalStateException.class);
+
+        verifyNoInteractions(pusher, emails);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification WHERE customer_id = ?", Long.class, A2))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM booking_order WHERE customer_id = ?", Long.class, A2))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM core_outbox", Long.class)).isZero();
     }
 
     @Test

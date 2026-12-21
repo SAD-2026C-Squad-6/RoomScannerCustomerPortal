@@ -25,6 +25,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -66,8 +67,14 @@ class NotificationDelivery {
         this.transaction = new TransactionTemplate(transactions);
     }
 
-    /** Sends up to {@code limit} due notices; stops early when none is left. */
+    /**
+     * Sends up to {@code limit} due notices; stops early when none is left. Refuses to run inside a transaction that
+     * is still open: a notice pushed or emailed there could be rolled back afterwards (Minh, PR #111).
+     */
     void deliverPending(int limit) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("deliverPending must be called outside a transaction, after the commit.");
+        }
         for (int i = 0; i < limit; i++) {
             Boolean sentOne = transaction.execute(status -> deliverNext());
             if (!Boolean.TRUE.equals(sentOne)) {

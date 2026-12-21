@@ -99,7 +99,7 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
         }
     }
 
-    /** Sends up to {@code limit} saved notices that are due, each in its own transaction (#35 §7). */
+    /** Sends up to {@code limit} saved notices that are due, each in its own transaction (#35 §7); never inside one. */
     @Override
     public void deliverPending(int limit) {
         delivery.deliverPending(limit);
