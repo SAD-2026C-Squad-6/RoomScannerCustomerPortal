@@ -184,6 +184,16 @@ line extended (13 Dec paging, the open list).
   `RequireSignedIn`, a refresh refused with `CSRF_INVALID`, `useAvatarUpload` and the file-name fallback, `useRegister`,
   and the reset of the real stores on a session change; a signed-in customer opening `/login`; a comment that cookies
   and CSRF only work while `VITE_API_BASE_URL` is the same-origin `/api`.
+- [ ] **PR #109 (#86, Edward; Nhật Anh reviews, Tài lead check):** merges after #108. Tài's lead check 21 Dec: 234
+  tests, lint and build pass merged with `dev`; it follows #33 and the #43 plan (polling with a limit, same
+  Idempotency-Key on retries, the Stripe return is never proof). `premiumPurchaseStore` accepted as the sixth global
+  store (in `docs/team-rules.md`). **Edward:** add it and the "unknown" result state to §2.4 of
+  `payment-premium-pages.md`. **Fix after #108 merges (Nhật Anh raises it, Edward fixes it):** the store and the
+  `payment.attempt.*` keys are not cleared on a session change, so a second customer on the same tab inherits the
+  first one's Premium purchase and key; use #108's `resetOnSessionChange`.
+- [ ] **Edward (Sprint 4, from the PR #109 review):** check the Stripe address starts with `https:` before going there;
+  keep polling on `408` / `429`; `premiumPages.test.jsx` imports a payment file directly instead of through `index.js`;
+  tests for a second customer on the same tab and for key reuse after a `5xx`.
 - **Decided 21 Dec (PR #109, CP-MONEY-M01):** lost, stolen and fraud declines show only `card_declined`, as Stripe
   advises; every other decline shows its exact cause. Already written in `docs/frontend/payment-premium-pages.md` row 3.
 - [ ] **Tài (#79):** add the Stripe test cards to the backend README ("try a payment") and the demo script:
