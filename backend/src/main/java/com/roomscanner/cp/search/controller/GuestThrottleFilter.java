@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,7 +54,10 @@ public class GuestThrottleFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        // The path as the server decoded and tidied it, the same one Spring uses to find the controller.
+        // The raw request URI would let "/%73earch" (an encoded "s") reach /search without being counted.
+        // Tomcat puts the whole path in the servlet path; test requests (MockMvc) put it in the path info.
+        String path = request.getServletPath() + Objects.requireNonNullElse(request.getPathInfo(), "");
         return !GUEST_PATHS.contains(path) && !path.matches(ROOMS_PATH);
     }
 

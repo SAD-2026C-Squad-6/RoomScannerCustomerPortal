@@ -89,8 +89,24 @@ class GuestThrottleFilterTest {
         assertThat(call("/search", "10.0.0.1").getStatus()).isEqualTo(200);
     }
 
+    @Test
+    void anEncodedPathIsCountedToo() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            call("/search", "10.0.0.1");
+        }
+
+        // "/%73earch" is "/search" with the "s" encoded; the server decodes it before Spring picks the controller.
+        assertThat(call("/%73earch", "/search", "10.0.0.1").getStatus()).isEqualTo(429);
+    }
+
     private MockHttpServletResponse call(String path, String address) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        return call(path, path, address);
+    }
+
+    /** A call as the server hands it on: the raw URI as sent, and the decoded path as the servlet path. */
+    private MockHttpServletResponse call(String rawUri, String decodedPath, String address) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", rawUri);
+        request.setServletPath(decodedPath);
         request.setRemoteAddr(address);
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(request, response, new MockFilterChain());
