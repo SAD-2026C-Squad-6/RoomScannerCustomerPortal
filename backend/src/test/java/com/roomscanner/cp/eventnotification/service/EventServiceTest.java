@@ -59,9 +59,7 @@ class EventServiceTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("INSERT INTO country (country_code, name) VALUES ('AU', 'Australia'), ('VN', 'Vietnam')");
-        jdbc.update("INSERT INTO city (city_id, country_code, name, time_zone) VALUES "
-                + "('AU-SYD', 'AU', 'Sydney', 'Australia/Sydney'), ('VN-HCM', 'VN', 'Ho Chi Minh City', 'Asia/Ho_Chi_Minh')");
+        // Countries and the cities AU-SYD and VN-HCM come from the reference-data migration (#30).
         account(PREMIUM, "412345602", "CUSTOMER");
         account(STANDARD, "412345601", "CUSTOMER");
         account(ADMIN, "412345608", "ADMIN");

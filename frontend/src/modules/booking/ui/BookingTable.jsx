@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
 import { ErrorBox } from '../../../shared/ui'
 import { useMyBookings } from '../hooks/useMyBookings'
-import { BookingCard } from './my-booking/BookingCard'
+import { BookingCard } from './my-bookings/BookingCard'
 
 // "My bookings": the three groups of the wireframe, one BookingCard per booking.
 // The backend does the grouping (GET /bookings/me); this only shows it.
