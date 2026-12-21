@@ -72,18 +72,25 @@ database:
 - Like the dev customer, they exist only when `dev` is the sole active profile, so they can never grant Premium in a
   deployed build. #84 and #85 delete them.
 
-## Stubs for notifications (#74)
+## Notifications (#88)
 
-Until the real notifications land (#88) and the WebSocket (#42), stand-ins let other modules call these interfaces. They
-only write a log line, with ids, types and dates, never an email address or a notice's text:
+The inbox (`GET /notifications`, `POST /notifications/{notificationId}/read`) and `eventnotification.api.NotificationApi`
+are real. A notice is saved in the caller's transaction with one `core_outbox` row, and `deliverPending` sends it after
+the commit: in-app through `NotificationPusher`, booking-confirmed and Premium-expired emails through Mailtrap. A failed
+send is retried after 1, 5, 15 and 60 seconds, then marked `FAILED`; the inbox row always stays.
 
-- `eventnotification.api.NotificationApi`: accepts every notice; nothing is saved or sent.
-- `eventnotification.api.NotificationPusher`: answers `OFFLINE`, because no browser can be connected yet.
-- `shared.email.EmailSender`: sends nothing.
-- Unlike the Premium and Events stubs, they are active in **every** profile: they can't grant anything, and a module that
-  needs `NotificationApi` must also start outside `dev`. #88 deletes the first and the last, the WebSocket adapter the
-  second.
-- `NotificationPushEligibility` has no stub. Nobody calls it before #88.
+- **Mailtrap:** put the login of the Mailtrap Email Testing inbox in `infra/.env` (`MAIL_USERNAME`, `MAIL_PASSWORD`),
+  never in Git. Without it the app still starts and `/actuator/health` stays UP; emails fail, are retried, then marked
+  `FAILED`. Emails go to the Mailtrap inbox, never to a real address.
+- **Delivery timer:** until the job runner exists, a timer calls `deliverPending(50)` every 5 seconds. Switch it off
+  with `CP_NOTIFICATIONS_DELIVERY_TIMER=false`.
+- **Still a stand-in:** `NotificationPusher` answers `OFFLINE` in every profile (no browser can be connected yet), so an
+  in-app notice is marked `SENT` and the customer sees it in the inbox. The WebSocket adapter (#42) deletes it.
+- **Other modules' interfaces** are taken only when they exist (outside `dev` they don't yet):
+  no `PremiumApi` (#84) means nobody is Premium, so event notices are hidden from the inbox;
+  no `EventApi` (#85) means an event notice can't be checked, so saving or sending it throws and is retried;
+  no `AccountApi` (#96) or no address means the email is marked `FAILED` at once.
+- Nothing is logged with an email address or a notice's text; a failed send keeps only the error type.
 
 ## Prerequisites
 
