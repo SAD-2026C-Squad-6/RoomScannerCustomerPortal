@@ -26,15 +26,17 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-37`, `-70`, `-75`, `-96`, `-97`, `-104`, `-105` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
-| | Review PR #107 (#30 seed loader) and answer its 4 questions | [Seed and dev user](#seed-and-dev-user) |
+| | Re-check PR #107 (the lists are a migration now) and approve; review PR #110 (#80 search) and answer its 2 questions | [Seed and dev user](#seed-and-dev-user), [Code notes](#code-notes) |
+| | #79: the quote checks from Minh's PR #103 review; dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
-| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. Then: rebase #96 after #74 (PR #104) merges (#95 is in), mark it ready | [Code notes](#code-notes) |
-| | Review PR #103 (#75 files: `shared_reference`, `bookingpayment_orders`, `bookingpayment_payments`); Nhật Anh reviews the #77 files | [Seed and dev user](#seed-and-dev-user) |
+| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. #104 is merged: rebase #96 and #97 on `dev`, mark them ready | [Code notes](#code-notes) |
+| | Review PR #110 (#80 search); its question 1 is yours: use `LoginSource` for the visitor's address | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Code of the Premium & events module (#73, #84, #85): `BookingPaymentApi` is on `dev` now (#93), take it as a normal constructor parameter | [Code notes](#code-notes) |
-| **Nhật Anh** | #30 seed loader: PR #107 open, merges after #103 and #105; Tài answers its 4 questions | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | #30 seed loader: PR #107 fixed, waits for Tài's approval. #80: PR #110 open. #88 in progress | [Seed and dev user](#seed-and-dev-user) |
+| | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
 | | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); **Write review** must say which booking (#46); reset `hasChanged` when All reviews closes | [Open design PRs](#open-design-prs) |
 | **Everyone** | Backend reviews: check the five module rules in `docs/team-rules.md` §2 by hand until #102 merges | [Code notes](#code-notes) |
@@ -87,18 +89,18 @@ line extended (13 Dec paging, the open list).
 
 ## Seed and dev user
 
-- [ ] **PR #103 (#75 + #77 migrations, opened 20 Dec):** one PR because `payment_attempt` points at
-  `premium_subscription`. Minh reviews the #75 files, Nhật Anh the #77 files (`premium_subscription`, `events`). Once
-  merged, #105 (#78) and #107 (#30) follow; Docker evidence can be added then (#81 is merged).
-- [ ] **PR #107 (#30 seed loader, Nhật Anh; Tài reviews):** opened 20 Dec, built on #105, so it merges after #103 and
-  #105. Loads the #32 seed in the `dev` profile only (138 tests pass). **Tài answers 4 questions:** (1) is a local `dev`
+- [ ] **PR #107 (#30 seed loader, Nhật Anh; Tài reviews):** opened 20 Dec; #103 and #105 are merged, so it can merge
+  once approved. Loads the #32 seed in the `dev` profile only (138 tests pass). **Tài answers 4 questions:** (1) is a local `dev`
   run on an empty Docker database enough as evidence (the 20 Dec team rule says yes); (2) should countries, currencies
   and cities move to a normal migration later; (3) `room_snapshot` field names `providerName`, `roomName`, `roomType`,
   `images` for #79; (4) seed bookings B2 – B4 are unfinished on purpose, so the resend job must work from
   `kafka_request`.
   Tài's first review 21 Dec: 163 tests pass merged with `dev`; the seed matches the #32 plan and the #39 fake PP data.
   **Fix before merge:** countries, currencies and cities load only in `dev`, so in Docker and every other profile the
-  lists are empty and registration (#82) can't work: move them into a normal `V…` migration.
+  lists are empty and registration (#82) can't work: move them into a normal `V…` migration. **Fixed 21 Dec**
+  (`V202612181500__reference_data.sql`, plus a test that a start without `dev` has the lists but no test rows): Tài
+  re-checks and approves. The old comments in `V202612140100` and `V202612180900` still say the rows come from the
+  seed; they stay, because changing an applied migration breaks Flyway.
 - [ ] **Tài (#79, Sprint 4 partner link):** the resend job reads only `kafka_request`, never the order or command status;
   the seed leaves B2 – B4 unfinished on purpose (#32 plan, PR #107).
 - [ ] **Everyone, before the demo and each `dev` run used as evidence:** `docker compose down -v`, then start
@@ -126,7 +128,7 @@ line extended (13 Dec paging, the open list).
   for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
 - [ ] **Tài:** reply to Nhật Anh on his module-boundary findings: #74 goes ahead unchanged, option A with card #102
   (can he take it?), repositories stay in `repository/`, no Java Modules.
-- [ ] **Minh, before #88 merges (from the PR #90 review, 20 Dec):** `AccountApi` exists only under the dev fixture, so
+- [ ] **Minh, before #88 merges (from the PR #90 review, 20 Dec; done in #96 at `4519ad8`, lands when #96 merges):** `AccountApi` exists only under the dev fixture, so
   once notifications (#88) injects it the app won't start in any other profile, including the default context test in
   CI. Add the real `emailOf` (reads `account.email_normalized` for the customer, every profile) in a small follow-up or
   in #96, and remove `emailOf` from `SeededCustomerLookup` in the same change (or dev gets two beans). This also gives
@@ -143,37 +145,52 @@ line extended (13 Dec paging, the open list).
      second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
   4. Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
   5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
-- [ ] **PR #104 (#74, Nhật Anh; Minh reviews):** opened 20 Dec, the #74 commits on their own. Tài's lead check: 63
-  tests pass merged with `dev`, the interfaces match #35 §4 – §6, no conflict with #93, #95 or #103. Waiting for
-  Minh's approval (#95 is merged). Then #96 and #97 follow.
-- [ ] **PR #105 (#78, Nhật Anh; Minh reviews):** opened 20 Dec, built on PR #103, so it merges right after #103.
-  Tài's lead check: 125 tests pass merged with `dev` (24 for these tables), columns, values and rules match dictionary
-  §8, slot `V202612181400` is the last one as planned. Docker evidence (empty database, second start changes nothing)
-  once #103 is in (#95 is merged).
+- [ ] **Tài (#79, from Minh's PR #103 review):** the database accepts three wrong quote / order combinations on a
+  STANDARD order: a changed currency, a discount with both package fields empty, and package fields on STANDARD. G4 and
+  External §7a rule them out: reject all three when the quote comes in, add negative tests, and consider a named
+  database check.
+- [ ] **Tài (data dictionary, from the PR #105 and #103 reviews):** §8, near line 374, still says some notices have no
+  subject; since `ck_notification_subject` every notice has exactly one. Also decide whether an unpaid purchase may
+  have `starts_at` without `ends_at` (the table and the dictionary both allow it today).
+- [ ] **Edward (#85, from Nhật Anh's PR #103 review):** take `created_at` and `notify_at` of a favourite from the same
+  clock value, or a notice that is due at once can break `ck_event_favorite_notify_after_created`.
+- [ ] **Nhật Anh (#88, from Minh's PR #104 and #105 reviews):** use a real lower-case UUID for `providerId` in
+  `NotificationViewJsonTest` and check the partner's values before saving suggestions; save the suggestions and the
+  outbox row only when the notice was really inserted (not skipped by `dedupe_key`); check in the service that the notice
+  belongs to the customer.
+- [ ] **PR #110 (#80 search, Nhật Anh; Tài and Minh review):** opened 21 Dec, built on #107, so it merges after #107.
+  `/cities`, `/search`, `/providers/{id}/rooms` on the PP stub; `504 PARTNER_TIMEOUT`, `502 PARTNER_UNAVAILABLE`; guests
+  limited to 60 calls a minute (`429 SEARCH_RATE_LIMITED`). Questions: (1) Minh: use `LoginSource` (#96) for the real
+  address behind nginx; (2) Tài: is `SEARCH_RATE_LIMITED` fine; (3) Tài: do the two partner codes suit #79's quote.
 - [ ] **Nhật Anh (#88, Sprint 4):** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
   NULL` per customer; add a partial index for it in #88's own migration if the query plan needs it.
 - [ ] **Nhật Anh (#88) and whoever builds #42:** the #74 stubs run in **every** profile with no switch, so the real
   classes must delete them in the same PR or the app finds two beans and won't start: #88 deletes `NotificationApiStub`
   and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean
   yet: add it in #88 before anything injects it (Minh's note on card #74).
-- [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** still a draft that carries
-  Nhật Anh's unmerged #74 commits (#95 is on `dev` now). Merge order: #95 ✓ (21 Dec) → the #74 PR (#104, waits for Minh's
-  approval) → Minh rebases #96 on `dev`, marks it ready → review → merge. Tài's first review 20 Dec: 78 tests
+- [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** still a draft. #95 and #104 are
+  merged (21 Dec), so Minh rebases #96 on `dev`, marks it ready → Tài re-reviews → merge. Minh's fixes (21 Dec,
+  `4519ad8`): the database `AccountApi` gives A1 and A2 an email in `dev`, separate per-source limits on login,
+  register, activate and refresh, key file and same-host proxy points. Tài's first review 20 Dec: 78 tests
   pass merged with `dev`; it also brings the real `AccountApi.emailOf` (`IdentityQueries`), which unblocks #88.
-- [ ] **Tài (contract lock 2):** add the three error codes #96 uses that the Internal contract doesn't list:
-  `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only).
+- [ ] **Tài (contract lock 2):** add the error codes #96 uses that the Internal contract doesn't list:
+  `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only), `429 AUTH_RATE_LIMITED`
+  (register, activate, refresh: refused before anything was written). From #110 once agreed: `429 SEARCH_RATE_LIMITED`,
+  `504 PARTNER_TIMEOUT`.
+- [ ] **Edward (#108, from Minh's #96 follow-up):** `429 AUTH_RATE_LIMITED` on register, activate or refresh means
+  nothing happened yet: keep what the customer was doing, show `Retry-After` and let them try again after it.
+  `refreshOutcome` must not treat it as "unknown" (that ends the session), and `useActivate` needs a retry state.
 - [ ] **Sprint 4 (Minh with #88, Nhật Anh):** "resend activation email". If the email fails after registration, the
   account stays pending and a new try gets `409 DUPLICATE_EMAIL`, so the customer is stuck for 24 h. Needs an endpoint
   (or retry in #88's delivery) and a line in the contract.
-- [ ] **Sprint 4 (Minh), if not fixed in #96:** a per-source limit on `/auth/register`, `/auth/activate` and
-  `/auth/refresh` (only login is limited; each register runs Argon2 and sends an email).
 - [ ] **PR #97 (#83, Minh; Tài reviews backend, Edward the frontend side):** draft stacked on #96; merges right after
-  it. Tài's first review 20 Dec: 88 tests pass merged with `dev`; every card #83 item is covered.
+  it. Tài's first review 20 Dec: 88 tests pass merged with `dev`; every card #83 item is covered. Minh's fixes (21 Dec,
+  `8497cf5`): the edit is saved before it is shown, at most 2 avatar decodes at once (`Retry-After` 1 s), `image/jpg`
+  and bytes after the JPEG end accepted. For #87: on a 503 or a lost answer to the profile save, GET the profile
+  before trying again.
 - [ ] **Edward (#87):** the avatar upload must send a real file name ending in `.jpg`, `.jpeg` or `.png`
   (`formData.append('file', file, 'avatar.jpg')`). The backend checks that the name matches the bytes, so a cropped
   canvas blob sent as plain `blob` gets `415`.
-- [ ] **Sprint 4 (Minh), if not fixed in #97:** limit how many avatars are decoded at once (one 16-megapixel image is
-  about 64 MB in memory; a few at the same moment can exhaust the heap), or lower the pixel limit with a contract note.
 - [ ] **PR #108 (#87, Edward; Nhật Anh reviews, Tài lead check):** opened 20 Dec, merges before #109 (both edit
   `shared/ui/index.js`: whoever merges second keeps both lines). Tài's lead check 21 Dec: 248 tests, lint and build pass
   merged with `dev`; session handling matches #96 (token only in memory, one shared refresh, `REFRESH_OUTCOME_UNKNOWN`
@@ -238,6 +255,14 @@ the PNGs.
 ## Done
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
+
+- **21 Dec — #75 and #77 migrations** merged (PR #103, Tài): Minh approved the #75 files (126 tests, the 18 tables
+  compared with the dictionary on an empty PostgreSQL 17), Nhật Anh reviewed the #77 files (no blockers). Cards #75 and
+  #77 → Staging. Follow-ups for #79, #85 and the dictionary are in Code notes.
+- **21 Dec — #74 notification, push and email interfaces** merged (PR #104, Nhật Anh): Tài's lead check, Minh approved
+  (88 tests). Card #74 → Staging. Unblocks #96 and #97.
+- **21 Dec — #78 notification tables** merged (PR #105, Nhật Anh): Tài's lead check, Minh approved (150 tests; the same
+  notice inserted twice leaves one row per channel). Card #78 → Staging. Sprint 3 migrations are complete.
 
 - **21 Dec — #81 backend and frontend Dockerfiles** merged (PR #95, Minh): Tài's lead check and Edward's review both ran
   the whole stack in Compose. Card #81 → Staging. The nginx pin moves to Sprint 4 (Open design PRs).
