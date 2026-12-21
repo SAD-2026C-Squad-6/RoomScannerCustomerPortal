@@ -138,6 +138,13 @@ class StubPartnerClient implements PartnerClient {
                 .orElseThrow(() -> notFound("Unknown provider."));
         checkStay(requireCity(provider.cityId()), query.checkIn(), query.checkOut());
         Wanted wanted = Wanted.from(query);
+        // The room list takes the search's filters (External §4): a city or provider type that doesn't match
+        // this provider leaves no rooms, not an error (Tài, card #72, 21 Dec).
+        boolean otherCity = !provider.cityId().equals(query.cityId());
+        boolean otherType = !wanted.providerTypes.isEmpty() && !wanted.providerTypes.contains(provider.type());
+        if (otherCity || otherType) {
+            return new RoomList(List.of(), null);
+        }
 
         List<Room> rooms = provider.rooms().stream()
                 .filter(r -> !wanted.hasRoomFilters() || wanted.score(r) > 0)

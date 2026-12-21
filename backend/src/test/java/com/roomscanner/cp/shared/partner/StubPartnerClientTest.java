@@ -66,6 +66,21 @@ class StubPartnerClientTest {
     }
 
     @Test
+    void theRoomListIsEmptyWhenTheCityOrProviderTypeDoesNotMatch() {
+        // Bondi Coast Suites is a RESORT in AU-SYD.
+        assertThat(rooms(query("AU-SYD", null, List.of(), 20, null))).hasSize(1);
+        assertThat(rooms(query("VN-HCM", null, List.of(), 20, null))).isEmpty();
+        assertThat(rooms(query("AU-SYD", "hotel", List.of(), 20, null))).isEmpty();
+        assertThat(rooms(new SearchQuery("VN-HCM", null, List.of("HOTEL"), List.of(), List.of(), CHECK_IN, CHECK_OUT,
+                null, 20))).isEmpty();
+    }
+
+    @Test
+    void anUnknownProviderIsStillNotFound() {
+        assertCode("NOT_FOUND", () -> partner.providerRooms("nobody", query("AU-SYD", null, List.of(), 20, null)));
+    }
+
+    @Test
     void aPremiumQuoteOnBondiTakesTenPercentOff() {
         Quote premium = partner.quote(quote(Tier.PREMIUM, BONDI, "room-bondi-double", 1));
         assertThat(premium.nights()).isEqualTo(3);
@@ -133,6 +148,10 @@ class StubPartnerClientTest {
 
     private List<String> names(SearchQuery query) {
         return partner.search(query).providers().stream().map(ProviderSummary::name).toList();
+    }
+
+    private List<PartnerClient.Room> rooms(SearchQuery query) {
+        return partner.providerRooms(BONDI, query).rooms();
     }
 
     private static SearchQuery query(String cityId, String keyword, List<String> amenities, int pageSize,
