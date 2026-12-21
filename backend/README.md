@@ -63,6 +63,27 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 
+## Try search
+
+Guests may call these three, so no sign-in is needed (#80). Search and room lists come from the partner (PP) stub
+until the Kafka link in Sprint 4. The stub holds the seed providers, and it refuses a check-in in the past, so pick
+dates after today:
+
+```bash
+curl http://localhost:8080/cities
+curl "http://localhost:8080/search?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12&amenities=FREE_WIFI,KITCHEN"
+curl "http://localhost:8080/providers/a0000000-0000-4000-8000-000000000004/rooms?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12"
+```
+
+- **The answer is PP's, unchanged:** same order, same fields, `nextCursor` for the next page (`pageSize` 1 to 20,
+  default 20). CP checks only the shape: `cityId`, `checkIn` and `checkOut` are required. The date rules are PP's.
+- **When PP fails:** no answer within 5 s gives `504 PARTNER_TIMEOUT`; PP's 401 or 5xx gives `502 PARTNER_UNAVAILABLE`;
+  PP's 400 and 404 pass through unchanged. The stub never fails like this, so `SearchServiceTest` covers these cases.
+- **Speed limit:** 60 calls a minute per address to these three paths, then `429 SEARCH_RATE_LIMITED` with
+  `Retry-After`. To see it, start with a limit of 3 (`CP_SEARCH_GUEST_LIMIT=3 ./mvnw spring-boot:run`, PowerShell:
+  `$env:CP_SEARCH_GUEST_LIMIT = "3"`) and call `/cities` four times. Behind nginx (the Docker stack) every visitor
+  has nginx's address for now, so they share one count; this changes when the real address is read (#96).
+
 ## Build and test
 
 ```bash
@@ -135,6 +156,8 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
 - Codes the handler uses on its own: `VALIDATION_FAILED` (400), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404),
   `METHOD_NOT_ALLOWED` (405, with the `Allow` header), `INTERNAL_ERROR` (500; the cause goes to the log, never to
   the response).
+- Codes for a failing partner, in `CommonErrorCodes`: `PARTNER_TIMEOUT` (504) and `PARTNER_UNAVAILABLE` (502). Search
+  uses them; quotes can too.
 - **When the client must wait** (423 `ACCOUNT_LOCKED`, throttling): `throw new ApiException(...).retryAfter(duration);`
   adds `Retry-After` in seconds.
 
