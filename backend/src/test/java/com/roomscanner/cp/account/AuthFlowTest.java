@@ -298,7 +298,9 @@ class AuthFlowTest {
                 .header("Origin", "https://foreign.test")).andExpect(status().isForbidden());
         mvc.perform(write("/auth/refresh").content("{\"refreshToken\":\"x\"}")).andExpect(status().isBadRequest());
         mvc.perform(get("/customers/me")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/search")).andExpect(status().isNotFound());
+        // A guest reaches routing (404 before #80) or parameter validation (400 without dates).
+        mvc.perform(get("/search")).andExpect(result ->
+                assertThat(result.getResponse().getStatus()).isIn(404, 400));
     }
 
     @Test
