@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Mon 21 Dec 2026 (PRs #95, #93, #94, #106, then #103, #104 and #105 merged)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Mon 21 Dec 2026 (PRs #95, #93, #94, #106, then #103, #104, #105 and #107 merged)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -183,8 +183,8 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| #30 | Seed-data loader (Flyway dev location; the plan #32 is merged) | Sat 19 Dec | Review | | | **Do** |
-| #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** | | |
+| #30 | Seed-data loader (Flyway dev location; the plan #32 is merged) (PR #107) | Sat 19 Dec | Review ✓ 21 Dec (1 fix: the lists became a migration; approved) | | | **Do** ✓ 21 Dec |
+| #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** ✓ 21 Dec (they line up; no follow-up needed) | | |
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: fill §8 with Team 11's answers; joint connection test date (was Mon 21; no shared broker before the demo) | Mon 21 Dec | Review | **Do** | | |
 | #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |

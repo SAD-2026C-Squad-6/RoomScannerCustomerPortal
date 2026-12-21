@@ -24,18 +24,18 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: sprint review + retro (card #13), Sprint 3 planning, stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
-| | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-37`, `-70`, `-75`, `-96`, `-97`, `-104`, `-105` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
+| | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
-| | Re-check PR #107 (the lists are a migration now) and approve; review PR #110 (#80 search) and answer its 2 questions | [Seed and dev user](#seed-and-dev-user), [Code notes](#code-notes) |
+| | Review PR #110 (#80 search; #107 is merged, so it can go ahead) and answer its 2 questions | [Code notes](#code-notes) |
 | | #79: the quote checks from Minh's PR #103 review; dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
-| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. #104 is merged: rebase #96 and #97 on `dev`, mark them ready | [Code notes](#code-notes) |
+| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. #104 and #107 are merged: rebase #96 and #97 on `dev` (the `CpBackendApplicationTests` fix below), mark them ready | [Code notes](#code-notes) |
 | | Review PR #110 (#80 search); its question 1 is yours: use `LoginSource` for the visitor's address | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
-| | #29 (Staging): Docker evidence; small follow-up PR only if the seed and the dev user don't line up | [Seed and dev user](#seed-and-dev-user) |
+| | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Code of the Premium & events module (#73, #84, #85): `BookingPaymentApi` is on `dev` now (#93), take it as a normal constructor parameter | [Code notes](#code-notes) |
-| **Nhật Anh** | #30 seed loader: PR #107 fixed, waits for Tài's approval. #80: PR #110 open. #88 in progress | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 open. #88 in progress | [Seed and dev user](#seed-and-dev-user) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
 | | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); **Write review** must say which booking (#46); reset `hasChanged` when All reviews closes | [Open design PRs](#open-design-prs) |
@@ -89,26 +89,16 @@ line extended (13 Dec paging, the open list).
 
 ## Seed and dev user
 
-- [ ] **PR #107 (#30 seed loader, Nhật Anh; Tài reviews):** opened 20 Dec; #103 and #105 are merged, so it can merge
-  once approved. Loads the #32 seed in the `dev` profile only (138 tests pass). **Tài answers 4 questions:** (1) is a local `dev`
-  run on an empty Docker database enough as evidence (the 20 Dec team rule says yes); (2) should countries, currencies
-  and cities move to a normal migration later; (3) `room_snapshot` field names `providerName`, `roomName`, `roomType`,
-  `images` for #79; (4) seed bookings B2 – B4 are unfinished on purpose, so the resend job must work from
-  `kafka_request`.
-  Tài's first review 21 Dec: 163 tests pass merged with `dev`; the seed matches the #32 plan and the #39 fake PP data.
-  **Fix before merge:** countries, currencies and cities load only in `dev`, so in Docker and every other profile the
-  lists are empty and registration (#82) can't work: move them into a normal `V…` migration. **Fixed 21 Dec**
-  (`V202612181500__reference_data.sql`, plus a test that a start without `dev` has the lists but no test rows): Tài
-  re-checks and approves. The old comments in `V202612140100` and `V202612180900` still say the rows come from the
-  seed; they stay, because changing an applied migration breaks Flyway.
+- [ ] **Nhật Anh (#30):** update the PR #107 description, the card's evidence: it still lists `R__seed_1_reference.sql`,
+  says other profiles get empty tables and quotes 138 tests (asked in Tài's approval, 21 Dec).
+- [ ] **Minh (#96, #97, #99 – #101), after #107:** `CpBackendApplicationTests.countriesComeFromTheDatabaseSortedByName`
+  on these branches adds VN and AU and expects AU first; now all 249 countries come from the migration, so it fails and the
+  file conflicts. When rebasing, take `dev`'s version and add back `defaultProfileHasTheRecipientLookupButNoDevIdentity`.
+  The other country inserts already use `ON CONFLICT DO NOTHING` (heads-up posted on PR #96, 21 Dec).
 - [ ] **Tài (#79, Sprint 4 partner link):** the resend job reads only `kafka_request`, never the order or command status;
   the seed leaves B2 – B4 unfinished on purpose (#32 plan, PR #107).
 - [ ] **Everyone, before the demo and each `dev` run used as evidence:** `docker compose down -v`, then start
   again. Seed dates are set at loading time, and changing a seed file doesn't update rows that are already there.
-- [ ] **Minh (#29):** PR #67 is merged but the card stays in Staging. When the seed loader lands, if the two sides don't
-  line up (A1 id and email, the active and activated conditions, the route lists), #29 gets a small follow-up PR before it
-  moves to Deployment; the seed only changes if the #32 plan is wrong. The dev filter only wraps the request
-  (`getUserPrincipal`), because Spring Security isn't on the classpath yet: card #82 replaces it when Security arrives.
 - [ ] **Minh:** Docker evidence on card #29 (#81 is merged, so it can be added now).
 
 ## Code notes
@@ -158,7 +148,8 @@ line extended (13 Dec paging, the open list).
   `NotificationViewJsonTest` and check the partner's values before saving suggestions; save the suggestions and the
   outbox row only when the notice was really inserted (not skipped by `dedupe_key`); check in the service that the notice
   belongs to the customer.
-- [ ] **PR #110 (#80 search, Nhật Anh; Tài and Minh review):** opened 21 Dec, built on #107, so it merges after #107.
+- [ ] **PR #110 (#80 search, Nhật Anh; Tài and Minh review):** opened 21 Dec, built on #107 (merged
+  21 Dec), so it can merge once approved.
   `/cities`, `/search`, `/providers/{id}/rooms` on the PP stub; `504 PARTNER_TIMEOUT`, `502 PARTNER_UNAVAILABLE`; guests
   limited to 60 calls a minute (`429 SEARCH_RATE_LIMITED`). Questions: (1) Minh: use `LoginSource` (#96) for the real
   address behind nginx; (2) Tài: is `SEARCH_RATE_LIMITED` fine; (3) Tài: do the two partner codes suit #79's quote.
@@ -256,6 +247,12 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **21 Dec — #30 seed loader** merged (PR #107, Nhật Anh): Tài's review asked for one fix: countries, currencies and
+  cities moved from the seed into the migration `V202612181500__reference_data.sql`, so every profile has them. Re-check:
+  172 tests pass merged with `dev`; the password hashes and activation token match #96. GitHub showed a false conflict
+  (the branch had copies of the #103 and #105 commits), so Tài merged `dev` into the branch and re-approved. The seed
+  loads only in `dev`. Card #30 → Staging. **#29 closes too:** a #107 test proves the dev user is the seeded A1, so no
+  follow-up PR is needed.
 - **21 Dec — #75 and #77 migrations** merged (PR #103, Tài): Minh approved the #75 files (126 tests, the 18 tables
   compared with the dictionary on an empty PostgreSQL 17), Nhật Anh reviewed the #77 files (no blockers). Cards #75 and
   #77 → Staging. Follow-ups for #79, #85 and the dictionary are in Code notes.
