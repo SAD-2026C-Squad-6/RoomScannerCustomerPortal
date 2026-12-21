@@ -34,7 +34,6 @@ class AccountMigrationTest {
 
     @BeforeEach
     void insertCustomer() {
-        jdbc.update("INSERT INTO country (country_code, name) VALUES ('AU', 'Australia') ON CONFLICT DO NOTHING");
         jdbc.update("""
                 INSERT INTO account (account_id, email_normalized, calling_code, national_number,
                                      auth_method, password_hash, role, status, activated_at)

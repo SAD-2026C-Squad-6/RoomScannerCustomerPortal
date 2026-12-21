@@ -35,11 +35,7 @@ class PremiumEventMigrationTest {
     JdbcTemplate jdbc;
 
     @BeforeEach
-    void insertCustomerAdminAndCity() {
-        jdbc.update("INSERT INTO country (country_code, name) VALUES ('AU', 'Australia')");
-        jdbc.update("INSERT INTO currency (code, minor_unit_exponent, name) VALUES ('USD', 2, 'US dollar')");
-        jdbc.update("INSERT INTO city (city_id, country_code, name, time_zone) VALUES "
-                + "('AU-SYD', 'AU', 'Sydney', 'Australia/Sydney')");
+    void insertCustomerAndAdmin() {
         jdbc.update("""
                 INSERT INTO account (account_id, email_normalized, calling_code, national_number,
                                      auth_method, password_hash, role, status, activated_at)
