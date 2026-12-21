@@ -125,9 +125,12 @@ class StubPartnerClient implements PartnerClient {
                 .toList();
 
         int from = offset(query.cursor());
+        if (from >= matches.size()) {
+            return new SearchResult(List.of(), null); // past the end: checked first, so from + size can't overflow
+        }
         int to = Math.min(matches.size(), from + pageSize(query));
         String next = to < matches.size() ? String.valueOf(to) : null;
-        return new SearchResult(from >= matches.size() ? List.of() : matches.subList(from, to), next);
+        return new SearchResult(matches.subList(from, to), next);
     }
 
     @Override
@@ -158,9 +161,12 @@ class StubPartnerClient implements PartnerClient {
                 .toList();
 
         int from = offset(query.cursor());
+        if (from >= rooms.size()) {
+            return new RoomList(List.of(), null); // past the end: checked first, so from + size can't overflow
+        }
         int to = Math.min(rooms.size(), from + pageSize(query));
         String next = to < rooms.size() ? String.valueOf(to) : null;
-        return new RoomList(from >= rooms.size() ? List.of() : rooms.subList(from, to), next);
+        return new RoomList(rooms.subList(from, to), next);
     }
 
     @Override

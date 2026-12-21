@@ -56,6 +56,19 @@ class StubPartnerClientTest {
     }
 
     @Test
+    void aCursorPastTheEndGivesAnEmptyLastPage() {
+        String largest = String.valueOf(Integer.MAX_VALUE); // from + 20 would overflow to a negative cursor
+
+        var search = partner.search(query("VN-HCM", null, List.of(), 20, largest));
+        assertThat(search.providers()).isEmpty();
+        assertThat(search.nextCursor()).isNull();
+
+        var rooms = partner.providerRooms(BONDI, query("AU-SYD", null, List.of(), 20, largest));
+        assertThat(rooms.rooms()).isEmpty();
+        assertThat(rooms.nextCursor()).isNull();
+    }
+
+    @Test
     void everyAmenityCodeAppearsSomewhere() {
         assertThat(partner.cities().stream()
                 .flatMap(c -> partner.search(query(c.cityId(), null, List.of(), 20, null)).providers().stream())
