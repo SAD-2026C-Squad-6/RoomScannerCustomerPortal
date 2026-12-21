@@ -7,9 +7,9 @@ import com.roomscanner.cp.account.dto.AccountRequests.Session;
 import com.roomscanner.cp.shared.security.AccessTokens;
 
 public interface AuthInternalApi {
-    Registration register(Register request);
-    Registration activate(String token);
+    Registration register(Register request, String source);
+    Registration activate(String token, String source);
     Session login(Login request, String source);
-    Session refresh(String cookie);
+    Session refresh(String cookie, String source);
     boolean logout(AccessTokens.Verified access, String cookie);
 }

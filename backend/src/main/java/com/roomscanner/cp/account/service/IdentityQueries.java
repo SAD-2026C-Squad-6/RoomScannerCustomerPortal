@@ -4,9 +4,7 @@ import com.roomscanner.cp.account.api.AccountApi;
 import com.roomscanner.cp.account.api.SessionLookup;
 import com.roomscanner.cp.account.repository.IdentityRepository;
 import java.time.Clock;
-
 import java.util.UUID;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -30,7 +28,6 @@ class IdentityQueries {
     }
 
     @Bean
-    @ConditionalOnMissingBean(AccountApi.class)
     AccountApi accountApi(IdentityRepository identities) {
         return identities::recipient;
     }

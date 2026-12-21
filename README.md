@@ -32,11 +32,11 @@ With the data stores running, start the backend from `backend/` on your own mach
 ```
 
 In PowerShell use `./mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"`.
-Keep both the backend and the Vite proxy local. Never expose this mode through a shared proxy, tunnel or deployment.
+Only use this mode directly over loopback. Never expose it via a proxy (including local Vite), tunnel or deployment.
 
 - Only an explicit, sole active `dev` profile enables the fixture. No profile, a default profile called dev,
   any mixed profile (including dev with prod) and `CP_DEV_CUSTOMER_ENABLED=false` all leave the
-  filter, Account lookup and its repository unregistered.
+  filter, DevCustomerLookup and its fixture repository unregistered.
   Restart without `dev` or disable it before testing real login.
 - Local customer routes in the #40 access matrix get A1 when the request has no identity or credentials.
   Try `curl -i http://127.0.0.1:8080/customers/me` without bearer or session cookies. Existing credentials follow the
@@ -50,12 +50,12 @@ Keep both the backend and the Vite proxy local. Never expose this mode through a
   missing/inactive A1 gives `503 DEV_CUSTOMER_UNAVAILABLE`. Check migrations and the #30 loader.
   The fixture never inserts seed rows. With A1 available but no profile controller yet, that request reaches
   the framework and returns 404. Once the controller lands, expect A1's profile.
-- The same dev fixture supplies `account.api.AccountApi.emailOf(customerId)` for notification tests (#71).
-  It returns A1's test email for A1 only, even before #30 loads the seed. Other IDs return `Optional.empty()`.
-  This lookup never grants an identity. The request filter still checks the database as described above.
+- AccountApi.emailOf reads active customer addresses from PostgreSQL in every profile (#82).
+  A missing customer has no address. Database failures propagate to the delivery worker for retry.
+  Only the request fixture selects A1. Looking up an address never signs anyone in.
 - This is a backend fixture only. The frontend still redirects signed-out users and sends a bearer when signed in.
-  For local proxy requests, start Vite with `VITE_USE_MOCKS=false` and `BACKEND_URL=http://127.0.0.1:8080`.
-  Calling the API directly avoids the frontend login guard.
+  Use this fixture only directly on loopback, never behind a same-host proxy. For Vite or nginx,
+  disable the fixture and sign in with a real account. Otherwise all proxied requests can appear local.
 - Run `./mvnw verify` with Docker running. The tests use temporary PostgreSQL tables and a test-only
   controller, so they work before the seed loader lands. No diagnostic HTTP endpoint is added to the app.
 

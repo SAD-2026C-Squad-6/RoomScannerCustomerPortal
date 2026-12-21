@@ -1,5 +1,6 @@
 package com.roomscanner.cp;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -7,7 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.roomscanner.cp.account.repository.Country;
 import com.roomscanner.cp.account.repository.CountryRepository;
 import java.util.List;
+import com.roomscanner.cp.account.api.AccountApi;
+import com.roomscanner.cp.account.api.DevCustomerLookup;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -38,6 +42,12 @@ class CpBackendApplicationTests {
                 .andExpect(jsonPath("$.countries[0].code").value("AU"))
                 .andExpect(jsonPath("$.countries[0].name").value("Australia"))
                 .andExpect(jsonPath("$.countries[1].code").value("VN"));
+    }
+
+    @Test
+    void defaultProfileHasTheRecipientLookupButNoDevIdentity(@Autowired ApplicationContext context) {
+        assertThat(context.getBeansOfType(AccountApi.class)).hasSize(1);
+        assertThat(context.getBeansOfType(DevCustomerLookup.class)).isEmpty();
     }
 
     @Test
