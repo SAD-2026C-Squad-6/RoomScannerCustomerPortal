@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.search.api.SearchApi;
 import com.roomscanner.cp.shared.error.ApiException;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,5 +51,41 @@ class SearchIntegrationTest {
     void anUnknownCityIsNotFound() {
         assertThatThrownBy(() -> search.timeZoneOf("XX-NONE"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("NOT_FOUND"));
+    }
+
+    // Through every layer to the partner stub (#72), which holds the seed providers.
+
+    @Test
+    void searchAnswersWithThePartnerStubsProviders() throws Exception {
+        mvc.perform(get("/search?cityId=AU-SYD&checkIn={in}&checkOut={out}", inTenDays(), inTenDays().plusDays(2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.providers.length()").value(2))
+                .andExpect(jsonPath("$.providers[0].name").value("Bondi Coast Suites"))
+                .andExpect(jsonPath("$.nextCursor").isEmpty());
+    }
+
+    @Test
+    void providerRoomsAnswerWithThatProvidersRooms() throws Exception {
+        mvc.perform(get("/providers/a0000000-0000-4000-8000-000000000004/rooms?cityId=AU-SYD&checkIn={in}&checkOut={out}",
+                        inTenDays(), inTenDays().plusDays(2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rooms[0].roomId").value("room-bondi-double"))
+                .andExpect(jsonPath("$.rooms[0].premiumDiscount.packageId").value("pkg_seed_p4_10"));
+    }
+
+    @Test
+    void thePartnersOwnErrorsPassThrough() throws Exception {
+        // A check-in in the past is refused by the partner with 400, and CP passes it on unchanged.
+        mvc.perform(get("/search?cityId=AU-SYD&checkIn=2020-01-01&checkOut=2020-01-03"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mvc.perform(get("/providers/nobody/rooms?cityId=AU-SYD&checkIn={in}&checkOut={out}",
+                        inTenDays(), inTenDays().plusDays(2)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    private static LocalDate inTenDays() {
+        return LocalDate.now().plusDays(10);
     }
 }
