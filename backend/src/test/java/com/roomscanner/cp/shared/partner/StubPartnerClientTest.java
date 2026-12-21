@@ -76,6 +76,18 @@ class StubPartnerClientTest {
     }
 
     @Test
+    void aValidQueryInAnotherCityGivesNoRoomsEvenWhenTheProviderIsAlreadyOnTheNextDay() {
+        // 13:30 UTC on 21 Dec: 20:30 on the 21st in Ho Chi Minh City, already 00:30 on the 22nd in Sydney.
+        PartnerClient atMidnight =
+                new StubPartnerClient(Clock.fixed(Instant.parse("2026-12-21T13:30:00Z"), ZoneOffset.UTC));
+        SearchQuery tonightInHcm = new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
+                LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 22), null, 20);
+
+        assertThat(atMidnight.search(tonightInHcm).providers()).isNotEmpty();
+        assertThat(atMidnight.providerRooms(BONDI, tonightInHcm).rooms()).isEmpty();
+    }
+
+    @Test
     void anUnknownProviderIsStillNotFound() {
         assertCode("NOT_FOUND", () -> partner.providerRooms("nobody", query("AU-SYD", null, List.of(), 20, null)));
     }
