@@ -1,8 +1,8 @@
 # Internal Meeting #9 — 22 Dec 2026 (Tue) · Sprint 3 review
 
 **Type:** Internal CP team meeting (TW-S04): Sprint 3 review and retro
-**Present:** _to confirm_
-**Held:** _to confirm_ (Discord call)
+**Present:** Huỳnh Ngọc Tài, Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (all four members)
+**Held:** Discord call, 22:00
 **Logged by:** Huỳnh Ngọc Tài _(notes only — no recording)_
 **Focus:** what Sprint 3 (15 – 21 Dec) delivered against [sprint planning #3](sprint%20planning%20%233%20(17-12).md), what
 is still open and why, the stand-up since [internal meeting #8](internal%20meeting%20%238%20(17-12).md), and the retro.
@@ -14,10 +14,10 @@ _Rows checked against the board and the PRs on 22 Dec._
 
 | Member | Did | Do | Blocks |
 |--------|-----|----|--------|
-| Ngọc Tài | Merged #72 (PR #93) and #75 + #77 (PR #103); opened PR #114 (#79 part 1: orders and My Bookings, 243 tests); reviewed and merged #90, #91, #92, #95, #104, #105, #107, #108 and #109; lead checks on #110 and #96 | #79 part 2 (Stripe) and part 3 (booking command); re-review #96; Team 11 answers and contract lock 2; open `dev` → `main` | _to confirm_ |
-| Kiếm Minh | Merged #71 (PR #90), #76 (PR #91) and #81 (PR #95); #82 ready for review (PR #96), #83 stacked on it (PR #97, draft); reviews on #104, #105, #110 and #111 | Merge #96, then #97; approve #110; review #114 (backend) | _to confirm_ |
-| Edward | Merged #73 (PR #92), #44 (PR #56), #87 (PR #108) and #86 (PR #109); opened PR #112 (#84 Premium) and PR #113 (#85 events, stacked on #112) | Fixes after review on #112 and #113; review #114 (frontend use) | _to confirm_ |
-| Nhật Anh | Merged #45 (PR #61), #89 (PR #94), #74 (PR #104), #78 (PR #105), #30 (PR #107) and the #46 mock fixes (PR #106); opened PR #110 (#80 search) and PR #111 (#88 notifications); reviewed #108 and #109 | Merge #110 and #111 after approval; #102 (module rules check) if confirmed tomorrow | _to confirm_ |
+| Ngọc Tài | Merged #72 (PR #93) and #75 + #77 (PR #103); opened PR #114 (#79 part 1: orders and My Bookings, 243 tests); reviewed and merged #90, #91, #92, #95, #104, #105, #107, #108 and #109; lead checks on #110 and #96 | #79 part 2 (Stripe) and part 3 (booking command); re-review #96; Team 11 answers and contract lock 2; open `dev` → `main` | No project blocker. Internship course takes time, so keeping up is harder |
+| Kiếm Minh | Merged #71 (PR #90), #76 (PR #91) and #81 (PR #95); #82 ready for review (PR #96), #83 stacked on it (PR #97, draft); reviews on #104, #105, #110 and #111 | Merge #96, then #97; approve #110; review #114 (backend) | None |
+| Edward | Merged #73 (PR #92), #44 (PR #56), #87 (PR #108) and #86 (PR #109); opened PR #112 (#84 Premium) and PR #113 (#85 events, stacked on #112) | Fixes after review on #112 and #113; review #114 (frontend use) | No project blocker. Recovering from an ear operation, so less time this week |
+| Nhật Anh | Merged #45 (PR #61), #89 (PR #94), #74 (PR #104), #78 (PR #105), #30 (PR #107) and the #46 mock fixes (PR #106); opened PR #110 (#80 search) and PR #111 (#88 notifications); reviewed #108 and #109 | Merge #110 and #111 after approval; #102 (module rules check) if confirmed tomorrow | No project blocker. Cyber security test coming up |
 
 ## Sprint 3 review
 
@@ -51,7 +51,7 @@ they could not all be reviewed and merged by Mon 21. About **29 of 58 points** a
 
 ## Retro
 
-_Tài's proposal from the sprint; each member adds or changes points._
+_Proposed by Tài and discussed with the whole team._
 
 - **Keep:** reviews with real test runs merged with `dev`; the team notes and the trackers updated on every merge; the
   shared Flyway order (no migration clashes); stub-first interfaces, so cards could start in parallel.
