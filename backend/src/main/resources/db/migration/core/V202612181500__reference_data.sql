@@ -1,6 +1,6 @@
--- Seed data 1 of 5 (#30): the lists that other rows point to. Plan: docs/data/32-seed-data-plan.md section 4.1.
--- Loaded by Flyway in the dev profile only, after all tables exist. The number in the file name sets the order.
--- ON CONFLICT DO NOTHING: a row that is already there is skipped, so loading twice changes nothing.
+-- Reference data (#30): the lists that other rows point to. Plan: docs/data/32-seed-data-plan.md section 4.1.
+-- A normal migration, so every profile has them, Docker included: a customer needs a country to register.
+-- ON CONFLICT DO NOTHING: a dev database that already loaded these rows from the old seed file skips them.
 
 -- All ISO 3166-1 countries: a customer may live in any of them.
 INSERT INTO country (country_code, name) VALUES

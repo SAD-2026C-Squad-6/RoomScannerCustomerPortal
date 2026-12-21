@@ -4,9 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.roomscanner.cp.account.repository.Country;
-import com.roomscanner.cp.account.repository.CountryRepository;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,18 +23,14 @@ class CpBackendApplicationTests {
     @Autowired
     MockMvc mvc;
 
-    @Autowired
-    CountryRepository countries;
-
     @Test
     void countriesComeFromTheDatabaseSortedByName() throws Exception {
-        countries.saveAll(List.of(new Country("VN", "Vietnam"), new Country("AU", "Australia")));
-
+        // The list comes from the reference-data migration (#30): all 249 ISO countries.
         mvc.perform(get("/countries"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.countries[0].code").value("AU"))
-                .andExpect(jsonPath("$.countries[0].name").value("Australia"))
-                .andExpect(jsonPath("$.countries[1].code").value("VN"));
+                .andExpect(jsonPath("$.countries.length()").value(249))
+                .andExpect(jsonPath("$.countries[0].code").value("AF"))
+                .andExpect(jsonPath("$.countries[0].name").value("Afghanistan"));
     }
 
     @Test
