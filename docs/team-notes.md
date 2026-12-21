@@ -29,14 +29,17 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
-| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. #104 and #107 are merged: rebase #96 and #97 on `dev` (the `CpBackendApplicationTests` fix below), mark them ready | [Code notes](#code-notes) |
+| | PR #96 approved by Tài (22 Dec), waiting for Edward's frontend-side review; after it merges, take #97 off draft | [Code notes](#code-notes) |
+| | Approve PR #110 (Nhật Anh fixed your last two points; asked 22 Dec) and review PR #111 (#88, added as reviewer 22 Dec) | [Code notes](#code-notes) |
 | | Review PR #114 (#79 orders and My Bookings, backend reviewer) | [Code notes](#code-notes) |
-| | Review PR #110 (#80 search, card reviewer): question 1 is yours (`LoginSource` for the visitor's address), plus Tài's 4 code points to check and post | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Review PR #114 (#79, frontend use: the 7f / 7g / 7j answers the booking pages read) | [Code notes](#code-notes) |
-| | Code of the Premium & events module (#73, #84, #85): `BookingPaymentApi` is on `dev` now (#93), take it as a normal constructor parameter | [Code notes](#code-notes) |
-| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 open. #88 in progress | [Seed and dev user](#seed-and-dev-user) |
+| | Frontend-side review of PR #96 (asked 22 Dec) | [Code notes](#code-notes) |
+| | PR #112 (#84) and PR #113 (#85): the fixes and tests from Tài's reviews (22 Dec), then merge #84 into #85 | [Code notes](#code-notes) |
+| | Docker evidence on #73, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111 waits for Minh's review | [Seed and dev user](#seed-and-dev-user) |
+| | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
 | | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); **Write review** must say which booking (#46); reset `hasChanged` when All reviews closes | [Open design PRs](#open-design-prs) |
@@ -86,7 +89,9 @@ line extended (13 Dec paging, the open list).
 - [ ] **Minh (Sprint 4, from the PR #95 review):** pin the nginx image (`nginx:stable-alpine` floats; `resolve` in
   `nginx.conf` needs ≥ 1.27.3). Edward suggests `nginx:1.30-alpine`.
 - [ ] **Everyone with a card in Staging:** #81 is merged, so Docker evidence can be added now, following the 20 Dec rule
-  in `docs/team-rules.md` (stack healthy, the card's migrations applied, what works without signing in).
+  in `docs/team-rules.md` (stack healthy, the card's migrations applied, what works without signing in). Owners were
+  asked on the cards on 22 Dec: #29 (Minh), #73, #86, #87 (Edward), #74 (Nhật Anh); #44 and #45 are design cards
+  ("Deployment check not applicable" if docs only). #72, #75, #77 are Tài's.
 
 ## Seed and dev user
 
@@ -104,11 +109,18 @@ line extended (13 Dec paging, the open list).
 
 ## Code notes
 
-- [ ] **Edward (#84):** Premium takes `BookingPaymentApi` normally (#33 §5.1); it is on `dev` since PR #93 (dev payment
-  stub, `502 PAYMENT_GATEWAY_UNAVAILABLE` fallback in other profiles), and the payment side takes `PremiumApi` through
-  `ObjectProvider`. Delete `DevPremiumStub` and `DevEventStub` in the same PR (or there are
-  two beans), test the `starts_at` / `ends_at` boundary, and pick up the 4 small points from the PR #92 review (a comment
-  that the stubs ignore `cp.dev-customer.enabled` on purpose, a README line, `at` ignored, a parameterized profile test).
+- [ ] **PR #112 (#84 Premium) and PR #113 (#85 events, stacked on #112), Edward; Tài reviews:** both reviewed 22 Dec as
+  comment reviews (no blockers in #113). Tested merged with `dev`: 187 and 198 tests; with #114 too: 258 and 269. Both
+  stubs are deleted (`DevPremiumStub` in #112, `DevEventStub` in #113), and the seed still makes A2 Premium.
+  **Edward, #112:** (1) lock per customer in `PremiumService.activate` before `findLastPeriod` (two purchases of one
+  customer activated at once hit `ex_premium_subscription_paid_overlap` and that webhook gets 500), with a test;
+  (2) README: remove the "Dev stubs for Premium and Events (#73)" section; tests for a payment exactly at the current
+  `ends_at` and for two tabs with two keys (201 + 409 `PAYMENT_IN_PROGRESS`).
+  **Edward, #113:** `@Size` on the admin event texts (`name`, `location`, `description`) and the limits in the data
+  dictionary; tests for a Sydney daylight-saving start day, 31 Mar (reminder on 30 Jan) and a customer getting 403 on
+  `POST /admin/events`. Then merge #84 into #85; Tài approves both and merges #112 → #113.
+  **Decided 22 Dec:** a repeated purchase key on a finished purchase answers 201 with its status and no `checkoutUrl`
+  (#86 already goes to the result page): add to 5a in contract lock 2.
 - [ ] **Tài (Sprint 4):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
   `markExpiryNotified`).
 - [ ] **Module rules check (#102, Sprint 4 day 1):** Nhật Anh's findings (19 Dec) showed the module rules were checked
@@ -154,17 +166,26 @@ line extended (13 Dec paging, the open list).
   5. After #82, a sign-in name that isn't a customer id gives 500 (`CurrentCustomer.of`); make it 401.
   6. No partner timeout on `POST /orders` yet (the stub answers at once): the real partner client (Sprint 4) adds it
      and `504 PARTNER_TIMEOUT`.
+  7. After #112 merges: use its shared `SignedIn` instead of `CurrentCustomer` (same job). After #96 merges: check that a
+     real login gives the customer's id.
+  8. #79 part 2 (Stripe): call `PremiumApi.recordFailure` when a Premium Stripe page expires unpaid, or that purchase
+     keeps blocking a new one (PR #112).
 - [ ] **Tài (data dictionary, from the PR #105 and #103 reviews):** §8, near line 374, still says some notices have no
   subject; since `ck_notification_subject` every notice has exactly one. Also decide whether an unpaid purchase may
   have `starts_at` without `ends_at` (the table and the dictionary both allow it today).
-- [ ] **Edward (#85, from Nhật Anh's PR #103 review):** take `created_at` and `notify_at` of a favourite from the same
-  clock value, or a notice that is due at once can break `ck_event_favorite_notify_after_created`.
+- [x] **Edward (#85, from Nhật Anh's PR #103 review):** take `created_at` and `notify_at` of a favourite from the same
+  clock value, or a notice that is due at once can break `ck_event_favorite_notify_after_created`. Done in PR #113.
+- [ ] **Nhật Anh (#88, Sprint 4, from the PR #113 review):** `claimDueFavorites` only reads, with no claim, so two
+  scheduler copies could send the same reminder. Claim the rows (for example `FOR UPDATE SKIP LOCKED` or a claimed-at
+  column) when the reminder sender is built.
 - [ ] **Nhật Anh (#88, from Minh's PR #104 and #105 reviews):** use a real lower-case UUID for `providerId` in
   `NotificationViewJsonTest` and check the partner's values before saving suggestions; save the suggestions and the
   outbox row only when the notice was really inserted (not skipped by `dedupe_key`); check in the service that the notice
   belongs to the customer.
 - [ ] **PR #110 (#80 search, Nhật Anh; Tài and Minh review):** opened 21 Dec, built on #107 (merged
   21 Dec), so it can merge once approved.
+  **22 Dec:** Minh's recheck (21 Dec) passed with two small stub cases, which Nhật Anh fixed in the last three commits;
+  Minh was asked to approve. Then it merges, before #114 (both edit the partner stub).
   `/cities`, `/search`, `/providers/{id}/rooms` on the PP stub; `504 PARTNER_TIMEOUT`, `502 PARTNER_UNAVAILABLE`; guests
   limited to 60 calls a minute (`429 SEARCH_RATE_LIMITED`). Questions: (1) Minh: use `LoginSource` (#96) for the real
   address behind nginx; (2) and (3) answered by Tài 21 Dec: yes to `SEARCH_RATE_LIMITED`, yes to both partner codes for
@@ -187,16 +208,21 @@ line extended (13 Dec paging, the open list).
   classes must delete them in the same PR or the app finds two beans and won't start: #88 deletes `NotificationApiStub`
   and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean
   yet: add it in #88 before anything injects it (Minh's note on card #74).
-- [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** still a draft. #95 and #104 are
-  merged (21 Dec), so Minh rebases #96 on `dev`, marks it ready → Tài re-reviews → merge. Minh's fixes (21 Dec,
+- [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** ready since 21 Dec (synced at
+  `62ffdc9`). **Tài approved 22 Dec:** 199 tests pass merged with `dev`, both first-review fixes and the small points are
+  in. **Waiting for Edward's frontend-side review** (asked 22 Dec: `429 AUTH_RATE_LIMITED` keeps the action and retries,
+  `503 AUTH_DEPENDENCY_UNAVAILABLE` is a retry message, cookie and CSRF steps match #108) → Tài merges → Minh takes #97
+  off draft. Minh's fixes (21 Dec,
   `4519ad8`): the database `AccountApi` gives A1 and A2 an email in `dev`, separate per-source limits on login,
   register, activate and refresh, key file and same-host proxy points. Tài's first review 20 Dec: 78 tests
   pass merged with `dev`; it also brings the real `AccountApi.emailOf` (`IdentityQueries`), which unblocks #88.
 - [ ] **Tài (contract lock 2):** add the error codes #96 uses that the Internal contract doesn't list:
   `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only), `429 AUTH_RATE_LIMITED`
-  (register, activate, refresh: refused before anything was written). From #110 once agreed: `429 SEARCH_RATE_LIMITED`,
+  (register, activate, refresh: refused before anything was written), `503 AUTH_DEPENDENCY_UNAVAILABLE` (still marked
+  "proposed"). From #110 once agreed: `429 SEARCH_RATE_LIMITED`,
   `504 PARTNER_TIMEOUT`. From #114: `502 PARTNER_UNAVAILABLE` on `POST /orders` (7g), and the partner's quote (External
-  7a) also returns `providerName`, `roomName`, `roomType` and `images` (ask Team 11).
+  7a) also returns `providerName`, `roomName`, `roomType` and `images` (ask Team 11). From #112: 5a's 201 may carry a
+  finished purchase (`PAID` or `FAILED`, no `checkoutUrl`).
 - [ ] **Edward (#108, from Minh's #96 follow-up):** `429 AUTH_RATE_LIMITED` on register, activate or refresh means
   nothing happened yet: keep what the customer was doing, show `Retry-After` and let them try again after it.
   `refreshOutcome` must not treat it as "unknown" (that ends the session), and `useActivate` needs a retry state.
