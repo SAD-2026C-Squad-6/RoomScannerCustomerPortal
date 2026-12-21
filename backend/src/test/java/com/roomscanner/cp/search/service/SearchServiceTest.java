@@ -15,6 +15,9 @@ import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -58,6 +61,53 @@ class SearchServiceTest {
     }
 
     @Test
+    void anInterruptedWaitAlsoStopsThePartnerCall() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch stopped = new CountDownLatch(1);
+        whenSearchRunsUntilStopped(started, stopped);
+        SearchService patient = new SearchService(mock(CityRepository.class), partner, Duration.ofSeconds(10));
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        Thread request = new Thread(() -> {
+            try {
+                patient.search(QUERY);
+            } catch (Throwable e) {
+                thrown.set(e);
+            }
+        });
+
+        request.start();
+        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+        request.interrupt(); // the request thread stops waiting
+        request.join(2_000);
+
+        assertThat(stopped.await(2, TimeUnit.SECONDS)).as("the partner call was stopped too").isTrue();
+        assertThat(thrown.get()).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.code()).isEqualTo("PARTNER_UNAVAILABLE"));
+    }
+
+    @Test
+    void closingTheServiceStopsAPartnerCallStillRunning() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch stopped = new CountDownLatch(1);
+        whenSearchRunsUntilStopped(started, stopped);
+        SearchService patient = new SearchService(mock(CityRepository.class), partner, Duration.ofSeconds(10));
+        Thread request = new Thread(() -> {
+            try {
+                patient.search(QUERY);
+            } catch (RuntimeException ignored) {
+                // only the partner call matters here
+            }
+        });
+
+        request.start();
+        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+        patient.close(); // the app stops
+
+        assertThat(stopped.await(2, TimeUnit.SECONDS)).as("the partner call was stopped").isTrue();
+        request.join(2_000);
+    }
+
+    @Test
     void thePartnerRefusingOurCredentialsIsUnavailable() {
         when(partner.search(any())).thenThrow(new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Bad key."));
 
@@ -92,6 +142,19 @@ class SearchServiceTest {
         when(partner.providerRooms(any(), any())).thenThrow(notFound);
 
         assertThatThrownBy(() -> search.providerRooms("nobody", QUERY)).isSameAs(notFound);
+    }
+
+    /** The partner call says when it starts, then waits until it is interrupted and says so. */
+    private void whenSearchRunsUntilStopped(CountDownLatch started, CountDownLatch stopped) {
+        when(partner.search(any())).thenAnswer(call -> {
+            started.countDown();
+            try {
+                Thread.sleep(10_000);
+            } catch (InterruptedException e) {
+                stopped.countDown();
+            }
+            return new SearchResult(List.of(), null);
+        });
     }
 
     private void assertUnavailable() {

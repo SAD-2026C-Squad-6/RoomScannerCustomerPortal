@@ -10,6 +10,7 @@ import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
+import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.concurrent.ExecutionException;
@@ -55,6 +56,12 @@ public class SearchService implements SearchInternalApi, SearchApi {
         this.cities = cities;
         this.partner = partner;
         this.partnerWait = partnerWait;
+    }
+
+    /** When the app stops: stops the PP calls still running, so no thread is left behind (Minh, PR #110). */
+    @PreDestroy
+    void close() {
+        partnerCalls.shutdownNow();
     }
 
     @Override
@@ -104,6 +111,7 @@ public class SearchService implements SearchInternalApi, SearchApi {
             log.warn("The Provider Portal failed", e.getCause());
             throw unavailable();
         } catch (InterruptedException e) {
+            answer.cancel(true); // nobody waits for the answer any more, so stop the call too
             Thread.currentThread().interrupt();
             throw unavailable();
         }
