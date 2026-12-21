@@ -42,13 +42,13 @@ class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    Registration register(@RequestBody Register request) {
-        return auth.register(request);
+    Registration register(@RequestBody Register request, HttpServletRequest http) {
+        return auth.register(request, source.of(http));
     }
 
     @GetMapping("/activate")
-    Registration activate(@RequestParam(required = false) String token) {
-        return auth.activate(token);
+    Registration activate(@RequestParam(required = false) String token, HttpServletRequest request) {
+        return auth.activate(token, source.of(request));
     }
 
     @PostMapping("/login")
@@ -63,7 +63,7 @@ class AuthController {
         if (body != null && body.length > 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Refresh uses the cookie only.");
         }
-        return send(auth.refresh(settings.readCookie(request)), response);
+        return send(auth.refresh(settings.readCookie(request), source.of(request)), response);
     }
 
     @PostMapping("/logout")

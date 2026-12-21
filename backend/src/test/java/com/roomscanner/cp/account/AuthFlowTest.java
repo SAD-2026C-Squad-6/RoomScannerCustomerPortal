@@ -103,7 +103,9 @@ class AuthFlowTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(filters).build();
         db.execute("TRUNCATE account CASCADE");
         db.update("INSERT INTO country(country_code,name) VALUES('VN','Vietnam') ON CONFLICT DO NOTHING");
-        redis.delete("login-source:127.0.0.1");
+        for (String route : java.util.List.of("login", "register", "activate", "refresh")) {
+            redis.delete(route + "-source:127.0.0.1");
+        }
         doAnswer(call -> {
             Map<String, String> data = call.getArgument(2);
             assertThat(data.get("activationUrl")).startsWith(ORIGIN + "/activate?token=");
@@ -155,6 +157,69 @@ class AuthFlowTest {
         var session = credentials(mvc.perform(write("/auth/login").content(LOGIN)));
         bootstrap();
         return session;
+    }
+
+    @Test
+    void onlyThePreviousTwentyRequestsToTheSameRouteAndSourceCount() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(write("/auth/register").content("{}")).andExpect(status().isBadRequest());
+            mvc.perform(get("/auth/activate")).andExpect(status().isBadRequest());
+            mvc.perform(write("/auth/refresh")).andExpect(status().isUnauthorized());
+        }
+        for (var request : java.util.List.of(write("/auth/register").content(REGISTER),
+                get("/auth/activate"), write("/auth/refresh"))) {
+            mvc.perform(request.header("X-Forwarded-For", "192.0.2.111"))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(header().exists("Retry-After"))
+                    .andExpect(jsonPath("$.code").value("AUTH_RATE_LIMITED"));
+        }
+        verifyNoInteractions(sender);
+        assertThat(db.queryForObject("SELECT count(*) FROM account", Integer.class)).isZero();
+        mvc.perform(write("/auth/login").content(LOGIN)).andExpect(status().isUnauthorized());
+        mvc.perform(write("/auth/register").content(REGISTER).with(r -> {
+            r.setRemoteAddr("192.0.2.18");
+            return r;
+        })).andExpect(status().isCreated());
+    }
+
+    @Test
+    void admissionFailureAndRateLimitLeaveRefreshUnspent() throws Exception {
+        var session = signIn();
+        String key = "refresh-source:127.0.0.1";
+        // A wrong-type value makes Redis reject the sorted-set script before any SQL work.
+        redis.opsForValue().set(key, "not-a-window");
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AUTH_DEPENDENCY_UNAVAILABLE"));
+        redis.delete(key);
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(write("/auth/refresh")).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("AUTH_RATE_LIMITED"));
+        redis.delete(key);
+        credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+    }
+
+    @Test
+    void refreshWithWrongOriginDoesNotSpendTheCookie() throws Exception {
+        var session = signIn();
+        mvc.perform(post("/auth/refresh").secure(true).cookie(session.cookie(), csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue()).header("Origin", "https://other.test"))
+                .andExpect(status().isForbidden());
+        credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+    }
+
+    @Test
+    void exactlyTwentyFourHoursIsAlreadyTooLateToActivate() throws Exception {
+        register();
+        var id = db.queryForObject("SELECT account_id FROM activation_token", UUID.class);
+        var digest = db.queryForObject("SELECT token_hash FROM activation_token", byte[].class);
+        var expiry = db.queryForObject("SELECT created_at + interval '24 hours' FROM activation_token",
+                java.sql.Timestamp.class).toInstant();
+        assertThat(identities.activate(id, digest, expiry)).isFalse();
+        assertThat(db.queryForObject("SELECT status FROM account", String.class)).isEqualTo("PENDING_ACTIVATION");
     }
 
     @Test
@@ -270,7 +335,7 @@ class AuthFlowTest {
         assertThat(tokens.verify(next.bearer()).user()).isEqualTo(tokens.verify(session.bearer()).user());
         mvc.perform(write("/auth/refresh").cookie(session.cookie())).andExpect(status().isUnauthorized());
         mvc.perform(write("/auth/refresh").cookie(next.cookie())).andExpect(status().isUnauthorized());
-        assertThat(auth.refresh(other.cookie()).body().role()).isEqualTo("CUSTOMER");
+        assertThat(auth.refresh(other.cookie(), "127.0.0.1").body().role()).isEqualTo("CUSTOMER");
     }
 
     @Test
@@ -290,7 +355,7 @@ class AuthFlowTest {
         mvc.perform(write("/auth/logout").cookie(new Cookie("__Host-rs-refresh", other.cookie()))
                         .header("Authorization", "Bearer " + session.bearer()))
                 .andExpect(status().isNoContent()).andExpect(cookie().doesNotExist("__Host-rs-refresh"));
-        assertThat(auth.refresh(other.cookie()).body().role()).isEqualTo("CUSTOMER");
+        assertThat(auth.refresh(other.cookie(), "127.0.0.1").body().role()).isEqualTo("CUSTOMER");
     }
 
     @Test
@@ -444,7 +509,7 @@ class AuthFlowTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             java.util.concurrent.Callable<Integer> rotate = () -> {
                 try {
-                    auth.refresh(raw);
+                    auth.refresh(raw, "127.0.0.1");
                     return 200;
                 } catch (ApiException e) {
                     return e.status().value();

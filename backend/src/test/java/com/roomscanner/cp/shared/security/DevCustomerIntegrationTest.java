@@ -64,10 +64,23 @@ class DevCustomerIntegrationTest {
     }
 
     @Test
-    void havingAStubEmailDoesNotGrantAnIdentityWithoutASeededCustomer() throws Exception {
-        jdbc.sql("DELETE FROM customer").update();
-
+    void notificationsUseTheDatabaseForBothA1AndA2ButOnlyA1IsTheDevIdentity() throws Exception {
+        jdbc.sql("""
+                INSERT INTO account VALUES
+                    ('10000000-0000-4000-8000-000000000002','premium@example.com','CUSTOMER','LOCAL','ACTIVE',now())
+                """).update();
+        jdbc.sql("INSERT INTO customer VALUES (CAST(:id AS uuid))").param("id", A2).update();
         assertThat(accounts.emailOf(UUID.fromString(A1))).contains("liv.parker@example.com");
+        assertThat(accounts.emailOf(UUID.fromString(A2))).contains("premium@example.com");
+        mvc.perform(get("/customers/me")).andExpect(jsonPath("$.id").value(A1));
+        jdbc.sql("UPDATE account SET status='DISABLED'").update();
+        assertThat(accounts.emailOf(UUID.fromString(A2))).isEmpty();
+    }
+
+    @Test
+    void missingCustomerHasNeitherAnEmailNorADevIdentity() throws Exception {
+        jdbc.sql("DELETE FROM customer").update();
+        assertThat(accounts.emailOf(UUID.fromString(A1))).isEmpty();
         expectUnavailable();
     }
 

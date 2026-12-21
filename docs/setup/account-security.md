@@ -1,8 +1,11 @@
 # Account security (#82)
 
 The account controller delegates to `AuthInternalApi`. Use the dev fixture only for isolated
-loopback work. The default Compose profile uses real authentication. `AccountApi.emailOf`
-returns active customer addresses in that profile. The #71 fixture stays restricted to its dev condition.
+loopback work. Never put the fixture behind a proxy, even on the same host. Proxied callers can
+all appear local. Keep CP_DEV_CUSTOMER_ENABLED=false when testing via a proxy. The default
+Compose profile uses real authentication. In every profile, AccountApi.emailOf reads active
+customer addresses from PostgreSQL. No customer means no address. A database failure reaches
+the notification worker so it can retry. DevCustomerLookup alone is restricted to A1.
 
 ## Local setup
 
@@ -11,7 +14,10 @@ returns active customer addresses in that profile. The #71 fixture stays restric
    The nginx container replaces forwarded source headers. Only its resolved address is trusted.
 2. For HTTP loopback development the refresh cookie is `rs-refresh-dev`. The two random 32-byte
    local keys live in the private `account-keys` volume. Host Java uses `~/.roomscanner/keys`
-   unless CP_LOCAL_KEY_DIR is set. Use the same keys for services sharing the same data.
+   unless CP_LOCAL_KEY_DIR is set. Keep this directory private. Local generation needs a filesystem
+   supporting hard links and owner-only permissions (POSIX 0600 or a Windows owner ACL). A complete
+   file is published without overwriting a concurrent start. On other filesystems supply both keys.
+   Use the same keys for services sharing the same data.
    A volume reset loses those keys. Never delete the passport key while keeping encrypted data.
 3. For HTTPS set CP_BROWSER_ORIGIN to the exact external origin without a trailing slash and inject
    distinct Base64-encoded 32-byte CP_ACCESS_KEY and CP_PASSPORT_KEY from outside Git. Back up keys
@@ -33,10 +39,19 @@ number. CP-REG-M02 permits letters, digits, hyphens and underscores before the @
 but does not meet the local registration rule.
 
 On refresh, only a 503 with `AUTH_DEPENDENCY_UNAVAILABLE` permits a manual retry in the same
-session. This response is reserved for an operation that failed inside the transaction and rolled
-back. A database exception during commit may mean the old cookie was already spent. Treat that
+session. Admission can fail before the transaction begins, or the transaction can roll back. A database exception during commit may mean the old cookie was already spent. Treat that
 case, a timeout or a lost response as uncertain and sign in again. Replaying a spent cookie
 revokes the whole session family.
+
+## Source limits for the browser client (#87)
+
+Register, activate, login and refresh each admit 20 calls per trusted source per rolling 60 seconds
+in separate Auth Redis windows. This reuses the login staging limit as a starting point. Shared IPs
+can exhaust a window, so review the thresholds before deployment. Logout stays available.
+Login keeps 429 LOGIN_RATE_LIMITED. Register, activate and refresh return **429 AUTH_RATE_LIMITED**
+with Retry-After in whole seconds, before account lookup, email, activation or rotation. Keep the
+pending action and let the customer retry manually after that delay. Never automatically resend a
+refresh or activation. For contract lock 2, include this code alongside REFRESH_OUTCOME_UNKNOWN.
 
 ## Verification and handoff
 
