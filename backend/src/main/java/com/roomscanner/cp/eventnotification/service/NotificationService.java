@@ -6,6 +6,7 @@ import com.roomscanner.cp.eventnotification.api.BookingNoticeType;
 import com.roomscanner.cp.eventnotification.api.EventApi;
 import com.roomscanner.cp.eventnotification.api.EventSuggestionNotice;
 import com.roomscanner.cp.eventnotification.api.NotifiableFavorite;
+import com.roomscanner.cp.eventnotification.api.NotificationApi;
 import com.roomscanner.cp.eventnotification.api.NotificationKind;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.NotificationView.BookingInfo;
@@ -35,10 +36,11 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Notifications (#35): the inbox, and saving the notices other modules ask for. Sending comes with the rest of #88.
+ * Notifications (#35): the inbox, and the real {@link NotificationApi} that saves the notices other modules ask for.
+ * Sending comes with the rest of #88.
  */
 @Service
-class NotificationService implements NotificationInternalApi {
+class NotificationService implements NotificationInternalApi, NotificationApi {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
@@ -105,7 +107,13 @@ class NotificationService implements NotificationInternalApi {
         }
     }
 
+    @Override
+    public void deliverPending(int limit) {
+        // Sending comes next in #88. Until then saved notices wait as PENDING outbox rows and show in the inbox.
+    }
+
     /** Premium has started: an inbox notice only. Saved in the caller's transaction. */
+    @Override
     @Transactional
     public void notifyPremiumActivated(UUID customerId, UUID subscriptionId, LocalDate activeTo) {
         NotificationTexts.Text text = NotificationTexts.premiumActivated(activeTo);
@@ -114,6 +122,7 @@ class NotificationService implements NotificationInternalApi {
     }
 
     /** Premium has ended and was not renewed: an inbox notice and an email. Saved in the caller's transaction. */
+    @Override
     @Transactional
     public void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo) {
         NotificationTexts.Text text = NotificationTexts.premiumExpired(activeTo);
@@ -129,6 +138,7 @@ class NotificationService implements NotificationInternalApi {
      * A booking has news: an inbox notice, and for {@code CONFIRMED} also the confirmation email. Each outcome version
      * of the order is one notice. Saved in the caller's transaction.
      */
+    @Override
     @Transactional
     public void notifyBookingOutcome(BookingNotice notice) {
         NotificationTexts.Text text = NotificationTexts.booking(notice);
@@ -155,6 +165,7 @@ class NotificationService implements NotificationInternalApi {
      *
      * @throws IllegalStateException when there is no {@code EventApi}, so the caller tries again later
      */
+    @Override
     @Transactional
     public void notifyEventSuggestion(EventSuggestionNotice notice) {
         EventApi eventApi = events.getIfAvailable();

@@ -13,6 +13,7 @@ import com.roomscanner.cp.eventnotification.api.BookingStatus;
 import com.roomscanner.cp.eventnotification.api.EventApi;
 import com.roomscanner.cp.eventnotification.api.EventSuggestionNotice;
 import com.roomscanner.cp.eventnotification.api.NotifiableFavorite;
+import com.roomscanner.cp.eventnotification.api.NotificationApi;
 import com.roomscanner.cp.eventnotification.api.NotificationKind;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.PayoutStatus;
@@ -35,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -67,6 +69,9 @@ class NotificationSavingTest {
     PlatformTransactionManager transactions;
 
     @Autowired
+    ApplicationContext context;
+
+    @Autowired
     NotificationRepository repository;
 
     @Autowired
@@ -88,6 +93,11 @@ class NotificationSavingTest {
     void insertCustomerAndSubscription() {
         subscription = insertCustomerWithSubscription(A2, "a2@example.com", "412345602");
         given(premium.isActivePremium(any(), any())).willReturn(false);
+    }
+
+    @Test
+    void theAppHasExactlyOneNotificationApiAndItIsTheRealService() {
+        assertThat(context.getBeansOfType(NotificationApi.class)).hasSize(1).containsValue(service);
     }
 
     @Test
