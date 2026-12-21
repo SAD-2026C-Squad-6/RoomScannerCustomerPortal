@@ -206,6 +206,44 @@ describe('cookie session (#40)', () => {
     await expect(httpClient.post('/private', {})).resolves.toEqual({ ok: true })
   })
 
+  it('refreshes once more with a new CSRF cookie after 403 CSRF_INVALID, and stays signed in', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let refreshCalls = 0
+    let csrfCalls = 0
+    server.use(
+      http.get(url('/private'), ({ request }) =>
+        request.headers.get('Authorization') === 'Bearer new' ? HttpResponse.json({ ok: true }) : expired(),
+      ),
+      http.get(url('/auth/csrf'), () => {
+        csrfCalls += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return refreshCalls === 1
+          ? HttpResponse.json({ code: 'CSRF_INVALID', message: 'csrf' }, { status: 403 })
+          : HttpResponse.json({ accessToken: 'new', role: 'CUSTOMER' })
+      }),
+    )
+    await expect(httpClient.get('/private')).resolves.toEqual({ ok: true })
+    expect({ refreshCalls, csrfCalls }).toEqual({ refreshCalls: 2, csrfCalls: 1 })
+    expect(useAuthStore.getState().accessToken).toBe('new')
+  })
+
+  it('tries a CSRF_INVALID refresh only once', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let refreshCalls = 0
+    server.use(
+      http.get(url('/private'), expired),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return HttpResponse.json({ code: 'CSRF_INVALID', message: 'csrf' }, { status: 403 })
+      }),
+    )
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 403, code: 'CSRF_INVALID' })
+    expect(refreshCalls).toBe(2)
+  })
+
   it('restores the session after a reload without starting a new one, so the booking draft stays', async () => {
     const { generation } = useAuthStore.getState()
     server.use(http.post(url('/auth/refresh'), () => HttpResponse.json({ accessToken: 'restored', role: 'ADMIN' })))

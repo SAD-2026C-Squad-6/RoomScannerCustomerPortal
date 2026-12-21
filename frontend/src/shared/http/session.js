@@ -35,11 +35,20 @@ export class StaleSessionError extends Error {}
 export async function refreshNow(generation) {
   const { applyRefresh } = useAuthStore.getState()
   if (useAuthStore.getState().generation !== generation) throw new StaleSessionError()
+  // Plain axios, not httpClient: through httpClient a failed refresh could start another refresh.
   let response
   try {
     response = await axios.post(`${API_BASE_URL}${API_PATHS.auth.refresh}`)
   } catch (error) {
-    throw toApiError(error)
+    const apiError = toApiError(error)
+    if (apiError.code !== 'CSRF_INVALID') throw apiError
+    // Refused before the refresh cookie was used (e.g. another tab signed out): get a new CSRF cookie, try once more.
+    try {
+      await loadCsrf()
+      response = await axios.post(`${API_BASE_URL}${API_PATHS.auth.refresh}`)
+    } catch (retryError) {
+      throw toApiError(retryError)
+    }
   }
   if (!applyRefresh(generation, response.data)) throw new StaleSessionError()
   return response.data.accessToken
