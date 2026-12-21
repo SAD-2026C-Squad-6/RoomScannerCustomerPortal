@@ -25,7 +25,6 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Minutes: sprint review + retro (card #13), Sprint 3 planning, stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
 | | #79: the quote checks from Minh's PR #103 review; dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
@@ -115,7 +114,7 @@ line extended (13 Dec paging, the open list).
   Until it merges, **every backend reviewer checks the five rules by hand.**
   **No Java Modules (decided by Tài, 20 Dec):** the automatic check is enough for Common Requirements §5.2, which asks
   for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
-- [ ] **Tài:** reply to Nhật Anh on his module-boundary findings: #74 goes ahead unchanged, option A with card #102
+- [x] **Tài:** reply to Nhật Anh on his module-boundary findings (posted on card #102, 21 Dec): #74 goes ahead unchanged, option A with card #102
   (can he take it?), repositories stay in `repository/`, no Java Modules.
 - [ ] **Minh, before #88 merges (from the PR #90 review, 20 Dec; done in #96 at `4519ad8`, lands when #96 merges):** `AccountApi` exists only under the dev fixture, so
   once notifications (#88) injects it the app won't start in any other profile, including the default context test in
