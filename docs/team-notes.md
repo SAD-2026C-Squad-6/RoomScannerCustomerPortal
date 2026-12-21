@@ -22,7 +22,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | **Ngọc Tài** | Follow up Team 11's answers to the questions file (sent 16 Dec, asked by Mon 21); record them and update the plans | [Team 11](#team-11-and-kafka) |
 | | After PR #70 merges: copy the five contract and agreement files to `SharedDocumentation`; contract lock 2 once Team 11 answers (by Fri 1 Jan) | [Contracts](#api-contract-lock) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
-| | Minutes: sprint review + retro (card #13), Sprint 3 planning, stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
+| | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec; attendance and blockers to fill in); Sprint 4 planning **Wed 23 Dec** (sprint planning #4); stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
@@ -211,23 +211,10 @@ line extended (13 Dec paging, the open list).
 - [ ] **Edward (#87):** the avatar upload must send a real file name ending in `.jpg`, `.jpeg` or `.png`
   (`formData.append('file', file, 'avatar.jpg')`). The backend checks that the name matches the bytes, so a cropped
   canvas blob sent as plain `blob` gets `415`.
-- [ ] **PR #108 (#87, Edward; Nhật Anh reviews, Tài lead check):** opened 20 Dec, merges before #109 (both edit
-  `shared/ui/index.js`: whoever merges second keeps both lines). Tài's lead check 21 Dec: 248 tests, lint and build pass
-  merged with `dev`; session handling matches #96 (token only in memory, one shared refresh, `REFRESH_OUTCOME_UNKNOWN`
-  ends the session, sign-out clears every customer store). **Fix before merge (Nhật Anh raises it, Edward fixes it):** `refreshNow`
-  (`session.js`) and the sign-out refresh call bare `axios`, so a refresh refused with `403 CSRF_INVALID` signs the
-  customer out instead of loading a fresh CSRF cookie and trying once more, as `httpClient.js` does.
 - [ ] **Edward (Sprint 4, from the PR #108 review):** tests for `RequireAdmin` and the restoring / failed states of
   `RequireSignedIn`, a refresh refused with `CSRF_INVALID`, `useAvatarUpload` and the file-name fallback, `useRegister`,
   and the reset of the real stores on a session change; a signed-in customer opening `/login`; a comment that cookies
   and CSRF only work while `VITE_API_BASE_URL` is the same-origin `/api`.
-- [ ] **PR #109 (#86, Edward; Nhật Anh reviews, Tài lead check):** merges after #108. Tài's lead check 21 Dec: 234
-  tests, lint and build pass merged with `dev`; it follows #33 and the #43 plan (polling with a limit, same
-  Idempotency-Key on retries, the Stripe return is never proof). `premiumPurchaseStore` accepted as the sixth global
-  store (in `docs/team-rules.md`). **Edward:** add it and the "unknown" result state to §2.4 of
-  `payment-premium-pages.md`. **Fix after #108 merges (Nhật Anh raises it, Edward fixes it):** the store and the
-  `payment.attempt.*` keys are not cleared on a session change, so a second customer on the same tab inherits the
-  first one's Premium purchase and key; use #108's `resetOnSessionChange`.
 - [ ] **Edward (Sprint 4, from the PR #109 review):** check the Stripe address starts with `https:` before going there;
   keep polling on `408` / `429`; `premiumPages.test.jsx` imports a payment file directly instead of through `index.js`;
   tests for a second customer on the same tab and for key reuse after a `5xx`.
@@ -276,6 +263,12 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **22 Dec — #87 account pages and #86 payment and Premium pages** merged (PR #108, then PR #109, Edward): Nhật Anh
+  reviewed both (the CSRF refresh retry on #108 and the session reset of the Premium purchase on #109 were fixed
+  before his approval); Tài's lead checks 21 Dec. GitHub showed a false conflict on #109 after #108 merged, so Tài
+  merged `dev` in (276 tests, lint, build pass) and re-approved as merger. `premiumPurchaseStore` and the "unknown"
+  result are in `payment-premium-pages.md` §2.4. Cards #86 and #87 → Staging; Docker evidence still to add. The
+  Sprint 4 test points from both reviews stay in Code notes.
 - **21 Dec — #30 seed loader** merged (PR #107, Nhật Anh): Tài's review asked for one fix: countries, currencies and
   cities moved from the seed into the migration `V202612181500__reference_data.sql`, so every profile has them. Re-check:
   172 tests pass merged with `dev`; the password hashes and activation token match #96. GitHub showed a false conflict
