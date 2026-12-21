@@ -44,12 +44,12 @@ class SearchControllerTest {
 
         // The same shape as frontend/src/modules/search/services/searchService.js sends: lists comma-joined.
         mvc.perform(get("/search?" + STAY + "&keyword={keyword}&providerTypes=HOMESTAY,HOTEL"
-                        + "&roomTypes=SINGLE_TWIN&amenities=FREE_WIFI,KITCHEN&cursor=20&pageSize=10", "single bed"))
+                        + "&roomTypes=SINGLE_TWIN&amenities=FREE_WIFI,KITCHEN&cursor=20&pageSize=20", "single bed"))
                 .andExpect(status().isOk());
 
         verify(search).search(new SearchQuery("VN-HCM", "single bed", List.of("HOMESTAY", "HOTEL"),
                 List.of("SINGLE_TWIN"), List.of("FREE_WIFI", "KITCHEN"), LocalDate.of(2027, 1, 15),
-                LocalDate.of(2027, 1, 18), "20", 10));
+                LocalDate.of(2027, 1, 18), "20", 20));
     }
 
     @Test
@@ -107,8 +107,11 @@ class SearchControllerTest {
     }
 
     @Test
-    void aPageSizeOver20IsAValidationError() throws Exception {
+    void aPageSizeOtherThan20IsAValidationError() throws Exception {
         mvc.perform(get("/search?" + STAY + "&pageSize=500"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("pageSize"));
+        mvc.perform(get("/search?" + STAY + "&pageSize=10"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details[0].field").value("pageSize"));
         verifyNoInteractions(search);

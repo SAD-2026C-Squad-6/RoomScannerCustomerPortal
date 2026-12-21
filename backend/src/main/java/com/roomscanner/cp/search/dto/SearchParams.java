@@ -23,7 +23,7 @@ public record SearchParams(
         @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
         @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut,
         String cursor,
-        @Min(1) @Max(20) Integer pageSize) {
+        @Min(20) @Max(20) Integer pageSize) { // contract §4: always 20; may be left out
 
     /** Page size when the client sends none (contract: 20). */
     public static final int DEFAULT_PAGE_SIZE = 20;

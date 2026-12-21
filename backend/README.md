@@ -75,8 +75,9 @@ curl "http://localhost:8080/search?cityId=AU-SYD&checkIn=2027-03-10&checkOut=202
 curl "http://localhost:8080/providers/a0000000-0000-4000-8000-000000000004/rooms?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12"
 ```
 
-- **The answer is PP's, unchanged:** same order, same fields, `nextCursor` for the next page (`pageSize` 1 to 20,
-  default 20). CP checks only the shape: `cityId`, `checkIn` and `checkOut` are required. The date rules are PP's.
+- **The answer is PP's, unchanged:** same order, same fields, `nextCursor` for the next page (`pageSize` always 20,
+  contract §4, may be left out). CP checks only the shape: `cityId`, `checkIn` and `checkOut` are required. The date
+  rules are PP's.
 - **When PP fails:** no answer within 5 s gives `504 PARTNER_TIMEOUT`; PP's 401 or 5xx gives `502 PARTNER_UNAVAILABLE`;
   PP's 400 and 404 pass through unchanged. The stub never fails like this, so `SearchServiceTest` covers these cases.
 - **Speed limit:** 60 calls a minute per address to these three paths, then `429 SEARCH_RATE_LIMITED` with
