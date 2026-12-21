@@ -26,12 +26,11 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | Reply to Nhật Anh on his module-boundary findings (#74 goes ahead, #102, no Java Modules) | [Code notes](#code-notes) |
-| | Review PR #110 (#80 search; #107 is merged, so it can go ahead) and answer its 2 questions | [Code notes](#code-notes) |
 | | #79: the quote checks from Minh's PR #103 review; dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
 | | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. #104 and #107 are merged: rebase #96 and #97 on `dev` (the `CpBackendApplicationTests` fix below), mark them ready | [Code notes](#code-notes) |
-| | Review PR #110 (#80 search); its question 1 is yours: use `LoginSource` for the visitor's address | [Code notes](#code-notes) |
+| | Review PR #110 (#80 search, card reviewer): question 1 is yours (`LoginSource` for the visitor's address), plus Tài's 4 code points to check and post | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Code of the Premium & events module (#73, #84, #85): `BookingPaymentApi` is on `dev` now (#93), take it as a normal constructor parameter | [Code notes](#code-notes) |
@@ -152,7 +151,16 @@ line extended (13 Dec paging, the open list).
   21 Dec), so it can merge once approved.
   `/cities`, `/search`, `/providers/{id}/rooms` on the PP stub; `504 PARTNER_TIMEOUT`, `502 PARTNER_UNAVAILABLE`; guests
   limited to 60 calls a minute (`429 SEARCH_RATE_LIMITED`). Questions: (1) Minh: use `LoginSource` (#96) for the real
-  address behind nginx; (2) Tài: is `SEARCH_RATE_LIMITED` fine; (3) Tài: do the two partner codes suit #79's quote.
+  address behind nginx; (2) and (3) answered by Tài 21 Dec: yes to `SEARCH_RATE_LIMITED`, yes to both partner codes for
+  #79 (all three go into contract lock 2). Tài's lead check 21 Dec: 197 tests pass merged with `dev`, no blockers.
+  **Nhật Anh:** fix the description (`pageSize` is only 20; the limit counts every caller, not only guests) and merge
+  `dev` into the branch (GitHub shows the same false conflict as #107).
+  **Minh (card review), points from Tài's check to verify and post:** (1) the limit's path check uses the raw
+  `getRequestURI()` (`GuestThrottleFilter.java:56`), so an encoded path such as `/%73earch` may skip the count: test it,
+  `getServletPath()` would close it; (2) add one test that the limit runs in the full app (limit 1, the second call gets
+  429 with `Retry-After`); (3) small tests for empty list values (`amenities=`, `providerTypes=,`) and the room-list
+  parameters; (4) Sprint 4, real PP client: give it its own HTTP timeout, because `SearchService` stops waiting after 5 s
+  but the call keeps running, and its executor is never shut down.
 - [ ] **Nhật Anh (#88, Sprint 4):** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
   NULL` per customer; add a partial index for it in #88's own migration if the query plan needs it.
 - [ ] **Nhật Anh (#88) and whoever builds #42:** the #74 stubs run in **every** profile with no switch, so the real
