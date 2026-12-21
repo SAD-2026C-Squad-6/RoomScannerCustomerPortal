@@ -72,6 +72,19 @@ database:
 - Like the dev customer, they exist only when `dev` is the sole active profile, so they can never grant Premium in a
   deployed build. #84 and #85 delete them.
 
+## Stubs for notifications (#74)
+
+Until the real notifications land (#88) and the WebSocket (#42), stand-ins let other modules call these interfaces. They
+only write a log line, with ids, types and dates, never an email address or a notice's text:
+
+- `eventnotification.api.NotificationApi`: accepts every notice; nothing is saved or sent.
+- `eventnotification.api.NotificationPusher`: answers `OFFLINE`, because no browser can be connected yet.
+- `shared.email.EmailSender`: sends nothing.
+- Unlike the Premium and Events stubs, they are active in **every** profile: they can't grant anything, and a module that
+  needs `NotificationApi` must also start outside `dev`. #88 deletes the first and the last, the WebSocket adapter the
+  second.
+- `NotificationPushEligibility` has no stub. Nobody calls it before #88.
+
 ## Prerequisites
 
 | Tool | Version | Used for |
