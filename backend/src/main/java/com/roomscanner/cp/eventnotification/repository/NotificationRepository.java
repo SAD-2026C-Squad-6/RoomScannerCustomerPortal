@@ -14,6 +14,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -24,6 +25,16 @@ public class NotificationRepository {
 
     /** One inbox row before it becomes a {@code NotificationView}: the details are still the saved JSON text. */
     public record InboxRow(UUID notificationId, String kind, Instant createdAt, Instant readAt, String contentSnapshot) {
+    }
+
+    /**
+     * A notice to save, one row per channel. Exactly one of {@code eventId}, {@code orderId} and {@code subscriptionId}
+     * is set, the one that {@code kind} names; {@code favoriteId} and {@code eventVersion} only for an event notice.
+     *
+     * @param contentSnapshot the title, text and details as JSON text
+     */
+    public record NewNotice(UUID customerId, String kind, UUID eventId, UUID orderId, UUID subscriptionId,
+            UUID favoriteId, Long eventVersion, String channel, String contentSnapshot, String dedupeKey) {
     }
 
     // The notices a customer may see in the inbox (#35 §7). Event notices only while Premium is active.
@@ -77,6 +88,43 @@ public class NotificationRepository {
                         + VISIBLE)
                 .param("id", notificationId).param("customerId", customerId).param("unreadOnly", false)
                 .param("withEvents", withEvents).update() == 1;
+    }
+
+    /**
+     * Saves the notice unless one with the same {@code dedupe_key} exists, and returns its new ID; empty when it
+     * existed. {@code ON CONFLICT DO NOTHING}, because a failed insert would cancel the caller's whole transaction.
+     * An in-app notice is published at once; an email row never is (#35 §7).
+     */
+    public Optional<UUID> insertIfNew(NewNotice notice) {
+        return jdbc.sql("""
+                INSERT INTO notification (customer_id, kind, event_id, order_id, subscription_id, favorite_instance_id,
+                                          event_version, channel, content_snapshot, dedupe_key, published_at)
+                VALUES (:customerId, :kind, CAST(:eventId AS uuid), CAST(:orderId AS uuid),
+                        CAST(:subscriptionId AS uuid), CAST(:favoriteId AS uuid), CAST(:eventVersion AS bigint),
+                        :channel, CAST(:snapshot AS jsonb), :dedupeKey,
+                        CASE WHEN CAST(:channel AS text) = 'IN_APP' THEN now() END)
+                ON CONFLICT (dedupe_key) DO NOTHING
+                RETURNING notification_id
+                """)
+                .param("customerId", notice.customerId()).param("kind", notice.kind())
+                .param("eventId", notice.eventId()).param("orderId", notice.orderId())
+                .param("subscriptionId", notice.subscriptionId()).param("favoriteId", notice.favoriteId())
+                .param("eventVersion", notice.eventVersion()).param("channel", notice.channel())
+                .param("snapshot", notice.contentSnapshot()).param("dedupeKey", notice.dedupeKey())
+                .query(UUID.class).optional();
+    }
+
+    /**
+     * Queues the notice for sending: one {@code core_outbox} row, {@code SEND_IN_APP} or {@code SEND_EMAIL}, read by
+     * {@code deliverPending} after the commit.
+     */
+    public void insertOutbox(UUID notificationId, String eventType) {
+        jdbc.sql("""
+                INSERT INTO core_outbox (aggregate_type, aggregate_key, aggregate_version, event_type, payload)
+                VALUES ('NOTIFICATION', CAST(:id AS text), 1, :eventType,
+                        jsonb_build_object('notificationId', CAST(:id AS text)))
+                """)
+                .param("id", notificationId.toString()).param("eventType", eventType).update();
     }
 
     /** The suggested places to stay of these notices, best rank first, in one query for the whole page. */

@@ -1,5 +1,6 @@
 package com.roomscanner.cp.eventnotification.service;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.roomscanner.cp.eventnotification.api.NotificationKind;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.NotificationView.BookingInfo;
@@ -9,11 +10,14 @@ import com.roomscanner.cp.eventnotification.api.SuggestedProvider;
 import com.roomscanner.cp.eventnotification.dto.NotificationPage;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository.InboxRow;
+import com.roomscanner.cp.eventnotification.repository.NotificationRepository.NewNotice;
 import com.roomscanner.cp.premium.api.PremiumApi;
 import com.roomscanner.cp.shared.error.ApiException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -21,16 +25,24 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-/** The notification inbox (#35 §3 and §7). Saving and sending notices come with the rest of #88. */
+/**
+ * Notifications (#35): the inbox, and saving the notices other modules ask for. Sending comes with the rest of #88.
+ */
 @Service
 class NotificationService implements NotificationInternalApi {
 
     static final int PAGE_SIZE = 20;
     static final String NOTIFICATION_NOT_FOUND = "NOTIFICATION_NOT_FOUND";
+    static final String IN_APP = "IN_APP";
+    static final String EMAIL = "EMAIL";
 
-    /** The details saved in {@code content_snapshot}, already with the contract's field names (seed #30). */
+    /**
+     * The details saved in {@code content_snapshot}, already with the contract's field names (seed #30). Email rows
+     * also keep the {@code email} data their template needs, so sending never has to ask the other module again.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private record Snapshot(String title, String body, EventInfo event, String searchLink, BookingInfo booking,
-            SubscriptionInfo subscription) {
+            SubscriptionInfo subscription, Map<String, String> email) {
     }
 
     private final NotificationRepository notifications;
@@ -76,6 +88,48 @@ class NotificationService implements NotificationInternalApi {
         if (!notifications.markRead(customerId, notificationId, isPremium(customerId))) {
             throw new ApiException(HttpStatus.NOT_FOUND, NOTIFICATION_NOT_FOUND, "This notification was not found.");
         }
+    }
+
+    /** Premium has started: an inbox notice only. Saved in the caller's transaction. */
+    @Transactional
+    public void notifyPremiumActivated(UUID customerId, UUID subscriptionId, LocalDate activeTo) {
+        NotificationTexts.Text text = NotificationTexts.premiumActivated(activeTo);
+        saveIfNew(subscriptionNotice(customerId, subscriptionId, IN_APP, "PREMIUM_ACTIVATED",
+                new Snapshot(text.title(), text.body(), null, null, null, new SubscriptionInfo(activeTo), null)));
+    }
+
+    /** Premium has ended and was not renewed: an inbox notice and an email. Saved in the caller's transaction. */
+    @Transactional
+    public void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo) {
+        NotificationTexts.Text text = NotificationTexts.premiumExpired(activeTo);
+        SubscriptionInfo subscription = new SubscriptionInfo(activeTo);
+        saveIfNew(subscriptionNotice(customerId, subscriptionId, IN_APP, "PREMIUM_EXPIRED",
+                new Snapshot(text.title(), text.body(), null, null, null, subscription, null)));
+        saveIfNew(subscriptionNotice(customerId, subscriptionId, EMAIL, "PREMIUM_EXPIRED",
+                new Snapshot(text.title(), text.body(), null, null, null, subscription,
+                        Map.of("endedOn", activeTo.toString()))));
+    }
+
+    private NewNotice subscriptionNotice(UUID customerId, UUID subscriptionId, String channel, String what,
+            Snapshot snapshot) {
+        return new NewNotice(customerId, NotificationKind.SUBSCRIPTION.name(), null, null, subscriptionId, null, null,
+                channel, json.writeValueAsString(snapshot), dedupeKey(customerId, channel, what + ":" + subscriptionId));
+    }
+
+    /**
+     * Saves the notice unless it was saved before, and then queues it for sending with one outbox row. A notice that
+     * existed gets nothing more, so a repeated call never sends twice (#35 §7). Empty when it existed.
+     */
+    private Optional<UUID> saveIfNew(NewNotice notice) {
+        Optional<UUID> id = notifications.insertIfNew(notice);
+        id.ifPresent(saved -> notifications.insertOutbox(saved,
+                IN_APP.equals(notice.channel()) ? "SEND_IN_APP" : "SEND_EMAIL"));
+        return id;
+    }
+
+    /** Customer, channel and what happened: the same notice always gets the same key (#35 §4). */
+    private static String dedupeKey(UUID customerId, String channel, String what) {
+        return customerId + ":" + channel + ":" + what;
     }
 
     private boolean isPremium(UUID customerId) {
