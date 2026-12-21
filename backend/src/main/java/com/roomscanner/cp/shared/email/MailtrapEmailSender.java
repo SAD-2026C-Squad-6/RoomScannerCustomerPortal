@@ -27,34 +27,43 @@ class MailtrapEmailSender implements EmailSender {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(to);
-        // A new template must get its text here before it compiles (e.g. Account's activation email from #96).
-        switch (template) {
-            case BOOKING_CONFIRMED -> {
-                message.setSubject("Your booking at " + need(data, "hotelName") + " is confirmed");
-                message.setText("""
-                        Good news: %s confirmed your booking.
-
-                        Booking reference: %s
-                        Room: %s (%s room(s))
-                        Check-in: %s
-                        Check-out: %s
-                        Total paid: %s
-
-                        You can see it any time under My Bookings.
-                        """.formatted(need(data, "hotelName"), need(data, "bookingRef"), need(data, "roomName"),
-                        need(data, "quantity"), need(data, "checkIn"), need(data, "checkOut"), need(data, "total")));
-            }
-            case PREMIUM_EXPIRED -> {
-                message.setSubject("Your RoomScanner Premium membership has ended");
-                message.setText("""
-                        Your Premium membership ended on %s.
-
-                        Renew for USD 100 a year to see regional events and get Premium discounts again:
-                        %s
-                        """.formatted(need(data, "endedOn"), need(data, "premiumUrl")));
-            }
-        }
+        Content content = contentOf(template, data);
+        message.setSubject(content.subject());
+        message.setText(content.text());
         mail.send(message);
+    }
+
+    /** An email's subject line and text. */
+    private record Content(String subject, String text) {
+    }
+
+    // A switch *expression* must cover every template, so a new one (e.g. Account's activation email from #96) doesn't
+    // compile until it has its text here. A switch statement would compile and send an empty email.
+    private static Content contentOf(EmailTemplate template, Map<String, String> data) {
+        return switch (template) {
+            case BOOKING_CONFIRMED -> new Content(
+                    "Your booking at " + need(data, "hotelName") + " is confirmed",
+                    """
+                    Good news: %s confirmed your booking.
+
+                    Booking reference: %s
+                    Room: %s (%s room(s))
+                    Check-in: %s
+                    Check-out: %s
+                    Total paid: %s
+
+                    You can see it any time under My Bookings.
+                    """.formatted(need(data, "hotelName"), need(data, "bookingRef"), need(data, "roomName"),
+                            need(data, "quantity"), need(data, "checkIn"), need(data, "checkOut"), need(data, "total")));
+            case PREMIUM_EXPIRED -> new Content(
+                    "Your RoomScanner Premium membership has ended",
+                    """
+                    Your Premium membership ended on %s.
+
+                    Renew for USD 100 a year to see regional events and get Premium discounts again:
+                    %s
+                    """.formatted(need(data, "endedOn"), need(data, "premiumUrl")));
+        };
     }
 
     /** A value the template needs; a missing one is a bug in the caller, so it fails instead of sending "null". */
