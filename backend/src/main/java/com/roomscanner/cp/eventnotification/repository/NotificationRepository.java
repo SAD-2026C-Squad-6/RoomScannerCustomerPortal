@@ -132,11 +132,15 @@ public class NotificationRepository {
                 .param("error", error).param("messageId", job.messageId()).update();
     }
 
-    /** Sending failed but may work later: count the attempt and try again after {@code delaySeconds}. */
+    /**
+     * Sending failed but may work later: count the attempt and try again after {@code delaySeconds}. The wait starts
+     * when it failed ({@code clock_timestamp()}), not when the transaction started ({@code now()}): a slow failure
+     * still waits the full time (Minh, PR #111).
+     */
     public void retryJobLater(OutboxJob job, int delaySeconds, String error) {
         jdbc.sql("""
                 UPDATE core_outbox SET attempt_count = attempt_count + 1, last_error = :error,
-                       available_at = now() + make_interval(secs => CAST(:delay AS double precision))
+                       available_at = clock_timestamp() + make_interval(secs => CAST(:delay AS double precision))
                  WHERE message_id = :messageId
                 """)
                 .param("error", error).param("delay", delaySeconds).param("messageId", job.messageId()).update();

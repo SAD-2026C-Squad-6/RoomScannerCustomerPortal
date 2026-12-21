@@ -2,6 +2,7 @@ package com.roomscanner.cp.eventnotification.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -172,7 +173,7 @@ class NotificationDeliveryTest {
         assertThat(status(notice)).isEqualTo("PENDING");
         assertThat(outbox(notice)).containsEntry("attempt_count", 1).containsEntry("last_error", "IllegalStateException")
                 .containsEntry("delivered_at", null);
-        assertThat(secondsUntilDue(notice)).isEqualTo(1.0);
+        assertThat(secondsUntilDue(notice)).isCloseTo(1.0, within(0.5));
     }
 
     @Test
@@ -190,12 +191,35 @@ class NotificationDeliveryTest {
         }
         service.deliverPending(10);
 
-        assertThat(waits).containsExactly(1.0, 5.0, 15.0, 60.0);
+        assertThat(waits).hasSize(4);
+        assertThat(waits.get(0)).isCloseTo(1.0, within(0.5));
+        assertThat(waits.get(1)).isCloseTo(5.0, within(0.5));
+        assertThat(waits.get(2)).isCloseTo(15.0, within(0.5));
+        assertThat(waits.get(3)).isCloseTo(60.0, within(0.5));
         verify(pusher, times(5)).pushToCustomer(eq(A2), any());
         assertThat(status(notice)).isEqualTo("FAILED");
         assertThat(outbox(notice)).containsEntry("attempt_count", 5).extractingByKey("delivered_at").isNotNull();
         assertThat(service.list(A2, false, null).items()).extracting(NotificationView::notificationId)
                 .containsExactly(notice);
+    }
+
+    @Test
+    void aSlowFailureStillWaitsTheFullSecondFromWhenItFailed() {
+        UUID notice = saveBookingNotice();
+        List<String> failedAt = new ArrayList<>();
+        given(pusher.pushToCustomer(eq(A2), any())).willAnswer(call -> {
+            Thread.sleep(1250); // the push takes longer than the first wait
+            failedAt.add(jdbc.queryForObject("SELECT CAST(clock_timestamp() AS text)", String.class));
+            return PushResult.RETRY;
+        });
+
+        service.deliverPending(1);
+
+        // Both times come from PostgreSQL, so the PC's clock and Docker's clock can't disagree.
+        double wait = jdbc.queryForObject(
+                "SELECT extract(epoch FROM available_at - CAST(? AS timestamptz)) FROM core_outbox WHERE aggregate_key = ?",
+                Double.class, failedAt.get(0), notice.toString());
+        assertThat(wait).as("seconds from the failure to the next try").isCloseTo(1.0, within(0.25));
     }
 
     @Test
@@ -304,7 +328,7 @@ class NotificationDeliveryTest {
     }
 
     private double secondsUntilDue(UUID notice) {
-        return jdbc.queryForObject("SELECT extract(epoch FROM available_at - now()) FROM core_outbox WHERE aggregate_key = ?",
+        return jdbc.queryForObject("SELECT extract(epoch FROM available_at - clock_timestamp()) FROM core_outbox WHERE aggregate_key = ?",
                 Double.class, notice.toString());
     }
 
