@@ -145,6 +145,22 @@ public class NotificationRepository {
                 .update();
     }
 
+    /** Who a notice belongs to and, for an event notice, which favourite and event version it was made for. */
+    public record PushSubject(UUID customerId, String kind, UUID favoriteId, Long eventVersion) {
+    }
+
+    /** The notice's owner and event source, for the push check; empty for an unknown ID. */
+    public Optional<PushSubject> findPushSubject(UUID notificationId) {
+        return jdbc.sql("""
+                SELECT customer_id, kind, favorite_instance_id, event_version FROM notification
+                 WHERE notification_id = :id
+                """)
+                .param("id", notificationId)
+                .query((rs, n) -> new PushSubject(rs.getObject("customer_id", UUID.class), rs.getString("kind"),
+                        rs.getObject("favorite_instance_id", UUID.class), rs.getObject("event_version", Long.class)))
+                .optional();
+    }
+
     /** Whether the currency is one we know (the {@code currency} table). */
     public boolean isKnownCurrency(String code) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM currency WHERE code = :code)")
