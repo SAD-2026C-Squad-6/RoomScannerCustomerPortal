@@ -56,8 +56,8 @@ Keep both the backend and the Vite proxy local. Never expose this mode through a
 - This is a backend fixture only. The frontend still redirects signed-out users and sends a bearer when signed in.
   For local proxy requests, start Vite with `VITE_USE_MOCKS=false` and `BACKEND_URL=http://127.0.0.1:8080`.
   Calling the API directly avoids the frontend login guard.
-- Run `./mvnw verify` with Docker running. The tests use temporary PostgreSQL tables and a test-only
-  controller, so they work before the seed loader lands. No diagnostic HTTP endpoint is added to the app.
+- Run `./mvnw verify` with Docker running. The tests use temporary PostgreSQL tables (without the `dev`
+  seed) and a test-only controller. No diagnostic HTTP endpoint is added to the app.
 
 ## Dev stubs for Premium and Events (#73)
 
