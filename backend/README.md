@@ -6,13 +6,15 @@ PostgreSQL with Flyway, two Redis servers, RustFS (S3-compatible) for avatars. C
 New to the structure? Read [docs/setup/backend-skeleton-guide.md](../docs/setup/backend-skeleton-guide.md) first:
 it explains the modules, layers, errors, migrations and tests with a worked example.
 
-## Run it
+## Run the backend on the host
+
+For the full Docker stack run `docker compose up -d --build` in `infra/` after copying the example environment once. To run Java on the host instead, stop any Compose application containers first, then follow these steps.
 
 1. **Start the data stores** (needs Docker Desktop, see [docs/setup/docker-guide.md](../docs/setup/docker-guide.md)):
    ```bash
    cd infra
    cp .env.example .env        # first time only
-   docker compose up -d
+   docker compose up -d core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init
    ```
 2. **Make sure Java 25 is used:** `java -version` must say 25. If not, set `JAVA_HOME` to your JDK 25 folder
    for this terminal, e.g. in Git Bash:

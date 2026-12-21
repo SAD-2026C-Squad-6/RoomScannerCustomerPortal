@@ -1,14 +1,22 @@
+import { Link, useLocation } from 'react-router-dom'
+import { ROUTES } from '../../../../shared/config/routes'
 import { ErrorBox } from '../../../../shared/ui'
 import { RatingGroup } from './RatingGroup'
 
 // Presentation only: the "Rating statistics" box. The overall average, then the three groups side by side.
 // Customers give the overall stars on their own, so it is not the average of the three groups.
+// A guest gets a link to sign in, which brings them back to this page afterwards.
 
 export function RatingGrid({ ratings, status, errorMessage, onRetry }) {
+  const { pathname, search } = useLocation()
+
   return (
     <section aria-label="Rating statistics" className="rounded-lg border border-slate-300 bg-white p-5">
       <h2 className="mt-0 mb-3">Rating statistics</h2>
 
+      {status === 'guest' && (
+        <Link to={ROUTES.login} state={{ from: pathname + search }} className="font-semibold text-primary">Sign in to see ratings</Link>
+      )}
       {status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading ratings…</p>}
       {status === 'error' && <ErrorBox message={errorMessage} onRetry={onRetry} />}
       {status === 'success' && ratings.totalReviews === 0 && <p className="m-0 text-gray-600">No ratings yet</p>}

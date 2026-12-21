@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { API_PATHS } from '../../shared/config/apiPaths'
 import { httpClient } from '../../shared/http/httpClient'
+import { resetEventMocks, setMockPremium } from './events'
 import { resetNotificationMocks } from './notifications'
 
 // The notification mocks must answer like the API contract (Internal 9a and 9a.1).
@@ -28,6 +29,7 @@ describe('notification mocks', () => {
 
   beforeEach(() => {
     window.history.replaceState({}, '', 'http://localhost:3000/')
+    resetEventMocks() // Premium again
     resetNotificationMocks()
   })
 
@@ -59,6 +61,20 @@ describe('notification mocks', () => {
     const before = (await list()).items[2].readAt
     await markRead('mock-notice-membership')
     expect((await list()).items[2].readAt).toBe(before)
+  })
+
+  it('hides event notices without Premium, and shows them again after a renewal', async () => {
+    setMockPremium(false)
+    const { items, total } = await list()
+    expect(items.map((item) => item.kind)).toEqual(['BOOKING', 'SUBSCRIPTION'])
+    expect(total).toBe(2)
+    await expect(list({ unreadOnly: true })).resolves.toMatchObject({ total: 1 })
+    await expect(markRead('mock-notice-event')).rejects.toMatchObject({ status: 404, code: 'NOTIFICATION_NOT_FOUND' })
+    await markRead('mock-notice-booking') // still works
+
+    setMockPremium(true)
+    const eventNotice = (await list()).items[1]
+    expect(eventNotice).toMatchObject({ kind: 'EVENT', readAt: null })
   })
 
   it('answers 404 for an unknown notice', async () => {
