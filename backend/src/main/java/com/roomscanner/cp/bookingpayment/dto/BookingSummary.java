@@ -1,0 +1,21 @@
+package com.roomscanner.cp.bookingpayment.dto;
+
+import com.roomscanner.cp.shared.money.Money;
+import java.time.LocalDate;
+import java.util.UUID;
+
+/** One booking in My Bookings (contract 7f). {@code reviewId} stays null until the review module exists. */
+public record BookingSummary(
+        UUID orderId,
+        String bookingRef,
+        String providerId,
+        String providerName,
+        String roomName,
+        LocalDate checkIn,
+        LocalDate checkOut,
+        int quantity,
+        Money total,
+        String status,
+        String returnPayoutStatus,
+        UUID reviewId) {
+}

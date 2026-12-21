@@ -66,6 +66,15 @@ class StubPartnerClientTest {
     }
 
     @Test
+    void quoteCarriesTheNamesForTheOrderCopy() {
+        Quote quote = partner.quote(quote(Tier.STANDARD, BONDI, "room-bondi-double", 1));
+        assertThat(quote.providerName()).isEqualTo("Bondi Coast Suites");
+        assertThat(quote.roomName()).isEqualTo("Double Bed");
+        assertThat(quote.roomType()).isEqualTo("DOUBLE");
+        assertThat(quote.images()).containsExactly("https://cdn.roomscanner.example/rooms/room-bondi-double.jpg");
+    }
+
+    @Test
     void aPremiumQuoteOnBondiTakesTenPercentOff() {
         Quote premium = partner.quote(quote(Tier.PREMIUM, BONDI, "room-bondi-double", 1));
         assertThat(premium.nights()).isEqualTo(3);

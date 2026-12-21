@@ -65,8 +65,13 @@ public interface PartnerClient {
             int adults, int children, LocalDate checkIn, LocalDate checkOut) {
     }
 
-    record Quote(String quoteId, String roomId, String providerId, String timeZone, int nights, int availableQuantity,
-            Price price, DiscountPolicy discountPolicy, Instant expiresAt) {
+    /**
+     * {@code providerName}, {@code roomName}, {@code roomType} and {@code images} are a contract change of 21 Dec
+     * (asked of Team 11 at contract lock 2): the order keeps a copy of them, and nothing else in the quote has them.
+     */
+    record Quote(String quoteId, String roomId, String providerId, String providerName, String roomName,
+            String roomType, List<String> images, String timeZone, int nights, int availableQuantity, Price price,
+            DiscountPolicy discountPolicy, Instant expiresAt) {
     }
 
     record Price(Money subtotal, Money discount, Money total) {
