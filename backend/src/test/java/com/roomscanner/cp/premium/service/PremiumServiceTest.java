@@ -74,8 +74,7 @@ class PremiumServiceTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("INSERT INTO country (country_code, name) VALUES ('AU', 'Australia') ON CONFLICT DO NOTHING");
-        jdbc.update("INSERT INTO currency (code, minor_unit_exponent, name) VALUES ('USD', 2, 'US dollar') ON CONFLICT DO NOTHING");
+        // Countries and currencies come from the reference-data migration (#30); the test only adds its customers.
         insertCustomer(customer, "412000001");
         insertCustomer(other, "412000002");
         willAnswer(call -> {
@@ -96,8 +95,6 @@ class PremiumServiceTest {
         jdbc.update("DELETE FROM premium_subscription WHERE customer_id IN (?, ?)", customer, other);
         jdbc.update("DELETE FROM customer WHERE customer_id IN (?, ?)", customer, other);
         jdbc.update("DELETE FROM account WHERE account_id IN (?, ?)", customer, other);
-        jdbc.update("DELETE FROM currency");
-        jdbc.update("DELETE FROM country");
     }
 
     @Test

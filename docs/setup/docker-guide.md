@@ -1,16 +1,16 @@
 # Docker for the Customer Portal: install to running stack
 
-Card #28. This guide gets Docker Desktop working on your laptop and explains
+Cards #28 and #81. This guide gets Docker Desktop working on your laptop and explains
 [infra/docker-compose.yml](../../infra/docker-compose.yml) line by line, so you can start, check,
-reset and explain our data stores.
+reset and explain the local application stack.
 
 **Short version, once Docker Desktop is installed:**
 
 ```bash
 cd infra
 cp .env.example .env        # first time only
-docker compose up -d
-docker compose ps -a        # every store "healthy", object-store-init "Exited (0)"
+docker compose up -d --build --wait
+docker compose ps -a        # eight healthy services, object-store-init exited (0)
 ```
 
 ---
@@ -113,7 +113,7 @@ Healthy sign: `wsl -l -v` lists **`docker-desktop  Running  2`**.
 
 ---
 
-## 3. Start our data stores
+## 3. Start the Customer Portal
 
 From the repo root:
 
@@ -123,12 +123,17 @@ cp .env.example .env        # first time only
 docker compose up -d        # -d = run in the background
 ```
 
-The first run downloads the images (a few hundred MB), so it takes a minute or two.
+The first run builds both apps and downloads images, Maven dependencies and npm packages. Allow several minutes. Use `docker compose up -d --build --wait` after changing code or switching branches. An existing image is reused on a plain `up`.
 
 **Check them:**
-- **Terminal:** `docker compose ps -a`. Six services should say **(healthy)**.
+- **Terminal:** `docker compose ps -a`. Eight services should say **(healthy)**.
   `object-store-init` shows **Exited (0)**. That's normal: it created the bucket and stopped.
-- **App:** Containers → **roomscanner-cp**, green dots.
+- Open http://localhost:5173/ and refresh a route such as `/payment/result`. The React app should load.
+- Check http://localhost:8080/actuator/health for `UP`. Compare http://localhost:5173/api/countries
+  with http://localhost:8080/countries. Both should return the same JSON: all 249 countries.
+  The production bundle uses the real backend. Screens awaiting their APIs may still return errors.
+- Follow startup failures with `docker compose logs --tail 80 backend frontend object-store-init`.
+  If downloads fail, check network access to the registries and rerun the build.
 - **RustFS web console:** http://localhost:9001/rustfs/console/, signed in with the
   `S3_ACCESS_KEY` / `S3_SECRET_KEY` from your `.env`. You should see the `avatars` bucket.
 
@@ -139,13 +144,13 @@ review shards use port `5433` or `5434` with database `cp_review`.
 **"port is already allocated"** means something else on your laptop uses that port, for example a
 Postgres installed on Windows using 5432. Change the port in **your `.env`** (e.g.
 `CORE_DB_PORT=5442`) and run `docker compose up -d` again. Don't change `.env.example` for this.
-`.env` only changes Compose: the backend is started separately, so give it the same new value as an
+Published ports only change access from the host. If running Java separately, give it the same new value as an
 environment variable too (e.g. `CORE_DB_PORT=5442`, or `S3_ENDPOINT=http://localhost:9010` after
 changing `S3_API_PORT`). See `backend/README.md` for the variable names.
 
 ---
 
-## 4. Why Compose: one file instead of 7 long commands
+## 4. Why Compose
 
 Without Compose, starting one database looks like this:
 
@@ -154,9 +159,8 @@ docker run -d --name core-db -e POSTGRES_PASSWORD=... -p 5432:5432 \
   -v core-db-data:/var/lib/postgresql/data postgres:17-alpine
 ```
 
-We'd need 7 of those, typed the same way by everyone. **Docker Compose** puts them all in one
-file. `docker compose up -d` reads it and does all 7, and the file is a record in git of exactly
-how our stack is set up.
+Compose builds the two application images, starts the six data stores and runs the bucket setup job.
+The same file describes the startup order for every developer.
 
 ---
 
@@ -324,8 +328,7 @@ object-store-init:
 
 ### What isn't here: Kafka
 
-Kafka is not in this file. Team 11 (Provider Portal) hosts the squad's single Kafka broker, and we
-connect to it with the address and credentials they give us (card #38).
+Kafka runs separately. Sprint 3 uses a partner stub. See #38 for joint testing on the Team 11 network.
 
 ---
 
@@ -341,10 +344,25 @@ connect to it with the address and credentials they give us (card #38).
 
 ---
 
-## 7. How the backend connects (#26)
+## 7. How requests reach the backend
 
-Spring Boot runs **on your laptop** (not in Docker, for now), so it connects through the opened
-ports:
+The frontend image builds with Node 22 and serves the Vite bundle through nginx. Browser calls use
+the same origin. nginx strips `/api` from `/api/countries` and keeps `/ws/` on socket upgrades.
+The SPA fallback serves `index.html` on browser reloads. Configure `FRONTEND_PORT` (default 5173)
+and `BACKEND_PORT` (8080) in `infra/.env` if either host port is busy. Keep credentials out of Vite.
+
+The backend image uses the Maven wrapper under JDK 25 and runs only the packaged JAR on a JRE 25.
+Run `./mvnw -B verify` in `backend/` separately to exercise Testcontainers. The image build skips tests.
+Spring Boot waits for the core database, both Redis services and the successful bucket setup.
+Flyway runs at startup. nginx waits for `/actuator/health` to succeed.
+
+Inside the network, Spring uses `core-db:5432`, `auth-redis:6379`, `cache-redis:6379` and
+`http://object-store:9000`. Credentials come from the Compose environment. The backend uses the
+default Spring profile. The loopback-only fake customer stays off. This stack is for local development.
+
+For host development, run `docker compose stop frontend backend`, then
+`docker compose up -d core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init`.
+Run Java and Vite locally using their READMEs. Use these published defaults from the host.
 
 | Store | Connection |
 |---|---|
@@ -354,8 +372,10 @@ ports:
 | Cache Redis | `localhost:6380` + `CACHE_REDIS_PASSWORD` |
 | RustFS | `http://localhost:9000`, `S3_ACCESS_KEY` / `S3_SECRET_KEY`, bucket `avatars`, path-style |
 
-Later, when the backend and frontend get their own containers, they join the same Compose network
-and use service names (`core-db:5432`) instead of `localhost`.
+Rebuild just one app with `docker compose up -d --build backend` or `docker compose up -d --build frontend`.
+For a normal restart, `docker compose down` followed by `docker compose up -d --wait` keeps all named volumes.
+Only for a disposable local database, `docker compose down -v` deletes **every** volume in this project,
+including avatars and sessions. Back up needed data before a reset, then rebuild with the quick start.
 
 ---
 
@@ -371,7 +391,7 @@ and use service names (`core-db:5432`) instead of `localhost`.
 | `docker compose down` | Remove the containers; **data is kept** in volumes |
 | `docker compose down -v` | Remove the containers **and wipe all data** (fresh start) |
 | `docker compose pull` | Download newer versions of the images |
-| `docker compose config` | Show the file with `.env` filled in, to spot mistakes |
+| `docker compose config --quiet` | Validate configuration without printing secrets |
 
 ---
 
@@ -381,6 +401,6 @@ Useful before the M2 interview:
 
 1. Why does `review-shard-1` use `5433:5432` and not `5433:5433`?
 2. What would happen to revoked tokens if `auth-redis` had no volume and no `--appendonly`?
-3. Why does the init container use `http://object-store:9000`, while Spring Boot uses `localhost:9000`?
+3. Why does the init container use `http://object-store:9000`, and when does Spring Boot use `localhost:9000`?
 4. What's the difference between `docker compose down` and `docker compose down -v`?
 5. Why is `.env` ignored by git but `.env.example` committed?

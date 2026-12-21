@@ -96,7 +96,7 @@ describe('SearchResults', () => {
     const card = screen.getByText('Harborview Hostel').closest('article')
     expect(within(card).getByText('From A$120 / night')).toBeTruthy()
     expect(within(card).getByText('Motel/Hostel · Sydney, Australia')).toBeTruthy()
-    expect(within(card).getByText('Rating: 4.6 / 5')).toBeTruthy()
+    expect(within(card).getByText('4.6 / 5')).toBeTruthy()
   })
 
   it('offers only Vietnam and Australia cities', async () => {

@@ -12,7 +12,7 @@ const MESSAGES = {
 
 const signatureOf = (values) => JSON.stringify(values)
 
-export function useBookingQuote({ providerId, roomId, values }) {
+export function useBookingQuote({ providerId, roomId, roomLink, values }) {
   const setDraft = useBookingDraftStore((state) => state.setDraft)
   const [isRequesting, setIsRequesting] = useState(false)
   // The answer belongs to the form values it was asked for. If the customer changes the form afterwards,
@@ -49,6 +49,7 @@ export function useBookingQuote({ providerId, roomId, values }) {
         quantity: order.quantity,
         adults: order.adults,
         children: order.children,
+        roomLink, // "Back to room" on the payment page: the room page needs the city and dates in its link
       })
       setAnswer({ signature, order })
     } catch (error) {

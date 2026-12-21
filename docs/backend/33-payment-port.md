@@ -233,8 +233,7 @@ account or `stripe listen`:
 ```java
 // bookingpayment/service/DevBookingPaymentApiStub.java
 @Service
-@Profile("dev")                                                              // never in the deployed build
-@ConditionalOnProperty(name = "cp.payment.stub", havingValue = "true", matchIfMissing = true)
+@Conditional(DevPaymentStubCondition.class)   // only `dev` alone, and cp.payment.stub not false
 class DevBookingPaymentApiStub implements BookingPaymentApi { ... }
 ```
 
@@ -247,9 +246,13 @@ class DevBookingPaymentApiStub implements BookingPaymentApi { ... }
 | Writes nothing | No `payment_attempt` rows: there was no payment. |
 
 - `cp.frontend-url` defaults to `http://localhost:5173` (the Vite dev server).
-- **The deployed build can never grant free Premium:** the stub only exists when the `dev` profile is active (#29
-  adds that profile), and the real implementation is the only `BookingPaymentApi` otherwise. To try real Stripe sandbox
-  payments locally, set `cp.payment.stub=false` and run `stripe listen` (B4).
+- **The deployed build can never grant free Premium:** the stub only exists when `dev` is the **only** active profile
+  (the same rule as the dev customer, #29, and the #73 stubs). `@Profile("dev")` is not enough, because it also matches
+  `dev,prod` and a default profile of `dev` (found in the #72 review). To try real Stripe sandbox payments locally, set
+  `cp.payment.stub=false` and run `stripe listen` (B4).
+- **Every other case gets a fallback** until #79 lands: `UnavailableBookingPaymentApi` refuses every payment with
+  `502 PAYMENT_GATEWAY_UNAVAILABLE` (§4.4). So the app still starts without `dev` (CI, Docker, #84's constructor
+  parameter) and nothing is ever granted. #79 replaces both the stub and the fallback.
 - The stub stands in for the **whole** `BookingPaymentApi`. When the review card adds "Check eligibility" (line 17),
   the stub answers it too (e.g. "eligible"), or the stub is dropped once the real Payment service exists.
 

@@ -6,13 +6,15 @@ PostgreSQL with Flyway, two Redis servers, RustFS (S3-compatible) for avatars. C
 New to the structure? Read [docs/setup/backend-skeleton-guide.md](../docs/setup/backend-skeleton-guide.md) first:
 it explains the modules, layers, errors, migrations and tests with a worked example.
 
-## Run it
+## Run the backend on the host
+
+For the full Docker stack run `docker compose up -d --build` in `infra/` after copying the example environment once. To run Java on the host instead, stop any Compose application containers first, then follow these steps.
 
 1. **Start the data stores** (needs Docker Desktop, see [docs/setup/docker-guide.md](../docs/setup/docker-guide.md)):
    ```bash
    cd infra
    cp .env.example .env        # first time only
-   docker compose up -d
+   docker compose up -d core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init
    ```
 2. **Make sure Java 25 is used:** `java -version` must say 25. If not, set `JAVA_HOME` to your JDK 25 folder
    for this terminal, e.g. in Git Bash:
@@ -29,7 +31,7 @@ it explains the modules, layers, errors, migrations and tests with a worked exam
 4. **Check it:**
    - http://localhost:8080/actuator/health shows `UP` for `db`, `redis` (auth + cache) and `objectStore`.
      If one is `DOWN`, that store isn't running: check `docker compose ps` in `infra/`.
-   - http://localhost:8080/countries returns `{"countries":[...]}` (empty until the seed loader, #30).
+   - http://localhost:8080/countries returns `{"countries":[...]}` with all 249 countries.
 
 The settings in [application.yml](src/main/resources/application.yml) default to the values in
 `infra/.env.example`. If you changed a port in your `infra/.env`, set the same environment variable before
@@ -37,6 +39,29 @@ starting the backend (e.g. `CORE_DB_PORT=5442`).
 
 **Without the compose stack:** run `TestCpBackendApplication` (in `src/test/java`) from your IDE. It starts a
 throwaway PostgreSQL in Docker for you. Redis and the object store will show `DOWN` in health.
+
+## Start with test data
+
+In the `dev` profile, Flyway also loads the test data in
+[src/main/resources/db/seed/core/](src/main/resources/db/seed/core/): accounts, bookings, events, notifications.
+Any other profile loads only the tables and the lists that every profile needs: countries, currencies and cities
+(migration `V202612181500__reference_data.sql`).
+
+```bash
+SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
+# PowerShell: $env:SPRING_PROFILES_ACTIVE = "dev"; .\mvnw.cmd spring-boot:run
+```
+
+- **Accounts:** for example `liv.parker@example.com` (bookings in every state), `premium@example.com`,
+  `expired@example.com` and `admin@example.com`. Password: `Str0ng!pass`. The full list, with what each one is for, is in
+  the [seed-data plan](../docs/data/32-seed-data-plan.md) §1.
+- **In `dev` you are already signed in as `liv.parker@example.com`.** Real login comes with #82.
+- **Dates count from the day of loading** and get old, and rows that already exist are never updated. To start fresh, run
+  `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
+- **Changing a seed file:** give every row a fixed id and end every `INSERT` with `ON CONFLICT DO NOTHING`. Then change the
+  numbers in `SeedDataTest` too.
+- **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
+  refuses to start on a database where an applied migration has changed.
 
 ## Build and test
 
@@ -124,7 +149,7 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
   applied one changed. Add a new migration instead.
 - Column names and types follow the data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`).
   For `char(n)` columns add `@JdbcTypeCode(SqlTypes.CHAR)` on the entity field (see `Country`).
-- Seed/test rows are not migrations; they belong to the seed loader (#30).
+- Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` loads.
 - The review shards have their own databases and are opened by the review module (BE-M07), not here.
 
 ## Redis and the object store
