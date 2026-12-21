@@ -20,6 +20,7 @@ import com.roomscanner.cp.eventnotification.api.PayoutStatus;
 import com.roomscanner.cp.eventnotification.api.SuggestedProvider;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
 import com.roomscanner.cp.premium.api.PremiumApi;
+import com.roomscanner.cp.shared.email.EmailSender;
 import com.roomscanner.cp.shared.dto.ProviderType;
 import com.roomscanner.cp.shared.dto.RoomType;
 import com.roomscanner.cp.shared.money.Money;
@@ -100,6 +101,12 @@ class NotificationSavingTest {
     @Test
     void theAppHasExactlyOneNotificationApiAndItIsTheRealService() {
         assertThat(context.getBeansOfType(NotificationApi.class)).hasSize(1).containsValue(service);
+    }
+
+    @Test
+    void theAppHasExactlyOneEmailSenderAndItIsTheMailtrapOne() {
+        assertThat(context.getBeansOfType(EmailSender.class).values()).singleElement()
+                .satisfies(sender -> assertThat(sender.getClass().getSimpleName()).isEqualTo("MailtrapEmailSender"));
     }
 
     @Test

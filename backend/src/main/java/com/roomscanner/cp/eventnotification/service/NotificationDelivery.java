@@ -1,5 +1,6 @@
 package com.roomscanner.cp.eventnotification.service;
 
+import com.roomscanner.cp.account.api.AccountApi;
 import com.roomscanner.cp.eventnotification.api.NotificationKind;
 import com.roomscanner.cp.eventnotification.api.NotificationPushEligibility;
 import com.roomscanner.cp.eventnotification.api.NotificationPusher;
@@ -10,18 +11,25 @@ import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository.InboxRow;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository.OutboxJob;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository.PushSubject;
+import com.roomscanner.cp.eventnotification.service.NotificationSnapshots.Snapshot;
+import com.roomscanner.cp.shared.email.EmailSender;
+import com.roomscanner.cp.shared.email.EmailTemplate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Sends the saved notices (#35 §7): takes the due {@code core_outbox} rows one by one and pushes them. Each row has its
- * own short transaction, never the one of the module that asked for the notice. A failure is tried again after 1, 5,
+ * Sends the saved notices (#35 §7): takes the due {@code core_outbox} rows one by one and pushes or emails them. Each
+ * row has its own short transaction, never the one of the module that asked for the notice. A failure is tried again after 1, 5,
  * 15 and 60 seconds; the fifth failure marks the notice FAILED. The inbox row always stays.
  */
 @Component
@@ -32,19 +40,29 @@ class NotificationDelivery {
     /** Seconds to wait after the 1st, 2nd, 3rd and 4th failure. The 5th failure is final. */
     static final int[] RETRY_DELAYS = {1, 5, 15, 60};
     static final String SEND_IN_APP = "SEND_IN_APP";
+    static final String SEND_EMAIL = "SEND_EMAIL";
 
     private final NotificationRepository notifications;
     private final NotificationSnapshots snapshots;
     private final NotificationPusher pusher;
     private final NotificationPushEligibility eligibility;
+    private final EmailSender emails;
+    // Through ObjectProvider: outside dev there is no AccountApi until Minh's #96 lands. None means "no address".
+    private final ObjectProvider<AccountApi> accounts;
+    private final String frontendUrl;
     private final TransactionTemplate transaction;
 
     NotificationDelivery(NotificationRepository notifications, NotificationSnapshots snapshots,
-            NotificationPusher pusher, NotificationPushEligibility eligibility, PlatformTransactionManager transactions) {
+            NotificationPusher pusher, NotificationPushEligibility eligibility, EmailSender emails,
+            ObjectProvider<AccountApi> accounts, @Value("${cp.frontend-url}") String frontendUrl,
+            PlatformTransactionManager transactions) {
         this.notifications = notifications;
         this.snapshots = snapshots;
         this.pusher = pusher;
         this.eligibility = eligibility;
+        this.emails = emails;
+        this.accounts = accounts;
+        this.frontendUrl = frontendUrl;
         this.transaction = new TransactionTemplate(transactions);
     }
 
@@ -60,12 +78,16 @@ class NotificationDelivery {
 
     /** Takes one due row and works on it. False when nothing is due. */
     private boolean deliverNext() {
-        OutboxJob job = notifications.claimDueJob(List.of(SEND_IN_APP)).orElse(null);
+        OutboxJob job = notifications.claimDueJob(List.of(SEND_IN_APP, SEND_EMAIL)).orElse(null);
         if (job == null) {
             return false;
         }
         try {
-            pushInApp(job);
+            if (SEND_EMAIL.equals(job.eventType())) {
+                sendEmail(job);
+            } else {
+                pushInApp(job);
+            }
         } catch (RuntimeException e) {
             // Only the kind of error is kept: a message could contain private data.
             failed(job, e.getClass().getSimpleName());
@@ -92,6 +114,34 @@ class NotificationDelivery {
             // ACCEPTED, or OFFLINE: nobody is connected, the notice waits in the inbox. Both count as sent.
             notifications.finishJob(job, "SENT", null);
         }
+    }
+
+    /**
+     * Emails the notice to the address Account has now (#35 §6): it is never stored in our tables and never logged.
+     * No address, or no Account at all, fails at once, because trying again wouldn't help. Account failing to answer
+     * throws, so it is tried again.
+     */
+    private void sendEmail(OutboxJob job) {
+        PushSubject subject = notifications.findPushSubject(job.notificationId()).orElseThrow();
+        InboxRow row = notifications.findInboxRow(job.notificationId()).orElseThrow();
+        AccountApi accountApi = accounts.getIfAvailable();
+        Optional<String> address = accountApi == null ? Optional.empty() : accountApi.emailOf(subject.customerId());
+        if (address.isEmpty()) {
+            notifications.finishJob(job, "FAILED", "no email address");
+            return;
+        }
+        Snapshot saved = snapshots.read(row.contentSnapshot());
+        Map<String, String> data = new HashMap<>(saved.email() == null ? Map.of() : saved.email());
+        EmailTemplate template = switch (NotificationKind.valueOf(row.kind())) {
+            case BOOKING -> EmailTemplate.BOOKING_CONFIRMED;
+            case SUBSCRIPTION -> {
+                data.put("premiumUrl", frontendUrl + "/premium");
+                yield EmailTemplate.PREMIUM_EXPIRED;
+            }
+            case EVENT -> throw new IllegalStateException("Event notices are never emailed (decision E7)");
+        };
+        emails.send(address.get(), template, data);
+        notifications.finishJob(job, "SENT", null);
     }
 
     /** Try again later, or give up after the fifth failure. */

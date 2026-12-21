@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.account.api.AccountApi;
 import com.roomscanner.cp.eventnotification.api.BookingNotice;
 import com.roomscanner.cp.eventnotification.api.BookingNoticeType;
 import com.roomscanner.cp.eventnotification.api.BookingStatus;
@@ -22,6 +25,8 @@ import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.PushResult;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
 import com.roomscanner.cp.premium.api.PremiumApi;
+import com.roomscanner.cp.shared.email.EmailSender;
+import com.roomscanner.cp.shared.email.EmailTemplate;
 import com.roomscanner.cp.shared.money.Money;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -38,6 +43,7 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +79,12 @@ class NotificationDeliveryTest {
 
     @MockitoBean
     NotificationPusher pusher;
+
+    @MockitoBean
+    EmailSender emails;
+
+    @MockitoBean
+    AccountApi accounts;
 
     private UUID event;
 
@@ -201,6 +213,86 @@ class NotificationDeliveryTest {
         assertThat(status(later)).isEqualTo("PENDING");
     }
 
+    @Test
+    void aConfirmedBookingIsPushedAndEmailedToTheAddressAccountHasNow() {
+        UUID order = saveConfirmedBooking();
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.OFFLINE);
+        given(accounts.emailOf(A2)).willReturn(Optional.of("a2@example.com"));
+
+        service.deliverPending(10);
+
+        verify(emails).send(eq("a2@example.com"), eq(EmailTemplate.BOOKING_CONFIRMED), eq(Map.of(
+                "hotelName", "Harbour Inn", "roomName", "Double Room", "checkIn", "2027-03-01",
+                "checkOut", "2027-03-03", "quantity", "1", "total", "360.00 AUD", "bookingRef", "bkg_test_1")));
+        assertThat(status(notice(order, "IN_APP"))).isEqualTo("SENT");
+        assertThat(status(notice(order, "EMAIL"))).isEqualTo("SENT");
+    }
+
+    @Test
+    void thePremiumExpiryEmailGetsTheEndDateAndTheLinkToThePremiumPage() {
+        UUID subscription = jdbc.queryForObject("""
+                INSERT INTO premium_subscription (customer_id, purchase_key, amount_minor, currency, purchase_status)
+                VALUES (?, gen_random_uuid(), 10000, 'USD', 'PENDING_PAYMENT') RETURNING subscription_id
+                """, UUID.class, A2);
+        service.notifyPremiumExpired(A2, subscription, LocalDate.parse("2028-03-20"));
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.OFFLINE);
+        given(accounts.emailOf(A2)).willReturn(Optional.of("a2@example.com"));
+
+        service.deliverPending(10);
+
+        verify(emails).send("a2@example.com", EmailTemplate.PREMIUM_EXPIRED,
+                Map.of("endedOn", "2028-03-20", "premiumUrl", "http://localhost:5173/premium"));
+    }
+
+    @Test
+    void withoutAnAddressTheEmailFailsAtOnceAndTheInAppNoticeIsStillSent() {
+        UUID order = saveConfirmedBooking();
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.OFFLINE);
+        given(accounts.emailOf(A2)).willReturn(Optional.empty());
+
+        service.deliverPending(10);
+
+        verifyNoInteractions(emails);
+        assertThat(status(notice(order, "EMAIL"))).isEqualTo("FAILED");
+        assertThat(outbox(notice(order, "EMAIL"))).containsEntry("last_error", "no email address")
+                .extractingByKey("delivered_at").isNotNull();
+        assertThat(status(notice(order, "IN_APP"))).isEqualTo("SENT");
+    }
+
+    @Test
+    void whenAccountOrTheMailServerFailsTheEmailIsTriedAgainLater() {
+        UUID order = saveConfirmedBooking();
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.OFFLINE);
+        given(accounts.emailOf(A2)).willThrow(new IllegalStateException("Account database down"));
+
+        service.deliverPending(10);
+        assertThat(outbox(notice(order, "EMAIL"))).containsEntry("attempt_count", 1)
+                .containsEntry("last_error", "IllegalStateException");
+
+        willReturn(Optional.of("a2@example.com")).given(accounts).emailOf(A2);
+        willThrow(new MailSendException("connection refused")).given(emails).send(any(), any(), any());
+        jdbc.update("UPDATE core_outbox SET available_at = now() WHERE aggregate_key = ?", notice(order, "EMAIL").toString());
+        service.deliverPending(10);
+
+        assertThat(status(notice(order, "EMAIL"))).isEqualTo("PENDING");
+        assertThat(outbox(notice(order, "EMAIL"))).containsEntry("attempt_count", 2)
+                .containsEntry("last_error", "MailSendException");
+        assertThat(status(notice(order, "IN_APP"))).isEqualTo("SENT");
+    }
+
+    private UUID saveConfirmedBooking() {
+        UUID order = insertOrder();
+        service.notifyBookingOutcome(new BookingNotice(A2, order, 1, BookingNoticeType.CONFIRMED, "bkg_test_1",
+                BookingStatus.CONFIRMED, null, "Harbour Inn", "Double Room", LocalDate.parse("2027-03-01"),
+                LocalDate.parse("2027-03-03"), 1, new Money(36_000, "AUD")));
+        return order;
+    }
+
+    private UUID notice(UUID order, String channel) {
+        return jdbc.queryForObject("SELECT notification_id FROM notification WHERE order_id = ? AND channel = ?",
+                UUID.class, order, channel);
+    }
+
     private String status(UUID notice) {
         return jdbc.queryForObject("SELECT delivery_status FROM notification WHERE notification_id = ?", String.class,
                 notice);
@@ -217,7 +309,15 @@ class NotificationDeliveryTest {
     }
 
     private UUID saveBookingNotice() {
-        UUID order = jdbc.queryForObject("""
+        UUID order = insertOrder();
+        service.notifyBookingOutcome(new BookingNotice(A2, order, 1, BookingNoticeType.CANCELLED, "bkg_test_1",
+                BookingStatus.CANCELLED, null, "Harbour Inn", "Double Room", LocalDate.parse("2027-03-01"),
+                LocalDate.parse("2027-03-03"), 1, new Money(36_000, "AUD")));
+        return jdbc.queryForObject("SELECT notification_id FROM notification WHERE order_id = ?", UUID.class, order);
+    }
+
+    private UUID insertOrder() {
+        return jdbc.queryForObject("""
                 INSERT INTO booking_order (customer_id, provider_id, room_id, quote_id, quote_expires_at, check_in, check_out,
                                            property_time_zone, quantity, adults, children, membership_at_quote,
                                            subtotal_minor, total_minor, currency, room_snapshot)
@@ -225,10 +325,6 @@ class NotificationDeliveryTest {
                         DATE '2027-03-03', 'Australia/Sydney', 1, 2, 0, 'STANDARD', 36000, 36000, 'AUD', '{}')
                 RETURNING order_id
                 """, UUID.class, A2);
-        service.notifyBookingOutcome(new BookingNotice(A2, order, 1, BookingNoticeType.CANCELLED, "bkg_test_1",
-                BookingStatus.CANCELLED, null, "Harbour Inn", "Double Room", LocalDate.parse("2027-03-01"),
-                LocalDate.parse("2027-03-03"), 1, new Money(36_000, "AUD")));
-        return jdbc.queryForObject("SELECT notification_id FROM notification WHERE order_id = ?", UUID.class, order);
     }
 
     private UUID saveEventNotice() {
