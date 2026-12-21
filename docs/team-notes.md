@@ -174,6 +174,16 @@ line extended (13 Dec paging, the open list).
   canvas blob sent as plain `blob` gets `415`.
 - [ ] **Sprint 4 (Minh), if not fixed in #97:** limit how many avatars are decoded at once (one 16-megapixel image is
   about 64 MB in memory; a few at the same moment can exhaust the heap), or lower the pixel limit with a contract note.
+- [ ] **PR #108 (#87, Edward; Nhật Anh reviews, Tài lead check):** opened 20 Dec, merges before #109 (both edit
+  `shared/ui/index.js`: whoever merges second keeps both lines). Tài's lead check 21 Dec: 248 tests, lint and build pass
+  merged with `dev`; session handling matches #96 (token only in memory, one shared refresh, `REFRESH_OUTCOME_UNKNOWN`
+  ends the session, sign-out clears every customer store). **Fix before merge (Nhật Anh raises it, Edward fixes it):** `refreshNow`
+  (`session.js`) and the sign-out refresh call bare `axios`, so a refresh refused with `403 CSRF_INVALID` signs the
+  customer out instead of loading a fresh CSRF cookie and trying once more, as `httpClient.js` does.
+- [ ] **Edward (Sprint 4, from the PR #108 review):** tests for `RequireAdmin` and the restoring / failed states of
+  `RequireSignedIn`, a refresh refused with `CSRF_INVALID`, `useAvatarUpload` and the file-name fallback, `useRegister`,
+  and the reset of the real stores on a session change; a signed-in customer opening `/login`; a comment that cookies
+  and CSRF only work while `VITE_API_BASE_URL` is the same-origin `/api`.
 - **Decided 21 Dec (PR #109, CP-MONEY-M01):** lost, stolen and fraud declines show only `card_declined`, as Stripe
   advises; every other decline shows its exact cause. Already written in `docs/frontend/payment-premium-pages.md` row 3.
 - [ ] **Tài (#79):** add the Stripe test cards to the backend README ("try a payment") and the demo script:
