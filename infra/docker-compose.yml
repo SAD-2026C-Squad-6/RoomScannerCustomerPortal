@@ -1,11 +1,60 @@
-# Data stores for the Customer Portal backend (card #28).
+# Customer Portal services (#81) and data stores (#28).
 # Start:  cd infra && cp .env.example .env && docker compose up -d
 # Stop:   docker compose down        (add -v to also wipe the data)
-# Kafka is not here: Team 11 hosts the squad's broker (#38).
+# Kafka is separate from the Sprint 3 application stack (#38).
 # Setup and explanation: docs/setup/docker-guide.md
 name: roomscanner-cp
 
 services:
+  backend:
+    build: ../backend
+    environment:
+      CORE_DB_HOST: core-db
+      CORE_DB_PORT: "5432"
+      CORE_DB_NAME: ${CORE_DB_NAME}
+      CORE_DB_USER: ${CORE_DB_USER}
+      CORE_DB_PASSWORD: ${CORE_DB_PASSWORD}
+      AUTH_REDIS_HOST: auth-redis
+      AUTH_REDIS_PORT: "6379"
+      AUTH_REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD}
+      CACHE_REDIS_HOST: cache-redis
+      CACHE_REDIS_PORT: "6379"
+      CACHE_REDIS_PASSWORD: ${CACHE_REDIS_PASSWORD}
+      S3_ENDPOINT: http://object-store:9000
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_AVATAR_BUCKET: ${S3_AVATAR_BUCKET}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      core-db:
+        condition: service_healthy
+      auth-redis:
+        condition: service_healthy
+      cache-redis:
+        condition: service_healthy
+      object-store-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      start_period: 40s
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  frontend:
+    build: ../frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   # Core database: accounts, bookings, payments, notifications, review index, outbox/inbox
   core-db:
     image: postgres:17-alpine

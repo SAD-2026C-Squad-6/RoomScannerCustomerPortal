@@ -7,7 +7,7 @@ import { ReviewCard } from './ReviewCard'
 
 const SHOWN_ON_PAGE = 4
 
-export function ReviewList({ reviews, totalReviews, hasMore, isLoadingMore, moreErrorMessage, onLoadMore }) {
+export function ReviewList({ reviews, totalReviews, hasMore, isLoadingMore, moreErrorMessage, reviewsChanged, onLoadMore }) {
   const [allOpen, setAllOpen] = useState(false)
 
   return (
@@ -36,6 +36,7 @@ export function ReviewList({ reviews, totalReviews, hasMore, isLoadingMore, more
           hasMore={hasMore}
           isLoadingMore={isLoadingMore}
           errorMessage={moreErrorMessage}
+          reviewsChanged={reviewsChanged}
           onLoadMore={onLoadMore}
           onClose={() => setAllOpen(false)}
         />
