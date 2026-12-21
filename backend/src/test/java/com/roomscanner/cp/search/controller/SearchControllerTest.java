@@ -63,6 +63,16 @@ class SearchControllerTest {
     }
 
     @Test
+    void emptyListValuesBecomeEmptyLists() throws Exception {
+        given(search.search(any())).willReturn(new SearchResult(List.of(), null));
+
+        mvc.perform(get("/search?" + STAY + "&amenities=&providerTypes=,&roomTypes=")).andExpect(status().isOk());
+
+        verify(search).search(new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
+                LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20));
+    }
+
+    @Test
     void thePartnersAnswerIsSentAsItIs() throws Exception {
         given(search.search(any())).willReturn(new SearchResult(List.of(new ProviderSummary("prov-1",
                 "Saigon River Boutique", "https://cdn.example/logo.png", "HOTEL", null, List.of("FREE_WIFI"),
@@ -87,6 +97,30 @@ class SearchControllerTest {
 
         verify(search).providerRooms(eq("prov-1"), eq(new SearchQuery("VN-HCM", null, List.of(), List.of(),
                 List.of("FREE_WIFI"), LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20)));
+    }
+
+    @Test
+    void providerRoomsPassOnEveryParameter() throws Exception {
+        given(search.providerRooms(any(), any())).willReturn(new RoomList(List.of(), null));
+
+        mvc.perform(get("/providers/prov-1/rooms?" + STAY + "&keyword=pets&providerTypes=HOTEL&roomTypes=DOUBLE,BUNK"
+                        + "&amenities=FREE_WIFI&cursor=20&pageSize=20"))
+                .andExpect(status().isOk());
+
+        verify(search).providerRooms(eq("prov-1"), eq(new SearchQuery("VN-HCM", "pets", List.of("HOTEL"),
+                List.of("DOUBLE", "BUNK"), List.of("FREE_WIFI"), LocalDate.of(2027, 1, 15),
+                LocalDate.of(2027, 1, 18), "20", 20)));
+    }
+
+    @Test
+    void providerRoomsCheckTheParametersLikeSearch() throws Exception {
+        mvc.perform(get("/providers/prov-1/rooms?checkIn=2027-01-15&checkOut=2027-01-18"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("cityId"));
+        mvc.perform(get("/providers/prov-1/rooms?" + STAY + "&pageSize=10"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("pageSize"));
+        verifyNoInteractions(search);
     }
 
     @Test

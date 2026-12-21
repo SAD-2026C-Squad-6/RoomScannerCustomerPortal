@@ -28,13 +28,14 @@ public record SearchParams(
     /** Page size when the client sends none (contract: 20). */
     public static final int DEFAULT_PAGE_SIZE = 20;
 
-    /** The same fields as the partner's query; missing lists become empty, a missing page size becomes 20. */
+    /** The same fields as the partner's query; missing or blank lists become empty, a missing page size becomes 20. */
     public SearchQuery toQuery() {
         return new SearchQuery(cityId, keyword, orEmpty(providerTypes), orEmpty(roomTypes), orEmpty(amenities),
                 checkIn, checkOut, cursor, pageSize == null ? DEFAULT_PAGE_SIZE : pageSize);
     }
 
+    /** A missing list becomes empty, and blank entries are dropped ("providerTypes=," is no filter). */
     private static List<String> orEmpty(List<String> list) {
-        return list == null ? List.of() : list;
+        return list == null ? List.of() : list.stream().filter(s -> !s.isBlank()).toList();
     }
 }
