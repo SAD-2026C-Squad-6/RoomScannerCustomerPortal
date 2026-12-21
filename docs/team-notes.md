@@ -11,7 +11,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 - When you've done your part, tick it `[x]`. When a whole topic is finished, move it to **Done** with the date.
 - A new rule or decision goes into `docs/team-rules.md`, not here.
 
-**Last updated:** 16 Dec 2026
+**Last updated:** 22 Dec 2026
 
 ---
 
@@ -25,14 +25,17 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Minutes: sprint review + retro (card #13), Sprint 3 planning, stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | #79: the quote checks from Minh's PR #103 review; dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
+| | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
+| | Dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
 | | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. #104 and #107 are merged: rebase #96 and #97 on `dev` (the `CpBackendApplicationTests` fix below), mark them ready | [Code notes](#code-notes) |
+| | Review PR #114 (#79 orders and My Bookings, backend reviewer) | [Code notes](#code-notes) |
 | | Review PR #110 (#80 search, card reviewer): question 1 is yours (`LoginSource` for the visitor's address), plus Tài's 4 code points to check and post | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | Code of the Premium & events module (#73, #84, #85): `BookingPaymentApi` is on `dev` now (#93), take it as a normal constructor parameter | [Code notes](#code-notes) |
+| **Edward** | Review PR #114 (#79, frontend use: the 7f / 7g / 7j answers the booking pages read) | [Code notes](#code-notes) |
+| | Code of the Premium & events module (#73, #84, #85): `BookingPaymentApi` is on `dev` now (#93), take it as a normal constructor parameter | [Code notes](#code-notes) |
 | **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 open. #88 in progress | [Seed and dev user](#seed-and-dev-user) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
@@ -133,10 +136,24 @@ line extended (13 Dec paging, the open list).
      second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
   4. Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
   5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
-- [ ] **Tài (#79, from Minh's PR #103 review):** the database accepts three wrong quote / order combinations on a
+- [x] **Tài (#79, from Minh's PR #103 review):** the database accepts three wrong quote / order combinations on a
   STANDARD order: a changed currency, a discount with both package fields empty, and package fields on STANDARD. G4 and
   External §7a rule them out: reject all three when the quote comes in, add negative tests, and consider a named
-  database check.
+  database check. **Done in PR #114** (all three refused with `502 PARTNER_UNAVAILABLE`, with tests); the named
+  database check is not added (still optional).
+- [ ] **PR #114 (#79 PR 1, Tài; Minh reviews backend, Edward the frontend use):** opened 22 Dec. `POST /orders`,
+  `GET /orders/{orderId}`, `GET /bookings/me`; 243 tests pass, CI green. Design `docs/backend/79-orders-and-bookings.md`.
+  **Heads-up:** #114 and #110 both edit `StubPartnerClient.java` and `StubPartnerClientTest.java`; whoever merges
+  second merges `dev` in and keeps both changes.
+  **Small follow-ups (Tài, PR 2 or Sprint 4), from the final review:**
+  1. The quote's number of nights is not compared with the dates.
+  2. `expiresAt` has nanoseconds in the `POST /orders` answer but microseconds when read back (PostgreSQL); cut it to
+     microseconds before saving.
+  3. The latest payment and latest payout have no tiebreaker when two rows share a timestamp (add the id to `ORDER BY`).
+  4. Huge guest counts (adults + children past the int limit) give the wrong 400; add up as `long`.
+  5. After #82, a sign-in name that isn't a customer id gives 500 (`CurrentCustomer.of`); make it 401.
+  6. No partner timeout on `POST /orders` yet (the stub answers at once): the real partner client (Sprint 4) adds it
+     and `504 PARTNER_TIMEOUT`.
 - [ ] **Tài (data dictionary, from the PR #105 and #103 reviews):** §8, near line 374, still says some notices have no
   subject; since `ck_notification_subject` every notice has exactly one. Also decide whether an unpaid purchase may
   have `starts_at` without `ends_at` (the table and the dictionary both allow it today).
@@ -178,7 +195,8 @@ line extended (13 Dec paging, the open list).
 - [ ] **Tài (contract lock 2):** add the error codes #96 uses that the Internal contract doesn't list:
   `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only), `429 AUTH_RATE_LIMITED`
   (register, activate, refresh: refused before anything was written). From #110 once agreed: `429 SEARCH_RATE_LIMITED`,
-  `504 PARTNER_TIMEOUT`.
+  `504 PARTNER_TIMEOUT`. From #114: `502 PARTNER_UNAVAILABLE` on `POST /orders` (7g), and the partner's quote (External
+  7a) also returns `providerName`, `roomName`, `roomType` and `images` (ask Team 11).
 - [ ] **Edward (#108, from Minh's #96 follow-up):** `429 AUTH_RATE_LIMITED` on register, activate or refresh means
   nothing happened yet: keep what the customer was doing, show `Retry-After` and let them try again after it.
   `refreshOutcome` must not treat it as "unknown" (that ends the session), and `useActivate` needs a retry state.
