@@ -1,25 +1,39 @@
 package com.roomscanner.cp.eventnotification.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.eventnotification.api.BookingNotice;
 import com.roomscanner.cp.eventnotification.api.BookingNoticeType;
 import com.roomscanner.cp.eventnotification.api.BookingStatus;
+import com.roomscanner.cp.eventnotification.api.EventApi;
+import com.roomscanner.cp.eventnotification.api.EventSuggestionNotice;
+import com.roomscanner.cp.eventnotification.api.NotifiableFavorite;
 import com.roomscanner.cp.eventnotification.api.NotificationKind;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.PayoutStatus;
+import com.roomscanner.cp.eventnotification.api.SuggestedProvider;
+import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
 import com.roomscanner.cp.premium.api.PremiumApi;
+import com.roomscanner.cp.shared.dto.ProviderType;
+import com.roomscanner.cp.shared.dto.RoomType;
 import com.roomscanner.cp.shared.money.Money;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -52,8 +66,21 @@ class NotificationSavingTest {
     @Autowired
     PlatformTransactionManager transactions;
 
+    @Autowired
+    NotificationRepository repository;
+
+    @Autowired
+    ObjectMapper mapper;
+
     @MockitoBean
     PremiumApi premium;
+
+    @MockitoBean
+    EventApi events;
+
+    private static final UUID FAVORITE = UUID.fromString("31000000-0000-4000-8000-000000000001");
+    private static final String PROVIDER_1 = "a0000000-0000-4000-8000-00000000000a";
+    private static final String PROVIDER_2 = "a0000000-0000-4000-8000-000000000002";
 
     private UUID subscription;
 
@@ -166,6 +193,111 @@ class NotificationSavingTest {
     void moneyIsWrittenWithTheCurrencysOwnDecimals() {
         assertThat(NotificationTexts.money(new Money(1_500_000, "VND"))).isEqualTo("1,500,000 VND");
         assertThat(NotificationTexts.money(new Money(18_900, "AUD"))).isEqualTo("189.00 AUD");
+    }
+
+    @Test
+    void twoSuggestionsSaveOneNoticeWithTwoRowsAndOneOutboxRowEvenWhenTheAnswerComesTwice() {
+        UUID event = insertEvent();
+        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.of(favorite(event, 1)));
+        EventSuggestionNotice answer = new EventSuggestionNotice(FAVORITE, 1, List.of(
+                provider(PROVIDER_1, new Money(9_500, "AUD"), null), provider(PROVIDER_2, new Money(18_900, "AUD"), "4.25")));
+
+        service.notifyEventSuggestion(answer);
+        service.notifyEventSuggestion(answer);
+
+        assertThat(eventNotices(event)).singleElement().satisfies(row -> {
+            assertThat(row.get("favorite_instance_id")).isEqualTo(FAVORITE);
+            assertThat(row.get("dedupe_key")).isEqualTo(A2 + ":IN_APP:EVENT:" + FAVORITE + ":1");
+        });
+        assertThat(suggestionIds(event)).containsExactly(PROVIDER_1, PROVIDER_2);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM core_outbox o JOIN notification n ON o.aggregate_key = n.notification_id::text
+                 WHERE n.event_id = ?
+                """, Integer.class, event)).isEqualTo(1);
+
+        given(premium.isActivePremium(eq(A2), any())).willReturn(true);
+        NotificationView notice = service.list(A2, false, null).items().get(0);
+        assertThat(notice.title()).isEqualTo("Harbour Lights Festival is coming up");
+        assertThat(notice.body()).isEqualTo("Two top-rated places to stay near Circular Quay.");
+        assertThat(notice.searchLink()).isEqualTo("/search?cityId=AU-SYD");
+        assertThat(notice.suggestions()).extracting(SuggestedProvider::providerId).containsExactly(PROVIDER_1, PROVIDER_2);
+    }
+
+    @Test
+    void aLateAnswerOrAFavouriteThatMayNoLongerBeNotifiedSavesNothing() {
+        UUID event = insertEvent();
+        EventSuggestionNotice forVersion1 = new EventSuggestionNotice(FAVORITE, 1, List.of());
+
+        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.empty());
+        service.notifyEventSuggestion(forVersion1);
+        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.of(favorite(event, 2)));
+        service.notifyEventSuggestion(forVersion1);
+        assertThat(eventNotices(event)).isEmpty();
+
+        service.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 2, List.of()));
+        assertThat(eventNotices(event)).singleElement()
+                .satisfies(row -> assertThat(row.get("event_version")).isEqualTo(2L));
+        assertThat(suggestionIds(event)).isEmpty();
+    }
+
+    @Test
+    void badSuggestionsFromThePartnerAreSkippedAndTheRestSavedLowerCase() {
+        UUID event = insertEvent();
+        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.of(favorite(event, 1)));
+        Money price = new Money(9_500, "AUD");
+
+        service.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of(
+                provider("provider-1", price, null),                       // not a UUID
+                provider(PROVIDER_1, new Money(0, "AUD"), null),           // no price
+                provider(PROVIDER_1, new Money(9_500, "EUR"), null),       // unknown currency
+                provider(PROVIDER_1, price, "6"),                          // rating above 5
+                provider(PROVIDER_1.toUpperCase(), price, "4.5"),          // fine: saved lower-case
+                provider(PROVIDER_1, price, null),                         // the same provider again
+                provider(PROVIDER_2, price, null),                         // fine
+                provider("a0000000-0000-4000-8000-000000000003", price, null))));  // fine, but only 2 are kept
+
+        assertThat(suggestionIds(event)).containsExactly(PROVIDER_1, PROVIDER_2);
+    }
+
+    @Test
+    void withoutAnEventApiTheCallFailsSoItIsTriedAgainLater() {
+        UUID event = insertEvent();
+        StaticListableBeanFactory none = new StaticListableBeanFactory();
+        NotificationService withoutEvents = new NotificationService(repository,
+                none.getBeanProvider(PremiumApi.class), none.getBeanProvider(EventApi.class), mapper);
+
+        assertThatThrownBy(() -> withoutEvents.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of())))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(eventNotices(event)).isEmpty();
+    }
+
+    private NotifiableFavorite favorite(UUID event, long version) {
+        return new NotifiableFavorite(FAVORITE, A2, event, version, "Harbour Lights Festival", "AU-SYD", "Circular Quay",
+                Instant.parse("2027-03-01T09:00:00Z"));
+    }
+
+    private static SuggestedProvider provider(String id, Money price, String rating) {
+        return new SuggestedProvider(id, "Harborview Hostel", null, ProviderType.MOTEL_HOSTEL,
+                rating == null ? null : new BigDecimal(rating), price, "Bunk Bed", RoomType.BUNK);
+    }
+
+    private UUID insertEvent() {
+        return jdbc.queryForObject("""
+                INSERT INTO regional_event (city_id, created_by_account_id, name, description, location, starts_at, ends_at)
+                VALUES ('AU-SYD', ?, 'Harbour Lights Festival', 'Test event.', 'Circular Quay', now(), now() + interval '1 day')
+                RETURNING event_id
+                """, UUID.class, A2);
+    }
+
+    private List<Map<String, Object>> eventNotices(UUID eventId) {
+        return jdbc.queryForList("SELECT * FROM notification WHERE event_id = ?", eventId);
+    }
+
+    private List<String> suggestionIds(UUID eventId) {
+        return jdbc.queryForList("""
+                SELECT s.provider_id FROM notification_suggestion s JOIN notification n USING (notification_id)
+                 WHERE n.event_id = ? ORDER BY s.rank
+                """, String.class, eventId);
     }
 
     private BookingNotice booking(UUID order, long version, BookingNoticeType type, BookingStatus status,

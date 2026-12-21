@@ -3,6 +3,9 @@ package com.roomscanner.cp.eventnotification.service;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.roomscanner.cp.eventnotification.api.BookingNotice;
 import com.roomscanner.cp.eventnotification.api.BookingNoticeType;
+import com.roomscanner.cp.eventnotification.api.EventApi;
+import com.roomscanner.cp.eventnotification.api.EventSuggestionNotice;
+import com.roomscanner.cp.eventnotification.api.NotifiableFavorite;
 import com.roomscanner.cp.eventnotification.api.NotificationKind;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.NotificationView.BookingInfo;
@@ -15,12 +18,16 @@ import com.roomscanner.cp.eventnotification.repository.NotificationRepository.In
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository.NewNotice;
 import com.roomscanner.cp.premium.api.PremiumApi;
 import com.roomscanner.cp.shared.error.ApiException;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -32,6 +39,8 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 class NotificationService implements NotificationInternalApi {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
     static final int PAGE_SIZE = 20;
     static final String NOTIFICATION_NOT_FOUND = "NOTIFICATION_NOT_FOUND";
@@ -51,11 +60,15 @@ class NotificationService implements NotificationInternalApi {
     // Through ObjectProvider: on dev only the dev profile has a PremiumApi until Edward's #84 lands, and a missing
     // bean must not stop the app. No PremiumApi counts as "not Premium", so event notices are hidden, never shown wrongly.
     private final ObjectProvider<PremiumApi> premium;
+    // Also through ObjectProvider: on dev only the dev profile has an EventApi until Edward's #85 lands.
+    private final ObjectProvider<EventApi> events;
     private final ObjectMapper json;
 
-    NotificationService(NotificationRepository notifications, ObjectProvider<PremiumApi> premium, ObjectMapper json) {
+    NotificationService(NotificationRepository notifications, ObjectProvider<PremiumApi> premium,
+            ObjectProvider<EventApi> events, ObjectMapper json) {
         this.notifications = notifications;
         this.premium = premium;
+        this.events = events;
         this.json = json;
     }
 
@@ -132,6 +145,95 @@ class NotificationService implements NotificationInternalApi {
                     "total", NotificationTexts.money(notice.total()), "bookingRef", notice.bookingRef());
             saveIfNew(bookingNotice(notice, EMAIL,
                     new Snapshot(text.title(), text.body(), null, null, booking, null, email)));
+        }
+    }
+
+    /**
+     * The partner's places to stay for a favourited event: an inbox notice only. Saved only if Events still says this
+     * favourite may be notified, for the same event version; otherwise the answer is late and dropped (#35 §4). The
+     * customer and the event come from Events, never from the partner's message. Saved in the caller's transaction.
+     *
+     * @throws IllegalStateException when there is no {@code EventApi}, so the caller tries again later
+     */
+    @Transactional
+    public void notifyEventSuggestion(EventSuggestionNotice notice) {
+        EventApi eventApi = events.getIfAvailable();
+        if (eventApi == null) {
+            throw new IllegalStateException("No EventApi yet: the event suggestion can't be checked, try again later.");
+        }
+        Optional<NotifiableFavorite> found = eventApi.findNotifiable(notice.favoriteId(), Instant.now());
+        if (found.isEmpty() || found.get().eventVersion() != notice.eventVersion()) {
+            log.info("Event suggestion for favourite {} dropped: no longer notifiable or a late answer",
+                    notice.favoriteId());
+            return;
+        }
+        NotifiableFavorite favorite = found.get();
+        List<SuggestedProvider> providers = checkedSuggestions(notice.providers());
+        NotificationTexts.Text text = NotificationTexts.eventSuggestion(favorite.name(), favorite.location(),
+                providers.size());
+        EventInfo event = new EventInfo(favorite.eventId(), favorite.name(), favorite.cityId(), favorite.location(),
+                favorite.startsAt());
+        Snapshot snapshot = new Snapshot(text.title(), text.body(), event, "/search?cityId=" + favorite.cityId(), null,
+                null, null);
+        NewNotice newNotice = new NewNotice(favorite.customerId(), NotificationKind.EVENT.name(), favorite.eventId(),
+                null, null, favorite.favoriteId(), favorite.eventVersion(), IN_APP, json.writeValueAsString(snapshot),
+                dedupeKey(favorite.customerId(), IN_APP,
+                        "EVENT:" + favorite.favoriteId() + ":" + favorite.eventVersion()));
+        saveIfNew(newNotice).ifPresent(id -> {
+            for (int i = 0; i < providers.size(); i++) {
+                notifications.insertSuggestion(id, i + 1, providers.get(i));
+            }
+        });
+    }
+
+    /**
+     * The partner's suggestions that are safe to save, at most 2, in the partner's order. A bad one is skipped with a
+     * warning instead of failing the table's checks, which would cancel the caller's whole transaction (Minh, PR #104).
+     */
+    private List<SuggestedProvider> checkedSuggestions(List<SuggestedProvider> fromPartner) {
+        List<SuggestedProvider> checked = new ArrayList<>();
+        for (SuggestedProvider p : fromPartner == null ? List.<SuggestedProvider>of() : fromPartner) {
+            String problem = problemWith(p, checked);
+            if (problem != null) {
+                log.warn("Skipped a suggested place to stay from the partner: {}", problem);
+            } else if (checked.size() < 2) {
+                // Provider IDs are UUIDs: stored in the one lower-case form, so a repeat is always found.
+                checked.add(new SuggestedProvider(UUID.fromString(p.providerId()).toString(), p.name(), p.logoUrl(),
+                        p.type(), p.overallRating(), p.pricePerNight(), p.roomName(), p.roomType()));
+            }
+        }
+        return checked;
+    }
+
+    /** What is wrong with this suggestion, or null when it can be saved. */
+    private String problemWith(SuggestedProvider p, List<SuggestedProvider> alreadyChecked) {
+        if (p == null || p.providerId() == null || !isUuid(p.providerId())) {
+            return "the provider ID is not a UUID";
+        }
+        String id = UUID.fromString(p.providerId()).toString();
+        if (alreadyChecked.stream().anyMatch(c -> c.providerId().equals(id))) {
+            return "the provider is listed twice";
+        }
+        if (p.name() == null || p.name().isBlank() || p.type() == null) {
+            return "the name or type is missing";
+        }
+        if (p.pricePerNight() == null || p.pricePerNight().amount() <= 0
+                || !notifications.isKnownCurrency(p.pricePerNight().currency())) {
+            return "the price is missing, not above zero, or in an unknown currency";
+        }
+        if (p.overallRating() != null && (p.overallRating().compareTo(BigDecimal.ONE) < 0
+                || p.overallRating().compareTo(BigDecimal.valueOf(5)) > 0)) {
+            return "the rating is not between 1 and 5";
+        }
+        return null;
+    }
+
+    private static boolean isUuid(String text) {
+        try {
+            UUID.fromString(text);
+            return text.length() == 36; // UUID.fromString also accepts short forms such as "1-2-3-4-5"
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 

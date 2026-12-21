@@ -127,6 +127,30 @@ public class NotificationRepository {
                 .param("id", notificationId.toString()).param("eventType", eventType).update();
     }
 
+    /** Saves one suggested place to stay of an event notice; {@code rank} 1 is the best. */
+    public void insertSuggestion(UUID notificationId, int rank, SuggestedProvider provider) {
+        jdbc.sql("""
+                INSERT INTO notification_suggestion (notification_id, rank, provider_id, provider_name, provider_type,
+                                                     room_name, room_type, logo_url, overall_rating,
+                                                     nightly_amount_minor, currency)
+                VALUES (:id, :rank, :providerId, :name, :type, :roomName, :roomType, :logoUrl, :rating, :amount, :currency)
+                """)
+                .param("id", notificationId).param("rank", rank).param("providerId", provider.providerId())
+                .param("name", provider.name()).param("type", provider.type().name())
+                .param("roomName", provider.roomName())
+                .param("roomType", provider.roomType() == null ? null : provider.roomType().name())
+                .param("logoUrl", provider.logoUrl()).param("rating", provider.overallRating())
+                .param("amount", provider.pricePerNight().amount())
+                .param("currency", provider.pricePerNight().currency())
+                .update();
+    }
+
+    /** Whether the currency is one we know (the {@code currency} table). */
+    public boolean isKnownCurrency(String code) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM currency WHERE code = :code)")
+                .param("code", code).query(Boolean.class).single();
+    }
+
     /** The suggested places to stay of these notices, best rank first, in one query for the whole page. */
     public Map<UUID, List<SuggestedProvider>> findSuggestions(Collection<UUID> notificationIds) {
         Map<UUID, List<SuggestedProvider>> byNotice = new HashMap<>();

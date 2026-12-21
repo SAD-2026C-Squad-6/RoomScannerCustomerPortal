@@ -34,6 +34,16 @@ final class NotificationTexts {
                 "It ended on " + DATE.format(activeTo) + ". Renew for USD 100 a year to see regional events again.");
     }
 
+    /** A favourited event is coming up, with 0 to 2 places to stay. */
+    static Text eventSuggestion(String eventName, String location, int places) {
+        String body = switch (places) {
+            case 0 -> "Search for places to stay near " + location + ".";
+            case 1 -> "A top-rated place to stay near " + location + ".";
+            default -> "Two top-rated places to stay near " + location + ".";
+        };
+        return new Text(eventName + " is coming up", body);
+    }
+
     /** One text per booking outcome. A cancelled or rejected paid booking also says the money is coming back. */
     static Text booking(BookingNotice notice) {
         String hotel = notice.hotelName();
