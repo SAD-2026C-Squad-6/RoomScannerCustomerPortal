@@ -163,6 +163,8 @@ desktop (a UX/UI rubric point).
   yet" for `null`.
 - Store names end in `Store`: `authStore`, `bookingDraftStore`, `membershipStore`, `notificationStore`.
   `profileStore` is a fifth global store (the header needs the avatar on every page).
+  `premiumPurchaseStore` is a sixth (21 Dec, PR #109): the Premium purchase started in this tab, written only by
+  Payment and read by Membership on `/premium/result`; it empties on a session change like the other customer stores.
 - Folders: `shared/hooks/` is allowed; inside a module `constants/` and `utils/` are allowed next to `ui/`, `hooks/`,
   `services/`. `ui/my-bookings` (M1 "My Bookings").
 - `shared/ui` is only for parts two or more modules use (`PhoneInput`, `CountrySelect`, `BackLink` stay shared;
