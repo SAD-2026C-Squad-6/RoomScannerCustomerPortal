@@ -14,8 +14,8 @@ in twice**), the CP–PP Agreement, Minh's Account-Profile addendum, the data di
 - **#114 fixed** (`d7ee35b`): `cancellationStatus` in 7f and 7j; 253 tests pass. Waiting for Edward's re-approval and
   Minh's backend review.
 - **Lock 2 in progress** (23 Dec): **draft PR #116** (branch `docs/tai-contract-lock-2`, stacked on #70; work folder
-  `RSCP-lock2`), Minh reviewing as it grows. Done in External, Internal, Endpoints and the Agreement: sections A, B, C, D and G (23 Dec). All
-  160 JSON examples parse. **Next:** E (built behaviour in Internal), then F (the other "proposed" markers), then H.
+  `RSCP-lock2`), Minh reviewing as it grows. Done in External, Internal, Endpoints and the Agreement: sections A, B, C, D, E and G (23 Dec). All
+  160 JSON examples parse. **Next:** F (the other "proposed" markers: reviews, WebSocket, Google sign-in, resend activation), then H.
 
 **Decided by Tài, 23 Dec** (all as recommended):
 1. `cancellationStatus` in 7f too, and #114 fixed (done).
@@ -112,78 +112,92 @@ notice identity; booking payments are already safe through `ORDER_EXPIRED`.
 
 ### E. Built code the contract doesn't describe yet
 
+_Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh's two profile answers and the code follow-ups._
+
 **Search (#110)**
-- [ ] `429 SEARCH_RATE_LIMITED` with `Retry-After`: 60 calls a minute per address on `/cities`, `/search` and the room
+- [x] `429 SEARCH_RATE_LIMITED` with `Retry-After`: 60 calls a minute per address on `/cities`, `/search` and the room
   list (Internal §4 says only "with throttling").
-- [ ] CP's own `400 VALIDATION_FAILED` (blank `cityId`, missing dates, `pageSize` other than 20); empty list entries
+- [x] CP's own `400 VALIDATION_FAILED` (blank `cityId`, missing dates, `pageSize` other than 20); empty list entries
   ignored, comma-joined and repeated lists both accepted.
-- [ ] **Decide:** PP's `INVALID_REQUEST` is passed through, while CP's own checks answer `VALIDATION_FAILED`, so the
+- [x] **Decide:** PP's `INVALID_REQUEST` is passed through, while CP's own checks answer `VALIDATION_FAILED`, so the
   frontend sees two codes for the same kind of mistake. Proposal: CP maps it to `400 VALIDATION_FAILED` (Nhật Anh,
   small code change), or the contract lists both.
 
 **Premium (#112)**
-- [ ] `Idempotency-Key` must be a UUID: missing → `required`, bad → `invalid_format`, another customer's →
+- [x] `Idempotency-Key` must be a UUID: missing → `required`, bad → `invalid_format`, another customer's →
   `already_used` (all `400 VALIDATION_FAILED`).
-- [ ] 201 for a finished purchase: `purchaseStatus` `PAID` or `FAILED`, `checkoutUrl` and `checkoutExpiresAt` null.
-- [ ] A Premium customer can buy again; the new year starts when the current one ends. Dates are UTC.
+- [x] 201 for a finished purchase: `purchaseStatus` `PAID` or `FAILED`, `checkoutUrl` and `checkoutExpiresAt` null.
+- [x] A Premium customer can buy again; the new year starts when the current one ends. Dates are UTC.
 
 **Events (#113)**
-- [ ] Page size 20; bad `cursor` → `400 VALIDATION_FAILED`; bad `from` → `400 MALFORMED_REQUEST`; `total` is always
+- [x] Page size 20; bad `cursor` → `400 VALIDATION_FAILED`; bad `from` → `400 MALFORMED_REQUEST`; `total` is always
   `null` (the example shows `1`).
-- [ ] Admin `POST` / `PUT`: `400 VALIDATION_FAILED` (`unknown_city`, `must_be_after_startsAt`, `required`, missing
+- [x] Admin `POST` / `PUT`: `400 VALIDATION_FAILED` (`unknown_city`, `must_be_after_startsAt`, `required`, missing
   `version`); `isFavorite` only on GET.
-- [ ] **Decide:** `GET /events/favorites` also lists cancelled and ended events (with their status) and covers every
+- [x] **Decide:** `GET /events/favorites` also lists cancelled and ended events (with their status) and covers every
   city. Proposal: keep, and write it down.
-- [ ] Favouriting an ended but still published event works (`notifyAt` = now). Write it down.
-- [ ] Admin text limits (added in #113, 22 Dec): `name` 200, `location` 300, `description` 4000 → `400 VALIDATION_FAILED`,
+- [x] Favouriting an ended but still published event works (`notifyAt` = now). Write it down.
+- [x] Admin text limits (added in #113, 22 Dec): `name` 200, `location` 300, `description` 4000 → `400 VALIDATION_FAILED`,
   issue `too_long` (already in the data dictionary).
 
 **Booking (#114)**
-- [ ] 7g request limits (`quantity` ≥ 1, `adults` ≥ 1, `children` ≥ 0, `quantity` ≤ `adults` + `children`, all
+- [x] 7g request limits (`quantity` ≥ 1, `adults` ≥ 1, `children` ≥ 0, `quantity` ≤ `adults` + `children`, all
   required); `502 PARTNER_UNAVAILABLE` (unusable quote); PP's `404 NOT_FOUND` and `400 INVALID_REQUEST` passed on.
-- [ ] 7f order inside each group (Pending & Active by check-in, soonest first; the others by check-out, latest first);
+- [x] 7f order inside each group (Pending & Active by check-in, soonest first; the others by check-out, latest first);
   drafts never listed.
-- [ ] 7j: an `orderId` that isn't a UUID → `404 ORDER_NOT_FOUND`; the payment status mapping is built, so "Proposed"
+- [x] 7j: an `orderId` that isn't a UUID → `404 ORDER_NOT_FOUND`; the payment status mapping is built, so "Proposed"
   (Internal ~1685) goes.
 - [x] **Code (Tài, #114, done 23 Dec in `d7ee35b`):** 7j's `cancellationStatus` is missing from `OrderDetail`; add it (and to 7f, item 2b),
   from the latest CANCEL command.
 - [ ] **Code (Tài, follow-up 6):** 7g's `504 PARTNER_TIMEOUT` has no wait in `OrderService` yet.
-- [ ] Edward's #114 note (22 Dec): 7j has no `adults`, `children` or `nights`; the pages hide those rows. Keep as is,
+- [x] Edward's #114 note (22 Dec): 7j has no `adults`, `children` or `nights`; the pages hide those rows. Keep as is,
   or add them to 7j (decide).
 
 **Account (#96)**
-- [ ] `429 AUTH_RATE_LIMITED` with `Retry-After` on register, activate and refresh: four separate windows of 20 per
+- [x] `429 AUTH_RATE_LIMITED` with `Retry-After` on register, activate and refresh: four separate windows of 20 per
   60 s per source (Internal describes one login limit).
-- [ ] Name `503 REFRESH_OUTCOME_UNKNOWN` in the refresh table.
-- [ ] `503 AUTH_DEPENDENCY_UNAVAILABLE` is built (login, activate, register, refresh): "proposed" goes (Internal ~306,
+- [x] Name `503 REFRESH_OUTCOME_UNKNOWN` in the refresh table.
+- [x] `503 AUTH_DEPENDENCY_UNAVAILABLE` is built (login, activate, register, refresh): "proposed" goes (Internal ~306,
   ~526, ~625). On register it can mean "account saved, email not sent", and a retry then gets `DUPLICATE_EMAIL`:
   the "resend activation email" endpoint (Sprint 4) must be in the contract.
-- [ ] Login `400 VALIDATION_FAILED`; refresh with a body, or a birthday that isn't a date → `400 MALFORMED_REQUEST`.
-- [ ] Every write needs the exact `Origin`; a missing one is `403 CSRF_INVALID`, login and register included.
-- [ ] Error table: add `CSRF_INVALID`, `ACCESS_TOKEN_EXPIRED`, `ACCESS_TOKEN_INVALID` (prose only now); `FORBIDDEN`
+- [x] Login `400 VALIDATION_FAILED`; refresh with a body, or a birthday that isn't a date → `400 MALFORMED_REQUEST`.
+- [x] Every write needs the exact `Origin`; a missing one is `403 CSRF_INVALID`, login and register included.
+- [x] Error table: add `CSRF_INVALID`, `ACCESS_TOKEN_EXPIRED`, `ACCESS_TOKEN_INVALID` (prose only now); `FORBIDDEN`
   is listed (code tidy-up: add it to `CommonErrorCodes`).
-- [ ] `DEV_CUSTOMER_UNAVAILABLE`: dev only, one note, not in the error table.
-- [ ] Register country: `[A-Z]{2}` and must exist, else `400 countryOfResidence/invalid`.
-- [ ] To check: `Cache-Control: no-store` on auth and profile success responses (Internal ~471).
+- [x] `DEV_CUSTOMER_UNAVAILABLE`: dev only, one note, not in the error table.
+- [x] Register country: `[A-Z]{2}` and must exist, else `400 countryOfResidence/invalid`.
+- [x] To check: `Cache-Control: no-store` on auth and profile success responses (Internal ~471).
 
 **Profile (#97)**
-- [ ] `503 PROFILE_DEPENDENCY_UNAVAILABLE` with `Retry-After: 1` when two avatar jobs are already running.
-- [ ] **Decide with Minh:** the avatar file name must end in `.png`, `.jpg` or `.jpeg`, else `415`. Write it down
+- [x] `503 PROFILE_DEPENDENCY_UNAVAILABLE` with `Retry-After: 1` when two avatar jobs are already running.
+- [ ] **Decide with Minh (asked on #97, 23 Dec):** the avatar file name must end in `.png`, `.jpg` or `.jpeg`, else `415`. Write it down
   (Edward's #87 already sends a name), or let the bytes decide.
-- [ ] No query string on the avatar upload; `phone.x` → `not_editable`; a missing profile row → `404 NOT_FOUND`.
-- [ ] **Decide:** a maximum length for `passportNumber`.
+- [x] No query string on the avatar upload; `phone.x` → `not_editable`; a missing profile row → `404 NOT_FOUND`.
+- [ ] **Decide (Minh, asked on #97):** a maximum length for `passportNumber`. The contract describes the code as it is
+  now (rule written, no length yet) until he answers.
 
 **Notifications (#111)**
-- [ ] Bad, foreign or wrong-filter cursor → `400 VALIDATION_FAILED` (`cursor/invalid`); a `notificationId` that isn't
+- [x] Bad, foreign or wrong-filter cursor → `400 VALIDATION_FAILED` (`cursor/invalid`); a `notificationId` that isn't
   a UUID, or a bad `unreadOnly` → `400 MALFORMED_REQUEST`.
-- [ ] `404 NOTIFICATION_NOT_FOUND` is built: "proposed" goes (Internal ~1782, ~1798).
-- [ ] `total` is always a number for the inbox; `createdAt` is the publish time.
+- [x] `404 NOTIFICATION_NOT_FOUND` is built: "proposed" goes (Internal ~1782, ~1798).
+- [x] `total` is always a number for the inbox; `createdAt` is the publish time.
 - [ ] **Code (Nhật Anh, #111):** the booking block of a notice gets `cancellationStatus` (`null` until the cancel
   card; `REJECTED` on the refusal notice), as the contract now says in §9.
 
 **Addendum**
-- [ ] Minh's `Account-Profile-Addendum-Proposed.md` is built (#96, #97): fold it into Internal, or rename it and drop
+- [x] Minh's `Account-Profile-Addendum-Proposed.md` is built (#96, #97): fold it into Internal, or rename it and drop
   "proposed".
+
+**Follow-ups found while writing E (23 Dec):**
+- [ ] **Code (Tài, #114):** answer PP's `INVALID_REQUEST` on a quote as `400 VALIDATION_FAILED` (my call: the same "one
+  code for fix your input" as search; the contract says so in 7g).
+- [ ] **Code (Minh, #96):** `BrowserSecurity` still exempts `/booking-outcomes` from CSRF; that REST path no longer exists
+  (Kafka only), so drop it from the list.
+- [ ] **Contract (F):** registration and activation now point to "resend activation" — the endpoint must be added.
+- [x] Checked: every response carries `Cache-Control: no-store` (Spring Security's default headers are on), so the
+  `no-store` item is met; written into the shared error notes.
+- [x] Minh's account and profile addendum: it was merged into Internal on 15 Dec, so it is marked a historical record
+  (Internal wins) instead of being folded in again.
 
 ### F. Every other "proposed" or "open" marker
 
