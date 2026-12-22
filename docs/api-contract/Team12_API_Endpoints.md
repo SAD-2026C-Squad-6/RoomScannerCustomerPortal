@@ -2,7 +2,7 @@
 
 **Status:** Milestone 2. Everything is agreed except items marked **proposed** or **open**, which still need Group 11's confirmation. The rules agreed with Group 11 are listed in the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-16 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-22 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
 > This file documents the Customer Portal subsystem's API surface, organized **feature by feature
@@ -1087,9 +1087,12 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
   "checkoutExpiresAt": "date-time"  // planned closure after 30 minutes. Wait for a confirmed unpaid expiry before reporting FAILED
 }
-// Response 409 → Error "PAYMENT_IN_PROGRESS": another purchase can still be paid (its checkoutExpiresAt is in the
-//   future, or it has no Stripe page yet and is less than 35 minutes old). An older pending purchase is closed as
-//   FAILED with failureReason "checkout_not_opened", and the new purchase starts. Read GET /subscriptions/me.
+// Response 409 → Error "PAYMENT_IN_PROGRESS": another purchase of this customer is still PENDING_PAYMENT.
+//   - Its Stripe page was opened: it blocks until the payment result is known (paid, or Stripe confirms the page
+//     expired unpaid). A past checkoutExpiresAt alone proves nothing: a late webhook can still report a payment.
+//   - No Stripe page was ever opened: it blocks for 35 minutes from its creation. After that it is closed as FAILED
+//     with failureReason "checkout_not_opened", and the new purchase starts.
+//   Read GET /subscriptions/me.
 // Resume only with that purchase's original key. If it was lost, show the pending state and offer Check again.
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
 // Recheck GET /subscriptions/me. Retry this same purchase explicitly with the original key only.
@@ -1291,7 +1294,7 @@ _(`startsAt` 2027-04-11T17:00Z = 12 April 00:00 in Vietnam, matching the SRS exa
 // 2 months away; it starts 12 Apr, so the notification is due at 00:00 Hồ Chí Minh time on 11 Feb)
 {
   "favoriteId": "6859f622-f58c-516c-8bcb-deb1aa3f8e46", "eventId": "2bff4741-5548-5c50-8846-5fd48e114218",
-  "favoritedAt": "2027-01-20T08:30:00Z", "notifyAt": "2027-02-11T17:00:00Z"
+  "favoritedAt": "2027-01-20T08:30:00Z", "notifyAt": "2027-02-10T17:00:00Z"
 }
 ```
 
@@ -1353,7 +1356,7 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
 // → pp.requests
 {
   "schemaVersion": "1.0", "messageId": "msg_e101", "correlationId": "req_evt_55",
-  "operation": "event.favorited", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-02-11T17:00:00Z",
+  "operation": "event.favorited", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-02-10T17:00:00Z",
   "data": { "eventId": "2bff4741-5548-5c50-8846-5fd48e114218", "cityId": "VN-VTR", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
             "event": { "name": "Hùng King's Temple Festival", "location": "Hùng Temple, Phú Thọ",
                        "startsAt": "2027-04-11T17:00:00Z", "endsAt": "2027-04-14T17:00:00Z" } }
@@ -1364,7 +1367,7 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
 // → cp.events  (topic created by CP)
 {
   "schemaVersion": "1.0", "messageId": "msg_e102", "correlationId": "req_evt_55",
-  "operation": "event.notification", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-02-11T17:00:02Z",
+  "operation": "event.notification", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-02-10T17:00:02Z",
   "data": {
     "eventId": "2bff4741-5548-5c50-8846-5fd48e114218", "cityId": "VN-VTR",
     "event": { "name": "Hùng King's Temple Festival", "location": "Hùng Temple, Phú Thọ",
@@ -2398,7 +2401,8 @@ return-payout status (ref, amount, failure cause).
     "failureReason": "string|null"     // gateway cause when FAILED (PP-MONEY-M03)
   }
 }
-// PP → CP response 409 — Error "CANCELLATION_CLOSED": the first stay day has started (property time zone)
+// PP → CP response 409 — Error "CANCELLATION_CLOSED": the first stay day has started (property time zone).
+//   The booking is unchanged and PP sends no new version; CP records the refusal on its own cancel command.
 ```
 
 **Example**
@@ -2570,6 +2574,7 @@ return payout (if any) → acknowledgement with duplicate detection.
   "total": {},                           // Money charged
   "status": "AWAITING_PP|PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",
   "returnPayoutStatus": "PENDING|SUCCEEDED|FAILED|null",
+  "cancellationStatus": "REQUESTED|REJECTED|null",  // the latest cancellation (7h); REJECTED = PP refused it, the booking keeps its status
   "reviewId": "string|null"             // current active review id; null after archive or when none exists
 }
 ```
@@ -2583,19 +2588,19 @@ return payout (if any) → acknowledgement with duplicate detection.
     { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
       "providerName": "Sheraton Hotel", "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14",
       "quantity": 1, "total": { "amount": 3240000, "currency": "VND" }, "status": "CONFIRMED",
-      "returnPayoutStatus": null, "reviewId": null }
+      "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": null }
   ],
   "notReviewed": [
     { "orderId": "8bb8dc82-b28e-57f5-a404-5649c49e05d2", "bookingRef": "bkg_20270101_0003", "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428",
       "providerName": "Muong Thanh Hotel", "roomName": "Superior Double", "checkIn": "2027-01-01", "checkOut": "2027-01-03",
       "quantity": 1, "total": { "amount": 2400000, "currency": "VND" }, "status": "CONFIRMED",
-      "returnPayoutStatus": null, "reviewId": null }
+      "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": null }
   ],
   "past": [
     { "orderId": "c221b465-43c1-5abc-b51b-a3ea34a880e4", "bookingRef": "bkg_20260901_0001", "providerId": "09276ace-c4b5-50f0-8028-9d84632def01",
       "providerName": "Bondi Beach House", "roomName": "Ocean Double", "checkIn": "2026-09-01", "checkOut": "2026-09-04",
       "quantity": 1, "total": { "amount": 56700, "currency": "AUD" }, "status": "CONFIRMED",
-      "returnPayoutStatus": null, "reviewId": "c6aca201-f062-5112-9449-25527205f296" }
+      "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": "c6aca201-f062-5112-9449-25527205f296" }
   ]
 }
 ```
@@ -2702,7 +2707,21 @@ Kafka `booking.cancel`)
 
 PP checks the same first-day rule. If it still refuses (`CANCELLATION_CLOSED`, e.g. the request reached PP just after
 midnight), the cancel command becomes `REJECTED` and the booking keeps its status. The customer sees this as
-`cancellationStatus: "REJECTED"` on the order (7j) and as a BOOKING notification (§9).
+`cancellationStatus: "REJECTED"` on the order (7j) and as a BOOKING notification (§9). A refusal carries no new PP
+booking version, so this notice has **its own identity**, keyed by the cancel command
+(`CANCEL_REFUSED:{commandId}`), and never reuses the confirmed booking's `BOOKING:{orderId}:{version}` notice.
+
+**`cancellationStatus`** (7f, 7j) comes from the order's **latest** CANCEL command:
+
+| Latest CANCEL command | `cancellationStatus` | Booking status |
+|---|---|---|
+| none | `null` | unchanged |
+| `QUEUED`, `SENT` or `UNKNOWN` (waiting for PP) | `REQUESTED` | unchanged |
+| `REJECTED` (PP refused) | `REJECTED` | unchanged |
+| `ACCEPTED` | `null` | `CANCELLED` (from PP's outcome) |
+
+Seed examples: B11 was cancelled by the customer (CANCEL command accepted) and B12 by the receptionist (no CANCEL
+command); both show `CANCELLED` with `cancellationStatus: null`.
 
 **Purpose:** Let the customer cancel with CP's own order id; PP decides the cancellation and the return payout.
 **SRS:** CP-MONEY-M02, M03 / PP-MONEY-M02, M03, PP-BOOK-S02.
@@ -3053,7 +3072,8 @@ socket → best-effort notification after committed publication.
       "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
       "bookingRef": "bkg_20270412_0007",
       "bookingStatus": "CANCELLED",
-      "returnPayoutStatus": "PENDING"
+      "returnPayoutStatus": "PENDING",
+      "cancellationStatus": null
     }
   }
 }
@@ -3081,7 +3101,9 @@ socket → best-effort notification after committed publication.
   "booking": {                       // kind = BOOKING only
     "orderId": "string", "bookingRef": "string|null",
     "bookingStatus": "PENDING_APPROVAL|CONFIRMED|CANCELLED|REJECTED",
-    "returnPayoutStatus": "PENDING|SUCCEEDED|FAILED|null"
+    "returnPayoutStatus": "PENDING|SUCCEEDED|FAILED|null",
+    "cancellationStatus": "REJECTED|null"  // REJECTED only on the notice for a refused cancellation (7h): the booking
+                                           // keeps its status, so bookingStatus alone would read like a confirmation
   },
   "subscription": {                  // kind = SUBSCRIPTION only
     "activeTo": "date"
@@ -3101,12 +3123,13 @@ socket → best-effort notification after committed publication.
       "title": "Booking cancelled", "body": "Your booking was cancelled. Return payout is pending.",
       "createdAt": "2027-03-20T02:10:05Z", "readAt": null,
       "booking": { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007",
-                   "bookingStatus": "CANCELLED", "returnPayoutStatus": "PENDING" }
+                   "bookingStatus": "CANCELLED", "returnPayoutStatus": "PENDING",
+                   "cancellationStatus": null }
     },
     {
       "notificationId": "c1e954ac-4831-5592-8966-ea03bc500bc4", "kind": "EVENT",
       "title": "Hùng King's Temple Festival is coming up", "body": "Two top-rated places to stay in Viet Tri City.",
-      "createdAt": "2027-02-11T17:00:02Z", "readAt": "2027-02-12T01:00:00Z",
+      "createdAt": "2027-02-10T17:00:02Z", "readAt": "2027-02-11T01:00:00Z",
       "event": { "eventId": "2bff4741-5548-5c50-8846-5fd48e114218", "name": "Hùng King's Temple Festival", "cityId": "VN-VTR",
                  "location": "Hùng Temple, Phú Thọ", "startsAt": "2027-04-11T17:00:00Z" },
       "suggestions": [
@@ -3139,7 +3162,8 @@ socket → best-effort notification after committed publication.
       "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
       "bookingRef": "bkg_20270412_0007",
       "bookingStatus": "CANCELLED",
-      "returnPayoutStatus": "PENDING"
+      "returnPayoutStatus": "PENDING",
+      "cancellationStatus": null
     }
   }
 }

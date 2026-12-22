@@ -172,13 +172,16 @@ time.
 
 After a 502 there is no Stripe session, so `checkout.session.expired` never comes for it. If the customer loses the
 Idempotency-Key (it lives in `sessionStorage`; closing the tab is enough), they could be stuck behind
-`409 PAYMENT_IN_PROGRESS` for good. So a pending purchase only blocks while it can still be paid:
+`409 PAYMENT_IN_PROGRESS` for good. So a pending purchase only blocks while it can still be paid, or while CP doesn't
+know yet whether it was paid:
 
-- **Premium (#34 §4.2, Edward):** a `PENDING_PAYMENT` row blocks a new purchase only while
-  - its `checkoutExpiresAt` is in the future, or
-  - it has no Stripe page yet and was created **less than 35 minutes ago**.
+- **Premium (#34 §4.2, Edward; built in #84):** a `PENDING_PAYMENT` row blocks a new purchase
+  - **if its Stripe page was opened:** until the payment result is known: paid (`activate`), or Stripe confirms the
+    page expired unpaid (`checkout.session.expired` → `recordFailure`). A past `checkoutExpiresAt` alone proves
+    nothing: the customer can pay at minute 29 and the webhook arrive at minute 36 (Minh's case, #70);
+  - **if no Stripe page was ever opened:** for **35 minutes** from its creation.
 
-  An older one is marked `FAILED` (`checkout_not_opened`) and the new purchase starts.
+  After those 35 minutes a row with no page is marked `FAILED` (`checkout_not_opened`) and the new purchase starts.
 - **Why 35, not 30:** the Stripe session (if Stripe did create one before a crash, §4.3) is created a moment *after*
   the row and lives 30 minutes. 35 minutes is safely past that, so a row Premium gives up on can never still be paid.
 - **Payment:** a sweep every 5 minutes marks attempts still `CREATED` (no `checkout_session_id`) more than 35 minutes
@@ -299,6 +302,8 @@ stub calls `PremiumApi`, so that PR either comes together with Edward's first `P
   `subscription_id` foreign key and makes §4.4 true.
 - §4.5 (new): a pending purchase only blocks while it can still be paid (35-minute rule), and a 5-minute sweep fails
   attempts left `CREATED`. Edward updates the 409 rule in #34 §4.2 to match.
+- §4.5 (22 Dec, Minh's #70 review): a purchase whose Stripe page was opened blocks until the payment result is known;
+  the 35 minutes only apply to a purchase with no page (as built in #84).
 
 ## 10. Follow-ups outside this card
 
