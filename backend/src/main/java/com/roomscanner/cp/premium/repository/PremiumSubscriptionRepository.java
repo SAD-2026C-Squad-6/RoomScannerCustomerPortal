@@ -51,6 +51,15 @@ public class PremiumSubscriptionRepository {
                 .param("id", subscriptionId).query(PremiumSubscriptionRepository::row).optional();
     }
 
+    /**
+     * Holds this customer's Premium lock until the transaction ends, so two payments of one customer are activated one
+     * after the other and the second period starts where the first one ends.
+     */
+    public void lockCustomer(UUID customerId) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('premium_subscription'), hashtext(:customerId))")
+                .param("customerId", customerId.toString()).query((rs, rowNumber) -> Boolean.TRUE).list();
+    }
+
     public Optional<PremiumSubscription> findLatestPurchase(UUID customerId) {
         return jdbc.sql("""
                 SELECT * FROM premium_subscription WHERE customer_id = :customerId
