@@ -206,7 +206,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #84 | Premium subscriptions (Premium & events, part B) | Sat 19 Dec | Review | | **Do** | |
 | #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages). Split in 3 PRs: part 1 orders + My Bookings (PR #114, opened 22 Dec), part 2 Stripe, part 3 booking command | Sun 20 Dec | **Do** (part 1 in review) | Review (BE) | Review (FE) | |
 | #80 | Search backend: cities, search, provider rooms (PP stub from #72; real `timeZoneOf`) | Sun 20 Dec | | Review | | **Do** |
-| #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) | Sun 20 Dec | Review (BE) | **Do** | Review (FE) | |
+| #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) (PR #96) | Sun 20 Dec | Review (BE) ✓ 22 Dec (two review rounds; 199 tests merged with `dev`); merged 23 Dec | **Do** ✓ 23 Dec | Review (FE) ✓ 22 Dec (approved; #115 handles `AUTH_RATE_LIMITED`) | |
 | #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) | Sun 20 Dec | Review (BE) | **Do** | Review (FE) | |
 | #85 | Events, favourites and admin events (Premium & events, part C; admin events moves to Sprint 4 first if late) | Sun 20 Dec | Review | | **Do** | |
 | #86 | Payment and Premium pages (#43 plan): Premium on the real backend, booking payment on MSW mocks (PR #109) | Sun 20 Dec | Lead check ✓ 21 Dec; merger fix ✓ 22 Dec (`dev` merged in, re-approved) | | **Do** ✓ 22 Dec | Review ✓ 21 Dec (changes requested, then approved) |

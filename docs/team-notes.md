@@ -30,13 +30,12 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
-| | PR #96 approved by Tài (22 Dec), waiting for Edward's frontend-side review; after it merges, take #97 off draft | [Code notes](#code-notes) |
+| | #96 merged (23 Dec): take #97 off draft (sync with `dev` first) | [Code notes](#code-notes) |
 | | Approve PR #110 (Nhật Anh fixed your last two points; asked 22 Dec) and review PR #111 (#88, added as reviewer 22 Dec) | [Code notes](#code-notes) |
 | | Review PR #114 (#79 orders and My Bookings, backend reviewer) | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Review PR #114 (#79, frontend use: the 7f / 7g / 7j answers the booking pages read) | [Code notes](#code-notes) |
-| | Frontend-side review of PR #96 (asked 22 Dec) | [Code notes](#code-notes) |
 | | PR #112 (#84) and PR #113 (#85): the fixes and tests from Tài's reviews (22 Dec), then merge #84 into #85 | [Code notes](#code-notes) |
 | | Docker evidence on #73, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111 waits for Minh's review | [Seed and dev user](#seed-and-dev-user) |
@@ -257,14 +256,6 @@ line extended (13 Dec paging, the open list).
   classes must delete them in the same PR or the app finds two beans and won't start: #88 deletes `NotificationApiStub`
   and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean
   yet: add it in #88 before anything injects it (Minh's note on card #74).
-- [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** ready since 21 Dec (synced at
-  `62ffdc9`). **Tài approved 22 Dec:** 199 tests pass merged with `dev`, both first-review fixes and the small points are
-  in. **Waiting for Edward's frontend-side review** (asked 22 Dec: `429 AUTH_RATE_LIMITED` keeps the action and retries,
-  `503 AUTH_DEPENDENCY_UNAVAILABLE` is a retry message, cookie and CSRF steps match #108) → Tài merges → Minh takes #97
-  off draft. Minh's fixes (21 Dec,
-  `4519ad8`): the database `AccountApi` gives A1 and A2 an email in `dev`, separate per-source limits on login,
-  register, activate and refresh, key file and same-host proxy points. Tài's first review 20 Dec: 78 tests
-  pass merged with `dev`; it also brings the real `AccountApi.emailOf` (`IdentityQueries`), which unblocks #88.
 - [ ] **Tài (contract lock 2):** add the error codes #96 uses that the Internal contract doesn't list:
   `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only), `429 AUTH_RATE_LIMITED`
   (register, activate, refresh: refused before anything was written), `503 AUTH_DEPENDENCY_UNAVAILABLE` (still marked
@@ -338,6 +329,10 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **23 Dec — #82 account + security** merged (PR #96, Minh): Tài's backend + security review (two rounds; 199 tests
+  merged with `dev`), Edward's frontend-side approval (cookie, CSRF and both 503s fit #108; `429 AUTH_RATE_LIMITED` is
+  handled in #115). Brings the real `AccountApi.emailOf` (unblocks #88 / #111) and Spring Security for every endpoint.
+  Card #82 → Staging (Docker evidence to add). Next: Minh takes #97 (#83) off draft; Nhật Anh syncs #111.
 - **22 Dec — #87 account pages and #86 payment and Premium pages** merged (PR #108, then PR #109, Edward): Nhật Anh
   reviewed both (the CSRF refresh retry on #108 and the session reset of the Premium purchase on #109 were fixed
   before his approval); Tài's lead checks 21 Dec. GitHub showed a false conflict on #109 after #108 merged, so Tài
