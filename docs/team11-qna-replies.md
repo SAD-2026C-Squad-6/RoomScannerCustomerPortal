@@ -42,6 +42,16 @@ values in our test data.
 providers, with `scope: ["OVERALL"]`, and return one short entry per provider (overall rating and review count). We'll
 build it with our review service and put the exact shape in our contract.
 
+## Two more questions from us
+
+**F1. Names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
+`roomType` and `images`, as in your room list? We keep a copy of the room with the order (so My Bookings still shows
+it if the room changes later), and the quote is the only answer we have at that moment.
+
+**F2. Room list for another city or type.** When we ask for a provider's rooms (`catalogue.provider.get`) with a
+`cityId` or a provider type that doesn't match that provider, could you answer with an empty list
+(`ok: true`, no rooms) instead of an error? An unknown `providerId` would still be `NOT_FOUND`.
+
 ## Still to come from you
 
 - The broker address for the demo (A1).

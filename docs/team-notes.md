@@ -23,7 +23,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | PR #70 waits on **you**: Minh's four points from 16 Dec (Premium checkout wording now settled by #112, cancellation-refused notice, mark C5 / C8 as proposals, event example a day late); then copy the five files to `SharedDocumentation`; contract lock 2 once Team 11 answers (by Fri 1 Jan) | [Contracts](#api-contract-lock) |
 | | Create the shared Mailtrap sandbox inbox and send each member the login privately on Discord (decided 22 Dec, PR #111) | [Code notes](#code-notes) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
-| | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec); Sprint 4 planning **Wed 23 Dec** (sprint planning #4); stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
+| | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Sprint 4 plan drafted (`sprint planning #4 (23-12).md`, 9 points each); **the team takes a day to agree**, then fill in the minutes, create the Sprint 4 cards, update the contribution tracker's Sprint 4 table and these notes; stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
@@ -80,6 +80,9 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
     (or `sea-cp.*`); test topic `test.cp-pp`. Finish PR #66 and #38 §8 with these.
   - **E1 (Minh, review module):** `rating.stats.get` with `providerIds` (up to 50) and `scope: ["OVERALL"]`.
   - **B2 (Tài):** send Team 11 the seed booking list; map their `bookingRef` / `quoteId` back into our seed.
+  - **Not asked yet (Tài):** the four extra quote fields #114 needs (`providerName`, `roomName`, `roomType`, `images`)
+    and "an empty room list, not an error" for a city or type mismatch. Add both to `docs/team11-qna-replies.md` and
+    send (checklist section D).
   - **Team 11 still owes:** the broker address (A1), the CA certificate (A2), the joint test date (A4, by Thu 31 Dec,
     in two steps) and their contract draft before Fri 1 Jan (D3).
 - [ ] **Tài:** record Team 11's answers in the file; then finish PR #66 (#37 §12) and the hosting record (#38 §8).
@@ -105,6 +108,9 @@ line extended (13 Dec paging, the open list).
   notification examples). Then Minh approves.
 - [ ] **Tài:** after #70 merges, copy `Team12_API_Contract_External.md`, `…_Internal.md`, `…_Endpoints.md`,
   `CP-PP-Agreement.md` and `PP-agreement-notes.md` into `SharedDocumentation/API Contract/Team12/`.
+- [ ] **Full checklist for lock 1 and lock 2 (recheck of 22 Dec):** `docs/api-contract/contract-lock-checklist.md`.
+  Every gap found there (Minh's #70 points, Team 11's answers, built code the contract doesn't describe, open
+  markers) is ticked off in that file.
 - [ ] **Lock 2 (Tài + Minh):** when Team 11 answers, add their answers (the `event.notification` reply, topic permissions,
   duplicate and retry rules from #37, rating proposals, base URLs), then freeze. Nothing new after that except a Team 11
   answer.
@@ -203,6 +209,11 @@ line extended (13 Dec paging, the open list).
      real login gives the customer's id.
   8. #79 part 2 (Stripe): call `PremiumApi.recordFailure` when a Premium Stripe page expires unpaid, or that purchase
      keeps blocking a new one (PR #112).
+  9. **Done 23 Dec (`d7ee35b`):** ~~7j lists `cancellationStatus`, but `OrderDetail` (`GET /orders/{id}`)
+     doesn't return it.~~ Now in 7f and 7j; Edward re-approves, Minh reviews. Add it from the latest CANCEL command, and to the 7f booking summary if Tài agrees to add it
+     there (`docs/api-contract/contract-lock-checklist.md`, decision 1).
+  10. #79 part 2 (Stripe), test from Minh's #70 review: paid at minute 29, webhook at minute 36 → no second payment for
+     the order.
 - [ ] **Tài (data dictionary, from the PR #105 and #103 reviews):** §8, near line 374, still says some notices have no
   subject; since `ck_notification_subject` every notice has exactly one. Also decide whether an unpaid purchase may
   have `starts_at` without `ends_at` (the table and the dictionary both allow it today).
