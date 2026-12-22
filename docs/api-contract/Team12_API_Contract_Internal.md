@@ -69,8 +69,8 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 | `S` / `M` / `U` | Feature tier: Simplex / Medium / Ultimo. |
 
 **Level strategy (this team — locked):** **Backend = Medium architecture + Ultimo Kafka integration.**
-Every CP↔PP exchange (search, event suggestions, rating-stats, booking, cancellation) is **planned over
-Kafka** (INT-U01/U02/U03); the Premium discount comes inside the room details (§4). Also **in scope:**
+Every CP↔PP exchange (search, event suggestions, rating-stats, booking, cancellation) **goes over
+Kafka** (INT-U01/U02/U03), in both directions; the Premium discount comes inside the room details (§4). Also **in scope:**
 **SSO (Google)** (REG/LOGIN-U01/U02), the **event 2-month timing** (CP-EVENT-U03), and **shard-scoped
 rating reads** (CP-RATING-U02 — reviews sharded by `providerId` per BE-M07).
 **Out of scope** (deliberately not implemented): escrow (CP-MONEY-U04), account sharding (CP-REG-U03,
@@ -79,11 +79,14 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 
 **Transport rules**
 
-- **Mock (Simplex)** — until PP's system is reachable, CP develops and tests against a standalone mock of the PP
-  endpoints below (CommonRequirements §7.1; INT-S01/S02). The mock is replaced by the real PP, not kept.
-- **REST** — Medium integration (CommonRequirements §7.2; INT-M01/M02/M03). Actual partner APIs, authenticated.
-- **Kafka** — Ultimo integration (CommonRequirements §7.3; INT-U01/U02/U03). Every request has a
-  send channel + a receive channel; responses correlate to their request; failed requests are resent.
+- **Mock (Simplex)** — until PP's system is reachable, CP develops and tests against a standalone mock of PP's
+  operations below (CommonRequirements §7.1; INT-S01/S02): first a stub inside CP's backend, then a fake PP that
+  answers on a local broker. The mock is replaced by the real PP, not kept.
+- **Kafka** — the only way the two portals talk (CommonRequirements §7.3; INT-U01/U02/U03). Every request has a send
+  channel and a receive channel; responses correlate to their request; failed requests are resent. Access is the
+  Kafka login and the topic permissions below (INT-M03).
+- **REST** — not used between CP and PP (agreed with Group 11 on 22 Dec). CP's own frontend calls (the Internal file)
+  and the Stripe payment gateway (7b) stay REST.
 - **Socket** — only CP frontend ↔ CP backend live push (`WS /ws/notifications`). Event suggestions from PP use
   Kafka instead of PP's Medium socket (PP-EVENT-M01).
 
@@ -105,8 +108,10 @@ return-payout updates) each have one too. The `operation` field says what is ask
 PP named `pp.requests`, `pp.responses`, `booking.outcome` and `payout.status`. `cp.requests`, `cp.responses` and `cp.events`
 follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` prefix: every message carries `schemaVersion` instead.
 
-**Who creates the channels:** PP creates the four it sends on or serves (`pp.requests`, `pp.responses`, `booking.outcome`,
-`payout.status`); CP creates `cp.requests`, `cp.responses` and the event channel `cp.events`.
+**Who creates the channels** _(Group 11's answer, 21 Dec)_: PP creates six (`pp.requests`, `pp.responses`,
+`booking.outcome`, `payout.status`, `cp.requests` and `cp.responses`); **CP creates `cp.events`** itself, explicitly,
+when its backend starts (PP-EVENT-U01). Automatic topic creation is off on PP's broker. Every topic has **one
+partition** until the interview.
 
 ```jsonc
 // Request envelope (sender → the target portal's requests topic)
@@ -135,7 +140,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
-**Resend and repeats** _(agreed with Team 11 at Squad Meeting 2, 11 Dec; both directions, Kafka and REST alike)_
+**Resend and repeats** _(agreed with Group 11 at Squad Meeting 2, 11 Dec, and in their answers of 21 Dec; both directions)_
 
 - The requester waits **5 s** for a reply. With no reply it resends up to **3 times**, waiting **1 s, 3 s and 9 s**
   between tries, and every resend keeps the same `messageId` and `correlationId`.
@@ -145,13 +150,26 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 - When a customer is waiting on the screen (search, room list), CP stops waiting after the first 5 s and answers
   `504 PARTNER_TIMEOUT` (§4).
 
-**Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
+**Kafka access** _(agreed at Squad Meeting 2, 11 Dec; details from Group 11's answers, 21 Dec)_
 
-- PP creates CP's Kafka username and password and sends them to CP (a SASL login). **Open with Group 11:** which SCRAM
-  variant, and whether TLS is used on the local network. During development each team runs its own broker; the two
-  portals connect to Group 11's broker over the local network at the demo.
-- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction.** The 11 Dec shorthand only covers the caller. Responders also need permission to consume requests and publish replies. For example, CP reads `cp.requests` and writes `cp.responses` for rating statistics. Before deployment, both teams must confirm the topics, permitted operations and consumer groups for each Kafka principal.
-- REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
+- **Broker:** Group 11 runs `confluentinc/cp-kafka:8.3.3` in KRaft mode. During development each team runs its own
+  broker; at the demo CP connects to Group 11's broker over the local network, at the address they send before the
+  joint test.
+- **Login:** PP creates CP's username and password and sends them privately. The login is **SASL/SCRAM-SHA-512**. Today
+  the connection is `SASL_PLAINTEXT`; it moves to `SASL_SSL` with Group 11's CA certificate. CP keeps the protocol and
+  the certificate in configuration, so the switch needs no code change.
+- **On Kafka, the login and the topic permissions replace the shared header** (`X-Service-Auth`). Nothing else proves
+  who is calling, and there are no partner REST calls.
+- **Topic permissions:**
+
+  | | Writes | Reads | Consumer groups |
+  |---|---|---|---|
+  | CP | `pp.requests`, `cp.responses` (and creates `cp.events`) | `pp.responses`, `booking.outcome`, `payout.status`, `cp.requests`, `cp.events` | `sea-cp`, or any group starting with `sea-cp.` |
+  | PP | `pp.responses`, `booking.outcome`, `payout.status`, `cp.requests`, `cp.events` | `pp.requests`, `cp.responses` | `sea-pp.catalogue` and `sea-pp.booking` (two services read `pp.requests` and `cp.responses`) |
+
+- **Joint test:** a temporary topic `test.cp-pp` that both logins can write and read, removed after the test. The test
+  is done in two steps: the connection first (log in, send and read on `test.cp-pp`), then one full booking round trip
+  (quote, booking, approval, outcome).
 
 **Conventions** _(agreed with Group 11 — see the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md))_
 
@@ -159,23 +177,21 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   stay `UPPER_SNAKE`; CP's database columns stay `snake_case`.
 - IDs are plain strings minted by their owner, with no `sea:…` prefix: PP mints `providerId`, `roomId`, `quoteId`,
   `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued.
-  CP's ids (`customerId`, `cpOrderId`, `reviewId`, `eventId`) and PP's `providerId` are UUIDs, sent as lower-case
-  text with hyphens (agreed 3 Dec).
+  CP's ids (`customerId`, `cpOrderId`, `reviewId`, `eventId`) and PP's `providerId`, `roomId` and discount `packageId`
+  are UUIDs, sent as lower-case text with hyphens (agreed 3 Dec; room and package ids since 21 Dec).
 - Timestamps in ISO-8601, UTC (e.g. `2027-04-12T00:00:00Z`).
-- Money as integer **minor units** + ISO-4217 currency code. Our two countries are **Australia and
-  Vietnam**: rooms are priced and charged in the **property's local currency** — `AUD` (2 decimals, so
-  `18900` = A$189.00) or `VND` (zero-decimal, so `1800000` = 1,800,000 ₫). **Premium** is fixed by the SRS at
-  **USD 100/year** = `{ "amount": 10000, "currency": "USD" }`. No conversion rates are stored; any
-  card-side conversion is handled by the payment gateway.
-- **Rounding:** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
-  `VND` to the nearest **1,000 ₫** (still sent in whole đồng, e.g. `3240000`).
-- Auth: application JWT/JWE in `Authorization: Bearer <token>` for protected internal calls. Public/bootstrap and cookie-refresh operations follow their endpoint rules. Partner REST calls carry the
-  shared squad secret in `X-Service-Auth`; Kafka uses the per-team username and password PP issues
-  (see *Kafka access*).
+- Money as integer **minor units** + ISO-4217 currency code. **Every price is in `USD`**, in cents (`7000` = US$70.00),
+  in both countries (Australia and Vietnam), with no conversion: search, quotes, payments and return payouts (agreed
+  with Group 11, 21–22 Dec). **Premium** is fixed by the SRS at **USD 100/year** = `{ "amount": 10000, "currency":
+  "USD" }`. Any card-side conversion is handled by the payment gateway.
+- **Rounding:** PP rounds computed prices (discounts, totals) half-up to the cent.
+- Auth: application JWT/JWE in `Authorization: Bearer <token>` for protected internal calls. Public/bootstrap and
+  cookie-refresh operations follow their endpoint rules. Between the portals only the Kafka login and the topic
+  permissions count (see *Kafka access*).
 - **Fixed codes (Squad Meeting 2):** the frontend sends and receives codes and shows its own labels. New codes may
   be added later; existing codes are never renamed or removed. Room types `BUNK`, `SINGLE_TWIN`, `DOUBLE`; amenities
-  `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`,
-  `DISABLED_FACILITIES`; provider types `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY`.
+  `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED` (four since 22 Dec); provider types `RESORT`, `HOTEL`,
+  `MOTEL_HOSTEL`, `HOMESTAY`.
 
 **Shared common types** _(agreed with Group 11, 3 Dec)_
 
@@ -206,8 +222,8 @@ Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as
 
 // Money
 {
-  "amount": "integer",         // minor units: AUD/USD in cents (×100), VND in whole đồng (×1)
-  "currency": "string"         // ISO-4217: "AUD" | "VND" | "USD" (USD for Premium only)
+  "amount": "integer",         // minor units: cents (×100)
+  "currency": "string"         // ISO-4217: "USD" for every price (rooms and Premium)
 }
 
 // Page — wraps list responses
@@ -220,16 +236,16 @@ Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as
 
 **Money examples**
 
-A Sydney room at A$189.00 per night
+A Sydney room at US$78.00 per night
 
 ```json
-{ "amount": 18900, "currency": "AUD" }
+{ "amount": 7800, "currency": "USD" }
 ```
 
-A Ho Chi Minh City room at 1,800,000 ₫ per night
+A Ho Chi Minh City room at US$70.00 per night
 
 ```json
-{ "amount": 1800000, "currency": "VND" }
+{ "amount": 7000, "currency": "USD" }
 ```
 
 Annual Premium membership at US$100.00
@@ -1154,7 +1170,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 ```json
 // POST /reviews — Request
 {
-  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "bkg_20270412_0007",
+  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "17-3f9a0b27c4e1",
   "overall": 4, "comment": "Great stay, clean rooms by the river.",
   "subcategories": {
     "service":      { "stars": 4, "feedbackOptions": ["SERVICE_HIGH_2"] },
@@ -1167,7 +1183,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 ```json
 // Response 201
 {
-  "reviewId": "be5befb8-9cda-5131-8b0a-3a8dbce296bd", "version": 1, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "bkg_20270412_0007",
+  "reviewId": "be5befb8-9cda-5131-8b0a-3a8dbce296bd", "version": 1, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "17-3f9a0b27c4e1",
   "overall": 4, "comment": "Great stay, clean rooms by the river.",
   "subcategories": {
     "service":      { "stars": 4, "feedbackOptions": ["SERVICE_HIGH_2"] },
@@ -1192,7 +1208,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 // GET /reviews/me — Response 200
 {
   "items": [
-    { "reviewId": "be5befb8-9cda-5131-8b0a-3a8dbce296bd", "version": 2, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "bkg_20270412_0007",
+    { "reviewId": "be5befb8-9cda-5131-8b0a-3a8dbce296bd", "version": 2, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "17-3f9a0b27c4e1",
       "overall": 5, "comment": "Great stay, clean rooms by the river. Lovely breakfast too.",
       "subcategories": {
         "service":      { "stars": 4, "feedbackOptions": ["SERVICE_HIGH_2"] },
@@ -1215,8 +1231,8 @@ endpoint and response** as the rating-statistics service CP supplies to PP (`Tea
 **Data exchanged:** `providerId` → Overall + Service/Friendliness/Room averages and counts, the percentage per
 preset feedback option, `totalReviews`, and up to commentsLimit newest comments with `commentsCursor`.
 **Purpose:** Show a provider's ratings and recent comments on the provider page (frontend Provider and Rating modules).
-**Auth:** CUSTOMER JWE (`Authorization: Bearer …`) for the frontend. Guests can search and browse rooms and see a sign-in prompt for ratings. Skip the ratings request until signed in. PP calls the same
-path with `X-Service-Auth`, or uses the Kafka operation `rating.stats.get`.
+**Auth:** CUSTOMER JWE (`Authorization: Bearer …`) for the frontend. Guests can search and browse rooms and see a sign-in prompt for ratings. Skip the ratings request until signed in. PP doesn't
+use this path: it asks over Kafka with `rating.stats.get` (External §6b).
 **SRS:** CP-RATING-M03, U02.
 
 - For a fresh read, Review opens a read-only snapshot on the provider's shard and reads `statistics_version`
@@ -1428,21 +1444,21 @@ the booking list, one order) and the Stripe webhook.
 // Response 200
 {
   "pendingActive": [
-    { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
-      "providerName": "Sheraton Hotel", "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14",
-      "quantity": 1, "total": { "amount": 3240000, "currency": "VND" }, "status": "CONFIRMED",
+    { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "17-3f9a0b27c4e1", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
+      "providerName": "Saigon Garden Homestay", "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14",
+      "quantity": 1, "total": { "amount": 12600, "currency": "USD" }, "status": "CONFIRMED",
       "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": null }
   ],
   "notReviewed": [
-    { "orderId": "8bb8dc82-b28e-57f5-a404-5649c49e05d2", "bookingRef": "bkg_20270101_0003", "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428",
+    { "orderId": "8bb8dc82-b28e-57f5-a404-5649c49e05d2", "bookingRef": "05-2b7e6a1c3d03", "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428",
       "providerName": "Muong Thanh Hotel", "roomName": "Superior Double", "checkIn": "2027-01-01", "checkOut": "2027-01-03",
-      "quantity": 1, "total": { "amount": 2400000, "currency": "VND" }, "status": "CONFIRMED",
+      "quantity": 1, "total": { "amount": 9200, "currency": "USD" }, "status": "CONFIRMED",
       "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": null }
   ],
   "past": [
-    { "orderId": "c221b465-43c1-5abc-b51b-a3ea34a880e4", "bookingRef": "bkg_20260901_0001", "providerId": "09276ace-c4b5-50f0-8028-9d84632def01",
+    { "orderId": "c221b465-43c1-5abc-b51b-a3ea34a880e4", "bookingRef": "12-8c1d4e2f9a01", "providerId": "09276ace-c4b5-50f0-8028-9d84632def01",
       "providerName": "Bondi Beach House", "roomName": "Ocean Double", "checkIn": "2026-09-01", "checkOut": "2026-09-04",
-      "quantity": 1, "total": { "amount": 56700, "currency": "AUD" }, "status": "CONFIRMED",
+      "quantity": 1, "total": { "amount": 36900, "currency": "USD" }, "status": "CONFIRMED",
       "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": "c6aca201-f062-5112-9449-25527205f296" }
   ]
 }
@@ -1512,22 +1528,22 @@ token and the Premium module, never from the request.
 
 ```json
 // Request
-{ "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "roomId": "room_twin_01", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1, "adults": 2, "children": 0 }
+{ "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1, "adults": 2, "children": 0 }
 ```
 
 ```json
 // Response 201 (Premium customer; PP applied the 10% package — same quote as the 7a example)
 {
   "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "status": "DRAFT",
-  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Sheraton Hotel",
-  "roomId": "room_twin_01", "roomName": "Deluxe Twin",
+  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Saigon Garden Homestay",
+  "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "roomName": "Deluxe Twin",
   "checkIn": "2027-04-12", "checkOut": "2027-04-14", "nights": 2,
   "quantity": 1, "adults": 2, "children": 0,
   "timeZone": "Asia/Ho_Chi_Minh", "membershipAtQuote": "PREMIUM",
   "price": {
-    "subtotal": { "amount": 3600000, "currency": "VND" },
-    "discount": { "amount": 360000, "currency": "VND" },
-    "total":    { "amount": 3240000, "currency": "VND" }
+    "subtotal": { "amount": 14000, "currency": "USD" },
+    "discount": { "amount": 1400, "currency": "USD" },
+    "total":    { "amount": 12600, "currency": "USD" }
   },
   "expiresAt": "2027-03-05T04:05:00Z"
 }
@@ -1594,7 +1610,7 @@ command); both show `CANCELLED` with `cancellationStatus: null`.
 
 ```json
 // Response 202
-{ "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007", "cancellationStatus": "REQUESTED" }
+{ "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "17-3f9a0b27c4e1", "cancellationStatus": "REQUESTED" }
 ```
 
 ### <a id="ep-stripe-webhook"></a>7i. Stripe webhook  `[Internal]`  · M
@@ -1721,9 +1737,9 @@ the existing order and seek reconciliation before issuing a new key.
 ```json
 // Response 200 — paid; CP has sent the booking to PP and waits for its answer
 {
-  "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Sheraton Hotel",
+  "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Saigon Garden Homestay",
   "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1,
-  "total": { "amount": 3240000, "currency": "VND" }, "status": "AWAITING_PP", "returnPayoutStatus": null,
+  "total": { "amount": 12600, "currency": "USD" }, "status": "AWAITING_PP", "returnPayoutStatus": null,
   "cancellationStatus": null, "reviewId": null, "paymentStatus": "SUCCEEDED", "failureReason": null, "expiresAt": "2027-03-05T04:05:00Z"
 }
 ```
@@ -1731,9 +1747,9 @@ the existing order and seek reconciliation before issuing a new key.
 ```json
 // Response 200 — the checkout page expired after a declined card; no booking was sent
 {
-  "orderId": "d32c801f-9b42-5c13-911a-ad69d321b1aa", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Sheraton Hotel",
+  "orderId": "d32c801f-9b42-5c13-911a-ad69d321b1aa", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Saigon Garden Homestay",
   "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1,
-  "total": { "amount": 3240000, "currency": "VND" }, "status": "DRAFT", "returnPayoutStatus": null,
+  "total": { "amount": 12600, "currency": "USD" }, "status": "DRAFT", "returnPayoutStatus": null,
   "reviewId": null, "paymentStatus": "FAILED", "failureReason": "card_declined: insufficient_funds",
   "expiresAt": "2027-03-05T04:20:00Z"
 }
@@ -1809,7 +1825,7 @@ socket → best-effort notification after committed publication.
     "readAt": null,
     "booking": {
       "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
-      "bookingRef": "bkg_20270412_0007",
+      "bookingRef": "17-3f9a0b27c4e1",
       "bookingStatus": "CANCELLED",
       "returnPayoutStatus": "PENDING",
       "cancellationStatus": null
@@ -1861,7 +1877,7 @@ socket → best-effort notification after committed publication.
       "notificationId": "677a8695-ede1-594d-bc08-3490246d3eca", "kind": "BOOKING",
       "title": "Booking cancelled", "body": "Your booking was cancelled. Return payout is pending.",
       "createdAt": "2027-03-20T02:10:05Z", "readAt": null,
-      "booking": { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007",
+      "booking": { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "17-3f9a0b27c4e1",
                    "bookingStatus": "CANCELLED", "returnPayoutStatus": "PENDING",
                    "cancellationStatus": null }
     },
@@ -1873,10 +1889,10 @@ socket → best-effort notification after committed publication.
                  "location": "Hùng Temple, Phú Thọ", "startsAt": "2027-04-11T17:00:00Z" },
       "suggestions": [
         { "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428", "name": "Muong Thanh Hotel", "logoUrl": "https://cdn.roomscanner.example/logos/muong.png",
-          "type": "HOTEL", "overallRating": 4.7, "pricePerNight": { "amount": 1200000, "currency": "VND" },
+          "type": "HOTEL", "overallRating": 4.7, "pricePerNight": { "amount": 4600, "currency": "USD" },
           "roomName": "Deluxe Twin", "roomType": "SINGLE_TWIN" },
         { "providerId": "0ee03124-f0c4-5858-a254-775885da0d66", "name": "Viet Tri Riverside Hotel", "logoUrl": "https://cdn.roomscanner.example/logos/vtr_riverside.png",
-          "type": "HOTEL", "overallRating": 4.6, "pricePerNight": { "amount": 950000, "currency": "VND" },
+          "type": "HOTEL", "overallRating": 4.6, "pricePerNight": { "amount": 3700, "currency": "USD" },
           "roomName": "Standard Double", "roomType": "DOUBLE" }
       ],
       "searchLink": "/search?cityId=VN-VTR"
@@ -1899,7 +1915,7 @@ socket → best-effort notification after committed publication.
     "readAt": null,
     "booking": {
       "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
-      "bookingRef": "bkg_20270412_0007",
+      "bookingRef": "17-3f9a0b27c4e1",
       "bookingStatus": "CANCELLED",
       "returnPayoutStatus": "PENDING",
       "cancellationStatus": null
