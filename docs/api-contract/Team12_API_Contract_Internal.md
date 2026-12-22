@@ -1035,7 +1035,7 @@ notification is due; (unfavorite) `eventId` → 204.
   "location": "string",              // required · venue / address within the city, at most 300 characters
   "startsAt": "date-time",          // required · ISO-8601 UTC
   "endsAt": "date-time",            // required · ISO-8601 UTC, after startsAt — tells CP when an event is ongoing (CP-EVENT-U03)
-  "description": "string"            // required · at most 4000 characters
+  "description": "string|null"       // optional · at most 4000 characters; left out = saved as empty text
 }
 // Response 201 → Event (status "PUBLISHED", version 1)
 // Response 400 → Error "VALIDATION_FAILED", naming the field: issue "required" (missing or blank), "too_long",
