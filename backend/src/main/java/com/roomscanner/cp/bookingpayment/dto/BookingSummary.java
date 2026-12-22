@@ -4,7 +4,10 @@ import com.roomscanner.cp.shared.money.Money;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** One booking in My Bookings (contract 7f). {@code reviewId} stays null until the review module exists. */
+/**
+ * One booking in My Bookings (contract 7f). {@code cancellationStatus} comes from the latest cancellation (7h);
+ * {@code reviewId} stays null until the review module exists.
+ */
 public record BookingSummary(
         UUID orderId,
         String bookingRef,
@@ -17,5 +20,6 @@ public record BookingSummary(
         Money total,
         String status,
         String returnPayoutStatus,
+        String cancellationStatus,
         UUID reviewId) {
 }

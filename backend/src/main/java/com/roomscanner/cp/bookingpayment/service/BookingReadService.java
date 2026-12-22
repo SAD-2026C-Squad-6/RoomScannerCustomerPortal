@@ -84,14 +84,16 @@ public class BookingReadService {
         BookingSummary s = summaryOf(row, BookingStatus.of(row.orderStatus(), row.mirrorStatus()));
         String payment = BookingStatus.payment(row.paymentStatus());
         return new OrderDetail(s.orderId(), s.bookingRef(), s.providerId(), s.providerName(), s.roomName(),
-                s.checkIn(), s.checkOut(), s.quantity(), s.total(), s.status(), s.returnPayoutStatus(), s.reviewId(),
+                s.checkIn(), s.checkOut(), s.quantity(), s.total(), s.status(), s.returnPayoutStatus(),
+                s.cancellationStatus(), s.reviewId(),
                 payment, "FAILED".equals(payment) ? row.failureReason() : null, row.quoteExpiresAt());
     }
 
     private static BookingSummary summaryOf(BookingRow row, String status) {
         return new BookingSummary(row.orderId(), row.bookingRef(), row.providerId(), row.providerName(),
                 row.roomName(), row.checkIn(), row.checkOut(), row.quantity(),
-                new Money(row.totalMinor(), row.currency()), status, row.payoutStatus(), null);
+                new Money(row.totalMinor(), row.currency()), status, row.payoutStatus(),
+                BookingStatus.cancellation(row.cancelStatus()), null);
     }
 
     private static ApiException notFound() {

@@ -124,7 +124,7 @@ class BookingReadServiceTest {
         return new BookingRow(id(n), "provider-1", "Harborview Hostel", "Single/Twin Bed",
                 TODAY.plusDays(checkInDays), TODAY.plusDays(checkOutDays), 1, 24_000, "AUD", orderStatus,
                 "Australia/Sydney", Instant.parse("2026-12-01T00:15:00Z"),
-                mirrorStatus == null ? null : "bkg_" + n, mirrorStatus, null, paymentStatus, null);
+                mirrorStatus == null ? null : "bkg_" + n, mirrorStatus, null, paymentStatus, null, null);
     }
 
     private record BookingRowBuilder(BookingRow row) {
@@ -134,7 +134,7 @@ class BookingReadServiceTest {
             return new BookingRowBuilder(new BookingRow(r.orderId(), r.providerId(), r.providerName(), r.roomName(),
                     r.checkIn(), r.checkOut(), r.quantity(), r.totalMinor(), r.currency(), r.orderStatus(),
                     r.propertyTimeZone(), r.quoteExpiresAt(), r.bookingRef(), r.mirrorStatus(), r.payoutStatus(),
-                    r.paymentStatus(), reason));
+                    r.paymentStatus(), reason, r.cancelStatus()));
         }
 
         BookingRow build() {

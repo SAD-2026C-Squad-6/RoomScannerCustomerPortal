@@ -3,6 +3,7 @@ package com.roomscanner.cp.bookingpayment.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -41,5 +42,23 @@ class BookingStatusTest {
             "FAILED, FAILED"})
     void latestAttemptBecomesThePaymentStatus(String attemptStatus, String expected) {
         assertThat(BookingStatus.payment(attemptStatus)).isEqualTo(expected);
+    }
+
+    // Contract 7h: the latest CANCEL command decides cancellationStatus (7f, 7j).
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+            "null, null",            // never asked to cancel
+            "QUEUED, REQUESTED",     // waiting for PP
+            "SENT, REQUESTED",
+            "UNKNOWN, REQUESTED",
+            "REJECTED, REJECTED",    // PP refused; the booking keeps its status
+            "ACCEPTED, null"})       // cancelled: the booking status says CANCELLED
+    void latestCancelCommandBecomesTheCancellationStatus(String commandStatus, String expected) {
+        assertThat(BookingStatus.cancellation(commandStatus)).isEqualTo(expected);
+    }
+
+    @Test
+    void anUnknownCancelCommandStatusIsABug() {
+        assertThatThrownBy(() -> BookingStatus.cancellation("LOST")).isInstanceOf(IllegalStateException.class);
     }
 }

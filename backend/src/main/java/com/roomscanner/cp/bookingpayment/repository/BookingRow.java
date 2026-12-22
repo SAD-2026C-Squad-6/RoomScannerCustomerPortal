@@ -12,9 +12,10 @@ import java.util.UUID;
  * @param payoutStatus  the latest {@code return_payout.status}, null when none
  * @param paymentStatus the latest {@code payment_attempt.status}, null when none
  * @param failureReason that attempt's {@code failure_reason}
+ * @param cancelStatus  the latest CANCEL {@code booking_command.status}, null when the order was never asked to cancel
  */
 public record BookingRow(UUID orderId, String providerId, String providerName, String roomName, LocalDate checkIn,
         LocalDate checkOut, int quantity, long totalMinor, String currency, String orderStatus,
         String propertyTimeZone, Instant quoteExpiresAt, String bookingRef, String mirrorStatus, String payoutStatus,
-        String paymentStatus, String failureReason) {
+        String paymentStatus, String failureReason, String cancelStatus) {
 }

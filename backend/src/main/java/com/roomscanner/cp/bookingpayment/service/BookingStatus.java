@@ -35,4 +35,22 @@ final class BookingStatus {
             default -> throw new IllegalStateException("Unknown payment status: " + latestAttemptStatus);
         };
     }
+
+    /**
+     * Contract 7h: the order's latest CANCEL command decides {@code cancellationStatus}. An accepted cancellation shows
+     * as {@code null}, because the booking itself is then {@code CANCELLED}.
+     *
+     * @param latestCancelStatus the newest CANCEL {@code booking_command.status}, or null when there is none
+     */
+    static String cancellation(String latestCancelStatus) {
+        if (latestCancelStatus == null) {
+            return null;
+        }
+        return switch (latestCancelStatus) {
+            case "QUEUED", "SENT", "UNKNOWN" -> "REQUESTED";
+            case "REJECTED" -> "REJECTED";
+            case "ACCEPTED" -> null;
+            default -> throw new IllegalStateException("Unknown cancel command status: " + latestCancelStatus);
+        };
+    }
 }

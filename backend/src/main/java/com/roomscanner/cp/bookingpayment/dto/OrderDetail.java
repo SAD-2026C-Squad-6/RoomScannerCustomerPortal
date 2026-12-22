@@ -18,6 +18,7 @@ public record OrderDetail(
         Money total,
         String status,
         String returnPayoutStatus,
+        String cancellationStatus,
         UUID reviewId,
         String paymentStatus,
         String failureReason,

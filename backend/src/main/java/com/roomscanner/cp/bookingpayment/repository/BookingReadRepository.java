@@ -17,7 +17,7 @@ public class BookingReadRepository {
                    o.room_snapshot ->> 'roomName' AS room_name, o.check_in, o.check_out, o.quantity, o.total_minor,
                    o.currency, o.status, o.property_time_zone, o.quote_expires_at,
                    m.booking_ref, m.booking_status, rp.status AS payout_status,
-                   pa.status AS payment_status, pa.failure_reason
+                   pa.status AS payment_status, pa.failure_reason, cc.status AS cancel_status
             FROM booking_order o
             LEFT JOIN booking_mirror m ON m.order_id = o.order_id
             LEFT JOIN LATERAL (
@@ -31,6 +31,11 @@ public class BookingReadRepository {
                 WHERE p.order_id = o.order_id
                 ORDER BY r.updated_at DESC LIMIT 1
             ) rp ON true
+            LEFT JOIN LATERAL (
+                SELECT c.status FROM booking_command c
+                WHERE c.order_id = o.order_id AND c.kind = 'CANCEL'
+                ORDER BY c.created_at DESC, c.command_id DESC LIMIT 1
+            ) cc ON true
             WHERE o.customer_id = ?
             """;
 
@@ -58,6 +63,6 @@ public class BookingReadRepository {
                 rs.getString("property_time_zone"),
                 rs.getObject("quote_expires_at", java.time.OffsetDateTime.class).toInstant(),
                 rs.getString("booking_ref"), rs.getString("booking_status"), rs.getString("payout_status"),
-                rs.getString("payment_status"), rs.getString("failure_reason"));
+                rs.getString("payment_status"), rs.getString("failure_reason"), rs.getString("cancel_status"));
     }
 }
