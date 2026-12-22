@@ -14,8 +14,8 @@ in twice**), the CP–PP Agreement, Minh's Account-Profile addendum, the data di
 - **#114 fixed** (`d7ee35b`): `cancellationStatus` in 7f and 7j; 253 tests pass. Waiting for Edward's re-approval and
   Minh's backend review.
 - **Lock 2 in progress** (23 Dec): **draft PR #116** (branch `docs/tai-contract-lock-2`, stacked on #70; work folder
-  `RSCP-lock2`), Minh reviewing as it grows. Done in External, Internal, Endpoints and the Agreement: sections A, B, C, D, E and G (23 Dec). All
-  160 JSON examples parse. **Next:** F (the other "proposed" markers: reviews, WebSocket, Google sign-in, resend activation), then H.
+  `RSCP-lock2`), Minh reviewing as it grows. Done in External, Internal, Endpoints and the Agreement: sections A–G (23 Dec). All
+  160 JSON examples parse. **Next:** H (Team 11's draft, SharedDocumentation), after Minh's review and Team 11's two answers.
 
 **Decided by Tài, 23 Dec** (all as recommended):
 1. `cancellationStatus` in 7f too, and #114 fixed (done).
@@ -193,7 +193,7 @@ _Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh
   code for fix your input" as search; the contract says so in 7g).
 - [ ] **Code (Minh, #96):** `BrowserSecurity` still exempts `/booking-outcomes` from CSRF; that REST path no longer exists
   (Kafka only), so drop it from the list.
-- [ ] **Contract (F):** registration and activation now point to "resend activation" — the endpoint must be added.
+- [x] **Contract (F):** registration and activation now point to "resend activation" — the endpoint must be added.
 - [x] Checked: every response carries `Cache-Control: no-store` (Spring Security's default headers are on), so the
   `no-store` item is met; written into the shared error notes.
 - [x] Minh's account and profile addendum: it was merged into Internal on 15 Dec, so it is marked a historical record
@@ -207,13 +207,21 @@ _Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh
   handles one "ratings unavailable" case. Minh's review module returns that code for stored data CP can't trust.
 
 Settle each one (keep with the final wording, or drop). Not built yet, but the contract must still be final by 1 Jan:
-- [ ] Reviews (#36, Sprint 4): `502 REVIEW_ELIGIBILITY_UNAVAILABLE`, `404 REVIEW_NOT_FOUND`, `404 NOT_FOUND` for an
+- [x] Reviews (#36, Sprint 4): `502 REVIEW_ELIGIBILITY_UNAVAILABLE`, `404 REVIEW_NOT_FOUND`, `404 NOT_FOUND` for an
   unknown booking, `503 REVIEW_READ_UNAVAILABLE`, eligibility handling (Internal ~1063–1128, ~1225).
-- [ ] WebSocket (#42, Sprint 4): the frame protocol and close codes (Internal ~1750–1799, ~1885), visibility (~1772).
-- [ ] Google sign-in (#41, Sprint 4): the `/auth/sso/*` endpoints.
-- [ ] Payment returns: Premium recovery and the checkout return handling (External ~1063, ~1084; Internal ~841).
-- [ ] New endpoint: "resend activation email" (Sprint 4, Minh with #88).
-- [ ] Cancel-refused notice type in #35 and `NotificationApi` (Nhật Anh) and the outcomes card (Tài).
+- [x] WebSocket (#42, Sprint 4): the frame protocol and close codes (Internal ~1750–1799, ~1885), visibility (~1772).
+- [x] Google sign-in (#41, Sprint 4): the `/auth/sso/*` endpoints.
+- [x] Payment returns: Premium recovery and the checkout return handling (External ~1063, ~1084; Internal ~841).
+- [x] New endpoint: "resend activation email" (Sprint 4, Minh with #88).
+
+- [x] **Settled 23 Dec (draft PR #116):** reviews and WebSocket lose "Proposed" (complete designs; Minh owns #36 and
+  #42 and confirms on #116); Google sign-in had no open markers (agreed in PR #50); the feedback labels are CP's own UI
+  wording. **New:** `POST /auth/activation/resend` (always `202`; only a pending local account gets a new email and its
+  old link stops working; 20 a minute per source, one email a minute per account) — **Minh confirms** (his module).
+- [ ] **Code / design (Nhật Anh, #88; Tài, outcomes card):** a "cancellation refused" notice type in #35 and
+  `NotificationApi` (the contract already carries `cancellationStatus: REJECTED` on the booking notice).
+- The only "proposed" left in the contract are the two questions waiting on Team 11 (names in the quote, empty room
+  list).
 
 ### G. Agreement file
 
