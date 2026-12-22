@@ -630,7 +630,7 @@ SRS: CP-RATING-M03, U01/U02. CP owns reviews (Primary Resource) and supplies the
 Each subcategory — **Service, Friendliness, Room** — has **two preset options per star group**: `LOW`
 (1–2★), `MID` (3★), `HIGH` (4–5★), i.e. **18 codes** (CP-RATING-M02). For each subcategory a review selects
 **0–2 codes**, only from the group matching that subcategory's stars. **Overall has no presets.** Codes never
-change meaning; labels are proposed UI wording. Rating statistics (6b) report a count and percentage per code:
+change meaning; labels are CP's UI wording (each portal shows its own labels for the codes). Rating statistics (6b) report a count and percentage per code:
 `percent = reviews selecting the code ÷ reviews with that subcategory × 100` — reviews selecting nothing still
 count, and a subcategory's percentages can add up to more than 100 % (two picks allowed).
 

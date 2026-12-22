@@ -16,6 +16,7 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 |---|---------|----------------------|-----|--------------------------|----------------------|---------------|
 | 1 | Registration | [`POST /auth/register`](#ep-register) | [I] | email, phone, country, birthday, password → customer id + PENDING_ACTIVATION; create a local account | REST · POST | CP-REG-S01/S02, M01–M04 |
 | 2 | Registration | [`GET /auth/activate`](#ep-activate) | [I] | activation token → ACTIVE status; enable login after email activation | REST · GET | CP-REG-S03 |
+| 2a | Registration | [`POST /auth/activation/resend`](#ep-activation-resend) | [I] | email → always 202; a pending local account gets a new activation email | REST · POST | CP-REG-S03 |
 | 3 | Registration | [`GET /countries`](#ep-countries) | [I] | — → country code/name list; populate the country-of-residence selector | REST · GET | CP-REG-S04 |
 | 4 | Registration | [`GET /auth/sso/google`](#ep-sso-google) | [I] | — → redirect to Google's sign-in page; start a Google registration or login | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
 | 5 | Registration | [`GET /auth/sso/google/callback`](#ep-sso-google) | [I] Google→CP | code + state → ID token verified; redirect to the frontend with a one-time ticket + next step (LOGIN / REGISTER) | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
@@ -308,7 +309,7 @@ passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status
 //   saved: keep the form, show the wait, and let the customer try again after it (never automatically).
 // Response 503 → "AUTH_DEPENDENCY_UNAVAILABLE": a service CP needs is down and nothing was saved, or the account was
 //   saved but the activation email could not be sent. A new try may then get 409 DUPLICATE_EMAIL; the customer asks
-//   for a new activation email instead (resend activation, below).
+//   for a new activation email instead ([resend activation](#ep-activation-resend)).
 ```
 
 **Example**
@@ -334,7 +335,7 @@ passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status
 ### <a id="ep-activate"></a>`GET /auth/activate?token=…`  · S
 Activate via the emailed link; login is denied until activated (CP-REG-S03).
 
-Email links target the configured FE `/activate?token=...` page. The page waits for an explicit Activate action before calling this GET through `/api`; route prefetch/render must not consume it. Token lifetime is 24 hours, one use; expiry at exactly the deadline is invalid. Atomically activate the account and invalidate its outstanding activation tokens before returning success; do not create a session automatically. Clear the FE token URL after a terminal result. Missing/malformed, unknown, expired, consumed or otherwise unusable token returns `400 ACTIVATION_TOKEN_INVALID`. An infrastructure failure answers `503 AUTH_DEPENDENCY_UNAVAILABLE`. More than 20 activation calls a minute from one source get `429 AUTH_RATE_LIMITED` with `Retry-After`, before the token is used: keep the token and let the customer try again after the wait, never automatically. On an ambiguous result, offer sign-in/checking the original link rather than declaring activation failed. Never log the token; use no-store/no-referrer and redact URL queries. The GET mutation is retained for compatibility and is not a guarantee against all link scanners. A new activation email is a separate call (resend activation).
+Email links target the configured FE `/activate?token=...` page. The page waits for an explicit Activate action before calling this GET through `/api`; route prefetch/render must not consume it. Token lifetime is 24 hours, one use; expiry at exactly the deadline is invalid. Atomically activate the account and invalidate its outstanding activation tokens before returning success; do not create a session automatically. Clear the FE token URL after a terminal result. Missing/malformed, unknown, expired, consumed or otherwise unusable token returns `400 ACTIVATION_TOKEN_INVALID`. An infrastructure failure answers `503 AUTH_DEPENDENCY_UNAVAILABLE`. More than 20 activation calls a minute from one source get `429 AUTH_RATE_LIMITED` with `Retry-After`, before the token is used: keep the token and let the customer try again after the wait, never automatically. On an ambiguous result, offer sign-in/checking the original link rather than declaring activation failed. Never log the token; use no-store/no-referrer and redact URL queries. The GET mutation is retained for compatibility and is not a guarantee against all link scanners. A new activation email is a separate call ([resend activation](#ep-activation-resend)).
 
 
 
@@ -354,6 +355,46 @@ Email links target the configured FE `/activate?token=...` page. The page waits 
 
 ```json
 { "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99", "status": "ACTIVE" }
+```
+
+### <a id="ep-activation-resend"></a>`POST /auth/activation/resend`  · S
+Send a new activation email when the first one never arrived or its link expired (CP-REG-S03). Without it, a customer
+whose email failed is stuck: a new registration gets `409 DUPLICATE_EMAIL`.
+
+**Protocol · direction:** REST · POST · `[Internal]` (no sign-in; CSRF and exact `Origin` as for registration)
+**Data exchanged:** email → `202 Accepted`, always the same answer.
+**Purpose:** Let a customer with a pending local account get a working activation link.
+**SRS:** CP-REG-S03.
+
+**Rules**
+- **Always `202`, with no body**, whether the email belongs to a pending account, an active one, a Google-only one or
+  none. The answer never tells who has an account.
+- Only a **pending local** account (`PENDING_ACTIVATION`) gets an email. Its unused activation tokens stop working and a
+  new one-use token is made, valid 24 hours as at registration; the `ACCOUNT_ACTIVATION` email is sent after the change
+  is saved. Every other case sends nothing.
+- **Limits:** 20 calls a minute per source in their own window (`429 AUTH_RATE_LIMITED` with `Retry-After`, refused
+  before anything is looked up); and at most one email a minute per account: a call inside that minute still answers
+  `202` and sends nothing.
+- A pending account removed by the cleanup of never-activated registrations gets nothing either; the customer registers
+  again.
+
+**Schema**
+
+```jsonc
+// Request
+{ "email": "string" }                // required · the email used at registration
+// Response 202 — no body
+// Response 400 → Error "VALIDATION_FAILED" (a missing or malformed email)
+// Response 403 → Error "CSRF_INVALID" (no valid CSRF token, or a missing or wrong Origin)
+// Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (nothing was looked up or sent)
+// Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (a service CP needs is down; nothing was changed — try again)
+```
+
+**Example**
+
+```json
+// Request
+{ "email": "liv.parker@example.com" }
 ```
 
 ### <a id="ep-countries"></a>`GET /countries`  · S
@@ -1126,20 +1167,20 @@ SRS: CP-RATING-S01–S04, M01/M02. CP owns reviews (Primary Resource); customers
 Create from the **first day** of the booked stay; eligibility uses PP booking info (CP-RATING-S01).
 Validate the client fields, then ask PP to check the requested `bookingRef` against the **signed-in customer's ID** (`Team12_API_Contract_External.md` §6c). Ignore unrelated replies and keep the original deadline.
 
-**Proposed CP handling for POST /reviews**
+**CP handling for POST /reviews**
 
 | Result | CP response |
 |---|---|
 | Missing or invalid input | `400 VALIDATION_FAILED` before calling PP |
 | PP times out | `504 PARTNER_TIMEOUT` |
 | PP returns `NOT_FOUND` for this booking | Generic `404 NOT_FOUND` |
-| PP is unreachable, returns another error or supplies malformed or inconsistent evidence | Proposed `502 REVIEW_ELIGIBILITY_UNAVAILABLE`. Never expose the raw reply or trigger customer login or refresh for a PP credential failure. |
+| PP is unreachable, returns another error or supplies malformed or inconsistent evidence | `502 REVIEW_ELIGIBILITY_UNAVAILABLE`. Never expose the raw reply or trigger customer login or refresh for a PP credential failure. |
 | Valid `eligible: false` decision | `403 REVIEW_NOT_ELIGIBLE`. Use `field: "bookingRef"` with issue `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER`. Keep the message generic. |
 | Valid `eligible: true` decision for a different provider than the client submitted | `400 VALIDATION_FAILED` with `field: "providerId"` and `issue: "booking_provider_mismatch"`. Do not disclose the expected ID. |
 
 For `eligible: true`, verify that PP's `bookingRef` matches the requested booking, `customerId` matches the signed-in customer and `providerId` identifies a valid PP provider. A missing or mismatched booking or customer is inconsistent evidence. Only after these checks, use **PP's verified provider ID** to select the shard and store the review with its eligibility evidence. No rejected request may create a review or update rating statistics.
 
-For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. The proposed `404 REVIEW_NOT_FOUND` response covers an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
+For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. `404 REVIEW_NOT_FOUND` covers an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
 
 **Example of an ineligible stay**
 
@@ -1178,9 +1219,9 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 // Response 201 → Review (version 1)
 // Response 400 → Error "VALIDATION_FAILED" if providerId differs from the eligible booking's provider
 // Response 403 → Error "REVIEW_NOT_ELIGIBLE" with the bookingRef issue shown above
-// Proposed response 404 → Error "NOT_FOUND" for an unknown booking
+// Response 404 → Error "NOT_FOUND" for an unknown booking
 // Response 409 → Error "REVIEW_EXISTS" (one active review per booking)
-// Proposed CP errors for a failed check → 502 REVIEW_ELIGIBILITY_UNAVAILABLE or 504 PARTNER_TIMEOUT
+// Response 502 → Error "REVIEW_ELIGIBILITY_UNAVAILABLE" · 504 → "PARTNER_TIMEOUT" when PP's check fails or doesn't answer in 5 s
 
 // PUT /reviews/{reviewId} — Request · own review only; send the fields being changed, plus version
 {
@@ -1191,7 +1232,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 }
 // Response 200 → Review (version + 1) · 409 → Error "VERSION_CONFLICT" (edited elsewhere — reload and retry)
 
-// Proposed for PUT and DELETE → 404 REVIEW_NOT_FOUND when the caller has no active review with this ID
+// PUT and DELETE → 404 REVIEW_NOT_FOUND when the caller has no active review with this ID
 // DELETE /reviews/{reviewId} — own review only · Response 204
 // The review moves to the archive: it leaves GET /reviews/me and the rating statistics (CP-RATING-S04)
 
@@ -1288,7 +1329,7 @@ use this path: it asks over Kafka with `rating.stats.get` (External §6b).
 - For a fresh read, Review opens a read-only snapshot on the provider's shard and reads `statistics_version`
   before looking up aggregates in Cache Redis (`rating:{provider_id}:{statistics_version}`, 60 s TTL).
   Read requested comments and compute any missing aggregates on that same snapshot. Exclude archived reviews.
-- If Redis is unavailable, compute on the shard. If the shard is unavailable, the proposed response is `503 REVIEW_READ_UNAVAILABLE`
+- If Redis is unavailable, compute on the shard. If the shard is unavailable, or the stored data can't be trusted, the response is `503 REVIEW_READ_UNAVAILABLE`
   even if an earlier result is cached. See [the rating read plan](../review/36-rating-read-plan.md) for CP-RATING-U02 and CP-RATING-S04.
 - The response shape is the one agreed with PP and does not change for this caller. If the provider page ever needs
   more per review (for example each review's subcategory stars), that goes in a separate internal endpoint, not here.
@@ -1822,7 +1863,7 @@ real time. No partner: PP's messages arrive through §5c and §7e, and CP turns 
 
 ### <a id="ep-ws-protocol"></a>9a.1 Live connection control and recovery
 
-**Proposed WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are pending review.
+**WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are the contract for #42 (built in Sprint 4).
 
 External and backend socket path: `/ws/notifications` (separate Upgrade proxy; REST uses `/api`). WSS in deployment, exact allowed browser Origin. Open initially unauthenticated: no data or recipient registration before one valid CUSTOMER JWE in the first text frame within 5 seconds. Never put tokens in URL/subprotocol/cookie authentication or accept a client customer ID. Server derives the destination from validated account/session state. Auth Redis/DB unavailability fails closed.
 
@@ -1836,7 +1877,7 @@ External and backend socket path: `/ws/notifications` (separate Upgrade proxy; R
 { "type": "pong" }
 ```
 
-`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Proposed close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
+`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
 
 Recheck current account/family/revocation state before sends and during heartbeat; close at expiry/logout. Refresh only through the shared Auth coordinator, then reconnect; no in-band account switching. One consecutive 4401 recovery budget avoids refresh loops; reset only after stable authenticated operation/new explicit login. Use bounded exponential reconnect backoff/jitter; stop on logout/protocol/role rejection. Enforce bounded message/queue sizes and serialized sends; initial topology is one backend process.
 
@@ -1846,7 +1887,7 @@ Refresh membership on reconciliation. Until an authoritative expiry boundary is 
 
 **Visibility (#35; built in #88).** Save an authorized IN_APP notice with immutable `published_at` in the caller's core transaction. It becomes visible on commit, regardless of socket success. EMAIL has no publication time. GET and workers never publish. For EVENT, bind the original favorite instance and expected event version to the outgoing request in CP. Verify that context and current Premium, status and timing through commit. Definitive ineligibility creates no notice. Unknown eligibility before publication or queue acceptance remains retryable. If the worker finds definitive ineligibility after publication but before queue acceptance, suppress the push and preserve the published row and read state.
 
-**Queued EVENT delivery.** The worker calls `NotificationPushEligibility.mayPush(customerId, notificationId)` before queueing. A negative result suppresses the push. An unavailable check is retryable. After acceptance, the socket adapter checks again immediately before sending. A negative result drops the frame. If the check fails, send no payload and close only that socket with the proposed code 1011 for REST recovery. Neither outcome after acceptance changes the worker result, publication time or read state.
+**Queued EVENT delivery.** The worker calls `NotificationPushEligibility.mayPush(customerId, notificationId)` before queueing. A negative result suppresses the push. An unavailable check is retryable. After acceptance, the socket adapter checks again immediately before sending. A negative result drops the frame. If the check fails, send no payload and close only that socket with code 1011, so the browser recovers through REST. Neither outcome after acceptance changes the worker result, publication time or read state.
 
 List only the customer's published IN_APP notices. Published EVENT history survives unfavorite, is hidden while Premium is inactive and can reappear after confirmed renewal. Apply the same visibility to pages, totals, counts and mark-read. BOOKING and SUBSCRIPTION remain available to standard customers. Keep routing, publication and eligibility metadata private.
 
@@ -1871,7 +1912,7 @@ socket → best-effort notification after committed publication.
 ```jsonc
 // GET /notifications?unreadOnly=false&cursor=… — Response 200 → Page of Notification
 // POST /notifications/{notificationId}/read — no body · 204 for a visible notice, otherwise 404 NOTIFICATION_NOT_FOUND
-// Proposed WS /ws/notifications frame — authenticate in the first frame. Server → client after auth.ok
+// WS /ws/notifications frame — authenticate in the first frame. Server → client after auth.ok
 {
   "type": "notification.created",
   "notification": {
@@ -1961,7 +2002,7 @@ socket → best-effort notification after committed publication.
 ```
 
 ```json
-// Proposed WS /ws/notifications frame — server → client
+// WS /ws/notifications frame — server → client
 {
   "type": "notification.created",
   "notification": {
