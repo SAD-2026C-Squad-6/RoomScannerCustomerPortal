@@ -164,13 +164,15 @@ class EventService implements EventInternalApi, EventApi {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional // not readOnly: PostgreSQL refuses FOR SHARE in a read-only transaction
     public Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now) {
         EventFavorite favorite = favorites.find(favoriteId).orElse(null);
         if (favorite == null || !premium.isActivePremium(favorite.customerId(), now)) {
             return Optional.empty();
         }
-        return events.find(favorite.eventId())
+        // Called inside Notifications' save transaction: the lock makes an admin edit wait until the notice is saved,
+        // so the version checked here is still the event's version then.
+        return events.findForShare(favorite.eventId())
                 .filter(e -> e.status() == EventStatus.PUBLISHED && e.endsAt().isAfter(now)
                         && e.version() == favorite.scheduledEventVersion())
                 .map(e -> new NotifiableFavorite(favoriteId, favorite.customerId(), e.eventId(), e.version(),

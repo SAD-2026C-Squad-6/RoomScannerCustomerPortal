@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.roomscanner.cp.eventnotification.api.EventStatus;
+import com.roomscanner.cp.eventnotification.dto.EventLimits;
 import com.roomscanner.cp.eventnotification.dto.EventPage;
 import com.roomscanner.cp.eventnotification.dto.EventResponse;
 import com.roomscanner.cp.eventnotification.dto.FavoriteResponse;
@@ -109,6 +110,30 @@ class EventControllersTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details[0].field").value("version"))
                 .andExpect(jsonPath("$.details[0].issue").value("required"));
+    }
+
+    @Test
+    void tooLongTextsAreRefusedBeforeTheService() throws Exception {
+        String longName = "n".repeat(EventLimits.NAME + 1);
+        mvc.perform(admin(json(post("/admin/events"), NEW_EVENT.replace("\"Festival\"", "\"" + longName + "\""))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("name"))
+                .andExpect(jsonPath("$.details[0].issue").value("too_long"));
+        String longDescription = "d".repeat(EventLimits.DESCRIPTION + 1);
+        mvc.perform(admin(json(put("/admin/events/{id}", EVENT),
+                        "{ \"version\": 1, \"description\": \"" + longDescription + "\" }")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("description"))
+                .andExpect(jsonPath("$.details[0].issue").value("too_long"));
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void theLongestAllowedTextsAreAccepted() throws Exception {
+        given(events.create(eq(USER_ID), any())).willReturn(event(null));
+        String body = NEW_EVENT.replace("\"Festival\"", "\"" + "n".repeat(EventLimits.NAME) + "\"")
+                .replace("\"Temple\"", "\"" + "l".repeat(EventLimits.LOCATION) + "\"");
+        mvc.perform(admin(json(post("/admin/events"), body))).andExpect(status().isCreated());
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

@@ -6,6 +6,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.eventnotification.api.EventStatus;
@@ -32,6 +35,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The events rules (#34 §5.3 - §5.5) on a real PostgreSQL; Premium and Search are fakes. */
@@ -183,6 +187,19 @@ class EventServiceTest {
         assertThat(events.findNotifiable(favorite, NOW)).isEmpty();
         events.unfavorite(PREMIUM, event.eventId());
         assertThat(events.findNotifiable(favorite, NOW)).isEmpty();
+    }
+
+    // #111: Notifications calls this inside its save transaction, so an admin edit must wait until the notice is saved.
+    @Test
+    void aNotifiableFavouriteKeepsTheEventLockedAgainstEdits() {
+        UUID event = coming().eventId();
+        UUID favorite = events.favorite(PREMIUM, event).favorite().favoriteId();
+        RegionalEventRepository watched = spy(AopTestUtils.<RegionalEventRepository>getUltimateTargetObject(eventRows));
+        EventService checking = new EventService(watched, favoriteRows, premium, search, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThat(checking.findNotifiable(favorite, NOW)).isPresent();
+        verify(watched).findForShare(event);
+        verify(watched, never()).find(event);
     }
 
     // 12 April 2027, 00:00 in Vietnam.
