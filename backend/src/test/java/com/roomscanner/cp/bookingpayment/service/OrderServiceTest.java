@@ -18,16 +18,19 @@ import com.roomscanner.cp.premium.api.PremiumApi;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.error.ErrorResponse.FieldIssue;
 import com.roomscanner.cp.shared.money.Money;
-import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.DiscountPolicy;
 import com.roomscanner.cp.shared.partner.PartnerClient.Price;
 import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
 import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
+import com.roomscanner.cp.shared.partner.PartnerClient;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -161,6 +164,74 @@ class OrderServiceTest {
 
         assertThatThrownBy(() -> service.create(CUSTOMER, request(1, 2, 0))).isSameAs(soldOut);
         verify(orders, never()).save(any());
+    }
+
+    @Test
+    void aRoomThePartnerDoesNotKnowStaysNotFound() {
+        var unknown = new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "No such room.");
+        given(partner.quote(any())).willThrow(unknown);
+
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(1, 2, 0))).isSameAs(unknown);
+    }
+
+    // Contract 7g and §4 (decided 23 Dec): one code for "fix your input", keeping the partner's field details.
+    @Test
+    void aRequestThePartnerRefusesIsAValidationErrorWithItsDetails() {
+        given(partner.quote(any())).willThrow(new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                "Bad dates.", List.of(new FieldIssue("checkIn", "in_the_past"))));
+
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(1, 2, 0)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(e.code()).isEqualTo("VALIDATION_FAILED");
+                    assertThat(e.details()).containsExactly(new FieldIssue("checkIn", "in_the_past"));
+                });
+        verify(orders, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @MethodSource("partnerFailures")
+    void aPartnerThatFailsOrRefusesOurLoginIsUnavailable(RuntimeException failure) {
+        given(partner.quote(any())).willThrow(failure);
+
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(1, 2, 0)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.status()).isEqualTo(HttpStatus.BAD_GATEWAY);
+                    assertThat(e.code()).isEqualTo("PARTNER_UNAVAILABLE");
+                });
+        verify(orders, never()).save(any());
+    }
+
+    static Stream<RuntimeException> partnerFailures() {
+        return Stream.of(
+                new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Who are you?"), // our partner login
+                new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "DOWN", "Down."),
+                new IllegalStateException("the client broke"));
+    }
+
+    @Test
+    void aPartnerThatIsTooSlowGivesPartnerTimeoutAndItsCallIsStopped() throws Exception {
+        var stopped = new CountDownLatch(1);
+        given(partner.quote(any())).willAnswer(call -> {
+            try {
+                Thread.sleep(10_000); // far longer than the wait below
+            } catch (InterruptedException e) {
+                stopped.countDown(); // the call was cancelled, not left running
+            }
+            return standardQuote();
+        });
+        var quick = new OrderService(partner, premiumProvider, orders, json, Duration.ofMillis(100));
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> quick.create(CUSTOMER, request(1, 2, 0)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.status()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
+                    assertThat(e.code()).isEqualTo("PARTNER_TIMEOUT");
+                });
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+        assertThat(stopped.await(2, TimeUnit.SECONDS)).isTrue();
+        verify(orders, never()).save(any());
+        quick.close();
     }
 
     @Test
