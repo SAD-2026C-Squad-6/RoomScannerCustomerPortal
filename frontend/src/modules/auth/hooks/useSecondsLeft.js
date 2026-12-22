@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
 
+// The wait after a 429 / 423, from the server's Retry-After (seconds). A fixed end time stays right when the tab was
+// in the background. until is null when the server did not say how long.
+export function waitFor(retryAfterSeconds) {
+  const from = Date.now()
+  return { from, until: retryAfterSeconds == null ? null : from + retryAfterSeconds * 1000 }
+}
+
 // Seconds until `until`, counted down every second from `from` (times in ms); 0 without a deadline.
 export function useSecondsLeft({ from, until } = {}) {
   const [now, setNow] = useState(0)
