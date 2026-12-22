@@ -3,6 +3,8 @@ package com.roomscanner.cp;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -34,7 +36,53 @@ class ModuleRulesTest {
                     .should().dependOnClassesThat().resideInAnyPackage(
                             base + ".controller..", base + ".service..", base + ".repository..", base + ".dto..")
                     .because("another module may use " + module + " only through " + module + ".api; shared may be"
-                            + " used by everyone (docs/team-rules.md §2, rule 1)")
+                            + " used by everyone (docs/team-rules.md section 2, rule 1)")
+                    .check(classes);
+        }
+    }
+
+    /**
+     * Rule 2: a controller uses only its module's {@code XxxInternalApi} (in {@code service/}), its own {@code dto/}
+     * and {@code shared}. Not its repositories or entities, not the service classes, not any {@code api}.
+     */
+    @ArchTest
+    static void controllersUseOnlyTheirInternalApiAndDto(JavaClasses classes) {
+        for (String module : MODULES) {
+            String base = ROOT + "." + module;
+            noClasses().that().resideInAPackage(base + ".controller")
+                    .should().dependOnClassesThat(notAllowedForControllersOf(base))
+                    .because("a controller calls only its module's XxxInternalApi and uses its dto/ and shared"
+                            + " (docs/team-rules.md section 2, rule 2)")
+                    .allowEmptyShould(true)
+                    .check(classes);
+        }
+    }
+
+    /** Rule 3: {@code repository/} classes are used only by the same module's {@code service/} and repositories. */
+    @ArchTest
+    static void repositoriesAreUsedOnlyByTheirServices(JavaClasses classes) {
+        for (String module : MODULES) {
+            String base = ROOT + "." + module;
+            classes().that().resideInAPackage(base + ".repository")
+                    .should().onlyHaveDependentClassesThat().resideInAnyPackage(base + ".service", base + ".repository")
+                    .because("entities and repositories stay behind the module's services"
+                            + " (docs/team-rules.md section 2, rule 3)")
+                    .allowEmptyShould(true)
+                    .check(classes);
+        }
+    }
+
+    /** Rule 4: {@code api/} has its own types, so no entity or internal DTO leaves the module through it. */
+    @ArchTest
+    static void apiDoesNotUseItsModulesInsides(JavaClasses classes) {
+        for (String module : MODULES) {
+            String base = ROOT + "." + module;
+            noClasses().that().resideInAPackage(base + ".api")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            base + ".repository", base + ".dto", base + ".service", base + ".controller")
+                    .because("api/ is the module's public door: it has its own DTOs and never shows entities or"
+                            + " internal DTOs (docs/team-rules.md section 2, rule 4)")
+                    .allowEmptyShould(true)
                     .check(classes);
         }
     }
@@ -48,8 +96,31 @@ class ModuleRulesTest {
                     .should().resideInAnyPackage(
                             base + ".api", base + ".controller", base + ".service", base + ".repository", base + ".dto")
                     .because("every business module has exactly api/, controller/, service/, repository/ and dto/;"
-                            + " no web/, internal/, impl/ or util/ (docs/team-rules.md §2, rule 5)")
+                            + " no web/, internal/, impl/ or util/ (docs/team-rules.md section 2, rule 5)")
                     .check(classes);
         }
+    }
+
+    /**
+     * Our own classes that a controller of this module must not use: everything in {@code com.roomscanner.cp} except
+     * its own {@code controller/} and {@code dto/}, its own {@code XxxInternalApi} interfaces and {@code shared}.
+     * Java, Spring and other libraries are not ours, so they are always allowed.
+     */
+    private static DescribedPredicate<JavaClass> notAllowedForControllersOf(String base) {
+        return DescribedPredicate.describe(
+                "are project classes other than its controller/, dto/, XxxInternalApi or shared",
+                (JavaClass target) -> {
+                    String pkg = target.getPackageName();
+                    if (!pkg.startsWith(ROOT + ".")) {
+                        return false;
+                    }
+                    if (pkg.equals(base + ".controller") || pkg.equals(base + ".dto")
+                            || pkg.startsWith(ROOT + ".shared")) {
+                        return false;
+                    }
+                    boolean internalApi = pkg.equals(base + ".service")
+                            && target.getSimpleName().endsWith("InternalApi");
+                    return !internalApi;
+                });
     }
 }
