@@ -160,6 +160,8 @@ class PremiumService implements PremiumInternalApi, PremiumApi {
             return; // the same webhook again
         }
         // A FAILED purchase is activated too: Stripe has the customer's money, so they get what they paid for.
+        // So a late payment and a new one can arrive at once: lock the customer before reading the last period.
+        subscriptions.lockCustomer(purchase.customerId());
         Instant startsAt = subscriptions.findLastPeriod(purchase.customerId())
                 .map(PremiumSubscription::endsAt)
                 .filter(end -> end.isAfter(payment.paidAt())) // a renewal starts when the current period ends

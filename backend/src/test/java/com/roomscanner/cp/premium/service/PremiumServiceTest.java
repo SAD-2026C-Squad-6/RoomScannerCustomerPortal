@@ -24,15 +24,19 @@ import com.roomscanner.cp.shared.error.ApiException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +49,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Premium's rules (#34 §4) on a real PostgreSQL, with a fake payment side and a clock the test moves.
@@ -227,6 +232,101 @@ class PremiumServiceTest {
         assertThat(premium.isActivePremium(customer, END)).isTrue(); // no gap
         assertThat(premium.isActivePremium(customer, Instant.parse("2028-12-20T08:59:59Z"))).isTrue();
         assertThat(premium.isActivePremium(customer, Instant.parse("2028-12-20T09:00:00Z"))).isFalse();
+    }
+
+    @Test
+    void aPaymentExactlyAtTheEndStartsTheNextPeriodThen() {
+        buy(customer, T0);
+        clock.now = END;
+        buy(customer, END);
+
+        assertThat(premium.isActivePremium(customer, END.minusMillis(1))).isTrue();
+        assertThat(premium.isActivePremium(customer, END)).isTrue();
+        assertThat(premium.statusOf(customer).activeTo()).isEqualTo(LocalDate.of(2028, 12, 20));
+        assertThat(premium.isActivePremium(customer, Instant.parse("2028-12-20T09:00:00Z"))).isFalse();
+    }
+
+    // Two tabs, two keys, the same moment: one purchase goes on (201), the other gets 409.
+    @Test
+    void twoTabsAtOnceStartOnePurchase() throws Exception {
+        Callable<UUID> tab = () -> premium.startPurchase(customer, UUID.randomUUID()).subscriptionId();
+        int started = 0;
+        int refused = 0;
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            for (Future<UUID> result : pool.invokeAll(List.of(tab, tab))) {
+                try {
+                    result.get();
+                    started++;
+                } catch (ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOfSatisfying(ApiException.class, error -> {
+                        assertThat(error.status()).isEqualTo(HttpStatus.CONFLICT);
+                        assertThat(error.code()).isEqualTo("PAYMENT_IN_PROGRESS");
+                    });
+                    refused++;
+                }
+            }
+        }
+        assertThat(started).isEqualTo(1);
+        assertThat(refused).isEqualTo(1);
+    }
+
+    // Tài's case on PR #112: a purchase failed as checkout_not_opened is paid late, while the new one is paid too.
+    @Test
+    void twoPaymentsOfOneCustomerAtOnceGiveTwoPeriodsInARow() throws Exception {
+        BookingPaymentApi down = mock(BookingPaymentApi.class);
+        given(down.paySubscription(any()))
+                .willThrow(new ApiException(HttpStatus.BAD_GATEWAY, "PAYMENT_GATEWAY_UNAVAILABLE", "Try again."));
+        PremiumService whileDown = new PremiumService(subscriptions, down, null, transactions, clock);
+        assertApiError(HttpStatus.BAD_GATEWAY, "PAYMENT_GATEWAY_UNAVAILABLE",
+                () -> whileDown.startPurchase(customer, UUID.randomUUID()));
+        UUID late = premium.statusOf(customer).lastPurchase().subscriptionId();
+        clock.now = T0.plus(Duration.ofMinutes(35));
+        UUID current = premium.startPurchase(customer, UUID.randomUUID()).subscriptionId(); // fails the late one
+        Instant paidAt = clock.now;
+
+        // Each webhook in its own transaction, like the Spring proxy does. The first one waits before it commits.
+        TransactionTemplate tx = new TransactionTemplate(transactions);
+        CountDownLatch firstActivated = new CountDownLatch(1);
+        CountDownLatch commitFirst = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<?> first = pool.submit(() -> tx.executeWithoutResult(status -> {
+                premium.activate(new PremiumPaymentSucceeded(late, "pay_late", paidAt));
+                firstActivated.countDown();
+                awaitQuietly(commitFirst);
+            }));
+            assertThat(firstActivated.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> second = pool.submit(() -> tx.executeWithoutResult(
+                    status -> premium.activate(new PremiumPaymentSucceeded(current, "pay_now", paidAt))));
+            awaitALockWait(); // the second one has read nothing yet, it waits for the first
+            commitFirst.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+        }
+
+        Instant firstEnd = paidAt.atZone(ZoneOffset.UTC).plusYears(1).toInstant();
+        assertThat(jdbc.queryForObject("SELECT starts_at FROM premium_subscription WHERE subscription_id = ?",
+                OffsetDateTime.class, current).toInstant()).isEqualTo(firstEnd);
+        assertThat(premium.isActivePremium(customer, firstEnd)).isTrue();
+    }
+
+    private void awaitALockWait() throws InterruptedException {
+        for (int i = 0; i < 200; i++) {
+            Integer waiting = jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("The second activation never waited for the first one");
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

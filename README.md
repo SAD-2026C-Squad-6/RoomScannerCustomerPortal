@@ -59,18 +59,14 @@ Keep both the backend and the Vite proxy local. Never expose this mode through a
 - Run `./mvnw verify` with Docker running. The tests use temporary PostgreSQL tables (without the `dev`
   seed) and a test-only controller. No diagnostic HTTP endpoint is added to the app.
 
-## Dev stubs for Premium and Events (#73)
+## Dev stub for Events (#73)
 
-Until the real services land (#84 Premium, #85 Events), the `dev` profile has stand-ins for `premium.api.PremiumApi`
-and `eventnotification.api.EventApi`, so other modules can call them. They answer like the #32 seed and use no
-database:
+Until the real Events service lands (#85), the `dev` profile has a stand-in for `eventnotification.api.EventApi`, so
+other modules can call it. It answers like the #32 seed and uses no database:
 
-- `PremiumApi`: A2 (`premium@example.com`) is Premium; everyone else, A1 included, is Standard. `activate` and
-  `recordFailure` only remember the outcome. No expiry email is due.
-- `EventApi`: `findNotifiable` knows A2's favourites F1 (E2, Ho Chi Minh City, in 20 days) and F2 (E3, Sydney, in
-  100 days), and returns empty when A2 is not Premium or for any other favourite. No reminder is due.
-- Like the dev customer, they exist only when `dev` is the sole active profile, so they can never grant Premium in a
-  deployed build. #84 and #85 delete them.
+- `findNotifiable` knows A2's favourites F1 (E2, Ho Chi Minh City, in 20 days) and F2 (E3, Sydney, in 100 days), and
+  returns empty when A2 is not Premium or for any other favourite. No reminder is due.
+- Like the dev customer, it exists only when `dev` is the sole active profile. #85 deletes it.
 
 ## Stubs for notifications (#74)
 
@@ -80,7 +76,7 @@ only write a log line, with ids, types and dates, never an email address or a no
 - `eventnotification.api.NotificationApi`: accepts every notice; nothing is saved or sent.
 - `eventnotification.api.NotificationPusher`: answers `OFFLINE`, because no browser can be connected yet.
 - `shared.email.EmailSender`: sends nothing.
-- Unlike the Premium and Events stubs, they are active in **every** profile: they can't grant anything, and a module that
+- Unlike the Events stub, they are active in **every** profile: they can't grant anything, and a module that
   needs `NotificationApi` must also start outside `dev`. #88 deletes the first and the last, the WebSocket adapter the
   second.
 - `NotificationPushEligibility` has no stub. Nobody calls it before #88.
