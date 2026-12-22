@@ -149,7 +149,7 @@ _Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh
   (Internal ~1685) goes.
 - [x] **Code (Tài, #114, done 23 Dec in `d7ee35b`):** 7j's `cancellationStatus` is missing from `OrderDetail`; add it (and to 7f, item 2b),
   from the latest CANCEL command.
-- [ ] **Code (Tài, follow-up 6):** 7g's `504 PARTNER_TIMEOUT` has no wait in `OrderService` yet.
+- [x] **Code (Tài, follow-up 6):** 7g's `504 PARTNER_TIMEOUT` has no wait in `OrderService` yet. _Done 23 Dec in #114 (`54965fa`)._
 - [x] Edward's #114 note (22 Dec): 7j has no `adults`, `children` or `nights`; the pages hide those rows. Keep as is,
   or add them to 7j (decide).
 
@@ -189,7 +189,9 @@ _Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh
   "proposed".
 
 **Follow-ups found while writing E (23 Dec):**
-- [ ] **Code (Tài, #114):** answer PP's `INVALID_REQUEST` on a quote as `400 VALIDATION_FAILED` (my call: the same "one
+- [ ] **Code (Tài, after #110 and #114 merge):** move the shared 5 s partner wait (search and quote) into one helper in
+  `shared/partner`, and use #110's `PARTNER_TIMEOUT` / `PARTNER_UNAVAILABLE` constants.
+- [x] **Code (Tài, #114, done 23 Dec in `54965fa`):** answer PP's `INVALID_REQUEST` on a quote as `400 VALIDATION_FAILED` (my call: the same "one
   code for fix your input" as search; the contract says so in 7g).
 - [ ] **Code (Minh, #96):** `BrowserSecurity` still exempts `/booking-outcomes` from CSRF; that REST path no longer exists
   (Kafka only), so drop it from the list.
