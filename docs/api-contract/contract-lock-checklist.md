@@ -13,10 +13,9 @@ in twice**), the CP–PP Agreement, Minh's Account-Profile addendum, the data di
 - **Lock 1 is done and pushed** (`33be57c` on PR #70); the reply to Minh is posted. Waiting for Minh's approval.
 - **#114 fixed** (`d7ee35b`): `cancellationStatus` in 7f and 7j; 253 tests pass. Waiting for Edward's re-approval and
   Minh's backend review.
-- **Lock 2 in progress** (23 Dec) in the work folder `RSCP-lock2`, branch `docs/tai-contract-lock-2` (stacked on #70),
-  **not committed**. Done in External, Internal and Endpoints: sections A (except the Agreement lines), B (except the
-  Agreement), C and D. All 160 JSON examples parse. **Next:** G (Agreement file), then E (built behaviour in
-  Internal), then F (the other "proposed" markers), then H.
+- **Lock 2 in progress** (23 Dec): **draft PR #116** (branch `docs/tai-contract-lock-2`, stacked on #70; work folder
+  `RSCP-lock2`), Minh reviewing as it grows. Done in External, Internal, Endpoints and the Agreement: sections A, B, C, D and G (23 Dec). All
+  160 JSON examples parse. **Next:** E (built behaviour in Internal), then F (the other "proposed" markers), then H.
 
 **Decided by Tài, 23 Dec** (all as recommended):
 1. `cancellationStatus` in 7f too, and #114 fixed (done).
@@ -60,24 +59,23 @@ notice identity; booking payments are already safe through `ORDER_EXPIRED`.
 - [x] Partner sections (search, rooms, cities, quote, booking, cancel, review eligibility, booking outcomes, rating
   statistics) keep their message shape but lose the REST path and HTTP codes; each names its Kafka operation, topic and
   reply. External 21 places, Endpoints ~77 `REST` / `(U: Kafka)` marks (internal frontend APIs stay REST).
-- [ ] Remove `X-Service-Auth` (External 6, Internal 3, Endpoints 8, Agreement 1) and C4. _Done in the three
-  contract files (23 Dec); the Agreement is left (G)._ Trust is the Kafka login and
+- [x] Remove `X-Service-Auth` (External 6, Internal 3, Endpoints 8, Agreement 1) and C4. _Done everywhere (23 Dec)._ Trust is the Kafka login and
   the topic permissions (A13); INT-M03 is met by that.
 - [x] Remove `POST /booking-outcomes` (E11 REST, C8); outcomes come only on `booking.outcome` and `payout.status`.
-- [ ] Agreement line 29 ("REST is the Medium version") and open item 133 (REST base URL) go.
+- [x] Agreement line 29 ("REST is the Medium version") and open item 133 (REST base URL) go.
 - [x] **Decide:** `GET /cities` is "CP's copy of PP's city list, synced from PP's `GET /cities`", but #110 reads CP's
   own `city` table and no sync exists. Proposal: keep the copy, sync it over Kafka (`catalogue.cities.list`) later, and
   say so.
 
 ### B. USD, Team 11's IDs, four amenities, booking references
 
-- [ ] Prices in USD cents everywhere (VND: External 21, Internal 14, Endpoints 30, Agreement 2; AUD: 8 / 6 / 9 / 2).
-  _Done in the three contract files (23 Dec); the Agreement is left (G)._
+- [x] Prices in USD cents everywhere (VND: External 21, Internal 14, Endpoints 30, Agreement 2; AUD: 8 / 6 / 9 / 2).
+  _Done everywhere (23 Dec)._
   Recompute every example's subtotal, discount and total.
-- [ ] Agreement G4 (USD only; Premium stays USD 100) and G5 (no VND rounding rule).
+- [x] Agreement G4 (USD only; Premium stays USD 100) and G5 (no VND rounding rule).
 - [x] Team 11's room UUIDs (`b0000000-…`) and package UUID (`c0000000-…-000000000004`) in examples.
-- [ ] Four amenities (`FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`): External 2, Internal 2, Endpoints 2,
-  Agreement R10. _Done in the three contract files (23 Dec); R10 is left (G)._
+- [x] Four amenities (`FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`): External 2, Internal 2, Endpoints 2,
+  Agreement R10. _Done everywhere (23 Dec)._
 - [x] `bookingRef` starts with Team 11's database number (`17-…`) and `quoteId` is a UUID (B2): examples use `bkg_…`
   in 42 places.
 
@@ -205,8 +203,10 @@ Settle each one (keep with the final wording, or drop). Not built yet, but the c
 
 ### G. Agreement file
 
-- [ ] "Updated 22 Dec" line: Team 11's answers, Kafka only, USD, four amenities.
-- [ ] "Still open" list: only what Team 11 still owes (broker address, CA certificate, joint test date).
+- [x] "Updated 22 Dec" line: Team 11's answers, Kafka only, USD, four amenities.
+- [x] "Still open" list: only what Team 11 still owes (broker address, CA certificate, joint test date), plus our two
+  new questions (names in the quote, empty room list), also in the Agreement's "What we need from you".
+- [x] `PP-agreement-notes.md` (historical record): banner updated for Kafka only, USD and four amenities.
 
 ### H. Before the freeze
 
