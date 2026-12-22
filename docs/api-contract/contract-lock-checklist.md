@@ -109,6 +109,9 @@ notice identity; booking payments are already safe through `ORDER_EXPIRED`.
 - [x] The quote (7a) also returns `providerName`, `roomName`, `roomType`, `images` (#114 needs them for the order's
   room copy). Until they agree: **proposed**.
 - [x] The room list for a provider in another city or of another type: an empty list, not an error (card #72 decision).
+- [ ] **F3 (asked 23 Dec, Minh's point):** the batch rating request's message key (`correlationId`) and all-or-nothing
+  failure (`REVIEW_READ_UNAVAILABLE` for the whole request). Write it into External 6b and the Agreement E10 once Team 11
+  answers.
 
 ### E. Built code the contract doesn't describe yet
 

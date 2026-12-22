@@ -56,15 +56,19 @@ Sizes as on the board: XS 1, S 2, M 3, L 5. New cards are created after the meet
 |---|---|---|---|
 | #79 part 2: Stripe payment (`POST /payments`, webhook, real `paySubscription` for Premium, the 5-minute sweep, `recordFailure` for an expired page) | Tài | Minh (BE), Edward (FE) | 2 (carried) |
 | #79 part 3 + partner link over Kafka: partner client replacing the PP stub (settings, resends, outbox / inbox), the booking command | Tài | Minh | 3 |
-| Fake PP responder (#39), with test data matching the seed (#32) | **Edward** (was Tài) | Tài (wrote the #39 plan) | 3 |
+| Fake PP responder (#39), part 1: **answers CP's requests** (search, rooms, cities, quote, booking, cancel), with test data matching the seed (#32) | **Edward** (was Tài) | Tài (wrote the #39 plan) | 2 |
+| Fake PP responder (#39), part 2: **PP's own messages to CP** (booking outcomes, payout status, event notifications, rating requests) | Edward | Tài | 2 |
 | Booking outcomes, cancellation and return payouts (booking-confirmed email) | Tài | Minh | 2 |
 | **New:** USD prices, Team 11's room and package IDs, four amenities: PP stub and contract | Tài | Minh | 1 |
 | **New:** USD prices and four amenities: seed and search pages | Nhật Anh | Edward | 1 |
 | **New:** USD prices: payment pages (price display) | Edward | Nhật Anh | 1 |
 | Premium-expiry daily job (in Edward's Premium module) | **Edward** (was Tài) | Tài | 1 |
-| Review module (#36): write / edit / delete, my reviews, rating stats, shards, cache; rating requests over Kafka incl. several providers at once | Minh | Tài (BE), Nhật Anh (FE) | 4 |
-| Google sign-in (#41) | Minh | Tài (BE), Edward (FE) | 3 |
-| WebSocket live notices (#42), incl. the live booking path | Minh | Nhật Anh | 2 |
+| Review module (#36): write / edit / delete, my reviews, rating stats, shards, cache, `BookingReviewReadApi` for My Bookings | Minh | Tài (BE), Nhật Anh (FE) | 3 |
+| Rating requests over Kafka (`rating.stats.get` on `cp.requests`, incl. up to 50 providers at once); needs Tài's partner-link Kafka setup first | Minh | Tài | 1 |
+| **New:** Review ↔ My Bookings, backend: 7f's `reviewId` and the Not Reviewed group from `BookingReviewReadApi` (today #114 assumes nothing is reviewed) | Tài | Minh | 1 |
+| Google sign-in (#41), including the Google Cloud setup (OAuth client; its keys only in `.env`) | Minh | Tài (BE), Edward (FE) | 3 |
+| WebSocket live notices (#42), backend, incl. the live booking path | Minh | Nhật Anh | 2 |
+| **New:** WebSocket live notices, frontend (connect, auth frame, toasts, reconcile with the inbox; contract §9a.1) | Nhật Anh | Minh | 1 |
 | M2 API contract final, contract lock 2 (Kafka only, USD, Team 11's answers, the new error codes) | Tài | Minh | 1 |
 | Event notices over Kafka (`event.favorited` → `event.notification`) | Edward | Tài | 2 |
 | Booking payment pages on the real backend (#43) | Edward | Nhật Anh | 1 |
@@ -74,18 +78,18 @@ Sizes as on the board: XS 1, S 2, M 3, L 5. New cards are created after the meet
 | Reviews / events / notifications pages (#46), on the real backend where it is ready | Nhật Anh | Edward | 3 |
 | Review seed on both shards; seed fixes from Sprint 3 testing | Nhật Anh | Tài | 1 |
 | #102 automatic check of the module rules (ArchUnit) | Nhật Anh | Minh | 2 |
-| Joint test with Team 11 (connection, then one booking round trip) | Tài, Minh | — | — |
+| Joint test with Team 11: **connection** as soon as Team 11 sends the broker address (aim 26 – 27 Dec); **booking, rating and event round trips 29 – 30 Dec**; **31 Dec** for fixes and retesting | Tài, Minh | — | — |
 
-### Load (confirmed by Tài, 22 Dec; to agree at the meeting)
+### Load (updated 23 Dec after Minh's and Edward's feedback)
 
-36 points in total, **9 each**. Every card has one assignee and one reviewer, as the contribution sheet needs.
+39 points in total, **about 10 each**. Every card has one assignee and one reviewer, as the contribution sheet needs.
 
 | Person | Sprint 4 cards (size) | Points | Also carrying |
 |---|---|---|---|
-| Ngọc Tài | #79 part 2 Stripe (2), #79 part 3 + Kafka partner link (3), booking outcomes / cancellation / return payouts (2), USD + new IDs + four amenities: PP stub and contract (1), contract lock 2 (1) | **9** | lead work, reviews, joint test with Team 11 |
-| Kiếm Minh | review module + ratings over Kafka (4), Google sign-in (3), WebSocket live notices (2) | **9** | merging #96 / #97; reviews contract lock 2 |
-| Edward | fake PP responder (3), event notices over Kafka (2), booking payment pages on the real backend (1), admin events page (1), Premium-expiry job (1), USD: payment pages (1) | **9** | #112 / #113 fixes; headless components only if time |
-| Nhật Anh | reviews / events / notifications pages (3), 2-month reminder scheduler (2), #102 ArchUnit (2), review seed (1), USD + four amenities: seed and search pages (1) | **9** | #110 / #111 |
+| Ngọc Tài | #79 part 2 Stripe (2), #79 part 3 + Kafka partner link (3), booking outcomes / cancellation / return payouts (2), USD + new IDs + four amenities: PP stub and contract (1), contract lock 2 (1), Review ↔ My Bookings backend (1) | **10** | lead work, reviews, joint test with Team 11 |
+| Kiếm Minh | review module (3), rating requests over Kafka (1), Google sign-in incl. Google Cloud setup (3), WebSocket backend (2) | **9** | merging #97; reviews contract lock 2 |
+| Edward | fake PP part 1 (2), fake PP part 2 (2), event notices over Kafka (2), booking payment pages on the real backend (1), admin events page (1), Premium-expiry job (1), USD: payment pages (1) | **10** | headless components only if time |
+| Nhật Anh | reviews / events / notifications pages (3), 2-month reminder scheduler (2), #102 ArchUnit (2), review seed (1), USD + four amenities: seed and search pages (1), WebSocket frontend (1) | **10** | #110 / #111 |
 
 **What moved from the tracker's draft, and why**
 - **Fake PP responder (3): Tài → Edward.** Tài builds the partner client on the other side of the same messages, so
@@ -112,6 +116,10 @@ Recorded in `docs/team-notes.md` (Code notes); none blocks a merge.
 ## Risks
 
 - **Holidays:** each member says at the meeting which days they're away.
+- **Kafka first:** Minh's rating requests over Kafka need the Kafka setup from Tài's partner-link card, so that part of
+  the partner link lands first.
+- **Seed booking references:** they change only after Team 11 creates our test bookings and sends back their
+  `bookingRef` / `quoteId` table (Tài sends the booking list first). Room IDs and USD prices can change now.
 - **Critical path:** the partner link (Tài) and the fake PP (Edward) must agree on the messages early; both start from
   the frozen topics in #37 and Team 11's answers. Stripe stays with Tài.
 - **Team 11:** the joint test depends on their broker address, their Booking service being ready and a date by the 31st.
@@ -125,7 +133,17 @@ _To fill in at the meeting._
 
 ## Feedback
 
-_Each member's points on the plan._
+Written feedback before the meeting (23 Dec), and what changed in the plan:
+
+| Who | Point | What we did |
+|---|---|---|
+| Edward | Fine with the plan; the fake PP responder isn't built yet and looks heavy, so split it into two cards | Split into part 1 (answers CP's requests, 2) and part 2 (PP's own messages, 2): 4 points instead of 3 |
+| Kiếm Minh | 2. The 4-point review card holds CRUD, sharding, Redis cache and Kafka batch requests: split it | Review module (3) + rating requests over Kafka (1); the Kafka part waits for Tài's partner-link Kafka setup |
+| | 3. The batch rating request (up to 50 providers): message key, reply shape and partial failure | Reply shape is in the contract (one entry per provider, in the order asked). Proposed: key = `correlationId`; all or nothing (one unreadable shard → `REVIEW_READ_UNAVAILABLE` for the whole request); an unknown provider gets empty stats. Asked of Team 11 as F3 |
+| | 4. The seed depends on quote ID formats: confirm UUIDs, USD and sample quotes with Team 11 first | USD and room / package UUIDs are agreed (change now); booking refs and quote IDs wait for Team 11's table after our booking list (B2); the quote's name fields wait for F1 |
+| | 5. Who owns the Google Cloud setup, the WebSocket frontend, and Review ↔ My Bookings | Google Cloud setup: Minh, in #41. WebSocket frontend: Nhật Anh (new card, 1). Review ↔ My Bookings: Minh's `BookingReviewReadApi`, used by Tài in 7f (new card, 1); "Write review" passing the booking stays Nhật Anh's #46 follow-up |
+| | 6. Joint test: Kafka connection early, booking / rating / event testing 29 – 30 Dec, 31 Dec for fixes | Adopted (joint-test row) |
+| Nhật Anh | _to add_ | |
 
 ## Next
 
