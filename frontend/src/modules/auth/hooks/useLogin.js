@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { authService } from '../services/authService'
+import { waitFor } from './useSecondsLeft'
 
 // Hook layer (FE-L03): calls the service, writes the session to Shared state,
 // and gives the UI only what it needs to render (#44 §4).
@@ -41,10 +42,7 @@ export function useLogin() {
       return true
     } catch (error) {
       if (WAIT_MESSAGES[error.code]) {
-        // The wait comes from the server (Retry-After). A fixed end time stays right when the tab was in the background.
-        const wait = error.retryAfterSeconds
-        const from = Date.now()
-        setLockout({ message: WAIT_MESSAGES[error.code], from, until: wait == null ? null : from + wait * 1000 })
+        setLockout({ message: WAIT_MESSAGES[error.code], ...waitFor(error.retryAfterSeconds) })
       } else if (error.details.some(({ field }) => field === 'callingCode')) {
         setCallingCodeError('Phone login needs country code.')
       } else {

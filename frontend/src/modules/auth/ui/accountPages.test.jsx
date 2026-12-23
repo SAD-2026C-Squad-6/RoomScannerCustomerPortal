@@ -71,6 +71,15 @@ describe('RegisterForm', () => {
     expect(await screen.findByText('This phone number is already registered.')).toBeTruthy()
     expect(screen.getByLabelText('Email').value).toBe('new@example.com') // what was typed stays
   })
+
+  it('keeps the form after 429 AUTH_RATE_LIMITED and blocks the button for the wait', async () => {
+    renderAt(<RegisterForm />)
+    await fillAll({ email: MOCK_ACCOUNTS.rateLimited })
+    press('Create account')
+    expect(await screen.findByText(/Too many attempts\. Try again in 0:30\./)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Create account' }).disabled).toBe(true)
+    expect(screen.getByLabelText('Email').value).toBe(MOCK_ACCOUNTS.rateLimited)
+  })
 })
 
 describe('ActivationStatus', () => {
@@ -80,6 +89,14 @@ describe('ActivationStatus', () => {
     press('Activate account')
     expect((await screen.findByRole('status')).textContent).toBe('Your account is active. Sign in now.')
     expect(router.state.location.search).toBe('')
+  })
+
+  it('keeps the link after 429 AUTH_RATE_LIMITED and lets the customer press again after the wait', async () => {
+    renderAt(<ActivationStatus />, `/page?token=${MOCK_TICKETS.activationRateLimited}`)
+    press('Activate account')
+    expect((await screen.findByText(/Too many attempts\. Try again in 0:30\./))).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Activate account' }).disabled).toBe(true)
+    expect(screen.queryByText(/It may have worked/)).toBeNull()
   })
 
   it('explains a bad link and a link without a token', async () => {
