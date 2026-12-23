@@ -134,7 +134,7 @@ partition** until the interview.
 // Request envelope (sender → the target portal's requests topic)
 {
   "schemaVersion": "1.0",
-  "messageId": "string",       // unique per message; a repeated messageId is not processed twice — the same reply is sent again
+  "messageId": "string",       // unique per message; a repeat follows its operation's rule (see "Repeats"): a change gets the saved reply, a read is run again
   "correlationId": "string",   // chosen by the requester; the response echoes it (INT-U02)
   "operation": "string",       // e.g. "catalogue.search" — an operation name, not a topic
   "source": "sea:cp|sea:pp",  // Group 11's system names
@@ -174,7 +174,8 @@ partition** until the interview.
   with a **different body** is a conflict: the first one is kept and the repeat gets `INVALID_REQUEST`.
 - **Repeats — reads** (city list, search, room list, review check): PP doesn't save these. A resend is run again and
   answered with the same `correlationId`; it changes nothing, and the reply carries current prices and availability.
-- **CP's side:** a resent `rating.stats.get` gets the saved first reply. A `booking.outcome` or `payout.status`
+- **CP's side:** a resent `rating.stats.get` gets the saved first reply, so PP resends the same ids only when a
+  reply was lost. After a `REVIEW_READ_UNAVAILABLE` reply, a later fresh read needs a new `messageId` and `correlationId`. A `booking.outcome` or `payout.status`
   message is acknowledged with `recorded: true, duplicate: false` the first time and `recorded: true, duplicate: true`
   for a repeat with the same outcome ID and the same data; both mean "stop resending". The same outcome ID with
   **different data** is set aside for a person to check and answered with `INVALID_REQUEST` (the first one is kept).
@@ -431,6 +432,12 @@ whose email failed is stuck: a new registration gets `409 DUPLICATE_EMAIL`.
 - Only a **pending local** account (`PENDING_ACTIVATION`) gets an email. Its unused activation tokens stop working and a
   new one-use token is made, valid 24 hours as at registration; the `ACCOUNT_ACTIVATION` email is sent after the change
   is saved. Every other case sends nothing.
+- **Order of work:** the call takes the account's lock (the same one activation and the cleanup use), checks the
+  one-email-a-minute limit **before** invalidating anything, then replaces the token and saves the email request in the
+  same transaction.
+- **If the email fails after that:** the answer is still `202` (every accepted call looks the same). Notifications
+  retries the email from its outbox; if it fails for good, the old link is already invalid and the customer simply asks
+  again after a minute.
 - **Limits:** 20 calls a minute per source in their own window (`429 AUTH_RATE_LIMITED` with `Retry-After`, refused
   before anything is looked up); and at most one email a minute per account: a call inside that minute still answers
   `202` and sends nothing.
@@ -446,7 +453,7 @@ whose email failed is stuck: a new registration gets `409 DUPLICATE_EMAIL`.
 // Response 400 → Error "VALIDATION_FAILED" (a missing or malformed email)
 // Response 403 → Error "CSRF_INVALID" (no valid CSRF token, or a missing or wrong Origin)
 // Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (nothing was looked up or sent)
-// Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (a service CP needs is down; nothing was changed — try again)
+// Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (only when a service CP needs is down before anything was changed — try again)
 ```
 
 **Example**
@@ -622,7 +629,7 @@ See the [#40 security plan](https://github.com/SAD-2026C-Squad-6/RoomScannerCust
 { "headerName": "X-XSRF-TOKEN", "cookieName": "XSRF-TOKEN" }
 ```
 
-The backend uses Spring's CookieCsrfTokenRepository with the compatible SPA handler, forces deferred token issuance, and sets a host-only readable `XSRF-TOKEN` cookie (Secure in deployment, Path=/). FE copies the **plain cookie value**, not a masked request-attribute token, into `X-XSRF-TOKEN`. Login, successful SSO exchange and logout invalidate the previous CSRF state. Await a new bootstrap before the next browser write. This cookie is not the HttpOnly refresh credential. Missing/mismatched CSRF or untrusted Origin on browser writes returns `403 CSRF_INVALID` before business work. Separately matched service-only partner callbacks (including `POST /booking-outcomes`) require service credentials rather than browser cookies/CSRF; Stripe's exact webhook uses its signature.
+The backend uses Spring's CookieCsrfTokenRepository with the compatible SPA handler, forces deferred token issuance, and sets a host-only readable `XSRF-TOKEN` cookie (Secure in deployment, Path=/). FE copies the **plain cookie value**, not a masked request-attribute token, into `X-XSRF-TOKEN`. Login, successful SSO exchange and logout invalidate the previous CSRF state. Await a new bootstrap before the next browser write. This cookie is not the HttpOnly refresh credential. Missing/mismatched CSRF or untrusted Origin on browser writes returns `403 CSRF_INVALID` before business work. There are no partner REST callbacks: PP's messages, booking outcomes included, arrive over Kafka. The only write without CSRF is Stripe's exact webhook (`POST /webhooks/stripe`), which is checked by its signature.
 
 ### <a id="ep-login"></a>`POST /auth/login`  · S→M
 Authenticate an activated local account by **email or phone** + password (CP-LOGIN-S01).
@@ -2003,7 +2010,7 @@ after `msg_r201` was handled, retrying `msg_r201` still returns the empty result
   errors, rounding and several providers at once agreed on 21 Dec).
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
 - PP's requests are authenticated by its own Kafka login and the topic permissions; there is no REST version.
-- **Provider level (Squad Meeting 2):** a rating request names one `providerId` only, with no branch. A review is about
+- **Provider level (Squad Meeting 2):** ratings are per provider, with no branch (a request names one `providerId`, or up to 50 `providerIds`). A review is about
   the provider as a whole, so all its branches share one rating; PP's booking details carry no branch either.
 
 ### <a id="ep-provider-rating"></a>Provider page — rating statistics  `[Internal]`  · M
@@ -2961,7 +2968,7 @@ follows only a confirmed success.
       "payment_intent": "string|null", // session only — the PaymentIntent id = the paymentRef CP stores and passes to PP (7c)
       "payment_status": "paid|unpaid", // session only — CP records SUCCEEDED only on "paid"
       "amount_total": "integer",       // session only, minor units — must equal the stored attempt's amount
-      "currency": "string",            // lower-case in Stripe, e.g. "vnd"
+      "currency": "string",            // lower-case in Stripe, e.g. "usd"
       "metadata": {                    // set by CP on the checkout session and on its PaymentIntent
         "purpose": "BOOKING|PREMIUM",
         "orderId": "string|null",      // BOOKING only
@@ -2985,13 +2992,14 @@ follows only a confirmed success.
 
 ```json
 // Request — the customer paid on Stripe's checkout page
-// (real Stripe ids start with "evt_" / "cs_" / "pi_"; the PaymentIntent id reuses the 7c placeholder)
+// (illustrative ids: real Stripe ids start with "evt_" / "cs_" / "pi_"; the PaymentIntent id reuses the 7c placeholder;
+//  the amount matches the order in 7g / 7j, USD 126.00)
 {
   "id": "2f8a58b9-8d6c-5b16-93d8-6c793acf4754",
   "type": "checkout.session.completed",
   "data": { "object": {
     "id": "cs_test_a1B2c3D4", "payment_intent": "pay_01HQd90X", "payment_status": "paid",
-    "amount_total": 3240000, "currency": "vnd",
+    "amount_total": 12600, "currency": "usd",
     "metadata": { "purpose": "BOOKING", "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "subscriptionId": null,
                   "idempotencyKey": "0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e" }
   } }
@@ -3180,7 +3188,7 @@ real time. No partner: PP's messages arrive through §5c and §7e, and CP turns 
 
 ### <a id="ep-ws-protocol"></a>9a.1 Live connection control and recovery
 
-**WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are the contract for #42 (built in Sprint 4).
+**WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are the **Sprint 4 contract** for #42 (built in #129 and #130). They can still change until the #88 sending worker, the client reconnect and WSS are tested end to end; any change is written here first. A missed heartbeat (for example a suspended tab) is not a protocol error: it is never closed with 1008, and the client reconnects with backoff; the exact close code is fixed in #129.
 
 External and backend socket path: `/ws/notifications` (separate Upgrade proxy; REST uses `/api`). WSS in deployment, exact allowed browser Origin. Open initially unauthenticated: no data or recipient registration before one valid CUSTOMER JWE in the first text frame within 5 seconds. Never put tokens in URL/subprotocol/cookie authentication or accept a client customer ID. Server derives the destination from validated account/session state. Auth Redis/DB unavailability fails closed.
 

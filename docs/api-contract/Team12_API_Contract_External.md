@@ -92,7 +92,7 @@ partition** until the interview.
 // Request envelope (sender → the target portal's requests topic)
 {
   "schemaVersion": "1.0",
-  "messageId": "string",       // unique per message; a repeated messageId is not processed twice — the same reply is sent again
+  "messageId": "string",       // unique per message; a repeat follows its operation's rule (see "Repeats"): a change gets the saved reply, a read is run again
   "correlationId": "string",   // chosen by the requester; the response echoes it (INT-U02)
   "operation": "string",       // e.g. "catalogue.search" — an operation name, not a topic
   "source": "sea:cp|sea:pp",  // Group 11's system names
@@ -132,7 +132,8 @@ partition** until the interview.
   with a **different body** is a conflict: the first one is kept and the repeat gets `INVALID_REQUEST`.
 - **Repeats — reads** (city list, search, room list, review check): PP doesn't save these. A resend is run again and
   answered with the same `correlationId`; it changes nothing, and the reply carries current prices and availability.
-- **CP's side:** a resent `rating.stats.get` gets the saved first reply. A `booking.outcome` or `payout.status`
+- **CP's side:** a resent `rating.stats.get` gets the saved first reply, so PP resends the same ids only when a
+  reply was lost. After a `REVIEW_READ_UNAVAILABLE` reply, a later fresh read needs a new `messageId` and `correlationId`. A `booking.outcome` or `payout.status`
   message is acknowledged with `recorded: true, duplicate: false` the first time and `recorded: true, duplicate: true`
   for a repeat with the same outcome ID and the same data; both mean "stop resending". The same outcome ID with
   **different data** is set aside for a person to check and answered with `INVALID_REQUEST` (the first one is kept).
@@ -928,7 +929,7 @@ after `msg_r201` was handled, retrying `msg_r201` still returns the empty result
   errors, rounding and several providers at once agreed on 21 Dec).
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
 - PP's requests are authenticated by its own Kafka login and the topic permissions; there is no REST version.
-- **Provider level (Squad Meeting 2):** a rating request names one `providerId` only, with no branch. A review is about
+- **Provider level (Squad Meeting 2):** ratings are per provider, with no branch (a request names one `providerId`, or up to 50 `providerIds`). A review is about
   the provider as a whole, so all its branches share one rating; PP's booking details carry no branch either.
 
 ### <a id="ep-review-eligibility"></a>6c. Review eligibility  `[Partner — CP→PP]`
