@@ -74,11 +74,11 @@ class SearchIntegrationTest {
     }
 
     @Test
-    void thePartnersOwnErrorsPassThrough() throws Exception {
-        // A check-in in the past is refused by the partner with 400, and CP passes it on unchanged.
+    void thePartnersErrorsReachTheCaller() throws Exception {
+        // The partner refuses a check-in in the past with INVALID_REQUEST; CP answers with its own code for wrong input.
         mvc.perform(get("/search?cityId=AU-SYD&checkIn=2020-01-01&checkOut=2020-01-03"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         mvc.perform(get("/providers/nobody/rooms?cityId=AU-SYD&checkIn={in}&checkOut={out}",
                         inTenDays(), inTenDays().plusDays(2)))
                 .andExpect(status().isNotFound())

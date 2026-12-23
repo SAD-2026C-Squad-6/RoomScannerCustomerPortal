@@ -79,7 +79,8 @@ curl "http://localhost:8080/providers/a0000000-0000-4000-8000-000000000004/rooms
   contract §4, may be left out). CP checks only the shape: `cityId`, `checkIn` and `checkOut` are required. The date
   rules are PP's.
 - **When PP fails:** no answer within 5 s gives `504 PARTNER_TIMEOUT`; PP's 401 or 5xx gives `502 PARTNER_UNAVAILABLE`;
-  PP's 400 and 404 pass through unchanged. The stub never fails like this, so `SearchServiceTest` covers these cases.
+  the stub never fails like this, so `SearchServiceTest` covers these cases. PP's `INVALID_REQUEST` (e.g. a check-in in
+  the past) becomes `400 VALIDATION_FAILED` with PP's message and details; PP's 404 passes through unchanged.
 - **Speed limit:** 60 calls a minute per address to these three paths, then `429 SEARCH_RATE_LIMITED` with
   `Retry-After`. To see it, start with a limit of 3 (`CP_SEARCH_GUEST_LIMIT=3 ./mvnw spring-boot:run`, PowerShell:
   `$env:CP_SEARCH_GUEST_LIMIT = "3"`) and call `/cities` four times. Behind nginx (the Docker stack) every visitor

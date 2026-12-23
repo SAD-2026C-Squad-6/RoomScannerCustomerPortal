@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.roomscanner.cp.search.repository.CityRepository;
 import com.roomscanner.cp.shared.error.ApiException;
+import com.roomscanner.cp.shared.error.ErrorResponse.FieldIssue;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
@@ -129,11 +130,17 @@ class SearchServiceTest {
     }
 
     @Test
-    void thePartnersBadRequestPassesThrough() {
-        ApiException invalid = new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "checkIn can't be in the past.");
-        when(partner.search(any())).thenThrow(invalid);
+    void thePartnersInvalidRequestBecomesValidationFailedWithItsDetails() {
+        List<FieldIssue> details = List.of(new FieldIssue("checkIn", "in_the_past"));
+        when(partner.search(any())).thenThrow(new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                "checkIn can't be in the past.", details));
 
-        assertThatThrownBy(() -> search.search(QUERY)).isSameAs(invalid);
+        assertThatThrownBy(() -> search.search(QUERY)).isInstanceOfSatisfying(ApiException.class, e -> {
+            assertThat(e.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(e.code()).isEqualTo("VALIDATION_FAILED");
+            assertThat(e.getMessage()).isEqualTo("checkIn can't be in the past.");
+            assertThat(e.details()).isEqualTo(details);
+        });
     }
 
     @Test

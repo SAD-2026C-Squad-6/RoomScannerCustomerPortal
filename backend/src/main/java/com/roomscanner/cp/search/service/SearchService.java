@@ -92,7 +92,8 @@ public class SearchService implements SearchInternalApi, SearchApi {
 
     /**
      * Runs one PP call and waits at most {@code partnerWait}. Too slow: 504 PARTNER_TIMEOUT. PP refused our
-     * credentials (401) or failed (5xx): 502 PARTNER_UNAVAILABLE. PP's other errors (400, 404, ...) pass through.
+     * credentials (401) or failed (5xx): 502 PARTNER_UNAVAILABLE. PP's INVALID_REQUEST: 400 VALIDATION_FAILED, the
+     * same code as CP's own checks, with PP's message and field details. PP's other errors (404, ...) pass through.
      */
     private <T> T askPartner(Supplier<T> call) {
         Future<T> answer = partnerCalls.submit(call::get);
@@ -106,6 +107,10 @@ public class SearchService implements SearchInternalApi, SearchApi {
             if (e.getCause() instanceof ApiException partnerError
                     && partnerError.status() != HttpStatus.UNAUTHORIZED
                     && !partnerError.status().is5xxServerError()) {
+                if ("INVALID_REQUEST".equals(partnerError.code())) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, CommonErrorCodes.VALIDATION_FAILED,
+                            partnerError.getMessage(), partnerError.details());
+                }
                 throw partnerError;
             }
             log.warn("The Provider Portal failed", e.getCause());
