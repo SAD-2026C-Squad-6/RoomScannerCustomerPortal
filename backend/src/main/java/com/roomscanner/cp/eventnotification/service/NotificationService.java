@@ -49,15 +49,13 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
     static final String EMAIL = "EMAIL";
 
     private final NotificationRepository notifications;
-    // Through ObjectProvider: on dev only the dev profile has a PremiumApi until Edward's #84 lands, and a missing
-    // bean must not stop the app. No PremiumApi counts as "not Premium", so event notices are hidden, never shown wrongly.
-    private final ObjectProvider<PremiumApi> premium;
-    // Also through ObjectProvider: on dev only the dev profile has an EventApi until Edward's #85 lands.
+    private final PremiumApi premium;
+    // Through ObjectProvider: on dev only the dev profile has an EventApi until Edward's #85 lands.
     private final ObjectProvider<EventApi> events;
     private final NotificationSnapshots snapshots;
     private final NotificationDelivery delivery;
 
-    NotificationService(NotificationRepository notifications, ObjectProvider<PremiumApi> premium,
+    NotificationService(NotificationRepository notifications, PremiumApi premium,
             ObjectProvider<EventApi> events, NotificationSnapshots snapshots, NotificationDelivery delivery) {
         this.notifications = notifications;
         this.premium = premium;
@@ -270,8 +268,6 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
     }
 
     private boolean isPremium(UUID customerId) {
-        PremiumApi api = premium.getIfAvailable();
-        return api != null && api.isActivePremium(customerId, Instant.now());
+        return premium.isActivePremium(customerId, Instant.now());
     }
-
 }

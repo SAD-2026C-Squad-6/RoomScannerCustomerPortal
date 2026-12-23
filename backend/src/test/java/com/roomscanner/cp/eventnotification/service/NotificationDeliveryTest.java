@@ -25,7 +25,6 @@ import com.roomscanner.cp.eventnotification.api.NotificationPusher;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.PushResult;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
-import com.roomscanner.cp.premium.api.PremiumApi;
 import com.roomscanner.cp.shared.email.EmailSender;
 import com.roomscanner.cp.shared.email.EmailTemplate;
 import com.roomscanner.cp.shared.money.Money;
@@ -79,9 +78,6 @@ class NotificationDeliveryTest {
 
     @Autowired
     PlatformTransactionManager transactions;
-
-    @MockitoBean
-    PremiumApi premium;
 
     @MockitoBean
     EventApi events;

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.eventnotification.api.BookingNotice;
@@ -41,6 +42,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,7 +82,7 @@ class NotificationSavingTest {
     @Autowired
     NotificationDelivery delivery;
 
-    @MockitoBean
+    @MockitoSpyBean // wraps the real service, so Premium's own controller still finds it
     PremiumApi premium;
 
     @MockitoBean
@@ -95,7 +97,7 @@ class NotificationSavingTest {
     @BeforeEach
     void insertCustomerAndSubscription() {
         subscription = insertCustomerWithSubscription(A2, "a2@example.com", "412345602");
-        given(premium.isActivePremium(any(), any())).willReturn(false);
+        willReturn(false).given(premium).isActivePremium(any(), any());
     }
 
     @Test
@@ -234,7 +236,7 @@ class NotificationSavingTest {
                  WHERE n.event_id = ?
                 """, Integer.class, event)).isEqualTo(1);
 
-        given(premium.isActivePremium(eq(A2), any())).willReturn(true);
+        willReturn(true).given(premium).isActivePremium(eq(A2), any());
         NotificationView notice = service.list(A2, false, null).items().get(0);
         assertThat(notice.title()).isEqualTo("Harbour Lights Festival is coming up");
         assertThat(notice.body()).isEqualTo("Two top-rated places to stay near Circular Quay.");
@@ -283,7 +285,7 @@ class NotificationSavingTest {
         UUID event = insertEvent();
         StaticListableBeanFactory none = new StaticListableBeanFactory();
         NotificationService withoutEvents = new NotificationService(repository,
-                none.getBeanProvider(PremiumApi.class), none.getBeanProvider(EventApi.class), snapshots, delivery);
+                premium, none.getBeanProvider(EventApi.class), snapshots, delivery);
 
         assertThatThrownBy(() -> withoutEvents.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of())))
                 .isInstanceOf(IllegalStateException.class);

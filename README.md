@@ -86,10 +86,9 @@ send is retried after 1, 5, 15 and 60 seconds, then marked `FAILED`; the inbox r
   with `CP_NOTIFICATIONS_DELIVERY_TIMER=false`.
 - **Still a stand-in:** `NotificationPusher` answers `OFFLINE` in every profile (no browser can be connected yet), so an
   in-app notice is marked `SENT` and the customer sees it in the inbox. The WebSocket adapter (#42) deletes it.
-- **Other modules' interfaces** are taken only when they exist (outside `dev` they don't yet):
-  no `PremiumApi` (#84) means nobody is Premium, so event notices are hidden from the inbox;
-  no `EventApi` (#85) means an event notice can't be checked, so saving or sending it throws and is retried;
-  no `AccountApi` (#96) or no address means the email is marked `FAILED` at once.
+- **`EventApi`** is taken only when it exists (outside `dev` it doesn't until #85): without it an event notice can't be
+  checked, so saving or sending it throws and is retried.
+- **No email address** for the customer means the email is marked `FAILED` at once; Account not answering is retried.
 - Nothing is logged with an email address or a notice's text; a failed send keeps only the error type.
 
 ## Prerequisites

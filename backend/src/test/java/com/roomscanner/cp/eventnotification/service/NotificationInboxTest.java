@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.eventnotification.api.BookingStatus;
@@ -29,7 +29,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The inbox list on a real PostgreSQL (#35 §3, §7 and §9): who sees what, the order and the pages. */
@@ -49,7 +49,7 @@ class NotificationInboxTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    @MockitoBean
+    @MockitoSpyBean // wraps the real service, so Premium's own controller still finds it
     PremiumApi premium;
 
     private UUID event;
@@ -72,7 +72,7 @@ class NotificationInboxTest {
                         DATE '2027-03-03', 'Australia/Sydney', 1, 2, 0, 'STANDARD', 36000, 36000, 'AUD', '{}')
                 RETURNING order_id
                 """, UUID.class, A2);
-        given(premium.isActivePremium(any(), any())).willReturn(false);
+        willReturn(false).given(premium).isActivePremium(any(), any());
     }
 
     @Test
@@ -149,7 +149,7 @@ class NotificationInboxTest {
         assertThat(inbox.list(A2, false, null).items()).isEmpty();
         assertThat(inbox.list(A2, false, null).total()).isZero();
 
-        given(premium.isActivePremium(eq(A2), any())).willReturn(true);
+        willReturn(true).given(premium).isActivePremium(eq(A2), any());
         NotificationView notice = inbox.list(A2, false, null).items().get(0);
 
         assertThat(notice.notificationId()).isEqualTo(id);
@@ -205,7 +205,7 @@ class NotificationInboxTest {
     @Test
     void anEventNoticeCanBeMarkedReadWhilePremiumIsActive() {
         UUID id = insertEvent(A2, NOW);
-        given(premium.isActivePremium(eq(A2), any())).willReturn(true);
+        willReturn(true).given(premium).isActivePremium(eq(A2), any());
 
         inbox.markRead(A2, id);
 

@@ -21,7 +21,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -48,14 +47,13 @@ class NotificationDelivery {
     private final NotificationPusher pusher;
     private final NotificationPushEligibility eligibility;
     private final EmailSender emails;
-    // Through ObjectProvider: outside dev there is no AccountApi until Minh's #96 lands. None means "no address".
-    private final ObjectProvider<AccountApi> accounts;
+    private final AccountApi accounts;
     private final String frontendUrl;
     private final TransactionTemplate transaction;
 
     NotificationDelivery(NotificationRepository notifications, NotificationSnapshots snapshots,
             NotificationPusher pusher, NotificationPushEligibility eligibility, EmailSender emails,
-            ObjectProvider<AccountApi> accounts, @Value("${cp.frontend-url}") String frontendUrl,
+            AccountApi accounts, @Value("${cp.frontend-url}") String frontendUrl,
             PlatformTransactionManager transactions) {
         this.notifications = notifications;
         this.snapshots = snapshots;
@@ -125,14 +123,13 @@ class NotificationDelivery {
 
     /**
      * Emails the notice to the address Account has now (#35 §6): it is never stored in our tables and never logged.
-     * No address, or no Account at all, fails at once, because trying again wouldn't help. Account failing to answer
-     * throws, so it is tried again.
+     * No address fails at once, because trying again wouldn't help. Account failing to answer throws, so it is tried
+     * again.
      */
     private void sendEmail(OutboxJob job) {
         PushSubject subject = notifications.findPushSubject(job.notificationId()).orElseThrow();
         InboxRow row = notifications.findInboxRow(job.notificationId()).orElseThrow();
-        AccountApi accountApi = accounts.getIfAvailable();
-        Optional<String> address = accountApi == null ? Optional.empty() : accountApi.emailOf(subject.customerId());
+        Optional<String> address = accounts.emailOf(subject.customerId());
         if (address.isEmpty()) {
             notifications.finishJob(job, "FAILED", "no email address");
             return;
