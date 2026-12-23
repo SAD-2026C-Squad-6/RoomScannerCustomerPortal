@@ -10,12 +10,16 @@ import static org.mockito.BDDMockito.willThrow;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
-/** The two emails as Mailtrap gets them (#35 §6), with Spring's mail sender mocked: no account or network needed. */
+/** The emails as Mailtrap gets them (#35 §6), with Spring's mail sender mocked: no account or network needed. */
+@ExtendWith(OutputCaptureExtension.class)
 class MailtrapEmailSenderTest {
 
     private static final String FROM = "RoomScanner <no-reply@roomscanner.example>";
@@ -45,6 +49,19 @@ class MailtrapEmailSenderTest {
         SimpleMailMessage message = sent();
         assertThat(message.getSubject()).isEqualTo("Your RoomScanner Premium membership has ended");
         assertThat(message.getText()).contains("ended on 2028-03-20", "http://localhost:5173/premium");
+    }
+
+    @Test
+    void theActivationEmailHasTheExactLinkAndNothingIsLogged(CapturedOutput output) {
+        String link = "http://localhost:5173/activate?token=k3Jx-9_QmZ";
+
+        sender.send("new@example.com", EmailTemplate.ACCOUNT_ACTIVATION, Map.of("activationUrl", link));
+
+        SimpleMailMessage message = sent();
+        assertThat(message.getTo()).containsExactly("new@example.com");
+        assertThat(message.getSubject()).isEqualTo("Activate your RoomScanner account");
+        assertThat(message.getText().lines()).contains(link); // alone on its line, unchanged
+        assertThat(output.getAll()).doesNotContain("k3Jx-9_QmZ", "new@example.com");
     }
 
     @Test

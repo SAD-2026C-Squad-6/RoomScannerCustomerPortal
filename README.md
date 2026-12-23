@@ -80,6 +80,8 @@ send is retried after 1, 5, 15 and 60 seconds, then marked `FAILED`; the inbox r
 - **Mailtrap:** put the login of the Mailtrap Email Testing inbox in `infra/.env` (`MAIL_USERNAME`, `MAIL_PASSWORD`),
   never in Git. Without it the app still starts and `/actuator/health` stays UP; emails fail, are retried, then marked
   `FAILED`. Emails go to the Mailtrap inbox, never to a real address.
+- **Registering needs that login too:** Account sends the activation email itself, through the same `EmailSender`.
+  Without the login, `POST /auth/register` saves the account but answers `503 AUTH_DEPENDENCY_UNAVAILABLE`.
 - **Delivery timer:** until the job runner exists, a timer calls `deliverPending(50)` every 5 seconds. Switch it off
   with `CP_NOTIFICATIONS_DELIVERY_TIMER=false`.
 - **Still a stand-in:** `NotificationPusher` answers `OFFLINE` in every profile (no browser can be connected yet), so an

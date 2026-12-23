@@ -37,8 +37,8 @@ class MailtrapEmailSender implements EmailSender {
     private record Content(String subject, String text) {
     }
 
-    // A switch *expression* must cover every template, so a new one (e.g. Account's activation email from #96) doesn't
-    // compile until it has its text here. A switch statement would compile and send an empty email.
+    // A switch *expression* must cover every template, so a new one doesn't compile until it has its text here.
+    // A switch statement would compile and send an empty email.
     private static Content contentOf(EmailTemplate template, Map<String, String> data) {
         return switch (template) {
             case BOOKING_CONFIRMED -> new Content(
@@ -63,6 +63,14 @@ class MailtrapEmailSender implements EmailSender {
                     Renew for USD 100 a year to see regional events and get Premium discounts again:
                     %s
                     """.formatted(need(data, "endedOn"), need(data, "premiumUrl")));
+            case ACCOUNT_ACTIVATION -> new Content(
+                    "Activate your RoomScanner account",
+                    """
+                    Welcome to RoomScanner. Open this link to activate your account:
+                    %s
+
+                    The link works once. If you didn't register, you can ignore this email.
+                    """.formatted(need(data, "activationUrl")));
         };
     }
 
