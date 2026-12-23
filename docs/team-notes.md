@@ -23,7 +23,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | PR #70 waits on **you**: Minh's four points from 16 Dec (Premium checkout wording now settled by #112, cancellation-refused notice, mark C5 / C8 as proposals, event example a day late); then copy the five files to `SharedDocumentation`; contract lock 2 once Team 11 answers (by Fri 1 Jan) | [Contracts](#api-contract-lock) |
 | | Create the shared Mailtrap sandbox inbox and send each member the login privately on Discord (decided 22 Dec, PR #111) | [Code notes](#code-notes) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
-| | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Sprint 4 plan drafted (`sprint planning #4 (23-12).md`, 9 points each); **the team takes a day to agree**, then fill in the minutes, create the Sprint 4 cards, update the contribution tracker's Sprint 4 table and these notes; stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
+| | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Sprint 4 plan agreed 23 Dec (`sprint planning #4 (23-12).md`); cards #117 – #139 created, #102 moved in. Stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
@@ -36,7 +36,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Review PR #114 (#79, frontend use: the 7f / 7g / 7j answers the booking pages read) | [Code notes](#code-notes) |
-| | PR #112 (#84) and PR #113 (#85): the fixes and tests from Tài's reviews (22 Dec), then merge #84 into #85 | [Code notes](#code-notes) |
+| | PR #113 (#85): Nhật Anh's approval was dismissed (base changed); with Nhật Anh, settle Minh's #111 + #113 points (retry transaction, `@MockitoBean EventApi` test setup) before either merges | [Code notes](#code-notes) |
 | | Docker evidence on #73, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111 waits for Minh's review | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
@@ -145,7 +145,7 @@ line extended (13 Dec paging, the open list).
 
 ## Code notes
 
-- [ ] **PR #112 (#84 Premium) and PR #113 (#85 events, stacked on #112), Edward; Tài reviews:** both reviewed 22 Dec as
+- [ ] **PR #113 (#85 events; #112 merged 23 Dec), Edward; Tài reviews:** both reviewed 22 Dec as
   comment reviews (no blockers in #113). Tested merged with `dev`: 187 and 198 tests; with #114 too: 258 and 269. Both
   stubs are deleted (`DevPremiumStub` in #112, `DevEventStub` in #113), and the seed still makes A2 Premium.
   **Edward, #112:** (1) lock per customer in `PremiumService.activate` before `findLastPeriod` (two purchases of one
@@ -159,11 +159,11 @@ line extended (13 Dec paging, the open list).
   waits until Notifications' insert commits.
   **Decided 22 Dec:** a repeated purchase key on a finished purchase answers 201 with its status and no `checkoutUrl`
   (#86 already goes to the result page): add to 5a in contract lock 2.
-- [ ] **Tài (Sprint 4):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
+- [ ] **Edward (#124, Sprint 4; moved from Tài 23 Dec):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
   `markExpiryNotified`).
 - [ ] **Module rules check (#102, Sprint 4 day 1):** Nhật Anh's findings (19 Dec) showed the module rules were checked
   only by reviewers. Decided 20 Dec: an ArchUnit test (option A), repositories stay in `repository/`; rules in
-  `docs/team-rules.md` §2. Proposed for Nhật Anh, confirm at Sprint 4 planning. PRs #90, #91 and #93 are merged, so it can start.
+  `docs/team-rules.md` §2. Nhật Anh, agreed at Sprint 4 planning (23 Dec), reviewer Minh. PRs #90, #91 and #93 are merged, so it can start.
   Until it merges, **every backend reviewer checks the five rules by hand.**
   **No Java Modules (decided by Tài, 20 Dec):** the automatic check is enough for Common Requirements §5.2, which asks
   for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
@@ -329,6 +329,11 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **23 Dec — #84 Premium subscriptions** merged (PR #112, Edward): Tài's review (two rounds; 217 tests merged with
+  `dev`): per-customer lock in `activate`, `DevPremiumStub` removed, purchase-key and two-tab tests. Card #84 → Staging
+  (Docker evidence to add). **#87 follow-up** merged (PR #115, Edward): register, activate and refresh keep their
+  state on `429 AUTH_RATE_LIMITED` with the `Retry-After` countdown; Tài's lead check (279 tests with `dev`), Nhật Anh
+  approved. Card #87 stays in Staging.
 - **23 Dec — #82 account + security** merged (PR #96, Minh): Tài's backend + security review (two rounds; 199 tests
   merged with `dev`), Edward's frontend-side approval (cookie, CSRF and both 503s fit #108; `429 AUTH_RATE_LIMITED` is
   handled in #115). Brings the real `AccountApi.emailOf` (unblocks #88 / #111) and Spring Security for every endpoint.
