@@ -76,6 +76,7 @@ class AvatarProcessorTest {
     void rejectsMismatchesTruncationInvalidSizeAndAnimation() throws Exception {
         var tiny = new BufferedImage(6, 4, BufferedImage.TYPE_INT_RGB);
         var png = encode(tiny, "png");
+        reject("blob", "image/png", png, "UNSUPPORTED_FILE_TYPE");
         reject("name.jpg", "image/jpeg", png, "UNSUPPORTED_FILE_TYPE");
         reject("name.png", "image/jpeg", png, "UNSUPPORTED_FILE_TYPE");
         reject("name.svg", "image/svg+xml", png, "UNSUPPORTED_FILE_TYPE");

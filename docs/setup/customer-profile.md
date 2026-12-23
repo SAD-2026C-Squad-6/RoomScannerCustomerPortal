@@ -5,6 +5,10 @@ See the [browser contract](../api-contract/Team12_API_Contract_Internal.md#ep-pr
 origin and CSRF header on writes. The request principal supplies the owner.
 
 - GET /customers/me returns phone, residence, birthday, masked passport and a short-lived avatar URL.
+  Local registration accepts an optional `passportNumber` of at most 32 Unicode code points as submitted.
+  This application limit bounds the encrypted value without imposing a country-specific format.
+  Longer values return 400 `VALIDATION_FAILED` with field `passportNumber` and issue `too_long`.
+  Omitted, null or blank values within the limit leave the passport absent. It is read-only after registration.
   A passport of four characters or fewer is fully masked to prevent returning the complete identifier.
   An absent passport returns JSON null. An unreadable record fails with 503 instead of hiding data loss.
 - PUT /customers/me is a partial update. Use a phone object containing callingCode and number, a
@@ -15,6 +19,9 @@ origin and CSRF header on writes. The request principal supplies the owner.
   again before deciding whether another edit is necessary. Keep unsaved form values for comparison.
 - POST /customers/me/avatar takes one multipart file named file. Let the browser generate the boundary.
   Static JPEG or PNG only, up to 5 MiB. The request including multipart framing must fit 6 MiB.
+  Send a nonblank file name ending in .jpg, .jpeg or .png (case insensitive), even for a cropped blob.
+  A missing name returns 400. A name like `blob` or a suffix that disagrees with the image returns 415.
+  The server also checks the content type, signature and decoded image. It generates its own storage key.
   The backend checks dimensions before reading pixels, honours orientation, crops the centre, flattens
   transparency and writes a metadata-free 256 × 256 JPEG at 0.85 quality, capped at 256 KiB.
   A single application instance allows two concurrent decodes. A busy decoder returns 503

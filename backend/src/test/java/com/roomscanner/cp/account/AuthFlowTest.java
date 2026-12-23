@@ -375,6 +375,28 @@ class AuthFlowTest {
     }
 
     @Test
+    void passportLimitMatchesMaskingAndRejectsAnOversizeValueBeforeSaving() throws Exception {
+        // One supplementary character occupies two UTF-16 units but masks as one character.
+        String limit = "A".repeat(27) + "\uD801\uDC00" + "1234";
+        mvc.perform(write("/auth/register").content(REGISTER.replace("PX1234567", limit + "5")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details[0].field").value("passportNumber"))
+                .andExpect(jsonPath("$.details[0].issue").value("too_long"));
+        assertThat(activation.get()).isNull();
+        assertThat(db.queryForObject("SELECT count(*) FROM account", Integer.class)).isZero();
+
+        mvc.perform(write("/auth/register").content(REGISTER.replace("PX1234567", limit)))
+                .andExpect(status().isCreated());
+        activate();
+        var session = credentials(mvc.perform(write("/auth/login").content(LOGIN)));
+        mvc.perform(get("/customers/me").header("Authorization", "Bearer " + session.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passportNumberMasked").value("•".repeat(28) + "1234"))
+                .andExpect(jsonPath("$.passportNumber").doesNotExist());
+    }
+
+    @Test
     void onlyOwnerCanReadTheMaskedProfileAndChangePermittedFields() throws Exception {
         var session = signIn();
         String bearer = "Bearer " + session.bearer();
