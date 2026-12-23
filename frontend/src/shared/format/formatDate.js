@@ -17,6 +17,9 @@ export function formatDateRange(checkIn, checkOut) {
   return `${start} – ${end}`
 }
 
+// "Dec 4, 2026" for a date without a time, e.g. the day Premium ends.
+export const formatDay = (isoDate) => format(isoDate, { month: 'short', day: 'numeric', year: 'numeric' })
+
 // Number of nights of a stay; 0 when a date is missing or check-out is not after check-in.
 export function nightsBetween(checkIn, checkOut) {
   if (!checkIn || !checkOut) return 0
