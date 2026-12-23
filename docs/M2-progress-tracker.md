@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Mon 21 Dec 2026 (#81, #72, #89, the #46 mock fix, then #75, #77, #74, #78 and the seed loader #30 merged)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Wed 23 Dec 2026 (#82 account + security merged, PR #96; #84 Premium merged, PR #112; #87 rate-limit follow-up merged, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -40,11 +40,11 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 
 | Module (package) | Design | Contract | Tables | Interface | Code | Tests | Docker | Cards |
 |---|---|---|---|---|---|---|---|---|
-| `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | ✓ #76 (`country` from #63) | ✓ #71 (dev stub; real `emailOf` before #88) | — #82 | — #82 | — #82 | S3 #71 #76 #82 · S4 Google sign-in (#41 plan ✓) |
+| `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | ✓ #76 (`country` from #63) | ✓ #71; real `emailOf` in #82 | ✓ #82 (PR #96) | ✓ #82 (199 tests) | — #82 (evidence to add) | S3 #71 #76 #82 · S4 Google sign-in (#41 plan ✓), resend activation |
 | `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | ✓ #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | — #83 | — #83 | — #83 | S3 #83 |
 | `search`: cities, search, provider rooms | ✓ contract §4 | ✓ #59 (C5, C7 open with Team 11) | ✓ #75 (`city`) | ✓ #72 (`SearchApi` stub, PP stub) | … #80 (PR #110) | … #80 (PR #110) | — #80 | S3 #72 #75 #80 · S4 Kafka client |
 | `bookingpayment`: quote, order, Stripe, booking command, My Bookings | ✓ #33 + contract §7 | ✓ #59 | ✓ #75 | ✓ #72 (`BookingPaymentApi`: dev payment stub, 502 fallback outside `dev`) | — #79 | — #79 | — #79 | S3 #72 #75 #79 · S4 outcomes, cancel, payouts |
-| `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi` + dev stub) | — #84 | — #84 | — #84 | S3 #73 #77 #84 · S4 expiry daily job |
+| `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi`; dev stub removed in #84) | ✓ #84 (PR #112) | ✓ #84 (217 tests merged with `dev`) | — #84 (evidence to add) | S3 #73 #77 #84 · S4 expiry daily job |
 | `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`EventApi` + dev stub) | — #85 | — #85 | — #85 | S3 #85 · S4 2-month reminder, event notices over Kafka |
 | `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | ✓ #78 | ✓ #74 (logging stubs; #88 and #42 delete them) | … #88 | — #88 | — #88 | S3 #74 #78 #88 · S4 WebSocket (#42 plan ✓) |
 | `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | S4 (not in #76) | S4 | S4 | S4 | S4 | S4 review module, shards + cache |
@@ -60,15 +60,15 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 
 | Module | Plan | Mocks | Pages | Real backend | Mobile + desktop | Docker | Cards |
 |---|---|---|---|---|---|---|---|
-| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | … #27 skeleton; — #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 |
-| `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | — #87 | — #87 (needs #82) | — #87 | — #87 | S3 #87 · S4 Google sign-in |
-| `profile` | ✓ #44 | ✓ #44 | — #87 | — #87 (needs #83) | — #87 | — #87 | S3 #87 |
+| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 |
+| `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | ✓ #87 (cookie + CSRF sessions) | — #87 (#82 merged 23 Dec; `429 AUTH_RATE_LIMITED` handled in #115) | — #87 | — #87 | S3 #87 · S4 Google sign-in |
+| `profile` | ✓ #44 | ✓ #44 | ✓ #87 | — #87 (needs #83) | — #87 | — #87 | S3 #87 |
 | `search` | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (needs #80) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
 | `provider`: provider page, room list | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (needs #80) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend, provider name after sign-in |
 | `room`: room detail | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (needs #80) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
 | `booking`: booking step, My Bookings | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | — #79 (S3 if #79 lands, else S4) | ✓ #89 | S4 #89 (after #79, #80) | ✓ S3 #89 · S4 cancel, outcomes, Write review passes the booking |
-| `payment`: booking payment, result page | ✓ #43 | ✓ #43 | — #86 | S4 (mocks until #79 joins) | — #86 | — #86 | S3 #86 · S4 real backend |
-| `membership`: Premium purchase and status | ✓ #43 | ✓ #43 | — #86 | — #86 (needs #84) | — #86 | — #86 | S3 #86 |
+| `payment`: booking payment, result page | ✓ #43 | ✓ #43 | ✓ #86 (on mocks) | S4 (mocks until #79 joins; part 1 in PR #114) | — #86 | — #86 | S3 #86 · S4 real backend |
+| `membership`: Premium purchase and status | ✓ #43 | ✓ #43 | ✓ #86 | — #86 (#84 merged 23 Dec) | — #86 | — #86 | S3 #86 |
 | `event`: events list, favourites | ✓ #46 | ✓ #46 (ongoing events fixed, #106) | S4 | S4 (backend #85 in S3) | S4 | S4 | S4 #46 pages |
 | `notification`: inbox, live notices | ✓ #46 | ✓ #46 (event notices hidden without Premium, #106) | S4 | S4 (backend #88 in S3) | S4 | S4 | S4 #46 pages, WebSocket |
 | `rating`: write review, my reviews, hotel ratings | ✓ #46 | ✓ #46 | S4 | S4 | S4 | S4 | S4 #46 pages, review module |

@@ -95,7 +95,7 @@ contract ("Expired access on logout", "Unconfirmed sign-out", "Refresh during si
 | `204` | Clear the session and go to `/login` |
 | `401 ACCESS_TOKEN_EXPIRED` | Refresh **once** from the cookie, then send logout **once** more with the new token (the only `/auth/` call that refreshes) |
 | That refresh answers `401 REFRESH_TOKEN_INVALID` | The session is already unusable: clear it and go to `/login` |
-| That refresh answers `503 AUTH_DEPENDENCY_UNAVAILABLE` (CP confirms nothing changed) | Hide the data; "Sign-out didn't finish. Try again." **Try again** is allowed |
+| That refresh answers `503 AUTH_DEPENDENCY_UNAVAILABLE` or `429 AUTH_RATE_LIMITED` (CP confirms nothing changed, #82) | Hide the data; "Sign-out didn't finish. Try again." **Try again** is allowed |
 | That refresh gets **no answer** (timeout, lost reply, a generic 503) | The refresh may have rotated the cookie, so it is **never retried**: hide the data and ask the customer to **sign in again** |
 | Logout itself answers `503` or gets no answer | Hide the data; "Sign-out didn't finish. Try again." **Try again** repeats logout with the same token (it only repeats the revocation). Never show the customer as signed out |
 | Any other error, or a second `401` | Stop; hide the data and ask the customer to sign in again |
@@ -120,7 +120,7 @@ merges; until then the mocks keep the current JSON refresh token. What changes:
   header is added by itself. `GET /auth/csrf` again after sign in, Google sign in and sign out.
 - Login, logout, Google sign in and refresh go through **one queue**, so they never overlap. One browser tab is
   supported in Sprint 3.
-- A refresh with no answer (network error) means "sign in again" instead of a retry; a `503` keeps the session.
+- A refresh with no answer (network error) means "sign in again" instead of a retry; `503 AUTH_DEPENDENCY_UNAVAILABLE` and `429 AUTH_RATE_LIMITED` (#82: refused before the cookie is used) keep the session. Neither is sent again by itself.
 
 The pages above do not change.
 
@@ -178,6 +178,7 @@ The form checks the same rules as the backend before sending, so most mistakes s
 | `409 DUPLICATE_PHONE` | Under Phone: "This phone number is already registered." If both are taken, the email error comes first |
 | Activate: `400 ACTIVATION_TOKEN_INVALID` | "This activation link is invalid, expired, or already used. If you have already activated your account, sign in." + **Sign in**. Links last 24 h and work once. No **Resend** button: there is no resend endpoint yet |
 | Activate: `503` or no answer | "We couldn't confirm the activation. It may have worked: try signing in." Never says it failed |
+| Register or activate: `429 AUTH_RATE_LIMITED` (#82, before anything is checked or used) | **LockoutBanner** "Too many attempts. Try again in [m:ss]." from `Retry-After`; the form or the link is kept and the button turns on again at 0:00. Nothing is sent by itself |
 
 ---
 
@@ -321,6 +322,8 @@ Turn on with `VITE_USE_MOCKS=true`. Every mock account's password is **`Str0ng!p
 
 **Sign up and activation:** the register mock checks the rules in §3.2 and returns field `details`.
 `taken@example.com` → 409 `DUPLICATE_EMAIL`; phone `999999999` → 409 `DUPLICATE_PHONE`.
+`rate-limited@example.com` → 429 `AUTH_RATE_LIMITED`, `Retry-After: 30`.
+`/activate?token=mock-token-rate-limited` → 429 `AUTH_RATE_LIMITED`, `Retry-After: 30` (not used up).
 `/activate?token=mock-token-invalid` → 400; any other token → `ACTIVE` the first time and 400 after that (links work once).
 
 **Google result** (the redirect to Google cannot be mocked, so open the result page directly):

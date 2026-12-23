@@ -1,21 +1,19 @@
 import axios from 'axios'
-import { API_BASE_URL, API_PATHS } from '../config/apiPaths'
+import { API_BASE_URL } from '../config/apiPaths'
 import { useAuthStore } from '../state/authStore'
 import { toApiError } from './ApiError'
+import { loadCsrf, refreshOnce, StaleSessionError } from './session'
 
 // HTTP library (FE-S03): the only place that talks HTTP to the backend.
 // - adds 'Authorization: Bearer <token>' to every request;
-// - on 401, refreshes the session once and retries the request;
+// - on 401 ACCESS_TOKEN_EXPIRED, refreshes the session once (from the cookie, see session.js) and retries the request;
+//   any other 401 is not refreshed (Internal contract, "Authentication failure/replay contract");
 // - turns every failure into one ApiError shape.
 // Services must use httpClient; they never call axios or fetch themselves.
 
 // A 401 from these is an answer about the credentials sent (wrong password, used SSO ticket,
-// bad activation link, rejected refresh token), not an expired access token: never refresh for them.
+// bad activation link), not an expired access token: never refresh for them. Sign-out has its own recovery (signOut.js).
 const isAuthPath = (url = '') => url.startsWith('/auth/')
-
-// A refresh answer that means 'this refresh token is no good': the session ends.
-// Anything else (5xx, timeout, no network) is an outage: the session is kept.
-const isRejectedRefresh = (apiError) => apiError.status === 400 || apiError.status === 401
 
 export const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -31,65 +29,50 @@ axiosInstance.interceptors.request.use((config) => {
   return config
 })
 
-// The session changed while the request was waiting: the request is not replayed under another account.
-class StaleSessionError extends Error {}
-
-// Several requests can fail with 401 at the same moment; they all wait for one refresh of their session.
-let refreshInFlight = null // { generation, promise }
-
-async function refreshSession(generation, refreshToken) {
-  const { applyRefresh, clearSessionIf } = useAuthStore.getState()
-  let response
-  try {
-    response = await axios.post(`${API_BASE_URL}${API_PATHS.auth.refresh}`, { refreshToken })
-  } catch (error) {
-    const apiError = toApiError(error)
-    // Rotated refresh tokens are single use: a rejected one ends its session (only that session).
-    if (isRejectedRefresh(apiError)) clearSessionIf(generation)
-    throw apiError
-  }
-  if (!applyRefresh(generation, response.data)) throw new StaleSessionError()
-  return response.data.accessToken
-}
-
-function refreshOnce(generation) {
-  if (refreshInFlight?.generation !== generation) {
-    const { refreshToken } = useAuthStore.getState()
-    if (!refreshToken) return Promise.reject(new StaleSessionError())
-    const flight = { generation, promise: null }
-    flight.promise = refreshSession(generation, refreshToken).finally(() => {
-      if (refreshInFlight === flight) refreshInFlight = null // an old refresh never clears a newer one
-    })
-    refreshInFlight = flight
-  }
-  return refreshInFlight.promise
+// Nothing is refreshed or sent again for a session that has changed or is being signed out.
+const isCurrent = (generation) => {
+  const state = useAuthStore.getState()
+  return state.generation === generation && state.signOut === null
 }
 
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config
-    const status = error.response?.status
+    const apiError = toApiError(error)
+
+    // The CSRF cookie was missing or old. The backend refused before doing anything, so one more try is safe.
+    if (apiError.code === 'CSRF_INVALID' && original && !original._csrfRetried) {
+      original._csrfRetried = true
+      try {
+        await loadCsrf()
+      } catch {
+        return Promise.reject(apiError)
+      }
+      return axiosInstance(original)
+    }
+
     const generation = original?._generation
     const canRefresh =
-      status === 401 &&
+      apiError.status === 401 &&
+      apiError.code === 'ACCESS_TOKEN_EXPIRED' &&
       original &&
       !original._retried &&
       !isAuthPath(original.url) &&
       generation !== undefined && // sent without a token: nothing to refresh
-      generation === useAuthStore.getState().generation
+      isCurrent(generation)
 
-    if (!canRefresh) return Promise.reject(toApiError(error))
+    if (!canRefresh) return Promise.reject(apiError)
 
     original._retried = true
     try {
       const accessToken = await refreshOnce(generation)
-      if (useAuthStore.getState().generation !== generation) throw new StaleSessionError()
+      if (!isCurrent(generation)) throw new StaleSessionError()
       original.headers.Authorization = `Bearer ${accessToken}`
       return axiosInstance(original)
     } catch (refreshError) {
       // A stale session keeps the original 401; a failed refresh reports its own error (e.g. 503, not 401).
-      return Promise.reject(refreshError instanceof StaleSessionError ? toApiError(error) : toApiError(refreshError))
+      return Promise.reject(refreshError instanceof StaleSessionError ? apiError : toApiError(refreshError))
     }
   },
 )
