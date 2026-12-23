@@ -170,16 +170,24 @@ are separate `@Transactional` methods on another bean (or a `TransactionTemplate
 **This rule is for Premium only.** A booking order has its own attempt, and several bookings can be paid at the same
 time.
 
-After a 502 there is no Stripe session, so `checkout.session.expired` never comes for it. If the customer loses the
-Idempotency-Key (it lives in `sessionStorage`; closing the tab is enough), they could be stuck behind
-`409 PAYMENT_IN_PROGRESS` for good. So a pending purchase only blocks while it can still be paid, or while CP doesn't
-know yet whether it was paid:
+A 502 means **CP has no confirmed Stripe page** for the purchase. It does not prove that Stripe has none: the answer
+may have been lost after Stripe created the session (§4.3). Either way CP may never hear `checkout.session.expired`
+for it, and if the customer loses the Idempotency-Key (it lives in `sessionStorage`; closing the tab is enough), they
+could be stuck behind `409 PAYMENT_IN_PROGRESS` for good. So a pending purchase only blocks while it can still be paid,
+or while CP doesn't know yet whether it was paid. What CP can see is whether it recorded a page:
+**`premium_subscription.checkout_opened_at`** is set when Premium receives the checkout link, before the link goes back
+to the browser (`markCheckoutOpened`, #84).
 
 - **Premium (#34 §4.2, Edward; built in #84):** a `PENDING_PAYMENT` row blocks a new purchase
-  - **if its Stripe page was opened:** until the payment result is known: paid (`activate`), or Stripe confirms the
+  - **if `checkout_opened_at` is set:** until the payment result is known: paid (`activate`), or Stripe confirms the
     page expired unpaid (`checkout.session.expired` → `recordFailure`). A past `checkoutExpiresAt` alone proves
     nothing: the customer can pay at minute 29 and the webhook arrive at minute 36 (Minh's case, #70);
-  - **if no Stripe page was ever opened:** for **35 minutes** from its creation.
+  - **if `checkout_opened_at` is not set:** for **35 minutes** from its creation.
+- **A retry with the same key recovers the attempt:** Payment asks Stripe again with the same idempotency key, gets the
+  same session if one was created, and Premium records the link then. "Unpaid" is never inferred from a timeout or a
+  502 alone; only the 35-minute rule below, or Stripe's own `checkout.session.expired`, ends a purchase.
+- **Test for #79 part 2 (lost response):** Stripe creates the session but the answer is lost (CP returns 502); the
+  retry with the same key returns the same page and sets `checkout_opened_at`; no second session is created.
 
   After those 35 minutes a row with no page is marked `FAILED` (`checkout_not_opened`) and the new purchase starts.
 - **Why 35, not 30:** the Stripe session (if Stripe did create one before a crash, §4.3) is created a moment *after*
