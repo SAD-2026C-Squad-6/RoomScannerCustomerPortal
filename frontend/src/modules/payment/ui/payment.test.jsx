@@ -1,0 +1,221 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MOCK_ORDER_IDS, resetPaymentMocks } from '../../../mocks/handlers/payment'
+import { server } from '../../../mocks/server'
+import { API_BASE_URL } from '../../../shared/config/apiPaths'
+import { useBookingDraftStore } from '../../../shared/state/bookingDraftStore'
+import { PaymentCheckout, PaymentResult } from '..'
+import { paymentCheckoutService } from '../services/paymentCheckoutService'
+
+// The booking payment (#43 §3 – §4): UI → hook → service → the MSW mocks. Only the trip to Stripe is replaced.
+
+const ROOM_LINK = '/providers/p/rooms/r?cityId=AU-SYD'
+const draftOf = (orderId) => ({
+  orderId, providerName: 'Harborview Hostel', roomName: 'Single/Twin Bed', checkIn: '2099-01-15', checkOut: '2099-01-18',
+  nights: 3, quantity: 1, adults: 2, children: 1, total: { amount: 36000, currency: 'AUD' },
+  expiresAt: new Date(Date.now() + 900_000).toISOString(), roomLink: ROOM_LINK,
+})
+const saveDraft = (orderId) => useBookingDraftStore.getState().setDraft(draftOf(orderId))
+const keyOf = (orderId) => sessionStorage.getItem(`payment.attempt.${orderId}`)
+
+function renderAt(url) {
+  const router = createMemoryRouter(
+    [
+      { path: '/payment', element: <PaymentCheckout /> },
+      { path: '/payment/result', element: <PaymentResult /> },
+      { path: '*', element: <p>Another page</p> },
+    ],
+    { initialEntries: [url] },
+  )
+  render(<RouterProvider router={router} />)
+  return router
+}
+const press = (name) => fireEvent.click(screen.getByRole('button', { name }))
+const title = (name) => screen.findByRole('heading', { level: 1, name })
+
+let goToStripe
+beforeEach(() => {
+  window.history.replaceState({}, '', 'http://localhost:3000/')
+  sessionStorage.clear()
+  resetPaymentMocks()
+  useBookingDraftStore.getState().clearDraft()
+  goToStripe = vi.spyOn(paymentCheckoutService, 'goToStripe').mockImplementation(() => {})
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+describe('PaymentCheckout', () => {
+  it('shows the booking, then opens Stripe and keeps the key', async () => {
+    saveDraft(MOCK_ORDER_IDS.success)
+    renderAt('/payment')
+    const summary = screen.getByRole('region', { name: 'Order summary' }).textContent
+    expect(summary).toContain('Harborview Hostel')
+    expect(summary).toContain('2 adults, 1 child')
+    expect(summary).toContain('A$360')
+    press('Pay with Stripe')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledWith(`/payment/result?orderId=${MOCK_ORDER_IDS.success}`))
+    expect(keyOf(MOCK_ORDER_IDS.success)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Opening Stripe…' }).disabled).toBe(true) // no double click
+  })
+
+  it('says that the booking has expired when there is no draft', () => {
+    renderAt('/payment')
+    expect(screen.getByRole('link', { name: 'Back to search' })).toBeTruthy()
+  })
+
+  it('goes back to the room when the price hold is over, and to the result when it is already paid', async () => {
+    saveDraft(MOCK_ORDER_IDS.expired)
+    renderAt('/payment')
+    press('Pay with Stripe')
+    expect((await screen.findByRole('link', { name: 'Back to room' })).getAttribute('href')).toBe(ROOM_LINK)
+    cleanup()
+
+    saveDraft(MOCK_ORDER_IDS.paid)
+    renderAt('/payment')
+    press('Pay with Stripe')
+    expect(await title('Payment received')).toBeTruthy()
+  })
+
+  it.each([
+    ['Stripe is down', () => HttpResponse.json({ code: 'PAYMENT_GATEWAY_UNAVAILABLE' }, { status: 502 }), 'The payment service is not responding. Try again.'],
+    ['the answer is lost', () => HttpResponse.error(), "Can't reach the payment service. Try again."],
+  ])('sends the same key again when %s', async (_, failure, message) => {
+    const keys = []
+    server.use(
+      http.post(`${API_BASE_URL}/payments`, ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'))
+        return keys.length === 1 ? failure() : HttpResponse.json({ checkoutUrl: '/stripe' }, { status: 201 })
+      }),
+    )
+    saveDraft('o-1')
+    renderAt('/payment')
+    press('Pay with Stripe')
+    expect((await screen.findByRole('alert')).textContent).toContain(message)
+    press('Try again')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledWith('/stripe'))
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it('continues the open payment when a new key is refused', async () => {
+    saveDraft(MOCK_ORDER_IDS.success)
+    renderAt('/payment')
+    press('Pay with Stripe')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledTimes(1))
+    const key = keyOf(MOCK_ORDER_IDS.success)
+    cleanup()
+    renderAt('/payment')
+    press('Pay with Stripe')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledTimes(2))
+    expect(keyOf(MOCK_ORDER_IDS.success)).toBe(key)
+  })
+})
+
+describe('PaymentResult', () => {
+  const resultOf = (orderId, more = '') => `/payment/result?orderId=${orderId}${more}`
+  const pass = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const answerWith = (overrides) => {
+    const calls = []
+    server.use(
+      http.get(`${API_BASE_URL}/orders/:orderId`, ({ params }) => {
+        calls.push(params.orderId)
+        return HttpResponse.json({ ...draftOf(params.orderId), paymentStatus: 'PENDING', failureReason: null, ...overrides })
+      }),
+    )
+    return calls
+  }
+
+  it('keeps asking while the payment is pending, and clears the draft only after success', async () => {
+    saveDraft(MOCK_ORDER_IDS.success)
+    renderAt('/payment')
+    press('Pay with Stripe')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalled())
+    cleanup()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    renderAt(resultOf(MOCK_ORDER_IDS.success))
+    await title('Confirming your payment…')
+    expect(useBookingDraftStore.getState().draft).not.toBeNull()
+    await pass(2_100)
+    await pass(2_100)
+    await title('Payment received')
+    expect(useBookingDraftStore.getState().draft).toBeNull()
+    expect(keyOf(MOCK_ORDER_IDS.success)).toBeNull()
+  })
+
+  it('shows the exact cause, and offers another try only while the price is held', async () => {
+    renderAt(resultOf(MOCK_ORDER_IDS.failed))
+    const alert = (await screen.findByRole('alert')).textContent
+    expect(alert).toContain("Your card doesn't have enough money. Try another card.")
+    expect(alert).toContain('card_declined: insufficient_funds')
+    press('Try again')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalled())
+    cleanup()
+
+    answerWith({ paymentStatus: 'FAILED', failureReason: 'expired', expiresAt: '2020-01-01T00:00:00Z' })
+    renderAt(resultOf('o-2'))
+    expect((await screen.findByRole('alert')).textContent).toContain('Your price hold has expired.')
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Back to room' })).toBeTruthy()
+  })
+
+  it('asks nothing after "cancelled", goes back to the same payment, or drops the booking', async () => {
+    const calls = answerWith({})
+    saveDraft(MOCK_ORDER_IDS.success)
+    sessionStorage.setItem(`payment.attempt.${MOCK_ORDER_IDS.success}`, 'key-1')
+    const router = renderAt(resultOf(MOCK_ORDER_IDS.success, '&cancelled=true'))
+    await title('Payment cancelled')
+    press('Back to payment')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalled())
+    expect(keyOf(MOCK_ORDER_IDS.success)).toBe('key-1')
+    expect(calls).toHaveLength(0)
+
+    press('Cancel booking')
+    expect(await screen.findByText('Another page')).toBeTruthy()
+    expect(router.state.location.pathname + router.state.location.search).toBe(ROOM_LINK)
+    expect(useBookingDraftStore.getState().draft).toBeNull()
+  })
+
+  it('does not wait for a booking that was never paid, or that does not exist', async () => {
+    renderAt(resultOf('never-paid'))
+    await title('This booking has not been paid yet')
+    cleanup()
+    renderAt(resultOf(MOCK_ORDER_IDS.missing))
+    await title("We couldn't find this booking")
+  })
+
+  it('stops after 2 minutes, and "Check again" starts over', async () => {
+    const calls = answerWith({})
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    renderAt(resultOf('o-3'))
+    await title('Confirming your payment…')
+    for (let second = 0; second < 130; second += 1) await pass(1_000)
+    await title("We're still confirming your payment")
+    const asked = calls.length // at once, 15 times in the first 30 s, then every 5 s until 2 minutes
+    expect(asked).toBe(1 + 15 + 18)
+    await pass(10_000)
+    expect(calls).toHaveLength(asked)
+    press('Check again')
+    await title('Confirming your payment…')
+    expect(calls.length).toBeGreaterThan(asked)
+  })
+
+  it('pauses while the tab is hidden and asks once when it is shown again', async () => {
+    const calls = answerWith({})
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    renderAt(resultOf('o-4'))
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    await pass(100)
+    hidden.mockReturnValue(true)
+    fireEvent(document, new Event('visibilitychange'))
+    await pass(20_000)
+    expect(calls).toHaveLength(1)
+    hidden.mockReturnValue(false)
+    fireEvent(document, new Event('visibilitychange'))
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+  })
+})

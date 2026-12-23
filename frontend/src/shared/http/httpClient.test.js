@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../config/apiPaths'
 import { useAuthStore } from '../state/authStore'
 import { ApiError, parseRetryAfter } from './ApiError'
 import { httpClient } from './httpClient'
+import { restoreSession } from './session'
 
 const ORIGIN = 'http://localhost:3000'
 const url = (path) => `${ORIGIN}${API_BASE_URL}${path}`
@@ -12,7 +13,7 @@ const url = (path) => `${ORIGIN}${API_BASE_URL}${path}`
 describe('httpClient', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', ORIGIN)
-    useAuthStore.getState().setSession({ accessToken: 'old', refreshToken: 'rt-1', role: 'CUSTOMER' })
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
   })
 
   it('sends the access token as a Bearer header', async () => {
@@ -27,20 +28,20 @@ describe('httpClient', () => {
       http.get(url('/private'), ({ request }) =>
         request.headers.get('Authorization') === 'Bearer new'
           ? HttpResponse.json({ ok: true })
-          : HttpResponse.json({ code: 'TOKEN_EXPIRED', message: 'expired' }, { status: 401 }),
+          : HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 }),
       ),
       http.post(url('/auth/refresh'), () =>
-        HttpResponse.json({ accessToken: 'new', refreshToken: 'rt-2', expiresIn: 900 }),
+        HttpResponse.json({ accessToken: 'new', expiresIn: 900 }),
       ),
     )
 
     await expect(httpClient.get('/private')).resolves.toEqual({ ok: true })
-    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'new', refreshToken: 'rt-2', role: 'CUSTOMER' })
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'new', role: 'CUSTOMER' })
   })
 
   it('clears the session when the refresh is rejected', async () => {
     server.use(
-      http.get(url('/private'), () => HttpResponse.json({ code: 'TOKEN_EXPIRED', message: 'expired' }, { status: 401 })),
+      http.get(url('/private'), () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 })),
       http.post(url('/auth/refresh'), () =>
         HttpResponse.json({ code: 'REFRESH_TOKEN_INVALID', message: 'invalid' }, { status: 401 }),
       ),
@@ -74,36 +75,36 @@ describe('httpClient', () => {
     server.use(
       http.get(url('/private'), ({ request }) => {
         seen.push(request.headers.get('Authorization'))
-        return HttpResponse.json({ code: 'TOKEN_EXPIRED', message: 'expired' }, { status: 401 })
+        return HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 })
       }),
       http.post(url('/auth/refresh'), async () => {
         await refreshGate
-        return HttpResponse.json({ accessToken: 'A-new', refreshToken: 'rt-A2', expiresIn: 900 })
+        return HttpResponse.json({ accessToken: 'A-new', expiresIn: 900 })
       }),
     )
 
     const request = httpClient.get('/private').catch((e) => e)
     await new Promise((resolve) => setTimeout(resolve, 20)) // the first account's refresh is now waiting
     useAuthStore.getState().clearSession() // that account signs out
-    useAuthStore.getState().setSession({ accessToken: 'B-current', refreshToken: 'rt-B', role: 'CUSTOMER' }) // B signs in
+    useAuthStore.getState().setSession({ accessToken: 'B-current', role: 'CUSTOMER' }) // B signs in
     releaseRefresh()
 
     const error = await request
     expect(error).toMatchObject({ status: 401 })
-    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'B-current', refreshToken: 'rt-B' })
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'B-current' })
     expect(seen).toEqual(['Bearer old']) // never replayed under B
   })
 
   it('keeps the session and reports the refresh error when the refresh service is down', async () => {
     server.use(
-      http.get(url('/private'), () => HttpResponse.json({ code: 'TOKEN_EXPIRED', message: 'expired' }, { status: 401 })),
+      http.get(url('/private'), () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 })),
       http.post(url('/auth/refresh'), () =>
         HttpResponse.json({ code: 'AUTH_DEPENDENCY_UNAVAILABLE', message: 'try later' }, { status: 503 }),
       ),
     )
 
     await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 503, code: 'AUTH_DEPENDENCY_UNAVAILABLE' })
-    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'old', refreshToken: 'rt-1' })
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'old' })
   })
 
   it('does not refresh for a 401 from an /auth/ call (e.g. a used Google sign-in ticket)', async () => {
@@ -114,7 +115,7 @@ describe('httpClient', () => {
       ),
       http.post(url('/auth/refresh'), () => {
         refreshCalls += 1
-        return HttpResponse.json({ accessToken: 'new', refreshToken: 'rt-2' })
+        return HttpResponse.json({ accessToken: 'new' })
       }),
     )
 
@@ -128,11 +129,11 @@ describe('httpClient', () => {
       http.get(url('/private/:n'), ({ request }) =>
         request.headers.get('Authorization') === 'Bearer new'
           ? HttpResponse.json({ ok: true })
-          : HttpResponse.json({ code: 'TOKEN_EXPIRED', message: 'expired' }, { status: 401 }),
+          : HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 }),
       ),
       http.post(url('/auth/refresh'), () => {
         refreshCalls += 1
-        return HttpResponse.json({ accessToken: 'new', refreshToken: 'rt-2', expiresIn: 900 })
+        return HttpResponse.json({ accessToken: 'new', expiresIn: 900 })
       }),
     )
 
@@ -147,6 +148,119 @@ describe('httpClient', () => {
       ),
     )
     await expect(httpClient.post('/auth/login', {})).rejects.toMatchObject({ status: 423, retryAfterSeconds: 300 })
+  })
+})
+
+describe('cookie session (#40)', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, '', ORIGIN)
+    useAuthStore.getState().clearSession()
+  })
+  const expired = () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 })
+
+  it('ends the session when the refresh gets no clear answer, and never sends that refresh again', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let refreshCalls = 0
+    server.use(
+      http.get(url('/private'), expired),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return HttpResponse.error()
+      }),
+    )
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 0 })
+    expect(refreshCalls).toBe(1)
+    expect(useAuthStore.getState().accessToken).toBeNull()
+  })
+
+  it('does not refresh for a 401 that is not about an expired token', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let refreshCalls = 0
+    server.use(
+      http.get(url('/private'), () => HttpResponse.json({ code: 'ACCESS_TOKEN_INVALID', message: 'no' }, { status: 401 })),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return expired()
+      }),
+    )
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ code: 'ACCESS_TOKEN_INVALID' })
+    expect(refreshCalls).toBe(0)
+  })
+
+  it('restore: can try again when even the CSRF cookie cannot be fetched', async () => {
+    server.use(http.get(url('/auth/csrf'), () => HttpResponse.error()))
+    await restoreSession()
+    expect(useAuthStore.getState().restoring).toBe('failed')
+  })
+
+  it('sends a write once more with a new CSRF cookie after 403 CSRF_INVALID', async () => {
+    let writes = 0
+    server.use(
+      http.post(url('/private'), () => {
+        writes += 1
+        return writes === 1
+          ? HttpResponse.json({ code: 'CSRF_INVALID', message: 'csrf' }, { status: 403 })
+          : HttpResponse.json({ ok: true })
+      }),
+    )
+    await expect(httpClient.post('/private', {})).resolves.toEqual({ ok: true })
+  })
+
+  it('refreshes once more with a new CSRF cookie after 403 CSRF_INVALID, and stays signed in', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let refreshCalls = 0
+    let csrfCalls = 0
+    server.use(
+      http.get(url('/private'), ({ request }) =>
+        request.headers.get('Authorization') === 'Bearer new' ? HttpResponse.json({ ok: true }) : expired(),
+      ),
+      http.get(url('/auth/csrf'), () => {
+        csrfCalls += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return refreshCalls === 1
+          ? HttpResponse.json({ code: 'CSRF_INVALID', message: 'csrf' }, { status: 403 })
+          : HttpResponse.json({ accessToken: 'new', role: 'CUSTOMER' })
+      }),
+    )
+    await expect(httpClient.get('/private')).resolves.toEqual({ ok: true })
+    expect({ refreshCalls, csrfCalls }).toEqual({ refreshCalls: 2, csrfCalls: 1 })
+    expect(useAuthStore.getState().accessToken).toBe('new')
+  })
+
+  it('tries a CSRF_INVALID refresh only once', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let refreshCalls = 0
+    server.use(
+      http.get(url('/private'), expired),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return HttpResponse.json({ code: 'CSRF_INVALID', message: 'csrf' }, { status: 403 })
+      }),
+    )
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 403, code: 'CSRF_INVALID' })
+    expect(refreshCalls).toBe(2)
+  })
+
+  it('restores the session after a reload without starting a new one, so the booking draft stays', async () => {
+    const { generation } = useAuthStore.getState()
+    server.use(http.post(url('/auth/refresh'), () => HttpResponse.json({ accessToken: 'restored', role: 'ADMIN' })))
+    const restoring = restoreSession()
+    expect(useAuthStore.getState().restoring).toBe('pending')
+    await restoring
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: 'restored', role: 'ADMIN', restoring: 'done', generation })
+  })
+
+  it.each([
+    [401, 'REFRESH_TOKEN_INVALID', 'done'], // nobody is signed in
+    [503, 'AUTH_DEPENDENCY_UNAVAILABLE', 'failed'], // nothing changed: can try again
+    [503, 'SERVICE_UNAVAILABLE', 'done'], // not sure: sign in again
+  ])('restore: %s %s ends as "%s"', async (status, code, restoring) => {
+    server.use(http.post(url('/auth/refresh'), () => HttpResponse.json({ code, message: 'no' }, { status })))
+    await restoreSession()
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: null, restoring })
   })
 })
 

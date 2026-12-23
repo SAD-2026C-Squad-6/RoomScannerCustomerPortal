@@ -17,6 +17,7 @@ export const ROUTES = {
   payment: '/payment',
   paymentResult: '/payment/result',
   premium: '/premium',
+  premiumCheckout: '/premium/checkout',
   premiumResult: '/premium/result',
   events: '/events',
   notifications: '/notifications',

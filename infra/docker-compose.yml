@@ -8,7 +8,14 @@ name: roomscanner-cp
 services:
   backend:
     build: ../backend
+    volumes:
+      - account-keys:/app/keys
     environment:
+      CP_BROWSER_ORIGIN: ${CP_BROWSER_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}
+      CP_AUTH_TRUSTED_PROXY: frontend
+      CP_LOCAL_KEY_DIR: /app/keys
+      CP_ACCESS_KEY: ${CP_ACCESS_KEY:-}
+      CP_PASSPORT_KEY: ${CP_PASSPORT_KEY:-}
       CORE_DB_HOST: core-db
       CORE_DB_PORT: "5432"
       CORE_DB_NAME: ${CORE_DB_NAME}
@@ -182,6 +189,7 @@ services:
     restart: "no"
 
 volumes:
+  account-keys:
   core-db-data:
   review-shard-1-data:
   review-shard-2-data:

@@ -1,0 +1,403 @@
+package com.roomscanner.cp.account;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.account.dto.AccountRequests.Login;
+import com.roomscanner.cp.account.repository.IdentityRepository;
+import com.roomscanner.cp.account.service.AuthInternalApi;
+import com.roomscanner.cp.shared.config.RedisConfig;
+import com.roomscanner.cp.shared.email.EmailSender;
+import com.roomscanner.cp.shared.email.EmailTemplate;
+import com.roomscanner.cp.shared.error.ApiException;
+import com.roomscanner.cp.shared.security.AccessTokens;
+import jakarta.servlet.http.Cookie;
+import java.net.HttpCookie;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.containers.GenericContainer;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest(properties = "cp.auth.origin=https://portal.test")
+@ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
+class AuthFlowTest {
+    static final String ORIGIN = "https://portal.test";
+    static final String LOGIN = """
+            {"identifier":"case@example.org","password":"Test!pass1"}
+            """;
+    static final String REGISTER = """
+            {"email":"Case@example.org","password":"Test!pass1","repeatPassword":"Test!pass1",
+             "phone":{"callingCode":"+84","number":"912345678"},"countryOfResidence":"VN",
+             "birthday":"2000-02-29","passportNumber":"PX1234567"}
+            """;
+    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine")
+            .withCommand("redis-server", "--requirepass", "test-only").withExposedPorts(6379);
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry properties) {
+        REDIS.start();
+        properties.add("cp.redis.auth.host", REDIS::getHost);
+        properties.add("cp.redis.auth.port", REDIS::getFirstMappedPort);
+        properties.add("cp.redis.auth.password", () -> "test-only");
+        for (String name : new String[]{"access", "passport"}) {
+            byte[] bytes = new byte[32];
+            new java.security.SecureRandom().nextBytes(bytes);
+            String value = java.util.Base64.getEncoder().encodeToString(bytes);
+            properties.add("cp.auth." + name + "-key", () -> value);
+        }
+    }
+
+    @Autowired WebApplicationContext context;
+    @Autowired FilterChainProxy filters;
+    @Autowired JdbcTemplate db;
+    @Autowired ObjectMapper mapper;
+    @Autowired AccessTokens tokens;
+    @Autowired com.roomscanner.cp.shared.security.AccountKeys keys;
+    @Autowired AuthInternalApi auth;
+    @MockitoSpyBean IdentityRepository identities;
+    @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
+    @MockitoBean EmailSender sender;
+    final AtomicReference<String> activation = new AtomicReference<>();
+    MockMvc mvc;
+    Cookie csrf;
+
+    @BeforeEach
+    void setup() throws Exception {
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(filters).build();
+        db.execute("TRUNCATE account CASCADE");
+        db.update("INSERT INTO country(country_code,name) VALUES('VN','Vietnam') ON CONFLICT DO NOTHING");
+        for (String route : java.util.List.of("login", "register", "activate", "refresh")) {
+            redis.delete(route + "-source:127.0.0.1");
+        }
+        doAnswer(call -> {
+            Map<String, String> data = call.getArgument(2);
+            assertThat(data.get("activationUrl")).startsWith(ORIGIN + "/activate?token=");
+            activation.set(data.get("activationUrl").split("token=")[1]);
+            return null;
+        }).when(sender).send(eq("case@example.org"), eq(EmailTemplate.ACCOUNT_ACTIVATION), anyMap());
+        bootstrap();
+    }
+
+    void bootstrap() throws Exception {
+        csrf = mvc.perform(get("/auth/csrf").secure(true)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.headerName").value("X-XSRF-TOKEN"))
+                .andReturn().getResponse().getCookie("XSRF-TOKEN");
+        assertThat(csrf).isNotNull();
+    }
+
+    MockHttpServletRequestBuilder write(String path) {
+        return post(path).secure(true).header("Origin", ORIGIN).cookie(csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue()).contentType("application/json");
+    }
+
+    void register() throws Exception {
+        mvc.perform(write("/auth/register").content(REGISTER)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_ACTIVATION"));
+    }
+
+    void activate() throws Exception {
+        mvc.perform(get("/auth/activate").param("token", activation.get())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    record Credentials(String bearer, Cookie cookie) {}
+
+    Credentials credentials(ResultActions result) throws Exception {
+        var response = result.andExpect(status().isOk()).andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(jsonPath("$.expiresIn").isNumber()).andExpect(jsonPath("$.role").value("CUSTOMER"))
+                .andReturn().getResponse();
+        var header = response.getHeaders("Set-Cookie").stream().filter(s -> s.startsWith("__Host-rs-refresh="))
+                .findFirst().orElseThrow();
+        assertThat(header).contains("HttpOnly", "Secure", "Path=/", "SameSite=Lax").doesNotContain("Domain=");
+        var cookie = HttpCookie.parse(header).getFirst();
+        return new Credentials(mapper.readTree(response.getContentAsString()).get("accessToken").asString(),
+                new Cookie(cookie.getName(), cookie.getValue()));
+    }
+
+    Credentials signIn() throws Exception {
+        register();
+        activate();
+        var session = credentials(mvc.perform(write("/auth/login").content(LOGIN)));
+        bootstrap();
+        return session;
+    }
+
+    @Test
+    void onlyThePreviousTwentyRequestsToTheSameRouteAndSourceCount() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(write("/auth/register").content("{}")).andExpect(status().isBadRequest());
+            mvc.perform(get("/auth/activate")).andExpect(status().isBadRequest());
+            mvc.perform(write("/auth/refresh")).andExpect(status().isUnauthorized());
+        }
+        for (var request : java.util.List.of(write("/auth/register").content(REGISTER),
+                get("/auth/activate"), write("/auth/refresh"))) {
+            mvc.perform(request.header("X-Forwarded-For", "192.0.2.111"))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(header().exists("Retry-After"))
+                    .andExpect(jsonPath("$.code").value("AUTH_RATE_LIMITED"));
+        }
+        verifyNoInteractions(sender);
+        assertThat(db.queryForObject("SELECT count(*) FROM account", Integer.class)).isZero();
+        mvc.perform(write("/auth/login").content(LOGIN)).andExpect(status().isUnauthorized());
+        mvc.perform(write("/auth/register").content(REGISTER).with(r -> {
+            r.setRemoteAddr("192.0.2.18");
+            return r;
+        })).andExpect(status().isCreated());
+    }
+
+    @Test
+    void admissionFailureAndRateLimitLeaveRefreshUnspent() throws Exception {
+        var session = signIn();
+        String key = "refresh-source:127.0.0.1";
+        // A wrong-type value makes Redis reject the sorted-set script before any SQL work.
+        redis.opsForValue().set(key, "not-a-window");
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AUTH_DEPENDENCY_UNAVAILABLE"));
+        redis.delete(key);
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(write("/auth/refresh")).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("AUTH_RATE_LIMITED"));
+        redis.delete(key);
+        credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+    }
+
+    @Test
+    void refreshWithWrongOriginDoesNotSpendTheCookie() throws Exception {
+        var session = signIn();
+        mvc.perform(post("/auth/refresh").secure(true).cookie(session.cookie(), csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue()).header("Origin", "https://other.test"))
+                .andExpect(status().isForbidden());
+        credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+    }
+
+    @Test
+    void exactlyTwentyFourHoursIsAlreadyTooLateToActivate() throws Exception {
+        register();
+        var id = db.queryForObject("SELECT account_id FROM activation_token", UUID.class);
+        var digest = db.queryForObject("SELECT token_hash FROM activation_token", byte[].class);
+        var expiry = db.queryForObject("SELECT created_at + interval '24 hours' FROM activation_token",
+                java.sql.Timestamp.class).toInstant();
+        assertThat(identities.activate(id, digest, expiry)).isFalse();
+        assertThat(db.queryForObject("SELECT status FROM account", String.class)).isEqualTo("PENDING_ACTIVATION");
+    }
+
+    @Test
+    void rolledBackRotationAllowsAnExplicitRetryWithTheSameCookie() throws Exception {
+        var session = signIn();
+        doThrow(new DataAccessResourceFailureException("link failed")).doCallRealMethod()
+                .when(identities).link(any(), any());
+
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AUTH_DEPENDENCY_UNAVAILABLE"))
+                .andExpect(cookie().doesNotExist("__Host-rs-refresh"));
+        assertThat(db.queryForObject("SELECT count(*) FROM refresh_token", Integer.class)).isOne();
+        credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+    }
+
+    @Test
+    void lostCommitAcknowledgementMustNotInviteReuseOfTheSpentCookie() throws Exception {
+        var session = signIn();
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    throw new DataAccessResourceFailureException("commit acknowledgement lost");
+                }
+            });
+            return null;
+        }).when(identities).link(any(), any());
+
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("REFRESH_OUTCOME_UNKNOWN"))
+                .andExpect(cookie().doesNotExist("__Host-rs-refresh"));
+        assertThat(db.queryForObject("SELECT count(*) FROM refresh_token WHERE replaced_by_id IS NOT NULL",
+                Integer.class)).isOne();
+    }
+
+    @Test
+    void registrationValidatesTheLocalPartButLoginAcceptsExistingSeedAddresses() throws Exception {
+        String seedAddress = "liv.parker@example.com";
+        mvc.perform(write("/auth/register").content(REGISTER.replace("Case@example.org", seedAddress)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details[0].field").value("email"));
+        register();
+        activate();
+        db.update("UPDATE account SET email_normalized=?", seedAddress);
+        credentials(mvc.perform(write("/auth/login").content(LOGIN.replace("case@example.org", seedAddress))));
+    }
+
+    @Test
+    void localRegistrationRequiresActivationAndUniqueContactDetails() throws Exception {
+        register();
+        assertThat(db.queryForObject("SELECT password_hash FROM account", String.class)).startsWith("$argon2id$");
+        mvc.perform(write("/auth/register").content(REGISTER)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_EMAIL"));
+        mvc.perform(write("/auth/register").content(REGISTER.replace("Case@", "other@")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DUPLICATE_PHONE"));
+        mvc.perform(write("/auth/login").content(LOGIN)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_NOT_ACTIVATED"));
+        activate();
+        mvc.perform(get("/auth/activate").param("token", activation.get())).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ACTIVATION_TOKEN_INVALID"));
+        credentials(mvc.perform(write("/auth/login").content(
+                LOGIN.replace("\"case@example.org\"", "\"912345678\",\"callingCode\":\"+84\""))));
+    }
+
+    @Test
+    void expiredLinkCannotActivateAndWeakRegistrationIsRejected() throws Exception {
+        for (String invalid : new String[]{REGISTER.replace("Test!pass1", "weak"),
+                REGISTER.replace("Case@", "case+alias@"), REGISTER.replace("+84", "+999")}) {
+            mvc.perform(write("/auth/register").content(invalid)).andExpect(status().isBadRequest());
+        }
+        register();
+        db.update("UPDATE activation_token SET created_at=now()-interval '1 day', expires_at=now()");
+        mvc.perform(get("/auth/activate").param("token", activation.get())).andExpect(status().isBadRequest());
+        assertThat(db.queryForObject("SELECT status FROM account", String.class)).isEqualTo("PENDING_ACTIVATION");
+    }
+
+    @Test
+    void browserNeedsOriginAndCsrfAndMustNotSubmitRefreshInJson() throws Exception {
+        mvc.perform(post("/auth/login").header("Origin", ORIGIN)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        mvc.perform(post("/auth/login").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                .header("Origin", "https://foreign.test")).andExpect(status().isForbidden());
+        mvc.perform(write("/auth/refresh").content("{\"refreshToken\":\"x\"}")).andExpect(status().isBadRequest());
+        mvc.perform(get("/customers/me")).andExpect(status().isUnauthorized());
+        // A guest reaches routing (404 before #80) or parameter validation (400 without dates).
+        mvc.perform(get("/search")).andExpect(result ->
+                assertThat(result.getResponse().getStatus()).isIn(404, 400));
+    }
+
+    @Test
+    void sessionAndBearerAreBothRevokedOnLogout() throws Exception {
+        var session = signIn();
+        var access = tokens.verify(session.bearer());
+        mvc.perform(write("/admin/events").header("Authorization", "Bearer " + session.bearer()))
+                .andExpect(status().isForbidden()).andExpect(cookie().doesNotExist("XSRF-TOKEN"));
+        mvc.perform(write("/auth/logout").cookie(session.cookie()).header("Authorization", "Bearer " + session.bearer()))
+                .andExpect(status().isNoContent()).andExpect(cookie().maxAge("__Host-rs-refresh", 0));
+        String key = "revoked:" + access.tokenId();
+        assertThat(redis.getExpire(key)).isBetween(850L, 930L);
+        redis.delete(key);
+        mvc.perform(get("/customers/me").header("Authorization", "Bearer " + session.bearer()))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ACCESS_TOKEN_INVALID"));
+        bootstrap();
+        mvc.perform(write("/auth/refresh").cookie(session.cookie())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void replayRevokesOnlyThatSessionAndKeepsAbsoluteExpiry() throws Exception {
+        var session = signIn();
+        var other = auth.login(new Login("case@example.org", null, "Test!pass1"), "device-2");
+        var next = credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+        assertThat(next.cookie().getValue()).isNotEqualTo(session.cookie().getValue());
+        assertThat(tokens.verify(next.bearer()).user()).isEqualTo(tokens.verify(session.bearer()).user());
+        mvc.perform(write("/auth/refresh").cookie(session.cookie())).andExpect(status().isUnauthorized());
+        mvc.perform(write("/auth/refresh").cookie(next.cookie())).andExpect(status().isUnauthorized());
+        assertThat(auth.refresh(other.cookie(), "127.0.0.1").body().role()).isEqualTo("CUSTOMER");
+    }
+
+    @Test
+    void expiredLogoutCanRecoverOnlyWhenTheBrowserStillHasItsOwnFamily() throws Exception {
+        var session = signIn();
+        var other = auth.login(new Login("case@example.org", null, "Test!pass1"), "device-2");
+        var claims = tokens.verify(session.bearer());
+        var oldClock = java.time.Clock.offset(java.time.Clock.systemUTC(), java.time.Duration.ofMinutes(-20));
+        String expired = new AccessTokens(keys, oldClock).issue(claims.user(), claims.version(),
+                java.time.Instant.now().plusSeconds(3600)).value();
+        mvc.perform(write("/auth/logout").cookie(new Cookie("__Host-rs-refresh", other.cookie()))
+                        .header("Authorization", "Bearer " + expired))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ACCESS_TOKEN_INVALID"))
+                .andExpect(cookie().doesNotExist("__Host-rs-refresh"));
+        mvc.perform(write("/auth/logout").cookie(session.cookie()).header("Authorization", "Bearer " + expired))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ACCESS_TOKEN_EXPIRED"));
+        mvc.perform(write("/auth/logout").cookie(new Cookie("__Host-rs-refresh", other.cookie()))
+                        .header("Authorization", "Bearer " + session.bearer()))
+                .andExpect(status().isNoContent()).andExpect(cookie().doesNotExist("__Host-rs-refresh"));
+        assertThat(auth.refresh(other.cookie(), "127.0.0.1").body().role()).isEqualTo("CUSTOMER");
+    }
+
+    @Test
+    void rejectsTamperedBearerAndChangedAccountVersion() throws Exception {
+        var session = signIn();
+        String jwe = session.bearer();
+        int index = jwe.lastIndexOf('.') + 1;
+        String broken = jwe.substring(0, index) + (jwe.charAt(index) == 'A' ? "B" : "A") + jwe.substring(index + 1);
+        mvc.perform(get("/customers/me").header("Authorization", "Bearer " + broken))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ACCESS_TOKEN_INVALID"));
+        db.update("UPDATE account SET auth_version = auth_version + 1");
+        mvc.perform(get("/customers/me").header("Authorization", "Bearer " + jwe))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void concurrentRefreshCanIssueAtMostOneSuccessor() throws Exception {
+        String raw = signIn().cookie().getValue();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            java.util.concurrent.Callable<Integer> rotate = () -> {
+                try {
+                    auth.refresh(raw, "127.0.0.1");
+                    return 200;
+                } catch (ApiException e) {
+                    return e.status().value();
+                }
+            };
+            var first = executor.submit(rotate);
+            var second = executor.submit(rotate);
+            assertThat(java.util.List.of(first.get(), second.get())).containsExactlyInAnyOrder(200, 401);
+        }
+        assertThat(db.queryForObject("SELECT count(*) FROM refresh_token WHERE revoked_at IS NULL", Integer.class)).isZero();
+    }
+
+    @Test
+    void lockoutCombinesEmailAndPhoneAndSourceLimitIsIndependent() throws Exception {
+        register();
+        activate();
+        for (int i = 0; i < 5; i++) {
+            String bad = i % 2 == 0 ? LOGIN.replace("Test!", "Wrong!") :
+                    "{\"identifier\":\"912345678\",\"callingCode\":\"+84\",\"password\":\"wrong\"}";
+            var response = mvc.perform(write("/auth/login").content(bad));
+            if (i < 4) response.andExpect(status().isUnauthorized());
+            else response.andExpect(status().isLocked()).andExpect(header().exists("Retry-After"));
+        }
+        mvc.perform(write("/auth/login").content(LOGIN)).andExpect(status().isLocked());
+        for (int i = 0; i < 14; i++) mvc.perform(write("/auth/login").content(LOGIN)).andExpect(status().isLocked());
+        mvc.perform(write("/auth/login").content(LOGIN)).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("LOGIN_RATE_LIMITED"));
+    }
+}

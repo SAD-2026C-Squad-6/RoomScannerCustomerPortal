@@ -32,11 +32,11 @@ With the data stores running, start the backend from `backend/` on your own mach
 ```
 
 In PowerShell use `./mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"`.
-Keep both the backend and the Vite proxy local. Never expose this mode through a shared proxy, tunnel or deployment.
+Only use this mode directly over loopback. Never expose it via a proxy (including local Vite), tunnel or deployment.
 
 - Only an explicit, sole active `dev` profile enables the fixture. No profile, a default profile called dev,
   any mixed profile (including dev with prod) and `CP_DEV_CUSTOMER_ENABLED=false` all leave the
-  filter, Account lookup and its repository unregistered.
+  filter, DevCustomerLookup and its fixture repository unregistered.
   Restart without `dev` or disable it before testing real login.
 - Local customer routes in the #40 access matrix get A1 when the request has no identity or credentials.
   Try `curl -i http://127.0.0.1:8080/customers/me` without bearer or session cookies. Existing credentials follow the
@@ -50,27 +50,25 @@ Keep both the backend and the Vite proxy local. Never expose this mode through a
   missing/inactive A1 gives `503 DEV_CUSTOMER_UNAVAILABLE`. Check migrations and the #30 loader.
   The fixture never inserts seed rows. With A1 available but no profile controller yet, that request reaches
   the framework and returns 404. Once the controller lands, expect A1's profile.
-- The same dev fixture supplies `account.api.AccountApi.emailOf(customerId)` for notification tests (#71).
-  It returns A1's test email for A1 only, even before #30 loads the seed. Other IDs return `Optional.empty()`.
-  This lookup never grants an identity. The request filter still checks the database as described above.
+- AccountApi.emailOf reads active customer addresses from PostgreSQL in every profile (#82).
+  A missing customer has no address. Database failures propagate to the delivery worker for retry.
+  Only the request fixture selects A1. Looking up an address never signs anyone in.
 - This is a backend fixture only. The frontend still redirects signed-out users and sends a bearer when signed in.
-  For local proxy requests, start Vite with `VITE_USE_MOCKS=false` and `BACKEND_URL=http://127.0.0.1:8080`.
-  Calling the API directly avoids the frontend login guard.
-- Run `./mvnw verify` with Docker running. The tests use temporary PostgreSQL tables (without the `dev`
-  seed) and a test-only controller. No diagnostic HTTP endpoint is added to the app.
+  Before using Vite or nginx, restart the backend with `CP_DEV_CUSTOMER_ENABLED=false` and sign in
+  with a real account. A same-host proxy can make every caller appear local. For Vite, set
+  `VITE_USE_MOCKS=false` and `BACKEND_URL=http://127.0.0.1:8080` after disabling the fixture.
+- Run `./mvnw verify` with Docker running. The fixture tests use temporary PostgreSQL tables and a
+  test-only controller without the dev seed. Separate tests exercise the #30 seed and confirm that
+  the default profile loads the reference lists without creating test accounts.
 
-## Dev stubs for Premium and Events (#73)
+## Dev stub for Events (#73)
 
-Until the real services land (#84 Premium, #85 Events), the `dev` profile has stand-ins for `premium.api.PremiumApi`
-and `eventnotification.api.EventApi`, so other modules can call them. They answer like the #32 seed and use no
-database:
+Until the real Events service lands (#85), the `dev` profile has a stand-in for `eventnotification.api.EventApi`, so
+other modules can call it. It answers like the #32 seed and uses no database:
 
-- `PremiumApi`: A2 (`premium@example.com`) is Premium; everyone else, A1 included, is Standard. `activate` and
-  `recordFailure` only remember the outcome. No expiry email is due.
-- `EventApi`: `findNotifiable` knows A2's favourites F1 (E2, Ho Chi Minh City, in 20 days) and F2 (E3, Sydney, in
-  100 days), and returns empty when A2 is not Premium or for any other favourite. No reminder is due.
-- Like the dev customer, they exist only when `dev` is the sole active profile, so they can never grant Premium in a
-  deployed build. #84 and #85 delete them.
+- `findNotifiable` knows A2's favourites F1 (E2, Ho Chi Minh City, in 20 days) and F2 (E3, Sydney, in 100 days), and
+  returns empty when A2 is not Premium or for any other favourite. No reminder is due.
+- Like the dev customer, it exists only when `dev` is the sole active profile. #85 deletes it.
 
 ## Notifications (#88)
 
