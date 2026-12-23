@@ -20,7 +20,8 @@ export const MOCK_ACCOUNTS = {
   pending: 'pending@example.com', // not activated yet → 403 with the right password
   locked: 'locked@example.com', // → 423 ACCOUNT_LOCKED, Retry-After 900 (just locked: 15 minutes)
   lockEnding: 'lock-ending@example.com', // → 423, Retry-After 60 (a lock that is almost over)
-  rateLimited: 'rate-limited@example.com', // → 429 LOGIN_RATE_LIMITED, Retry-After 30 (too many attempts from one source)
+  rateLimited: 'rate-limited@example.com', // → 429 LOGIN_RATE_LIMITED, Retry-After 30 (too many attempts from one source);
+  // register → 429 AUTH_RATE_LIMITED, Retry-After 30 (nothing created)
   // Sign-out recovery (#40 §7): these sign in normally, then logout / refresh fail as named.
   expiredSession: 'expired-session@example.com', // logout → 401 ACCESS_TOKEN_EXPIRED; refresh works, then logout → 204
   revokedSession: 'revoked-session@example.com', // logout → 401 ACCESS_TOKEN_EXPIRED; refresh → 401 REFRESH_TOKEN_INVALID
@@ -33,6 +34,7 @@ export const MOCK_ACCOUNTS = {
 
 export const MOCK_TICKETS = {
   activationInvalid: 'mock-token-invalid', // GET /auth/activate → 400 (unknown or expired)
+  activationRateLimited: 'mock-token-rate-limited', // GET /auth/activate → 429 AUTH_RATE_LIMITED, Retry-After 30 (not used up)
   // any other token activates once; a second use → 400 (links work once)
 
   // Google tickets (#41 §5, Internal contract). Each one is for LOGIN or for REGISTER. Sent to the other
@@ -129,6 +131,12 @@ export const authHandlers = [
   // POST /auth/register → 201 { customerId, status: PENDING_ACTIVATION }
   http.post(url(API_PATHS.auth.register), async ({ request }) => {
     const body = await request.json()
+    // The per-source limit (#82) runs first, before the account is looked up.
+    if (body.email === MOCK_ACCOUNTS.rateLimited) {
+      return error(429, 'AUTH_RATE_LIMITED', 'Too many attempts. Try again later.', [], {
+        'Retry-After': String(RATE_LIMIT_SECONDS),
+      })
+    }
     const details = registerProblems(body)
     if (details.length) return error(400, 'VALIDATION_FAILED', 'Some fields are not valid.', details)
     if (body.email === MOCK_ACCOUNTS.takenEmail) {
@@ -143,6 +151,11 @@ export const authHandlers = [
   // GET /auth/activate?token=… → 200 { customerId, status: ACTIVE }
   http.get(url(API_PATHS.auth.activate), ({ request }) => {
     const token = new URL(request.url).searchParams.get('token')
+    if (token === MOCK_TICKETS.activationRateLimited) {
+      return error(429, 'AUTH_RATE_LIMITED', 'Too many attempts. Try again later.', [], {
+        'Retry-After': String(RATE_LIMIT_SECONDS),
+      })
+    }
     const used = readMockState(USED_TOKENS, [])
     if (!token || token === MOCK_TICKETS.activationInvalid || used.includes(token)) {
       return error(400, 'ACTIVATION_TOKEN_INVALID', 'This activation link is invalid, expired, or already used.')
