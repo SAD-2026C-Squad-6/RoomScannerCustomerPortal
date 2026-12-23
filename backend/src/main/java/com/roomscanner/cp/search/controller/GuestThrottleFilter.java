@@ -1,6 +1,7 @@
 package com.roomscanner.cp.search.controller;
 
 import com.roomscanner.cp.shared.error.ErrorResponse;
+import com.roomscanner.cp.shared.security.LoginSource;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +26,8 @@ import tools.jackson.databind.ObjectMapper;
  * {@code /providers/{id}/rooms}. The next call gets 429 {@code SEARCH_RATE_LIMITED} with {@code Retry-After}.
  *
  * <p>The counts live in this program's memory and start again every minute, which is enough for one backend.
- * Behind nginx (Docker) every visitor has nginx's address for now; see {@link #visitorAddress}.
+ * {@link LoginSource} gives the visitor's address, also behind nginx (Docker). Only the address is shared with the
+ * login limit, not the count: searching never uses up login attempts.
  */
 @Component
 public class GuestThrottleFilter extends OncePerRequestFilter {
@@ -35,20 +37,26 @@ public class GuestThrottleFilter extends OncePerRequestFilter {
 
     private final int limitPerMinute;
     private final Clock clock;
+    private final LoginSource loginSource;
     private final ObjectMapper mapper;
     private final Map<String, Integer> callsThisMinute = new HashMap<>();
     private long currentMinute = -1;
 
+    /**
+     * Builds its own {@link LoginSource} from the same setting as the login. Spring loads every filter into every
+     * {@code @WebMvcTest}, so asking for the bean here would make all modules' controller tests import it.
+     */
     @Autowired
     public GuestThrottleFilter(@Value("${cp.search.guest-limit-per-minute:60}") int limitPerMinute,
-            ObjectMapper mapper) {
-        this(limitPerMinute, mapper, Clock.systemUTC());
+            @Value("${cp.auth.trusted-proxy:}") String trustedProxy, ObjectMapper mapper) {
+        this(limitPerMinute, mapper, new LoginSource(trustedProxy), Clock.systemUTC());
     }
 
     /** For tests: a clock they can move to the next minute. */
-    GuestThrottleFilter(int limitPerMinute, ObjectMapper mapper, Clock clock) {
+    GuestThrottleFilter(int limitPerMinute, ObjectMapper mapper, LoginSource loginSource, Clock clock) {
         this.limitPerMinute = limitPerMinute;
         this.mapper = mapper;
+        this.loginSource = loginSource;
         this.clock = clock;
     }
 
@@ -64,7 +72,7 @@ public class GuestThrottleFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
-        if (countCall(visitorAddress(request))) {
+        if (countCall(loginSource.of(request))) {
             chain.doFilter(request, response);
             return;
         }
@@ -88,13 +96,5 @@ public class GuestThrottleFilter extends OncePerRequestFilter {
     private long secondsUntilNextMinute() {
         long millisLeft = 60_000 - clock.millis() % 60_000;
         return (millisLeft + 999) / 1000; // rounded up, so the client never retries too early
-    }
-
-    /**
-     * Who is calling. For now the network address the call came from. TODO once Minh's {@code LoginSource}
-     * (PR #96) is on dev: use it, so the real visitor behind nginx is counted, not nginx.
-     */
-    private static String visitorAddress(HttpServletRequest request) {
-        return request.getRemoteAddr();
     }
 }
