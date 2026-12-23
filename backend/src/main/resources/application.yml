@@ -3,6 +3,8 @@
 # The defaults match infra/.env.example, so with `docker compose up -d` in infra/ the app starts with no setup.
 
 spring:
+  autoconfigure:
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   application:
     name: cp-backend
 
@@ -22,6 +24,9 @@ spring:
 
   flyway:
     locations: classpath:db/migration/core
+    ignore-migration-patterns:
+      - "*:future"                # Flyway's default: the database may be newer than this code
+      - "repeatable:missing"      # a database filled in dev mode also starts without the seed files (#30)
 
   data:
     redis:
@@ -36,6 +41,12 @@ server:
 
 # Our own connection settings (see shared/config)
 cp:
+  frontend-url: ${CP_FRONTEND_URL:http://localhost:5173}   # where a payment page sends the browser back to
+  payment:                        # dev profile only (#33 §6): pretends to be Stripe for Premium
+    stub: ${CP_PAYMENT_STUB:true}
+    stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
+  partner:
+    client: ${CP_PARTNER_CLIENT:stub}                       # stub until the Kafka client exists (Sprint 4)
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}
@@ -51,6 +62,11 @@ cp:
     secret-key: ${S3_SECRET_KEY:cp_s3_dev_password}
     avatar-bucket: ${S3_AVATAR_BUCKET:avatars}
     region: us-east-1
+  auth:
+    origin: ${CP_BROWSER_ORIGIN:http://localhost:5173}
+    access-key: ${CP_ACCESS_KEY:}
+    passport-key: ${CP_PASSPORT_KEY:}
+    local-key-dir: ${CP_LOCAL_KEY_DIR:${user.home}/.roomscanner/keys}
 
 management:
   endpoints:

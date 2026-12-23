@@ -2,6 +2,7 @@ package com.roomscanner.cp.shared.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.roomscanner.cp.account.api.AccountApi;
 import com.roomscanner.cp.account.api.DevCustomerLookup;
 import com.roomscanner.cp.shared.config.ConditionalOnDevCustomer;
 import java.util.Map;
@@ -37,7 +38,10 @@ class DevCustomerConfigurationTest {
     @Test
     void onlyExplicitDevEnablesTheFilter() {
         runner.withPropertyValues("spring.profiles.active=dev")
-                .run(ctx -> assertThat(ctx).hasSingleBean(DevCustomerFilter.class).hasSingleBean(DevCustomerLookup.class));
+                .run(ctx -> assertThat(ctx)
+                        .hasSingleBean(DevCustomerFilter.class)
+                        .hasSingleBean(DevCustomerLookup.class)
+                        .doesNotHaveBean(AccountApi.class));
         expectDisabled(runner.withPropertyValues("spring.profiles.active=dev", "cp.dev-customer.enabled=false"));
     }
 
@@ -61,6 +65,7 @@ class DevCustomerConfigurationTest {
         context.run(ctx -> assertThat(ctx)
                 .doesNotHaveBean(DevCustomerFilter.class)
                 .doesNotHaveBean(DevCustomerLookup.class)
+                .doesNotHaveBean(AccountApi.class)
                 .doesNotHaveBean("devCustomerRepository"));
     }
 }

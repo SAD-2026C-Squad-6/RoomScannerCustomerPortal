@@ -3,36 +3,52 @@ import { useAuthStore } from '../../../shared/state/authStore'
 import { authService } from '../services/authService'
 
 // Hook layer (FE-L03): calls the service, writes the session to Shared state,
-// and gives the UI only what it needs to render.
+// and gives the UI only what it needs to render (#44 §4).
 
-// The lock time comes from the server (Retry-After); it is not fixed here. The countdown is built in #44.
-function lockedMessage(retryAfterSeconds) {
-  if (retryAfterSeconds == null) return 'Too many failed attempts. Please try again later.'
-  const minutes = Math.floor(retryAfterSeconds / 60)
-  const seconds = String(retryAfterSeconds % 60).padStart(2, '0')
-  return `Too many failed attempts. Try again in ${minutes}:${seconds}.`
+const MESSAGES = {
+  INVALID_CREDENTIALS: 'Email/phone or password is incorrect.',
+  ACCOUNT_NOT_ACTIVATED: 'Your account is not activated. Check your email for the activation link.',
+  AUTH_DEPENDENCY_UNAVAILABLE: "Can't sign in right now. Try again in a moment.",
 }
+const WAIT_MESSAGES = {
+  ACCOUNT_LOCKED: 'Too many failed attempts.',
+  LOGIN_RATE_LIMITED: 'Too many sign-in attempts.',
+}
+
+// Only digits (spaces are ignored) = a phone number, which needs a calling code.
+export const isPhoneNumber = (identifier) => /^\d+$/.test(identifier.replace(/\s/g, ''))
 
 export function useLogin() {
   const setSession = useAuthStore((state) => state.setSession)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState(null)
-  const [retryAfterSeconds, setRetryAfterSeconds] = useState(null)
+  const [callingCodeError, setCallingCodeError] = useState(null)
+  const [lockout, setLockout] = useState(null) // { message, from, until } · times in ms; until is null when not given
 
-  const login = async (credentials) => {
+  const login = async ({ identifier, callingCode, password }) => {
     setIsSubmitting(true)
     setErrorMessage(null)
-    setRetryAfterSeconds(null)
+    setCallingCodeError(null)
+    setLockout(null)
+    const isPhone = isPhoneNumber(identifier)
     try {
-      const session = await authService.login(credentials)
+      const session = await authService.login({
+        identifier: isPhone ? identifier.replace(/\s/g, '') : identifier.trim(),
+        callingCode: isPhone ? callingCode : null,
+        password,
+      })
       setSession(session)
       return true
     } catch (error) {
-      if (error.status === 423) {
-        setRetryAfterSeconds(error.retryAfterSeconds)
-        setErrorMessage(lockedMessage(error.retryAfterSeconds))
+      if (WAIT_MESSAGES[error.code]) {
+        // The wait comes from the server (Retry-After). A fixed end time stays right when the tab was in the background.
+        const wait = error.retryAfterSeconds
+        const from = Date.now()
+        setLockout({ message: WAIT_MESSAGES[error.code], from, until: wait == null ? null : from + wait * 1000 })
+      } else if (error.details.some(({ field }) => field === 'callingCode')) {
+        setCallingCodeError('Phone login needs country code.')
       } else {
-        setErrorMessage(error.message)
+        setErrorMessage(MESSAGES[error.code] ?? "Can't reach RoomScanner. Try again.")
       }
       return false
     } finally {
@@ -40,5 +56,5 @@ export function useLogin() {
     }
   }
 
-  return { login, isSubmitting, errorMessage, retryAfterSeconds }
+  return { login, isSubmitting, errorMessage, callingCodeError, lockout }
 }

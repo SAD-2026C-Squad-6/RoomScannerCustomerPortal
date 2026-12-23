@@ -3,9 +3,10 @@ import { Button, ErrorBox } from '../../../../shared/ui'
 import { ReviewCard } from './ReviewCard'
 
 // The "All reviews" window: every review loaded so far, newest first. "Load more reviews" adds the next 20.
+// When the reviews changed in the meantime, the list starts again from the newest 20 and a message says why.
 // It closes with the button, the Escape key or a click outside.
 
-export function AllReviews({ reviews, totalReviews, hasMore, isLoadingMore, errorMessage, onLoadMore, onClose }) {
+export function AllReviews({ reviews, totalReviews, hasMore, isLoadingMore, errorMessage, reviewsChanged, onLoadMore, onClose }) {
   useEffect(() => {
     const onKey = (event) => event.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
@@ -26,6 +27,9 @@ export function AllReviews({ reviews, totalReviews, hasMore, isLoadingMore, erro
           <p aria-live="polite" className="m-0 mt-1 text-sm text-gray-600">
             {`Showing ${reviews.length} of ${totalReviews} reviews, newest first`}
           </p>
+          {reviewsChanged && (
+            <p role="status" className="m-0 mt-2 text-sm font-semibold">The reviews have changed. Showing the newest ones.</p>
+          )}
         </div>
 
         {/* Only the list scrolls: the title and Close stay in view. */}
