@@ -83,7 +83,8 @@ record SuggestedProvider(
 ) {}
 record BookingInfo(
     UUID orderId, String bookingRef,                   // bookingRef is null when a paid order was rejected
-    BookingStatus bookingStatus, PayoutStatus returnPayoutStatus   // null when no money goes back
+    BookingStatus bookingStatus, PayoutStatus returnPayoutStatus,  // null when no money goes back
+    String cancellationStatus                          // REJECTED = PP refused the cancellation, otherwise null (23 Dec)
 ) {}
 record SubscriptionInfo(LocalDate activeTo) {}
 

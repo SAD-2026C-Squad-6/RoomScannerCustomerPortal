@@ -30,9 +30,14 @@ public record NotificationView(
     /** The event, for kind EVENT. */
     public record EventInfo(UUID eventId, String name, String cityId, String location, Instant startsAt) {}
 
-    /** The booking, for kind BOOKING. {@code bookingRef} and {@code returnPayoutStatus} can be null. */
-    public record BookingInfo(
-            UUID orderId, String bookingRef, BookingStatus bookingStatus, PayoutStatus returnPayoutStatus) {}
+    /**
+     * The booking, for kind BOOKING. {@code bookingRef} and {@code returnPayoutStatus} can be null.
+     *
+     * @param cancellationStatus {@code REJECTED} only when the partner refused a cancellation, otherwise null. Always
+     *     null until the cancel card
+     */
+    public record BookingInfo(UUID orderId, String bookingRef, BookingStatus bookingStatus,
+            PayoutStatus returnPayoutStatus, String cancellationStatus) {}
 
     /** The membership, for kind SUBSCRIPTION. */
     public record SubscriptionInfo(LocalDate activeTo) {}

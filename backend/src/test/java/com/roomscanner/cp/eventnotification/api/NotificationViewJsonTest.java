@@ -27,14 +27,15 @@ class NotificationViewJsonTest {
     void aBookingNoticeSendsReadAtNullAndLeavesOutTheOtherKinds() {
         NotificationView notice = new NotificationView(ID, NotificationKind.BOOKING, "Booking cancelled", "Your booking…",
                 CREATED, null, null, null, null,
-                new BookingInfo(ID, null, BookingStatus.CANCELLED, PayoutStatus.PENDING), null);
+                new BookingInfo(ID, null, BookingStatus.CANCELLED, PayoutStatus.PENDING, null), null);
 
         assertThat(json.readTree(json.writeValueAsString(notice))).isEqualTo(json.readTree("""
                 { "notificationId": "677a8695-ede1-594d-bc08-3490246d3eca", "kind": "BOOKING",
                   "title": "Booking cancelled", "body": "Your booking…",
                   "createdAt": "2027-03-20T02:10:05Z", "readAt": null,
                   "booking": { "orderId": "677a8695-ede1-594d-bc08-3490246d3eca", "bookingRef": null,
-                               "bookingStatus": "CANCELLED", "returnPayoutStatus": "PENDING" } }
+                               "bookingStatus": "CANCELLED", "returnPayoutStatus": "PENDING",
+                               "cancellationStatus": null } }
                 """));
     }
 

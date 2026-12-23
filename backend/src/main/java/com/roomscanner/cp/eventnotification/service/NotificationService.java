@@ -134,7 +134,7 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
     public void notifyBookingOutcome(BookingNotice notice) {
         NotificationTexts.Text text = NotificationTexts.booking(notice);
         BookingInfo booking = new BookingInfo(notice.orderId(), notice.bookingRef(), notice.bookingStatus(),
-                notice.returnPayoutStatus());
+                notice.returnPayoutStatus(), null); // cancellationStatus comes with the cancel card
         saveIfNew(bookingNotice(notice, IN_APP,
                 new Snapshot(text.title(), text.body(), null, null, booking, null, null)));
         if (notice.type() == BookingNoticeType.CONFIRMED) {

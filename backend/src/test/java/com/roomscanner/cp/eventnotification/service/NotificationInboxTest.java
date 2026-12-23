@@ -137,6 +137,7 @@ class NotificationInboxTest {
         assertThat(notice.booking().orderId()).isEqualTo(order);
         assertThat(notice.booking().bookingRef()).isEqualTo("bkg_test_1");
         assertThat(notice.booking().bookingStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(notice.booking().cancellationStatus()).as("not in a notice saved before this field").isNull();
         assertThat(notice.event()).isNull();
         assertThat(notice.suggestions()).isNull();
         assertThat(notice.subscription()).isNull();

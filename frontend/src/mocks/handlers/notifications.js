@@ -35,6 +35,7 @@ function firstNotices() {
         bookingRef: 'bkg_mock_0005',
         bookingStatus: 'CANCELLED',
         returnPayoutStatus: 'PENDING',
+        cancellationStatus: null,
       },
     },
     {
@@ -77,7 +78,13 @@ const liveNotice = () => ({
   body: 'Harborview Hostel confirmed your booking.',
   createdAt: new Date().toISOString(),
   readAt: null,
-  booking: { orderId: 'mock-bk-pending', bookingRef: 'bkg_mock_0001', bookingStatus: 'CONFIRMED', returnPayoutStatus: null },
+  booking: {
+    orderId: 'mock-bk-pending',
+    bookingRef: 'bkg_mock_0001',
+    bookingStatus: 'CONFIRMED',
+    returnPayoutStatus: null,
+    cancellationStatus: null,
+  },
 })
 
 let notices = firstNotices() // newest first
