@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
  * docs/backend/79-orders-and-bookings.md §5.
  */
 @Service
-public class BookingReadService {
+class BookingReadService implements BookingReadInternalApi {
 
     // Pending & Active: the next stay first. Not Reviewed and Past: the most recent stay first.
     private static final Comparator<BookingSummary> SOONEST_CHECK_IN = Comparator.comparing(BookingSummary::checkIn);
@@ -43,6 +43,7 @@ public class BookingReadService {
         this.clock = clock;
     }
 
+    @Override
     public MyBookingsResponse myBookings(UUID customerId) {
         List<BookingSummary> pendingActive = new ArrayList<>();
         List<BookingSummary> notReviewed = new ArrayList<>();
@@ -73,6 +74,7 @@ public class BookingReadService {
     }
 
     /** Another customer's order, an unknown one and a malformed id all answer the same 404. */
+    @Override
     public OrderDetail order(UUID customerId, String orderId) {
         UUID id;
         try {

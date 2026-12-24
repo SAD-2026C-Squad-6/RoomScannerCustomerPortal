@@ -17,9 +17,11 @@ import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import jakarta.annotation.PreDestroy;
+import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +47,7 @@ import tools.jackson.databind.ObjectMapper;
  * reserves no rooms, so a second call simply makes a second draft. Rules: docs/backend/79-orders-and-bookings.md §4.
  */
 @Service
-public class OrderService {
+class OrderService implements OrderInternalApi {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private static final int MAX_QUOTE_ID = 64; // booking_order.quote_id is varchar(64)
@@ -58,23 +60,25 @@ public class OrderService {
     private final ObjectProvider<PremiumApi> premium;
     private final BookingOrderRepository orders;
     private final ObjectMapper json;
+    private final Clock clock;
     private final Duration partnerWait;
     // The quote runs on its own light (virtual) thread, so this thread can stop waiting after partnerWait.
     private final ExecutorService partnerCalls = Executors.newVirtualThreadPerTaskExecutor();
 
     @Autowired
     public OrderService(PartnerClient partner, ObjectProvider<PremiumApi> premium, BookingOrderRepository orders,
-            ObjectMapper json) {
-        this(partner, premium, orders, json, PARTNER_WAIT);
+            ObjectMapper json, Clock clock) {
+        this(partner, premium, orders, json, clock, PARTNER_WAIT);
     }
 
     /** For tests: a shorter wait, so a "too slow" partner doesn't take 5 s. */
     OrderService(PartnerClient partner, ObjectProvider<PremiumApi> premium, BookingOrderRepository orders,
-            ObjectMapper json, Duration partnerWait) {
+            ObjectMapper json, Clock clock, Duration partnerWait) {
         this.partner = partner;
         this.premium = premium;
         this.orders = orders;
         this.json = json;
+        this.clock = clock;
         this.partnerWait = partnerWait;
     }
 
@@ -84,6 +88,7 @@ public class OrderService {
         partnerCalls.shutdownNow();
     }
 
+    @Override
     public OrderResponse create(UUID customerId, CreateOrderRequest request) {
         checkRequest(request);
         Tier tier = tierOf(customerId);
@@ -173,17 +178,30 @@ public class OrderService {
     private void checkQuote(Quote quote, CreateOrderRequest request, Tier tier) {
         String broken = brokenRule(quote, request, tier);
         if (broken != null) {
-            log.warn("Refused quote {} from the partner: {}", quote.quoteId(), broken);
+            log.warn("Refused quote {} from the partner: {}", quote == null ? null : quote.quoteId(), broken);
             throw partnerUnavailable();
         }
     }
 
     private String brokenRule(Quote quote, CreateOrderRequest request, Tier tier) {
+        if (quote == null) {
+            return "no quote at all";
+        }
         if (!request.providerId().equals(quote.providerId()) || !request.roomId().equals(quote.roomId())) {
             return "it is for another provider or room";
         }
+        // Minh's #114 review: a quote for other dates or with too few rooms left must never become a draft.
+        if (quote.nights() != ChronoUnit.DAYS.between(request.checkIn(), request.checkOut())) {
+            return quote.nights() + " nights for " + request.checkIn() + " to " + request.checkOut();
+        }
+        if (quote.availableQuantity() < request.quantity()) {
+            return quote.availableQuantity() + " rooms left for " + request.quantity() + " asked";
+        }
         if (isBlank(quote.quoteId()) || quote.quoteId().length() > MAX_QUOTE_ID || quote.expiresAt() == null) {
             return "no usable quote id or expiry";
+        }
+        if (!quote.expiresAt().isAfter(clock.instant())) {
+            return "it expired at " + quote.expiresAt();
         }
         if (!isTimeZone(quote.timeZone())) {
             return "unknown time zone " + quote.timeZone();
@@ -196,6 +214,9 @@ public class OrderService {
         Money discount = price.discount();
         Money total = price.total();
         String currency = total.currency();
+        if (currency == null) {
+            return "no currency";
+        }
         if (!currency.equals(subtotal.currency()) || !currency.equals(discount.currency())) {
             return "the amounts have different currencies";
         }

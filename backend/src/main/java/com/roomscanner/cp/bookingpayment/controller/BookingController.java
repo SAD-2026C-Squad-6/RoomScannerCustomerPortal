@@ -1,7 +1,8 @@
 package com.roomscanner.cp.bookingpayment.controller;
 
 import com.roomscanner.cp.bookingpayment.dto.MyBookingsResponse;
-import com.roomscanner.cp.bookingpayment.service.BookingReadService;
+import com.roomscanner.cp.bookingpayment.service.BookingReadInternalApi;
+import com.roomscanner.cp.shared.security.SignedIn;
 import java.security.Principal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,14 +11,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class BookingController {
 
-    private final BookingReadService bookings;
+    private final BookingReadInternalApi bookings;
 
-    BookingController(BookingReadService bookings) {
+    BookingController(BookingReadInternalApi bookings) {
         this.bookings = bookings;
     }
 
     @GetMapping("/bookings/me")
     MyBookingsResponse myBookings(Principal principal) {
-        return bookings.myBookings(CurrentCustomer.of(principal));
+        return bookings.myBookings(SignedIn.idOf(principal));
     }
 }

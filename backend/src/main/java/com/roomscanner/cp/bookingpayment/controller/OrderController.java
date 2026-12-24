@@ -3,8 +3,9 @@ package com.roomscanner.cp.bookingpayment.controller;
 import com.roomscanner.cp.bookingpayment.dto.CreateOrderRequest;
 import com.roomscanner.cp.bookingpayment.dto.OrderDetail;
 import com.roomscanner.cp.bookingpayment.dto.OrderResponse;
-import com.roomscanner.cp.bookingpayment.service.BookingReadService;
-import com.roomscanner.cp.bookingpayment.service.OrderService;
+import com.roomscanner.cp.bookingpayment.service.BookingReadInternalApi;
+import com.roomscanner.cp.bookingpayment.service.OrderInternalApi;
+import com.roomscanner.cp.shared.security.SignedIn;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import org.springframework.http.HttpStatus;
@@ -19,10 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class OrderController {
 
-    private final OrderService orders;
-    private final BookingReadService bookings;
+    private final OrderInternalApi orders;
+    private final BookingReadInternalApi bookings;
 
-    OrderController(OrderService orders, BookingReadService bookings) {
+    OrderController(OrderInternalApi orders, BookingReadInternalApi bookings) {
         this.orders = orders;
         this.bookings = bookings;
     }
@@ -30,12 +31,12 @@ class OrderController {
     @PostMapping("/orders")
     @ResponseStatus(HttpStatus.CREATED)
     OrderResponse create(@Valid @RequestBody CreateOrderRequest request, Principal principal) {
-        return orders.create(CurrentCustomer.of(principal), request);
+        return orders.create(SignedIn.idOf(principal), request);
     }
 
     /** The id stays a String so that a malformed one is 404 ORDER_NOT_FOUND, like any unknown order. */
     @GetMapping("/orders/{orderId}")
     OrderDetail order(@PathVariable String orderId, Principal principal) {
-        return bookings.order(CurrentCustomer.of(principal), orderId);
+        return bookings.order(SignedIn.idOf(principal), orderId);
     }
 }

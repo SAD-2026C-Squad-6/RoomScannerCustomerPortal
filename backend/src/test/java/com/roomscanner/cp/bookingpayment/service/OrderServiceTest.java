@@ -24,9 +24,11 @@ import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
 import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import com.roomscanner.cp.shared.partner.PartnerClient;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -53,7 +55,9 @@ class OrderServiceTest {
     private static final String ROOM = "room-bondi-double";
     private static final LocalDate CHECK_IN = LocalDate.of(2027, 1, 15);
     private static final LocalDate CHECK_OUT = LocalDate.of(2027, 1, 17);
-    private static final Instant EXPIRES = Instant.parse("2027-01-01T00:15:00Z");
+    private static final Instant NOW = Instant.parse("2027-01-01T00:00:00Z");
+    private static final Instant EXPIRES = NOW.plus(Duration.ofMinutes(15));
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     private static final DiscountPolicy PACKAGE = new DiscountPolicy("pkg_seed_p4_10", 1);
 
     private final PartnerClient partner = mock(PartnerClient.class);
@@ -62,7 +66,7 @@ class OrderServiceTest {
     private final ObjectProvider<PremiumApi> premiumProvider = mock(ObjectProvider.class);
     private final BookingOrderRepository orders = mock(BookingOrderRepository.class);
     private final ObjectMapper json = JsonMapper.builder().build();
-    private final OrderService service = new OrderService(partner, premiumProvider, orders, json);
+    private final OrderService service = new OrderService(partner, premiumProvider, orders, json, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -220,7 +224,7 @@ class OrderServiceTest {
             }
             return standardQuote();
         });
-        var quick = new OrderService(partner, premiumProvider, orders, json, Duration.ofMillis(100));
+        var quick = new OrderService(partner, premiumProvider, orders, json, CLOCK, Duration.ofMillis(100));
 
         long start = System.nanoTime();
         assertThatThrownBy(() -> quick.create(CUSTOMER, request(1, 2, 0)))
@@ -273,7 +277,15 @@ class OrderServiceTest {
                         raw("q".repeat(65), "Australia/Sydney", standardPrice(), EXPIRES)),
                 Arguments.of("no price", raw("qte_1", "Australia/Sydney", null, EXPIRES)),
                 Arguments.of("no subtotal", raw("qte_1", "Australia/Sydney",
-                        new Price(null, aud(0), aud(49_000)), EXPIRES)));
+                        new Price(null, aud(0), aud(49_000)), EXPIRES)),
+                // Minh's #114 review: each of these was saved as a draft before.
+                Arguments.of("no quote at all", null),
+                Arguments.of("no currency", raw("qte_1", "Australia/Sydney",
+                        new Price(new Money(49_000, null), new Money(0, null), new Money(49_000, null)), EXPIRES)),
+                Arguments.of("nights do not match the dates", stay(1, 2, EXPIRES)),
+                Arguments.of("nothing available", stay(2, 0, EXPIRES)),
+                Arguments.of("expired long ago", stay(2, 2, Instant.EPOCH)),
+                Arguments.of("expires right now", stay(2, 2, NOW)));
     }
 
     @Test
@@ -291,6 +303,21 @@ class OrderServiceTest {
     private static Quote raw(String quoteId, String timeZone, Price price, Instant expiresAt) {
         return new Quote(quoteId, ROOM, PROVIDER, "Bondi", "Double Bed", "DOUBLE", List.of(), timeZone, 2, 2, price,
                 null, expiresAt);
+    }
+
+    /** The standard quote with other nights, rooms left or expiry. The request is for 15 – 17 Jan (2 nights), 1 room. */
+    private static Quote stay(int nights, int availableQuantity, Instant expiresAt) {
+        return new Quote("qte_1", ROOM, PROVIDER, "Bondi", "Double Bed", "DOUBLE", List.of(), "Australia/Sydney",
+                nights, availableQuantity, standardPrice(), null, expiresAt);
+    }
+
+    @Test
+    void fewerRoomsLeftThanAskedIsRefused() {
+        given(partner.quote(any())).willReturn(stay(2, 1, EXPIRES));
+
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(2, 2, 0)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("PARTNER_UNAVAILABLE"));
+        verify(orders, never()).save(any());
     }
 
     private static Price standardPrice() {

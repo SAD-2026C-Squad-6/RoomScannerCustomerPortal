@@ -1,31 +1,35 @@
 package com.roomscanner.cp.bookingpayment.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.shared.config.RedisConfig;
+import com.roomscanner.cp.shared.security.SeedBrowser;
 import jakarta.persistence.EntityManager;
-import java.security.Principal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 /**
- * {@code POST /orders} through the whole app: the partner stub, the dev Premium stub and the seeded database.
+ * {@code POST /orders} through the whole app: real sign-in with CSRF and Origin (#82), the partner stub and the seeded
+ * database. The loopback dev customer is off, so only a signed-in customer gets in.
  * Rolled back after each test, so the seed's row counts (SeedDataTest) stay as planned.
  */
-@SpringBootTest
+@SpringBootTest(properties = "cp.dev-customer.enabled=false")
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 @Import(TestcontainersConfiguration.class)
@@ -38,6 +42,11 @@ class OrderFlowTest {
     private static final String BONDI = "a0000000-0000-4000-8000-000000000004";
     private static final String SAIGON = "a0000000-0000-4000-8000-000000000001";
 
+    @DynamicPropertySource
+    static void authRedis(DynamicPropertyRegistry properties) {
+        SeedBrowser.useTestRedis(properties);
+    }
+
     @Autowired
     MockMvc mvc;
 
@@ -47,11 +56,26 @@ class OrderFlowTest {
     @Autowired
     EntityManager entities;
 
+    @Autowired
+    @Qualifier(RedisConfig.AUTH)
+    StringRedisTemplate authRedis;
+
+    @Autowired
+    ObjectMapper json;
+
+    private SeedBrowser liv() throws Exception {
+        return SeedBrowser.signIn(mvc, authRedis, json, "liv.parker@example.com");
+    }
+
+    private SeedBrowser premium() throws Exception {
+        return SeedBrowser.signIn(mvc, authRedis, json, "premium@example.com");
+    }
+
     @Test
     void standardCustomerGetsADraft() throws Exception {
         int before = draftsOf(A1);
 
-        mvc.perform(order(A1, HARBORVIEW, "room-harborview-twin", 1, 2))
+        mvc.perform(liv().post("/orders").content(order(HARBORVIEW, "room-harborview-twin", 1, 2)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.membershipAtQuote").value("STANDARD"))
@@ -68,7 +92,7 @@ class OrderFlowTest {
 
     @Test
     void premiumCustomerGetsTheTenPercentPackage() throws Exception {
-        mvc.perform(order(A2, BONDI, "room-bondi-double", 1, 2))
+        mvc.perform(premium().post("/orders").content(order(BONDI, "room-bondi-double", 1, 2)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.membershipAtQuote").value("PREMIUM"))
                 .andExpect(jsonPath("$.price.subtotal.amount").value(49_000))
@@ -86,7 +110,7 @@ class OrderFlowTest {
     void soldOutRoomIs409() throws Exception {
         int before = draftsOf(A1);
 
-        mvc.perform(order(A1, SAIGON, "room-last-one", 2, 2))
+        mvc.perform(liv().post("/orders").content(order(SAIGON, "room-last-one", 2, 2)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INSUFFICIENT_AVAILABILITY"));
 
@@ -95,37 +119,37 @@ class OrderFlowTest {
 
     @Test
     void invalidBodyIs400() throws Exception {
-        mvc.perform(order(A1, HARBORVIEW, "room-harborview-twin", 0, 2))
+        mvc.perform(liv().post("/orders").content(order(HARBORVIEW, "room-harborview-twin", 0, 2)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.details[0].field").value("quantity"));
     }
 
     @Test
-    void noCustomerIs401() throws Exception {
-        // Not from this computer, so the dev customer filter does not sign anyone in.
-        mvc.perform(order(null, HARBORVIEW, "room-harborview-twin", 1, 2).with(request -> {
-                    request.setRemoteAddr("10.0.0.1");
-                    return request;
-                }))
+    void nobodySignedInIs401EvenWithAValidCsrfToken() throws Exception {
+        mvc.perform(SeedBrowser.anonymous(mvc).post("/orders").content(order(HARBORVIEW, "room-harborview-twin", 1, 2)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ACCESS_TOKEN_INVALID"));
     }
 
-    private static MockHttpServletRequestBuilder order(String customerId, String providerId, String roomId,
-            int quantity, int adults) {
+    @Test
+    void signedInWithoutCsrfIs403AndNothingIsSaved() throws Exception {
+        SeedBrowser liv = liv();
+        int before = draftsOf(A1);
+
+        mvc.perform(liv.postWithoutCsrf("/orders").content(order(HARBORVIEW, "room-harborview-twin", 1, 2)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+
+        assertThat(draftsOf(A1)).isEqualTo(before);
+    }
+
+    private static String order(String providerId, String roomId, int quantity, int adults) {
         LocalDate checkIn = LocalDate.now().plusDays(30);
-        MockHttpServletRequestBuilder request = post("/orders")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"providerId":"%s","roomId":"%s","checkIn":"%s","checkOut":"%s",
-                         "quantity":%d,"adults":%d,"children":0}
-                        """.formatted(providerId, roomId, checkIn, checkIn.plusDays(2), quantity, adults));
-        if (customerId != null) {
-            Principal customer = () -> customerId;
-            request.principal(customer);
-        }
-        return request;
+        return """
+                {"providerId":"%s","roomId":"%s","checkIn":"%s","checkOut":"%s",
+                 "quantity":%d,"adults":%d,"children":0}
+                """.formatted(providerId, roomId, checkIn, checkIn.plusDays(2), quantity, adults);
     }
 
     private int draftsOf(String customerId) {

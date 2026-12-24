@@ -4,30 +4,43 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.nullValue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
-import java.security.Principal;
+import com.roomscanner.cp.shared.config.RedisConfig;
+import com.roomscanner.cp.shared.security.SeedBrowser;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
-/** My Bookings and one order, read from the seed (#30, docs/data/32-seed-data-plan.md): Liv's B1 to B12. */
-@SpringBootTest
+/**
+ * My Bookings and one order, read from the seed (#30, docs/data/32-seed-data-plan.md): Liv's B1 to B12.
+ * Liv signs in for real (#82); the loopback dev customer is off.
+ */
+@SpringBootTest(properties = "cp.dev-customer.enabled=false")
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 @Import(TestcontainersConfiguration.class)
 class BookingReadFlowTest {
 
-    private static final Principal LIV = () -> "10000000-0000-4000-8000-000000000001";
+
+    @DynamicPropertySource
+    static void authRedis(DynamicPropertyRegistry properties) {
+        SeedBrowser.useTestRedis(properties);
+    }
 
     @Autowired
     MockMvc mvc;
@@ -35,9 +48,23 @@ class BookingReadFlowTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    @Qualifier(RedisConfig.AUTH)
+    StringRedisTemplate authRedis;
+
+    @Autowired
+    ObjectMapper json;
+
+    private SeedBrowser liv;
+
+    @BeforeEach
+    void signIn() throws Exception {
+        liv = SeedBrowser.signIn(mvc, authRedis, json, "liv.parker@example.com");
+    }
+
     @Test
     void myBookingsPutsEverySeededBookingInItsGroup() throws Exception {
-        mvc.perform(get("/bookings/me").principal(LIV))
+        mvc.perform(liv.get("/bookings/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pendingActive[*].orderId").value(containsInAnyOrder(b(2), b(3), b(4), b(6), b(7))))
                 // No review module yet, so every finished confirmed stay waits for a review.
@@ -59,7 +86,7 @@ class BookingReadFlowTest {
 
     @Test
     void theDraftWithTheDeclinedCardShowsWhy() throws Exception {
-        mvc.perform(get("/orders/" + b(1)).principal(LIV))
+        mvc.perform(liv.get("/orders/" + b(1)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.paymentStatus").value("FAILED"))
@@ -70,7 +97,7 @@ class BookingReadFlowTest {
 
     @Test
     void aConfirmedOrderShowsItsBooking() throws Exception {
-        mvc.perform(get("/orders/" + b(7)).principal(LIV))
+        mvc.perform(liv.get("/orders/" + b(7)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.bookingRef").value("bkg_seed_b07"))
@@ -83,14 +110,34 @@ class BookingReadFlowTest {
     @Test
     void someoneElsesOrderIsNotFound() throws Exception {
         // B13 belongs to A2.
-        mvc.perform(get("/orders/" + b(13)).principal(LIV))
+        mvc.perform(liv.get("/orders/" + b(13)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
     }
 
     @Test
+    void nobodySignedInIs401() throws Exception {
+        mvc.perform(SeedBrowser.anonymous(mvc).get("/bookings/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ACCESS_TOKEN_INVALID"));
+        mvc.perform(SeedBrowser.anonymous(mvc).get("/orders/" + b(1)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anotherCustomerDoesNotSeeLivsBookings() throws Exception {
+        SeedBrowser premium = SeedBrowser.signIn(mvc, authRedis, json, "premium@example.com");
+        mvc.perform(premium.get("/orders/" + b(7)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
+        mvc.perform(premium.get("/bookings/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$..orderId").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(b(7)))));
+    }
+
+    @Test
     void anIdThatIsNotAUuidIsNotFound() throws Exception {
-        mvc.perform(get("/orders/not-a-uuid").principal(LIV))
+        mvc.perform(liv.get("/orders/not-a-uuid"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
     }
@@ -103,12 +150,12 @@ class BookingReadFlowTest {
     @Test
     void aCancellationPpAcceptedShowsTheCancelledBookingAndNoOpenCancellation() throws Exception {
         // B11: the customer cancelled and PP accepted (seed command C111).
-        mvc.perform(get("/orders/" + b(11)).principal(LIV))
+        mvc.perform(liv.get("/orders/" + b(11)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.cancellationStatus").hasJsonPath())
                 .andExpect(jsonPath("$.cancellationStatus").value(nullValue()));
-        mvc.perform(get("/bookings/me").principal(LIV))
+        mvc.perform(liv.get("/bookings/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.past[?(@.orderId == '" + b(11) + "')].cancellationStatus", contains(nullValue())));
     }
@@ -117,7 +164,7 @@ class BookingReadFlowTest {
     @Transactional // the commands below are rolled back
     void aCancellationPpRefusedShowsAsRejectedAndTheBookingKeepsItsStatus() throws Exception {
         cancelCommand(7, "REJECTED", "1 day");
-        mvc.perform(get("/orders/" + b(7)).principal(LIV))
+        mvc.perform(liv.get("/orders/" + b(7)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.cancellationStatus").value("REJECTED"));
@@ -128,10 +175,10 @@ class BookingReadFlowTest {
     void theLatestCancelCommandCountsAndAWaitingOneShowsAsRequested() throws Exception {
         cancelCommand(7, "REJECTED", "1 day");
         cancelCommand(7, "SENT", "0 seconds");
-        mvc.perform(get("/orders/" + b(7)).principal(LIV))
+        mvc.perform(liv.get("/orders/" + b(7)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cancellationStatus").value("REQUESTED"));
-        mvc.perform(get("/bookings/me").principal(LIV))
+        mvc.perform(liv.get("/bookings/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pendingActive[?(@.orderId == '" + b(7) + "')].cancellationStatus",
                         contains("REQUESTED")));
