@@ -47,6 +47,16 @@ public class ApiExceptionHandler {
         return status(HttpStatus.INTERNAL_SERVER_ERROR, ErrorResponse.of("INTERNAL_ERROR", "Unexpected server error."));
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ErrorResponse> oversizedUpload() {
+        return status(HttpStatus.PAYLOAD_TOO_LARGE, ErrorResponse.of("FILE_TOO_LARGE", "Upload too large."));
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+    ResponseEntity<ErrorResponse> malformedUpload() {
+        return status(HttpStatus.BAD_REQUEST, ErrorResponse.of("VALIDATION_FAILED", "Expected one file."));
+    }
+
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorResponse> handleApi(ApiException e) {
         return ResponseEntity.status(e.status()).headers(e.headers()).body(e.toResponse());
