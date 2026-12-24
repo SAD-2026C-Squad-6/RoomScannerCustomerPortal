@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { CityRibbon, FeaturedStays, HomeHero, HowItWorks, PremiumBand } from '../index'
+import { useAuthStore } from '../../../shared/state/authStore'
+import { useMembershipStore } from '../../../shared/state/membershipStore'
+import { CityRibbon, ExploreLinks, FeaturedStays, HomeHero, HowItWorks, PremiumBand } from '../index'
 
 function Search() {
   const { search } = useLocation()
@@ -14,6 +16,7 @@ function renderHome() {
       <HomeHero />
       <CityRibbon />
       <FeaturedStays />
+      <ExploreLinks />
       <HowItWorks />
       <PremiumBand />
     </>
@@ -31,7 +34,11 @@ function renderHome() {
 }
 
 describe('home page', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    useAuthStore.setState({ accessToken: null, role: null })
+    useMembershipStore.getState().clearMembership()
+  })
 
   it('shows the hero title, the steps and the Premium invitation', () => {
     renderHome()
@@ -85,5 +92,29 @@ describe('home page', () => {
     const ribbon = await screen.findByRole('navigation', { name: 'Cities' })
     const sydney = await within(ribbon).findByRole('link', { name: 'Sydney, Australia' })
     expect(sydney.getAttribute('href')).toMatch(/^\/search\?cityId=AU-SYD&checkIn=/)
+  })
+
+  it('a guest gets links to search, events and sign-up, and the Premium invitation', () => {
+    renderHome()
+    const explore = screen.getByRole('region', { name: 'Where would you like to go?' })
+    const hrefs = within(explore).getAllByRole('link').map((link) => link.getAttribute('href'))
+    expect(hrefs).toEqual(['/search', '/events', '/register'])
+    expect(screen.getByRole('link', { name: 'Discover Premium' })).toBeTruthy()
+  })
+
+  it('a signed-in customer is welcomed back and gets My bookings instead of sign-up', () => {
+    useAuthStore.setState({ accessToken: 'token', role: 'CUSTOMER' })
+    renderHome()
+    expect(screen.getByText('Welcome back')).toBeTruthy()
+    const explore = screen.getByRole('region', { name: 'Where would you like to go?' })
+    expect(within(explore).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/search', '/events', '/bookings'])
+  })
+
+  it('a Premium customer is not asked to buy Premium again', () => {
+    useAuthStore.setState({ accessToken: 'token', role: 'CUSTOMER' })
+    useMembershipStore.getState().setMembership({ isPremium: true })
+    renderHome()
+    expect(screen.queryByRole('link', { name: 'Discover Premium' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'See regional events' }).getAttribute('href')).toBe('/events')
   })
 })
