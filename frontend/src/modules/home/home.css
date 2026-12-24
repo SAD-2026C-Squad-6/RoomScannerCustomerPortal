@@ -1,0 +1,768 @@
+/* Styles of the home page (modules/home). Same layers and theme variables as styles/global.css. */
+
+/* This file can reach the browser before global.css, so it names the layers in Tailwind's order first. */
+@layer theme, base, components, utilities;
+
+@layer base {
+  body {
+    overflow-x: clip; /* full-width bands use 100vw */
+  }
+}
+
+@layer components {
+  /* A band that leaves the page width and runs from edge to edge. */
+  .rs-bleed {
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+  }
+
+  /* Hero: the same emerald band as the header, with a slow aurora of gold and green behind it. */
+  .rs-hero {
+    --rs-accent: var(--rs-band-gold);
+    --rs-gold-ink: var(--rs-band-gold);
+    --rs-metal-dark: #a88327;
+    --rs-metal-mid: #d9b54e;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background:
+      radial-gradient(60rem 30rem at 75% 40%, rgb(var(--rs-glow) / 0.18), transparent 60%),
+      linear-gradient(180deg, var(--rs-band), color-mix(in srgb, var(--rs-band) 75%, #000));
+    color: var(--rs-on-band);
+  }
+  /* a faint pattern of arches */
+  .rs-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0.07;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='64'%3E%3Cpath d='M8 64V28a20 20 0 0 1 40 0v36' fill='none' stroke='%23e3c260' stroke-width='1'/%3E%3C/svg%3E");
+    mask-image: linear-gradient(180deg, #000, transparent 85%);
+  }
+  .rs-hero-aurora {
+    position: absolute;
+    inset: -40%;
+    z-index: -1;
+    background: conic-gradient(from 0deg at 60% 50%, transparent 0deg, rgb(var(--rs-glow) / 0.22) 60deg, transparent 120deg, rgb(60 160 120 / 0.25) 200deg, transparent 280deg);
+    filter: blur(60px);
+    animation: rs-spin 28s linear infinite;
+  }
+  .rs-hero-eyebrow,
+  .rs-home-eyebrow {
+    margin: 0 0 1rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--rs-gold-ink);
+  }
+  .rs-hero-title {
+    margin: 0;
+    font-size: clamp(2.75rem, 6vw, 4.75rem);
+    line-height: 1.02;
+    color: var(--rs-on-band);
+  }
+  .rs-hero-lead {
+    margin: 1.25rem 0 2rem;
+    max-width: 34rem;
+    font-size: 1.125rem;
+    color: var(--rs-band-muted);
+  }
+  .rs-hero-copy > * {
+    animation: rs-rise-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .rs-hero-copy > :nth-child(2) {
+    animation-delay: 120ms;
+  }
+  .rs-hero-copy > :nth-child(3) {
+    animation-delay: 240ms;
+  }
+  .rs-hero-copy > :nth-child(4) {
+    animation-delay: 360ms;
+  }
+
+  /* the glass search panel */
+  .rs-hero-search {
+    padding: 1.1rem;
+    border-radius: 1.25rem;
+    border: 1px solid var(--rs-band-line);
+    background: rgb(255 255 255 / 0.05);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+  .rs-hero-input {
+    border: 1px solid var(--rs-band-line);
+    background-color: rgb(0 0 0 / 0.22);
+    color: var(--rs-on-band);
+    color-scheme: dark;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .rs-hero-input:focus {
+    outline: none;
+    border-color: var(--rs-band-gold);
+    box-shadow: 0 0 0 3px rgb(var(--rs-glow) / 0.25);
+  }
+  .rs-hero-input option {
+    background: var(--rs-band);
+    color: var(--rs-on-band);
+  }
+  .rs-hero-submit {
+    position: relative;
+    overflow: hidden;
+  }
+  .rs-hero-submit::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+    transform: translateX(-120%);
+    animation: rs-sweep 3.6s ease-in-out infinite 1.2s;
+  }
+
+  /* ── the 3D scene ── */
+  .rs-scene {
+    --rs-tilt-x: 0deg;
+    --rs-tilt-y: 0deg;
+    position: relative;
+    height: clamp(22rem, 42vw, 32rem);
+    perspective: 1100px;
+  }
+  .rs-scene-stage {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transform: rotateY(var(--rs-tilt-x)) rotateX(var(--rs-tilt-y));
+    transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    animation: rs-sway 9s ease-in-out infinite;
+  }
+  .rs-scene[data-tilting] .rs-scene-stage {
+    animation-play-state: paused;
+    transition-duration: 120ms;
+  }
+  .rs-scene-halo {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 85%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgb(var(--rs-glow) / 0.45), rgb(var(--rs-glow) / 0.08) 45%, transparent 70%);
+    transform: translate(-50%, -50%) translateZ(-120px);
+    animation: rs-breathe 5s ease-in-out infinite;
+  }
+  .rs-scene-facade {
+    position: absolute;
+    left: 50%;
+    bottom: 4%;
+    height: 88%;
+    transform: translateX(-50%) translateZ(0);
+    filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.5));
+  }
+  .rs-scene-window {
+    fill: #e9c65e;
+    opacity: 0.25;
+    animation: rs-window 5s ease-in-out infinite;
+  }
+  .rs-scene-doorglow {
+    animation: rs-breathe 4s ease-in-out infinite;
+  }
+  /* a tilted gold ring that turns around the building */
+  .rs-scene-ring {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 92%;
+    aspect-ratio: 1;
+    margin-left: -46%;
+    margin-top: -46%;
+    border-radius: 50%;
+    border: 1.5px solid rgb(var(--rs-glow) / 0.55);
+    box-shadow: 0 0 24px rgb(var(--rs-glow) / 0.25);
+    transform-style: preserve-3d;
+    animation: rs-orbit 16s linear infinite;
+  }
+  .rs-scene-ring-gem {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: linear-gradient(135deg, #fff4cf, var(--rs-metal-mid));
+    transform: rotate(45deg);
+    box-shadow: 0 0 14px 3px rgb(var(--rs-glow) / 0.7);
+  }
+  .rs-scene-ring-gem:nth-child(1) {
+    top: -6px;
+    left: calc(50% - 6px);
+  }
+  .rs-scene-ring-gem:nth-child(2) {
+    bottom: 14%;
+    left: 5%;
+  }
+  .rs-scene-ring-gem:nth-child(3) {
+    bottom: 14%;
+    right: 5%;
+  }
+  /* glass cards floating in front, each on its own depth */
+  .rs-scene-card {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    border: 1px solid var(--rs-band-line);
+    background: rgb(12 30 24 / 0.72);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.7);
+    color: var(--rs-on-band);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+  .rs-scene-card strong {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: 1.2rem;
+    color: var(--rs-band-gold);
+  }
+  .rs-scene-card span span {
+    color: var(--rs-band-muted);
+  }
+  .rs-scene-card-rating {
+    top: 12%;
+    left: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    transform: translateZ(90px);
+    animation: rs-bob 6s ease-in-out infinite;
+  }
+  .rs-scene-card-key {
+    right: 0;
+    bottom: 14%;
+    transform: translateZ(140px);
+    animation: rs-bob 7s ease-in-out infinite -2s;
+    color: var(--rs-band-gold);
+  }
+  .rs-scene-stars {
+    display: flex;
+    gap: 2px;
+    color: var(--rs-band-gold);
+    filter: drop-shadow(0 0 4px rgb(var(--rs-glow) / 0.8));
+  }
+  .rs-scene-dust span {
+    position: absolute;
+    bottom: 0;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #fff1bf;
+    box-shadow: 0 0 8px 2px rgb(var(--rs-glow) / 0.7);
+    opacity: 0;
+    animation: rs-dust 7s linear infinite;
+  }
+
+  /* ── city ribbon ── */
+  .rs-ribbon {
+    overflow: hidden;
+    border-block: 1px solid var(--rs-line);
+    background: linear-gradient(90deg, var(--rs-subtle), var(--rs-surface), var(--rs-subtle));
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .rs-ribbon-track {
+    display: flex;
+    width: max-content;
+    animation: rs-marquee 40s linear infinite;
+  }
+  .rs-ribbon:hover .rs-ribbon-track,
+  .rs-ribbon:focus-within .rs-ribbon-track {
+    animation-play-state: paused;
+  }
+  .rs-ribbon-row {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rs-ribbon-row li {
+    display: flex;
+    align-items: center;
+  }
+  .rs-ribbon-row a {
+    padding: 1.1rem 2.2rem;
+    font-family: var(--font-heading);
+    font-size: 1.45rem;
+    font-weight: 600;
+    font-style: italic;
+    color: var(--rs-heading);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 150ms ease;
+  }
+  .rs-ribbon-row a:hover {
+    color: var(--rs-gold-ink);
+  }
+  .rs-ribbon-gem {
+    width: 8px;
+    height: 8px;
+    transform: rotate(45deg);
+    background: var(--rs-gold);
+  }
+
+  /* ── sections ── */
+  .rs-home-section {
+    padding-block: 5rem 1rem;
+  }
+  .rs-home-rule {
+    display: block;
+    width: 7rem;
+    height: 1px;
+    margin: 1.1rem auto 0;
+    background: linear-gradient(90deg, transparent, var(--rs-gold), transparent);
+    position: relative;
+  }
+  .rs-home-rule::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -4px;
+    width: 8px;
+    height: 8px;
+    background: var(--rs-gold);
+    transform: translateX(-50%) rotate(45deg);
+  }
+  .rs-home-section[data-shown='false'] :is(.rs-stay-card, .rs-step, header, .rs-premium-band) {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  .rs-home-section :is(.rs-stay-card, .rs-step, header, .rs-premium-band) {
+    transition: opacity 800ms ease, transform 800ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition-delay: var(--rs-delay, 0ms);
+  }
+
+  /* featured stay cards */
+  .rs-stay-card {
+    --rs-tilt-x: 0deg;
+    --rs-tilt-y: 0deg;
+    position: relative;
+    perspective: 900px;
+  }
+  .rs-stay-card-inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1rem 1rem 1.4rem;
+    border-radius: 1.5rem;
+    border: 1px solid var(--rs-line-soft);
+    background: var(--rs-surface);
+    box-shadow: 0 20px 50px -30px rgb(40 30 10 / 0.45);
+    transform: rotateY(var(--rs-tilt-x)) rotateX(var(--rs-tilt-y));
+    transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 300ms ease, border-color 300ms ease;
+  }
+  .rs-stay-card[data-tilting] .rs-stay-card-inner {
+    transition-duration: 100ms, 300ms, 300ms;
+    border-color: color-mix(in srgb, var(--rs-gold) 55%, transparent);
+    box-shadow: 0 34px 70px -30px rgb(40 30 10 / 0.6), 0 0 0 1px rgb(var(--rs-glow) / 0.25);
+  }
+  .rs-stay-glare {
+    position: absolute;
+    inset: 0;
+    border-radius: 1.5rem;
+    pointer-events: none;
+    background: radial-gradient(22rem circle at var(--rs-glare-x, 50%) var(--rs-glare-y, 0%), rgb(255 241 191 / 0.28), transparent 45%);
+    opacity: 0;
+    transition: opacity 300ms ease;
+  }
+  .rs-stay-card[data-tilting] .rs-stay-glare {
+    opacity: 1;
+  }
+  .rs-stay-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--rs-accent);
+    text-decoration: none;
+  }
+  .rs-stay-link span {
+    transition: transform 200ms ease;
+  }
+  .rs-stay-link:hover span {
+    transform: translateX(5px);
+  }
+  /* the card is a link from edge to edge */
+  .rs-stay-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 1.5rem;
+  }
+  .rs-skeleton {
+    background: linear-gradient(100deg, var(--rs-subtle) 30%, var(--rs-surface) 50%, var(--rs-subtle) 70%);
+    background-size: 300% 100%;
+    animation: rs-shimmer 1.6s linear infinite;
+  }
+
+  /* steps */
+  .rs-steps {
+    position: relative;
+    display: grid;
+    gap: 3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: center;
+  }
+  @media (min-width: 768px) {
+    .rs-steps {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    /* the gold line between the arches, drawn when the section comes into view */
+    .rs-steps::before {
+      content: '';
+      position: absolute;
+      top: 2.75rem;
+      left: 16%;
+      right: 16%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--rs-gold), transparent);
+      transform: scaleX(0);
+      transition: transform 1400ms ease 300ms;
+    }
+    .rs-home-section[data-shown='true'] .rs-steps::before {
+      transform: scaleX(1);
+    }
+  }
+  .rs-step-arch {
+    position: relative;
+    z-index: 1;
+    display: inline-grid;
+    place-items: end center;
+    width: 4.5rem;
+    height: 5.5rem;
+    padding-bottom: 1rem;
+    border-radius: 999px 999px 0.5rem 0.5rem;
+    border: 1.5px solid var(--rs-gold);
+    background: var(--rs-bg);
+    box-shadow: 0 0 0 6px var(--rs-bg), 0 0 30px -6px rgb(var(--rs-glow) / 0.6);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--rs-gold-ink);
+  }
+
+  /* Premium band with a ring of gold light running round its edge */
+  .rs-premium-band {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 2rem;
+    padding: 2px;
+    background: var(--rs-premium);
+    --rs-gold-ink: var(--rs-band-gold);
+    --rs-metal-dark: #a88327;
+    --rs-metal-mid: #d9b54e;
+  }
+  .rs-premium-band::before {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    z-index: -2;
+    background: conic-gradient(from 0deg, transparent 0deg, var(--rs-metal-light) 40deg, transparent 90deg, transparent 180deg, var(--rs-metal-mid) 220deg, transparent 270deg);
+    animation: rs-spin 7s linear infinite;
+  }
+  .rs-premium-band::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    z-index: -1;
+    border-radius: calc(2rem - 2px);
+    background:
+      radial-gradient(40rem 20rem at 85% 50%, rgb(var(--rs-glow) / 0.16), transparent 60%),
+      var(--rs-premium);
+  }
+  .rs-premium-band h2 {
+    color: var(--rs-on-premium);
+  }
+  .rs-perk-gem {
+    flex-shrink: 0;
+    width: 9px;
+    height: 9px;
+    transform: rotate(45deg);
+    background: linear-gradient(135deg, var(--rs-metal-light), var(--rs-metal-mid));
+    box-shadow: 0 0 10px rgb(var(--rs-glow) / 0.7);
+  }
+  .rs-member-card {
+    --rs-tilt-x: 0deg;
+    --rs-tilt-y: -6deg;
+    width: min(22rem, 100%);
+    aspect-ratio: 1.586;
+    perspective: 900px;
+  }
+  .rs-member-card-face {
+    position: relative;
+    display: grid;
+    height: 100%;
+    padding: 1.4rem 1.6rem;
+    grid-template-rows: auto 1fr auto auto;
+    border-radius: 1.1rem;
+    overflow: hidden;
+    color: #1a1408;
+    background: linear-gradient(135deg, #f6dd8a 0%, #c99a2e 35%, #f3d77c 55%, #a87d17 100%);
+    box-shadow: 0 40px 60px -30px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.6);
+    transform: rotateY(var(--rs-tilt-x)) rotateX(var(--rs-tilt-y));
+    transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    animation: rs-bob 6s ease-in-out infinite;
+  }
+  .rs-member-card[data-tilting] .rs-member-card-face {
+    transition-duration: 100ms;
+    animation-play-state: paused;
+  }
+  .rs-member-card-face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.65) 50%, transparent 65%);
+    transform: translateX(-120%);
+    animation: rs-sweep 4.5s ease-in-out infinite;
+  }
+  .rs-member-card-chip {
+    width: 2.6rem;
+    height: 2rem;
+    border-radius: 0.4rem;
+    background: linear-gradient(135deg, #fff3c4, #b8902c);
+    border: 1px solid rgb(26 20 8 / 0.35);
+  }
+  .rs-member-card-brand {
+    align-self: end;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    font-size: 0.95rem;
+  }
+  .rs-member-card-tier {
+    font-family: var(--font-heading);
+    font-style: italic;
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .rs-member-card-line {
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    opacity: 0.75;
+  }
+}
+
+@keyframes rs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rs-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes rs-sweep {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+@keyframes rs-sway {
+  0%,
+  100% {
+    transform: rotateY(-7deg) rotateX(3deg);
+  }
+  50% {
+    transform: rotateY(7deg) rotateX(-2deg);
+  }
+}
+@keyframes rs-orbit {
+  from {
+    transform: rotateX(72deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(72deg) rotateZ(360deg);
+  }
+}
+@keyframes rs-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -10px;
+  }
+}
+@keyframes rs-window {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  40%,
+  70% {
+    opacity: 0.95;
+  }
+}
+@keyframes rs-dust {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-28rem) scale(1);
+    opacity: 0;
+  }
+}
+@keyframes rs-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes rs-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-hero-aurora,
+  .rs-hero-copy > *,
+  .rs-hero-submit::after,
+  .rs-scene-stage,
+  .rs-scene-halo,
+  .rs-scene-window,
+  .rs-scene-doorglow,
+  .rs-scene-ring,
+  .rs-scene-card,
+  .rs-scene-dust span,
+  .rs-premium-band::before,
+  .rs-member-card-face,
+  .rs-member-card-face::after,
+  .rs-skeleton {
+    animation: none;
+  }
+  .rs-scene-ring {
+    transform: rotateX(72deg);
+  }
+  .rs-ribbon-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+  }
+  .rs-ribbon-row[aria-hidden] {
+    display: none;
+  }
+  .rs-home-section[data-shown='false'] :is(.rs-stay-card, .rs-step, header, .rs-premium-band) {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rs-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    scale: 0.96;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.04;
+  }
+}
+
+/* Home hero by day: ivory and gold like the rest of the page, not a green band. The hero's rules use the band
+   colours, so by day they are pointed at the ivory theme here; only the building in the scene stays emerald. */
+@layer components {
+  .rs-hero-error {
+    color: #f4b4aa;
+  }
+  :root:not([data-theme='night']) .rs-hero {
+    --rs-band: var(--rs-bg);
+    --rs-on-band: var(--rs-heading);
+    --rs-band-muted: var(--rs-muted);
+    --rs-band-gold: #86650f;
+    --rs-band-line: var(--rs-line);
+    --rs-metal-dark: #7a5a12;
+    --rs-metal-mid: #a87d17;
+    background:
+      radial-gradient(55rem 28rem at 75% 40%, rgb(var(--rs-glow) / 0.28), transparent 60%),
+      radial-gradient(40rem 20rem at 10% 0%, rgb(var(--rs-glow) / 0.14), transparent 60%),
+      linear-gradient(180deg, var(--rs-bg), #f4ecda);
+    border-bottom: 1px solid var(--rs-line);
+  }
+  :root:not([data-theme='night']) .rs-hero::before {
+    opacity: 0.12;
+  }
+  :root:not([data-theme='night']) .rs-hero-aurora {
+    background: conic-gradient(from 0deg at 60% 50%, transparent 0deg, rgb(var(--rs-glow) / 0.3) 60deg, transparent 130deg, rgb(var(--rs-glow) / 0.18) 220deg, transparent 290deg);
+  }
+  :root:not([data-theme='night']) .rs-hero-search {
+    background: rgb(255 255 255 / 0.75);
+    box-shadow: 0 24px 50px -30px rgb(90 70 20 / 0.45), inset 0 1px 0 #fff;
+  }
+  :root:not([data-theme='night']) .rs-hero-input {
+    background-color: var(--rs-surface);
+    color: var(--rs-text);
+    color-scheme: light;
+  }
+  :root:not([data-theme='night']) .rs-hero-input option {
+    background: var(--rs-surface);
+    color: var(--rs-text);
+  }
+  :root:not([data-theme='night']) .rs-hero-error {
+    color: var(--rs-danger);
+  }
+  :root:not([data-theme='night']) .rs-scene-card {
+    background: rgb(255 255 255 / 0.86);
+    box-shadow: 0 18px 40px -18px rgb(90 70 20 / 0.45);
+  }
+  :root:not([data-theme='night']) .rs-scene-dust span {
+    background: var(--rs-gold);
+    box-shadow: 0 0 6px 1px rgb(var(--rs-glow) / 0.8);
+  }
+  :root:not([data-theme='night']) .rs-scene-facade {
+    filter: drop-shadow(0 30px 30px rgb(60 45 10 / 0.35));
+  }
+}
+
+/* The hero's city list draws its own arrow, set in from the edge like the calendar icon of the date boxes. */
+@layer components {
+  /* background-color only in the rules above, so they never wipe out this arrow (a repeat of it looked like stripes) */
+  select.rs-hero-input {
+    appearance: none;
+    padding-right: 2.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23c7a653' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 12px 8px;
+  }
+  :root:not([data-theme='night']) select.rs-hero-input {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2386650f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+@layer components {
+  .rs-scene-card-rating {
+    max-width: 15rem;
+  }
+  .rs-scene-card-rating > span:last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--rs-band-muted);
+  }
+}
+
