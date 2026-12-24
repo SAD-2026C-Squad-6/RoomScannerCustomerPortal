@@ -338,6 +338,8 @@ later still. Nhật Anh's module asks again at both moments, through the same AP
 // in EventApi
 // Empty when the favourite is gone, Premium is inactive, the event is cancelled or over,
 // or its version changed since notify_at was worked out (decision E3).
+// Holds a share lock on the event until the caller's transaction ends (#111): call it inside the
+// transaction that saves the notice, so an admin edit waits until the notice is committed.
 Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now);
 
 record NotifiableFavorite(

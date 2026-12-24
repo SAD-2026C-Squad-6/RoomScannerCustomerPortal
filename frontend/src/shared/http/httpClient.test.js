@@ -173,6 +173,24 @@ describe('cookie session (#40)', () => {
     expect(useAuthStore.getState().accessToken).toBeNull()
   })
 
+  it('keeps the session after a refresh refused with 429 AUTH_RATE_LIMITED, and does not send it again by itself', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let refreshCalls = 0
+    server.use(
+      http.get(url('/private'), expired),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return HttpResponse.json({ code: 'AUTH_RATE_LIMITED', message: 'Too many attempts.' }, {
+          status: 429,
+          headers: { 'Retry-After': '30' },
+        })
+      }),
+    )
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 429, retryAfterSeconds: 30 })
+    expect(refreshCalls).toBe(1)
+    expect(useAuthStore.getState().accessToken).toBe('old') // the cookie was not used: still signed in
+  })
+
   it('does not refresh for a 401 that is not about an expired token', async () => {
     useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
     let refreshCalls = 0

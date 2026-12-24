@@ -42,6 +42,22 @@ values in our test data.
 providers, with `scope: ["OVERALL"]`, and return one short entry per provider (overall rating and review count). We'll
 build it with our review service and put the exact shape in our contract.
 
+## Three more questions from us
+
+**F1. Names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
+`roomType` and `images`, as in your room list? We keep a copy of the room with the order (so My Bookings still shows
+it if the room changes later), and the quote is the only answer we have at that moment.
+
+**F2. Room list for another city or type.** When we ask for a provider's rooms (`catalogue.provider.get`) with a
+`cityId` or a provider type that doesn't match that provider, could you answer with an empty list
+(`ok: true`, no rooms) instead of an error? An unknown `providerId` would still be `NOT_FOUND`.
+
+**F3. Ratings for several providers: key and failures.** For your request with `providerIds` (up to 50), we
+propose: the message key is the `correlationId` (there is no single `providerId` to use); the answer is all or
+nothing, so if we can't read the ratings of any one provider, the whole request gets `REVIEW_READ_UNAVAILABLE` and
+you send it again later; a provider with no reviews is not a failure and gets empty statistics (`count: 0`,
+`average: null`). Is that OK?
+
 ## Still to come from you
 
 - The broker address for the demo (A1).
