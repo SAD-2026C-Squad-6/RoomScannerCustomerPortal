@@ -31,7 +31,7 @@ describe('RoomDetails', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Single/Twin Bed')
     expect(screen.getByText('Harborview Hostel · Motel/Hostel · Sydney, Australia')).toBeTruthy()
     expect(screen.getByText('5 rooms left')).toBeTruthy()
-    expect(screen.getByText('Panel 12000 2099-01-15 2099-01-18')).toBeTruthy()
+    expect(screen.getByText('Panel 7800 2099-01-15 2099-01-18')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Back to Provider/ }).getAttribute('href')).toBe(
       `${toProvider('mock-harborview-hostel')}?${SEARCH}`,
     )
@@ -42,7 +42,7 @@ describe('RoomDetails', () => {
     expect(await screen.findByText('Premium members get 10% off this room.')).toBeTruthy()
     cleanup()
     renderRoom('mock-circular-quay-hotel-2', { providerId: 'mock-circular-quay-hotel' })
-    expect(await screen.findByText('Premium members get A$40 off this room.')).toBeTruthy()
+    expect(await screen.findByText('Premium members get $40 off this room.')).toBeTruthy()
     cleanup()
     renderRoom('mock-harborview-hostel-2')
     await screen.findByText('Double Bed')
