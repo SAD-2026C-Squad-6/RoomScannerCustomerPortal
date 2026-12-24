@@ -1,0 +1,48 @@
+import { useSearchParams } from 'react-router-dom'
+import { usePolling } from '../../../shared/hooks/usePolling'
+import { useBookingDraftStore } from '../../../shared/state/bookingDraftStore'
+import { paymentAttempt } from '../services/paymentAttempt'
+import { paymentStatusService } from '../services/paymentStatusService'
+
+// Hook layer (FE-L03): the result of a booking payment (#43 §3.2 – §4). Coming back from Stripe proves nothing:
+// only the backend's paymentStatus counts.
+// state: 'processing' | 'succeeded' | 'failed' | 'cancelled' | 'slow' | 'notStarted' | 'notFound' | 'error'
+
+const STATES = { PENDING: 'processing', SUCCEEDED: 'succeeded', FAILED: 'failed', NOT_STARTED: 'notStarted' }
+
+export function usePaymentStatus() {
+  const [params] = useSearchParams()
+  const orderId = params.get('orderId')
+  const isCancelled = params.get('cancelled') === 'true'
+  const draft = useBookingDraftStore((store) => store.draft)
+
+  const { answer, error, hasTimedOut, checkAgain } = usePolling({
+    isEnabled: Boolean(orderId) && !isCancelled,
+    ask: async () => {
+      const order = await paymentStatusService.getOrder(orderId)
+      if (order.paymentStatus === 'SUCCEEDED') {
+        // The draft is finished only now (FP5). Another booking's draft stays.
+        const { draft: current, clearDraft } = useBookingDraftStore.getState()
+        if (current?.orderId === orderId) clearDraft()
+        paymentAttempt.forget(orderId)
+      }
+      return { order, isHoldOver: Date.parse(order.expiresAt) <= Date.now() }
+    },
+    isPending: ({ order }) => order.paymentStatus === 'PENDING',
+  })
+
+  let state = STATES[answer?.order.paymentStatus] ?? 'processing'
+  if (isCancelled) state = 'cancelled'
+  else if (!orderId || error?.status === 404) state = 'notFound'
+  else if (error) state = 'error'
+  else if (hasTimedOut) state = 'slow'
+
+  return {
+    orderId,
+    state,
+    // On "cancelled" nothing is asked, so the summary comes from the draft.
+    order: answer?.order ?? (draft?.orderId === orderId ? draft : null),
+    isHoldOver: answer?.isHoldOver ?? false,
+    checkAgain,
+  }
+}

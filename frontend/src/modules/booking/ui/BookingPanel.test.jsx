@@ -22,7 +22,7 @@ function renderPanel(props = {}) {
   render(<RouterProvider router={router} />)
 }
 
-const signIn = () => useAuthStore.getState().setSession({ accessToken: 't', refreshToken: 'r', role: 'CUSTOMER' })
+const signIn = () => useAuthStore.getState().setSession({ accessToken: 't', role: 'CUSTOMER' })
 
 describe('BookingPanel', () => {
   beforeEach(() => {

@@ -11,7 +11,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 - When you've done your part, tick it `[x]`. When a whole topic is finished, move it to **Done** with the date.
 - A new rule or decision goes into `docs/team-rules.md`, not here.
 
-**Last updated:** 16 Dec 2026
+**Last updated:** 24 Dec 2026
 
 ---
 
@@ -19,21 +19,28 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 
 | Who | What | Details |
 |---|---|---|
-| **Ngọc Tài** | Follow up Team 11's answers to the questions file (sent 16 Dec, asked by Mon 21); record them and update the plans | [Team 11](#team-11-and-kafka) |
-| | After PR #70 merges: copy the five contract and agreement files to `SharedDocumentation`; contract lock 2 once Team 11 answers (by Fri 1 Jan) | [Contracts](#api-contract-lock) |
+| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Send Hùng the replies file and our test-booking list (B2); contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
+| | PR #70 waits on **you**: Minh's four points from 16 Dec (Premium checkout wording now settled by #112, cancellation-refused notice, mark C5 / C8 as proposals, event example a day late); then copy the five files to `SharedDocumentation`; contract lock 2 once Team 11 answers (by Fri 1 Jan) | [Contracts](#api-contract-lock) |
+| | Create the shared Mailtrap sandbox inbox and send each member the login privately on Discord (decided 22 Dec, PR #111) | [Code notes](#code-notes) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
-| | Minutes: sprint review + retro (card #13), Sprint 3 planning, stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
+| | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Sprint 4 plan agreed 23 Dec (`sprint planning #4 (23-12).md`); cards #117 – #139 created, #102 moved in. Stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
+| | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | #79: the quote checks from Minh's PR #103 review; dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
+| | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
+| | Dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
-| | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
-| | Real `AccountApi.emailOf` is in PR #96 (`IdentityQueries`); still remove the dev stub's `emailOf` so dev uses it too. #104 and #107 are merged: rebase #96 and #97 on `dev` (the `CpBackendApplicationTests` fix below), mark them ready | [Code notes](#code-notes) |
-| | Review PR #110 (#80 search, card reviewer): question 1 is yours (`LoginSource` for the visitor's address), plus Tài's 4 code points to check and post | [Code notes](#code-notes) |
+| | #38 plan merged (PR #98, 24 Dec). With Tài: agree the joint test slot with Team 11 (our targets: connection 26 – 27 Dec, full booking 29 – 30 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
+| | #96 merged (23 Dec): take #97 off draft (sync with `dev` first) | [Code notes](#code-notes) |
+| | Approve PR #110 (Nhật Anh fixed your last two points; asked 22 Dec) and review PR #111 (#88, added as reviewer 22 Dec) | [Code notes](#code-notes) |
+| | Review PR #114 (#79 orders and My Bookings, backend reviewer) | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | Code of the Premium & events module (#73, #84, #85): `BookingPaymentApi` is on `dev` now (#93), take it as a normal constructor parameter | [Code notes](#code-notes) |
-| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 open. #88 in progress | [Seed and dev user](#seed-and-dev-user) |
+| **Edward** | Review PR #114 (#79, frontend use: the 7f / 7g / 7j answers the booking pages read) | [Code notes](#code-notes) |
+| | PR #113 (#85): Nhật Anh's approval was dismissed (base changed); with Nhật Anh, settle Minh's #111 + #113 points (retry transaction, `@MockitoBean EventApi` test setup) before either merges | [Code notes](#code-notes) |
+| | Docker evidence on #73, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111 waits for Minh's review | [Seed and dev user](#seed-and-dev-user) |
+| | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
 | | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); **Write review** must say which booking (#46); reset `hasChanged` when All reviews closes | [Open design PRs](#open-design-prs) |
@@ -50,11 +57,56 @@ off. Sprint 3 is not affected (it uses the PP stub); the Kafka link from 22 Dec 
 Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one file is what we send.
 
 - [x] **Tài:** questions file and a short chat message sent (16 Dec), answers asked by **Mon 21 Dec**.
-- [ ] **Tài:** record Team 11's answers in the file; then finish PR #66 (#37 §12) and the hosting record (#38 §8).
-  A1 is answered: we connect over LAN. Most urgent now: a joint test date (A4) and the login method (A2).
+- [x] **Team 11 answered** (21 Dec, file returned with answers; Hùng's chat 22 Dec: four amenities, USD). Recorded in
+  `docs/team11-qna-questions-note.md` with our replies of 22 Dec. **Decided by Tài, 22 Dec:** room prices in **USD**
+  (cents) with Team 11's UUID room and package ids; amenities are **four** (`FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`,
+  `PETS_ALLOWED`); we create `cp.events`; we accept a late `event.notification`; resent reads are re-run, not saved; we
+  send our test bookings (B2); yes to ratings for several providers at once (E1, up to 50).
+- **Decided by Tài, 22 Dec: Kafka (Ultimo) for every call between CP and PP, both directions** (Team 11's contract v2.1
+  already works this way; their Catalogue has no REST for us). No partner REST and no `X-Service-Auth`. Our replies are
+  in `docs/team11-qna-replies.md` (the short file we send; the full questions file keeps their answers).
+- [ ] **Tài (contract lock 2):** remove the partner REST rows from the External contract and the Endpoints file (search,
+  rooms, cities, quotes, bookings, cancel, review eligibility, `POST /booking-outcomes`, rating stats) and the
+  `X-Service-Auth` rule; Kafka becomes the only transport. Check #110 and #114 (partner stub only, no REST client yet).
+- [ ] **Follow-ups from the answers (Sprint 4 planning, 23 Dec):**
+  - **USD and new ids (Tài, with each owner):** partner stub prices and ids (#72), seed (#30, Nhật Anh), agreement G4 / G5
+    (no VND rounding), my #114 tests (AUD today), frontend mocks and price display (#89 Nhật Anh, #86 Edward).
+  - **Four amenities:** stub, seed, search filters (#80, #89, Nhật Anh) and the contract.
+  - **Contract lock 2 (Tài):** C5 (room `nextCursor`, always `null` for now), C6 (drop `retryable`, `recoveryCpOrderId`),
+    C7 (`quantityAvailable` in the quote; rename in `PartnerClient.Quote`), A10 (5 s first wait), A13, A14 (C8 goes
+    with the REST rows).
+  - **Kafka (#37 Tài, #38 Minh):** image `confluentinc/cp-kafka:8.3.3` (KRaft), `SASL/SCRAM-SHA-512`, today
+    `SASL_PLAINTEXT`, later `SASL_SSL` with their CA certificate (keep both in configuration); consumer group `sea-cp`
+    (or `sea-cp.*`); test topic `test.cp-pp`. Finish PR #66 and #38 §8 with these.
+  - **E1 (Minh, review module):** `rating.stats.get` with `providerIds` (up to 50) and `scope: ["OVERALL"]`.
+  - **B2 (Tài):** send Team 11 the seed booking list; map their `bookingRef` / `quoteId` back into our seed.
+  - **Not asked yet (Tài):** the four extra quote fields #114 needs (`providerName`, `roomName`, `roomType`, `images`)
+    and "an empty room list, not an error" for a city or type mismatch. Add both to `docs/team11-qna-replies.md` and
+    send (checklist section D).
+  - **Team 11 still owes:** the broker address (A1), the CA certificate (A2), the joint test date (A4, by Thu 31 Dec,
+    in two steps) and their contract draft before Fri 1 Jan (D3).
+- [ ] **Tài:** finish PR #66 (#37 §12) with Team 11's answers (recorded in the questions file; the hosting record,
+  #38 §8, is done). Most urgent from Team 11 now: the broker address and logins, and the joint test slot (A4).
+- [ ] **Tài (from the PR #98 review, 24 Dec): bring the older Kafka texts in line with Team 11's answers.** Until then
+  the hosting plan (`docs/infra/38-kafka-hosting-plan.md` §3 – §4) is the one to follow.
+  - **`team-rules.md` §8 (and the secrets rule in §2):** the login (SCRAM-SHA-512) and the topic permissions are answered,
+    no longer open; no partner REST and no `X-Service-Auth`; the shared broker is also used for the joint test, not only the
+    demo; bookings, quotes, cancels, outcomes, payouts and events are all kept and retried every 60 s for up to an hour,
+    not only events; a late `event.notification` is accepted.
+  - **PR #66 (`37-kafka-topics-freeze.md` §5 – §7):** PP uses two consumer groups (`sea-pp.catalogue`, `sea-pp.booking`), CP
+    uses `sea-cp` or a name starting with `sea-cp.`; Team 11 creates six topics and CP only `cp.events`; creating a quote is
+    kept and retried like a change; a resent catalogue or eligibility read is run again by PP, not replayed (CP still
+    replays rating replies); no REST header.
 - [ ] **Minh:** approve PR #66 (his review comments were answered in `c151c16` and the commits after it).
-- [ ] **Minh (#38):** once Team 11 answers, fill §8 of `docs/infra/38-kafka-hosting-plan.md` (docs commit to `dev`), then
-  card #38 can move on.
+- [x] **Minh (#38):** §8 of `docs/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
+  Card #38 is in Staging.
+- [ ] **Tài (#121, USD in the stub):** PR #140, reviewer Minh. Merge it after #110 and #114, and first update their tests that still use the old
+  room and package names and AUD (`SearchIntegrationTest`, `OrderFlowTest`).
+- [ ] **Edward (#118) and Nhật Anh (#122):** use the same room IDs and USD prices as the stub (#121). The sold-out room is ours
+  alone, so its ID is our own choice: `b0000000-0000-4000-8000-000000000099`, 82.00 USD, one left. The fake PP plan
+  (`39-fake-pp-responder-plan.md` §6, §8) still has the old names; Edward updates it with #118.
+- [ ] **Minh + Tài (#139):** the joint test itself. Nothing has been tested on the shared broker yet; the steps and the
+  evidence to keep are in §6 of the hosting plan.
 - Still open with Team 11, tracked in the questions file: who writes and reads each of the 7 topics (A6), message keys (A7),
   the reply to `event.favorited` (A9), repeats and resends (A10, A11), the REST credential (C4), base URLs (D1).
 
@@ -65,9 +117,17 @@ anything written for Team 11 uses plain words. **Lock 1** is PR #70: consistency
 (29 places in the External contract) replaced by the rule in words, open items marked, and the Agreement's "Updated"
 line extended (13 Dec paging, the open list).
 
-- [ ] **Minh:** review PR #70 (checks the three new names: `502 PARTNER_UNAVAILABLE`, `403 FORBIDDEN`, `cancellationStatus`).
+- [ ] **Tài:** answer Minh's four PR #70 points from 16 Dec (his 19 Dec recheck confirmed only the Kafka wording): (1) Premium
+  checkout wording to match #112 (blocked until Stripe confirms unpaid; 35 minutes only without an opened page); (2) a
+  distinct cancellation-refused notice keyed by the cancel command, and how the latest CANCEL maps to
+  `cancellationStatus` (seed B11 vs B12); (3) mark C5 (room `nextCursor`) and C8 (REST outcome errors) as proposals;
+  (4) the event example is a day late: 11 Feb 00:00 in Vietnam is `2027-02-10T17:00:00Z` (and the related Kafka and
+  notification examples). Then Minh approves.
 - [ ] **Tài:** after #70 merges, copy `Team12_API_Contract_External.md`, `…_Internal.md`, `…_Endpoints.md`,
   `CP-PP-Agreement.md` and `PP-agreement-notes.md` into `SharedDocumentation/API Contract/Team12/`.
+- [ ] **Full checklist for lock 1 and lock 2 (recheck of 22 Dec):** `docs/api-contract/contract-lock-checklist.md`.
+  Every gap found there (Minh's #70 points, Team 11's answers, built code the contract doesn't describe, open
+  markers) is ticked off in that file.
 - [ ] **Lock 2 (Tài + Minh):** when Team 11 answers, add their answers (the `event.notification` reply, topic permissions,
   duplicate and retry rules from #37, rating proposals, base URLs), then freeze. Nothing new after that except a Team 11
   answer.
@@ -83,7 +143,9 @@ line extended (13 Dec paging, the open list).
 - [ ] **Minh (Sprint 4, from the PR #95 review):** pin the nginx image (`nginx:stable-alpine` floats; `resolve` in
   `nginx.conf` needs ≥ 1.27.3). Edward suggests `nginx:1.30-alpine`.
 - [ ] **Everyone with a card in Staging:** #81 is merged, so Docker evidence can be added now, following the 20 Dec rule
-  in `docs/team-rules.md` (stack healthy, the card's migrations applied, what works without signing in).
+  in `docs/team-rules.md` (stack healthy, the card's migrations applied, what works without signing in). Owners were
+  asked on the cards on 22 Dec: #29 (Minh), #73, #86, #87 (Edward), #74 (Nhật Anh); #44 and #45 are design cards
+  ("Deployment check not applicable" if docs only). #72, #75, #77 are Tài's.
 
 ## Seed and dev user
 
@@ -101,16 +163,28 @@ line extended (13 Dec paging, the open list).
 
 ## Code notes
 
-- [ ] **Edward (#84):** Premium takes `BookingPaymentApi` normally (#33 §5.1); it is on `dev` since PR #93 (dev payment
-  stub, `502 PAYMENT_GATEWAY_UNAVAILABLE` fallback in other profiles), and the payment side takes `PremiumApi` through
-  `ObjectProvider`. Delete `DevPremiumStub` and `DevEventStub` in the same PR (or there are
-  two beans), test the `starts_at` / `ends_at` boundary, and pick up the 4 small points from the PR #92 review (a comment
-  that the stubs ignore `cp.dev-customer.enabled` on purpose, a README line, `at` ignored, a parameterized profile test).
-- [ ] **Tài (Sprint 4):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
+- [ ] **Minh (small follow-up from the PR #97 review, 24 Dec; not blocking):** (1) give `S3Client` a call timeout, so a
+  stuck RustFS can't hold an upload for long (only the delete has one); (2) `MultipartException` always answers 400
+  "Expected one file": our own read or disk errors should be a 5xx.
+- [ ] **PR #113 (#85 events; #112 merged 23 Dec), Edward; Tài reviews:** both reviewed 22 Dec as
+  comment reviews (no blockers in #113). Tested merged with `dev`: 187 and 198 tests; with #114 too: 258 and 269. Both
+  stubs are deleted (`DevPremiumStub` in #112, `DevEventStub` in #113), and the seed still makes A2 Premium.
+  **Edward, #112:** (1) lock per customer in `PremiumService.activate` before `findLastPeriod` (two purchases of one
+  customer activated at once hit `ex_premium_subscription_paid_overlap` and that webhook gets 500), with a test;
+  (2) README: remove the "Dev stubs for Premium and Events (#73)" section; tests for a payment exactly at the current
+  `ends_at` and for two tabs with two keys (201 + 409 `PAYMENT_IN_PROGRESS`).
+  **Edward, #113:** `@Size` on the admin event texts (`name`, `location`, `description`) and the limits in the data
+  dictionary; tests for a Sydney daylight-saving start day, 31 Mar (reminder on 30 Jan) and a customer getting 403 on
+  `POST /admin/events`. Then merge #84 into #85; Tài approves both and merges #112 → #113.
+  **Edward, #113 (from #111, 22 Dec):** `findNotifiable` uses `findForShare()` and drops `readOnly`, so an admin edit
+  waits until Notifications' insert commits.
+  **Decided 22 Dec:** a repeated purchase key on a finished purchase answers 201 with its status and no `checkoutUrl`
+  (#86 already goes to the result page): add to 5a in contract lock 2.
+- [ ] **Edward (#124, Sprint 4; moved from Tài 23 Dec):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
   `markExpiryNotified`).
 - [ ] **Module rules check (#102, Sprint 4 day 1):** Nhật Anh's findings (19 Dec) showed the module rules were checked
   only by reviewers. Decided 20 Dec: an ArchUnit test (option A), repositories stay in `repository/`; rules in
-  `docs/team-rules.md` §2. Proposed for Nhật Anh, confirm at Sprint 4 planning. PRs #90, #91 and #93 are merged, so it can start.
+  `docs/team-rules.md` §2. Nhật Anh, agreed at Sprint 4 planning (23 Dec), reviewer Minh. PRs #90, #91 and #93 are merged, so it can start.
   Until it merges, **every backend reviewer checks the five rules by hand.**
   **No Java Modules (decided by Tài, 20 Dec):** the automatic check is enough for Common Requirements §5.2, which asks
   for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
@@ -133,21 +207,54 @@ line extended (13 Dec paging, the open list).
      second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
   4. Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
   5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
-- [ ] **Tài (#79, from Minh's PR #103 review):** the database accepts three wrong quote / order combinations on a
+- [x] **Tài (#79, from Minh's PR #103 review):** the database accepts three wrong quote / order combinations on a
   STANDARD order: a changed currency, a discount with both package fields empty, and package fields on STANDARD. G4 and
   External §7a rule them out: reject all three when the quote comes in, add negative tests, and consider a named
-  database check.
+  database check. **Done in PR #114** (all three refused with `502 PARTNER_UNAVAILABLE`, with tests); the named
+  database check is not added (still optional).
+- [ ] **PR #114 (#79 PR 1, Tài; Minh reviews backend, Edward the frontend use):** opened 22 Dec. `POST /orders`,
+  `GET /orders/{orderId}`, `GET /bookings/me`; 243 tests pass, CI green. Design `docs/backend/79-orders-and-bookings.md`.
+  **Heads-up:** #114 and #110 both edit `StubPartnerClient.java` and `StubPartnerClientTest.java`; whoever merges
+  second merges `dev` in and keeps both changes.
+  **Small follow-ups (Tài, PR 2 or Sprint 4), from the final review:**
+  1. The quote's number of nights is not compared with the dates.
+  2. `expiresAt` has nanoseconds in the `POST /orders` answer but microseconds when read back (PostgreSQL); cut it to
+     microseconds before saving.
+  3. The latest payment and latest payout have no tiebreaker when two rows share a timestamp (add the id to `ORDER BY`).
+  4. Huge guest counts (adults + children past the int limit) give the wrong 400; add up as `long`.
+  5. After #82, a sign-in name that isn't a customer id gives 500 (`CurrentCustomer.of`); make it 401.
+  6. No partner timeout on `POST /orders` yet (the stub answers at once): the real partner client (Sprint 4) adds it
+     and `504 PARTNER_TIMEOUT`.
+  7. After #112 merges: use its shared `SignedIn` instead of `CurrentCustomer` (same job). After #96 merges: check that a
+     real login gives the customer's id.
+  8. #79 part 2 (Stripe): call `PremiumApi.recordFailure` when a Premium Stripe page expires unpaid, or that purchase
+     keeps blocking a new one (PR #112).
+  9. **Done 23 Dec (`d7ee35b`):** ~~7j lists `cancellationStatus`, but `OrderDetail` (`GET /orders/{id}`)
+     doesn't return it.~~ Now in 7f and 7j; Edward re-approves, Minh reviews. Add it from the latest CANCEL command, and to the 7f booking summary if Tài agrees to add it
+     there (`docs/api-contract/contract-lock-checklist.md`, decision 1).
+  10. #79 part 2 (Stripe), test from Minh's #70 review: paid at minute 29, webhook at minute 36 → no second payment for
+     the order.
 - [ ] **Tài (data dictionary, from the PR #105 and #103 reviews):** §8, near line 374, still says some notices have no
   subject; since `ck_notification_subject` every notice has exactly one. Also decide whether an unpaid purchase may
   have `starts_at` without `ends_at` (the table and the dictionary both allow it today).
-- [ ] **Edward (#85, from Nhật Anh's PR #103 review):** take `created_at` and `notify_at` of a favourite from the same
-  clock value, or a notice that is due at once can break `ck_event_favorite_notify_after_created`.
+- [x] **Edward (#85, from Nhật Anh's PR #103 review):** take `created_at` and `notify_at` of a favourite from the same
+  clock value, or a notice that is due at once can break `ck_event_favorite_notify_after_created`. Done in PR #113.
+- [ ] **PR #111 (#88, Nhật Anh; Minh card review, Tài lead check):** Tài's lead check 22 Dec: 218 tests pass with `dev`;
+  starter-mail and the two `infra/` lines OK; **one shared Mailtrap sandbox inbox** (Tài creates it, logins sent
+  privately). **Nhật Anh, when syncing:** after #112 / #113 are on `dev`, switch the `PremiumApi` / `EventApi` mocks to
+  `@MockitoSpyBean` (with `@MockitoBean` 36 tests fail at startup); after #96, add `ACCOUNT_ACTIVATION` to
+  `MailtrapEmailSender`. Minh rechecks his points 2 and 3. Merges after #96.
+- [ ] **Nhật Anh (#88, Sprint 4, from the PR #113 review):** `claimDueFavorites` only reads, with no claim, so two
+  scheduler copies could send the same reminder. Claim the rows (for example `FOR UPDATE SKIP LOCKED` or a claimed-at
+  column) when the reminder sender is built.
 - [ ] **Nhật Anh (#88, from Minh's PR #104 and #105 reviews):** use a real lower-case UUID for `providerId` in
   `NotificationViewJsonTest` and check the partner's values before saving suggestions; save the suggestions and the
   outbox row only when the notice was really inserted (not skipped by `dedupe_key`); check in the service that the notice
   belongs to the customer.
 - [ ] **PR #110 (#80 search, Nhật Anh; Tài and Minh review):** opened 21 Dec, built on #107 (merged
   21 Dec), so it can merge once approved.
+  **22 Dec:** Minh's recheck (21 Dec) passed with two small stub cases, which Nhật Anh fixed in the last three commits;
+  Minh was asked to approve. Then it merges, before #114 (both edit the partner stub).
   `/cities`, `/search`, `/providers/{id}/rooms` on the PP stub; `504 PARTNER_TIMEOUT`, `502 PARTNER_UNAVAILABLE`; guests
   limited to 60 calls a minute (`429 SEARCH_RATE_LIMITED`). Questions: (1) Minh: use `LoginSource` (#96) for the real
   address behind nginx; (2) and (3) answered by Tài 21 Dec: yes to `SEARCH_RATE_LIMITED`, yes to both partner codes for
@@ -170,15 +277,13 @@ line extended (13 Dec paging, the open list).
   classes must delete them in the same PR or the app finds two beans and won't start: #88 deletes `NotificationApiStub`
   and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean
   yet: add it in #88 before anything injects it (Minh's note on card #74).
-- [ ] **PR #96 (#82, Minh; Tài reviews backend + security, Edward the frontend side):** still a draft. #95 and #104 are
-  merged (21 Dec), so Minh rebases #96 on `dev`, marks it ready → Tài re-reviews → merge. Minh's fixes (21 Dec,
-  `4519ad8`): the database `AccountApi` gives A1 and A2 an email in `dev`, separate per-source limits on login,
-  register, activate and refresh, key file and same-host proxy points. Tài's first review 20 Dec: 78 tests
-  pass merged with `dev`; it also brings the real `AccountApi.emailOf` (`IdentityQueries`), which unblocks #88.
 - [ ] **Tài (contract lock 2):** add the error codes #96 uses that the Internal contract doesn't list:
   `503 REFRESH_OUTCOME_UNKNOWN`, `403 FORBIDDEN`, `DEV_CUSTOMER_UNAVAILABLE` (dev only), `429 AUTH_RATE_LIMITED`
-  (register, activate, refresh: refused before anything was written). From #110 once agreed: `429 SEARCH_RATE_LIMITED`,
-  `504 PARTNER_TIMEOUT`.
+  (register, activate, refresh: refused before anything was written), `503 AUTH_DEPENDENCY_UNAVAILABLE` (still marked
+  "proposed"). From #110 once agreed: `429 SEARCH_RATE_LIMITED`,
+  `504 PARTNER_TIMEOUT`. From #114: `502 PARTNER_UNAVAILABLE` on `POST /orders` (7g), and the partner's quote (External
+  7a) also returns `providerName`, `roomName`, `roomType` and `images` (ask Team 11). From #112: 5a's 201 may carry a
+  finished purchase (`PAID` or `FAILED`, no `checkoutUrl`).
 - [ ] **Edward (#108, from Minh's #96 follow-up):** `429 AUTH_RATE_LIMITED` on register, activate or refresh means
   nothing happened yet: keep what the customer was doing, show `Retry-After` and let them try again after it.
   `refreshOutcome` must not treat it as "unknown" (that ends the session), and `useActivate` needs a retry state.
@@ -193,23 +298,10 @@ line extended (13 Dec paging, the open list).
 - [ ] **Edward (#87):** the avatar upload must send a real file name ending in `.jpg`, `.jpeg` or `.png`
   (`formData.append('file', file, 'avatar.jpg')`). The backend checks that the name matches the bytes, so a cropped
   canvas blob sent as plain `blob` gets `415`.
-- [ ] **PR #108 (#87, Edward; Nhật Anh reviews, Tài lead check):** opened 20 Dec, merges before #109 (both edit
-  `shared/ui/index.js`: whoever merges second keeps both lines). Tài's lead check 21 Dec: 248 tests, lint and build pass
-  merged with `dev`; session handling matches #96 (token only in memory, one shared refresh, `REFRESH_OUTCOME_UNKNOWN`
-  ends the session, sign-out clears every customer store). **Fix before merge (Nhật Anh raises it, Edward fixes it):** `refreshNow`
-  (`session.js`) and the sign-out refresh call bare `axios`, so a refresh refused with `403 CSRF_INVALID` signs the
-  customer out instead of loading a fresh CSRF cookie and trying once more, as `httpClient.js` does.
 - [ ] **Edward (Sprint 4, from the PR #108 review):** tests for `RequireAdmin` and the restoring / failed states of
   `RequireSignedIn`, a refresh refused with `CSRF_INVALID`, `useAvatarUpload` and the file-name fallback, `useRegister`,
   and the reset of the real stores on a session change; a signed-in customer opening `/login`; a comment that cookies
   and CSRF only work while `VITE_API_BASE_URL` is the same-origin `/api`.
-- [ ] **PR #109 (#86, Edward; Nhật Anh reviews, Tài lead check):** merges after #108. Tài's lead check 21 Dec: 234
-  tests, lint and build pass merged with `dev`; it follows #33 and the #43 plan (polling with a limit, same
-  Idempotency-Key on retries, the Stripe return is never proof). `premiumPurchaseStore` accepted as the sixth global
-  store (in `docs/team-rules.md`). **Edward:** add it and the "unknown" result state to §2.4 of
-  `payment-premium-pages.md`. **Fix after #108 merges (Nhật Anh raises it, Edward fixes it):** the store and the
-  `payment.attempt.*` keys are not cleared on a session change, so a second customer on the same tab inherits the
-  first one's Premium purchase and key; use #108's `resetOnSessionChange`.
 - [ ] **Edward (Sprint 4, from the PR #109 review):** check the Stripe address starts with `https:` before going there;
   keep polling on `408` / `429`; `premiumPages.test.jsx` imports a payment file directly instead of through `index.js`;
   tests for a second customer on the same tab and for key reuse after a `5xx`.
@@ -258,6 +350,24 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **24 Dec — #38 Kafka hosting plan** merged (PR #98, Minh): Team 11's answers are in it (their broker, LAN, SCRAM login,
+  seven topics, groups, retries) with the joint test checklist; Tài's lead review checked it against contract lock 2,
+  PR #66 and the questions file. Card #38 → Staging. Left over: the rules and #66 alignment above, and the joint test.
+- **23 Dec — #84 Premium subscriptions** merged (PR #112, Edward): Tài's review (two rounds; 217 tests merged with
+  `dev`): per-customer lock in `activate`, `DevPremiumStub` removed, purchase-key and two-tab tests. Card #84 → Staging
+  (Docker evidence to add). **#87 follow-up** merged (PR #115, Edward): register, activate and refresh keep their
+  state on `429 AUTH_RATE_LIMITED` with the `Retry-After` countdown; Tài's lead check (279 tests with `dev`), Nhật Anh
+  approved. Card #87 stays in Staging.
+- **23 Dec — #82 account + security** merged (PR #96, Minh): Tài's backend + security review (two rounds; 199 tests
+  merged with `dev`), Edward's frontend-side approval (cookie, CSRF and both 503s fit #108; `429 AUTH_RATE_LIMITED` is
+  handled in #115). Brings the real `AccountApi.emailOf` (unblocks #88 / #111) and Spring Security for every endpoint.
+  Card #82 → Staging (Docker evidence to add). Next: Minh takes #97 (#83) off draft; Nhật Anh syncs #111.
+- **22 Dec — #87 account pages and #86 payment and Premium pages** merged (PR #108, then PR #109, Edward): Nhật Anh
+  reviewed both (the CSRF refresh retry on #108 and the session reset of the Premium purchase on #109 were fixed
+  before his approval); Tài's lead checks 21 Dec. GitHub showed a false conflict on #109 after #108 merged, so Tài
+  merged `dev` in (276 tests, lint, build pass) and re-approved as merger. `premiumPurchaseStore` and the "unknown"
+  result are in `payment-premium-pages.md` §2.4. Cards #86 and #87 → Staging; Docker evidence still to add. The
+  Sprint 4 test points from both reviews stay in Code notes.
 - **21 Dec — #30 seed loader** merged (PR #107, Nhật Anh): Tài's review asked for one fix: countries, currencies and
   cities moved from the seed into the migration `V202612181500__reference_data.sql`, so every profile has them. Re-check:
   172 tests pass merged with `dev`; the password hashes and activation token match #96. GitHub showed a false conflict

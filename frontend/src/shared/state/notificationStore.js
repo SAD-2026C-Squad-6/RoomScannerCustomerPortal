@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { resetOnSessionChange } from './resetOnSessionChange'
 
 // Shared state (FE-L05) · Notifications. Writer: Notification module only.
 // Reader: Booking (reloads "My bookings" on booking notifications).
@@ -10,6 +11,7 @@ const isUnread = (notification) => notification.readAt == null
 export const useNotificationStore = create((set) => ({
   items: [],
   unreadCount: 0,
+  setUnreadCount: (unreadCount) => set({ unreadCount }), // the bell, before the inbox is opened
   replaceAll: (items, unreadCount) => set({ items, unreadCount }),
   addPushed: (notification) =>
     set((state) =>
@@ -32,3 +34,5 @@ export const useNotificationStore = create((set) => ({
       }
     }),
 }))
+
+resetOnSessionChange(() => useNotificationStore.getState().replaceAll([], 0))

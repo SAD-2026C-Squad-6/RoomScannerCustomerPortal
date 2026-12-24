@@ -4,11 +4,14 @@ import { clearMockState, readMockState, writeMockState } from '../mockState'
 
 // Mocks for sign-up, activation and login (card #44), from the API contract §1–§2:
 // POST /auth/register, GET /auth/activate, GET /countries, POST /auth/login,
-// POST /auth/refresh, POST /auth/logout, POST /auth/sso/session, POST /auth/sso/register.
+// GET /auth/csrf, POST /auth/refresh, POST /auth/logout, POST /auth/sso/session, POST /auth/sso/register.
 //
 // Login errors, the 15-minute lock, duplicate phone and the activation rules follow the
 // account/profile addendum accepted on 13 Dec (docs/api-contract/Account-Profile-Addendum-Proposed.md,
 // PR #58). It goes into the Internal contract with the #40 security plan.
+//
+// The refresh token is an HttpOnly cookie (#40). A mock cannot set one, so the signed-in account is remembered in the
+// mock state instead: like the cookie, it survives a reload and is never in a response body.
 
 export const MOCK_ACCOUNTS = {
   password: 'Str0ng!pass', // the password of every mock account
@@ -17,7 +20,8 @@ export const MOCK_ACCOUNTS = {
   pending: 'pending@example.com', // not activated yet → 403 with the right password
   locked: 'locked@example.com', // → 423 ACCOUNT_LOCKED, Retry-After 900 (just locked: 15 minutes)
   lockEnding: 'lock-ending@example.com', // → 423, Retry-After 60 (a lock that is almost over)
-  rateLimited: 'rate-limited@example.com', // → 429 LOGIN_RATE_LIMITED, Retry-After 30 (too many attempts from one source)
+  rateLimited: 'rate-limited@example.com', // → 429 LOGIN_RATE_LIMITED, Retry-After 30 (too many attempts from one source);
+  // register → 429 AUTH_RATE_LIMITED, Retry-After 30 (nothing created)
   // Sign-out recovery (#40 §7): these sign in normally, then logout / refresh fail as named.
   expiredSession: 'expired-session@example.com', // logout → 401 ACCESS_TOKEN_EXPIRED; refresh works, then logout → 204
   revokedSession: 'revoked-session@example.com', // logout → 401 ACCESS_TOKEN_EXPIRED; refresh → 401 REFRESH_TOKEN_INVALID
@@ -30,6 +34,7 @@ export const MOCK_ACCOUNTS = {
 
 export const MOCK_TICKETS = {
   activationInvalid: 'mock-token-invalid', // GET /auth/activate → 400 (unknown or expired)
+  activationRateLimited: 'mock-token-rate-limited', // GET /auth/activate → 429 AUTH_RATE_LIMITED, Retry-After 30 (not used up)
   // any other token activates once; a second use → 400 (links work once)
 
   // Google tickets (#41 §5, Internal contract). Each one is for LOGIN or for REGISTER. Sent to the other
@@ -47,18 +52,18 @@ const SSO_LOGIN_TICKETS = [MOCK_TICKETS.ssoLogin, MOCK_TICKETS.ssoNotRegistered,
 const SSO_REGISTER_TICKETS = [MOCK_TICKETS.ssoNew, MOCK_TICKETS.ssoAlreadyRegistered, MOCK_TICKETS.ssoAccountConflict]
 const RESTART_SSO_PHONE = '888888888'
 
-// Access and refresh tokens of the sign-out recovery accounts.
+// Access tokens of the sign-out recovery accounts.
 export const MOCK_TOKENS = {
   expired: 'mock-access-token-expired',
   logoutDown: 'mock-access-token-logout-down',
   noPassport: 'mock-access-token-no-passport',
-  revokedRefresh: 'mock-refresh-token-revoked',
 }
 
 const LOCK_SECONDS = 15 * 60 // 5 wrong passwords in 60 s lock the account for 15 minutes
 const LOCK_ENDING_SECONDS = 60
 const RATE_LIMIT_SECONDS = 30
 const USED_TOKENS = 'auth.usedActivationTokens'
+const COOKIE = 'auth.refreshCookie' // the account whose session the browser holds
 const PASSWORD_RULE = /^(?=.*\d)(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,}$/ // CP-REG-M01
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/ // CP-REG-M02
 const PHONE_RULE = /^\d{1,12}$/ // CP-REG-M03: digits only, < 13 after the code
@@ -68,24 +73,26 @@ const error = (status, code, message, details = [], headers) =>
   HttpResponse.json({ code, message, details }, { status, headers })
 const ticketInvalid = () => error(401, 'SSO_TICKET_INVALID', 'Google sign-in has expired. Please try again.')
 
-const session = (role = 'CUSTOMER', { accessToken = 'mock-access-token', refreshToken = 'mock-refresh-token' } = {}) => ({
+const session = (role = 'CUSTOMER', accessToken = 'mock-access-token') => ({
   accessToken,
   tokenType: 'Bearer',
   expiresIn: 900,
-  refreshToken,
   role,
 })
 
 // The tokens each account signs in with (the recovery accounts get tokens that make logout / refresh fail).
 function sessionFor(identifier) {
   if (identifier === MOCK_ACCOUNTS.admin) return session('ADMIN')
-  if (identifier === MOCK_ACCOUNTS.expiredSession) return session('CUSTOMER', { accessToken: MOCK_TOKENS.expired })
-  if (identifier === MOCK_ACCOUNTS.revokedSession) {
-    return session('CUSTOMER', { accessToken: MOCK_TOKENS.expired, refreshToken: MOCK_TOKENS.revokedRefresh })
-  }
-  if (identifier === MOCK_ACCOUNTS.logoutDown) return session('CUSTOMER', { accessToken: MOCK_TOKENS.logoutDown })
-  if (identifier === MOCK_ACCOUNTS.noPassport) return session('CUSTOMER', { accessToken: MOCK_TOKENS.noPassport })
+  if (identifier === MOCK_ACCOUNTS.expiredSession) return session('CUSTOMER', MOCK_TOKENS.expired)
+  if (identifier === MOCK_ACCOUNTS.revokedSession) return session('CUSTOMER', MOCK_TOKENS.expired)
+  if (identifier === MOCK_ACCOUNTS.logoutDown) return session('CUSTOMER', MOCK_TOKENS.logoutDown)
+  if (identifier === MOCK_ACCOUNTS.noPassport) return session('CUSTOMER', MOCK_TOKENS.noPassport)
   return session()
+}
+
+function signIn(identifier) {
+  writeMockState(COOKIE, identifier)
+  return sessionFor(identifier)
 }
 
 const bearer = (request) => request.headers.get('Authorization')?.replace(/^Bearer /, '')
@@ -104,6 +111,7 @@ function registerProblems(body, { sso = false } = {}) {
 
 export function resetAuthMocks() {
   clearMockState(USED_TOKENS)
+  clearMockState(COOKIE)
 }
 
 export const authHandlers = [
@@ -123,6 +131,12 @@ export const authHandlers = [
   // POST /auth/register → 201 { customerId, status: PENDING_ACTIVATION }
   http.post(url(API_PATHS.auth.register), async ({ request }) => {
     const body = await request.json()
+    // The per-source limit (#82) runs first, before the account is looked up.
+    if (body.email === MOCK_ACCOUNTS.rateLimited) {
+      return error(429, 'AUTH_RATE_LIMITED', 'Too many attempts. Try again later.', [], {
+        'Retry-After': String(RATE_LIMIT_SECONDS),
+      })
+    }
     const details = registerProblems(body)
     if (details.length) return error(400, 'VALIDATION_FAILED', 'Some fields are not valid.', details)
     if (body.email === MOCK_ACCOUNTS.takenEmail) {
@@ -137,6 +151,11 @@ export const authHandlers = [
   // GET /auth/activate?token=… → 200 { customerId, status: ACTIVE }
   http.get(url(API_PATHS.auth.activate), ({ request }) => {
     const token = new URL(request.url).searchParams.get('token')
+    if (token === MOCK_TICKETS.activationRateLimited) {
+      return error(429, 'AUTH_RATE_LIMITED', 'Too many attempts. Try again later.', [], {
+        'Retry-After': String(RATE_LIMIT_SECONDS),
+      })
+    }
     const used = readMockState(USED_TOKENS, [])
     if (!token || token === MOCK_TICKETS.activationInvalid || used.includes(token)) {
       return error(400, 'ACTIVATION_TOKEN_INVALID', 'This activation link is invalid, expired, or already used.')
@@ -188,16 +207,22 @@ export const authHandlers = [
     if (identifier === MOCK_ACCOUNTS.pending) {
       return error(403, 'ACCOUNT_NOT_ACTIVATED', 'Your account is not activated.') // only after the right password
     }
-    return HttpResponse.json(sessionFor(identifier))
+    return HttpResponse.json(signIn(identifier))
   }),
 
-  // POST /auth/refresh — rotates the token pair (JSON body until the cookie lands with #82 / #87)
-  http.post(url(API_PATHS.auth.refresh), async ({ request }) => {
-    const { refreshToken } = await request.json().catch(() => ({}))
-    if (refreshToken === MOCK_TOKENS.revokedRefresh) {
+  // GET /auth/csrf → the names; the real one also sets the XSRF-TOKEN cookie (the mocks do not check the header)
+  http.get(url(API_PATHS.auth.csrf), () => HttpResponse.json({ headerName: 'X-XSRF-TOKEN', cookieName: 'XSRF-TOKEN' })),
+
+  // POST /auth/refresh — no body: the account comes from the cookie. No cookie, or a revoked one → 401
+  http.post(url(API_PATHS.auth.refresh), () => {
+    const account = readMockState(COOKIE, null)
+    if (!account || account === MOCK_ACCOUNTS.revokedSession) {
+      clearMockState(COOKIE)
       return error(401, 'REFRESH_TOKEN_INVALID', 'Your session has ended. Please sign in again.')
     }
-    return HttpResponse.json(session('CUSTOMER', { accessToken: 'mock-access-token-2', refreshToken: 'mock-refresh-token-2' }))
+    const { role, accessToken } = sessionFor(account)
+    const keepsToken = accessToken === MOCK_TOKENS.logoutDown || accessToken === MOCK_TOKENS.noPassport
+    return HttpResponse.json(session(role, keepsToken ? accessToken : 'mock-access-token-2'))
   }),
 
   // POST /auth/logout → 204; the recovery accounts' tokens make it fail (#40 §7)
@@ -207,6 +232,7 @@ export const authHandlers = [
     if (token === MOCK_TOKENS.logoutDown) {
       return error(503, 'AUTH_DEPENDENCY_UNAVAILABLE', 'Sign-out could not finish. Try again.')
     }
+    clearMockState(COOKIE)
     return new HttpResponse(null, { status: 204 })
   }),
 
@@ -225,7 +251,7 @@ export const authHandlers = [
     if (ticket === MOCK_TICKETS.ssoAccountUnavailable) {
       return error(403, 'SSO_ACCOUNT_UNAVAILABLE', 'This account cannot sign in with Google.')
     }
-    return HttpResponse.json(session())
+    return HttpResponse.json(signIn(MOCK_ACCOUNTS.active))
   }),
 
   // POST /auth/sso/register { ticket, phone, countryOfResidence, birthday } → 201 account + session
@@ -252,7 +278,7 @@ export const authHandlers = [
       return error(409, 'DUPLICATE_PHONE', 'This phone number is already registered.', [{ field: 'phone', issue: 'restart_sso' }])
     }
     return HttpResponse.json(
-      { customerId: 'mock-customer-sso', status: 'ACTIVE', authMethod: 'SSO', ...session() },
+      { customerId: 'mock-customer-sso', status: 'ACTIVE', authMethod: 'SSO', ...signIn(MOCK_ACCOUNTS.active) },
       { status: 201 },
     )
   }),

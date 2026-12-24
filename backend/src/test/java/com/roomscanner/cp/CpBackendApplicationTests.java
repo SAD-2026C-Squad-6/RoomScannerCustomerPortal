@@ -5,11 +5,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.roomscanner.cp.account.api.AccountApi;
+import com.roomscanner.cp.account.api.DevCustomerLookup;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -51,6 +54,12 @@ class CpBackendApplicationTests {
         // A seed file has no version in Flyway's history; a migration always has one.
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE version IS NULL", Integer.class)).isZero();
+    }
+
+    @Test
+    void defaultProfileHasTheRecipientLookupButNoDevIdentity(@Autowired ApplicationContext context) {
+        assertThat(context.getBeansOfType(AccountApi.class)).hasSize(1);
+        assertThat(context.getBeansOfType(DevCustomerLookup.class)).isEmpty();
     }
 
     @Test
