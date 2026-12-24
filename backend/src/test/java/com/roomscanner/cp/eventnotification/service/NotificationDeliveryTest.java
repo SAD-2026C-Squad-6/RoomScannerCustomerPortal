@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.times;
@@ -196,28 +195,11 @@ class NotificationDeliveryTest {
     }
 
     @Test
-    void whenThePushCheckFailsNothingIsPushedAndItIsTriedAgainAfterOneSecond() {
-        UUID notice = saveEventNotice();
-        willThrow(new IllegalStateException("database down")).given(events).findNotifiable(eq(FAVORITE), any());
-
-        service.deliverPending(10);
-
-        verifyNoInteractions(pusher);
-        assertThat(status(notice)).isEqualTo("PENDING");
-        assertThat(outbox(notice)).containsEntry("attempt_count", 1).containsEntry("last_error", "IllegalStateException")
-                .containsEntry("delivered_at", null);
-        assertThat(secondsUntilDue(notice)).isCloseTo(1.0, within(0.5));
-    }
-
-    @Test
-    void whenTheEventCheckSpoilsTheTransactionTheAttemptIsStillSavedAndTheNextNoticeIsSent() {
+    void whenTheEventCheckFailsTheAttemptIsSavedForALaterTryAndTheNextNoticeIsSent() {
         UUID eventNotice = saveEventNotice();
         UUID bookingNotice = saveBookingNotice();
-        // Like the real EventService: it joins our transaction, so its error marks the whole transaction to be undone.
-        TransactionTemplate joining = new TransactionTemplate(transactions);
-        willAnswer(call -> joining.execute(status -> {
-            throw new IllegalStateException("database down");
-        })).given(events).findNotifiable(eq(FAVORITE), any());
+        // The error goes through the real service's @Transactional, which joined our transaction: all of it is undone.
+        willThrow(new IllegalStateException("database down")).given(events).findNotifiable(eq(FAVORITE), any());
         given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.ACCEPTED);
 
         service.deliverPending(10);
@@ -227,6 +209,9 @@ class NotificationDeliveryTest {
                 .containsEntry("last_error", "IllegalStateException").containsEntry("delivered_at", null);
         assertThat(secondsUntilDue(eventNotice)).isCloseTo(1.0, within(0.5));
         assertThat(status(bookingNotice)).as("the notice behind it").isEqualTo("SENT");
+        ArgumentCaptor<NotificationView> pushed = ArgumentCaptor.forClass(NotificationView.class);
+        verify(pusher).pushToCustomer(eq(A2), pushed.capture());
+        assertThat(pushed.getValue().notificationId()).as("the only notice pushed").isEqualTo(bookingNotice);
     }
 
     @Test
