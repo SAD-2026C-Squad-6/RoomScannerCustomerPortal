@@ -25,8 +25,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Answers for the Provider Portal from fixed data, so search and booking work before the Kafka link exists
- * (Sprint 4). The providers, rooms, prices and discount are the seed plan's (#32), the same ones the fake
- * Provider Portal uses (#39 §8).
+ * (Sprint 4). The providers are the seed plan's (#32). The room ids, the package id and the USD prices are Team 11's
+ * (their answer B1 of 21 Dec), and the fake Provider Portal (#118) must use the same ones.
  *
  * <p>It keeps quotes and bookings in memory only, and does not reduce the rooms left when one is booked. A booking
  * must repeat its quote's customer, tier, room, quantity, guests and dates, or it is refused with
@@ -38,7 +38,7 @@ class StubPartnerClient implements PartnerClient {
 
     private static final Duration QUOTE_LIFETIME = Duration.ofMinutes(15);
     private static final int MAX_NIGHTS = 30;
-    private static final String PACKAGE_ID = "pkg_seed_p4_10";
+    private static final String PACKAGE_ID = "c0000000-0000-4000-8000-000000000004";
     private static final int PACKAGE_PERCENT = 10;
 
     private static final List<City> CITIES = List.of(
@@ -56,29 +56,29 @@ class StubPartnerClient implements PartnerClient {
 
     private static final List<StubProvider> PROVIDERS = List.of(
             new StubProvider("a0000000-0000-4000-8000-000000000001", "Saigon River Boutique", "HOTEL", "VN-HCM", List.of(
-                    room("room-saigon-river-twin", "Single/Twin Bed", "SINGLE_TWIN", 3, 1_800_000, "VND", false,
-                            "FREE_WIFI", "AIR_CONDITIONING", "PRIVATE_BATHROOM"),
-                    // Only one of these, for testing "sold out".
-                    room("room-last-one", "Double Bed", "DOUBLE", 1, 2_100_000, "VND", false, "FREE_WIFI"))),
+                    room("b0000000-0000-4000-8000-000000000001", "Single/Twin Bed", "SINGLE_TWIN", 3, 7_000, false,
+                            "FREE_WIFI"),
+                    // Only one of these, for testing "sold out". Ours alone: Team 11 has no such room.
+                    room("b0000000-0000-4000-8000-000000000099", "Double Bed", "DOUBLE", 1, 8_200, false,
+                            "FREE_WIFI"))),
             new StubProvider("a0000000-0000-4000-8000-000000000002", "Ben Thanh Guesthouse", "HOMESTAY", "VN-HCM",
-                    List.of(room("room-ben-thanh-bunk", "Bunk Bed", "BUNK", 6, 950_000, "VND", false,
+                    List.of(room("b0000000-0000-4000-8000-000000000002", "Bunk Bed", "BUNK", 6, 3_700, false,
                             "FREE_WIFI", "KITCHEN", "WASHING_MACHINE"))),
             new StubProvider("a0000000-0000-4000-8000-000000000003", "Harborview Hostel", "MOTEL_HOSTEL", "AU-SYD",
-                    List.of(room("room-harborview-twin", "Single/Twin Bed", "SINGLE_TWIN", 4, 12_000, "AUD", false,
-                            "FREE_WIFI", "KITCHEN"))),
+                    List.of(room("b0000000-0000-4000-8000-000000000003", "Single/Twin Bed", "SINGLE_TWIN", 4, 7_800,
+                            false, "FREE_WIFI", "KITCHEN"))),
             new StubProvider("a0000000-0000-4000-8000-000000000004", "Bondi Coast Suites", "RESORT", "AU-SYD",
-                    List.of(room("room-bondi-double", "Double Bed", "DOUBLE", 2, 24_500, "AUD", true,
-                            "FREE_WIFI", "AIR_CONDITIONING", "PETS_ALLOWED"))),
+                    List.of(room("b0000000-0000-4000-8000-000000000004", "Double Bed", "DOUBLE", 2, 16_000, true,
+                            "FREE_WIFI", "PETS_ALLOWED"))),
             new StubProvider("a0000000-0000-4000-8000-000000000005", "Yarra Laneway Inn", "HOTEL", "AU-MEL",
-                    List.of(room("room-yarra-double", "Double Bed", "DOUBLE", 2, 18_900, "AUD", false,
-                            "FREE_WIFI", "DISABLED_FACILITIES"))),
+                    List.of(room("b0000000-0000-4000-8000-000000000005", "Double Bed", "DOUBLE", 2, 12_300, false,
+                            "FREE_WIFI"))),
             new StubProvider("a0000000-0000-4000-8000-000000000012", "Hung Temple Hotel", "HOTEL", "VN-VTR",
-                    List.of(room("room-hung-temple-twin", "Single/Twin Bed", "SINGLE_TWIN", 5, 750_000, "VND", false,
-                            "PRIVATE_BATHROOM"))));
+                    List.of(room("b0000000-0000-4000-8000-000000000012", "Single/Twin Bed", "SINGLE_TWIN", 5, 2_900,
+                            false))));
 
     private static final Map<String, String> AMENITY_WORDS = Map.of(
-            "wifi", "FREE_WIFI", "kitchen", "KITCHEN", "washing", "WASHING_MACHINE", "pets", "PETS_ALLOWED",
-            "bathroom", "PRIVATE_BATHROOM", "air", "AIR_CONDITIONING", "disabled", "DISABLED_FACILITIES");
+            "wifi", "FREE_WIFI", "kitchen", "KITCHEN", "washing", "WASHING_MACHINE", "pets", "PETS_ALLOWED");
     private static final Map<String, String> ROOM_TYPE_WORDS = Map.of(
             "bunk", "BUNK", "single", "SINGLE_TWIN", "twin", "SINGLE_TWIN", "double", "DOUBLE");
     private static final Map<String, String> PROVIDER_TYPE_WORDS = Map.of(
@@ -176,7 +176,7 @@ class StubPartnerClient implements PartnerClient {
         String currency = room.pricePerNight().currency();
         long subtotal = room.pricePerNight().amount() * nights * request.quantity();
         boolean discounted = room.discounted() && request.membershipTier() == Tier.PREMIUM;
-        long discount = discounted ? percentOf(subtotal, PACKAGE_PERCENT, currency) : 0;
+        long discount = discounted ? percentOf(subtotal, PACKAGE_PERCENT) : 0;
 
         Quote quote = new Quote("qte_dev_" + UUID.randomUUID().toString().substring(0, 8), room.roomId(),
                 provider.providerId(), city.timeZone(), nights, room.stock(),
@@ -273,9 +273,9 @@ class StubPartnerClient implements PartnerClient {
                         .toList());
     }
 
-    private static StubRoom room(String id, String name, String type, int stock, long price, String currency,
+    private static StubRoom room(String id, String name, String type, int stock, long usdCents,
             boolean discounted, String... amenities) {
-        return new StubRoom(id, name, type, stock, new Money(price, currency), List.of(amenities), discounted);
+        return new StubRoom(id, name, type, stock, new Money(usdCents, "USD"), List.of(amenities), discounted);
     }
 
     /** Checks the stay and returns the number of nights. */
@@ -315,10 +315,9 @@ class StubPartnerClient implements PartnerClient {
         }
     }
 
-    /** Half up, as the contract says: AUD and USD to the cent, VND to the nearest 1,000 ₫. */
-    private static long percentOf(long amount, int percent, String currency) {
-        long minorUnits = (amount * percent + 50) / 100;
-        return "VND".equals(currency) ? (minorUnits + 500) / 1000 * 1000 : minorUnits;
+    /** Half up to the cent, as the contract says. */
+    private static long percentOf(long cents, int percent) {
+        return (cents * percent + 50) / 100;
     }
 
     private static ApiException notFound(String message) {

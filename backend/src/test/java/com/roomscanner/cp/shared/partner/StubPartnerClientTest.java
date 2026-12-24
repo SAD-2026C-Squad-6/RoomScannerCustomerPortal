@@ -10,6 +10,7 @@ import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
 import com.roomscanner.cp.shared.partner.PartnerClient.ProviderSummary;
 import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
 import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.RoomSummary;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import java.time.Clock;
@@ -17,14 +18,19 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class StubPartnerClientTest {
 
     private static final LocalDate CHECK_IN = LocalDate.of(2027, 1, 15);
     private static final LocalDate CHECK_OUT = LocalDate.of(2027, 1, 18);
+    private static final String SAIGON = "a0000000-0000-4000-8000-000000000001";
     private static final String BONDI = "a0000000-0000-4000-8000-000000000004";
+    private static final String BONDI_ROOM = "b0000000-0000-4000-8000-000000000004";
+    private static final String LAST_ROOM = "b0000000-0000-4000-8000-000000000099";
 
     private final PartnerClient partner =
             new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC));
@@ -56,25 +62,49 @@ class StubPartnerClientTest {
     }
 
     @Test
-    void everyAmenityCodeAppearsSomewhere() {
+    void onlyTheFourAgreedAmenitiesAppear() {
         assertThat(partner.cities().stream()
                 .flatMap(c -> partner.search(query(c.cityId(), null, List.of(), 20, null)).providers().stream())
                 .flatMap(p -> p.amenities().stream())
                 .distinct())
-                .containsExactlyInAnyOrder("FREE_WIFI", "KITCHEN", "WASHING_MACHINE", "PETS_ALLOWED",
-                        "PRIVATE_BATHROOM", "AIR_CONDITIONING", "DISABLED_FACILITIES");
+                .containsExactlyInAnyOrder("FREE_WIFI", "KITCHEN", "WASHING_MACHINE", "PETS_ALLOWED");
+    }
+
+    @Test
+    void roomsHaveTeam11sIdsAndUsdPrices() {
+        assertThat(partner.cities().stream()
+                .flatMap(c -> partner.search(query(c.cityId(), null, List.of(), 20, null)).providers().stream())
+                .flatMap(p -> p.roomSummaries().stream())
+                .collect(Collectors.toMap(RoomSummary::roomId, RoomSummary::pricePerNight)))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        "b0000000-0000-4000-8000-000000000001", new Money(7_000, "USD"),
+                        "b0000000-0000-4000-8000-000000000002", new Money(3_700, "USD"),
+                        "b0000000-0000-4000-8000-000000000003", new Money(7_800, "USD"),
+                        BONDI_ROOM, new Money(16_000, "USD"),
+                        "b0000000-0000-4000-8000-000000000005", new Money(12_300, "USD"),
+                        "b0000000-0000-4000-8000-000000000012", new Money(2_900, "USD"),
+                        LAST_ROOM, new Money(8_200, "USD")));
+    }
+
+    @Test
+    void theDiscountPackageHasTeam11sId() {
+        String packageId = "c0000000-0000-4000-8000-000000000004";
+        assertThat(partner.providerRooms(BONDI, query("AU-SYD", null, List.of(), 20, null)).rooms().get(0)
+                .premiumDiscount().packageId()).isEqualTo(packageId);
+        assertThat(partner.quote(quote(Tier.PREMIUM, BONDI, BONDI_ROOM, 1)).discountPolicy().packageId())
+                .isEqualTo(packageId);
     }
 
     @Test
     void aPremiumQuoteOnBondiTakesTenPercentOff() {
-        Quote premium = partner.quote(quote(Tier.PREMIUM, BONDI, "room-bondi-double", 1));
+        Quote premium = partner.quote(quote(Tier.PREMIUM, BONDI, BONDI_ROOM, 1));
         assertThat(premium.nights()).isEqualTo(3);
-        assertThat(premium.price().subtotal()).isEqualTo(new Money(73_500, "AUD"));
-        assertThat(premium.price().discount()).isEqualTo(new Money(7_350, "AUD"));
-        assertThat(premium.price().total()).isEqualTo(new Money(66_150, "AUD"));
+        assertThat(premium.price().subtotal()).isEqualTo(new Money(48_000, "USD"));
+        assertThat(premium.price().discount()).isEqualTo(new Money(4_800, "USD"));
+        assertThat(premium.price().total()).isEqualTo(new Money(43_200, "USD"));
         assertThat(premium.expiresAt()).isEqualTo(Instant.parse("2027-01-01T00:15:00Z"));
 
-        Quote standard = partner.quote(quote(Tier.STANDARD, BONDI, "room-bondi-double", 1));
+        Quote standard = partner.quote(quote(Tier.STANDARD, BONDI, BONDI_ROOM, 1));
         assertThat(standard.price().discount().amount()).isZero();
         assertThat(standard.discountPolicy()).isNull();
     }
@@ -82,12 +112,12 @@ class StubPartnerClientTest {
     @Test
     void quotingMoreRoomsThanAreLeftIsRefused() {
         assertCode("INSUFFICIENT_AVAILABILITY", () -> partner.quote(
-                quote(Tier.STANDARD, "a0000000-0000-4000-8000-000000000001", "room-last-one", 2)));
+                quote(Tier.STANDARD, SAIGON, LAST_ROOM, 2)));
     }
 
     @Test
     void theSameOrderIsOnlyBookedOnce() {
-        QuoteRequest asked = quote(Tier.STANDARD, BONDI, "room-bondi-double", 1);
+        QuoteRequest asked = quote(Tier.STANDARD, BONDI, BONDI_ROOM, 1);
         Quote quote = partner.quote(asked);
         BookingRequest request = booking(UUID.randomUUID(), asked, quote, quote.price().total(), quote.expiresAt());
 
@@ -100,18 +130,18 @@ class StubPartnerClientTest {
 
     @Test
     void aWrongAmountOrALatePaymentIsRefused() {
-        QuoteRequest asked = quote(Tier.STANDARD, BONDI, "room-bondi-double", 1);
+        QuoteRequest asked = quote(Tier.STANDARD, BONDI, BONDI_ROOM, 1);
         Quote quote = partner.quote(asked);
 
         assertCode("AMOUNT_MISMATCH", () -> partner.createBooking(
-                booking(UUID.randomUUID(), asked, quote, new Money(1, "AUD"), quote.expiresAt())));
+                booking(UUID.randomUUID(), asked, quote, new Money(1, "USD"), quote.expiresAt())));
         assertCode("QUOTE_EXPIRED", () -> partner.createBooking(
                 booking(UUID.randomUUID(), asked, quote, quote.price().total(), quote.expiresAt().plusSeconds(1))));
     }
 
     @Test
     void aBookingThatDoesNotRepeatItsQuoteIsRefused() {
-        QuoteRequest asked = quote(Tier.STANDARD, BONDI, "room-bondi-double", 1);
+        QuoteRequest asked = quote(Tier.STANDARD, BONDI, BONDI_ROOM, 1);
         Quote quote = partner.quote(asked);
         QuoteRequest otherDates = new QuoteRequest(asked.customerId(), asked.membershipTier(), asked.providerId(),
                 asked.roomId(), asked.quantity(), asked.adults(), asked.children(), CHECK_IN.plusDays(1), CHECK_OUT);
