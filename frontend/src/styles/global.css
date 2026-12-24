@@ -137,13 +137,19 @@
     }
   }
 
+  /* Sticky from the md breakpoint up only: on a phone the signed-in header is tall and would cover a fifth of the screen. */
   .rs-header {
-    position: sticky;
-    top: 0;
+    position: relative;
     z-index: 30;
     background: color-mix(in srgb, var(--rs-band) 95%, transparent);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--rs-band-line);
+  }
+  @media (min-width: 768px) {
+    .rs-header {
+      position: sticky;
+      top: 0;
+    }
   }
   /* Inside the emerald band, links, focus rings and the gold of the logo switch to the band's gold.
      The card colours (surface, text) stay, so the account menu that drops out of the header still reads. */
