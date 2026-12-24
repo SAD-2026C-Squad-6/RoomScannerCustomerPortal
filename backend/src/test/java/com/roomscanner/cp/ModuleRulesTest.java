@@ -104,6 +104,7 @@ class ModuleRulesTest {
     /**
      * Our own classes that a controller of this module must not use: everything in {@code com.roomscanner.cp} except
      * its own {@code controller/} and {@code dto/}, its own {@code XxxInternalApi} interfaces and {@code shared}.
+     * A record declared inside an {@code XxxInternalApi} is part of it; Java names it {@code XxxInternalApi$Record}.
      * Java, Spring and other libraries are not ours, so they are always allowed.
      */
     private static DescribedPredicate<JavaClass> notAllowedForControllersOf(String base) {
@@ -119,7 +120,7 @@ class ModuleRulesTest {
                         return false;
                     }
                     boolean internalApi = pkg.equals(base + ".service")
-                            && target.getSimpleName().endsWith("InternalApi");
+                            && target.getName().split("\\$")[0].endsWith("InternalApi");
                     return !internalApi;
                 });
     }
