@@ -62,7 +62,7 @@ function firstNotices() {
       notificationId: 'mock-notice-membership',
       kind: 'SUBSCRIPTION',
       title: 'Premium expired',
-      body: 'Your Premium membership has expired. Renew for USD 100 / year to keep access to regional events.',
+      body: 'Your Premium membership has expired. Renew for $100 / year to keep access to regional events.',
       createdAt: minutesAgo(3 * 24 * 60),
       readAt: minutesAgo(2 * 24 * 60),
       subscription: { activeTo: minutesAgo(3 * 24 * 60).slice(0, 10) },

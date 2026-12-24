@@ -74,7 +74,7 @@ describe('RoomDetails', () => {
   })
 
   it('leaves out the services and the description when the API sends none', async () => {
-    const room = { roomId: 'r-1', name: 'Loft', quantityAvailable: 1, pricePerNight: { amount: 100, currency: 'AUD' }, images: [], amenities: [], premiumDiscount: null }
+    const room = { roomId: 'r-1', name: 'Loft', quantityAvailable: 1, pricePerNight: { amount: 100, currency: 'USD' }, images: [], amenities: [], premiumDiscount: null }
     server.use(http.get(`${API_BASE_URL}/providers/:providerId/rooms`, () => HttpResponse.json({ rooms: [room] })))
     renderRoom('r-1')
     expect(await screen.findByText('1 room left')).toBeTruthy()
