@@ -1,7 +1,6 @@
 package com.roomscanner.cp.eventnotification.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.willReturn;
@@ -18,7 +17,6 @@ import com.roomscanner.cp.eventnotification.api.NotificationKind;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.PayoutStatus;
 import com.roomscanner.cp.eventnotification.api.SuggestedProvider;
-import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
 import com.roomscanner.cp.premium.api.PremiumApi;
 import com.roomscanner.cp.shared.email.EmailSender;
 import com.roomscanner.cp.shared.dto.ProviderType;
@@ -34,7 +32,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
@@ -70,15 +67,6 @@ class NotificationSavingTest {
 
     @Autowired
     ApplicationContext context;
-
-    @Autowired
-    NotificationRepository repository;
-
-    @Autowired
-    NotificationSnapshots snapshots;
-
-    @Autowired
-    NotificationDelivery delivery;
 
     @MockitoSpyBean // wraps the real service, so Premium's own controller still finds it
     PremiumApi premium;
@@ -276,18 +264,6 @@ class NotificationSavingTest {
                 provider("a0000000-0000-4000-8000-000000000003", price, null))));  // fine, but only 2 are kept
 
         assertThat(suggestionIds(event)).containsExactly(PROVIDER_1, PROVIDER_2);
-    }
-
-    @Test
-    void withoutAnEventApiTheCallFailsSoItIsTriedAgainLater() {
-        UUID event = insertEvent();
-        StaticListableBeanFactory none = new StaticListableBeanFactory();
-        NotificationService withoutEvents = new NotificationService(repository,
-                premium, none.getBeanProvider(EventApi.class), snapshots, delivery);
-
-        assertThatThrownBy(() -> withoutEvents.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of())))
-                .isInstanceOf(IllegalStateException.class);
-        assertThat(eventNotices(event)).isEmpty();
     }
 
     private NotifiableFavorite favorite(UUID event, long version) {

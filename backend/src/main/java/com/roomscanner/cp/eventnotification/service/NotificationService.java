@@ -29,7 +29,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,13 +49,12 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
 
     private final NotificationRepository notifications;
     private final PremiumApi premium;
-    // Through ObjectProvider: on dev only the dev profile has an EventApi until Edward's #85 lands.
-    private final ObjectProvider<EventApi> events;
+    private final EventApi events;
     private final NotificationSnapshots snapshots;
     private final NotificationDelivery delivery;
 
-    NotificationService(NotificationRepository notifications, PremiumApi premium,
-            ObjectProvider<EventApi> events, NotificationSnapshots snapshots, NotificationDelivery delivery) {
+    NotificationService(NotificationRepository notifications, PremiumApi premium, EventApi events,
+            NotificationSnapshots snapshots, NotificationDelivery delivery) {
         this.notifications = notifications;
         this.premium = premium;
         this.events = events;
@@ -153,17 +151,11 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
      * The partner's places to stay for a favourited event: an inbox notice only. Saved only if Events still says this
      * favourite may be notified, for the same event version; otherwise the answer is late and dropped (#35 §4). The
      * customer and the event come from Events, never from the partner's message. Saved in the caller's transaction.
-     *
-     * @throws IllegalStateException when there is no {@code EventApi}, so the caller tries again later
      */
     @Override
     @Transactional
     public void notifyEventSuggestion(EventSuggestionNotice notice) {
-        EventApi eventApi = events.getIfAvailable();
-        if (eventApi == null) {
-            throw new IllegalStateException("No EventApi yet: the event suggestion can't be checked, try again later.");
-        }
-        Optional<NotifiableFavorite> found = eventApi.findNotifiable(notice.favoriteId(), Instant.now());
+        Optional<NotifiableFavorite> found = events.findNotifiable(notice.favoriteId(), Instant.now());
         if (found.isEmpty() || found.get().eventVersion() != notice.eventVersion()) {
             log.info("Event suggestion for favourite {} dropped: no longer notifiable or a late answer",
                     notice.favoriteId());

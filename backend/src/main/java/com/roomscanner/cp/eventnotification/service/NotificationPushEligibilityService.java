@@ -8,7 +8,6 @@ import com.roomscanner.cp.eventnotification.repository.NotificationRepository.Pu
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
@@ -20,19 +19,17 @@ import org.springframework.stereotype.Service;
 class NotificationPushEligibilityService implements NotificationPushEligibility {
 
     private final NotificationRepository notifications;
-    // Through ObjectProvider: outside dev there is no EventApi until Edward's #85 lands.
-    private final ObjectProvider<EventApi> events;
+    private final EventApi events;
 
-    NotificationPushEligibilityService(NotificationRepository notifications, ObjectProvider<EventApi> events) {
+    NotificationPushEligibilityService(NotificationRepository notifications, EventApi events) {
         this.notifications = notifications;
         this.events = events;
     }
 
     /**
      * False for someone else's or an unknown notice. Booking and membership notices may always be pushed; an event
-     * notice only while Events still says its favourite may be notified, for the same event version.
-     *
-     * @throws IllegalStateException when the check can't be done (no {@code EventApi}); a database error is thrown too
+     * notice only while Events still says its favourite may be notified, for the same event version. A check
+     * that fails (the database is down) is thrown, never answered with false, so the sender tries again.
      */
     @Override
     public boolean mayPush(UUID customerId, UUID notificationId) {
@@ -44,11 +41,7 @@ class NotificationPushEligibilityService implements NotificationPushEligibility 
         if (!NotificationKind.EVENT.name().equals(notice.kind())) {
             return true;
         }
-        EventApi eventApi = events.getIfAvailable();
-        if (eventApi == null) {
-            throw new IllegalStateException("No EventApi yet: can't check whether the event notice may be pushed.");
-        }
-        return eventApi.findNotifiable(notice.favoriteId(), Instant.now())
+        return events.findNotifiable(notice.favoriteId(), Instant.now())
                 .filter(favorite -> favorite.eventVersion() == notice.eventVersion())
                 .isPresent();
     }

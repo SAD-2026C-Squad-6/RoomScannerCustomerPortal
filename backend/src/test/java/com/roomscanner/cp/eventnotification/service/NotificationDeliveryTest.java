@@ -42,7 +42,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -164,16 +163,6 @@ class NotificationDeliveryTest {
 
         willReturn(Optional.empty()).given(events).findNotifiable(eq(FAVORITE), any());
         assertThat(eligibility.mayPush(A2, notice)).as("the favourite was removed").isFalse();
-    }
-
-    @Test
-    void withoutAnEventApiTheCheckOfAnEventNoticeFailsInsteadOfAnswering() {
-        UUID notice = saveEventNotice();
-        NotificationPushEligibility withoutEvents = new NotificationPushEligibilityService(repository,
-                new StaticListableBeanFactory().getBeanProvider(EventApi.class));
-
-        assertThatThrownBy(() -> withoutEvents.mayPush(A2, notice)).isInstanceOf(IllegalStateException.class);
-        assertThat(withoutEvents.mayPush(A2, saveBookingNotice())).isTrue();
     }
 
     @Test
