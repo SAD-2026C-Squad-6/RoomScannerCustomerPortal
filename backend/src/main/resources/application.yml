@@ -47,6 +47,15 @@ cp:
     stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
   partner:
     client: ${CP_PARTNER_CLIENT:stub}                       # stub until the Kafka client exists (Sprint 4)
+  kafka:                          # the link to Team 11's Provider Portal (#117); defaults: the local broker
+    enabled: ${CP_KAFKA_ENABLED:false}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    consumer-group: ${KAFKA_CONSUMER_GROUP:sea-cp-local}    # sea-cp only on Team 11's broker
+    security-protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT} # Team 11: SASL_PLAINTEXT now, SASL_SSL later
+    sasl-mechanism: ${KAFKA_SASL_MECHANISM:SCRAM-SHA-512}
+    username: ${KAFKA_USERNAME:}
+    password: ${KAFKA_PASSWORD:}
+    ca-file: ${KAFKA_CA_FILE:}                              # Team 11's certificate (PEM), for SASL_SSL
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}

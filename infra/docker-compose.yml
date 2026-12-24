@@ -1,7 +1,7 @@
 # Customer Portal services (#81) and data stores (#28).
 # Start:  cd infra && cp .env.example .env && docker compose up -d
 # Stop:   docker compose down        (add -v to also wipe the data)
-# Kafka is separate from the Sprint 3 application stack (#38).
+# Kafka: docker compose --profile kafka up -d also starts a local broker (#117). It stays off by default.
 # Setup and explanation: docs/setup/docker-guide.md
 name: roomscanner-cp
 
@@ -31,6 +31,12 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       S3_AVATAR_BUCKET: ${S3_AVATAR_BUCKET}
+      CP_KAFKA_ENABLED: ${CP_KAFKA_ENABLED:-false}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka-local:9092}
+      KAFKA_CONSUMER_GROUP: ${KAFKA_CONSUMER_GROUP:-sea-cp-local}
+      KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-PLAINTEXT}
+      KAFKA_USERNAME: ${KAFKA_USERNAME:-}
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:
@@ -184,6 +190,54 @@ services:
          aws --endpoint-url http://object-store:9000 s3 mb "s3://$$S3_AVATAR_BUCKET")
     restart: "no"
 
+  # Local Kafka broker for development (#117), the same version as Team 11's. No login, reachable from this machine only.
+  # Containers use kafka-local:9092, a backend started from the IDE uses localhost:29092.
+  kafka-local:
+    image: confluentinc/cp-kafka:8.3.3
+    profiles: ["kafka"]
+    environment:
+      CLUSTER_ID: cm9vbXNjYW5uZXItY3AtMQ
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: DOCKER://0.0.0.0:9092,HOST://0.0.0.0:29092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: DOCKER://kafka-local:9092,HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: DOCKER:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"   # as on Team 11's broker: a wrong topic name fails here too
+      KAFKA_LOG_RETENTION_HOURS: 168
+    ports:
+      - "127.0.0.1:29092:29092"
+    volumes:
+      - kafka-local-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      start_period: 20s
+      interval: 10s
+      timeout: 8s
+      retries: 10
+
+  # Creates the six topics Team 11 creates on their broker, then exits. The seventh, cp.events, is created by our backend.
+  kafka-local-init:
+    image: confluentinc/cp-kafka:8.3.3
+    profiles: ["kafka"]
+    depends_on:
+      kafka-local:
+        condition: service_healthy
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        set -e;
+        for topic in pp.requests pp.responses booking.outcome payout.status cp.requests cp.responses; do
+        kafka-topics --bootstrap-server kafka-local:9092 --create --if-not-exists --topic "$$topic"
+        --partitions 1 --replication-factor 1 --config retention.ms=604800000;
+        done
+    restart: "no"
+
 volumes:
   account-keys:
   core-db-data:
@@ -191,3 +245,4 @@ volumes:
   review-shard-2-data:
   auth-redis-data:
   object-store-data:
+  kafka-local-data:
