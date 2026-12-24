@@ -76,15 +76,15 @@ For a controlled restart, ask the operator to stop and start with storage retain
 
 ## 6. Joint test checklist
 
-A4 agrees to a session by **31 December**, connection first, then a full booking if PP is ready. These dates are **CP targets**. Team 11 still needs to confirm the slot.
+Run the joint test **as soon as both sides are ready** (our reply to A4, 24 Dec). Team 11 agreed to one session by **31 December**, and tells us when its side is ready.
 
 | Target | Steps | Evidence to keep |
 | --- | --- | --- |
-| 26–27 Dec or when the address arrives | Check §3 from both containers as soon as the host, logins, permitted groups and temporary topic are available. Business topics and booking handlers can follow. | Environment, date, reachable metadata, protocol and principal roles with secrets omitted |
+| As soon as the address and logins arrive | Check §3 from both containers as soon as the host, logins, permitted groups and temporary topic are available. Business topics and booking handlers can follow. | Environment, date, reachable metadata, protocol and principal roles with secrets omitted |
 | Same connection session | Team 11 creates temporary `test.cp-pp` for both logins (A15). Use approved groups, separate per side. Start both consumers first. Send a unique CP marker, have PP read it and return a distinct matching marker. Verify the reply at CP. | Both received IDs, directions, partitions and offsets. Reading one's own marker is insufficient. Team 11 removes the test topic and its temporary grants afterwards. Leave application permissions intact. |
 | Before business tests | Check the seven topics, partition counts, effective group and topic permissions in §4. Confirm CP can create `cp.events` explicitly and start again with it present. | Topic descriptions and ACL checks using the separate application identities |
-| 29–30 Dec, when handlers are ready | With B1 UUIDs and integer USD cents, verify the quote snapshot fields against PP's reply (F1). Run quote → booking → PP approval → outcome → CP acknowledgement. Also try PP rating → CP reply and CP event request → PP notification. | Correlated request and reply IDs, final business state, duplicate with no second booking, a late event and independent payout handling |
-| 31 Dec | Fix, repeat failed checks and record outstanding gaps. Run the controlled restart with the operator's agreement. | Before/after evidence, remaining owner and retest date |
+| As soon as both sides are ready | With B1 UUIDs and integer USD cents, verify the quote snapshot fields against PP's reply (F1). Run quote → booking → PP approval → outcome → CP acknowledgement. Also try PP rating → CP reply and CP event request → PP notification. | Correlated request and reply IDs, final business state, duplicate with no second booking, a late event and independent payout handling |
+| After the business tests | Fix, repeat failed checks and record outstanding gaps. Run the controlled restart with the operator's agreement. | Before/after evidence, remaining owner and retest date |
 
 ## 7. Scope and evidence
 
@@ -101,5 +101,5 @@ For the M2 deployment report, record which physical machines or VMs actually ran
 | Login (A2, A3, A13) | SCRAM-SHA-512. Current development protocol SASL_PLAINTEXT. Planned SASL_SSL, CA pending. Team 11 supplies separate credentials privately. |
 | Provisioning and groups (A5–A7, A15) | Six topics by Team 11, one by CP. One partition each. §4 lists permissions and groups. Team 11 provides temporary bidirectional `test.cp-pp`. Check provisioned ACLs during §6. |
 | Delivery (A9–A12) | §4 records retries, per-operation replay, the late-event exception and separate versions. [#66](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/66) and [#116](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/116) are open proposals. F3 awaits Team 11. |
-| Coordination (A4) | Tài and Minh coordinate CP. Team 11 confirms the day, time and operator. Session agreed by 31 Dec. No joint transport, TLS, application or restart results yet. |
+| Coordination (A4) | Tài and Minh coordinate CP. Team 11 tells us when it is ready, and who the operator is. Test as soon as both sides are ready, by 31 Dec as agreed in A4. No joint transport, TLS, application or restart results yet. |
 | Review | [PR #98](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/98) into `dev` for Tài's review. Record feedback there. |
