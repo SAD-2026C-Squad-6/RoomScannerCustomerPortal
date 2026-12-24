@@ -32,9 +32,6 @@ const WIFI = 'FREE_WIFI'
 const KITCHEN = 'KITCHEN'
 const WASHER = 'WASHING_MACHINE'
 const PETS = 'PETS_ALLOWED'
-const BATHROOM = 'PRIVATE_BATHROOM'
-const AIRCON = 'AIR_CONDITIONING'
-const ACCESSIBLE = 'DISABLED_FACILITIES'
 
 // The providers of each city.
 const PROVIDERS = {
@@ -43,15 +40,15 @@ const PROVIDERS = {
     {
       name: 'Saigon River Boutique', type: 'HOTEL',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 3, price: 1800000, amenities: [WIFI, BATHROOM, AIRCON] },
-        { type: 'DOUBLE', left: 4, price: 2400000, amenities: [WIFI, KITCHEN, BATHROOM, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 3, price: 1800000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 4, price: 2400000, amenities: [WIFI, KITCHEN] },
       ],
       rating: { overall: 4.5, service: 4.4, friendliness: 4.5, room: 4.6, reviews: 69 },
     },
     {
       name: 'Ben Thanh Guesthouse', type: 'HOMESTAY',
       rooms: [
-        { type: 'BUNK', left: 8, price: 950000, amenities: [WIFI, PETS, AIRCON] },
+        { type: 'BUNK', left: 8, price: 950000, amenities: [WIFI, PETS] },
         { type: 'SINGLE_TWIN', left: 2, price: 1300000, amenities: [WIFI, KITCHEN] },
       ],
       rating: { overall: 4.8, service: 4.6, friendliness: 4.7, room: 4.7, reviews: 32 },
@@ -59,15 +56,15 @@ const PROVIDERS = {
     {
       name: 'Sheraton Hotel', type: 'HOTEL',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 3, price: 3200000, amenities: [WIFI, BATHROOM, AIRCON] },
-        { type: 'DOUBLE', left: 3, price: 4480000, amenities: [WIFI, BATHROOM, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 3, price: 3200000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 3, price: 4480000, amenities: [WIFI] },
       ],
       rating: { overall: 4.7, service: 4.9, friendliness: 4.8, room: 4.6, reviews: 170 },
     },
     {
       name: 'Henry Suites', type: 'HOTEL',
       rooms: [
-        { type: 'DOUBLE', left: 1, price: 2100000, amenities: [WIFI, KITCHEN, WASHER, BATHROOM, AIRCON] },
+        { type: 'DOUBLE', left: 1, price: 2100000, amenities: [WIFI, KITCHEN, WASHER] },
       ],
       rating: { overall: 4.4, service: 4.4, friendliness: 4.3, room: 4.5, reviews: 96 },
     },
@@ -81,7 +78,7 @@ const PROVIDERS = {
     {
       name: 'Mai House', type: 'HOMESTAY',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 4, price: 780000, amenities: [WIFI, PETS, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 4, price: 780000, amenities: [WIFI, PETS] },
         { type: 'DOUBLE', left: 3, price: 1092000, amenities: [WIFI, KITCHEN] },
       ],
       rating: { overall: 4.9, service: 5.0, friendliness: 4.9, room: 5.0, reviews: 165 },
@@ -89,14 +86,14 @@ const PROVIDERS = {
     {
       name: 'Lotus Lane Homestay', type: 'HOMESTAY',
       rooms: [
-        { type: 'DOUBLE', left: 2, price: 700000, amenities: [KITCHEN, WASHER, BATHROOM] },
+        { type: 'DOUBLE', left: 2, price: 700000, amenities: [KITCHEN, WASHER] },
       ],
       rating: { overall: 4.2, service: 4.4, friendliness: 4.4, room: 4.2, reviews: 175 },
     },
     {
       name: 'District One Backpackers', type: 'MOTEL_HOSTEL',
       rooms: [
-        { type: 'BUNK', left: 1, price: 220000, amenities: [WIFI, WASHER, AIRCON] },
+        { type: 'BUNK', left: 1, price: 220000, amenities: [WIFI, WASHER] },
       ],
       rating: { overall: 4.1, service: 4.3, friendliness: 4.0, room: 4.2, reviews: 180 },
     },
@@ -110,44 +107,44 @@ const PROVIDERS = {
     {
       name: 'Bach Dang Riverside Hotel', type: 'HOTEL',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 2, price: 1650000, amenities: [WIFI, BATHROOM, AIRCON] },
-        { type: 'DOUBLE', left: 1, price: 2310000, amenities: [WIFI, BATHROOM, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 2, price: 1650000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 1, price: 2310000, amenities: [WIFI] },
       ],
       rating: { overall: 4.3, service: 4.1, friendliness: 4.3, room: 4.3, reviews: 37 },
     },
     {
       name: 'Opera View Hotel', type: 'HOTEL',
       rooms: [
-        { type: 'DOUBLE', left: 5, price: 2600000, amenities: [WIFI, BATHROOM, AIRCON, ACCESSIBLE] },
+        { type: 'DOUBLE', left: 5, price: 2600000, amenities: [WIFI] },
       ],
       rating: { overall: 4.5, service: 4.4, friendliness: 4.4, room: 4.5, reviews: 64 },
     },
     {
       name: 'Thao Dien Garden Resort', type: 'RESORT',
       rooms: [
-        { type: 'DOUBLE', left: 6, price: 3900000, amenities: [WIFI, KITCHEN, PETS, BATHROOM, AIRCON] },
+        { type: 'DOUBLE', left: 6, price: 3900000, amenities: [WIFI, KITCHEN, PETS] },
       ],
       rating: { overall: 4.8, service: 4.9, friendliness: 5.0, room: 4.7, reviews: 143 },
     },
     {
       name: 'Can Gio Mangrove Resort', type: 'RESORT',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 6, price: 2800000, amenities: [WIFI, PETS, BATHROOM, AIRCON] },
-        { type: 'DOUBLE', left: 5, price: 3920000, amenities: [WIFI, BATHROOM, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 6, price: 2800000, amenities: [WIFI, PETS] },
+        { type: 'DOUBLE', left: 5, price: 3920000, amenities: [WIFI] },
       ],
       rating: { overall: 4.1, service: 4.2, friendliness: 4.3, room: 4.0, reviews: 143 },
     },
     {
       name: 'Saigon Pearl Residence', type: 'HOTEL',
       rooms: [
-        { type: 'DOUBLE', left: 5, price: 2300000, amenities: [WIFI, KITCHEN, WASHER, BATHROOM, AIRCON, ACCESSIBLE] },
+        { type: 'DOUBLE', left: 5, price: 2300000, amenities: [WIFI, KITCHEN, WASHER] },
       ],
       rating: { overall: 4.6, service: 4.6, friendliness: 4.7, room: 4.6, reviews: 106 },
     },
     {
       name: 'Cholon Heritage Inn', type: 'HOTEL',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 2, price: 900000, amenities: [WIFI, BATHROOM, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 2, price: 900000, amenities: [WIFI] },
       ],
       rating: { overall: 4.3, service: 4.5, friendliness: 4.5, room: 4.3, reviews: 175 },
     },
@@ -168,7 +165,7 @@ const PROVIDERS = {
     {
       name: 'Phu My Hung Apartments', type: 'HOTEL',
       rooms: [
-        { type: 'DOUBLE', left: 5, price: 1750000, amenities: [WIFI, KITCHEN, WASHER, PETS, BATHROOM, AIRCON, ACCESSIBLE] },
+        { type: 'DOUBLE', left: 5, price: 1750000, amenities: [WIFI, KITCHEN, WASHER, PETS] },
       ],
       rating: { overall: 4.4, service: 4.4, friendliness: 4.5, room: 4.4, reviews: 106 },
     },
@@ -183,7 +180,7 @@ const PROVIDERS = {
     {
       name: 'Airport Express Motel', type: 'MOTEL_HOSTEL',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 4, price: 590000, amenities: [WIFI, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 4, price: 590000, amenities: [WIFI] },
         { type: 'DOUBLE', left: 4, price: 826000, amenities: [WIFI] },
       ],
       rating: { overall: 3.6, service: 3.5, friendliness: 3.6, room: 3.7, reviews: 69 },
@@ -198,22 +195,22 @@ const PROVIDERS = {
     {
       name: 'Cu Chi Countryside Homestay', type: 'HOMESTAY',
       rooms: [
-        { type: 'BUNK', left: 4, price: 350000, amenities: [PETS, AIRCON] },
-        { type: 'DOUBLE', left: 2, price: 490000, amenities: [KITCHEN, BATHROOM] },
+        { type: 'BUNK', left: 4, price: 350000, amenities: [PETS] },
+        { type: 'DOUBLE', left: 2, price: 490000, amenities: [KITCHEN] },
       ],
       rating: { overall: 4.7, service: 4.7, friendliness: 4.9, room: 4.8, reviews: 4 },
     },
     {
       name: 'Landmark Sky Hotel', type: 'HOTEL',
       rooms: [
-        { type: 'DOUBLE', left: 1, price: 4200000, amenities: [WIFI, KITCHEN, WASHER, BATHROOM, AIRCON, ACCESSIBLE] },
+        { type: 'DOUBLE', left: 1, price: 4200000, amenities: [WIFI, KITCHEN, WASHER] },
       ],
       rating: { overall: 4.9, service: 5.0, friendliness: 5.0, room: 5.0, reviews: 138 },
     },
     {
       name: 'Nha Be Garden Motel', type: 'MOTEL_HOSTEL',
       rooms: [
-        { type: 'DOUBLE', left: 2, price: 430000, amenities: [PETS, BATHROOM, AIRCON] },
+        { type: 'DOUBLE', left: 2, price: 430000, amenities: [PETS] },
       ],
       rating: { overall: 3.7, service: 3.9, friendliness: 3.9, room: 3.7, reviews: 2 },
     },
@@ -224,8 +221,8 @@ const PROVIDERS = {
     {
       name: 'Hung Temple Hotel', type: 'HOTEL',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 6, price: 750000, amenities: [WIFI, BATHROOM, AIRCON] },
-        { type: 'DOUBLE', left: 2, price: 1050000, amenities: [WIFI, BATHROOM, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 6, price: 750000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 2, price: 1050000, amenities: [WIFI] },
       ],
       rating: { overall: 4.3, service: 4.3, friendliness: 4.3, room: 4.2, reviews: 101 },
     },
@@ -236,8 +233,8 @@ const PROVIDERS = {
     {
       name: 'Old Quarter Lantern Hotel', type: 'HOTEL',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 2, price: 1200000, amenities: [WIFI, BATHROOM, AIRCON] },
-        { type: 'DOUBLE', left: 1, price: 1680000, amenities: [WIFI, BATHROOM, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 2, price: 1200000, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 1, price: 1680000, amenities: [WIFI] },
       ],
       rating: { overall: 4.5, service: 4.3, friendliness: 4.5, room: 4.5, reviews: 37 },
     },
@@ -251,7 +248,7 @@ const PROVIDERS = {
     {
       name: 'Egg Coffee Homestay', type: 'HOMESTAY',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 2, price: 510000, amenities: [WIFI, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 2, price: 510000, amenities: [WIFI] },
       ],
       rating: null,
     },
@@ -277,8 +274,8 @@ const PROVIDERS = {
     {
       name: 'Circular Quay Hotel', type: 'HOTEL',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 2, price: 310, amenities: [WIFI, BATHROOM, AIRCON] },
-        { type: 'DOUBLE', left: 3, price: 434, amenities: [WIFI, BATHROOM, AIRCON] },
+        { type: 'SINGLE_TWIN', left: 2, price: 310, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 3, price: 434, amenities: [WIFI] },
       ],
       rating: { overall: 4.6, service: 4.8, friendliness: 4.8, room: 4.6, reviews: 175 },
     },
@@ -297,7 +294,7 @@ const PROVIDERS = {
     {
       name: 'Yarra Laneway Inn', type: 'HOTEL',
       rooms: [
-        { type: 'DOUBLE', left: 6, price: 189, amenities: [WIFI, WASHER, BATHROOM, AIRCON] },
+        { type: 'DOUBLE', left: 6, price: 189, amenities: [WIFI, WASHER] },
       ],
       rating: { overall: 4.4, service: 4.4, friendliness: 4.4, room: 4.3, reviews: 101 },
     },
@@ -312,8 +309,8 @@ const PROVIDERS = {
     {
       name: 'Carlton Garden Homestay', type: 'HOMESTAY',
       rooms: [
-        { type: 'SINGLE_TWIN', left: 6, price: 125, amenities: [WIFI, AIRCON] },
-        { type: 'DOUBLE', left: 5, price: 175, amenities: [WIFI, KITCHEN, BATHROOM] },
+        { type: 'SINGLE_TWIN', left: 6, price: 125, amenities: [WIFI] },
+        { type: 'DOUBLE', left: 5, price: 175, amenities: [WIFI, KITCHEN] },
       ],
       rating: { overall: 4.8, service: 4.9, friendliness: 5.0, room: 4.7, reviews: 143 },
     },
