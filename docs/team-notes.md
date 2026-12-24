@@ -38,7 +38,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Review PR #114 (#79, frontend use: the 7f / 7g / 7j answers the booking pages read) | [Code notes](#code-notes) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
-| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111: sync with `dev` now that #113 is merged and switch `EventApi` to `@MockitoSpyBean`; then Minh re-checks the retry fix | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111 is synced with #113 and waits for Minh's re-check of the retry fix | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
@@ -180,6 +180,20 @@ line extended (13 Dec paging, the open list).
   Until it merges, **every backend reviewer checks the five rules by hand.**
   **No Java Modules (decided by Tài, 20 Dec):** the automatic check is enough for Common Requirements §5.2, which asks
   for enforcement but names no tool; we don't add `module-info.java` or split the backend into Maven modules.
+- [ ] **Tài, right after PR #142 (#102) merges:** update `docs/team-rules.md` §2 with the three details the test settles
+  (agreed by Tài, 24 Dec): (1) `shared` may also use a module only through its `api`; (2) controllers may also use
+  `shared`, and a record declared inside an `XxxInternalApi` counts as part of it; (3) "Until #102 merges, reviewers check
+  these by hand" becomes "Checked by `ModuleRulesTest`". Also remove the "Everyone" row about checking by hand above.
+- [ ] **PRs #142 and #143 (Nhật Anh):** Tài approved both from the lead side (24 Dec). #142 waits for Minh (card
+  reviewer); #143 waits for Edward's frontend check, and after it merges everyone resets the local database once
+  (`docker compose down -v`, then `up -d`; deletes local data).
+- [ ] **#145 (UI/UX polish, Edward; added 24 Dec with #144 homepage):** Edward first comments a list of UI problems and
+  missing UI on the card; Tài agrees it before Edward builds.
+- [ ] **Merge order, #141 / #142 / #143 / #114 (Tài):** #141 and #142 conflict in `backend/pom.xml` (each adds a test
+  library at the same spot): the second one to merge keeps both. #143 changes seeded booking B7 to USD, so
+  `BookingReadFlowTest.aConfirmedOrderShowsItsBooking` in #114 must expect `"USD"`; Git shows no conflict for it.
+- [ ] **Minh (#99, before it leaves draft):** `ReviewController` uses `review.api`, `ReviewInput` and `ReviewFailures`, so
+  it will fail rule 2 of the module check (found by Nhật Anh, PR #142).
 - [x] **Tài:** reply to Nhật Anh on his module-boundary findings (posted on card #102, 21 Dec): #74 goes ahead unchanged, option A with card #102
   (can he take it?), repositories stay in `repository/`, no Java Modules.
 - [ ] **Minh, before #88 merges (from the PR #90 review, 20 Dec; done in #96 at `4519ad8`, lands when #96 merges):** `AccountApi` exists only under the dev fixture, so
@@ -233,9 +247,10 @@ line extended (13 Dec paging, the open list).
   clock value, or a notice that is due at once can break `ck_event_favorite_notify_after_created`. Done in PR #113.
 - [ ] **PR #111 (#88, Nhật Anh; Minh card review, Tài lead check):** Tài's lead check 22 Dec: 218 tests pass with `dev`;
   starter-mail and the two `infra/` lines OK; **one shared Mailtrap sandbox inbox** (Tài creates it, logins sent
-  privately). **Nhật Anh, now:** #113 is on `dev`, so sync and switch the `EventApi` mock to
-  `@MockitoSpyBean` (with `@MockitoBean` the tests fail at startup). His retry fix (`75b9cbb`, Minh's point of 23 Dec) read
-  by Tài 24 Dec: OK. Earlier sync note: after #96, add `ACCOUNT_ACTIVATION` to
+  privately). Synced with #113 (`4761103`, 24 Dec): `EventApi` is required, tests use
+  `@MockitoSpyBean`. Tài read the retry fix (`75b9cbb`, Minh's point of 23 Dec) and the sync, and approved from the lead
+  side 24 Dec: 288 backend tests pass on `dev` + #111 + #142 + #143. **Don't merge before Minh approves.** No real email
+  tested yet (needs the Mailtrap login; without it, registering on the Docker stack answers 503). Earlier sync note: after #96, add `ACCOUNT_ACTIVATION` to
   `MailtrapEmailSender`. Minh rechecks his points 2 and 3. Merges after #96.
 - [ ] **Nhật Anh (#88, Sprint 4, from the PR #113 review):** `claimDueFavorites` only reads, with no claim, so two
   scheduler copies could send the same reminder. Claim the rows (for example `FOR UPDATE SKIP LOCKED` or a claimed-at

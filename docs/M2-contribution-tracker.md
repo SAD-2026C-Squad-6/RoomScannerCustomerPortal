@@ -265,13 +265,15 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #133 | Booking payment pages on the real backend (1) | Mon 28 Dec | | | **Do** | Review |
 | #134 | Admin events page (1) | Mon 28 Dec | | | **Do** | Review |
 | #135 | Stretch: two headless components (Product Backlog, only if time) | — | | | **Do** | Review |
+| #144 | Homepage (1), added 24 Dec at Edward's request | Mon 28 Dec | | | **Do** | Review |
+| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request | Wed 30 Dec | | | **Do** | Review |
 | #136 | 2-month reminder scheduler (2) | Mon 28 Dec | | | Review | **Do** |
 | #137 | Reviews, events and notifications pages (3) | Mon 28 Dec | | | Review | **Do** |
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) | Mon 28 Dec | Review | | | **Do** |
 | #102 | Automatic check of the module rules (ArchUnit) (2) | Mon 28 Dec | | Review | | **Do** |
 | #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** | **Do** | | |
 
-**Load:** Tài 10 + lead work, Minh 9, Edward 10 (+ the stretch), Nhật Anh 10: 39 points. M1 diagram updates moved to
+**Load:** Tài 10 + lead work, Minh 9, Edward 13 (+ the stretch; 10 before #144 and #145), Nhật Anh 10: 42 points. M1 diagram updates moved to
 Sprint 5. If someone is away over the holidays: Minh's WebSocket backend (#129) or Edward's admin events page (#134) can
 go to Nhật Anh.
 
