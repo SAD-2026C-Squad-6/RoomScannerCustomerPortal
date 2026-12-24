@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
-import { ErrorBox } from '../../../shared/ui'
+import { ErrorBox, PageHeader } from '../../../shared/ui'
 import { useMyBookings } from '../hooks/useMyBookings'
 import { BookingCard } from './my-bookings/BookingCard'
 
@@ -15,12 +15,15 @@ const GROUPS = [
 
 function BookingGroup({ title, empty, group, bookings, onWriteReview }) {
   return (
-    <section aria-label={title} className="rounded-lg border border-slate-300 bg-white p-5">
-      <h2 className="mt-0 mb-3">{title}</h2>
+    <section aria-label={title} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_1px_3px_rgb(0_0_0/0.05)] md:p-8">
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 className="m-0">{title}</h2>
+        <span className="text-sm text-gray-600">{`${bookings.length} ${bookings.length === 1 ? 'booking' : 'bookings'}`}</span>
+      </div>
       {bookings.length === 0 ? (
-        <p className="m-0 rounded-md border border-dashed border-slate-300 p-4 text-center text-sm text-gray-600">{empty}</p>
+        <p className="m-0 rounded-xl border border-dashed border-slate-300 bg-gray-50 p-5 text-center text-sm text-gray-600">{empty}</p>
       ) : (
-        <ul className="m-0 flex flex-col gap-2 p-0">
+        <ul className="m-0 flex flex-col gap-3 p-0">
           {bookings.map((booking) => (
             <BookingCard key={booking.orderId} booking={booking} group={group} onWriteReview={onWriteReview} />
           ))}
@@ -37,8 +40,8 @@ export function BookingTable() {
   const writeReview = () => navigate(ROUTES.reviews)
 
   return (
-    <section aria-label="My bookings" className="flex max-w-4xl flex-col gap-5">
-      <h1 className="m-0">My bookings</h1>
+    <section aria-label="My bookings" className="mx-auto flex max-w-5xl flex-col gap-6">
+      <PageHeader eyebrow="Account" title="My bookings" description="Your stays, cancellations and the reviews you still owe." />
 
       {status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading your bookings…</p>}
       {status === 'error' && <ErrorBox message={errorMessage} onRetry={reload} />}

@@ -1,5 +1,6 @@
 import { formatDateRange } from '../../../shared/format/formatDate'
 import { formatMoney } from '../../../shared/format/formatMoney'
+import { Panel } from '../../../shared/ui'
 
 // UI layer (FE-L02): what is being paid for. A booking (the draft, or the order from the backend) or the Premium plan.
 
@@ -19,17 +20,22 @@ function bookingRows({ checkIn, checkOut, quantity, nights, adults, children, su
 export function OrderSummary({ order, plan }) {
   const rows = plan ? [] : bookingRows(order)
   return (
-    <section aria-label="Order summary" className="rounded-lg border border-slate-300 bg-white p-5">
-      <h2 className="m-0">{plan ? plan.name : order.providerName}</h2>
-      <p className="mt-1 mb-4">{plan ? `${plan.priceLabel}, valid ${plan.validityMonths} months` : order.roomName}</p>
-      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-        {[...rows, ['Total', formatMoney(plan ? plan.price : order.total)]].map(([name, value]) => (
-          <div key={name} className={`contents ${name === 'Total' ? 'font-semibold' : ''}`}>
-            <dt>{name}</dt>
+    <Panel aria-label="Order summary">
+      <p className="m-0 text-xs font-semibold tracking-[0.22em] text-primary uppercase">{plan ? 'Membership' : 'Your stay'}</p>
+      <h2 className="mt-1 mb-1">{plan ? plan.name : order.providerName}</h2>
+      <p className="mt-0 mb-5 text-gray-600">{plan ? `${plan.priceLabel}, valid ${plan.validityMonths} months` : order.roomName}</p>
+      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5">
+        {rows.map(([name, value]) => (
+          <div key={name} className="contents">
+            <dt className="text-gray-600">{name}</dt>
             <dd className="m-0 text-right">{value}</dd>
           </div>
         ))}
+        <div className="col-span-2 mt-2 flex items-baseline justify-between border-t border-slate-200 pt-4">
+          <dt className="font-semibold">Total</dt>
+          <dd className="m-0 font-heading text-3xl font-bold text-gray-900">{formatMoney(plan ? plan.price : order.total)}</dd>
+        </div>
       </dl>
-    </section>
+    </Panel>
   )
 }
