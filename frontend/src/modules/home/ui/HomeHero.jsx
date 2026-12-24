@@ -1,12 +1,10 @@
-import { useHomeCities } from '../hooks/useHomeCities'
 import { useHomeVisitor } from '../hooks/useHomeVisitor'
 import { HeroScene } from './HeroScene'
-import { HeroSearch } from './HeroSearch'
 
-// The first screen of the home page: an emerald band edge to edge, the title with gold light running through it,
-// the search, and the 3D hotel scene on the right.
-export function HomeHero() {
-  const { cities, status } = useHomeCities()
+// The first screen of the home page: the title with gold light running through it, the search box,
+// and the 3D hotel scene on the right. The search box belongs to the Search module (HomeSearch); a module
+// never imports another, so the page passes it in as `search` and the hero only gives it its glass panel.
+export function HomeHero({ search }) {
   const { isCustomer } = useHomeVisitor()
 
   return (
@@ -22,7 +20,7 @@ export function HomeHero() {
           <p className="rs-hero-lead">
             Compare real prices, book in a few clicks and walk into a room that feels like it was waiting for you.
           </p>
-          <HeroSearch cities={cities} citiesLoading={status === 'loading'} />
+          {search && <div className="rs-hero-search">{search}</div>}
         </div>
         <HeroScene />
       </div>

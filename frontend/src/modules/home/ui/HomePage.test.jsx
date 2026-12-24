@@ -1,19 +1,14 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { CityRibbon, ExploreLinks, FeaturedStays, HomeHero, HowItWorks, PremiumBand } from '../index'
 
-function Search() {
-  const { search } = useLocation()
-  return <p>Search page {search}</p>
-}
-
 function renderHome() {
   const home = (
     <>
-      <HomeHero />
+      <HomeHero search={<form role="search" aria-label="Search box" />} />
       <CityRibbon />
       <FeaturedStays />
       <ExploreLinks />
@@ -24,7 +19,7 @@ function renderHome() {
   const router = createMemoryRouter(
     [
       { path: '/', element: home },
-      { path: '/search', element: <Search /> },
+      { path: '/search', element: <p>Search page</p> },
       { path: '/providers/:providerId', element: <p>Provider page</p> },
       { path: '/premium', element: <p>Premium page</p> },
     ],
@@ -48,25 +43,10 @@ describe('home page', () => {
     expect(screen.getByRole('link', { name: 'Discover Premium' }).getAttribute('href')).toBe('/premium')
   })
 
-  it('the hero search opens the search page with the city and the dates', async () => {
+  it('puts the search box it is given into the hero', () => {
     renderHome()
-    const form = screen.getByRole('search', { name: 'Find a stay' })
-    await within(form).findByRole('option', { name: 'Sydney, Australia' })
-    fireEvent.change(within(form).getByLabelText('Destination'), { target: { value: 'AU-SYD' } })
-    fireEvent.change(within(form).getByLabelText('Check-in'), { target: { value: '2099-03-01' } })
-    fireEvent.change(within(form).getByLabelText('Check-out'), { target: { value: '2099-03-04' } })
-    fireEvent.click(within(form).getByRole('button', { name: 'Search' }))
-    expect((await screen.findByText(/Search page/)).textContent).toBe('Search page ?cityId=AU-SYD&checkIn=2099-03-01&checkOut=2099-03-04')
-  })
-
-  it('stays on the page and says why when the dates are wrong', () => {
-    renderHome()
-    const form = screen.getByRole('search', { name: 'Find a stay' })
-    fireEvent.change(within(form).getByLabelText('Check-in'), { target: { value: '2099-03-05' } })
-    fireEvent.change(within(form).getByLabelText('Check-out'), { target: { value: '2099-03-02' } })
-    fireEvent.click(within(form).getByRole('button', { name: 'Search' }))
-    expect(screen.getByRole('alert')).toBeTruthy()
-    expect(screen.queryByText(/Search page/)).toBeNull()
+    const hero = screen.getByRole('region', { name: /Every stay begins/ })
+    expect(within(hero).getByRole('search', { name: 'Search box' })).toBeTruthy()
   })
 
   it('shows the three best rated stays, each linking to its provider page', async () => {

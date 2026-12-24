@@ -91,34 +91,6 @@
     backdrop-filter: blur(14px);
     box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.06);
   }
-  .rs-hero-input {
-    border: 1px solid var(--rs-band-line);
-    background-color: rgb(0 0 0 / 0.22);
-    color: var(--rs-on-band);
-    color-scheme: dark;
-    transition: border-color 150ms ease, box-shadow 150ms ease;
-  }
-  .rs-hero-input:focus {
-    outline: none;
-    border-color: var(--rs-band-gold);
-    box-shadow: 0 0 0 3px rgb(var(--rs-glow) / 0.25);
-  }
-  .rs-hero-input option {
-    background: var(--rs-band);
-    color: var(--rs-on-band);
-  }
-  .rs-hero-submit {
-    position: relative;
-    overflow: hidden;
-  }
-  .rs-hero-submit::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
-    transform: translateX(-120%);
-    animation: rs-sweep 3.6s ease-in-out infinite 1.2s;
-  }
 
   /* ── the 3D scene ── */
   .rs-scene {
@@ -635,7 +607,7 @@
 @media (prefers-reduced-motion: reduce) {
   .rs-hero-aurora,
   .rs-hero-copy > *,
-  .rs-hero-submit::after,
+  .rs-hero-search button[type='submit']::after,
   .rs-scene-stage,
   .rs-scene-halo,
   .rs-scene-window,
@@ -680,9 +652,6 @@
 /* Home hero by day: ivory and gold like the rest of the page, not a green band. The hero's rules use the band
    colours, so by day they are pointed at the ivory theme here; only the building in the scene stays emerald. */
 @layer components {
-  .rs-hero-error {
-    color: #f4b4aa;
-  }
   :root:not([data-theme='night']) .rs-hero {
     --rs-band: var(--rs-bg);
     --rs-on-band: var(--rs-heading);
@@ -707,18 +676,6 @@
     background: rgb(255 255 255 / 0.75);
     box-shadow: 0 24px 50px -30px rgb(90 70 20 / 0.45), inset 0 1px 0 #fff;
   }
-  :root:not([data-theme='night']) .rs-hero-input {
-    background-color: var(--rs-surface);
-    color: var(--rs-text);
-    color-scheme: light;
-  }
-  :root:not([data-theme='night']) .rs-hero-input option {
-    background: var(--rs-surface);
-    color: var(--rs-text);
-  }
-  :root:not([data-theme='night']) .rs-hero-error {
-    color: var(--rs-danger);
-  }
   :root:not([data-theme='night']) .rs-scene-card {
     background: rgb(255 255 255 / 0.86);
     box-shadow: 0 18px 40px -18px rgb(90 70 20 / 0.45);
@@ -732,21 +689,6 @@
   }
 }
 
-/* The hero's city list draws its own arrow, set in from the edge like the calendar icon of the date boxes. */
-@layer components {
-  /* background-color only in the rules above, so they never wipe out this arrow (a repeat of it looked like stripes) */
-  select.rs-hero-input {
-    appearance: none;
-    padding-right: 2.75rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23c7a653' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 1rem center;
-    background-size: 12px 8px;
-  }
-  :root:not([data-theme='night']) select.rs-hero-input {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2386650f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  }
-}
 @layer components {
   .rs-scene-card-rating {
     max-width: 15rem;
@@ -815,5 +757,93 @@
     .rs-door-link:hover {
       transform: none;
     }
+  }
+}
+
+/* The Search module's SearchBar inside the hero (HomeSearch). Not in a layer on purpose: the bar's own Tailwind
+   classes (bg-white, p-2 …) sit in the utilities layer, and only unlayered rules can dress it for the hero.
+   Night: dark glass boxes on the emerald band. Day: white boxes on ivory. */
+.rs-hero-search form {
+  gap: 0.9rem;
+}
+.rs-hero-search label {
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rs-band-muted);
+}
+.rs-hero-search :is(input, select) {
+  min-height: 3rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--rs-band-line);
+  background-color: rgb(0 0 0 / 0.22);
+  color: var(--rs-on-band);
+  color-scheme: dark;
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.rs-hero-search :is(input, select):focus {
+  outline: none;
+  border-color: var(--rs-band-gold);
+  box-shadow: 0 0 0 3px rgb(var(--rs-glow) / 0.25);
+}
+.rs-hero-search input::placeholder {
+  color: var(--rs-band-muted);
+  opacity: 0.8;
+}
+.rs-hero-search option {
+  background: var(--rs-band);
+  color: var(--rs-on-band);
+}
+/* the city list draws its own arrow, set in from the edge like the calendar icon of the date boxes */
+.rs-hero-search select {
+  appearance: none;
+  padding-right: 2.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23c7a653' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 12px 8px;
+}
+.rs-hero-search button[type='submit'] {
+  position: relative;
+  overflow: hidden;
+  min-height: 3rem;
+}
+.rs-hero-search button[type='submit']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: rs-sweep 3.6s ease-in-out infinite 1.2s;
+}
+.rs-hero-search [role='alert'] {
+  color: #f4b4aa;
+  letter-spacing: normal;
+  text-transform: none;
+}
+:root:not([data-theme='night']) .rs-hero-search :is(input, select) {
+  background-color: var(--rs-surface);
+  color: var(--rs-text);
+  color-scheme: light;
+}
+:root:not([data-theme='night']) .rs-hero-search option {
+  background: var(--rs-surface);
+  color: var(--rs-text);
+}
+:root:not([data-theme='night']) .rs-hero-search select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2386650f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:root:not([data-theme='night']) .rs-hero-search [role='alert'] {
+  color: var(--rs-danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-hero-search button[type='submit']::after {
+    animation: none;
   }
 }
