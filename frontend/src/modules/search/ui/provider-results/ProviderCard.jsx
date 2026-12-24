@@ -4,7 +4,7 @@ import { lowestPricePerNight, providerSubtitle } from '../../utils/providerSumma
 import { ProviderLogo } from './ProviderLogo'
 
 // Presentation only: one provider from GET /search (wireframe card).
-//   name · "Hotel · Ho Chi Minh City, Vietnam" · "From A$120 / night" · rating label · "View rooms"
+//   name · "Hotel · Ho Chi Minh City, Vietnam" · "From $78 / night" · rating label · "View rooms"
 // `locationLabel` is passed in by the parent. Navigation is a callback, the card never touches the router.
 
 export function ProviderCard({ provider, locationLabel, onViewRooms }) {
