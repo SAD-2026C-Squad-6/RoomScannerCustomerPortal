@@ -25,6 +25,7 @@ import com.roomscanner.cp.eventnotification.api.NotificationPusher;
 import com.roomscanner.cp.eventnotification.api.NotificationView;
 import com.roomscanner.cp.eventnotification.api.PushResult;
 import com.roomscanner.cp.eventnotification.repository.NotificationRepository;
+import com.roomscanner.cp.eventnotification.repository.NotificationRepository.OutboxJob;
 import com.roomscanner.cp.shared.email.EmailSender;
 import com.roomscanner.cp.shared.email.EmailTemplate;
 import com.roomscanner.cp.shared.money.Money;
@@ -218,6 +219,56 @@ class NotificationDeliveryTest {
     }
 
     @Test
+    void whenTheEventCheckSpoilsTheTransactionTheAttemptIsStillSavedAndTheNextNoticeIsSent() {
+        UUID eventNotice = saveEventNotice();
+        UUID bookingNotice = saveBookingNotice();
+        // Like the real EventService: it joins our transaction, so its error marks the whole transaction to be undone.
+        TransactionTemplate joining = new TransactionTemplate(transactions);
+        given(events.findNotifiable(eq(FAVORITE), any())).willAnswer(call -> joining.execute(status -> {
+            throw new IllegalStateException("database down");
+        }));
+        given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.ACCEPTED);
+
+        service.deliverPending(10);
+
+        assertThat(status(eventNotice)).isEqualTo("PENDING");
+        assertThat(outbox(eventNotice)).containsEntry("attempt_count", 1)
+                .containsEntry("last_error", "IllegalStateException").containsEntry("delivered_at", null);
+        assertThat(secondsUntilDue(eventNotice)).isCloseTo(1.0, within(0.5));
+        assertThat(status(bookingNotice)).as("the notice behind it").isEqualTo("SENT");
+    }
+
+    @Test
+    void whenAQueryFailsWhileSendingTheAttemptIsStillSaved() {
+        UUID notice = saveBookingNotice();
+        // After a failed query PostgreSQL refuses every further statement in that transaction.
+        given(pusher.pushToCustomer(eq(A2), any()))
+                .willAnswer(call -> jdbc.queryForObject("SELECT 1 / 0", Integer.class));
+
+        service.deliverPending(10);
+
+        assertThat(status(notice)).isEqualTo("PENDING");
+        assertThat(outbox(notice)).containsEntry("attempt_count", 1).containsEntry("delivered_at", null);
+        assertThat(secondsUntilDue(notice)).isCloseTo(1.0, within(0.5));
+    }
+
+    @Test
+    void aFailureIsNotCountedWhenAnotherSenderHasHandledTheNoticeMeanwhile() {
+        UUID notice = saveBookingNotice();
+        TransactionTemplate transaction = new TransactionTemplate(transactions);
+        OutboxJob job = transaction.execute(status -> repository.claimDueJob(List.of("SEND_IN_APP")).orElseThrow());
+
+        assertThat(lockForRetry(transaction, job)).as("untouched").isTrue();
+
+        jdbc.update("UPDATE core_outbox SET attempt_count = 1 WHERE aggregate_key = ?", notice.toString());
+        assertThat(lockForRetry(transaction, job)).as("already counted").isFalse();
+
+        jdbc.update("UPDATE core_outbox SET attempt_count = 0, delivered_at = now() WHERE aggregate_key = ?",
+                notice.toString());
+        assertThat(lockForRetry(transaction, job)).as("already closed").isFalse();
+    }
+
+    @Test
     void afterFiveFailedPushesTheNoticeIsFailedAndNoLongerTried() {
         UUID notice = saveBookingNotice();
         given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.RETRY);
@@ -343,6 +394,10 @@ class NotificationDeliveryTest {
         assertThat(outbox(notice(order, "EMAIL"))).containsEntry("attempt_count", 2)
                 .containsEntry("last_error", "MailSendException");
         assertThat(status(notice(order, "IN_APP"))).isEqualTo("SENT");
+    }
+
+    private boolean lockForRetry(TransactionTemplate transaction, OutboxJob job) {
+        return Boolean.TRUE.equals(transaction.execute(status -> repository.lockForRetry(job)));
     }
 
     private UUID saveConfirmedBooking() {

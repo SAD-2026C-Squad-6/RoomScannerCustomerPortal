@@ -114,6 +114,20 @@ public class NotificationRepository {
     }
 
     /**
+     * Locks the row again after its transaction was undone, to count the failed attempt. False when another sender has
+     * it, closed it or already counted an attempt.
+     */
+    public boolean lockForRetry(OutboxJob job) {
+        return jdbc.sql("""
+                SELECT message_id FROM core_outbox
+                 WHERE message_id = :messageId AND delivered_at IS NULL AND attempt_count = :attempts
+                   FOR UPDATE SKIP LOCKED
+                """)
+                .param("messageId", job.messageId()).param("attempts", job.attempts())
+                .query(UUID.class).optional().isPresent();
+    }
+
+    /**
      * The end of a job: the notice gets its final {@code delivery_status} (SENT, SUPPRESSED or FAILED) and the outbox
      * row is closed. {@code error} is null unless it failed.
      */

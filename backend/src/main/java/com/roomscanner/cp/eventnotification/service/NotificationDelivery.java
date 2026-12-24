@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +32,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Sends the saved notices (#35 §7): takes the due {@code core_outbox} rows one by one and pushes or emails them. Each
  * row has its own short transaction, never the one of the module that asked for the notice. A failure is tried again after 1, 5,
  * 15 and 60 seconds; the fifth failure marks the notice FAILED. The inbox row always stays.
+ *
+ * <p>A failed attempt is saved in a new transaction: the one that failed is undone as a whole, so an attempt saved there
+ * would be lost and the notice tried forever (Minh, PR #111).
  */
 @Component
 class NotificationDelivery {
@@ -74,30 +78,43 @@ class NotificationDelivery {
             throw new IllegalStateException("deliverPending must be called outside a transaction, after the commit.");
         }
         for (int i = 0; i < limit; i++) {
-            Boolean sentOne = transaction.execute(status -> deliverNext());
-            if (!Boolean.TRUE.equals(sentOne)) {
-                return;
+            AtomicReference<OutboxJob> taken = new AtomicReference<>(); // still known after the transaction is undone
+            try {
+                Boolean sentOne = transaction.execute(status -> deliverNext(taken));
+                if (!Boolean.TRUE.equals(sentOne)) {
+                    return;
+                }
+            } catch (RuntimeException e) {
+                OutboxJob job = taken.get();
+                if (job == null) {
+                    throw e; // no row was taken, so there is no attempt to count
+                }
+                transaction.executeWithoutResult(status -> saveFailure(job, e));
             }
         }
     }
 
-    /** Takes one due row and works on it. False when nothing is due. */
-    private boolean deliverNext() {
+    /** Takes one due row, remembers it in {@code taken} and works on it. False when nothing is due. */
+    private boolean deliverNext(AtomicReference<OutboxJob> taken) {
         OutboxJob job = notifications.claimDueJob(List.of(SEND_IN_APP, SEND_EMAIL)).orElse(null);
         if (job == null) {
             return false;
         }
-        try {
-            if (SEND_EMAIL.equals(job.eventType())) {
-                sendEmail(job);
-            } else {
-                pushInApp(job);
-            }
-        } catch (RuntimeException e) {
+        taken.set(job);
+        if (SEND_EMAIL.equals(job.eventType())) {
+            sendEmail(job);
+        } else {
+            pushInApp(job);
+        }
+        return true;
+    }
+
+    /** Counts the failed attempt, unless another sender took the row after our transaction was undone. */
+    private void saveFailure(OutboxJob job, RuntimeException e) {
+        if (notifications.lockForRetry(job)) {
             // Only the kind of error is kept: a message could contain private data.
             failed(job, e.getClass().getSimpleName());
         }
-        return true;
     }
 
     /** An event notice is pushed only while the customer may still get it; the others always (#35 §5.1). */
