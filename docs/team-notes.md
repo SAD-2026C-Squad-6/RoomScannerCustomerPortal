@@ -78,8 +78,11 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
     `SASL_PLAINTEXT`, later `SASL_SSL` with their CA certificate (keep both in configuration); consumer group `sea-cp`
     (or `sea-cp.*`); test topic `test.cp-pp`. Finish PR #66 and #38 §8 with these.
   - **E1 (Minh, review module):** `rating.stats.get` with `providerIds` (up to 50) and `scope: ["OVERALL"]`.
-  - **B2 (Tài):** send Team 11 the seed booking list, with USD amounts (PR #143) and fixed dates (the seed counts its dates
-    from the day it is loaded, so agree one day with them); map their `bookingRef` / `quoteId` back into our seed.
+  - **B2 (Tài):** the booking list is drafted in `docs/team11-test-bookings.md` (24 Dec, 42 bookings, dates counted from
+    Tue 29 Dec, not sent yet). Our seed counts its dates from the day it is loaded (UTC), so for the joint test load our
+    database fresh on 29 Dec, between 07:00 on 29 Dec and 07:00 on 30 Dec Vietnam time, or our dates won't match
+    Team 11's. If the joint test needs another load day, give the seed a fixed date first. Then map their `bookingRef` /
+    `quoteId` back into our seed.
   - **Asked in the replies file, sent 24 Dec, waiting for their answer:** the four extra quote fields
     (F1: `providerName`, `roomName`, `roomType`, `images`, needed by #114), "an empty room list, not an error" for a city
     or type mismatch (F2), and the key and failure rule for ratings of several providers (F3).
