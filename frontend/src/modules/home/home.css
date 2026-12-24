@@ -649,10 +649,10 @@
   }
 }
 
-/* Home hero by day: ivory and gold like the rest of the page, not a green band. The hero's rules use the band
-   colours, so by day they are pointed at the ivory theme here; only the building in the scene stays emerald. */
+/* The hero in ivory and gold like the rest of the page. The hero's rules above use the band colours, so here they
+   are pointed at the ivory theme; only the building in the scene stays emerald. */
 @layer components {
-  :root:not([data-theme='night']) .rs-hero {
+  .rs-hero {
     --rs-band: var(--rs-bg);
     --rs-on-band: var(--rs-heading);
     --rs-band-muted: var(--rs-muted);
@@ -666,25 +666,25 @@
       linear-gradient(180deg, var(--rs-bg), #f4ecda);
     border-bottom: 1px solid var(--rs-line);
   }
-  :root:not([data-theme='night']) .rs-hero::before {
+  .rs-hero::before {
     opacity: 0.12;
   }
-  :root:not([data-theme='night']) .rs-hero-aurora {
+  .rs-hero-aurora {
     background: conic-gradient(from 0deg at 60% 50%, transparent 0deg, rgb(var(--rs-glow) / 0.3) 60deg, transparent 130deg, rgb(var(--rs-glow) / 0.18) 220deg, transparent 290deg);
   }
-  :root:not([data-theme='night']) .rs-hero-search {
+  .rs-hero-search {
     background: rgb(255 255 255 / 0.75);
     box-shadow: 0 24px 50px -30px rgb(90 70 20 / 0.45), inset 0 1px 0 #fff;
   }
-  :root:not([data-theme='night']) .rs-scene-card {
+  .rs-scene-card {
     background: rgb(255 255 255 / 0.86);
     box-shadow: 0 18px 40px -18px rgb(90 70 20 / 0.45);
   }
-  :root:not([data-theme='night']) .rs-scene-dust span {
+  .rs-scene-dust span {
     background: var(--rs-gold);
     box-shadow: 0 0 6px 1px rgb(var(--rs-glow) / 0.8);
   }
-  :root:not([data-theme='night']) .rs-scene-facade {
+  .rs-scene-facade {
     filter: drop-shadow(0 30px 30px rgb(60 45 10 / 0.35));
   }
 }
@@ -762,7 +762,7 @@
 
 /* The Search module's SearchBar inside the hero (HomeSearch). Not in a layer on purpose: the bar's own Tailwind
    classes (bg-white, p-2 …) sit in the utilities layer, and only unlayered rules can dress it for the hero.
-   Night: dark glass boxes on the emerald band. Day: white boxes on ivory. */
+   White boxes on the ivory glass panel. */
 .rs-hero-search form {
   gap: 0.9rem;
 }
@@ -827,19 +827,19 @@
   letter-spacing: normal;
   text-transform: none;
 }
-:root:not([data-theme='night']) .rs-hero-search :is(input, select) {
+.rs-hero-search :is(input, select) {
   background-color: var(--rs-surface);
   color: var(--rs-text);
   color-scheme: light;
 }
-:root:not([data-theme='night']) .rs-hero-search option {
+.rs-hero-search option {
   background: var(--rs-surface);
   color: var(--rs-text);
 }
-:root:not([data-theme='night']) .rs-hero-search select {
+.rs-hero-search select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2386650f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-:root:not([data-theme='night']) .rs-hero-search [role='alert'] {
+.rs-hero-search [role='alert'] {
   color: var(--rs-danger);
 }
 @media (prefers-reduced-motion: reduce) {
