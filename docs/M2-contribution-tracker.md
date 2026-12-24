@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Thu 24 Dec 2026 (PR #98 merged)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Thu 24 Dec 2026 (PRs #98 and #113 merged)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -208,7 +208,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #80 | Search backend: cities, search, provider rooms (PP stub from #72; real `timeZoneOf`) | Sun 20 Dec | | Review | | **Do** |
 | #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) (PR #96) | Sun 20 Dec | Review (BE) ✓ 22 Dec (two review rounds; 199 tests merged with `dev`); merged 23 Dec | **Do** ✓ 23 Dec | Review (FE) ✓ 22 Dec (approved; #115 handles `AUTH_RATE_LIMITED`) | |
 | #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) | Sun 20 Dec | Review (BE) | **Do** | Review (FE) | |
-| #85 | Events, favourites and admin events (Premium & events, part C; admin events moves to Sprint 4 first if late) | Sun 20 Dec | Review | | **Do** | |
+| #85 | Events, favourites and admin events (Premium & events, part C; admin events moves to Sprint 4 first if late) (PR #113) | Sun 20 Dec | Review (BE) ✓ 22 Dec; synced with `dev` and re-approved ✓ 24 Dec (235 tests) | | **Do** ✓ 24 Dec | Review ✓ 24 Dec (approved) |
 | #86 | Payment and Premium pages (#43 plan): Premium on the real backend, booking payment on MSW mocks (PR #109) | Sun 20 Dec | Lead check ✓ 21 Dec; merger fix ✓ 22 Dec (`dev` merged in, re-approved) | | **Do** ✓ 22 Dec | Review ✓ 21 Dec (changes requested, then approved) |
 | #87 | Account pages and layout (#44 plan) + cookie / CSRF sessions (PR #108); follow-up: `429 AUTH_RATE_LIMITED` from #82 (PR #115) | Sun 20 Dec | Lead check ✓ 21 Dec; #115 lead check ✓ 22 Dec (279 tests with `dev`), merged 23 Dec | | **Do** ✓ 22 Dec; #115 ✓ 23 Dec | Review ✓ 21 Dec (CSRF refresh fix asked, then approved); #115 ✓ 23 Dec (approved) |
 | #88 | Notifications core: inbox, mark as read, Mailtrap emails | Sun 20 Dec | | Review | | **Do** |

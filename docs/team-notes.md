@@ -37,9 +37,8 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Review PR #114 (#79, frontend use: the 7f / 7g / 7j answers the booking pages read) | [Code notes](#code-notes) |
-| | PR #113 (#85): Nhật Anh's approval was dismissed (base changed); with Nhật Anh, settle Minh's #111 + #113 points (retry transaction, `@MockitoBean EventApi` test setup) before either merges | [Code notes](#code-notes) |
-| | Docker evidence on #73, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
-| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111 waits for Minh's review | [Seed and dev user](#seed-and-dev-user) |
+| | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111: sync with `dev` now that #113 is merged and switch `EventApi` to `@MockitoSpyBean`; then Minh re-checks the retry fix | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88: merge only after Minh's real `AccountApi.emailOf` is on `dev` (or take it through `ObjectProvider`) | [Code notes](#code-notes) |
@@ -100,6 +99,9 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
 - [ ] **Minh:** approve PR #66 (his review comments were answered in `c151c16` and the commits after it).
 - [x] **Minh (#38):** §8 of `docs/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
   Card #38 is in Staging.
+- [ ] **Tài (#117, partner link):** the Kafka setup is PR #141 (reviewer Minh); it unblocks #126, #118 and #132. Next PR: the
+  search, room, quote, booking and cancel calls, resends and saved requests. Before the joint test: try Team 11's login,
+  and mount their certificate in Docker if they switch to TLS.
 - [ ] **Tài (#121, USD in the stub):** PR #140, reviewer Minh. Merge it after #110 and #114, and first update their tests that still use the old
   room and package names and AUD (`SearchIntegrationTest`, `OrderFlowTest`).
 - [ ] **Edward (#118) and Nhật Anh (#122):** use the same room IDs and USD prices as the stub (#121). The sold-out room is ours
@@ -166,20 +168,9 @@ line extended (13 Dec paging, the open list).
 - [ ] **Minh (small follow-up from the PR #97 review, 24 Dec; not blocking):** (1) give `S3Client` a call timeout, so a
   stuck RustFS can't hold an upload for long (only the delete has one); (2) `MultipartException` always answers 400
   "Expected one file": our own read or disk errors should be a 5xx.
-- [ ] **PR #113 (#85 events; #112 merged 23 Dec), Edward; Tài reviews:** both reviewed 22 Dec as
-  comment reviews (no blockers in #113). Tested merged with `dev`: 187 and 198 tests; with #114 too: 258 and 269. Both
-  stubs are deleted (`DevPremiumStub` in #112, `DevEventStub` in #113), and the seed still makes A2 Premium.
-  **Edward, #112:** (1) lock per customer in `PremiumService.activate` before `findLastPeriod` (two purchases of one
-  customer activated at once hit `ex_premium_subscription_paid_overlap` and that webhook gets 500), with a test;
-  (2) README: remove the "Dev stubs for Premium and Events (#73)" section; tests for a payment exactly at the current
-  `ends_at` and for two tabs with two keys (201 + 409 `PAYMENT_IN_PROGRESS`).
-  **Edward, #113:** `@Size` on the admin event texts (`name`, `location`, `description`) and the limits in the data
-  dictionary; tests for a Sydney daylight-saving start day, 31 Mar (reminder on 30 Jan) and a customer getting 403 on
-  `POST /admin/events`. Then merge #84 into #85; Tài approves both and merges #112 → #113.
-  **Edward, #113 (from #111, 22 Dec):** `findNotifiable` uses `findForShare()` and drops `readOnly`, so an admin edit
-  waits until Notifications' insert commits.
+- [x] **PRs #112 and #113 (#84, #85), Edward:** both merged (23 and 24 Dec) with every point from the reviews in.
   **Decided 22 Dec:** a repeated purchase key on a finished purchase answers 201 with its status and no `checkoutUrl`
-  (#86 already goes to the result page): add to 5a in contract lock 2.
+  (#86 already goes to the result page); it belongs in 5a of contract lock 2 (#116).
 - [ ] **Edward (#124, Sprint 4; moved from Tài 23 Dec):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
   `markExpiryNotified`).
 - [ ] **Module rules check (#102, Sprint 4 day 1):** Nhật Anh's findings (19 Dec) showed the module rules were checked
@@ -241,8 +232,9 @@ line extended (13 Dec paging, the open list).
   clock value, or a notice that is due at once can break `ck_event_favorite_notify_after_created`. Done in PR #113.
 - [ ] **PR #111 (#88, Nhật Anh; Minh card review, Tài lead check):** Tài's lead check 22 Dec: 218 tests pass with `dev`;
   starter-mail and the two `infra/` lines OK; **one shared Mailtrap sandbox inbox** (Tài creates it, logins sent
-  privately). **Nhật Anh, when syncing:** after #112 / #113 are on `dev`, switch the `PremiumApi` / `EventApi` mocks to
-  `@MockitoSpyBean` (with `@MockitoBean` 36 tests fail at startup); after #96, add `ACCOUNT_ACTIVATION` to
+  privately). **Nhật Anh, now:** #113 is on `dev`, so sync and switch the `EventApi` mock to
+  `@MockitoSpyBean` (with `@MockitoBean` the tests fail at startup). His retry fix (`75b9cbb`, Minh's point of 23 Dec) read
+  by Tài 24 Dec: OK. Earlier sync note: after #96, add `ACCOUNT_ACTIVATION` to
   `MailtrapEmailSender`. Minh rechecks his points 2 and 3. Merges after #96.
 - [ ] **Nhật Anh (#88, Sprint 4, from the PR #113 review):** `claimDueFavorites` only reads, with no claim, so two
   scheduler copies could send the same reminder. Claim the rows (for example `FOR UPDATE SKIP LOCKED` or a claimed-at
@@ -350,6 +342,9 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **24 Dec — #85 events, favourites and admin events** merged (PR #113, Edward): Tài synced it with `dev` (GitHub kept
+  dismissing approvals on the old merge base) and re-approved, Nhật Anh approved; 235 tests. `DevEventStub` is gone, so
+  `EventApi` is real. Card #85 → Staging (Docker evidence to add). Next: Nhật Anh syncs #111.
 - **24 Dec — #38 Kafka hosting plan** merged (PR #98, Minh): Team 11's answers are in it (their broker, LAN, SCRAM login,
   seven topics, groups, retries) with the joint test checklist; Tài's lead review checked it against contract lock 2,
   PR #66 and the questions file. Card #38 → Staging. Left over: the rules and #66 alignment above, and the joint test.

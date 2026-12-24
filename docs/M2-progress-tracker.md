@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Thu 24 Dec 2026 (#38 Kafka hosting plan merged, PR #98; 23 Dec: #82 account + security merged, PR #96; #84 Premium merged, PR #112; #87 rate-limit follow-up merged, PR #115)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Thu 24 Dec 2026 (#85 events and favourites merged, PR #113; #38 Kafka hosting plan merged, PR #98; 23 Dec: #82 account + security merged, PR #96; #84 Premium merged, PR #112; #87 rate-limit follow-up merged, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -14,7 +14,7 @@ gets ✓ when its PR is merged into `dev`; "Docker" only gets ✓ when the card 
 
 | Area | Steps done | In progress | Not started (this sprint) | Later sprints |
 |---|---|---|---|---|
-| Backend (§2, 9 module rows × 7 steps; 2 not needed) | 34 of 61 | 4 | 18 | 5 |
+| Backend (§2, 9 module rows × 7 steps; 2 not needed) | 36 of 61 | 4 | 16 | 5 |
 | Frontend (§3, 13 module rows × 6 steps) | 32 of 78 | 1 | 21 | 24 |
 | Infrastructure and integration (§4, 14 items) | 10 of 14 | 3 | 0 | 1 |
 
@@ -45,7 +45,7 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 | `search`: cities, search, provider rooms | ✓ contract §4 | ✓ #59 (C5, C7 open with Team 11) | ✓ #75 (`city`) | ✓ #72 (`SearchApi` stub, PP stub) | … #80 (PR #110) | … #80 (PR #110) | — #80 | S3 #72 #75 #80 · S4 Kafka client |
 | `bookingpayment`: quote, order, Stripe, booking command, My Bookings | ✓ #33 + contract §7 | ✓ #59 | ✓ #75 | ✓ #72 (`BookingPaymentApi`: dev payment stub, 502 fallback outside `dev`) | — #79 | — #79 | — #79 | S3 #72 #75 #79 · S4 outcomes, cancel, payouts |
 | `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi`; dev stub removed in #84) | ✓ #84 (PR #112) | ✓ #84 (217 tests merged with `dev`) | — #84 (evidence to add) | S3 #73 #77 #84 · S4 expiry daily job |
-| `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`EventApi` + dev stub) | — #85 | — #85 | — #85 | S3 #85 · S4 2-month reminder, event notices over Kafka |
+| `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`EventApi`; dev stub removed in #85) | ✓ #85 (PR #113) | ✓ #85 (235 tests with `dev`) | — #85 (evidence to add) | S3 #85 · S4 2-month reminder, event notices over Kafka |
 | `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | ✓ #78 | ✓ #74 (logging stubs; #88 and #42 delete them) | … #88 | — #88 | — #88 | S3 #74 #78 #88 · S4 WebSocket (#42 plan ✓) |
 | `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | S4 (not in #76) | S4 | S4 | S4 | S4 | S4 review module, shards + cache |
 | `shared`: errors, Redis, object storage, health, dev user | ✓ #26 | ✓ #59 (shared errors) | ✓ (`country`, #26) | n/a (support code, no `api` package) | ✓ #26 #29 | ✓ #26 | … #81 merged; evidence to post on the card | ✓ #26 #29 #81 |
@@ -111,7 +111,7 @@ is still open, with its card.
 | Booking (CP-BOOK) | S3: BE #79, FE #89 | n/a (the SRS has only S01, S02) | n/a |
 | Payment and money (CP-MONEY) | S4: booking confirmed (S01, needs PP outcomes) | S3: Stripe payment (M01) in #79, page #86 on mocks · S4: cancel and return payouts (M02, M03) | S4: with the partner link |
 | Premium (CP-SUB) | S3: BE #84 (+ #79 Stripe), FE #86 · S4: expiry email | n/a (the SRS has only S01, S02) | n/a |
-| Regional events (CP-EVENT) | S3: admin events API #85 · S4: admin page | S3: list and favourites #85 · S4: pages (#46), suggestions (M02, M03, need Kafka) | S4: event notices over Kafka, 2-month reminder |
+| Regional events (CP-EVENT) | ✓ admin events API #85 · S4: admin page | ✓ BE list and favourites #85 · S4: pages (#46), suggestions (M02, M03, need Kafka) | S4: event notices over Kafka, 2-month reminder |
 | Reviews and ratings (CP-RATING) | S4: review module (S01 – S04) and pages | S4: subcategories, rating stats (M01 – M03) | S4: shards + rating cache (U01, U02) |
 | Notifications (§9) | S3: inbox #88 · S4: inbox page (#46) | S3: emails in #88 | S4: live notices over WebSocket |
 
