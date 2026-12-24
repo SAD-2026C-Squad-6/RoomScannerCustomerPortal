@@ -19,12 +19,14 @@ export const loadCsrf = () => axios.get(`${API_BASE_URL}${API_PATHS.auth.csrf}`)
 
 // What a failed refresh means:
 //   'ended'    401: the refresh cookie is no good any more.
-//   'retry'    503 AUTH_DEPENDENCY_UNAVAILABLE: the backend confirms that nothing changed.
+//   'retry'    503 AUTH_DEPENDENCY_UNAVAILABLE, or 429 AUTH_RATE_LIMITED (#82): the backend confirms that nothing
+//              changed, the cookie was not used, so the session is kept. Never sent again by itself.
 //   'unknown'  no answer or any other error: the cookie may already be replaced. Sending the old one again could end
 //              the whole session, so it is never sent again; the customer signs in again.
 export function refreshOutcome(error) {
   if (error.status === 401) return 'ended'
   if (error.status === 503 && error.code === 'AUTH_DEPENDENCY_UNAVAILABLE') return 'retry'
+  if (error.status === 429 && error.code === 'AUTH_RATE_LIMITED') return 'retry'
   return 'unknown'
 }
 

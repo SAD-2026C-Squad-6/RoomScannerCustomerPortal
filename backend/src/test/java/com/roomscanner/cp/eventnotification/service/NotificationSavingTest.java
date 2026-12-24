@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willReturn;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
@@ -41,7 +40,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -85,7 +83,7 @@ class NotificationSavingTest {
     @MockitoSpyBean // wraps the real service, so Premium's own controller still finds it
     PremiumApi premium;
 
-    @MockitoBean
+    @MockitoSpyBean // wraps the real service, so the event controllers still find it
     EventApi events;
 
     private static final UUID FAVORITE = UUID.fromString("31000000-0000-4000-8000-000000000001");
@@ -219,7 +217,7 @@ class NotificationSavingTest {
     @Test
     void twoSuggestionsSaveOneNoticeWithTwoRowsAndOneOutboxRowEvenWhenTheAnswerComesTwice() {
         UUID event = insertEvent();
-        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.of(favorite(event, 1)));
+        willReturn(Optional.of(favorite(event, 1))).given(events).findNotifiable(eq(FAVORITE), any());
         EventSuggestionNotice answer = new EventSuggestionNotice(FAVORITE, 1, List.of(
                 provider(PROVIDER_1, new Money(9_500, "AUD"), null), provider(PROVIDER_2, new Money(18_900, "AUD"), "4.25")));
 
@@ -249,9 +247,9 @@ class NotificationSavingTest {
         UUID event = insertEvent();
         EventSuggestionNotice forVersion1 = new EventSuggestionNotice(FAVORITE, 1, List.of());
 
-        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.empty());
+        willReturn(Optional.empty()).given(events).findNotifiable(eq(FAVORITE), any());
         service.notifyEventSuggestion(forVersion1);
-        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.of(favorite(event, 2)));
+        willReturn(Optional.of(favorite(event, 2))).given(events).findNotifiable(eq(FAVORITE), any());
         service.notifyEventSuggestion(forVersion1);
         assertThat(eventNotices(event)).isEmpty();
 
@@ -264,7 +262,7 @@ class NotificationSavingTest {
     @Test
     void badSuggestionsFromThePartnerAreSkippedAndTheRestSavedLowerCase() {
         UUID event = insertEvent();
-        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.of(favorite(event, 1)));
+        willReturn(Optional.of(favorite(event, 1))).given(events).findNotifiable(eq(FAVORITE), any());
         Money price = new Money(9_500, "AUD");
 
         service.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of(

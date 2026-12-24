@@ -328,9 +328,9 @@ Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Paym
 | `event_id` | `uuid` | PK |  | gen_random_uuid() |
 | `city_id` | `text` | FK |  | → city |
 | `created_by_account_id` | `uuid` | FK |  | → account (role ADMIN) |
-| `name` | `text` |  |  |  |
-| `description` | `text` |  |  |  |
-| `location` | `text` |  |  | venue / address within the city |
+| `name` | `text` |  |  | at most 200 characters (checked by the API) |
+| `description` | `text` |  |  | at most 4000 characters (checked by the API); empty when none |
+| `location` | `text` |  |  | venue / address within the city; at most 300 characters (checked by the API) |
 | `starts_at` | `timestamptz` |  |  | UTC instant |
 | `ends_at` | `timestamptz` |  |  | UTC; tells whether the event is ongoing (EVENT-U03) |
 | `status` | `text` |  |  | 'PUBLISHED' | 'CANCELLED' (PUT /admin/events cancels; never hard-deleted) |
@@ -342,7 +342,7 @@ Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Paym
 
 **Indexes:** `(city_id, starts_at) WHERE status = 'PUBLISHED'`
 
-**Enforced by:** Service: ADMIN-only writes; Premium-only reads; PUT requires the current version (409 VERSION_CONFLICT); a changed starts_at recomputes notify_at on unsent favorites.
+**Enforced by:** Service: ADMIN-only writes; text limits on name, location and description (400 VALIDATION_FAILED, `too_long`); Premium-only reads; PUT requires the current version (409 VERSION_CONFLICT); a changed starts_at recomputes notify_at on unsent favorites.
 
 #### <a id="tbl-event_favorite"></a>`event_favorite`
 *Core DB* — A Premium customer favoriting one event (favorites are events, not cities). Also holds the EVENT-U03 notification schedule.  

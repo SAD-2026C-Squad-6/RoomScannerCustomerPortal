@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
 import { Button } from '../../../shared/ui'
 import { useActivate } from '../hooks/useActivate'
+import { useSecondsLeft } from '../hooks/useSecondsLeft'
+import { LockoutBanner } from './LockoutBanner'
 
 // UI layer (FE-L02), wireframe §01 frame 2: the page behind the emailed link (CP-REG-S03).
 
@@ -12,13 +14,17 @@ const MESSAGES = {
 }
 
 export function ActivationStatus() {
-  const { status, activate } = useActivate()
+  const { status, activate, wait } = useActivate()
+  const secondsLeft = useSecondsLeft(wait ?? undefined)
   const isWorking = status === 'working'
   return (
     <section className="mx-auto flex max-w-sm flex-col items-start gap-4">
       <h1 className="m-0">Activate your account</h1>
       {status === 'ready' || isWorking ? (
-        <Button onClick={activate} disabled={isWorking}>{isWorking ? 'Activating…' : 'Activate account'}</Button>
+        <>
+          {wait && <LockoutBanner message="Too many attempts." secondsLeft={wait.until === null ? null : secondsLeft} />}
+          <Button onClick={activate} disabled={isWorking || secondsLeft > 0}>{isWorking ? 'Activating…' : 'Activate account'}</Button>
+        </>
       ) : (
         <>
           <p role={status === 'active' ? 'status' : 'alert'} className="m-0">{MESSAGES[status]}</p>

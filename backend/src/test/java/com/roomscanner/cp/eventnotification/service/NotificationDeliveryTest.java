@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.times;
@@ -48,6 +49,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -80,7 +82,7 @@ class NotificationDeliveryTest {
     @Autowired
     PlatformTransactionManager transactions;
 
-    @MockitoBean
+    @MockitoSpyBean // wraps the real service, so the event controllers still find it
     EventApi events;
 
     @MockitoBean
@@ -157,10 +159,10 @@ class NotificationDeliveryTest {
 
         assertThat(eligibility.mayPush(A2, notice)).isTrue();
 
-        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.of(favorite(2)));
+        willReturn(Optional.of(favorite(2))).given(events).findNotifiable(eq(FAVORITE), any());
         assertThat(eligibility.mayPush(A2, notice)).as("the event changed since").isFalse();
 
-        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.empty());
+        willReturn(Optional.empty()).given(events).findNotifiable(eq(FAVORITE), any());
         assertThat(eligibility.mayPush(A2, notice)).as("the favourite was removed").isFalse();
     }
 
@@ -195,7 +197,7 @@ class NotificationDeliveryTest {
     @Test
     void anEventNoticeTheCustomerMayNoLongerGetIsSuppressedNotPushedAndStaysInTheInbox() {
         UUID notice = saveEventNotice();
-        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.empty()); // favourite removed meanwhile
+        willReturn(Optional.empty()).given(events).findNotifiable(eq(FAVORITE), any()); // favourite removed meanwhile
 
         service.deliverPending(10);
 
@@ -207,7 +209,7 @@ class NotificationDeliveryTest {
     @Test
     void whenThePushCheckFailsNothingIsPushedAndItIsTriedAgainAfterOneSecond() {
         UUID notice = saveEventNotice();
-        given(events.findNotifiable(eq(FAVORITE), any())).willThrow(new IllegalStateException("database down"));
+        willThrow(new IllegalStateException("database down")).given(events).findNotifiable(eq(FAVORITE), any());
 
         service.deliverPending(10);
 
@@ -224,9 +226,9 @@ class NotificationDeliveryTest {
         UUID bookingNotice = saveBookingNotice();
         // Like the real EventService: it joins our transaction, so its error marks the whole transaction to be undone.
         TransactionTemplate joining = new TransactionTemplate(transactions);
-        given(events.findNotifiable(eq(FAVORITE), any())).willAnswer(call -> joining.execute(status -> {
+        willAnswer(call -> joining.execute(status -> {
             throw new IllegalStateException("database down");
-        }));
+        })).given(events).findNotifiable(eq(FAVORITE), any());
         given(pusher.pushToCustomer(eq(A2), any())).willReturn(PushResult.ACCEPTED);
 
         service.deliverPending(10);
@@ -448,7 +450,7 @@ class NotificationDeliveryTest {
     }
 
     private UUID saveEventNotice() {
-        given(events.findNotifiable(eq(FAVORITE), any())).willReturn(Optional.of(favorite(1)));
+        willReturn(Optional.of(favorite(1))).given(events).findNotifiable(eq(FAVORITE), any());
         service.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of()));
         return jdbc.queryForObject("SELECT notification_id FROM notification WHERE event_id = ?", UUID.class, event);
     }
