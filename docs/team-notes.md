@@ -11,7 +11,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 - When you've done your part, tick it `[x]`. When a whole topic is finished, move it to **Done** with the date.
 - A new rule or decision goes into `docs/team-rules.md`, not here.
 
-**Last updated:** 22 Dec 2026
+**Last updated:** 24 Dec 2026
 
 ---
 
@@ -24,12 +24,13 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Create the shared Mailtrap sandbox inbox and send each member the login privately on Discord (decided 22 Dec, PR #111) | [Code notes](#code-notes) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Sprint 4 plan agreed 23 Dec (`sprint planning #4 (23-12).md`); cards #117 – #139 created, #102 moved in. Stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
+| | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
 | | Dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
-| | #38: fill §8 of the hosting plan when Team 11 answers; agree a joint connection test date (the Mon 21 test is off) | [Team 11](#team-11-and-kafka) |
+| | #38 plan merged (PR #98, 24 Dec). With Tài: agree the joint test slot with Team 11 (our targets: connection 26 – 27 Dec, full booking 29 – 30 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #96 merged (23 Dec): take #97 off draft (sync with `dev` first) | [Code notes](#code-notes) |
 | | Approve PR #110 (Nhật Anh fixed your last two points; asked 22 Dec) and review PR #111 (#88, added as reviewer 22 Dec) | [Code notes](#code-notes) |
 | | Review PR #114 (#79 orders and My Bookings, backend reviewer) | [Code notes](#code-notes) |
@@ -84,11 +85,28 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
     send (checklist section D).
   - **Team 11 still owes:** the broker address (A1), the CA certificate (A2), the joint test date (A4, by Thu 31 Dec,
     in two steps) and their contract draft before Fri 1 Jan (D3).
-- [ ] **Tài:** record Team 11's answers in the file; then finish PR #66 (#37 §12) and the hosting record (#38 §8).
-  A1 is answered: we connect over LAN. Most urgent now: a joint test date (A4) and the login method (A2).
+- [ ] **Tài:** finish PR #66 (#37 §12) with Team 11's answers (recorded in the questions file; the hosting record,
+  #38 §8, is done). Most urgent from Team 11 now: the broker address and logins, and the joint test slot (A4).
+- [ ] **Tài (from the PR #98 review, 24 Dec): bring the older Kafka texts in line with Team 11's answers.** Until then
+  the hosting plan (`docs/infra/38-kafka-hosting-plan.md` §3 – §4) is the one to follow.
+  - **`team-rules.md` §8 (and the secrets rule in §2):** the login (SCRAM-SHA-512) and the topic permissions are answered,
+    no longer open; no partner REST and no `X-Service-Auth`; the shared broker is also used for the joint test, not only the
+    demo; bookings, quotes, cancels, outcomes, payouts and events are all kept and retried every 60 s for up to an hour,
+    not only events; a late `event.notification` is accepted.
+  - **PR #66 (`37-kafka-topics-freeze.md` §5 – §7):** PP uses two consumer groups (`sea-pp.catalogue`, `sea-pp.booking`), CP
+    uses `sea-cp` or a name starting with `sea-cp.`; Team 11 creates six topics and CP only `cp.events`; creating a quote is
+    kept and retried like a change; a resent catalogue or eligibility read is run again by PP, not replayed (CP still
+    replays rating replies); no REST header.
 - [ ] **Minh:** approve PR #66 (his review comments were answered in `c151c16` and the commits after it).
-- [ ] **Minh (#38):** once Team 11 answers, fill §8 of `docs/infra/38-kafka-hosting-plan.md` (docs commit to `dev`), then
-  card #38 can move on.
+- [x] **Minh (#38):** §8 of `docs/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
+  Card #38 is in Staging.
+- [ ] **Tài (#121, USD in the stub):** PR #140, reviewer Minh. Merge it after #110 and #114, and first update their tests that still use the old
+  room and package names and AUD (`SearchIntegrationTest`, `OrderFlowTest`).
+- [ ] **Edward (#118) and Nhật Anh (#122):** use the same room IDs and USD prices as the stub (#121). The sold-out room is ours
+  alone, so its ID is our own choice: `b0000000-0000-4000-8000-000000000099`, 82.00 USD, one left. The fake PP plan
+  (`39-fake-pp-responder-plan.md` §6, §8) still has the old names; Edward updates it with #118.
+- [ ] **Minh + Tài (#139):** the joint test itself. Nothing has been tested on the shared broker yet; the steps and the
+  evidence to keep are in §6 of the hosting plan.
 - Still open with Team 11, tracked in the questions file: who writes and reads each of the 7 topics (A6), message keys (A7),
   the reply to `event.favorited` (A9), repeats and resends (A10, A11), the REST credential (C4), base URLs (D1).
 
@@ -145,6 +163,9 @@ line extended (13 Dec paging, the open list).
 
 ## Code notes
 
+- [ ] **Minh (small follow-up from the PR #97 review, 24 Dec; not blocking):** (1) give `S3Client` a call timeout, so a
+  stuck RustFS can't hold an upload for long (only the delete has one); (2) `MultipartException` always answers 400
+  "Expected one file": our own read or disk errors should be a 5xx.
 - [ ] **PR #113 (#85 events; #112 merged 23 Dec), Edward; Tài reviews:** both reviewed 22 Dec as
   comment reviews (no blockers in #113). Tested merged with `dev`: 187 and 198 tests; with #114 too: 258 and 269. Both
   stubs are deleted (`DevPremiumStub` in #112, `DevEventStub` in #113), and the seed still makes A2 Premium.
@@ -329,6 +350,9 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **24 Dec — #38 Kafka hosting plan** merged (PR #98, Minh): Team 11's answers are in it (their broker, LAN, SCRAM login,
+  seven topics, groups, retries) with the joint test checklist; Tài's lead review checked it against contract lock 2,
+  PR #66 and the questions file. Card #38 → Staging. Left over: the rules and #66 alignment above, and the joint test.
 - **23 Dec — #84 Premium subscriptions** merged (PR #112, Edward): Tài's review (two rounds; 217 tests merged with
   `dev`): per-customer lock in `activate`, `DevPremiumStub` removed, purchase-key and two-tab tests. Card #84 → Staging
   (Docker evidence to add). **#87 follow-up** merged (PR #115, Edward): register, activate and refresh keep their

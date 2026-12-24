@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Wed 23 Dec 2026 (#82 account + security merged, PR #96; #84 Premium merged, PR #112; #87 rate-limit follow-up merged, PR #115)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Thu 24 Dec 2026 (#38 Kafka hosting plan merged, PR #98; 23 Dec: #82 account + security merged, PR #96; #84 Premium merged, PR #112; #87 rate-limit follow-up merged, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -89,7 +89,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Contracts synced (Internal, External, dictionary) | ✓ | PR #59 | |
 | Contract lock 1 (consistency, plain words for Team 11) | … | PR #70 | Minh reviews; then copy to `SharedDocumentation` |
 | Kafka topics and message rules with Team 11 | … | #37 (PR #66) | waits for Minh's approval and Team 11's answers |
-| Kafka hosting, joint connection test | … | #38 | Team 11's broker only at the demo, over LAN; test date to agree |
+| Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139 | Team 11's broker for the joint test and demo, over LAN; waits for their address, logins and test slot |
 | Seed-data loader | ✓ | #30 (PR #107) | test data only in `dev`; countries, currencies and cities are a migration, so every profile has them |
 | Backend and frontend Dockerfiles | ✓ | #81 (PR #95) | the stack runs the default profile; signed-in flows after #82 |
 | Partner (PP) stub inside the backend | ✓ | #72 (PR #93) | search and booking use it in Sprint 3; on in every profile |
@@ -119,8 +119,8 @@ is still open, with its card.
 
 ## 6. Waiting on someone
 
-- **Team 11** (questions file, `docs/team11-qna-questions-note.md`): questions sent 16 Dec, answers asked by Mon 21. Kafka setup (group A) blocks #37, #38 and the
-  Sprint 4 partner link; contract details (group C) touch #79, #80 and the rating module.
+- **Team 11** (questions file, `docs/team11-qna-questions-note.md`): answered 21 Dec, our replies written 22 Dec. Still needed: the broker
+  address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
 - **Not planned yet:** the admin events page (Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".

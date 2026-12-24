@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Mon 21 Dec 2026 (PRs #95, #93, #94, #106, then #103, #104, #105 and #107 merged)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Thu 24 Dec 2026 (PR #98 merged)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -56,7 +56,7 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 - [~] **API (2):** expose only the fields Team 11 uses; consistent names; contract kept in sync
 - [ ] **Deployment (2), aiming for "Sufficient":** everything in Docker on 1–2 machines; both portals call each other
 - [~] **Kafka integration (Ultimo):**
-  - broker: Team 11 hosts it, connected only at the demo; each team develops on its own local broker (#38, 16 Dec);
+  - broker: Team 11 hosts it, connected only for the joint test and the demo; each team develops on its own local broker (#38, plan merged 24 Dec);
   - topics frozen (#37);
   - fake PP responder (#39);
   - end-to-end test with Team 11 in Sprint 4.
@@ -186,7 +186,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #30 | Seed-data loader (Flyway dev location; the plan #32 is merged) (PR #107) | Sat 19 Dec | Review ✓ 21 Dec (1 fix: the lists became a migration; approved) | | | **Do** ✓ 21 Dec |
 | #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** ✓ 21 Dec (they line up; no follow-up needed) | | |
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
-| #38 | Kafka hosting: fill §8 with Team 11's answers; joint connection test date (was Mon 21; no shared broker before the demo) | Mon 21 Dec | Review | **Do** | | |
+| #38 | Kafka hosting: §8 filled with Team 11's answers (PR #98); the joint test is card #139 | Mon 21 Dec | Review ✓ 24 Dec (checked against contract lock 2, #66 and Team 11's answers) | **Do** ✓ 24 Dec | | |
 | #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
 | PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
 
@@ -337,7 +337,7 @@ Every card your name is on, as worker or reviewer, is fair game. Answer these **
 | #35 | Inbox endpoints; `NotificationApi` (booking, event, Premium notices); `NotificationPusher`; email via Mailtrap |
 | #36 | Overall is independent; 3 star groups × 2 options per subcategory = 18 codes; percent formula; shard routing (bucket → map → shard → host); cache keyed by statistics version; comment cursor + limit, `COMMENTS_CHANGED` |
 | #37 | The 7 topics and who writes/reads each; envelope fields; resends 1/3/9 s with the same messageId; the receiver replays its stored reply |
-| #38 | Team 11 hosts one KRaft broker, used only at the demo; each team develops on a local one; connected over LAN, TLS and SASL open; a single broker is not highly available |
+| #38 | Team 11 hosts one KRaft broker, used for the joint test and the demo; each team develops on a local one; connected over LAN; SCRAM-SHA-512 login, TLS planned but not on yet; a single broker is not highly available |
 | #39 | Answers the agreed topics locally until the Sprint 4 end-to-end test; uses its own broker, never the shared one |
 | #40 | Refresh token in an HttpOnly cookie; JWE access token; 5 wrong in 60 s → 15-min lock, `423` + Retry-After; logout revokes in Redis; masked passport, avatar rules (#58) |
 | #41 | Code flow → one-time ticket → session; verified email only; no automatic account linking |
