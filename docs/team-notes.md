@@ -31,7 +31,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Hùng again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
-| | #96 merged (23 Dec): take #97 off draft (sync with `dev` first) | [Code notes](#code-notes) |
+| | #97 merged (24 Dec): Docker evidence on #83, and the two small follow-ups | [Code notes](#code-notes) |
 | | Approve PR #110 (Nhật Anh fixed your last two points; asked 22 Dec) and review PR #111 (#88, added as reviewer 22 Dec) | [Code notes](#code-notes) |
 | | Review PR #114 (#79 orders and My Bookings, backend reviewer) | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
@@ -187,13 +187,20 @@ line extended (13 Dec paging, the open list).
   (agreed by Tài, 24 Dec): (1) `shared` may also use a module only through its `api`; (2) controllers may also use
   `shared`, and a record declared inside an `XxxInternalApi` counts as part of it; (3) "Until #102 merges, reviewers check
   these by hand" becomes "Checked by `ModuleRulesTest`". Also remove the "Everyone" row about checking by hand above.
-- [ ] **PRs #142 and #143 (Nhật Anh):** Tài approved both from the lead side (24 Dec). #142 waits for Minh (card
-  reviewer); #143 waits for Edward's frontend check, and after it merges everyone resets the local database once
-  (`docker compose down -v`, then `up -d`; deletes local data).
-- [ ] **#145 (UI/UX polish, Edward; added 24 Dec with #144 homepage):** Edward first comments a list of UI problems and
-  missing UI on the card; Tài agrees it before Edward builds.
-- [ ] **Merge order, #141 / #142 / #143 / #114 (Tài):** #141 and #142 conflict in `backend/pom.xml` (each adds a test
-  library at the same spot): the second one to merge keeps both. #143 changes seeded booking B7 to USD, so
+- [ ] **Everyone, once (#143 merged 24 Dec):** reset the local database so the seed loads in USD: in `infra/`,
+  `docker compose down -v`, then `docker compose up -d`. This deletes your local data.
+- [ ] **PR #142 (Nhật Anh):** Tài approved it from the lead side (24 Dec); it waits for Minh (card reviewer).
+- [ ] **Tài (#131, from Edward's PR #143 review):** the contract files, the data dictionary and the CP–PP agreement still
+  list seven amenities on `dev`; make it four everywhere in contract lock 2. Also the header comment of `formatMoney.js`
+  still has AUD / VND examples (nit).
+- [ ] **PRs #146 and #147 (Edward, opened 24 Dec; Tài and Nhật Anh review):** #146 (theme and shared parts, #145) merges
+  first; #147 (homepage, #144) is based on its branch and then moves to `dev`.
+- [ ] **#145 (UI/UX polish, Edward; added 24 Dec with #144 homepage):** Tài agreed Edward's list on 24 Dec; the scope is on
+  the card. First PR early: theme, shell and shared parts, so #137 and #134 can use them. **Deferred:** the night theme,
+  until every page uses the theme colours (44 page files on `dev` use fixed ones), only if time is left. Dropped: the
+  entrance gate and the gold pointer.
+- [ ] **Merge order, #141 / #142 / #114 (Tài):** #141 and #142 conflict in `backend/pom.xml` (each adds a test
+  library at the same spot): the second one to merge keeps both. #143 (merged) changed seeded booking B7 to USD, so
   `BookingReadFlowTest.aConfirmedOrderShowsItsBooking` in #114 must expect `"USD"`; Git shows no conflict for it.
 - [ ] **Minh (#99, before it leaves draft):** `ReviewController` uses `review.api`, `ReviewInput` and `ReviewFailures`, so
   it will fail rule 2 of the module check (found by Nhật Anh, PR #142).
@@ -301,12 +308,13 @@ line extended (13 Dec paging, the open list).
 - [ ] **Sprint 4 (Minh with #88, Nhật Anh):** "resend activation email". If the email fails after registration, the
   account stays pending and a new try gets `409 DUPLICATE_EMAIL`, so the customer is stuck for 24 h. Needs an endpoint
   (or retry in #88's delivery) and a line in the contract.
-- [ ] **PR #97 (#83, Minh; Tài reviews backend, Edward the frontend side):** draft stacked on #96; merges right after
-  it. Tài's first review 20 Dec: 88 tests pass merged with `dev`; every card #83 item is covered. Minh's fixes (21 Dec,
+- [x] **PR #97 (#83, Minh; Tài reviews backend, Edward the frontend side):** merged 24 Dec. Tài's first review 20 Dec: 88 tests pass merged with `dev`; every card #83 item is covered. Minh's fixes (21 Dec,
   `8497cf5`): the edit is saved before it is shown, at most 2 avatar decodes at once (`Retry-After` 1 s), `image/jpg`
   and bytes after the JPEG end accepted. For #87: on a 503 or a lost answer to the profile save, GET the profile
   before trying again.
-- [ ] **Edward (#87):** the avatar upload must send a real file name ending in `.jpg`, `.jpeg` or `.png`
+- [ ] **Edward (small follow-up from his PR #97 review):** after a 503 or a lost answer to the profile save, the page
+  repeats the same change without that GET first; he adds the reload in a small frontend PR.
+- [x] **Edward (#87; he confirmed in the PR #97 review that `uploadAvatar` does this):** the avatar upload must send a real file name ending in `.jpg`, `.jpeg` or `.png`
   (`formData.append('file', file, 'avatar.jpg')`). The backend checks that the name matches the bytes, so a cropped
   canvas blob sent as plain `blob` gets `415`.
 - [ ] **Edward (Sprint 4, from the PR #108 review):** tests for `RequireAdmin` and the restoring / failed states of
@@ -361,6 +369,11 @@ the PNGs.
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **24 Dec — #122 USD prices and four amenities: seed and search pages** merged (PR #143, Nhật Anh): Edward checked the
+  numbers and the pages, Tài the IDs, prices and totals against Team 11's list; 266 backend tests with #141 and #142.
+  Card #122 → Staging (Docker evidence to add). The payment mocks stay AUD until #123 (Edward), the PP stub until #140.
+- **24 Dec — #83 profile and avatar backend** merged (PR #97, Minh): Tài reviewed the backend, Edward the frontend side;
+  234 tests with `dev`. Card #83 → Staging (Docker evidence to add). Next: the profile page on the real backend (#87).
 - **24 Dec — #85 events, favourites and admin events** merged (PR #113, Edward): Tài synced it with `dev` (GitHub kept
   dismissing approvals on the old merge base) and re-approved, Nhật Anh approved; 235 tests. `DevEventStub` is gone, so
   `EventApi` is real. Card #85 → Staging (Docker evidence to add). Next: Nhật Anh syncs #111.

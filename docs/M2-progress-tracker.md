@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Thu 24 Dec 2026 (#85 events and favourites merged, PR #113; #38 Kafka hosting plan merged, PR #98; 23 Dec: #82 account + security merged, PR #96; #84 Premium merged, PR #112; #87 rate-limit follow-up merged, PR #115)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Thu 24 Dec 2026 (#83 profile backend merged, PR #97; #122 USD seed and search pages merged, PR #143; #85 events and favourites merged, PR #113; #38 Kafka hosting plan merged, PR #98; 23 Dec: #82 account + security merged, PR #96; #84 Premium merged, PR #112; #87 rate-limit follow-up merged, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -41,7 +41,7 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 | Module (package) | Design | Contract | Tables | Interface | Code | Tests | Docker | Cards |
 |---|---|---|---|---|---|---|---|---|
 | `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | ✓ #76 (`country` from #63) | ✓ #71; real `emailOf` in #82 | ✓ #82 (PR #96) | ✓ #82 (199 tests) | — #82 (evidence to add) | S3 #71 #76 #82 · S4 Google sign-in (#41 plan ✓), resend activation |
-| `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | ✓ #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | — #83 | — #83 | — #83 | S3 #83 |
+| `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | ✓ #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | ✓ #83 (PR #97) | ✓ #83 (234 tests with `dev`) | — #83 (evidence to add) | S3 #83 |
 | `search`: cities, search, provider rooms | ✓ contract §4 | ✓ #59 (C5, C7 open with Team 11) | ✓ #75 (`city`) | ✓ #72 (`SearchApi` stub, PP stub) | … #80 (PR #110) | … #80 (PR #110) | — #80 | S3 #72 #75 #80 · S4 Kafka client |
 | `bookingpayment`: quote, order, Stripe, booking command, My Bookings | ✓ #33 + contract §7 | ✓ #59 | ✓ #75 | ✓ #72 (`BookingPaymentApi`: dev payment stub, 502 fallback outside `dev`) | — #79 | — #79 | — #79 | S3 #72 #75 #79 · S4 outcomes, cancel, payouts |
 | `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi`; dev stub removed in #84) | ✓ #84 (PR #112) | ✓ #84 (217 tests merged with `dev`) | — #84 (evidence to add) | S3 #73 #77 #84 · S4 expiry daily job |
@@ -62,7 +62,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 |---|---|---|---|---|---|---|---|
 | Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 |
 | `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | ✓ #87 (cookie + CSRF sessions) | — #87 (#82 merged 23 Dec; `429 AUTH_RATE_LIMITED` handled in #115) | — #87 | — #87 | S3 #87 · S4 Google sign-in |
-| `profile` | ✓ #44 | ✓ #44 | ✓ #87 | — #87 (needs #83) | — #87 | — #87 | S3 #87 |
+| `profile` | ✓ #44 | ✓ #44 | ✓ #87 | — #87 (#83 merged 24 Dec) | — #87 | — #87 | S3 #87 |
 | `search` | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (needs #80) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
 | `provider`: provider page, room list | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (needs #80) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend, provider name after sign-in |
 | `room`: room detail | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (needs #80) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
@@ -90,7 +90,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Contract lock 1 (consistency, plain words for Team 11) | … | PR #70 | Minh reviews; then copy to `SharedDocumentation` |
 | Kafka topics and message rules with Team 11 | … | #37 (PR #66) | waits for Minh's approval and Team 11's answers |
 | Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139 | Team 11's broker for the joint test and demo, over LAN; waits for their address, logins and test slot |
-| Seed-data loader | ✓ | #30 (PR #107) | test data only in `dev`; countries, currencies and cities are a migration, so every profile has them |
+| Seed-data loader | ✓ | #30 (PR #107), #122 (PR #143) | USD prices, Team 11's room and package IDs; test data only in `dev`; countries, currencies and cities are a migration, so every profile has them |
 | Backend and frontend Dockerfiles | ✓ | #81 (PR #95) | the stack runs the default profile; signed-in flows after #82 |
 | Partner (PP) stub inside the backend | ✓ | #72 (PR #93) | search and booking use it in Sprint 3; on in every profile |
 | Partner link over Kafka + fake PP responder | S4 | plan ✓ #39 | replaces the PP stub |

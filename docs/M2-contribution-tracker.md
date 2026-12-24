@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Thu 24 Dec 2026 (PRs #98 and #113 merged)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Thu 24 Dec 2026 (PRs #97, #98, #113 and #143 merged)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -207,7 +207,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages). Split in 3 PRs: part 1 orders + My Bookings (PR #114, opened 22 Dec), part 2 Stripe, part 3 booking command | Sun 20 Dec | **Do** (part 1 in review) | Review (BE) | Review (FE) | |
 | #80 | Search backend: cities, search, provider rooms (PP stub from #72; real `timeZoneOf`) | Sun 20 Dec | | Review | | **Do** |
 | #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) (PR #96) | Sun 20 Dec | Review (BE) ✓ 22 Dec (two review rounds; 199 tests merged with `dev`); merged 23 Dec | **Do** ✓ 23 Dec | Review (FE) ✓ 22 Dec (approved; #115 handles `AUTH_RATE_LIMITED`) | |
-| #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) | Sun 20 Dec | Review (BE) | **Do** | Review (FE) | |
+| #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) (PR #97) | Sun 20 Dec | Review (BE) ✓ 24 Dec (approved) | **Do** ✓ 24 Dec | Review (FE) ✓ 24 Dec (approved) | |
 | #85 | Events, favourites and admin events (Premium & events, part C; admin events moves to Sprint 4 first if late) (PR #113) | Sun 20 Dec | Review (BE) ✓ 22 Dec; synced with `dev` and re-approved ✓ 24 Dec (235 tests) | | **Do** ✓ 24 Dec | Review ✓ 24 Dec (approved) |
 | #86 | Payment and Premium pages (#43 plan): Premium on the real backend, booking payment on MSW mocks (PR #109) | Sun 20 Dec | Lead check ✓ 21 Dec; merger fix ✓ 22 Dec (`dev` merged in, re-approved) | | **Do** ✓ 22 Dec | Review ✓ 21 Dec (changes requested, then approved) |
 | #87 | Account pages and layout (#44 plan) + cookie / CSRF sessions (PR #108); follow-up: `429 AUTH_RATE_LIMITED` from #82 (PR #115) | Sun 20 Dec | Lead check ✓ 21 Dec; #115 lead check ✓ 22 Dec (279 tests with `dev`), merged 23 Dec | | **Do** ✓ 22 Dec; #115 ✓ 23 Dec | Review ✓ 21 Dec (CSRF refresh fix asked, then approved); #115 ✓ 23 Dec (approved) |
@@ -251,7 +251,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #119 | Fake PP responder, part 2: PP's own messages to CP (2) | Mon 28 Dec | Review | | **Do** | |
 | #120 | Booking outcomes, cancellation and return payouts (2) | Mon 28 Dec | **Do** | Review | | |
 | #121 | USD prices, Team 11's room and package IDs, four amenities: PP stub and contract (1) | Mon 28 Dec | **Do** | Review | | |
-| #122 | USD prices and four amenities: seed and search pages (1) | Mon 28 Dec | | | Review | **Do** |
+| #122 | USD prices and four amenities: seed and search pages (1) (PR #143) | Mon 28 Dec | Lead check ✓ 24 Dec | | Review ✓ 24 Dec (approved) | **Do** ✓ 24 Dec |
 | #123 | USD prices: payment pages (1) | Mon 28 Dec | | | **Do** | Review |
 | #124 | Premium-expiry daily job (1) | Mon 28 Dec | Review | | **Do** | |
 | #125 | Review module: write, edit, delete, my reviews, rating stats (3) | Mon 28 Dec | Review (BE) | **Do** | | Review (FE) |
@@ -265,8 +265,8 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #133 | Booking payment pages on the real backend (1) | Mon 28 Dec | | | **Do** | Review |
 | #134 | Admin events page (1) | Mon 28 Dec | | | **Do** | Review |
 | #135 | Stretch: two headless components (Product Backlog, only if time) | — | | | **Do** | Review |
-| #144 | Homepage (1), added 24 Dec at Edward's request | Mon 28 Dec | | | **Do** | Review |
-| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request | Wed 30 Dec | | | **Do** | Review |
+| #144 | Homepage (1), added 24 Dec at Edward's request (PR #147, on #146) | Mon 28 Dec | | | **Do** | Review |
+| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (first PR #146) | Wed 30 Dec | | | **Do** | Review |
 | #136 | 2-month reminder scheduler (2) | Mon 28 Dec | | | Review | **Do** |
 | #137 | Reviews, events and notifications pages (3) | Mon 28 Dec | | | Review | **Do** |
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) | Mon 28 Dec | Review | | | **Do** |
