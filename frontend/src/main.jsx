@@ -1,3 +1,5 @@
+// Strip the Google result query before routeConfig creates the browser router.
+import './shared/http/ssoArrival'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'

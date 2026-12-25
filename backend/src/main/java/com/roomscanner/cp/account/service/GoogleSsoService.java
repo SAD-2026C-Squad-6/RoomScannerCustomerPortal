@@ -62,8 +62,8 @@ class GoogleSsoService implements GoogleInternalApi {
 
     @Override
     public void requireSignedOut(String cookie) {
-        if (AuthService.wellFormed(cookie) && guarded(() -> accounts.refresh(AuthService.digest(cookie)))
-                .filter(r -> !r.revoked() && !r.replaced() && r.expiry().isAfter(clock.instant())).isPresent()) {
+        if (AuthService.wellFormed(cookie)
+                && guarded(() -> accounts.canRefresh(AuthService.digest(cookie), clock.instant()))) {
             throw conflict();
         }
     }
@@ -176,6 +176,9 @@ class GoogleSsoService implements GoogleInternalApi {
     private <T> T guarded(Supplier<T> call) {
         try {
             return call.get();
+        } catch (ApiException ex) {
+            if ("AUTH_DEPENDENCY_UNAVAILABLE".equals(ex.code())) throw GoogleProvider.unavailable();
+            throw ex;
         } catch (DataAccessException | TransactionException | tools.jackson.core.JacksonException ex) {
             throw GoogleProvider.unavailable();
         }

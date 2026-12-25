@@ -116,6 +116,22 @@ class AuthFlowTest {
         bootstrap();
     }
 
+    @Test
+    void googleWithoutCredentialsReturnsToTheAppWithoutEchoingTheQuery() throws Exception {
+        for (var path : java.util.List.of("/auth/sso/google", "/auth/sso/google/callback")) {
+            mvc.perform(get(path).secure(true).param("code", "private").param("state", "private"))
+                    .andExpect(status().isFound())
+                    .andExpect(redirectedUrl(ORIGIN + "/auth/sso/result?error=SSO_UNAVAILABLE"))
+                    .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                    .andExpect(header().doesNotExist("Set-Cookie"));
+        }
+        for (var path : java.util.List.of("/auth/sso/session", "/auth/sso/register")) {
+            mvc.perform(write(path).content("{}")).andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("SSO_UNAVAILABLE"));
+            mvc.perform(post(path).secure(true)).andExpect(status().isForbidden());
+        }
+    }
+
     void bootstrap() throws Exception {
         csrf = mvc.perform(get("/auth/csrf").secure(true)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.headerName").value("X-XSRF-TOKEN"))

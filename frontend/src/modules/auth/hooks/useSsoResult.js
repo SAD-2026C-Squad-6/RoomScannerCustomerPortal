@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { forgetSsoQuery, initialSsoQuery } from '../../../shared/http/ssoArrival'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { authService } from '../services/authService'
 import { signOut } from '../services/signOut'
@@ -11,6 +12,7 @@ import { formErrors, PHONE_TAKEN, serverErrors } from '../utils/accountRules'
 
 // What each answer shows: the message, and which button goes with it.
 const RESULTS = {
+  AUTH_RATE_LIMITED: { message: 'Too many attempts. Wait a minute before starting Google sign-in again.', action: 'login' },
   START_AGAIN: { message: "Google sign-in didn't work. Start Google sign-in again.", action: 'google' },
   SSO_FAILED: { message: "Google sign-in didn't work or was cancelled.", action: 'google' },
   SSO_UNAVAILABLE: { message: 'Google sign-in is not available right now. Try again later.', action: null },
@@ -33,9 +35,10 @@ export function readSsoQuery(search) {
 
 export function useSsoResult() {
   const { pathname, search } = useLocation()
-  const [query] = useState(() => readSsoQuery(search))
+  const [query] = useState(() => readSsoQuery(search || initialSsoQuery()))
   const { isSignedIn } = useSession()
-  const isRestoring = useAuthStore((state) => state.restoring === 'pending')
+  const restoring = useAuthStore((state) => state.restoring)
+  const isRestoring = restoring === 'pending'
   const setSession = useAuthStore((state) => state.setSession)
   const [result, setResult] = useState(query.result ?? null)
   const [isDone, setIsDone] = useState(false)
@@ -44,15 +47,16 @@ export function useSsoResult() {
   const ticketSent = useRef(false)
 
   useEffect(() => {
-    window.history.replaceState(window.history.state, '', pathname)
-  }, [pathname])
+    forgetSsoQuery()
+    if (search) window.history.replaceState(window.history.state, '', pathname)
+  }, [pathname, search])
 
   const finish = (session) => {
     setIsDone(true)
     setSession(session)
   }
 
-  const canSignIn = query.next === 'LOGIN' && !isRestoring && !isSignedIn && !isDone
+  const canSignIn = query.next === 'LOGIN' && restoring === 'done' && !isSignedIn && !isDone && !result
   useEffect(() => {
     if (!canSignIn || ticketSent.current) return
     ticketSent.current = true
@@ -84,6 +88,7 @@ export function useSsoResult() {
   if (isDone) view = 'done'
   else if (result) view = 'result'
   else if (isRestoring) view = 'working'
+  else if (restoring === 'failed') view = 'restoreFailed'
   else if (isSignedIn) view = 'switch' // never replace a session without asking
   else if (query.next === 'REGISTER') view = 'register'
 

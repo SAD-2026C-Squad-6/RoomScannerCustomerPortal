@@ -8,6 +8,7 @@ import { inSessionQueue, loadCsrf } from '../../../shared/http/session'
 // If that last step fails, the sign-in still worked: httpClient gets the CSRF cookie again when it is needed.
 const signInCall = (path, body) =>
   inSessionQueue(async () => {
+    if (path === API_PATHS.auth.ssoSession || path === API_PATHS.auth.ssoRegister) await loadCsrf()
     const session = await httpClient.post(path, body)
     await loadCsrf().catch(() => {})
     return session

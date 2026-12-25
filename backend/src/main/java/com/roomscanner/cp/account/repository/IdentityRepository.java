@@ -92,6 +92,20 @@ public class IdentityRepository {
                 """, (rs, i) -> rs.getString(1), id).stream().findFirst();
     }
 
+    /** Google may start only when the browser has no refreshable session. This read never rotates a token. */
+    public boolean canRefresh(byte[] digest, Instant now) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM refresh_token r JOIN account a USING(account_id)
+                    WHERE r.token_hash=? AND r.revoked_at IS NULL AND r.replaced_by_id IS NULL
+                      AND r.expires_at>? AND a.status='ACTIVE'
+                      AND (a.password_hash IS NOT NULL OR
+                           (a.auth_method='SSO' AND a.role='CUSTOMER' AND EXISTS (
+                              SELECT 1 FROM sso_identity i WHERE i.account_id=a.account_id AND i.provider='GOOGLE')))
+                )
+                """, Boolean.class, digest, Timestamp.from(now)));
+    }
+
     public Optional<Refresh> refresh(byte[] digest) {
         return db.query("""
                 SELECT refresh_token_id,account_id,family_id,expires_at,revoked_at,replaced_by_id

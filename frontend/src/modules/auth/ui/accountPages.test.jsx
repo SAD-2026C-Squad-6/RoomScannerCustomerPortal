@@ -3,6 +3,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from '../../../mocks/handlers/auth'
 import { useAuthStore } from '../../../shared/state/authStore'
+import { captureSsoArrival } from '../../../shared/http/ssoArrival'
+import { GoogleButton } from './GoogleButton'
 import { readSsoQuery } from '../hooks/useSsoResult'
 import { ActivationStatus, RegisterForm, SsoResult } from '..'
 
@@ -110,6 +112,36 @@ describe('ActivationStatus', () => {
 })
 
 describe('SsoResult', () => {
+  it('captures a full-page result once before restoration and preserves history state', () => {
+    window.history.replaceState({ idx: 1 }, '', '/auth/sso/result?ticket=one&next=LOGIN#ignored')
+    expect(captureSsoArrival(window)).toBe('?ticket=one&next=LOGIN')
+    expect(window.location.href).toBe('http://localhost:3000/auth/sso/result')
+    expect(window.history.state).toEqual({ idx: 1 })
+    expect(captureSsoArrival(window)).toBe('')
+    window.history.replaceState({}, '', '/activate?token=other')
+    expect(captureSsoArrival(window)).toBe('')
+    expect(window.location.search).toBe('?token=other')
+  })
+
+  it('does not navigate directly to Google when a session already exists', () => {
+    useAuthStore.getState().setSession({ accessToken: 'current', role: 'CUSTOMER' })
+    renderAt(<GoogleButton />)
+    expect(screen.getByRole('button', { name: 'Sign out and continue with Google' }).type).toBe('button')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('keeps the ticket unspent when the session could not be checked', async () => {
+    useAuthStore.getState().setRestoring('failed')
+    try {
+      renderAt(<SsoResult />, `/page?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`)
+      expect((await screen.findByRole('alert')).textContent).toContain("couldn't check")
+      expect(useAuthStore.getState().accessToken).toBeNull()
+    } finally {
+      cleanup()
+      useAuthStore.getState().setRestoring('done')
+    }
+  })
+
   it('accepts only ticket + next, or one known error', () => {
     expect(readSsoQuery('?ticket=t&next=LOGIN')).toEqual({ ticket: 't', next: 'LOGIN' })
     for (const bad of ['', '?ticket=t', '?ticket=t&next=OTHER', '?ticket=t&next=LOGIN&error=SSO_FAILED', '?ticket=a&ticket=b', '?error=X']) {

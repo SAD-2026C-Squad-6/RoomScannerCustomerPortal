@@ -70,6 +70,7 @@ class GoogleFlowTest {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @Autowired GoogleInternalApi service;
+    @MockitoSpyBean AuthRedis quotaSpy;
     @Autowired PendingRegistrationCleanup cleanup;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
     @MockitoSpyBean GoogleProvider provider;
@@ -164,6 +165,35 @@ class GoogleFlowTest {
                 .cookie(second.binding())).andExpect(redirectedUrl(RESULT+"error=SSO_FAILED"));
         assertThat(callback(second)).isEqualTo(RESULT+"error=SSO_FAILED");
         verify(provider,times(1)).exchange(anyString(),any());
+    }
+
+    @Test
+    void quotaStorageFailureIsAnSsoFailureAndDoesNotConsumeTicket() throws Exception {
+        var flow = begin();
+        String body = form(query(callback(flow), "ticket"), "912345678");
+        doThrow(new com.roomscanner.cp.shared.error.ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                "AUTH_DEPENDENCY_UNAVAILABLE", "No Redis")).doCallRealMethod()
+                .when(quotaSpy).admit(eq(AuthRedis.Operation.GOOGLE_EXCHANGE), anyString());
+        mvc.perform(exchange("register", flow.binding(), body)).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("SSO_UNAVAILABLE"));
+        mvc.perform(exchange("register", flow.binding(), body)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void aStaleCookieCannotTrapAnAccountWithoutRefreshAccess() throws Exception {
+        var flow = begin();
+        String body = form(query(callback(flow), "ticket"), "912345678");
+        var result = mvc.perform(exchange("register", flow.binding(), body))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        String raw = result.getHeaders("Set-Cookie").stream().filter(s -> s.startsWith("__Host-rs-refresh="))
+                .map(s -> HttpCookie.parse(s).getFirst().getValue()).findFirst().orElseThrow();
+        var cookie = new Cookie("__Host-rs-refresh", raw);
+        mvc.perform(get(PATH).cookie(cookie)).andExpect(redirectedUrl(RESULT + "error=SSO_ACCOUNT_CONFLICT"));
+        db.update("UPDATE account SET status='DISABLED'");
+        mvc.perform(get(PATH).cookie(cookie)).andExpect(redirectedUrlPattern("https://accounts.google.com/**"));
+        db.update("UPDATE account SET status='ACTIVE'");
+        db.update("DELETE FROM sso_identity");
+        mvc.perform(get(PATH).cookie(cookie)).andExpect(redirectedUrlPattern("https://accounts.google.com/**"));
     }
 
     @Test

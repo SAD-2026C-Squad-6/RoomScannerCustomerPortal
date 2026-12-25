@@ -28,6 +28,9 @@ export function SsoResult() {
           {result.action !== 'google' && <Link to={ROUTES.login} className="font-semibold text-primary">Sign in</Link>}
         </>
       )}
+      {view === 'restoreFailed' && (
+        <p role="alert">We couldn't check your existing session. <Link to={ROUTES.login}>Return to sign in</Link> and try again.</p>
+      )}
       {view === 'switch' && (
         <>
           <p className="m-0">{`You are signed in${email ? ` as ${email}` : ''}. Sign out and continue with Google?`}</p>

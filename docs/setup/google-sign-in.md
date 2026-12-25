@@ -1,6 +1,6 @@
-# Google sign-in integration draft
+# Google sign-in integration (#128, sandbox pending)
 
-Use the [#41 design](../security/41-google-sso-plan.md) and [internal contract](../api-contract/Team12_API_Contract_Internal.md). Disabled without the google Spring profile. This draft creates no Google project, credentials, test users or ownership grants.
+Use the [#41 design](../security/41-google-sso-plan.md) and [internal contract](../api-contract/Team12_API_Contract_Internal.md). The google Spring profile enables the provider exchange. Without it, the browser returns to SSO_UNAVAILABLE and both ticket endpoints return 503 after the browser security checks. This draft creates no Google project, credentials, test users or ownership grants.
 
 ## Verify locally without Google
 
@@ -9,9 +9,11 @@ Run `./mvnw -Dtest=Google*Test test` in backend with JDK 25 and Docker, or use `
 ## When the team has a sandbox
 
 - Agree the application origin and web client with Tài. Configure the exact callback `<CP_BROWSER_ORIGIN>/api/auth/sso/google/callback`. Use HTTPS except the local loopback dev origin. The proxy strips /api. Keep query strings, credentials and HTTP wire logs off at the edge, application and analytics.
-- Supply CP_GOOGLE_CLIENT_ID and CP_GOOGLE_CLIENT_SECRET only to backend via the ignored local environment or deployment secret store. Add `-f compose.google.yml` after `-f docker-compose.yml` in infra. The overlay activates only google. Do not enable dev identity. Never share expanded Compose output.
+- Supply CP_GOOGLE_CLIENT_ID and CP_GOOGLE_CLIENT_SECRET only to backend via the ignored local environment or deployment secret store. Add `-f compose.google.yml` after `-f docker-compose.yml` in infra. The overlay includes google without replacing active profiles. Do not enable dev identity. Never share expanded Compose output.
 - Start from the signed-out UI with a top-level navigation to `/api/auth/sso/google`. The backend uses the [Google authorization code flow](https://developers.google.com/identity/openid-connect/openid-connect), fixed Google key endpoint, Nimbus RS256 JWT processor and claim checks, PKCE S256, nonce and a short-lived HttpOnly browser binding. A single audience is supported. No Google tokens are stored. Changing a verified email never changes identity ownership.
-- On `/auth/sso/result` capture the one-time ticket and LOGIN or REGISTER in memory, immediately remove the entire query, reject duplicate or mixed results and bootstrap CSRF before exchanging. The frontend owns this step. Serialize exchange, refresh, sign-out and account switching. Use the new CSRF bootstrap after login. Never automatically replay an ambiguous exchange. A fresh Google flow discovers a committed account.
+- On `/auth/sso/result` capture the one-time ticket and LOGIN or REGISTER in memory, immediately remove the entire query, reject duplicate or mixed results and bootstrap CSRF before exchanging. The shared browser entry captures the query before router creation and restoration. The result screen waits for restoration, asks before switching an active session and stops on a restore failure. A signed-in user starting from the account pages must confirm sign-out before leaving CP. An expired or disabled owner's cookie cannot block a new flow. Serialize exchange, refresh, sign-out and account switching. Use the new CSRF bootstrap after login. Never automatically replay an ambiguous exchange. A fresh Google flow discovers a committed account.
+- The default source limits separate Google start from exchange and from local sign-in. A quota-store outage returns SSO_UNAVAILABLE. A 429 leaves the ticket unspent. The browser never automatically resubmits an SSO POST, even on a CSRF rejection.
+- The exact callback location suppresses nginx error output because upstream failures can include credential-bearing request URLs. Inspect upstream availability via health checks. Never paste raw callbacks into issue comments.
 - Exercise new registration, existing login, consent refusal, phone correction, email conflict, disabled account, expiry, logout and refresh. Verify HTTPS cookie attributes, query removal, response headers and logs using redacted evidence. No live provider, frontend or deployment evidence is claimed.
 
 ### Differences from the original plan
