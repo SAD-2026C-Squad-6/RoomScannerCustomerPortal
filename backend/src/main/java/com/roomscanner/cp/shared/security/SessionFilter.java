@@ -57,7 +57,7 @@ final class SessionFilter extends OncePerRequestFilter {
     }
 
     private boolean isPublic(String path) {
-        return Set.of("/auth/register", "/auth/login", "/auth/refresh", "/auth/activate", "/auth/csrf",
+        return Set.of("/auth/activation/resend", "/auth/register", "/auth/login", "/auth/refresh", "/auth/activate", "/auth/csrf",
                 "/countries", "/cities", "/search", "/actuator/health").contains(path)
                 || path.matches("/providers/[^/]+/rooms");
     }

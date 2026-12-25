@@ -75,6 +75,7 @@ cp:
     origin: ${CP_BROWSER_ORIGIN:http://localhost:5173}
     access-key: ${CP_ACCESS_KEY:}
     passport-key: ${CP_PASSPORT_KEY:}
+    activation-key: ${CP_ACTIVATION_KEY:}
     local-key-dir: ${CP_LOCAL_KEY_DIR:${user.home}/.roomscanner/keys}
 
 management:

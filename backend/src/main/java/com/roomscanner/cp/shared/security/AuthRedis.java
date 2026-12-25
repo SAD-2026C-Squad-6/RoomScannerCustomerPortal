@@ -54,7 +54,7 @@ public class AuthRedis {
         redis.hasKey("auth:availability");
     }
 
-    public enum Operation { REGISTER, ACTIVATE, LOGIN, REFRESH }
+    public enum Operation { REGISTER, ACTIVATE, RESEND, LOGIN, REFRESH }
 
     // Independent windows. A burst of registrations must not exhaust an existing session's refresh budget.
     public void admit(Operation operation, String source) {

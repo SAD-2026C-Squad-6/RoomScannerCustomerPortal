@@ -16,6 +16,7 @@ services:
       CP_LOCAL_KEY_DIR: /app/keys
       CP_ACCESS_KEY: ${CP_ACCESS_KEY:-}
       CP_PASSPORT_KEY: ${CP_PASSPORT_KEY:-}
+      CP_ACTIVATION_KEY: ${CP_ACTIVATION_KEY:-}
       CORE_DB_HOST: core-db
       CORE_DB_PORT: "5432"
       CORE_DB_NAME: ${CORE_DB_NAME}

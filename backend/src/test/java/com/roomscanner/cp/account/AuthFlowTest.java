@@ -52,7 +52,7 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(properties = "cp.auth.origin=https://portal.test")
+@SpringBootTest(properties = {"cp.auth.origin=https://portal.test", "cp.notifications.activation-timer=false"})
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 class AuthFlowTest {
@@ -89,6 +89,8 @@ class AuthFlowTest {
     @Autowired AccessTokens tokens;
     @Autowired com.roomscanner.cp.shared.security.AccountKeys keys;
     @Autowired AuthInternalApi auth;
+    @Autowired com.roomscanner.cp.eventnotification.api.ActivationQueueApi queue;
+    @MockitoSpyBean com.roomscanner.cp.eventnotification.repository.NotificationActivationRepository jobsDb;
     @MockitoSpyBean IdentityRepository identities;
     @MockitoSpyBean ProfileRepository profileRows;
     @MockitoSpyBean com.roomscanner.cp.account.repository.AvatarStore avatars;
@@ -102,9 +104,9 @@ class AuthFlowTest {
     @BeforeEach
     void setup() throws Exception {
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(filters).build();
-        db.execute("TRUNCATE account CASCADE");
+        db.execute("TRUNCATE account, core_outbox CASCADE");
         db.update("INSERT INTO country(country_code,name) VALUES('VN','Vietnam') ON CONFLICT DO NOTHING");
-        for (String route : java.util.List.of("login", "register", "activate", "refresh")) {
+        for (String route : java.util.List.of("login", "register", "activate", "refresh", "resend")) {
             redis.delete(route + "-source:127.0.0.1");
         }
         doAnswer(call -> {
@@ -257,6 +259,230 @@ class AuthFlowTest {
                 .andExpect(cookie().doesNotExist("__Host-rs-refresh"));
         assertThat(db.queryForObject("SELECT count(*) FROM refresh_token WHERE replaced_by_id IS NOT NULL",
                 Integer.class)).isOne();
+    }
+
+    @org.junit.jupiter.api.Nested
+    class Resend {
+        static final String PATH = "/auth/activation/resend";
+        static final String REQUEST = "{\"email\":\" Case@EXAMPLE.org \"}";
+
+        void accepted() throws Exception {
+            mvc.perform(write(PATH).content(REQUEST).header("Authorization", "Bearer stale"))
+                    .andExpect(status().isAccepted()).andExpect(content().string(""));
+        }
+
+        void ageLink() {
+            db.update("UPDATE activation_token SET created_at=now()-interval '61 seconds'");
+        }
+
+        int jobs() {
+            return db.queryForObject("SELECT count(*) FROM core_outbox WHERE aggregate_type='ACTIVATION_TOKEN'",
+                    Integer.class);
+        }
+
+        void due() {
+            db.update("UPDATE core_outbox SET available_at=now() WHERE aggregate_type='ACTIVATION_TOKEN'");
+        }
+
+        @Test
+        void validatesEmailAndBothBrowserGuards() throws Exception {
+            for (String invalid : java.util.List.of("", "{}", "{\"email\":\"bad\"}", "{\"email\":\"a@b\"}")) {
+                mvc.perform(write(PATH).content(invalid)).andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+            }
+            mvc.perform(post(PATH).header("Origin", ORIGIN).contentType("application/json").content(REQUEST))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+            mvc.perform(post(PATH).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                    .header("Origin", "https://other.test").contentType("application/json").content(REQUEST))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+            assertThat(jobs()).isZero();
+        }
+
+        @Test
+        void sameBodylessAnswerForUnknownActiveAndGoogle() throws Exception {
+            accepted();
+            register();
+            activate();
+            ageLink();
+            accepted();
+            db.update("UPDATE account SET auth_method='SSO',password_hash=NULL,email_normalized='liv.parker@example.com'");
+            mvc.perform(write(PATH).content("{\"email\":\"liv.parker@example.com\"}"))
+                    .andExpect(status().isAccepted()).andExpect(content().string(""));
+            assertThat(jobs()).isZero();
+        }
+
+        @Test
+        void acceptsAnAddressAlreadyAcceptedByLocalRegistration() throws Exception {
+            String email = "a".repeat(65) + "@example.org";
+            mvc.perform(write("/auth/register").content(REGISTER.replace("Case@example.org", email)))
+                    .andExpect(status().isCreated());
+            ageLink();
+            mvc.perform(write(PATH).content(REQUEST.replace("Case@EXAMPLE.org", email)))
+                    .andExpect(status().isAccepted()).andExpect(content().string(""));
+            assertThat(jobs()).isOne();
+        }
+
+        @Test
+        void sourceWindowIsSeparateAndPrecedesAccountLookup() throws Exception {
+            for (int i = 0; i < 20; i++) accepted();
+            register();
+            ageLink();
+            mvc.perform(write(PATH).content(REQUEST)).andExpect(status().isTooManyRequests())
+                    .andExpect(header().exists("Retry-After")).andExpect(jsonPath("$.code").value("AUTH_RATE_LIMITED"));
+            assertThat(jobs()).isZero();
+            activate();
+        }
+
+        @Test
+        void registrationStartsCooldownAndDoesNotInvalidateTheFirstLink() throws Exception {
+            register();
+            accepted();
+            assertThat(jobs()).isZero();
+            activate();
+        }
+
+        @Test
+        void concurrentResendsIssueOneNewLinkAndDeliveryCanOnlyActivateOnce() throws Exception {
+            register();
+            String old = activation.get();
+            ageLink();
+            var start = new java.util.concurrent.CountDownLatch(1);
+            try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                java.util.concurrent.Callable<Void> action = () -> { start.await(); accepted(); return null; };
+                var a = pool.submit(action);
+                var b = pool.submit(action);
+                start.countDown();
+                a.get();
+                b.get();
+            }
+            assertThat(jobs()).isOne();
+            assertThat(activation.get()).isEqualTo(old);
+            assertThat(db.queryForObject("SELECT expires_at-created_at=interval '24 hours' FROM activation_token",
+                    Boolean.class)).isTrue();
+            mvc.perform(get("/auth/activate").param("token", old)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("ACTIVATION_TOKEN_INVALID"));
+            queue.deliverPending(3);
+            assertThat(activation.get()).isNotEqualTo(old);
+            assertThat(db.queryForObject("SELECT row_to_json(o)::text FROM core_outbox o WHERE aggregate_type='ACTIVATION_TOKEN'",
+                    String.class)).doesNotContain(old, activation.get(), "case@example.org", "activationUrl");
+            activate();
+            mvc.perform(get("/auth/activate").param("token", activation.get())).andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void outboxFailureRollsBackTheNewLinkAndPreservesOldOne() throws Exception {
+            register();
+            ageLink();
+            doThrow(new DataAccessResourceFailureException("outbox offline")).when(jobsDb).enqueue(any());
+            mvc.perform(write(PATH).content(REQUEST)).andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("AUTH_DEPENDENCY_UNAVAILABLE"));
+            assertThat(jobs()).isZero();
+            activate();
+        }
+
+        @Test
+        void lostAcknowledgementAfterCommitStillReturnsAccepted() throws Exception {
+            register();
+            ageLink();
+            doAnswer(call -> {
+                call.callRealMethod();
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override public void afterCommit() {
+                        throw new DataAccessResourceFailureException("acknowledgement lost");
+                    }
+                });
+                return null;
+            }).when(jobsDb).enqueue(any());
+            accepted();
+            accepted();
+            assertThat(jobs()).isOne();
+            queue.deliverPending(1);
+            activate();
+        }
+
+        @Test
+        void obsoleteAndExpiredJobsAreSkippedAndOtherOutboxRowsAreUntouched() throws Exception {
+            register();
+            ageLink();
+            accepted();
+            ageLink();
+            accepted();
+            db.update("UPDATE activation_token SET created_at=now()-interval '2 days',expires_at=now()");
+            db.update("""
+                    INSERT INTO core_outbox(aggregate_type,aggregate_key,aggregate_version,event_type,payload)
+                    VALUES('NOTIFICATION','another',1,'SEND_EMAIL','{}')
+                    """);
+            clearInvocations(sender);
+            queue.deliverPending(5);
+            verifyNoInteractions(sender);
+            assertThat(db.queryForObject("SELECT count(*) FROM core_outbox WHERE last_error='LINK_INACTIVE'",
+                    Integer.class)).isEqualTo(2);
+            assertThat(db.queryForObject("SELECT attempt_count FROM core_outbox WHERE aggregate_key='another'",
+                    Integer.class)).isZero();
+        }
+
+        @Test
+        void staleLeaseCannotAcknowledgeTheNextClaim() throws Exception {
+            register();
+            ageLink();
+            accepted();
+            var first = jobsDb.claim().orElseThrow();
+            assertThat(jobsDb.claim()).isEmpty();
+            due();
+            var next = jobsDb.claim().orElseThrow();
+            jobsDb.finish(first, null);
+            jobsDb.retry(first, 0);
+            assertThat(db.queryForObject("""
+                    SELECT count(*) FROM core_outbox WHERE delivered_at IS NULL AND available_at>now()
+                        AND last_error IS NULL AND attempt_count=2
+                    """, Integer.class)).isOne();
+            jobsDb.finish(next, null);
+            assertThat(jobsDb.claim()).isEmpty();
+        }
+
+        @Test
+        void retryUsesSameTokenWithoutStoringProviderDetails() throws Exception {
+            register();
+            ageLink();
+            accepted();
+            var first = new AtomicReference<String>();
+            doAnswer(call -> {
+                Map<String, String> data = call.getArgument(2);
+                String url = data.get("activationUrl");
+                if (first.getAndSet(url) == null) throw new IllegalStateException(url);
+                activation.set(url.split("token=")[1]);
+                return null;
+            }).when(sender).send(anyString(), any(), anyMap());
+            queue.deliverPending(1);
+            assertThat(db.queryForObject("SELECT last_error FROM core_outbox", String.class))
+                    .isEqualTo("DELIVERY_UNCONFIRMED");
+            String original = first.get();
+            due();
+            queue.deliverPending(1);
+            assertThat(first.get()).isEqualTo(original);
+            assertThat(db.queryForObject("SELECT attempt_count FROM core_outbox WHERE delivered_at IS NOT NULL",
+                    Integer.class)).isEqualTo(2);
+            activate();
+        }
+
+        @Test
+        void failedFirstDeliveryCanBeRecoveredAndRetriesStopAfterFiveAttempts() throws Exception {
+            doThrow(new IllegalStateException("offline")).when(sender).send(anyString(), any(), anyMap());
+            mvc.perform(write("/auth/register").content(REGISTER)).andExpect(status().isServiceUnavailable());
+            ageLink();
+            accepted();
+            clearInvocations(sender);
+            for (int i = 0; i < 6; i++) {
+                due();
+                queue.deliverPending(1);
+            }
+            verify(sender, times(5)).send(eq("case@example.org"), eq(EmailTemplate.ACCOUNT_ACTIVATION), anyMap());
+            assertThat(db.queryForObject("SELECT attempt_count FROM core_outbox WHERE delivered_at IS NOT NULL",
+                    Integer.class)).isEqualTo(5);
+            ageLink();
+            accepted();
+            assertThat(jobs()).isEqualTo(2);
+        }
     }
 
     @Test
