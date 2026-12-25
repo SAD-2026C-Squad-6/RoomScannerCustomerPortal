@@ -9,11 +9,13 @@ import { error, matchingRooms, searchError } from './searchRules'
 //   GET /providers/{id}/rooms         (External §4)   → the provider's rooms that match the search
 //   GET /providers/{id}/rating-stats  (External §6b)  → statistics and 20 reviews at a time, newest first
 //
-// Things to try (from Search):
+// Things to try (from Search). Ratings and reviews need signing in:
 //   Harborview Hostel (Sydney)                → 128 reviews
 //   Orchid Alley Homestay, Nha Be Garden Motel → 3 and 2 reviews: no "See all reviews"
 //   Banana Leaf Homestay                      → no ratings yet
-//   Harborview Hostel's Single/Twin Bed, Circular Quay Hotel's Double Bed → Premium discount (10%, A$40)
+//   Circular Quay Hotel (Sydney)              → "See all reviews", then "Load more reviews" twice: the reviews have
+//                                               "changed" (COMMENTS_CHANGED), so the list starts again with a message
+//   Harborview Hostel's Single/Twin Bed, Circular Quay Hotel's Double Bed → Premium discount (10%, $40)
 //   Mai House (Ho Chi Minh City)              → one room with 1 photo, one without photos
 //   "&keyword=timeout" added to the page's link → the rooms answer 504 PARTNER_TIMEOUT
 
@@ -75,6 +77,10 @@ export const providerHandlers = [
 
     // The real cursor is opaque; here it is simply the index of the next review.
     const start = Number(new URL(request.url).searchParams.get('commentsCursor') ?? 0)
+    // Circular Quay Hotel: its reviews always "change" after the first 40, so it never shows more than 40.
+    if (provider.providerId === 'mock-circular-quay-hotel' && start === 40) {
+      return error(409, 'COMMENTS_CHANGED', 'The reviews have changed.')
+    }
     const end = Math.min(start + REVIEWS_PER_PAGE, reviews)
     return HttpResponse.json({
       providerId: provider.providerId,

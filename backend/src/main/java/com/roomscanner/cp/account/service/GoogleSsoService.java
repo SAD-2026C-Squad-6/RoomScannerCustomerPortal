@@ -71,7 +71,7 @@ class GoogleSsoService implements GoogleInternalApi {
     @Override
     public Start begin(String source) {
         return guarded(() -> {
-            quota.admit("google-start:" + source);
+            quota.admit(AuthRedis.Operation.GOOGLE_START, source);
             String state = secret();
             String binding = secret();
             var data = new State(secret(), secret(), redirectUri, clock.instant());
@@ -109,7 +109,7 @@ class GoogleSsoService implements GoogleInternalApi {
     @Override
     public Session login(String ticket, String binding, String source) {
         return guarded(() -> {
-            quota.admit("google-exchange:" + source);
+            quota.admit(AuthRedis.Operation.GOOGLE_EXCHANGE, source);
             var data = flows.ticket(ticket,binding,Purpose.LOGIN,true).orElseThrow(this::invalidTicket);
             return tx.execute(status -> {
                 UUID id = google.resolve(data.subject()).orElseThrow(() ->
@@ -129,7 +129,7 @@ class GoogleSsoService implements GoogleInternalApi {
     @Override
     public Registered register(Signup form, String binding, String source) {
         return guarded(() -> {
-            quota.admit("google-exchange:" + source);
+            quota.admit(AuthRedis.Operation.GOOGLE_EXCHANGE, source);
             check(form, binding, false);
             String number = phone(form.phone());
             country(form.countryOfResidence());

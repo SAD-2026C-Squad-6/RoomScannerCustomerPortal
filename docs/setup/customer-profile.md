@@ -5,15 +5,29 @@ See the [browser contract](../api-contract/Team12_API_Contract_Internal.md#ep-pr
 origin and CSRF header on writes. The request principal supplies the owner.
 
 - GET /customers/me returns phone, residence, birthday, masked passport and a short-lived avatar URL.
+  Local registration accepts an optional `passportNumber` of at most 32 Unicode code points as submitted.
+  This application limit bounds the encrypted value without imposing a country-specific format.
+  Longer values return 400 `VALIDATION_FAILED` with field `passportNumber` and issue `too_long`.
+  Omitted, null or blank values within the limit leave the passport absent. It is read-only after registration.
   A passport of four characters or fewer is fully masked to prevent returning the complete identifier.
   An absent passport returns JSON null. An unreadable record fails with 503 instead of hiding data loss.
 - PUT /customers/me is a partial update. Use a phone object containing callingCode and number, a
   countryOfResidence from GET /countries, or both. An empty object reads back the saved profile.
-  A duplicate phone rolls back the country change too.
+  A duplicate phone rolls back the country change too. The response uses a snapshot taken under
+  the row lock. Passport masking and URL signing happen after commit. If either fails, the response
+  can be 503 even though the edit was saved. After a 503 or lost reply, read GET /customers/me
+  again before deciding whether another edit is necessary. Keep unsaved form values for comparison.
 - POST /customers/me/avatar takes one multipart file named file. Let the browser generate the boundary.
   Static JPEG or PNG only, up to 5 MiB. The request including multipart framing must fit 6 MiB.
+  Send a nonblank file name ending in .jpg, .jpeg or .png (case insensitive), even for a cropped blob.
+  A missing name returns 400. A name like `blob` or a suffix that disagrees with the image returns 415.
+  The server also checks the content type, signature and decoded image. It generates its own storage key.
   The backend checks dimensions before reading pixels, honours orientation, crops the centre, flattens
   transparency and writes a metadata-free 256 × 256 JPEG at 0.85 quality, capped at 256 KiB.
+  A single application instance allows two concurrent decodes. A busy decoder returns 503
+  PROFILE_DEPENDENCY_UNAVAILABLE with a one-second Retry-After before any object write.
+  JPEG MIME aliases image/jpg and image/pjpeg still require a matching name and a valid JPEG.
+  Only re-encoded pixels survive, including when a camera adds padding after the end marker.
   A renamed GIF, WebP or recognisable SVG returns 415 even with generic MIME. Damaged images and
   unrecognisable bytes return 422. Neither response creates an object.
 

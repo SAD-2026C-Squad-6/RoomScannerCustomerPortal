@@ -12,6 +12,7 @@ import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.security.AccessTokens;
 import com.roomscanner.cp.shared.security.AccountKeys;
 import com.roomscanner.cp.shared.security.AuthRedis;
+import com.roomscanner.cp.shared.security.AuthRedis.Operation;
 import com.roomscanner.cp.shared.security.CurrentPrincipal;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -56,7 +57,8 @@ class AuthService implements AuthInternalApi {
     }
 
     @Override
-    public Registration register(Register request) {
+    public Registration register(Register request, String source) {
+        redis.admit(Operation.REGISTER, source);
         String email = registration(request);
         if (!accounts.countryExists(request.countryOfResidence())) throw invalid("countryOfResidence", "invalid");
         UUID id = UUID.randomUUID();
@@ -80,7 +82,8 @@ class AuthService implements AuthInternalApi {
     }
 
     @Override
-    public Registration activate(String token) {
+    public Registration activate(String token, String source) {
+        redis.admit(Operation.ACTIVATE, source);
         if (!wellFormed(token)) throw badLink();
         byte[] hash = digest(token);
         return tx.execute(status -> {
@@ -93,7 +96,7 @@ class AuthService implements AuthInternalApi {
 
     @Override
     public Session login(Login request, String source) {
-        redis.admit(source);
+        redis.admit(Operation.LOGIN, source);
         String username = normalize(request.identifier());
         if (username.isEmpty() || username.length() > 254) throw invalid("identifier", "invalid");
         if (!username.contains("@")) username = phone(new Phone(request.callingCode(), username));
@@ -124,7 +127,8 @@ class AuthService implements AuthInternalApi {
     }
 
     @Override
-    public Session refresh(String cookie) {
+    public Session refresh(String cookie, String source) {
+        redis.admit(Operation.REFRESH, source);
         if (!wellFormed(cookie)) throw badRefresh();
         byte[] hash = digest(cookie);
         Session next = tx.execute(status -> {

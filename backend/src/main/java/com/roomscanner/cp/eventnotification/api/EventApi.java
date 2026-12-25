@@ -23,7 +23,8 @@ public interface EventApi {
     /**
      * The favourite as it may be notified now, or empty when it must not be: the favourite is gone, the customer is
      * no longer Premium, the event is cancelled or over, or its version changed since {@code notify_at} was worked
-     * out (decision E3). Read-only. The Premium check goes through {@code PremiumApi}.
+     * out (decision E3). Changes nothing, but holds a share lock on the event until the caller's transaction ends,
+     * so call it inside the transaction that saves the notice. The Premium check goes through {@code PremiumApi}.
      */
     Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now);
 }

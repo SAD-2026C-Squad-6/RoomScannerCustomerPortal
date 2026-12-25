@@ -5,8 +5,10 @@ import com.roomscanner.cp.shared.error.ApiException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
@@ -52,10 +54,22 @@ public class AuthRedis {
         redis.hasKey("auth:availability");
     }
 
-    public void admit(String source) {
-        long wait = redis.execute(WINDOW, List.of("login-source:" + source), "source", UUID.randomUUID().toString());
+    public enum Operation { REGISTER, ACTIVATE, LOGIN, REFRESH, GOOGLE_START, GOOGLE_EXCHANGE }
+
+    // Independent windows. A burst of registrations must not exhaust an existing session's refresh budget.
+    public void admit(Operation operation, String source) {
+        String key = operation.name().toLowerCase(Locale.ROOT) + "-source:" + source;
+        long wait;
+        try {
+            wait = redis.execute(WINDOW, List.of(key), "source", UUID.randomUUID().toString());
+        } catch (DataAccessException ex) {
+            // This happens before any write, including refresh rotation.
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AUTH_DEPENDENCY_UNAVAILABLE",
+                    "Service temporarily unavailable.");
+        }
         if (wait > 0) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_RATE_LIMITED", "Try again later.")
+            String code = operation == Operation.LOGIN ? "LOGIN_RATE_LIMITED" : "AUTH_RATE_LIMITED";
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, code, "Try again later.")
                     .retryAfter(Duration.ofMillis(wait));
         }
     }

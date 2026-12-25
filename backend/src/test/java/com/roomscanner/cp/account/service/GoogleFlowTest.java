@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.nimbusds.jose.crypto.DirectDecrypter;
 import com.nimbusds.jwt.EncryptedJWT;
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.shared.security.AuthRedis;
 import com.roomscanner.cp.account.dto.GoogleData.*;
 import com.roomscanner.cp.account.repository.GoogleAccounts;
 import com.roomscanner.cp.account.repository.GoogleFlows;
@@ -85,6 +86,26 @@ class GoogleFlowTest {
         redis.delete(redis.keys("*"));
         doReturn(VERIFIED).when(provider).exchange(anyString(), any());
         csrf = mvc.perform(get("/auth/csrf").secure(true)).andReturn().getResponse().getCookie("XSRF-TOKEN");
+    }
+
+    @Test
+    void exchangeCapacityIsCheckedBeforeConsumingTheTicket(@Autowired AuthRedis quota) throws Exception {
+        String source = "127.0.0.1";
+        for (int i = 0; i < 20; i++) {
+            quota.admit(AuthRedis.Operation.GOOGLE_EXCHANGE, source);
+            quota.admit(AuthRedis.Operation.LOGIN, source);
+        }
+        var flow = begin();
+        String body = form(query(callback(flow), "ticket"), "912345678");
+        mvc.perform(exchange("register", flow.binding(), body))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("AUTH_RATE_LIMITED"))
+                .andExpect(header().exists("Retry-After"));
+        assertThat(db.queryForObject("SELECT count(*) FROM account", Integer.class)).isZero();
+        // Simulate expiry of just the exchange window on the test Redis instance.
+        assertThat(redis.delete("google_exchange-source:" + source)).isTrue();
+        mvc.perform(exchange("register", flow.binding(), body)).andExpect(status().isCreated());
+        mvc.perform(exchange("register", flow.binding(), body)).andExpect(status().isUnauthorized());
     }
 
     record Flow(String state, Cookie binding) {}

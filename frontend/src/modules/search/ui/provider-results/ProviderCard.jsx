@@ -1,10 +1,10 @@
-import { Button, Label } from '../../../../shared/ui'
+import { Button, RatingLabel } from '../../../../shared/ui'
 import { formatMoney } from '../../../../shared/format/formatMoney'
 import { lowestPricePerNight, providerSubtitle } from '../../utils/providerSummary'
 import { ProviderLogo } from './ProviderLogo'
 
 // Presentation only: one provider from GET /search (wireframe card).
-//   name · "Hotel · Ho Chi Minh City, Vietnam" · "From A$120 / night" · rating label · "View rooms"
+//   name · "Hotel · Ho Chi Minh City, Vietnam" · "From $78 / night" · rating label · "View rooms"
 // `locationLabel` is passed in by the parent. Navigation is a callback, the card never touches the router.
 
 export function ProviderCard({ provider, locationLabel, onViewRooms }) {
@@ -17,11 +17,7 @@ export function ProviderCard({ provider, locationLabel, onViewRooms }) {
       <p className="m-0 text-sm text-gray-600">{providerSubtitle(provider, locationLabel)}</p>
       <p className="m-0 text-sm font-semibold">{price ? `From ${formatMoney(price)} / night` : 'Price unavailable'}</p>
       <div>
-        {provider.overallRating == null ? (
-          <Label>No ratings yet</Label>
-        ) : (
-          <Label>{`Rating: ${provider.overallRating.toFixed(1)} / 5`}</Label>
-        )}
+        <RatingLabel rating={provider.overallRating} />
       </div>
       <Button
         variant="secondary"

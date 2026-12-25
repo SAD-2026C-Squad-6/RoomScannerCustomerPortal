@@ -5,7 +5,7 @@ import { AmenityList } from './AmenityList'
 // Presentation only: the room's name, its provider, how many are left, the Premium discount, its services and the description.
 // The discount is for information: the real one is calculated by the Provider Portal in the quote.
 
-// { type: 'PERCENT', value: 10 } → "10%" · { type: 'FIXED', value: 4000, currency: 'AUD' } → "A$40"
+// { type: 'PERCENT', value: 10 } → "10%" · { type: 'FIXED', value: 4000, currency: 'USD' } → "$40"
 const discountText = ({ type, value, currency }) =>
   type === 'PERCENT' ? `${value}%` : formatMoney({ amount: value, currency })
 
