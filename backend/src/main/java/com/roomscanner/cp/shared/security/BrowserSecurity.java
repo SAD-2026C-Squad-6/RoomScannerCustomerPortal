@@ -16,6 +16,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -26,6 +27,10 @@ import tools.jackson.databind.ObjectMapper;
 
 @Configuration(proxyBeanMethods = false)
 class BrowserSecurity {
+    // Both filters must agree on the exact anonymous POST. Origin and CSRF checks still apply.
+    static final PathPatternRequestMatcher ACTIVATION_RESEND = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.POST, "/auth/activation/resend");
+
     @Bean
     Clock clock() {
         return Clock.systemUTC();
@@ -72,9 +77,9 @@ class BrowserSecurity {
                                         ? "CSRF_INVALID" : "FORBIDDEN")))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(ACTIVATION_RESEND).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/db", "/auth/csrf", "/auth/activate",
                                 "/countries", "/cities", "/search", "/providers/*/rooms").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/activation/resend").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
                         .requestMatchers("/admin/events", "/admin/events/*").hasRole("ADMIN")

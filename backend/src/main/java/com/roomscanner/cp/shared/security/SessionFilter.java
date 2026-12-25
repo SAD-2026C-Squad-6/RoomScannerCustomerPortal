@@ -45,7 +45,9 @@ final class SessionFilter extends OncePerRequestFilter {
         }
         if (path.equals("/auth/activate")) response.setHeader("Referrer-Policy", "no-referrer");
         try {
-            if (!service && !isPublic(path)) authenticate(request, path);
+            if (!service && !BrowserSecurity.ACTIVATION_RESEND.matches(request) && !isPublic(path)) {
+                authenticate(request, path);
+            }
         } catch (ApiException ex) {
             BrowserSecurity.error(mapper, response, ex.status().value(), ex.code());
             return;
@@ -57,7 +59,7 @@ final class SessionFilter extends OncePerRequestFilter {
     }
 
     private boolean isPublic(String path) {
-        return Set.of("/auth/activation/resend", "/auth/register", "/auth/login", "/auth/refresh", "/auth/activate", "/auth/csrf",
+        return Set.of("/auth/register", "/auth/login", "/auth/refresh", "/auth/activate", "/auth/csrf",
                 "/countries", "/cities", "/search", "/actuator/health").contains(path)
                 || path.matches("/providers/[^/]+/rooms");
     }

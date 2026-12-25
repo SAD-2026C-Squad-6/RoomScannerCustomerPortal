@@ -16,6 +16,7 @@ import com.roomscanner.cp.shared.email.EmailSender;
 import com.roomscanner.cp.shared.email.EmailTemplate;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.security.AccessTokens;
+import com.roomscanner.cp.shared.security.AuthRedis;
 import jakarta.servlet.http.Cookie;
 import java.net.HttpCookie;
 import java.util.Map;
@@ -186,6 +187,22 @@ class AuthFlowTest {
     }
 
     @Test
+    void resendAndGoogleHaveIndependentSourceLimits(@Autowired AuthRedis quota) {
+        String source = "test-" + UUID.randomUUID();
+        for (var operation : java.util.List.of(AuthRedis.Operation.RESEND, AuthRedis.Operation.GOOGLE_START,
+                AuthRedis.Operation.GOOGLE_EXCHANGE)) {
+            for (int i = 0; i < 20; i++) quota.admit(operation, source);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> quota.admit(operation, source))
+                    .isInstanceOfSatisfying(ApiException.class, error -> {
+                        assertThat(error.status().value()).isEqualTo(429);
+                        assertThat(error.code()).isEqualTo("AUTH_RATE_LIMITED");
+                    });
+        }
+        quota.admit(AuthRedis.Operation.LOGIN, source);
+        quota.admit(AuthRedis.Operation.REFRESH, source);
+    }
+
+    @Test
     void admissionFailureAndRateLimitLeaveRefreshUnspent() throws Exception {
         var session = signIn();
         String key = "refresh-source:127.0.0.1";
@@ -295,6 +312,15 @@ class AuthFlowTest {
             mvc.perform(post(PATH).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
                     .header("Origin", "https://other.test").contentType("application/json").content(REQUEST))
                     .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+            assertThat(jobs()).isZero();
+        }
+
+        @Test
+        void onlyTheExactResendPostIsPublic() throws Exception {
+            mvc.perform(get(PATH).secure(true).header("Authorization", "Bearer stale"))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ACCESS_TOKEN_INVALID"));
+            mvc.perform(write(PATH + "/other").content(REQUEST).header("Authorization", "Bearer stale"))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ACCESS_TOKEN_INVALID"));
             assertThat(jobs()).isZero();
         }
 
