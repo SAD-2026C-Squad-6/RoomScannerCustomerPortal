@@ -184,7 +184,7 @@ class PaymentServiceTest extends PaymentTestBase {
 
         assertCode(409, "ALREADY_PAID", () -> pay(key));
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
-        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderStatus(order)).isEqualTo("SENT");
     }
 
     @Test

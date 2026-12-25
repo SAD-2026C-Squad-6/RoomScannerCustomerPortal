@@ -98,6 +98,44 @@ A page closes when the 15-minute price hold ends (Premium: 30 minutes). If `stri
 itself at that moment, so a paid booking is still recorded. How it works:
 [79-pr2-stripe-plan.md](../docs/backend/79-pr2-stripe-plan.md) §3.
 
+## Try a booking over Kafka
+
+**Without Kafka.** Nothing to set up: our stub answers for the Provider Portal (PP). Book a room, pay, and the booking waits
+for approval. The stub forgets its quotes when the backend stops, so pay before you restart it.
+
+**With the local broker.** Our messages really go over Kafka, but until the fake PP (#118) is ready nobody answers them, not
+even the question for the price. So for now you can only watch them; `KafkaBookingTest` plays PP and shows the whole way.
+
+1. Start the data stores and the broker, in `infra/`:
+   ```bash
+   docker compose --profile kafka up -d core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init kafka-local-init
+   ```
+2. Start the backend against it:
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE = "dev"
+   $env:CP_KAFKA_ENABLED = "true"
+   $env:CP_PARTNER_CLIENT = "kafka"
+   .\mvnw.cmd spring-boot:run
+   ```
+3. Watch what we send to PP, in `infra/`:
+   ```bash
+   docker compose exec kafka-local kafka-console-consumer --bootstrap-server localhost:9092 --topic pp.requests --from-beginning
+   ```
+
+A paid booking is sent within a second. Without an answer it is sent again after 6, 3 and 9 seconds, then every minute, 64
+times in all, always as the same message. If you killed the backend instead of stopping it with Ctrl+C, it reads answers only
+after 45 seconds: Kafka first waits for the old one.
+
+**When PP never answers,** the log says `Order … is paid, but we don't know if PP booked it`, and the order becomes `UNKNOWN`.
+Ask PP. If they don't have the booking, send the same message once more:
+
+```sql
+UPDATE kafka_request SET status = 'PENDING', next_retry_at = now(), attempt_count = 63
+WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status = 'FAILED';
+```
+
+How it works: [117-pr3-booking-command-plan.md](../docs/backend/117-pr3-booking-command-plan.md) §3.
+
 ## Build and test
 
 ```bash

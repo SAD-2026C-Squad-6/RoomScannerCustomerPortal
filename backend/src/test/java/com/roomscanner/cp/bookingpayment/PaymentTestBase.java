@@ -2,6 +2,7 @@ package com.roomscanner.cp.bookingpayment;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.bookingpayment.service.FakeGateway;
+import com.roomscanner.cp.bookingpayment.service.FakePartner;
 import com.roomscanner.cp.shared.security.SeedBrowser;
 import java.time.Duration;
 import java.time.Instant;
@@ -23,7 +24,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * The whole app with the seed, a fake Stripe and the timers off. These tests commit (payments use several short
+ * The whole app with the seed, a fake Stripe, a silent Team 11 and the timers off. These tests commit (payments use several short
  * transactions), so every row they add is removed again after each test.
  */
 @SpringBootTest(properties = {"cp.dev-customer.enabled=false", "cp.payment.timers=false",
@@ -43,6 +44,12 @@ public abstract class PaymentTestBase {
         FakeGateway fakeGateway() {
             return new FakeGateway();
         }
+
+        @Bean
+        @Primary
+        FakePartner fakePartner() {
+            return new FakePartner();
+        }
     }
 
     @DynamicPropertySource
@@ -54,6 +61,9 @@ public abstract class PaymentTestBase {
     protected FakeGateway stripe;
 
     @Autowired
+    protected FakePartner partner;
+
+    @Autowired
     protected JdbcTemplate jdbc;
 
     protected UUID order;
@@ -61,6 +71,7 @@ public abstract class PaymentTestBase {
     @BeforeEach
     void aFreshDraft() {
         stripe.reset();
+        partner.reset();
         order = draft(Duration.ofMinutes(15));
     }
 
@@ -70,6 +81,9 @@ public abstract class PaymentTestBase {
                 + "(SELECT subscription_id FROM payment_attempt WHERE gateway_payment_ref LIKE 'pi_t_%')");
         jdbc.update("DELETE FROM inbox_message");
         jdbc.update("DELETE FROM booking_command WHERE order_id IN "
+                + "(SELECT order_id FROM booking_order WHERE quote_id LIKE 'qte_t_%')");
+        jdbc.update("DELETE FROM kafka_request"); // the seed has none
+        jdbc.update("DELETE FROM booking_mirror WHERE order_id IN "
                 + "(SELECT order_id FROM booking_order WHERE quote_id LIKE 'qte_t_%')");
         jdbc.update("DELETE FROM payment_attempt WHERE order_id IN "
                 + "(SELECT order_id FROM booking_order WHERE quote_id LIKE 'qte_t_%')");
@@ -123,7 +137,7 @@ public abstract class PaymentTestBase {
 
     protected int commands(UUID orderId) {
         return jdbc.queryForObject("SELECT count(*) FROM booking_command WHERE order_id = ? AND kind = 'CREATE' "
-                + "AND status = 'QUEUED'", Integer.class, orderId);
+                + "AND status = 'SENT'", Integer.class, orderId);
     }
 
     protected String purchase(UUID subscriptionId) {

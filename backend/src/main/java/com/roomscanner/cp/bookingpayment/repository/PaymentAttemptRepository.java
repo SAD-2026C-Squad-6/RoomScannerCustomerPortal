@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Payments against Stripe, and what a payment changes on its order (#79 part 2). The database itself refuses a second
+ * Payments against Stripe (#79 part 2). The database itself refuses a second
  * open or paid attempt for one order or one Premium purchase ({@code DuplicateKeyException}).
  */
 @Repository
@@ -45,19 +45,6 @@ public class PaymentAttemptRepository {
                         new Money(rs.getLong("total_minor"), rs.getString("currency")),
                         instant(rs, "quote_expires_at"), rs.getString("provider_name"), rs.getString("room_name")))
                 .optional();
-    }
-
-    /** @return false when the order is not a DRAFT any more */
-    public boolean markOrderPaid(UUID orderId) {
-        return jdbc.sql("UPDATE booking_order SET status = 'PAID', updated_at = now() "
-                        + "WHERE order_id = :id AND status = 'DRAFT'")
-                .param("id", orderId).update() == 1;
-    }
-
-    /** "Please book this", waiting to be sent to PP (#117 part 3 sends it). One per order, ever. */
-    public void queueCreateCommand(UUID orderId) {
-        jdbc.sql("INSERT INTO booking_command (order_id, kind, status) VALUES (:id, 'CREATE', 'QUEUED')")
-                .param("id", orderId).update();
     }
 
     // ---- The attempt

@@ -42,13 +42,15 @@ class PartnerCalls {
     private final SavedRequests requests;
     private final PartnerMessages messages;
     private final PartnerSender sender;
+    private final BookingMessages bookings;
     // The customers waiting right now, by correlationId. A restart empties it; the saved requests stay.
     private final Map<UUID, Waiting> waiting = new ConcurrentHashMap<>();
 
-    PartnerCalls(SavedRequests requests, PartnerMessages messages, PartnerSender sender) {
+    PartnerCalls(SavedRequests requests, PartnerMessages messages, PartnerSender sender, BookingMessages bookings) {
         this.requests = requests;
         this.messages = messages;
         this.sender = sender;
+        this.bookings = bookings;
     }
 
     /**
@@ -105,6 +107,10 @@ class PartnerCalls {
         }
         if (reply.ok() == null) {
             log.warn("Ignored reply {}: ok is missing", id);
+            return;
+        }
+        if (BookingMessages.CREATE.equals(reply.operation())) {
+            bookings.onReply(id, reply); // nobody waits for this one
             return;
         }
         // First the customer, then the table: if the database fails here, Kafka gives us the reply again.

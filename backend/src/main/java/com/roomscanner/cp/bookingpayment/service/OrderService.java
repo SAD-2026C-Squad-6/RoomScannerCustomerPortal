@@ -16,10 +16,8 @@ import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
 import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import com.roomscanner.cp.shared.partner.PartnerClient;
-import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.time.DateTimeException;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -27,17 +25,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -53,40 +43,20 @@ class OrderService implements OrderInternalApi {
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private static final int MAX_QUOTE_ID = 64; // booking_order.quote_id is varchar(64)
 
-    /** How long a customer waits for the quote before seeing PARTNER_TIMEOUT (contract 7g; the same 5 s as search). */
-    static final Duration PARTNER_WAIT = Duration.ofSeconds(5);
-
     private final PartnerClient partner;
     // ObjectProvider: Premium also calls this module, and before #84 there may be no PremiumApi at all (#33 §5.1).
     private final ObjectProvider<PremiumApi> premium;
     private final BookingOrderRepository orders;
     private final ObjectMapper json;
     private final Clock clock;
-    private final Duration partnerWait;
-    // The quote runs on its own light (virtual) thread, so this thread can stop waiting after partnerWait.
-    private final ExecutorService partnerCalls = Executors.newVirtualThreadPerTaskExecutor();
 
-    @Autowired
     public OrderService(PartnerClient partner, ObjectProvider<PremiumApi> premium, BookingOrderRepository orders,
             ObjectMapper json, Clock clock) {
-        this(partner, premium, orders, json, clock, PARTNER_WAIT);
-    }
-
-    /** For tests: a shorter wait, so a "too slow" partner doesn't take 5 s. */
-    OrderService(PartnerClient partner, ObjectProvider<PremiumApi> premium, BookingOrderRepository orders,
-            ObjectMapper json, Clock clock, Duration partnerWait) {
         this.partner = partner;
         this.premium = premium;
         this.orders = orders;
         this.json = json;
         this.clock = clock;
-        this.partnerWait = partnerWait;
-    }
-
-    /** When the app stops: stops quotes still running, so no thread is left behind (as in search, PR #110). */
-    @PreDestroy
-    void close() {
-        partnerCalls.shutdownNow();
     }
 
     @Override
@@ -95,9 +65,8 @@ class OrderService implements OrderInternalApi {
         Tier tier = tierOf(customerId);
 
         // No transaction around the partner call: the save below is the only write.
-        Quote quote = askPartner(() -> partner.quote(new QuoteRequest(customerId, tier, request.providerId(),
-                request.roomId(), request.quantity(), request.adults(), request.children(), request.checkIn(),
-                request.checkOut())));
+        Quote quote = askPartner(new QuoteRequest(customerId, tier, request.providerId(), request.roomId(),
+                request.quantity(), request.adults(), request.children(), request.checkIn(), request.checkOut()));
         checkQuote(quote, request, tier);
 
         Price price = quote.price();
@@ -118,36 +87,28 @@ class OrderService implements OrderInternalApi {
     }
 
     /**
-     * Asks PP for the quote and waits at most {@code partnerWait} (contract 7g). Too slow: 504 PARTNER_TIMEOUT, and the
-     * call is cancelled. PP refused our login (401), failed (5xx) or the client broke: 502 PARTNER_UNAVAILABLE. PP's
-     * INVALID_REQUEST: 400 VALIDATION_FAILED with PP's field details (one code for "fix your input", as in search).
-     * PP's other errors (404 NOT_FOUND, 409 INSUFFICIENT_AVAILABILITY) pass through unchanged.
+     * Asks PP for the quote. The Kafka client waits at most 5 s: its 504 PARTNER_TIMEOUT passes through, as do PP's
+     * 404 NOT_FOUND and 409 INSUFFICIENT_AVAILABILITY. PP's INVALID_REQUEST is 400 VALIDATION_FAILED with PP's field
+     * details (one code for "fix your input", as in search). Anything else means PP is broken: 502 PARTNER_UNAVAILABLE.
      */
-    private <T> T askPartner(Supplier<T> call) {
-        Future<T> answer = partnerCalls.submit(call::get);
+    private Quote askPartner(QuoteRequest request) {
         try {
-            return answer.get(partnerWait.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            answer.cancel(true);
-            throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT",
-                    "The accommodation partner did not answer in time. Please try again.");
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof ApiException partnerError
-                    && partnerError.status() != HttpStatus.UNAUTHORIZED
-                    && !partnerError.status().is5xxServerError()) {
-                if ("INVALID_REQUEST".equals(partnerError.code())) {
-                    throw new ApiException(HttpStatus.BAD_REQUEST, CommonErrorCodes.VALIDATION_FAILED,
-                            "Some fields are not valid.", partnerError.details());
-                }
-                throw partnerError;
+            return partner.quote(request);
+        } catch (ApiException e) {
+            if ("INVALID_REQUEST".equals(e.code())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, CommonErrorCodes.VALIDATION_FAILED,
+                        "Some fields are not valid.", e.details());
             }
-            log.warn("The Provider Portal failed while quoting", e.getCause());
-            throw partnerDown();
-        } catch (InterruptedException e) {
-            answer.cancel(true); // nobody waits for the answer any more, so stop the call too
-            Thread.currentThread().interrupt();
-            throw partnerDown();
+            if ("PARTNER_TIMEOUT".equals(e.code())
+                    || e.status() != HttpStatus.UNAUTHORIZED && !e.status().is5xxServerError()) {
+                throw e;
+            }
+            log.warn("The Provider Portal failed while quoting", e);
+        } catch (RuntimeException e) {
+            log.warn("The Provider Portal failed while quoting", e);
         }
+        throw new ApiException(HttpStatus.BAD_GATEWAY, "PARTNER_UNAVAILABLE",
+                "The accommodation partner is not available. Please try again later.");
     }
 
     private BookingOrder save(BookingOrder draft) {
@@ -197,8 +158,8 @@ class OrderService implements OrderInternalApi {
         if (quote.nights() != ChronoUnit.DAYS.between(request.checkIn(), request.checkOut())) {
             return quote.nights() + " nights for " + request.checkIn() + " to " + request.checkOut();
         }
-        if (quote.availableQuantity() < request.quantity()) {
-            return quote.availableQuantity() + " rooms left for " + request.quantity() + " asked";
+        if (quote.quantityAvailable() < request.quantity()) {
+            return quote.quantityAvailable() + " rooms left for " + request.quantity() + " asked";
         }
         if (isBlank(quote.quoteId()) || quote.quoteId().length() > MAX_QUOTE_ID || quote.expiresAt() == null) {
             return "no usable quote id or expiry";
@@ -250,11 +211,6 @@ class OrderService implements OrderInternalApi {
         snapshot.put("roomType", quote.roomType());
         snapshot.put("images", quote.images());
         return json.writeValueAsString(snapshot);
-    }
-
-    private static ApiException partnerDown() {
-        return new ApiException(HttpStatus.BAD_GATEWAY, "PARTNER_UNAVAILABLE",
-                "The accommodation partner is not available. Please try again later.");
     }
 
     private static ApiException partnerUnavailable() {

@@ -53,7 +53,7 @@ class PaymentSweepsTest extends PaymentTestBase {
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
         assertThat(jdbc.queryForObject("SELECT succeeded_at FROM payment_attempt WHERE idempotency_key = ?",
                 OffsetDateTime.class, key).toInstant()).isEqualTo(paidAt);
-        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderStatus(order)).isEqualTo("SENT");
         assertThat(commands(order)).isEqualTo(1);
     }
 

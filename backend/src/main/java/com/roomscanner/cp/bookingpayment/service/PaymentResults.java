@@ -1,5 +1,6 @@
 package com.roomscanner.cp.bookingpayment.service;
 
+import com.roomscanner.cp.bookingpayment.repository.BookingCommandRepository;
 import com.roomscanner.cp.bookingpayment.repository.PaymentAttempt;
 import com.roomscanner.cp.bookingpayment.repository.PaymentAttemptRepository;
 import com.roomscanner.cp.bookingpayment.service.PaymentGateway.PageState;
@@ -7,7 +8,10 @@ import com.roomscanner.cp.premium.api.PremiumApi;
 import com.roomscanner.cp.premium.api.PremiumPaymentFailed;
 import com.roomscanner.cp.premium.api.PremiumPaymentSucceeded;
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.PartnerClient;
+import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -18,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The one place that settles a payment, whoever brings the news: Stripe's webhook, the job that asks Stripe, or the
- * pretend gateway. Each method locks the attempt and is safe to repeat. The payment and what follows from it (the paid
- * order, the Premium period) are saved together or not at all.
+ * pretend gateway. Each method locks the attempt and is safe to repeat. The payment and what follows from it (the
+ * booking for PP, the Premium period) are saved together or not at all.
  */
 @Service
 class PaymentResults {
@@ -33,11 +37,16 @@ class PaymentResults {
             Set.of("lost_card", "stolen_card", "pickup_card", "fraudulent", "merchant_blacklist");
 
     private final PaymentAttemptRepository attempts;
+    private final BookingCommandRepository commands;
+    private final PartnerClient partner;
     // Lazy: Premium also calls this module, and two normal parameters would be a startup loop (#33 §5.1).
     private final ObjectProvider<PremiumApi> premium;
 
-    PaymentResults(PaymentAttemptRepository attempts, ObjectProvider<PremiumApi> premium) {
+    PaymentResults(PaymentAttemptRepository attempts, BookingCommandRepository commands, PartnerClient partner,
+            ObjectProvider<PremiumApi> premium) {
         this.attempts = attempts;
+        this.commands = commands;
+        this.partner = partner;
         this.premium = premium;
     }
 
@@ -67,11 +76,14 @@ class PaymentResults {
             premium.getObject().activate(new PremiumPaymentSucceeded(attempt.subscriptionId(), paymentRef, paidAt));
             return;
         }
-        if (!attempts.markOrderPaid(attempt.orderId())) {
-            throw new IllegalStateException("Order " + attempt.orderId() + " was paid but is not a draft any more");
+        UUID orderId = attempt.orderId();
+        if (!commands.markSent(orderId)) {
+            throw new IllegalStateException("Order " + orderId + " was paid but is not a draft any more");
         }
-        attempts.queueCreateCommand(attempt.orderId());
-        log.info("Order {} is paid and waits to be sent to the partner", attempt.orderId());
+        Optional<UUID> message =
+                partner.sendBooking(commands.paidBooking(orderId, new PaymentProof(paymentRef, paid, paidAt)));
+        commands.insertCreate(orderId, message.orElse(null));
+        log.info("Order {} is paid and goes to the partner", orderId);
     }
 
     /**

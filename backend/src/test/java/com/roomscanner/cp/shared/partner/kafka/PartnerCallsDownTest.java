@@ -40,6 +40,6 @@ class PartnerCallsDownTest {
     void theKafkaClientWithoutKafkaNamesTheMissingSetting() {
         var noKafka = new StaticListableBeanFactory().getBeanProvider(PartnerCalls.class);
 
-        assertThatThrownBy(() -> new KafkaPartnerClient(noKafka, null)).hasMessageContaining("CP_KAFKA_ENABLED");
+        assertThatThrownBy(() -> new KafkaPartnerClient(noKafka, null, null)).hasMessageContaining("CP_KAFKA_ENABLED");
     }
 }
