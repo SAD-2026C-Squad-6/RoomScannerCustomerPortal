@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { forgetSsoQuery, initialSsoQuery } from '../../../shared/http/ssoArrival'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
-import { authService } from '../services/authService'
+import { exchangeSso } from '../services/exchangeSso'
 import { signOut } from '../services/signOut'
 import { formErrors, PHONE_TAKEN, serverErrors } from '../utils/accountRules'
 
@@ -39,7 +39,6 @@ export function useSsoResult() {
   const { isSignedIn } = useSession()
   const restoring = useAuthStore((state) => state.restoring)
   const isRestoring = restoring === 'pending'
-  const setSession = useAuthStore((state) => state.setSession)
   const [result, setResult] = useState(query.result ?? null)
   const [isDone, setIsDone] = useState(false)
   const [errors, setErrors] = useState({})
@@ -51,16 +50,14 @@ export function useSsoResult() {
     if (search) window.history.replaceState(window.history.state, '', pathname)
   }, [pathname, search])
 
-  const finish = (session) => {
-    setIsDone(true)
-    setSession(session)
-  }
-
   const canSignIn = query.next === 'LOGIN' && restoring === 'done' && !isSignedIn && !isDone && !result
   useEffect(() => {
     if (!canSignIn || ticketSent.current) return
     ticketSent.current = true
-    authService.ssoSession(query.ticket).then(finish, (error) => setResult(RESULTS[error.code] ?? RESULTS.START_AGAIN))
+    exchangeSso(query.ticket).then(
+      () => setIsDone(true),
+      (error) => setResult(RESULTS[error.code] ?? RESULTS.START_AGAIN),
+    )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSignIn])
 
@@ -70,7 +67,8 @@ export function useSsoResult() {
     if (Object.keys(problems).length) return
     setIsSubmitting(true)
     try {
-      finish(await authService.ssoRegister({ ticket: query.ticket, ...form }))
+      await exchangeSso(query.ticket, form)
+      setIsDone(true)
     } catch (error) {
       // These two are found before the ticket is used: correct the form and send the same ticket again.
       if (error.code === 'VALIDATION_FAILED') setErrors(serverErrors(error.details))

@@ -8,7 +8,6 @@ import { inSessionQueue, loadCsrf } from '../../../shared/http/session'
 // If that last step fails, the sign-in still worked: httpClient gets the CSRF cookie again when it is needed.
 const signInCall = (path, body) =>
   inSessionQueue(async () => {
-    if (path === API_PATHS.auth.ssoSession || path === API_PATHS.auth.ssoRegister) await loadCsrf()
     const session = await httpClient.post(path, body)
     await loadCsrf().catch(() => {})
     return session
@@ -28,9 +27,9 @@ export const authService = {
   // POST /auth/logout → 204. signOut() calls it inside the session queue.
   logout: () => httpClient.post(API_PATHS.auth.logout),
 
-  // Google sign-in (#41): a ticket works once, for one of these two calls.
-  ssoSession: (ticket) => signInCall(API_PATHS.auth.ssoSession, { ticket }),
-  ssoRegister: (form) => signInCall(API_PATHS.auth.ssoRegister, form),
+  // exchangeSso queues these one-use calls and handles CSRF and session changes.
+  ssoSession: (ticket) => httpClient.post(API_PATHS.auth.ssoSession, { ticket }),
+  ssoRegister: (form) => httpClient.post(API_PATHS.auth.ssoRegister, form),
 
   // A page change, not an API call: the backend sends the browser on to Google.
   googleUrl: `${API_BASE_URL}${API_PATHS.auth.ssoGoogle}`,
