@@ -124,7 +124,9 @@ partition** until the interview.
     requester reports the partner as unavailable and ignores a late reply. For a quote, the customer has already been
     told to try again, which asks for a new quote with new ids, and an unused quote simply expires after 15 minutes;
   - a **booking, cancel, booking outcome, payout status or event request** is kept and retried **every 60 seconds for
-    up to one hour**; after that a person from each team settles it.
+    up to one hour**; after that a person from each team settles it. For a booking, CP counts this hour in sends (64 in
+    all), so it pauses while CP's backend is off: the same booking can still arrive later than an hour after the first
+    send. PP recognises it by its `messageId` and `cpOrderId`, so nothing is booked twice.
 - **Event requests are the exception** (`event.favorited`): the only answer is `event.notification` on `cp.events`,
   and it can come later than the hour, because PP waits for CP's rating statistics to rank the providers (it retries
   those every 5 minutes, then every hour). CP accepts a late notification and uses it.
