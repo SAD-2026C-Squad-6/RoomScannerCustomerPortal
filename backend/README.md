@@ -100,8 +100,11 @@ itself at that moment, so a paid booking is still recorded. How it works:
 
 ## Try a booking over Kafka
 
-**Without Kafka.** Nothing to set up: our stub answers for the Provider Portal (PP). Book a room, pay, and the booking waits
-for approval. The stub forgets its quotes when the backend stops, so pay before you restart it.
+**Without Kafka.** Nothing to set up: our stub answers for the Provider Portal (PP) and plays its receptionist. Book a room and
+pay: the booking waits for approval and is confirmed 10 seconds later. Cancel it, and the money is back after 5 more seconds.
+`CP_PARTNER_STUB_CONFIRM_AFTER` and `CP_PARTNER_STUB_PAYOUT_AFTER` change the two waits, e.g. `60s`. The stub forgets its
+quotes and bookings when the backend stops: pay before you restart it, and don't expect a decision on an older booking.
+Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice.
 
 **With the local broker.** Our messages really go over Kafka, but until the fake PP (#118) is ready nobody answers them, not
 even the question for the price. So for now you can only watch them; `KafkaBookingTest` plays PP and shows the whole way.
@@ -126,6 +129,10 @@ A paid booking is sent within a second. Without an answer it is sent again after
 times in all, always as the same message. If you killed the backend instead of stopping it with Ctrl+C, it reads answers only
 after 45 seconds: Kafka first waits for the old one.
 
+A cancellation goes the same way, as `booking.cancel`. PP's decisions come on `booking.outcome`, the money on `payout.status`,
+and we answer both on `cp.responses`. A message that doesn't fit our booking changes nothing: it is set aside in the table
+`inbox_message` with status `QUARANTINED` and the reason in `last_error`, and the log has an error.
+
 **When PP never answers,** the log says `Order … is paid, but we don't know if PP booked it`, and the order becomes `UNKNOWN`.
 Ask PP. If they don't have the booking, send the same message once more:
 
@@ -134,7 +141,10 @@ UPDATE kafka_request SET status = 'PENDING', next_retry_at = now(), attempt_coun
 WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status = 'FAILED';
 ```
 
-How it works: [117-pr3-booking-command-plan.md](../docs/backend/117-pr3-booking-command-plan.md) §3.
+For a cancellation that PP never answered, use `'booking.cancel'` instead.
+
+How it works: [117-pr3-booking-command-plan.md](../docs/backend/117-pr3-booking-command-plan.md) §3 and
+[120-booking-outcomes-plan.md](../docs/backend/120-booking-outcomes-plan.md).
 
 ## Build and test
 

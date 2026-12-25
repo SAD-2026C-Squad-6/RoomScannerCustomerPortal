@@ -1,6 +1,7 @@
 package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -12,8 +13,8 @@ import java.util.UUID;
  * Kafka). Business modules call this; they never know whether a stub or the real partner answers. Call it outside a
  * transaction: an answer can take 5 s.
  *
- * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a and 7c. Cancel, review eligibility and
- * event suggestions are added with the Kafka link in Sprint 4.
+ * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a, 7c and 7d. Review eligibility and
+ * event suggestions are added later in Sprint 4.
  *
  * <p>Every question reports a partner error as an {@code ApiException} with the contract's code, for example 404
  * {@code NOT_FOUND} or 409 {@code INSUFFICIENT_AVAILABILITY}.
@@ -36,6 +37,9 @@ public interface PartnerClient {
      * @return the id of the saved message ({@code kafka_request}); empty with the stub, which saves none
      */
     Optional<UUID> sendBooking(BookingRequest request);
+
+    /** Asks PP to cancel a booking, with the same rules as {@link #sendBooking}. */
+    Optional<UUID> sendCancel(CancelRequest request);
 
     record City(String cityId, String name, String countryCode, String timeZone) {
     }
@@ -96,5 +100,14 @@ public interface PartnerClient {
 
     record BookingConfirmation(String bookingRef, UUID cpOrderId, String bookingStatus, String paymentRef,
             long version) {
+    }
+
+    /** {@code reason} is what the customer typed, or null. It goes to PP only, never into our log. */
+    record CancelRequest(String bookingRef, UUID cpOrderId, UUID customerId, String reason) {
+    }
+
+    /** {@code returnPayout} is the first news about the money; more comes to {@link BookingOutcomes#payout}. */
+    record CancelConfirmation(String bookingRef, String bookingStatus, String cancelledBy, Instant cancelledAt,
+            String originalPaymentRef, long version, ReturnPayout returnPayout) {
     }
 }

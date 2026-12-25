@@ -109,8 +109,8 @@ class PartnerCalls {
             log.warn("Ignored reply {}: ok is missing", id);
             return;
         }
-        if (BookingMessages.CREATE.equals(reply.operation())) {
-            bookings.onReply(id, reply); // nobody waits for this one
+        if (BookingMessages.OPERATIONS.contains(reply.operation())) {
+            bookings.onReply(id, reply); // nobody waits for these
             return;
         }
         // First the customer, then the table: if the database fails here, Kafka gives us the reply again.

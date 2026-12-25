@@ -43,6 +43,12 @@ final class NotificationTexts {
         return new Text(eventName + " is coming up", body);
     }
 
+    /** The partner did not cancel the booking the customer wanted to cancel. */
+    static Text cancellationRefused(String hotel) {
+        return new Text("Your booking was not cancelled",
+                hotel + " could not cancel your booking any more, so it stays as it is.");
+    }
+
     /** One text per booking outcome. A cancelled or rejected paid booking also says what happens to the money. */
     static Text booking(BookingNotice notice) {
         String hotel = notice.hotelName();

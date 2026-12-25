@@ -19,10 +19,13 @@ import com.roomscanner.cp.bookingpayment.service.BookingReadInternalApi;
 import com.roomscanner.cp.bookingpayment.service.OrderInternalApi;
 import com.roomscanner.cp.bookingpayment.service.PaymentInternalApi;
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
 import com.roomscanner.cp.shared.partner.BookingReplies;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.CancelConfirmation;
+import com.roomscanner.cp.shared.partner.PartnerClient.CancelRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import com.roomscanner.cp.shared.partner.kafka.KafkaPartnerClientTest.PretendPp;
@@ -268,6 +271,92 @@ class KafkaBookingTest {
         verify(replies, timeout(5_000)).refused(order, "QUOTE_EXPIRED"); // everything before it was read and ignored
         verify(replies, never()).accepted(any(), any());
         verify(replies, never()).unclear(any(), anyString());
+    }
+
+    @Test
+    void aCancellationIsTheContractsMessageAndItsAnswerIsReadFieldByField() {
+        pp.answer = request -> ok("""
+                {"bookingRef":"17-3f9a0b27c4e1","bookingStatus":"CANCELLED","cancelledBy":"CUSTOMER",
+                 "cancelledAt":"2027-03-20T02:10:00Z","originalPaymentRef":"pay_01HQd90X","version":3,
+                 "returnPayout":{"payoutRef":"po_01HQf3AB","status":"FAILED",
+                                 "amount":{"amount":12600,"currency":"USD"},
+                                 "failureReason":"payout_failed: recipient_account_invalid"}}""");
+
+        UUID message = sendCancel(null);
+
+        verify(replies, timeout(5_000)).cancelled(order, new CancelConfirmation("17-3f9a0b27c4e1", "CANCELLED",
+                "CUSTOMER", Instant.parse("2027-03-20T02:10:00Z"), "pay_01HQd90X", 3, new ReturnPayout("po_01HQf3AB",
+                        "FAILED", new Money(12_600, "USD"), "payout_failed: recipient_account_invalid")));
+        var sent = pp.received.getFirst();
+        assertThat(sent.key()).as("one order's messages stay in turn").isEqualTo(order.toString());
+        JsonNode envelope = json.readTree(sent.value());
+        assertThat(envelope.path("operation").asString()).isEqualTo("booking.cancel");
+        assertThat(envelope.path("correlationId").asString()).isEqualTo(message.toString());
+        assertThat(envelope.path("data")).isEqualTo(json.readTree("""
+                {"bookingRef":"17-3f9a0b27c4e1","cpOrderId":"%s",
+                 "customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99","reason":null}""".formatted(order)));
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
+    @Test
+    void aLostAnswerToACancellationIsAskedForAgain() {
+        UUID message = sendCancel("Change of plans");
+        await().atMost(Duration.ofSeconds(3)).until(() -> pp.received.size() == 1);
+        pp.answer = request -> failed("CANCELLATION_CLOSED");
+        verify(replies, timeout(10_000)).cancelRefused(order, "CANCELLATION_CLOSED");
+        assertThat(pp.received).hasSize(2);
+        assertThat(pp.received.get(1).value()).isEqualTo(pp.received.get(0).value());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
+    /** Otherwise the old "no" would close the customer's second request. */
+    @Test
+    void aRepeatedAnswerToAnOldCancellationIsNotUsedAgain() {
+        UUID first = sendCancel(null);
+        pp.reply(first.toString(), "booking.cancel", failed("CANCELLATION_CLOSED"));
+        verify(replies, timeout(5_000)).cancelRefused(order, "CANCELLATION_CLOSED");
+        UUID second = sendCancel(null);
+
+        pp.reply(first.toString(), "booking.cancel", failed("CANCELLATION_CLOSED"));
+        pp.reply(second.toString(), "booking.cancel", failed("NOT_FOUND"));
+
+        verify(replies, timeout(5_000)).cancelRefused(order, "NOT_FOUND"); // everything before it was read
+        verify(replies).cancelRefused(order, "CANCELLATION_CLOSED");
+    }
+
+    /** Not readable, not possible, or a code we don't know. We stop asking, but a better answer still counts. */
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "{\"bookingRef\":\"b\",\"cancelledAt\":\"yesterday\"}",
+            "{\"bookingRef\":\"b\",\"version\":0}", "a new code"})
+    void aCancelAnswerWeCannotUseIsUnclearAndTheNextOneStillCounts(String data) {
+        pp.answer = request -> "a new code".equals(data) ? failed("A_NEW_CODE") : ok(data);
+        UUID message = sendCancel(null);
+        verify(replies, timeout(5_000)).cancelUnclear(eq(order), anyString());
+        verify(replies, never()).unclear(any(), anyString());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "FAILED".equals(status(message)));
+
+        pp.reply(message.toString(), "booking.cancel", failed("CANCELLATION_CLOSED"));
+        verify(replies, timeout(5_000)).cancelRefused(order, "CANCELLATION_CLOSED");
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
+    @Test
+    void afterTheLastSendOfACancellationWeStopButALateAnswerStillCounts() {
+        UUID message = sendCancel(null);
+        await().atMost(Duration.ofSeconds(3)).until(() -> pp.received.size() == 1);
+        jdbc.sql("UPDATE kafka_request SET attempt_count = 64, next_retry_at = now()").update();
+        verify(replies, timeout(5_000)).cancelUnclear(eq(order), anyString());
+        verify(replies, never()).unclear(any(), anyString());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "FAILED".equals(status(message)));
+
+        pp.reply(message.toString(), "booking.cancel", failed("CANCELLATION_CLOSED"));
+        verify(replies, timeout(5_000)).cancelRefused(order, "CANCELLATION_CLOSED");
+    }
+
+    private UUID sendCancel(String reason) {
+        CancelRequest request = new CancelRequest("17-3f9a0b27c4e1", order,
+                UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99"), reason);
+        return new TransactionTemplate(transactions).execute(open -> partner.sendCancel(request).orElseThrow());
     }
 
     private UUID send(BookingRequest booking) {

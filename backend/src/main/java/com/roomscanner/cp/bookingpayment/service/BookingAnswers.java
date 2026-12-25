@@ -1,20 +1,28 @@
 package com.roomscanner.cp.bookingpayment.service;
 
 import com.roomscanner.cp.bookingpayment.repository.BookingCommandRepository;
+import com.roomscanner.cp.bookingpayment.repository.BookingCommandRepository.LockedOrder;
+import com.roomscanner.cp.eventnotification.api.BookingStatus;
+import com.roomscanner.cp.eventnotification.api.CancellationRefusedNotice;
+import com.roomscanner.cp.eventnotification.api.NotificationApi;
 import com.roomscanner.cp.shared.partner.BookingReplies;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
+import com.roomscanner.cp.shared.partner.PartnerClient.CancelConfirmation;
+import com.roomscanner.cp.shared.partner.UnfitOutcomeException;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Applies PP's answer to a paid order (contract 7c). The first real answer, accepted or refused, stays. Until then the
- * order is open, also after we stopped asking: the customer has paid, so PP's answer counts whenever it comes. The
- * notice to the customer and the money back come with PP's news ({@link OutcomeService}).
+ * Applies PP's answers: to a paid order (contract 7c) and to a cancel request (7d). For an order, the first real
+ * answer, accepted or refused, stays. Until then the order is open, also after we stopped asking: the customer has paid,
+ * so PP's answer counts whenever it comes. The notice to the customer and the money back come with PP's news
+ * ({@link OutcomeService}).
  */
 @Service
 class BookingAnswers implements BookingReplies {
@@ -28,11 +36,21 @@ class BookingAnswers implements BookingReplies {
     /** Should never happen after a payment. The two teams return the money by hand (agreed 3 Dec). */
     static final Set<String> MONEY_BY_HAND = Set.of("NOT_FOUND", "INVALID_REQUEST");
 
+    /** The only refusal of a cancellation that should happen: the first day of the stay has started. */
+    private static final String CANCEL_CLOSED = "CANCELLATION_CLOSED";
+    private static final Set<String> CANCEL_MISTAKES = Set.of("NOT_FOUND", "INVALID_REQUEST");
+
     private final BookingCommandRepository commands;
+    private final OutcomeService outcomes;
+    // Lazy, for the same reason as in OutcomeService.
+    private final ObjectProvider<NotificationApi> notifications;
     private final ObjectMapper json;
 
-    BookingAnswers(BookingCommandRepository commands, ObjectMapper json) {
+    BookingAnswers(BookingCommandRepository commands, OutcomeService outcomes,
+            ObjectProvider<NotificationApi> notifications, ObjectMapper json) {
         this.commands = commands;
+        this.outcomes = outcomes;
+        this.notifications = notifications;
         this.json = json;
     }
 
@@ -88,6 +106,53 @@ class BookingAnswers implements BookingReplies {
         if (OPEN.contains(lockStatus(cpOrderId))) {
             askAPerson(cpOrderId, reason, null);
         }
+    }
+
+    @Override
+    @Transactional
+    public boolean cancelled(UUID cpOrderId, CancelConfirmation answer) {
+        try {
+            outcomes.cancelAnswer(cpOrderId, answer);
+            return true;
+        } catch (UnfitOutcomeException e) {
+            cancelUnclear(cpOrderId, "PP's answer can't be used, " + e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    @Transactional
+    public boolean cancelRefused(UUID cpOrderId, String code) {
+        if (!CANCEL_CLOSED.equals(code) && !CANCEL_MISTAKES.contains(code)) {
+            cancelUnclear(cpOrderId, "PP answered with an unknown error code, " + code);
+            return false;
+        }
+        LockedOrder order = commands.lockOrder(cpOrderId).orElse(null);
+        if (order == null) {
+            return true;
+        }
+        // Empty when the provider cancelled the booking in the meantime: then nothing was refused.
+        commands.setCancelStatus(cpOrderId, "REJECTED", code).ifPresent(command -> {
+            if (CANCEL_MISTAKES.contains(code)) {
+                log.error("PP refused to cancel order {} with {}, so the two teams disagree about it. Please ask PP.",
+                        cpOrderId, code);
+            } else {
+                log.info("PP refused to cancel order {}: its first day has started", cpOrderId);
+            }
+            notifications.getObject().notifyCancellationRefused(new CancellationRefusedNotice(order.customerId(),
+                    cpOrderId, command, order.bookingRef(), BookingStatus.valueOf(order.bookingStatus()),
+                    order.hotelName()));
+        });
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public void cancelUnclear(UUID cpOrderId, String reason) {
+        lockStatus(cpOrderId);
+        commands.setCancelStatus(cpOrderId, "UNKNOWN", null).ifPresent(command -> log.error(
+                "The customer wants to cancel order {}, but we don't know if PP did it ({}). Please ask PP.",
+                cpOrderId, reason));
     }
 
     /** Empty for an order we don't have. */

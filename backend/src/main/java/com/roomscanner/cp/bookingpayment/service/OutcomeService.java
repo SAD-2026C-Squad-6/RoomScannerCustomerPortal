@@ -12,6 +12,7 @@ import com.roomscanner.cp.eventnotification.api.PayoutStatus;
 import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.BookingOutcomes;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
+import com.roomscanner.cp.shared.partner.PartnerClient.CancelConfirmation;
 import com.roomscanner.cp.shared.partner.UnfitOutcomeException;
 import java.time.Instant;
 import java.util.Objects;
@@ -97,6 +98,40 @@ class OutcomeService implements BookingOutcomes {
             tellPayout(order, news.version(), news.bookingRef(), payout);
         }
         return true;
+    }
+
+    /**
+     * PP's answer to the customer's cancel request (contract 7d): the same as {@code CANCELLED} news, with the first
+     * news about the money in it. Runs in the caller's transaction. Everything is checked before anything is changed,
+     * so after an {@link UnfitOutcomeException} the caller can still save that the answer was no use.
+     */
+    public void cancelAnswer(UUID cpOrderId, CancelConfirmation answer) {
+        check(answer.version() >= 1, "version", "must be 1 or higher");
+        check(answer.cancelledAt() != null, "cancelledAt", "is missing");
+        check("CANCELLED".equals(answer.bookingStatus()), "bookingStatus", "must be CANCELLED");
+        checkCanceller(answer.cancelledBy());
+        Optional<LockedOrder> found = orders.lockOrder(cpOrderId);
+        if (found.isEmpty()) {
+            return;
+        }
+        LockedOrder order = found.get();
+        boolean known = "CANCELLED".equals(order.bookingStatus());
+        check(order.bookingRef() != null && order.bookingRef().equals(answer.bookingRef()), "bookingRef",
+                "is not the booking number of this order");
+        check(known || answer.version() > order.version(), "version", "is older than the booking we have");
+        UUID payment = paymentOf(order, answer.originalPaymentRef());
+
+        ReturnPayout payout = answer.returnPayout();
+        if (payout != null) {
+            checkPayout(order, payout);
+            Optional<Payout> latest = payouts.findLatest(payment);
+            boolean newer = latest.isEmpty() || answer.version() > latest.get().version();
+            // The notice about the cancellation also says what happens to the money, so only add one if it was told before.
+            if (newer && savePayout(order, payment, latest, payout, answer.version()) && known) {
+                tellPayout(order, answer.version(), order.bookingRef(), payout);
+            }
+        }
+        cancelled(order, payment, answer.version(), answer.cancelledBy(), answer.cancelledAt());
     }
 
     private void confirmed(LockedOrder order, BookingOutcome news) {

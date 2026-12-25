@@ -33,8 +33,7 @@ public record NotificationView(
     /**
      * The booking, for kind BOOKING. {@code bookingRef} and {@code returnPayoutStatus} can be null.
      *
-     * @param cancellationStatus {@code REJECTED} only when the partner refused a cancellation, otherwise null. Always
-     *     null until the cancel card
+     * @param cancellationStatus {@code REJECTED} only when the partner refused a cancellation, otherwise null
      */
     public record BookingInfo(UUID orderId, String bookingRef, BookingStatus bookingStatus,
             PayoutStatus returnPayoutStatus, String cancellationStatus) {}

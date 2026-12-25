@@ -2,6 +2,7 @@ package com.roomscanner.cp.eventnotification.service;
 
 import com.roomscanner.cp.eventnotification.api.BookingNotice;
 import com.roomscanner.cp.eventnotification.api.BookingNoticeType;
+import com.roomscanner.cp.eventnotification.api.CancellationRefusedNotice;
 import com.roomscanner.cp.eventnotification.api.EventApi;
 import com.roomscanner.cp.eventnotification.api.EventSuggestionNotice;
 import com.roomscanner.cp.eventnotification.api.NotifiableFavorite;
@@ -145,6 +146,22 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
             saveIfNew(bookingNotice(notice, EMAIL,
                     new Snapshot(text.title(), text.body(), null, null, booking, null, email)));
         }
+    }
+
+    /**
+     * The partner refused to cancel a booking: an inbox notice only, one per cancel request. The booking keeps the
+     * partner's version, so the usual key would hit the notice of its confirmation (contract 7h). Saved in the caller's
+     * transaction.
+     */
+    @Override
+    @Transactional
+    public void notifyCancellationRefused(CancellationRefusedNotice notice) {
+        NotificationTexts.Text text = NotificationTexts.cancellationRefused(notice.hotelName());
+        BookingInfo booking = new BookingInfo(notice.orderId(), notice.bookingRef(), notice.bookingStatus(), null,
+                "REJECTED");
+        saveIfNew(new NewNotice(notice.customerId(), NotificationKind.BOOKING.name(), null, notice.orderId(), null, null,
+                null, IN_APP, snapshots.write(new Snapshot(text.title(), text.body(), null, null, booking, null, null)),
+                dedupeKey(notice.customerId(), IN_APP, "CANCEL_REFUSED:" + notice.commandId())));
     }
 
     /**

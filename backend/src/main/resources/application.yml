@@ -79,6 +79,9 @@ cp:
     stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
   partner:
     client: ${CP_PARTNER_CLIENT:stub}                       # stub, or kafka (needs cp.kafka.enabled=true)
+    stub:                         # our stub plays the receptionist too (#120)
+      confirm-after: ${CP_PARTNER_STUB_CONFIRM_AFTER:10s}   # after the payment
+      payout-after: ${CP_PARTNER_STUB_PAYOUT_AFTER:5s}      # the money, after a cancellation
   kafka:                          # the link to Team 11's Provider Portal (#117); defaults: the local broker
     enabled: ${CP_KAFKA_ENABLED:false}
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}

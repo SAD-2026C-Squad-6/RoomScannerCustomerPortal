@@ -9,6 +9,7 @@ import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.eventnotification.api.BookingNotice;
 import com.roomscanner.cp.eventnotification.api.BookingNoticeType;
 import com.roomscanner.cp.eventnotification.api.BookingStatus;
+import com.roomscanner.cp.eventnotification.api.CancellationRefusedNotice;
 import com.roomscanner.cp.eventnotification.api.EventApi;
 import com.roomscanner.cp.eventnotification.api.EventSuggestionNotice;
 import com.roomscanner.cp.eventnotification.api.NotifiableFavorite;
@@ -194,6 +195,34 @@ class NotificationSavingTest {
         assertThat(inbox).extracting(NotificationView::body).containsExactlyInAnyOrder(
                 "Your booking at Harbour Inn was cancelled. Your money is on its way back.",
                 "We returned 360.00 AUD for your booking at Harbour Inn.");
+    }
+
+    /** The booking did not change, so its confirmation must stay and the refusal needs its own identity (contract 7h). */
+    @Test
+    void aRefusedCancellationIsOneInboxNoticeNextToTheConfirmation() {
+        UUID order = insertOrder();
+        UUID command = UUID.randomUUID();
+        service.notifyBookingOutcome(booking(order, 2, BookingNoticeType.CONFIRMED, BookingStatus.CONFIRMED, null));
+        CancellationRefusedNotice refused = new CancellationRefusedNotice(A2, order, command, "bkg_test_1",
+                BookingStatus.CONFIRMED, "Harbour Inn");
+
+        service.notifyCancellationRefused(refused);
+        service.notifyCancellationRefused(refused);
+
+        assertThat(jdbc.queryForList("SELECT channel || ' ' || delivery_status FROM notification WHERE dedupe_key = ?",
+                String.class, A2 + ":IN_APP:CANCEL_REFUSED:" + command)).containsExactly("IN_APP PENDING");
+        assertThat(bookingNotices(order)).as("the confirmation, its email and the refusal").hasSize(3);
+        NotificationView notice = service.list(A2, false, null).items().stream()
+                .filter(n -> n.title().equals("Your booking was not cancelled")).findFirst().orElseThrow();
+        assertThat(notice.kind()).isEqualTo(NotificationKind.BOOKING);
+        assertThat(notice.body())
+                .isEqualTo("Harbour Inn could not cancel your booking any more, so it stays as it is.");
+        assertThat(notice.booking()).isEqualTo(new NotificationView.BookingInfo(order, "bkg_test_1",
+                BookingStatus.CONFIRMED, null, "REJECTED"));
+
+        service.notifyCancellationRefused(new CancellationRefusedNotice(A2, order, UUID.randomUUID(), "bkg_test_1",
+                BookingStatus.CONFIRMED, "Harbour Inn"));
+        assertThat(bookingNotices(order)).as("a second request refused is a second notice").hasSize(4);
     }
 
     /** One message of the partner's can say both: cancelled, and what happened to the money. */

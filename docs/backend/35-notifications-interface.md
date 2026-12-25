@@ -115,6 +115,7 @@ interface NotificationInternalApi {
 ```java
 interface NotificationApi {
     void notifyBookingOutcome(BookingNotice notice);           // Booking & payment
+    void notifyCancellationRefused(CancellationRefusedNotice notice);   // Booking & payment (#120)
     void notifyEventSuggestion(EventSuggestionNotice notice);  // the cp.events consumer
     void notifyPremiumActivated(UUID customerId, UUID subscriptionId, LocalDate activeTo);   // Premium
     void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo);     // the daily job
@@ -130,6 +131,11 @@ record BookingNotice(
 ) {}
 enum BookingNoticeType { CONFIRMED, CANCELLED, REJECTED, PAYOUT_SUCCEEDED, PAYOUT_FAILED }
 
+record CancellationRefusedNotice(
+    UUID customerId, UUID orderId, UUID commandId,             // commandId: the cancel request PP refused
+    String bookingRef, BookingStatus bookingStatus, String hotelName   // the booking keeps its status
+) {}
+
 record EventSuggestionNotice(
     UUID favoriteId, long eventVersion,                        // both from our own request, not from PP's answer
     List<SuggestedProvider> providers                          // 0 to 2
@@ -141,6 +147,7 @@ record EventSuggestionNotice(
 | Booking `CONFIRMED` | ✅ | ✅ CP-MONEY-S01 | `BOOKING:{orderId}:{version}` |
 | Booking `CANCELLED`, `REJECTED` | ✅ CP-MONEY-M02 | no | `BOOKING:{orderId}:{version}` |
 | Booking `PAYOUT_SUCCEEDED`, `PAYOUT_FAILED` | ✅ CP-MONEY-M02 | no | `PAYOUT:{orderId}:{version}` (#120) |
+| Cancellation refused by PP | ✅ CP-MONEY-M02 | no | `CANCEL_REFUSED:{commandId}` |
 | Event suggestion | ✅ CP-EVENT-M03, U02 | no (decision E7) | `EVENT:{favoriteId}:{eventVersion}` |
 | Premium activated | ✅ | no | `PREMIUM_ACTIVATED:{subscriptionId}` |
 | Premium expired | ✅ | ✅ CP-SUB-S02 | `PREMIUM_EXPIRED:{subscriptionId}` |
@@ -153,6 +160,8 @@ record EventSuggestionNotice(
 - **Why `version` and not `outcomeId`:** when the customer cancels, PP answers directly and there is no `outcomeId`.
   The version is always there, and PP never repeats one for the same order. The booking and the money have separate keys,
   because PP's answer to a cancellation can carry both under one version. The seed's payout notice (N8) keeps the old key.
+- **Why `commandId` for a refused cancellation:** a refusal brings no new version, and the version we have belongs to the
+  confirmation notice. The customer may ask again, and a second refusal is a second notice.
 - **No notice for a payout that is only `PENDING`:** the cancellation notice already says the money is on its way.
 - **Event suggestions:** PP's message doesn't say which customer it is for. The consumer finds the favourite from the
   `correlationId` of our own request. The customer and the event then come from our database, never from PP's message

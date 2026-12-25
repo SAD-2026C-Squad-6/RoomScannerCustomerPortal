@@ -152,6 +152,30 @@ class SavedRequestsTest {
         assertThat(status(late)).isEqualTo("REPLIED");
     }
 
+    /** Sent like a booking, but a repeated answer is not used: it could close the customer's next request. */
+    @Test
+    void aCancellationIsKeptToo() {
+        UUID id = saveKept("booking.cancel", "order-1");
+        sentTimes(id, 4);
+        makeDue(id);
+        assertThat(requests.giveUp()).as("questions only").isEmpty();
+        assertThat(requests.takeDue()).hasValueSatisfying(it ->
+                assertThat(it.operation()).isEqualTo("booking.cancel"));
+        assertThat(secondsToNextStep(id)).isEqualTo(60);
+
+        sentTimes(id, 64);
+        makeDue(id);
+        assertThat(requests.giveUpKept()).hasValueSatisfying(it ->
+                assertThat(it.operation()).isEqualTo("booking.cancel"));
+        assertThat(requests.firstAnswerKept(id, "booking.create")).as("another operation").isEmpty();
+        assertThat(requests.firstAnswerKept(id, "booking.cancel")).as("a late answer").contains("order-1");
+        assertThat(status(id)).isEqualTo("REPLIED");
+        assertThat(requests.firstAnswerKept(id, "booking.cancel")).as("a repeated answer").isEmpty();
+
+        jdbc.sql("UPDATE kafka_request SET last_sent_at = now() - interval '8 days'").update();
+        assertThat(requests.deleteOldQuestions()).isZero();
+    }
+
     @Test
     void aBookingIsOnlySavedInsideTheTransactionOfItsPayment() {
         assertThatThrownBy(() -> requests.saveKept(UUID.randomUUID(), "booking.create", "BOOKING_ORDER", "k", "{}"))
@@ -180,9 +204,13 @@ class SavedRequestsTest {
     }
 
     private UUID saveBooking(String key) {
+        return saveKept("booking.create", key);
+    }
+
+    private UUID saveKept(String operation, String key) {
         UUID id = UUID.randomUUID();
         new TransactionTemplate(transactions).executeWithoutResult(open ->
-                requests.saveKept(id, "booking.create", "BOOKING_ORDER", key, "{\"b\":1,  \"a\":2}"));
+                requests.saveKept(id, operation, "BOOKING_ORDER", key, "{\"b\":1,  \"a\":2}"));
         return id;
     }
 

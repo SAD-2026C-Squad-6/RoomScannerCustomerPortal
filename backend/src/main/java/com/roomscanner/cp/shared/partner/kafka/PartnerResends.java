@@ -12,8 +12,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Sends saved bookings for the first time, and unanswered requests again. It reads only {@code kafka_request}, never the order or command status: the seed has
- * unfinished orders on purpose, and those must not go to Team 11.
+ * Sends saved bookings and cancellations for the first time, and unanswered requests again. It reads only
+ * {@code kafka_request}, never the order or command status: the seed has unfinished orders on purpose, and those must
+ * not go to Team 11.
  */
 @Component
 @EnableScheduling

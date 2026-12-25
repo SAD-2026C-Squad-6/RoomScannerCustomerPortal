@@ -142,7 +142,9 @@ class StubPartnerClientTest {
     }
 
     private static StubPartnerClient newStub() {
-        return new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC), null, null);
+        // Questions only: what the stub does after a payment needs a database and is in StubBookingTest.
+        return new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC), null, null,
+                null, null, null, null);
     }
 
     private static BookingConfirmation bookOnceWith(StubPartnerClient stub) {
