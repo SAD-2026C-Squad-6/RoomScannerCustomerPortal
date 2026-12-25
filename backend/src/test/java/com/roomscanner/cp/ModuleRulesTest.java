@@ -9,6 +9,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
 import java.util.List;
 
 /**
@@ -48,14 +49,17 @@ class ModuleRulesTest {
     @ArchTest
     static void controllersUseOnlyTheirInternalApiAndDto(JavaClasses classes) {
         for (String module : MODULES) {
-            String base = ROOT + "." + module;
-            noClasses().that().resideInAPackage(base + ".controller")
-                    .should().dependOnClassesThat(notAllowedForControllersOf(base))
-                    .because("a controller calls only its module's XxxInternalApi and uses its dto/ and shared"
-                            + " (docs/team-rules.md section 2, rule 2)")
-                    .allowEmptyShould(true)
-                    .check(classes);
+            controllerRuleFor(ROOT + "." + module).check(classes);
         }
+    }
+
+    /** Rule 2 for one module; {@code ControllerRuleTest} tries it on a good and a bad example. */
+    static ArchRule controllerRuleFor(String base) {
+        return noClasses().that().resideInAPackage(base + ".controller")
+                .should().dependOnClassesThat(notAllowedForControllersOf(base))
+                .because("a controller calls only its module's XxxInternalApi and uses its dto/ and shared"
+                        + " (docs/team-rules.md section 2, rule 2)")
+                .allowEmptyShould(true);
     }
 
     /** Rule 3: {@code repository/} classes are used only by the same module's {@code service/} and repositories. */
@@ -104,7 +108,7 @@ class ModuleRulesTest {
     /**
      * Our own classes that a controller of this module must not use: everything in {@code com.roomscanner.cp} except
      * its own {@code controller/} and {@code dto/}, its own {@code XxxInternalApi} interfaces and {@code shared}.
-     * A record declared inside an {@code XxxInternalApi} is part of it; Java names it {@code XxxInternalApi$Record}.
+     * A record declared inside such an interface is part of it.
      * Java, Spring and other libraries are not ours, so they are always allowed.
      */
     private static DescribedPredicate<JavaClass> notAllowedForControllersOf(String base) {
@@ -112,16 +116,28 @@ class ModuleRulesTest {
                 "are project classes other than its controller/, dto/, XxxInternalApi or shared",
                 (JavaClass target) -> {
                     String pkg = target.getPackageName();
-                    if (!pkg.startsWith(ROOT + ".")) {
+                    if (!isInOrBelow(pkg, ROOT)) {
                         return false;
                     }
                     if (pkg.equals(base + ".controller") || pkg.equals(base + ".dto")
-                            || pkg.startsWith(ROOT + ".shared")) {
+                            || isInOrBelow(pkg, ROOT + ".shared")) {
                         return false;
                     }
-                    boolean internalApi = pkg.equals(base + ".service")
-                            && target.getName().split("\\$")[0].endsWith("InternalApi");
-                    return !internalApi;
+                    boolean recordInsideInternalApi = target.isRecord()
+                            && target.getEnclosingClass().filter(outer -> isInternalApi(outer, base)).isPresent();
+                    return !isInternalApi(target, base) && !recordInsideInternalApi;
                 });
+    }
+
+    /** A real interface in the module's {@code service/}: a class that only has the name doesn't count. */
+    private static boolean isInternalApi(JavaClass type, String base) {
+        return type.isInterface() && type.isTopLevelClass()
+                && type.getPackageName().equals(base + ".service")
+                && type.getSimpleName().endsWith("InternalApi");
+    }
+
+    /** With the dot, so that {@code sharedstuff} is not taken for a package of {@code shared}. */
+    private static boolean isInOrBelow(String pkg, String parent) {
+        return pkg.equals(parent) || pkg.startsWith(parent + ".");
     }
 }
