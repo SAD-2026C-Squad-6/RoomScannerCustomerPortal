@@ -197,7 +197,7 @@ line extended (13 Dec paging, the open list).
 - [ ] **Everyone, once (#143 merged 24 Dec):** reset the local database so the seed loads in USD: in `infra/`,
   `docker compose down -v`, then `docker compose up -d`. This deletes your local data.
 - [ ] **PR #142 (Nhật Anh):** Tài approved it from the lead side (24 Dec); it waits for Minh (card reviewer).
-- [ ] **Tài (#131, from Edward's PR #143 review):** the contract files, the data dictionary and the CP–PP agreement still
+- [x] **Tài (#131, from Edward's PR #143 review; done 25 Dec: four in the contract files and agreement of PR #116 and in `team-rules.md`; the Milestone 1 data dictionary stays as it was handed in):** the contract files, the data dictionary and the CP–PP agreement still
   list seven amenities on `dev`; make it four everywhere in contract lock 2 (the Milestone 2 data dictionary already has four, 25 Dec).
 - [ ] **PRs #146 and #147 (Edward, opened 24 Dec; Tài and Nhật Anh review):** #146 (theme and shared parts, #145) merges
   first; #147 (homepage, #144) is based on its branch and then moves to `dev`. Rechecked 25 Dec: on #146 Tài's two fixes
@@ -348,10 +348,9 @@ line extended (13 Dec paging, the open list).
   Test mode only, no real money; the card is typed on Stripe's page, never on ours.
 - [ ] **PR #150 (#79 part 2, Stripe payments; Tài; Minh reviews backend, Edward the frontend use):** built and tried on Stripe's real test page on 25 Dec (paid, declined then paid,
   expired, Premium, webhook lost). On top of #114, so it merges after it. Still open:
-  1. Contract lock 2 (PR #116), two notes: 7i, when the webhook never comes the backend asks Stripe itself after the page's
-     time is up; 7b, a repeated key of a failed payment answers 201 with `paymentStatus: "FAILED"` and no page.
-     Also found 25 Dec: Internal "Resend and repeats" still says every repeat gets the stored reply and only event requests are
-     kept. External is right (reads are run again; bookings, cancels, outcomes and payouts are kept too): copy its wording.
+  1. Done 25 Dec in contract lock 2 (PR #116): 7b and 7i describe the built payment (CP asks Stripe itself when the webhook is
+     lost; a repeated key of a failed payment answers 201 with `FAILED` and no page), and Internal has the same resend
+     rule as External. **Edward (#133):** `checkoutUrl` can now be `null` in the `POST /payments` answer.
   2. Small, only if we see it: the clean-up job takes the 50 oldest overdue payments each minute, so 50 that fail every time
      would hold up newer ones (for example after changing to another Stripe account).
   3. The test cards also go into the demo script (item above).
