@@ -54,7 +54,11 @@ public class AuthRedis {
         redis.hasKey("auth:availability");
     }
 
-    public enum Operation { REGISTER, ACTIVATE, LOGIN, REFRESH, GOOGLE_START, GOOGLE_EXCHANGE }
+    /** Quota namespaces are independent of the controllers enabled in this deployment. */
+    public enum Operation {
+        REGISTER, ACTIVATE, RESEND, LOGIN, REFRESH,
+        GOOGLE_START, GOOGLE_EXCHANGE
+    }
 
     // Independent windows. A burst of registrations must not exhaust an existing session's refresh budget.
     public void admit(Operation operation, String source) {

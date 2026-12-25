@@ -93,6 +93,7 @@ class GoogleFlowTest {
     void exchangeCapacityIsCheckedBeforeConsumingTheTicket(@Autowired AuthRedis quota) throws Exception {
         String source = "127.0.0.1";
         for (int i = 0; i < 20; i++) {
+            quota.admit(AuthRedis.Operation.RESEND, source);
             quota.admit(AuthRedis.Operation.GOOGLE_EXCHANGE, source);
             quota.admit(AuthRedis.Operation.LOGIN, source);
         }

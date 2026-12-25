@@ -16,6 +16,7 @@ import com.roomscanner.cp.shared.email.EmailSender;
 import com.roomscanner.cp.shared.email.EmailTemplate;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.security.AccessTokens;
+import com.roomscanner.cp.shared.security.AuthRedis;
 import jakarta.servlet.http.Cookie;
 import java.net.HttpCookie;
 import java.util.Map;
@@ -119,16 +120,22 @@ class AuthFlowTest {
     @Test
     void googleWithoutCredentialsReturnsToTheAppWithoutEchoingTheQuery() throws Exception {
         for (var path : java.util.List.of("/auth/sso/google", "/auth/sso/google/callback")) {
-            mvc.perform(get(path).secure(true).param("code", "private").param("state", "private"))
+            mvc.perform(get(path).secure(true).header("Authorization", "Bearer stale")
+                            .param("code", "private").param("state", "private"))
                     .andExpect(status().isFound())
                     .andExpect(redirectedUrl(ORIGIN + "/auth/sso/result?error=SSO_UNAVAILABLE"))
                     .andExpect(header().string("Referrer-Policy", "no-referrer"))
                     .andExpect(header().doesNotExist("Set-Cookie"));
         }
         for (var path : java.util.List.of("/auth/sso/session", "/auth/sso/register")) {
-            mvc.perform(write(path).content("{}")).andExpect(status().isServiceUnavailable())
+            mvc.perform(write(path).header("Authorization", "Bearer stale").content("{}"))
+                    .andExpect(status().isServiceUnavailable())
                     .andExpect(jsonPath("$.code").value("SSO_UNAVAILABLE"));
-            mvc.perform(post(path).secure(true)).andExpect(status().isForbidden());
+            mvc.perform(post(path).secure(true).header("Origin", ORIGIN))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+            mvc.perform(post(path).secure(true).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                            .header("Origin", "https://other.test"))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         }
     }
 
@@ -197,6 +204,22 @@ class AuthFlowTest {
             r.setRemoteAddr("192.0.2.18");
             return r;
         })).andExpect(status().isCreated());
+    }
+
+    @Test
+    void resendAndGoogleHaveIndependentSourceLimits(@Autowired AuthRedis quota) {
+        String source = "test-" + UUID.randomUUID();
+        for (var operation : java.util.List.of(AuthRedis.Operation.RESEND, AuthRedis.Operation.GOOGLE_START,
+                AuthRedis.Operation.GOOGLE_EXCHANGE)) {
+            for (int i = 0; i < 20; i++) quota.admit(operation, source);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> quota.admit(operation, source))
+                    .isInstanceOfSatisfying(ApiException.class, error -> {
+                        assertThat(error.status().value()).isEqualTo(429);
+                        assertThat(error.code()).isEqualTo("AUTH_RATE_LIMITED");
+                    });
+        }
+        quota.admit(AuthRedis.Operation.LOGIN, source);
+        quota.admit(AuthRedis.Operation.REFRESH, source);
     }
 
     @Test
