@@ -2,6 +2,9 @@ package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.BookingOutcome;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.PayoutOutcome;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,23 +17,36 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Answers for the Provider Portal from fixed data, so search and booking work before the Kafka link exists
  * (Sprint 4). The providers, rooms, prices and discount are the seed plan's (#32), the same ones the fake
  * Provider Portal uses (#39 §8).
  *
- * <p>It keeps quotes and bookings in memory only, and does not reduce the rooms left when one is booked. A booking
- * must repeat its quote's customer, tier, room, quantity, guests and dates, or it is refused with
- * {@code 400 INVALID_REQUEST}, so a wrong booking command from #79 fails here and not only at the real Provider Portal.
+ * <p>It keeps quotes and bookings in memory only (after a restart it refuses a booking for an older quote), and does not
+ * reduce the rooms left when one is booked. A booking must repeat its quote's customer, tier, room, quantity, guests and
+ * dates, or it is refused with {@code 400 INVALID_REQUEST}, so a wrong booking command from #79 fails here and not only
+ * at the real Provider Portal.
+ *
+ * <p>It also plays the receptionist and Team 11's payout job (#120): every booking is confirmed after a while, every
+ * cancellation is accepted, and the money comes back a little later. A booking it doesn't know (the seed's, or one from
+ * before a restart) is not cancelled and never confirmed.
  */
 @Component
 @ConditionalOnProperty(name = "cp.partner.client", havingValue = "stub", matchIfMissing = true)
@@ -85,20 +101,43 @@ class StubPartnerClient implements PartnerClient {
             "resort", "RESORT", "hotel", "HOTEL", "motel", "MOTEL_HOSTEL", "hostel", "MOTEL_HOSTEL",
             "homestay", "HOMESTAY");
 
+    private static final Logger log = LoggerFactory.getLogger(StubPartnerClient.class);
+
+    /** A booking as PP would have it: {@code version} goes up with every change, and nothing follows a cancellation. */
+    private record Booked(BookingRequest request, BookingConfirmation answer, String status, long version) {
+
+        Booked next(String newStatus) {
+            return "CANCELLED".equals(status) ? this : new Booked(request, answer, newStatus, version + 1);
+        }
+
+        String paymentRef() {
+            return request.payment().paymentRef();
+        }
+    }
+
     private final Clock clock;
+    private final BookingReplies replies;
+    private final BookingOutcomes outcomes;
+    private final PlatformTransactionManager transactions;
+    private final TaskScheduler scheduler;
+    private final Duration confirmAfter;
+    private final Duration payoutAfter;
     private final Map<String, Quote> quotes = new ConcurrentHashMap<>();
     // What each quote was asked for, so a booking can be checked against it.
     private final Map<String, QuoteRequest> quoteRequests = new ConcurrentHashMap<>();
-    private final Map<UUID, BookingConfirmation> bookings = new ConcurrentHashMap<>();
-    private final AtomicInteger bookingNumber = new AtomicInteger();
+    private final Map<UUID, Booked> bookings = new ConcurrentHashMap<>();
 
-    @Autowired
-    StubPartnerClient() {
-        this(Clock.systemUTC());
-    }
-
-    StubPartnerClient(Clock clock) {
+    StubPartnerClient(Clock clock, BookingReplies replies, BookingOutcomes outcomes,
+            PlatformTransactionManager transactions, TaskScheduler scheduler,
+            @Value("${cp.partner.stub.confirm-after:10s}") Duration confirmAfter,
+            @Value("${cp.partner.stub.payout-after:5s}") Duration payoutAfter) {
         this.clock = clock;
+        this.replies = replies;
+        this.outcomes = outcomes;
+        this.transactions = transactions;
+        this.scheduler = scheduler;
+        this.confirmAfter = confirmAfter;
+        this.payoutAfter = payoutAfter;
     }
 
     @Override
@@ -142,7 +181,7 @@ class StubPartnerClient implements PartnerClient {
         List<Room> rooms = provider.rooms().stream()
                 .filter(r -> !wanted.hasRoomFilters() || wanted.score(r) > 0)
                 .map(r -> new Room(r.roomId(), "br_" + provider.providerId().substring(34), r.name(), r.stock(),
-                        r.pricePerNight(), List.of("https://cdn.roomscanner.example/rooms/" + r.roomId() + ".jpg"),
+                        r.pricePerNight(), List.of(imageOf(r)),
                         r.amenities(), r.discounted()
                                 ? new PremiumDiscount(PACKAGE_ID, "Premium 10%", "PERCENT", PACKAGE_PERCENT, null, null)
                                 : null))
@@ -179,7 +218,8 @@ class StubPartnerClient implements PartnerClient {
         long discount = discounted ? percentOf(subtotal, PACKAGE_PERCENT, currency) : 0;
 
         Quote quote = new Quote("qte_dev_" + UUID.randomUUID().toString().substring(0, 8), room.roomId(),
-                provider.providerId(), city.timeZone(), nights, room.stock(),
+                provider.providerId(), provider.name(), room.name(), room.roomType(), List.of(imageOf(room)),
+                city.timeZone(), nights, room.stock(),
                 new Price(new Money(subtotal, currency), new Money(discount, currency),
                         new Money(subtotal - discount, currency)),
                 discounted ? new DiscountPolicy(PACKAGE_ID, 1) : null,
@@ -189,12 +229,93 @@ class StubPartnerClient implements PartnerClient {
         return quote;
     }
 
+    /** Answers right after the payment is committed, never before. */
     @Override
-    public BookingConfirmation createBooking(BookingRequest request) {
-        return bookings.computeIfAbsent(request.cpOrderId(), id -> book(request));
+    public Optional<UUID> sendBooking(BookingRequest request) {
+        afterCommit(() -> answer(request));
+        return Optional.empty();
     }
 
-    private BookingConfirmation book(BookingRequest request) {
+    private void answer(BookingRequest request) {
+        UUID order = request.cpOrderId();
+        BookingConfirmation booking;
+        try {
+            booking = book(request);
+        } catch (ApiException refusal) {
+            tell(order, () -> replies.refused(order, refusal.code()));
+            return;
+        }
+        tell(order, () -> replies.accepted(order, booking));
+        later(confirmAfter, () -> confirm(order));
+    }
+
+    private void confirm(UUID order) {
+        Booked booking = bookings.computeIfPresent(order, (id, booked) -> booked.next("CONFIRMED"));
+        if ("CONFIRMED".equals(booking.status())) {
+            tell(order, () -> outcomes.booking(new BookingOutcome(newId("out"), booking.answer().bookingRef(), order,
+                    booking.version(), "CONFIRMED", null, null, booking.paymentRef(), clock.instant())));
+        }
+    }
+
+    /** Answers right after the request is committed, never before. */
+    @Override
+    public Optional<UUID> sendCancel(CancelRequest request) {
+        afterCommit(() -> cancel(request.cpOrderId()));
+        return Optional.empty();
+    }
+
+    private void cancel(UUID order) {
+        Booked booking = bookings.computeIfPresent(order, (id, booked) -> booked.next("CANCELLED"));
+        if (booking == null) {
+            tell(order, () -> replies.cancelRefused(order, "NOT_FOUND"));
+            return;
+        }
+        String bookingRef = booking.answer().bookingRef();
+        Money amount = booking.request().payment().amount();
+        tell(order, () -> replies.cancelled(order, new CancelConfirmation(bookingRef, "CANCELLED", "CUSTOMER",
+                clock.instant(), booking.paymentRef(), booking.version(),
+                new ReturnPayout(null, "PENDING", amount, null))));
+        later(payoutAfter, () -> tell(order, () -> outcomes.payout(new PayoutOutcome(newId("out"), bookingRef, order,
+                booking.version() + 1, booking.paymentRef(),
+                new ReturnPayout(newId("po"), "SUCCEEDED", amount, null), clock.instant()))));
+    }
+
+    private static void afterCommit(Runnable work) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                work.run();
+            }
+        });
+    }
+
+    private void later(Duration delay, Runnable work) {
+        scheduler.schedule(work, clock.instant().plus(delay));
+    }
+
+    private void tell(UUID order, Runnable news) {
+        // A transaction of its own: the caller's one is already committed here, so joining it would save nothing.
+        TransactionTemplate separate = new TransactionTemplate(transactions);
+        separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            separate.executeWithoutResult(open -> news.run());
+        } catch (RuntimeException e) {
+            // The payment or the cancel request is saved, so whoever sent it must not get an error.
+            log.error("The stub's news about order {} could not be saved", order, e);
+        }
+    }
+
+    private static String newId(String kind) {
+        return kind + "_dev_" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    /** The same order again returns the same booking. */
+    BookingConfirmation book(BookingRequest request) {
+        return bookings.computeIfAbsent(request.cpOrderId(),
+                id -> new Booked(request, newBooking(request), "PENDING_APPROVAL", 1)).answer();
+    }
+
+    private BookingConfirmation newBooking(BookingRequest request) {
         Quote quote = quotes.get(request.quoteId());
         if (quote == null) {
             throw notFound("Unknown quote.");
@@ -209,8 +330,9 @@ class StubPartnerClient implements PartnerClient {
         if (!request.payment().amount().equals(quote.price().total())) {
             throw conflict("AMOUNT_MISMATCH", "The paid amount is not the quote total.");
         }
-        String bookingRef = "bkg_%s_%04d".formatted(
-                request.checkIn().format(DateTimeFormatter.BASIC_ISO_DATE), bookingNumber.incrementAndGet());
+        // Not a counter: it would start at 1 again after a restart, and the database keeps the old bookings.
+        String bookingRef = "bkg_%s_%s".formatted(request.checkIn().format(DateTimeFormatter.BASIC_ISO_DATE),
+                UUID.randomUUID().toString().substring(0, 8));
         return new BookingConfirmation(bookingRef, request.cpOrderId(), "PENDING_APPROVAL",
                 request.payment().paymentRef(), 1);
     }
@@ -271,6 +393,10 @@ class StubPartnerClient implements PartnerClient {
                 shown.stream()
                         .map(r -> new RoomSummary(r.roomId(), r.roomType(), r.stock(), r.pricePerNight()))
                         .toList());
+    }
+
+    private static String imageOf(StubRoom room) {
+        return "https://cdn.roomscanner.example/rooms/" + room.roomId() + ".jpg";
     }
 
     private static StubRoom room(String id, String name, String type, int stock, long price, String currency,

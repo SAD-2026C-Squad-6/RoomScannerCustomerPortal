@@ -1,0 +1,346 @@
+package com.roomscanner.cp.shared.partner.kafka;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+
+import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.bookingpayment.service.BookingReadInternalApi;
+import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.BookingOutcomes;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.BookingOutcome;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.PayoutOutcome;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
+import com.roomscanner.cp.shared.partner.kafka.KafkaOutcomeTest.Team11;
+import com.roomscanner.cp.shared.security.SeedBrowser;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.kafka.ConfluentKafkaContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/** Team 11's news over a real broker: read, saved once and answered (#120, contract 7e). */
+@Testcontainers
+@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka", "cp.payment.timers=false",
+        "cp.notifications.delivery-timer=false"})
+@ActiveProfiles("dev")
+@Import({TestcontainersConfiguration.class, Team11.class})
+@ExtendWith(OutputCaptureExtension.class)
+class KafkaOutcomeTest {
+
+    private static final UUID LIV = UUID.fromString("10000000-0000-4000-8000-000000000001");
+    private static final UUID EXAMPLE = UUID.fromString("89105267-fc78-5eed-98e4-85e09ed719ae");
+    private static final String CONFIRMED = """
+            {"outcomeId":"%s","bookingRef":"17-3f9a0b27c4e1","cpOrderId":"89105267-fc78-5eed-98e4-85e09ed719ae",
+             "version":2,"bookingStatus":"CONFIRMED","cancelledBy":null,"rejectionReason":null,
+             "originalPaymentRef":"pay_01HQd90X","occurredAt":"2027-03-05T06:30:00Z"}""";
+
+    @Container
+    static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+
+    @DynamicPropertySource
+    static void servers(DynamicPropertyRegistry registry) {
+        registry.add("cp.kafka.bootstrap-servers", BROKER::getBootstrapServers);
+        SeedBrowser.useTestRedis(registry);
+    }
+
+    @BeforeAll
+    static void team11CreatesItsTopics() throws Exception {
+        try (Admin admin = Admin.create(Map.of("bootstrap.servers", BROKER.getBootstrapServers()))) {
+            admin.createTopics(List.of(PartnerTopics.PP_REQUESTS, PartnerTopics.PP_RESPONSES,
+                            PartnerTopics.BOOKING_OUTCOME, PartnerTopics.PAYOUT_STATUS, PartnerTopics.CP_RESPONSES).stream()
+                    .map(name -> new NewTopic(name, 1, (short) 1)).toList()).all().get(20, TimeUnit.SECONDS);
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Team11 {
+        final List<ConsumerRecord<String, String>> answers = new CopyOnWriteArrayList<>();
+        @Autowired KafkaTemplate<Object, Object> kafka;
+
+        @KafkaListener(topics = PartnerTopics.CP_RESPONSES, groupId = "pretend-pp")
+        void on(ConsumerRecord<String, String> answer) {
+            answers.add(answer);
+        }
+
+        /** @return the messageId; the correlationId is the same with "c-" before it */
+        String tell(String topic, String operation, String data) {
+            String messageId = UUID.randomUUID().toString();
+            tell(topic, operation, data, messageId);
+            return messageId;
+        }
+
+        void tell(String topic, String operation, String data, String messageId) {
+            raw(topic, """
+                    {"schemaVersion":"1.0","messageId":"%s","correlationId":"c-%s","operation":"%s","source":"sea:pp",
+                     "target":"sea:cp","sentAt":"2027-01-10T09:00:01Z","data":%s}"""
+                    .formatted(messageId, messageId, operation, data));
+        }
+
+        void raw(String topic, String text) {
+            kafka.send(topic, "k", text);
+        }
+    }
+
+    @Autowired Team11 team11;
+    @Autowired JdbcClient jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired BookingReadInternalApi pages;
+    @MockitoSpyBean BookingOutcomes outcomesInTheApp;
+
+    /** The spy itself, without the check for an open transaction that Spring puts around it. */
+    private BookingOutcomes outcomes;
+    private final String outcomeId = "out_" + UUID.randomUUID();
+
+    @BeforeEach
+    void clean() {
+        outcomes = AopTestUtils.getUltimateTargetObject(outcomesInTheApp);
+        reset(outcomes);
+        jdbc.sql("DELETE FROM inbox_message").update();
+        team11.answers.clear();
+    }
+
+    /** The whole way: B6 of the seed waits for its receptionist, who confirms it. */
+    @Test
+    void aConfirmationReachesTheCustomerAndIsRecordedOnce() {
+        String b6 = "40000000-0000-4000-8000-000000000006";
+        assertThat(pages.order(LIV, b6).status()).isEqualTo("PENDING_APPROVAL");
+        String paidWith = jdbc.sql("SELECT original_payment_ref FROM booking_mirror WHERE order_id = ?::uuid").param(b6)
+                .query(String.class).single();
+        String news = """
+                {"outcomeId":"%s","bookingRef":"bkg_seed_b06","cpOrderId":"%s","version":2,"bookingStatus":"CONFIRMED",
+                 "cancelledBy":null,"rejectionReason":null,"originalPaymentRef":"%s","occurredAt":"%s"}"""
+                .formatted(outcomeId, b6, paidWith, Instant.now());
+
+        String first = booking(news);
+        ConsumerRecord<String, String> answer = answerTo(first);
+        assertThat(pages.order(LIV, b6).status()).isEqualTo("CONFIRMED");
+        assertThat(answer.key()).isEqualTo(b6);
+        JsonNode envelope = json.readTree(answer.value());
+        assertThat(envelope.path("operation").asString()).isEqualTo("booking.outcome.record");
+        assertThat(envelope.path("messageId").asString()).isNotEqualTo(first);
+        assertThat(envelope.path("ok").asBoolean()).isTrue();
+        assertThat(envelope.path("data")).isEqualTo(json.readTree("{\"recorded\":true,\"duplicate\":false}"));
+        assertThat(envelope.path("error").isNull()).isTrue();
+
+        // Once more with the same envelope, and once with a new one and the fields in another order.
+        team11.answers.clear();
+        team11.tell(PartnerTopics.BOOKING_OUTCOME, "booking.outcome.record", news, first);
+        assertThat(dataOf(first)).isEqualTo("{\"recorded\":true,\"duplicate\":true}");
+        String shuffled = "{\"version\":2," + news.strip().substring(1).replace("\"version\":2,", "");
+        assertThat(dataOf(booking(shuffled))).isEqualTo("{\"recorded\":true,\"duplicate\":true}");
+
+        assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE order_id = ?::uuid AND dedupe_key LIKE '%:2'")
+                .param(b6).query(Integer.class).single()).as("in-app and email, once").isEqualTo(2);
+        verify(outcomes).booking(any());
+    }
+
+    @Test
+    void theContractsExamplesAreReadFieldByField() {
+        doReturn(true).when(outcomes).booking(any());
+        doReturn(true).when(outcomes).payout(any());
+
+        booking(CONFIRMED.formatted("out_01HQe001"));
+        verify(outcomes, timeout(5_000)).booking(new BookingOutcome("out_01HQe001", "17-3f9a0b27c4e1", EXAMPLE, 2,
+                "CONFIRMED", null, null, "pay_01HQd90X", Instant.parse("2027-03-05T06:30:00Z")));
+
+        booking("""
+                {"outcomeId":"out_01HQd9R1","bookingRef":null,"cpOrderId":"87c52a68-3bbc-50a3-b472-cfaa296d47d3",
+                 "version":1,"bookingStatus":"REJECTED","cancelledBy":null,
+                 "rejectionReason":"INSUFFICIENT_AVAILABILITY","originalPaymentRef":"pay_01HQd92Z",
+                 "occurredAt":"2027-03-05T04:00:03Z"}""");
+        verify(outcomes, timeout(5_000)).booking(new BookingOutcome("out_01HQd9R1", null,
+                UUID.fromString("87c52a68-3bbc-50a3-b472-cfaa296d47d3"), 1, "REJECTED", null,
+                "INSUFFICIENT_AVAILABILITY", "pay_01HQd92Z", Instant.parse("2027-03-05T04:00:03Z")));
+
+        String payout = payout("""
+                {"outcomeId":"out_01HQf9ZZ","bookingRef":"17-3f9a0b27c4e1",
+                 "cpOrderId":"89105267-fc78-5eed-98e4-85e09ed719ae","version":5,"originalPaymentRef":"pay_01HQd90X",
+                 "returnPayout":{"payoutRef":"po_01HQf3AB","status":"SUCCEEDED",
+                                 "amount":{"amount":12600,"currency":"USD"},"failureReason":null},
+                 "occurredAt":"2027-03-21T09:00:00Z"}""");
+        verify(outcomes, timeout(5_000)).payout(new PayoutOutcome("out_01HQf9ZZ", "17-3f9a0b27c4e1", EXAMPLE, 5,
+                "pay_01HQd90X", new ReturnPayout("po_01HQf3AB", "SUCCEEDED", new Money(12_600, "USD"), null),
+                Instant.parse("2027-03-21T09:00:00Z")));
+        assertThat(json.readTree(answerTo(payout).value()).path("operation").asString())
+                .isEqualTo("payout.status.record");
+        assertThat(dataOf(payout)).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+    }
+
+    @Test
+    void theSameIdWithOtherDataIsSetAsideAndTheFirstOneStays(CapturedOutput log) {
+        doReturn(true).when(outcomes).booking(any());
+        answerTo(booking(CONFIRMED.formatted(outcomeId)));
+
+        String other = booking(CONFIRMED.formatted(outcomeId).replace("\"version\":2", "\"version\":3"));
+
+        assertRefused(other, "INVALID_REQUEST", "outcomeId");
+        verify(outcomes).booking(any());
+        assertThat(saved(outcomeId)).isEqualTo("PROCESSED v2");
+        assertThat(saved(other)).isEqualTo("QUARANTINED v3");
+        assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(other));
+    }
+
+    @Test
+    void anOrderWeDoNotHaveIsNotSaved() {
+        String message = booking(CONFIRMED.formatted(outcomeId)); // the contract's order is not in our seed
+        assertRefused(message, "NOT_FOUND", null);
+        assertThat(jdbc.sql("SELECT count(*) FROM inbox_message").query(Integer.class).single()).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "outcomeId":"%s"                                   | "outcomeId":" "             | outcomeId
+            "outcomeId":"%s"                                   | "outcomeId":7               | outcomeId
+            "cpOrderId":"89105267-fc78-5eed-98e4-85e09ed719ae" | "cpOrderId":"1-2-3-4-5"     | cpOrderId
+            "cpOrderId":"89105267-fc78-5eed-98e4-85e09ed719ae" | "cpOrderId":null            | cpOrderId
+            "version":2                                        | "version":"2"               | version
+            "version":2                                        | "version":2.5               | version
+            "version":2,                                       | ''                          | version
+            "bookingRef":"17-3f9a0b27c4e1"                     | "bookingRef":17             | bookingRef
+            "occurredAt":"2027-03-05T06:30:00Z"                | "occurredAt":"5 March 2027" | occurredAt
+            """)
+    void aWrongFieldIsNamedAndTheMessageIsSetAside(String good, String bad, String field) {
+        String message = booking(CONFIRMED.replace(good, bad).formatted(outcomeId));
+        assertRefused(message, "INVALID_REQUEST", field);
+        assertThat(saved(message)).startsWith("QUARANTINED");
+        verify(outcomes, never()).booking(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "gone"                                                        | returnPayout
+            {"status":"PENDING","amount":126}                             | returnPayout.amount
+            {"status":"PENDING","amount":{"amount":"126","currency":"USD"}} | returnPayout.amount
+            {"status":"PENDING","amount":{"amount":12600}}                | returnPayout.amount
+            {"status":7,"amount":{"amount":12600,"currency":"USD"}}       | returnPayout.status
+            """)
+    void aWrongPayoutFieldIsNamedToo(String returnPayout, String field) {
+        String message = payout("""
+                {"outcomeId":"%s","bookingRef":null,"cpOrderId":"%s","version":5,"originalPaymentRef":"p",
+                 "returnPayout":%s,"occurredAt":"2027-03-21T09:00:00Z"}""".formatted(outcomeId, EXAMPLE, returnPayout));
+        assertRefused(message, "INVALID_REQUEST", field);
+        verify(outcomes, never()).payout(any());
+    }
+
+    /** What the booking module finds wrong is answered the same way, and a corrected message may use the same id. */
+    @Test
+    void newsThatDoesNotFitTheOrderIsSetAsideAndCanBeCorrected() {
+        String b8 = "40000000-0000-4000-8000-000000000008";
+        String wrong = """
+                {"outcomeId":"%s","bookingRef":"bkg_seed_b07","cpOrderId":"%s","version":3,"bookingStatus":"CONFIRMED",
+                 "cancelledBy":null,"rejectionReason":null,"originalPaymentRef":"%s","occurredAt":"2027-03-05T06:30:00Z"}"""
+                .formatted(outcomeId, b8, jdbc.sql("SELECT original_payment_ref FROM booking_mirror "
+                        + "WHERE order_id = ?::uuid").param(b8).query(String.class).single());
+
+        String message = booking(wrong);
+        assertRefused(message, "INVALID_REQUEST", "bookingRef");
+        assertThat(jdbc.sql("SELECT last_error FROM inbox_message").query(String.class).single())
+                .startsWith("bookingRef ");
+        // Team 11 sends it again, because our answer got lost: the same answer, still one row.
+        team11.answers.clear();
+        team11.tell(PartnerTopics.BOOKING_OUTCOME, "booking.outcome.record", wrong, message);
+        assertRefused(message, "INVALID_REQUEST", "bookingRef");
+        assertThat(jdbc.sql("SELECT count(*) FROM inbox_message").query(Integer.class).single()).isEqualTo(1);
+
+        assertThat(dataOf(booking(wrong.replace("bkg_seed_b07", "bkg_seed_b08"))))
+                .isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+    }
+
+    /** Review Focus 2: nothing is saved and nothing answered, so Team 11 sends it again and then it counts. */
+    @Test
+    void whenTheDatabaseFailsTheNextDeliveryIsApplied() {
+        doThrow(new IllegalStateException("database down")).when(outcomes).booking(any());
+        String message = booking(CONFIRMED.formatted(outcomeId));
+        verify(outcomes, timeout(10_000).times(10)).booking(any()); // Kafka tries ten times, then goes on
+        assertThat(jdbc.sql("SELECT count(*) FROM inbox_message").query(Integer.class).single()).isZero();
+        assertThat(team11.answers).isEmpty();
+
+        doReturn(true).when(outcomes).booking(any());
+        team11.tell(PartnerTopics.BOOKING_OUTCOME, "booking.outcome.record", CONFIRMED.formatted(outcomeId), message);
+        assertThat(dataOf(message)).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+    }
+
+    @Test
+    void aBrokenMessageDoesNotStopTheNextOne() {
+        doReturn(true).when(outcomes).booking(any());
+        team11.raw(PartnerTopics.BOOKING_OUTCOME, "not json");
+        team11.raw(PartnerTopics.BOOKING_OUTCOME, "{\"schemaVersion\":\"1.0\"}");
+        String unknown = team11.tell(PartnerTopics.BOOKING_OUTCOME, "booking.surprise", "{}");
+        String noData = booking("null");
+        String good = booking(CONFIRMED.formatted(outcomeId));
+
+        assertThat(dataOf(good)).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertRefused(unknown, "INVALID_REQUEST", "operation");
+        assertRefused(noData, "INVALID_REQUEST", "outcomeId");
+        assertThat(team11.answers).hasSize(3);
+    }
+
+    private String booking(String data) {
+        return team11.tell(PartnerTopics.BOOKING_OUTCOME, "booking.outcome.record", data);
+    }
+
+    private String payout(String data) {
+        return team11.tell(PartnerTopics.PAYOUT_STATUS, "payout.status.record", data);
+    }
+
+    private ConsumerRecord<String, String> answerTo(String messageId) {
+        return await().atMost(Duration.ofSeconds(5)).until(() -> team11.answers.stream()
+                .filter(a -> json.readTree(a.value()).path("correlationId").asString().equals("c-" + messageId))
+                .findFirst().orElse(null), found -> found != null);
+    }
+
+    private String dataOf(String messageId) {
+        return json.readTree(answerTo(messageId).value()).path("data").toString();
+    }
+
+    private void assertRefused(String messageId, String code, String field) {
+        JsonNode answer = json.readTree(answerTo(messageId).value());
+        assertThat(answer.path("ok").asBoolean()).isFalse();
+        assertThat(answer.path("data").isNull()).isTrue();
+        assertThat(answer.path("error").path("code").asString()).isEqualTo(code);
+        assertThat(answer.path("error").path("details").path(0).path("field").asString(null)).isEqualTo(field);
+    }
+
+    private String saved(String id) {
+        return jdbc.sql("SELECT concat(status, ' v', payload ->> 'version') FROM inbox_message "
+                + "WHERE source_system = 'PP' AND source_event_id = ?").param(id).query(String.class).single();
+    }
+}

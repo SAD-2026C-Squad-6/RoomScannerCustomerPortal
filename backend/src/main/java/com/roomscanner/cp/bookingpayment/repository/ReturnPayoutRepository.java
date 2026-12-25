@@ -1,0 +1,65 @@
+package com.roomscanner.cp.bookingpayment.repository;
+
+import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** The money PP returns for a cancelled or refused booking: {@code return_payout}, one row per payout PP tried. */
+@Repository
+public class ReturnPayoutRepository {
+
+    /** @param version PP's version of the last news about it */
+    public record Payout(UUID returnPayoutId, String payoutRef, String status, long version) {
+    }
+
+    private final JdbcClient jdbc;
+
+    public ReturnPayoutRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** The payment that PP is returning; empty when the order wasn't paid with it. */
+    public Optional<UUID> findPayment(UUID orderId, String paymentRef) {
+        return jdbc.sql("SELECT payment_id FROM payment_attempt WHERE order_id = :id AND status = 'SUCCEEDED' "
+                        + "AND gateway_payment_ref = :ref")
+                .param("id", orderId).param("ref", paymentRef).query(UUID.class).optional();
+    }
+
+    /** The one with the newest news. */
+    public Optional<Payout> findLatest(UUID paymentId) {
+        return jdbc.sql("""
+                SELECT return_payout_id, payout_ref, status, partner_version AS version FROM return_payout
+                 WHERE payment_id = :payment ORDER BY partner_version DESC LIMIT 1""")
+                .param("payment", paymentId).query(Payout.class).optional();
+    }
+
+    /** Whether another payout than {@code own} (null for a new one) already has this number. */
+    public boolean isRefTaken(String payoutRef, UUID own) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM return_payout WHERE payout_ref = :ref "
+                        + "AND return_payout_id IS DISTINCT FROM :own::uuid)")
+                .param("ref", payoutRef).param("own", own).query(Boolean.class).single();
+    }
+
+    public void insert(UUID paymentId, String bookingRef, ReturnPayout payout, long version) {
+        jdbc.sql("""
+                INSERT INTO return_payout (payment_id, booking_ref, payout_ref, amount_minor, currency, status,
+                                           failure_reason, partner_version)
+                VALUES (:payment, :booking, :ref, :amount, :currency, :status, :reason, :version)""")
+                .param("payment", paymentId).param("booking", bookingRef).param("ref", payout.payoutRef())
+                .param("amount", payout.amount().amount()).param("currency", payout.amount().currency())
+                .param("status", payout.status()).param("reason", payout.failureReason()).param("version", version)
+                .update();
+    }
+
+    public void update(UUID returnPayoutId, ReturnPayout payout, long version) {
+        jdbc.sql("""
+                UPDATE return_payout SET payout_ref = COALESCE(:ref, payout_ref), amount_minor = :amount, status = :status,
+                                         failure_reason = :reason, partner_version = :version, updated_at = now()
+                 WHERE return_payout_id = :id""")
+                .param("ref", payout.payoutRef()).param("amount", payout.amount().amount())
+                .param("status", payout.status()).param("reason", payout.failureReason()).param("version", version)
+                .param("id", returnPayoutId).update();
+    }
+}

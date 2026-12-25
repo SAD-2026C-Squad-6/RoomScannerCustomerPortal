@@ -1,19 +1,22 @@
 package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Everything CP asks the Provider Portal (M1 BE design: the "Partner client", the only part that will talk to
- * Kafka). Business modules call this; they never know whether a stub or the real partner answers.
+ * Kafka). Business modules call this; they never know whether a stub or the real partner answers. Call it outside a
+ * transaction: an answer can take 5 s.
  *
- * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a and 7c. Cancel, review eligibility and
- * event suggestions are added with the Kafka link in Sprint 4.
+ * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a, 7c and 7d. Review eligibility and
+ * event suggestions are added later in Sprint 4.
  *
- * <p>Every method reports a partner error as an {@code ApiException} with the contract's code, for example 404
+ * <p>Every question reports a partner error as an {@code ApiException} with the contract's code, for example 404
  * {@code NOT_FOUND} or 409 {@code INSUFFICIENT_AVAILABILITY}.
  */
 public interface PartnerClient {
@@ -27,8 +30,16 @@ public interface PartnerClient {
 
     Quote quote(QuoteRequest request);
 
-    /** Reserves the paid rooms. The same {@code cpOrderId} again returns the same booking. */
-    BookingConfirmation createBooking(BookingRequest request);
+    /**
+     * Hands a paid booking over, inside the caller's transaction: it is saved with the payment or not at all, and leaves
+     * only after the commit. PP's answer comes later, to {@link BookingReplies}.
+     *
+     * @return the id of the saved message ({@code kafka_request}); empty with the stub, which saves none
+     */
+    Optional<UUID> sendBooking(BookingRequest request);
+
+    /** Asks PP to cancel a booking, with the same rules as {@link #sendBooking}. */
+    Optional<UUID> sendCancel(CancelRequest request);
 
     record City(String cityId, String name, String countryCode, String timeZone) {
     }
@@ -65,8 +76,13 @@ public interface PartnerClient {
             int adults, int children, LocalDate checkIn, LocalDate checkOut) {
     }
 
-    record Quote(String quoteId, String roomId, String providerId, String timeZone, int nights, int availableQuantity,
-            Price price, DiscountPolicy discountPolicy, Instant expiresAt) {
+    /**
+     * {@code providerName}, {@code roomName}, {@code roomType} and {@code images} are a contract change of 21 Dec
+     * (asked of Team 11 at contract lock 2): the order keeps a copy of them, and nothing else in the quote has them.
+     */
+    record Quote(String quoteId, String roomId, String providerId, String providerName, String roomName,
+            String roomType, List<String> images, String timeZone, int nights, int quantityAvailable, Price price,
+            DiscountPolicy discountPolicy, Instant expiresAt) {
     }
 
     record Price(Money subtotal, Money discount, Money total) {
@@ -84,5 +100,14 @@ public interface PartnerClient {
 
     record BookingConfirmation(String bookingRef, UUID cpOrderId, String bookingStatus, String paymentRef,
             long version) {
+    }
+
+    /** {@code reason} is what the customer typed, or null. It goes to PP only, never into our log. */
+    record CancelRequest(String bookingRef, UUID cpOrderId, UUID customerId, String reason) {
+    }
+
+    /** {@code returnPayout} is the first news about the money; more comes to {@link BookingOutcomes#payout}. */
+    record CancelConfirmation(String bookingRef, String bookingStatus, String cancelledBy, Instant cancelledAt,
+            String originalPaymentRef, long version, ReturnPayout returnPayout) {
     }
 }
