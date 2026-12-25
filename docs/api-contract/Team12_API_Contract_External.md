@@ -2,7 +2,7 @@
 
 **Status:** Milestone 2. Everything is agreed except items marked **proposed** or **open**, which still need Group 11's confirmation. The rules agreed with Group 11 are listed in the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-22 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-25 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -1125,11 +1125,12 @@ read with `GET /orders/{orderId}` (7j).
    after paying, or `{frontend}/payment/result?orderId=…&cancelled=true` when the customer leaves Stripe's page.
    The browser coming back is **never** taken as proof of payment.
 4. Stripe's signed webhook (7i) settles the attempt: `SUCCEEDED`, after which CP sends 7c by itself, or `FAILED`
-   when the checkout page expires unpaid.
+   when the checkout page expires unpaid. If the webhook never comes, CP asks Stripe itself (7i).
 5. CP schedules Checkout closure at the order's `expiresAt` (the 15-minute quote deadline). Closure can race with payment.
    Confirm the gateway outcome separately. PP evaluates `paidAt` against the quote deadline under R2/R3. A late payment follows `QUOTE_EXPIRED` rejection and return payout.
    To do this, and to hand the same page back to a retry, CP keeps the Checkout Session id and its expiry on the
    payment attempt (`checkout_session_id`, `checkout_expires_at`).
+6. Stripe's page shows the order's own amount and currency only; Stripe's currency conversion is switched off.
 
 **The payment result page**
 
@@ -1137,7 +1138,8 @@ read with `GET /orders/{orderId}` (7j).
   first 30 seconds, then every **5 seconds**, for at most **2 minutes**. It stops as soon as the status is
   `SUCCEEDED` or `FAILED`. Stripe's webhook usually arrives within a few seconds.
 - After 2 minutes it stops asking and says the payment is still being confirmed, with a **Check again** button.
-  Once the webhook arrives, a paid booking also shows in `GET /bookings/me` (7f).
+  Once the payment is confirmed, a paid booking also shows in `GET /bookings/me` (7f). When a webhook is lost, that
+  can take until just after `checkoutExpiresAt`, when CP asks Stripe.
 - While the browser tab is hidden it pauses, and asks once when the tab is shown again.
 - **CP handling after a Checkout return.** On `cancelled=true`, restore the session and read the order once.
   The flag only means the customer left Checkout. Show the result of that read even if it contradicts the redirect.
@@ -1181,11 +1183,16 @@ read with `GET /orders/{orderId}` (7j).
 // Response 201
 {
   "orderId": "string",
-  "paymentStatus": "PENDING",       // the result arrives by webhook (7i); read it with GET /orders/{orderId} (7j)
+  "paymentStatus": "PENDING|FAILED", // PENDING: the result comes later (7i); read it with GET /orders/{orderId} (7j).
+                                     // FAILED only when this key's attempt has already failed
   "amount": {},                      // Money to be charged = the quote total
-  "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
-  "checkoutExpiresAt": "date-time"  // planned CP closure deadline = order expiresAt. Verify actual closure separately.
+  "checkoutUrl": "string|null",     // Stripe's hosted checkout page — send the browser here; null when FAILED
+  "checkoutExpiresAt": "date-time|null" // planned CP closure deadline = order expiresAt. Verify actual closure separately; null when FAILED
 }
+// The same key again on an attempt that has already failed answers 201 with "FAILED" and no checkout page (as 5a does):
+// go to the result page. To pay again, use a new key under the rule above.
+// Response 400 → VALIDATION_FAILED, field Idempotency-Key: missing → issue "required"; not a UUID → "invalid_format";
+//   already used for another order or purchase → "already_used" (use a new key)
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
 // Response 409 → Error "ORDER_EXPIRED" (quote deadline passed). Check the existing order and attempt as above.
 // Response 409 → Error "ALREADY_PAID" (the order already has a successful payment)
@@ -1213,7 +1220,7 @@ read with `GET /orders/{orderId}` (7j).
 ```
 
 The final result (`SUCCEEDED` with `paymentRef`, or `FAILED` with the exact cause, e.g.
-`"card_declined: insufficient_funds"`) is shown by `GET /orders/{orderId}` (7j) once Stripe's webhook (7i) arrives.
+`"card_declined: insufficient_funds"`) is shown by `GET /orders/{orderId}` (7j) once the payment has a result (7i).
 
 ### <a id="ep-booking-create"></a>7c. Create booking → PP, `booking.create` (after successful payment)  · S→M
 

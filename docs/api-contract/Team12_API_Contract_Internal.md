@@ -2,7 +2,7 @@
 
 **Status:** Milestone 2. Everything is agreed except items marked **proposed** or **open**, which still need Group 11's confirmation. The rules agreed with Group 11 are listed in the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-22 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-25 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -50,7 +50,7 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 | 28 | Booking | [`POST /orders/{id}/cancel`](#ep-order-cancel) | [I] | order id (+ reason) → 202 REQUESTED; CP checks the cancellation window, then cancels at PP (7d); the result arrives via 7d / 7e | REST · POST | CP-MONEY-M02/M03 |
 | 29 | Booking | [`GET /orders/{id}`](#ep-order-get) | [I] | order id → one order: booking fields + payment status, exact failure cause, expiry; payment result page and booking details | REST · GET | CP-BOOK-S02, CP-MONEY-M01 |
 | 29a | Payment | [`POST /payments`](Team12_API_Contract_External.md#ep-payments) | [I] | CP order id → PENDING + Stripe checkout page; written up once, in the External contract (7b) | REST · POST | CP-MONEY-S01/M01 |
-| 30 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe checkout / payment event → 200; the only source of a payment's final result (booking and Premium) | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
+| 30 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe checkout / payment event → 200; brings a payment's final result (booking and Premium); if it is lost, CP asks Stripe itself | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
 | 31 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
 | 32 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
 | 33 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → best-effort push after committed publication; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
@@ -145,11 +145,27 @@ partition** until the interview.
 
 - The requester waits **5 s** for a reply. With no reply it resends up to **3 times**, waiting **1 s, 3 s and 9 s**
   between tries, and every resend keeps the same `messageId` and `correlationId`.
-- The receiver never does the work twice: for a repeated `messageId` it sends the stored reply again.
-- After the last resend the requester reports the partner as unavailable and ignores any late reply. Event requests
-  (`event.favorited`) are kept and retried later, so no notification is lost.
-- When a customer is waiting on the screen (search, room list), CP stops waiting after the first 5 s and answers
-  `504 PARTNER_TIMEOUT` (§4).
+- After the last resend:
+  - a **read** (city list, search, room list, review check, rating statistics) or a **quote** is dropped: the
+    requester reports the partner as unavailable and ignores a late reply. For a quote, the customer has already been
+    told to try again, which asks for a new quote with new ids, and an unused quote simply expires after 15 minutes;
+  - a **booking, cancel, booking outcome, payout status or event request** is kept and retried **every 60 seconds for
+    up to one hour**; after that a person from each team settles it.
+- **Event requests are the exception** (`event.favorited`): the only answer is `event.notification` on `cp.events`,
+  and it can come later than the hour, because PP waits for CP's rating statistics to rank the providers (it retries
+  those every 5 minutes, then every hour). CP accepts a late notification and uses it.
+- **Repeats — changes** (quote, booking, cancel, event request): the receiver saves the `messageId`, a hash of the body
+  and the reply it sent, for at least **7 days**. The same `messageId` again gets the saved reply. The same `messageId`
+  with a **different body** is a conflict: the first one is kept and the repeat gets `INVALID_REQUEST`.
+- **Repeats — reads** (city list, search, room list, review check): PP doesn't save these. A resend is run again and
+  answered with the same `correlationId`; it changes nothing, and the reply carries current prices and availability.
+- **CP's side:** a resent `rating.stats.get` gets the saved first reply, so PP resends the same ids only when a
+  reply was lost. After a `REVIEW_READ_UNAVAILABLE` reply, a later fresh read needs a new `messageId` and `correlationId`. A `booking.outcome` or `payout.status`
+  message is acknowledged with `recorded: true, duplicate: false` the first time and `recorded: true, duplicate: true`
+  for a repeat with the same outcome ID and the same data; both mean "stop resending". The same outcome ID with
+  **different data** is set aside for a person to check and answered with `INVALID_REQUEST` (the first one is kept).
+- When a customer is waiting on the screen (search, room list, quote), CP stops waiting after the first 5 s and answers
+  the browser `504 PARTNER_TIMEOUT` (CP's own choice; it does not change what PP does).
 
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec; details from Group 11's answers, 21 Dec)_
 
@@ -298,7 +314,7 @@ passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status
   },
   "countryOfResidence": "string",  // required · a two-letter code from GET /countries; anything else → 400 VALIDATION_FAILED, issue "invalid" (CP-REG-S04)
   "birthday": "date",                // required · ISO-8601; no age constraint (CP-REG-M04)
-  "passportNumber": "string|null",  // optional
+  "passportNumber": "string|null",  // optional · at most 32 characters (else 400, issue "too_long")
   "password": "string",              // required · >=8, 1 number + 1 special + 1 upper (CP-REG-M01)
   "repeatPassword": "string"        // required · must equal password
 }
@@ -902,7 +918,7 @@ SRS: CP-SUB-S01/S02, CP-EVENT-S01/M01. Internal purchase + event admin/favorites
 ### <a id="ep-subscriptions"></a>5a. Premium subscription  `[Internal]`  · S
 `POST /subscriptions` — buy the $100/yr Premium via a third-party payment sandbox; activate only on
 success; persist period and expire at annual end (CP-SUB-S01/S02). The customer pays on **Stripe's hosted checkout
-page**, as for a booking (7b). Premium is activated only when Stripe's signed webhook (7i) confirms the payment.
+page**, as for a booking (7b). Premium is activated only when Stripe confirms the payment to CP's server (7i).
 
 **Protocol · direction:** REST · POST · `[Internal]` (+ `GET /subscriptions/me`)
 **Data exchanged:** no body (Idempotency-Key header) → `PENDING_PAYMENT` purchase + Stripe `checkoutUrl`. After the
@@ -1720,8 +1736,12 @@ command); both show `CANCELLED` with `cancellationStatus: null`.
 
 ### <a id="ep-stripe-webhook"></a>7i. Stripe webhook  `[Internal]`  · M
 `POST /webhooks/stripe` — Stripe tells CP the result of a checkout page opened by `POST /payments` (7b) or
-`POST /subscriptions` (5a). It is the **only** source of a payment's final result: the browser coming back from
+`POST /subscriptions` (5a). A payment's final result comes **only from Stripe**: the browser coming back from
 Stripe is never taken as proof. CP applies each event only once, by Stripe's event id, and never charges again.
+
+**When the webhook doesn't come:** CP asks Stripe's server for the state of the checkout page, and applies the answer by
+the same rules as the webhook. It asks when the page's time is up (`checkoutExpiresAt`, checked every minute) and
+when the customer sends the same Idempotency-Key again. A webhook that arrives after that changes nothing.
 
 **Protocol · direction:** REST · POST · `[Internal]` Stripe (payment sandbox) → CP backend. No bearer token:
 the request is accepted only if its `Stripe-Signature` header verifies against CP's webhook signing secret.
@@ -1731,9 +1751,13 @@ the request is accepted only if its `Stripe-Signature` header verifies against C
 - `checkout.session.completed` with `payment_status = "paid"` → the attempt is `SUCCEEDED` and `paymentRef` is the
   PaymentIntent id. A booking is then sent to PP (7c); a Premium purchase becomes `PAID` and the membership starts.
 - `payment_intent.payment_failed` → CP keeps the decline cause as `failureReason`. The attempt stays `PENDING`,
-  because the customer can try another card on Stripe's page.
+  because the customer can try another card on Stripe's page. For a lost, stolen or fraud decline CP keeps only
+  `card_declined`, as Stripe advises.
 - `checkout.session.expired` → the attempt is `FAILED`, with the last decline cause or `checkout_expired`; a Premium
   purchase becomes `FAILED`. No booking is sent.
+- A payment CP doesn't know, or any other event type → `200`, nothing changes.
+- A missing, wrong or too old signature → `400`, nothing changes. If CP can't save the result → `5xx`, nothing is saved,
+  and Stripe sends the event again.
 
 **Purpose:** Keep the payment status right on the server, so a booking order (7c) or a Premium activation
 follows only a confirmed success.
