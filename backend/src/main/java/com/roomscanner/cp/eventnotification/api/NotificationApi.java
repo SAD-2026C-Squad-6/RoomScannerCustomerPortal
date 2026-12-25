@@ -13,6 +13,9 @@ public interface NotificationApi {
     /** A booking has news. In-app; {@code CONFIRMED} also sends an email. Called by Booking &amp; payment. */
     void notifyBookingOutcome(BookingNotice notice);
 
+    /** The partner refused to cancel a booking. In-app only. Called by Booking &amp; payment. */
+    void notifyCancellationRefused(CancellationRefusedNotice notice);
+
     /** Places to stay for a favourited event. In-app only. Called by the {@code cp.events} consumer. */
     void notifyEventSuggestion(EventSuggestionNotice notice);
 
@@ -22,6 +25,9 @@ public interface NotificationApi {
     /** Premium has ended and was not renewed. In-app and email. Called by the daily job. */
     void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo);
 
-    /** Sends the saved notices that are due, at most {@code limit}. Called by the job runner every few seconds. */
+    /**
+     * Sends the saved notices that are due, at most {@code limit}. Called by the job runner every few seconds, never
+     * inside an open transaction: then it throws {@link IllegalStateException} and sends nothing.
+     */
     void deliverPending(int limit);
 }

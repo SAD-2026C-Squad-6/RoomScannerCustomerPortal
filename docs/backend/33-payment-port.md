@@ -13,7 +13,8 @@ fixes that call so Edward can build Premium now, against a stub, while the real 
 
 **Names follow the M1 diagram:** the card was first planned as a "payment port"; in code it is the module entry
 `BookingPaymentApi` with the method `paySubscription`, so the code reads the same as the diagram. It is the module's
-**only** door (BE-M03): Review's "Check eligibility" (line 17) is added to the same interface by the review card.
+**only** door (BE-M03): Review's "Check eligibility" (line 17) is in the same interface:
+`checkReviewEligibility`, added by #127.
 
 ---
 
@@ -25,7 +26,7 @@ fixes that call so Edward can build Premium now, against a stub, while the real 
 | How the result goes back to Premium (which webhook event calls which `PremiumApi` method) | Ngọc Tài | ✅ the rules |
 | The **dev stub** that "pays" automatically | Ngọc Tài | ✅ its behaviour; code with the Premium module (§8) |
 | The real Stripe implementation (adapter, webhook controller, `payment_attempt`) | Ngọc Tài | ❌ later card (booking payments use the same parts) |
-| `BookingPaymentApi`'s other method, review eligibility (line 17) | review card | ❌ |
+| `BookingPaymentApi`'s other method, review eligibility (line 17) | Ngọc Tài | ❌ (#127, `127-reviews-in-my-bookings-plan.md`) |
 | `PremiumApi`, the purchase endpoint, `premium_subscription` | Edward | ❌ (#34) |
 
 ---
@@ -77,7 +78,14 @@ public interface BookingPaymentApi {
      */
     PremiumCheckout paySubscription(PaySubscriptionRequest request);
 
-    // "Check eligibility" for Review (line 17) is added here by the review card.
+    /**
+     * "Check eligibility" (line 17), added by #127: asks PP whether this customer may review this booking (contract 6c).
+     * Review checks PP's answer and keeps it with the review. Call it with no transaction open: it can take 5 s.
+     *
+     * @throws ApiException 404 NOT_FOUND for a booking PP doesn't know, 504 PARTNER_TIMEOUT, or another code when PP
+     *         can't be asked or its answer is no use
+     */
+    ReviewEligibility checkReviewEligibility(UUID customerId, String bookingRef);
 }
 
 // bookingpayment/api/PaySubscriptionRequest.java — external DTO
@@ -227,6 +235,10 @@ Premium keeps a normal constructor parameter `BookingPaymentApi bookingPaymentAp
 
 ## 6. The dev stub
 
+> **Replaced in #79 part 2.** The stub and the fallback below are gone. `dev` now has a pretend Stripe that works for
+> bookings too and saves real `payment_attempt` rows. The settings are the same. See
+> [79-pr2-stripe-plan.md](79-pr2-stripe-plan.md) §2 (D3).
+
 So Edward can build and demo the whole Premium flow before Stripe is wired, and before anyone needs a Stripe
 account or `stripe listen`:
 
@@ -253,8 +265,8 @@ class DevBookingPaymentApiStub implements BookingPaymentApi { ... }
 - **Every other case gets a fallback** until #79 lands: `UnavailableBookingPaymentApi` refuses every payment with
   `502 PAYMENT_GATEWAY_UNAVAILABLE` (§4.4). So the app still starts without `dev` (CI, Docker, #84's constructor
   parameter) and nothing is ever granted. #79 replaces both the stub and the fallback.
-- The stub stands in for the **whole** `BookingPaymentApi`. When the review card adds "Check eligibility" (line 17),
-  the stub answers it too (e.g. "eligible"), or the stub is dropped once the real Payment service exists.
+- The payment stub answers only payments. "Check eligibility" (#127) goes to PP, so without Kafka the partner stub answers
+  it, from the bookings in our own database.
 
 ---
 

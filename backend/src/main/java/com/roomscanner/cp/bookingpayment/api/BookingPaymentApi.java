@@ -1,5 +1,7 @@
 package com.roomscanner.cp.bookingpayment.api;
 
+import java.util.UUID;
+
 /**
  * The entry of the Booking &amp; payment module (BE-M03, "Booking &amp; payment API" on the M1 diagram): the only
  * interface other modules call. Designed in {@code docs/backend/33-payment-port.md} (#33).
@@ -17,4 +19,18 @@ public interface BookingPaymentApi {
      *         gateway can't be reached; safe to retry with the same key
      */
     PremiumCheckout paySubscription(PaySubscriptionRequest request);
+
+    /**
+     * "Check eligibility": asks PP whether this customer may review this booking (contract 6c). PP decides, because it
+     * owns the bookings; this module only passes the question and the answer on.
+     *
+     * <p>When the answer is no, {@code reason} is {@code NOT_OWNER}, {@code BOOKING_CANCELLED}, {@code NOT_CONFIRMED} or
+     * {@code STAY_NOT_STARTED}. {@code eligibleFrom} is the first day of the stay, a date in {@code timeZone}.
+     *
+     * <p>Call it with no database transaction open: an answer can take 5 s.
+     *
+     * @throws com.roomscanner.cp.shared.error.ApiException 404 {@code NOT_FOUND} for a booking PP doesn't know, 504
+     *         {@code PARTNER_TIMEOUT} after 5 s, or another code when PP can't be asked or its answer is no use
+     */
+    ReviewEligibility checkReviewEligibility(UUID customerId, String bookingRef);
 }
