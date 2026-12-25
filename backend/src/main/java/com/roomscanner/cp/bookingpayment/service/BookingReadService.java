@@ -12,15 +12,15 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * My Bookings (7f) and one order (7j), answered from CP's own tables with no call to PP. Status and group rules:
- * docs/backend/79-orders-and-bookings.md §5.
+ * My Bookings (7f) and one order (7j), answered from CP's own tables with no call to PP; only Review is asked which
+ * stays are reviewed. Status and group rules: docs/backend/79-orders-and-bookings.md §5.
  */
 @Service
 class BookingReadService implements BookingReadInternalApi {
@@ -31,15 +31,12 @@ class BookingReadService implements BookingReadInternalApi {
             Comparator.comparing(BookingSummary::checkOut).reversed();
 
     private final BookingReadRepository rows;
+    private final ReviewedBookings reviews;
     private final Clock clock;
 
-    @Autowired
-    public BookingReadService(BookingReadRepository rows) {
-        this(rows, Clock.systemUTC());
-    }
-
-    BookingReadService(BookingReadRepository rows, Clock clock) {
+    BookingReadService(BookingReadRepository rows, ReviewedBookings reviews, Clock clock) {
         this.rows = rows;
+        this.reviews = reviews;
         this.clock = clock;
     }
 
@@ -48,14 +45,15 @@ class BookingReadService implements BookingReadInternalApi {
         List<BookingSummary> pendingActive = new ArrayList<>();
         List<BookingSummary> notReviewed = new ArrayList<>();
         List<BookingSummary> past = new ArrayList<>();
-        for (BookingRow row : rows.findForCustomer(customerId)) {
+        List<BookingRow> bookings = rows.findForCustomer(customerId);
+        Map<String, UUID> reviewIds = reviews.reviewIds(customerId, bookings);
+        for (BookingRow row : bookings) {
             String status = BookingStatus.of(row.orderStatus(), row.mirrorStatus());
             if ("DRAFT".equals(status)) {
                 continue; // nothing paid: not a booking yet
             }
-            BookingSummary summary = summaryOf(row, status);
-            // No review module yet (Sprint 4), so no booking counts as reviewed.
-            Set<Group> groups = BookingGroups.of(status, row.checkIn(), row.checkOut(), false,
+            BookingSummary summary = summaryOf(row, status, reviewIds.get(row.bookingRef()));
+            Set<Group> groups = BookingGroups.of(status, row.checkIn(), row.checkOut(), summary.reviewId() != null,
                     BookingGroups.today(clock, row.propertyTimeZone()));
             if (groups.contains(Group.PENDING_ACTIVE)) {
                 pendingActive.add(summary);
@@ -83,7 +81,8 @@ class BookingReadService implements BookingReadInternalApi {
             throw notFound();
         }
         BookingRow row = rows.findOne(id, customerId).orElseThrow(BookingReadService::notFound);
-        BookingSummary s = summaryOf(row, BookingStatus.of(row.orderStatus(), row.mirrorStatus()));
+        BookingSummary s = summaryOf(row, BookingStatus.of(row.orderStatus(), row.mirrorStatus()),
+                reviews.reviewIds(customerId, List.of(row)).get(row.bookingRef()));
         String payment = BookingStatus.payment(row.paymentStatus());
         return new OrderDetail(s.orderId(), s.bookingRef(), s.providerId(), s.providerName(), s.roomName(),
                 s.checkIn(), s.checkOut(), s.quantity(), s.total(), s.status(), s.returnPayoutStatus(),
@@ -91,11 +90,11 @@ class BookingReadService implements BookingReadInternalApi {
                 payment, "FAILED".equals(payment) ? row.failureReason() : null, row.quoteExpiresAt());
     }
 
-    private static BookingSummary summaryOf(BookingRow row, String status) {
+    private static BookingSummary summaryOf(BookingRow row, String status, UUID reviewId) {
         return new BookingSummary(row.orderId(), row.bookingRef(), row.providerId(), row.providerName(),
                 row.roomName(), row.checkIn(), row.checkOut(), row.quantity(),
                 new Money(row.totalMinor(), row.currency()), status, row.payoutStatus(),
-                BookingStatus.cancellation(row.cancelStatus()), null);
+                BookingStatus.cancellation(row.cancelStatus()), reviewId);
     }
 
     private static ApiException notFound() {

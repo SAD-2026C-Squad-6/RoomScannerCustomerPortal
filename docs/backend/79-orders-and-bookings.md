@@ -17,7 +17,7 @@ PR 1 needs no Stripe account, so it can start now. It lets the search pages (#89
 My Bookings page show the seed's bookings from the real backend.
 
 **Not in PR 1:** cancel (`POST /orders/{id}/cancel`, needs the partner link in Sprint 4), payments, the booking
-command, reviews (`reviewId` is always `null` until the review module exists).
+command, reviews (`reviewId` and the Not Reviewed group: #127, `127-reviews-in-my-bookings-plan.md`).
 
 ## 2. Contract
 
