@@ -11,7 +11,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 - When you've done your part, tick it `[x]`. When a whole topic is finished, move it to **Done** with the date.
 - A new rule or decision goes into `docs/team-rules.md`, not here.
 
-**Last updated:** 25 Dec 2026
+**Last updated:** 26 Dec 2026
 
 ---
 
@@ -29,13 +29,13 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe, PR #150) and PR 3 (paid bookings to Team 11, PR #151), both in review; 6 small follow-ups listed | [Code notes](#code-notes) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
-| **Kiếm Minh** | Review PR #70 (contract lock 1). PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
+| **Kiếm Minh** | Recheck PRs #70 and #116 after changes (comments posted 25 Dec). PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Hùng again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
-| | #97 merged (24 Dec): Docker evidence on #83, and the two small follow-ups | [Code notes](#code-notes) |
+| | #97 merged. [#83 Docker evidence](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/83#issuecomment-8068349793) posted 25 Dec. Follow up on PR #153 after review | [Code notes](#code-notes) |
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
-| | Review PR #114 (#79 orders and My Bookings, backend reviewer), then PR #150 (#79 Stripe payments) and PR #151 (#117, paid bookings to Team 11; merges after #150 and #149) | [Code notes](#code-notes) |
-| | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
-| | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
+| | Recheck #114, #150 and #151 after changes (comments posted 25 Dec). #151 follows #150 and #149 | [Code notes](#code-notes) |
+| | Follow up on the account table checks (draft #156), nginx pin (#157) and CSRF exception (#158) after review | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
+| | Google sign-in (#128, draft #100) needs a shared sandbox. Coordinate activation resend (draft #159) with Nhật Anh and Tài | [Code notes](#code-notes) |
 | **Edward** | Review PR #150 (#79 Stripe, frontend use: the `POST /payments` answers); #114 is approved | [Code notes](#code-notes) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 needs a fix from Minh's review of 25 Dec, and so does #142 (#102) | [Seed and dev user](#seed-and-dev-user) |
@@ -180,15 +180,12 @@ line extended (13 Dec paging, the open list).
 
 - [ ] **Nhật Anh (#30):** update the PR #107 description, the card's evidence: it still lists `R__seed_1_reference.sql`,
   says other profiles get empty tables and quotes 138 tests (asked in Tài's approval, 21 Dec).
-- [ ] **Minh (#96, #97, #99 – #101), after #107:** `CpBackendApplicationTests.countriesComeFromTheDatabaseSortedByName`
-  on these branches adds VN and AU and expects AU first; now all 249 countries come from the migration, so it fails and the
-  file conflicts. When rebasing, take `dev`'s version and add back `defaultProfileHasTheRecipientLookupButNoDevIdentity`.
-  The other country inserts already use `ON CONFLICT DO NOTHING` (heads-up posted on PR #96, 21 Dec).
+- [x] **Minh, after #107:** #96 and #97 merged. Drafts #99, #100 and #101 use the same `CpBackendApplicationTests` as `dev`, including the country migration and default-profile checks.
 - [ ] **Tài (#79, Sprint 4 partner link):** the resend job reads only `kafka_request`, never the order or command status;
   the seed leaves B2 – B4 unfinished on purpose (#32 plan, PR #107).
 - [ ] **Everyone, before the demo and each `dev` run used as evidence:** `docker compose down -v`, then start
   again. Seed dates are set at loading time, and changing a seed file doesn't update rows that are already there.
-- [ ] **Minh:** Docker evidence on card #29 (#81 is merged, so it can be added now).
+- [x] **Minh:** [#29 Docker evidence](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921) posted 23 Dec. The default stack rejects anonymous access. A separate local dev JAR verified the seeded A1 fixture.
 
 ## Code notes
 
@@ -253,15 +250,10 @@ line extended (13 Dec paging, the open list).
   - Small conflicts, mostly "keep both": #114, #141, #149 and #140.
   - #149 needs #114's four new quote fields in `KafkaPartnerClient`, or the backend doesn't compile.
   - Still to rename in `PartnerClient.Quote`: `availableQuantity` → `quantityAvailable`, the contract's name.
-- [ ] **Minh (#99, before it leaves draft):** `ReviewController` uses `review.api`, `ReviewInput` and `ReviewFailures`, so
-  it will fail rule 2 of the module check (found by Nhật Anh, PR #142).
+- [x] **Minh (#99):** `ReviewController` now calls `ReviewWebInternalApi` in `review.service` and uses DTOs (draft `1ed1c35`). Recheck with #142 before merge.
 - [x] **Tài:** reply to Nhật Anh on his module-boundary findings (posted on card #102, 21 Dec): #74 goes ahead unchanged, option A with card #102
   (can he take it?), repositories stay in `repository/`, no Java Modules.
-- [ ] **Minh, before #88 merges (from the PR #90 review, 20 Dec; done in #96 at `4519ad8`, lands when #96 merges):** `AccountApi` exists only under the dev fixture, so
-  once notifications (#88) injects it the app won't start in any other profile, including the default context test in
-  CI. Add the real `emailOf` (reads `account.email_normalized` for the customer, every profile) in a small follow-up or
-  in #96, and remove `emailOf` from `SeededCustomerLookup` in the same change (or dev gets two beans). This also gives
-  A2 (the seeded Premium customer with the event favourites) an email in dev.
+- [x] **Minh (#71, #82):** PR #96 merged 23 Dec. `IdentityQueries` provides `AccountApi.emailOf` for #88 in every profile. `SeededCustomerLookup` implements only `DevCustomerLookup`.
 - [ ] **Nhật Anh (#88):** don't merge #88 before that real `emailOf` is on `dev`; if it's late, take `AccountApi`
   through `ObjectProvider` and treat a missing bean as "no address".
 - [ ] **Minh (Sprint 4, from the PR #91 review, 20 Dec):** five small points on the account tables; none blocked the
@@ -356,9 +348,9 @@ line extended (13 Dec paging, the open list).
 - [ ] **Edward (#108, from Minh's #96 follow-up):** `429 AUTH_RATE_LIMITED` on register, activate or refresh means
   nothing happened yet: keep what the customer was doing, show `Retry-After` and let them try again after it.
   `refreshOutcome` must not treat it as "unknown" (that ends the session), and `useActivate` needs a retry state.
-- [ ] **Sprint 4 (Minh with #88, Nhật Anh):** "resend activation email". If the email fails after registration, the
-  account stays pending and a new try gets `409 DUPLICATE_EMAIL`, so the customer is stuck for 24 h. Needs an endpoint
-  (or retry in #88's delivery) and a line in the contract.
+- [x] **Minh (#82):** [Session evidence](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/82#issuecomment-7998383699) posted 23 Dec and [profile evidence](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/83#issuecomment-8068349793) posted 25 Dec. Both used a test activation digest. Neither run tested email delivery.
+- [ ] **Minh (#128, draft PR #100):** keep the setup checklist ready. Live consent, sign-in and registration tests with Edward need a team-provided OAuth client and a confirmed HTTPS callback.
+- [ ] **Minh with Nhật Anh (#82 / #88, draft PR #159):** agree the activation timer and #111 rollout with Tài. Confirm #116, the persistent HTTPS key and the manual resend UI. Local Mailpit checks do not establish live delivery.
 - [x] **PR #97 (#83, Minh; Tài reviews backend, Edward the frontend side):** merged 24 Dec. Tài's first review 20 Dec: 88 tests pass merged with `dev`; every card #83 item is covered. Minh's fixes (21 Dec,
   `8497cf5`): the edit is saved before it is shown, at most 2 avatar decodes at once (`Retry-After` 1 s), `image/jpg`
   and bytes after the JPEG end accepted. For #87: on a 503 or a lost answer to the profile save, GET the profile
