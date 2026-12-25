@@ -62,6 +62,8 @@ cp:
     username: ${KAFKA_USERNAME:}
     password: ${KAFKA_PASSWORD:}
     ca-file: ${KAFKA_CA_FILE:}                              # Team 11's certificate (PEM), for SASL_SSL
+  search:                         # guests may search (contract §4), with a speed limit per visitor address
+    guest-limit-per-minute: ${CP_SEARCH_GUEST_LIMIT:60}     # calls to /cities, /search, /providers/{id}/rooms
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}

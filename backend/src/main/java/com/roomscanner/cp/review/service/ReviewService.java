@@ -26,9 +26,11 @@ class ReviewService implements ReviewInternalApi {
     private final ReviewIndex index;
     private final LocatorOutbox outbox;
     private final ReviewCursors cursors;
+    private final Clock clock;
 
     ReviewService(BookingPaymentApi bookings, ShardDirectory shards, ReviewRepository reviews,
-                  ReviewIndex index, LocatorOutbox outbox, ReviewCursors cursors) {
+                  ReviewIndex index, LocatorOutbox outbox, ReviewCursors cursors, Clock clock) {
+        this.clock = clock;
         this.bookings = bookings;
         this.shards = shards;
         this.reviews = reviews;
@@ -47,17 +49,25 @@ class ReviewService implements ReviewInternalApi {
             throw unavailable();
         }
         if (d == null || !owner.equals(d.customerId()) || !input.bookingRef().equals(d.bookingRef())
-                || d.eligible() == null || d.checkedAt() == null) throw unavailable();
+                || d.eligible() == null || d.checkedAt() == null || d.providerId() == null
+                || d.eligibleFrom() == null || d.timeZone() == null
+                || !ZoneId.getAvailableZoneIds().contains(d.timeZone())) throw unavailable();
+        var zone = ZoneId.of(d.timeZone());
+        boolean beforeStay;
+        try {
+            beforeStay = d.checkedAt().atZone(zone).toLocalDate().isBefore(d.eligibleFrom());
+        } catch (DateTimeException invalidTimestamp) {
+            throw unavailable();
+        }
         if (!d.eligible()) {
-            if (d.reason() == null || !DENIALS.contains(d.reason())) throw unavailable();
+            if (d.reason() == null || !DENIALS.contains(d.reason())
+                    || ("STAY_NOT_STARTED".equals(d.reason()) && !beforeStay)) throw unavailable();
             throw new ApiException(HttpStatus.FORBIDDEN, "REVIEW_NOT_ELIGIBLE", "This booking cannot be reviewed.",
                     List.of(new FieldIssue("bookingRef", d.reason())));
         }
-        if (d.providerId() == null || d.reason() != null || d.eligibleFrom() == null || d.timeZone() == null
-                || !ZoneId.getAvailableZoneIds().contains(d.timeZone())
-                || d.checkedAt().atZone(ZoneId.of(d.timeZone())).toLocalDate().isBefore(d.eligibleFrom())) {
+        // A future partner timestamp cannot move the local opening of a review forward.
+        if (d.reason() != null || beforeStay || LocalDate.now(clock.withZone(zone)).isBefore(d.eligibleFrom()))
             throw unavailable();
-        }
         if (!input.providerId().equals(d.providerId())) throw new ApiException(HttpStatus.BAD_REQUEST,
                 "VALIDATION_FAILED", "Check provider.", List.of(new FieldIssue("providerId", "booking_provider_mismatch")));
         return d;
