@@ -3,7 +3,10 @@ package com.roomscanner.cp.bookingpayment.service;
 import com.roomscanner.cp.bookingpayment.api.BookingPaymentApi;
 import com.roomscanner.cp.bookingpayment.api.PaySubscriptionRequest;
 import com.roomscanner.cp.bookingpayment.api.PremiumCheckout;
+import com.roomscanner.cp.bookingpayment.api.ReviewEligibility;
 import com.roomscanner.cp.shared.error.ApiException;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,6 +20,17 @@ import org.springframework.stereotype.Service;
 @Service
 @Conditional(DevPaymentStubCondition.Off.class)
 class UnavailableBookingPaymentApi implements BookingPaymentApi {
+    private final Optional<ReviewEligibilityService> eligibility;
+
+    UnavailableBookingPaymentApi(Optional<ReviewEligibilityService> eligibility) {
+        this.eligibility = eligibility;
+    }
+
+    @Override
+    public ReviewEligibility checkReviewEligibility(UUID owner, String ref) {
+        return eligibility.map(service -> service.check(owner, ref))
+                .orElseGet(() -> BookingPaymentApi.super.checkReviewEligibility(owner, ref));
+    }
 
     @Override
     public PremiumCheckout paySubscription(PaySubscriptionRequest request) {

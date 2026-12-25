@@ -15,7 +15,7 @@ import org.springframework.transaction.TransactionException;
 
 @Service
 @Profile("reviews")
-class RatingService implements RatingInternalApi, BookingReviewReadApi {
+class RatingService implements RatingReadApi, BookingReviewReadApi {
     private final ShardDirectory shards;
     private final RatingRepository data;
     private final RatingCache cache;
@@ -44,14 +44,14 @@ class RatingService implements RatingInternalApi, BookingReviewReadApi {
         Snapshot snapshot = guarded(() -> shards.read(shards.route(provider).number(), db -> {
             long version = data.version(db, provider);
             if (before != null && before.version() != version) throw new ReviewReadException(COMMENTS_CHANGED);
-            var hit = cache.get(provider, version);
+            var hit = version == 0 ? Optional.<Aggregate>empty() : cache.get(provider, version);
             Aggregate stats = hit.orElseGet(() -> data.calculate(db, provider, version));
             var comments = overall ? data.comments(db, provider, before == null ? null : before.time(),
                     before == null ? null : before.id(), limit + 1) : null;
             return new Snapshot(stats, hit.isEmpty(), comments);
         }));
         var aggregate = snapshot.summary();
-        if (snapshot.fill()) cache.put(aggregate);
+        if (snapshot.fill() && aggregate.version() > 0) cache.put(aggregate);
         var categories = aggregate.categories();
         var selected = new SubcategoriesDto(q.scope().contains(SERVICE) ? categories.service() : null,
                 q.scope().contains(FRIENDLINESS) ? categories.friendliness() : null,
@@ -72,7 +72,7 @@ class RatingService implements RatingInternalApi, BookingReviewReadApi {
         if (q == null || q.customerId() == null || q.bookings() == null || q.bookings().size() > 100
                 || new HashSet<>(q.bookings()).size() != q.bookings().size()) throw new ReviewReadException(INVALID_BOOKING_REVIEW_QUERY);
         for (var p : q.bookings()) {
-            if (p.providerId() == null || p.bookingRef() == null || p.bookingRef().isBlank() || p.bookingRef().length() > 64
+            if (p.providerId() == null || p.bookingRef() == null || p.bookingRef().isBlank() || p.bookingRef().codePointCount(0, p.bookingRef().length()) > 64
                     || p.bookingRef().contains("\0"))
                 throw new ReviewReadException(INVALID_BOOKING_REVIEW_QUERY);
         }

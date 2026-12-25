@@ -17,7 +17,7 @@ public final class ReviewInput {
     public static Create create(JsonNode body) {
         shape(body, "providerId", "bookingRef", "overall", "comment", "subcategories");
         String ref = text(body, "bookingRef");
-        if (ref.isBlank() || ref.length() > 64 || ref.contains("\0")) throw invalid("bookingRef");
+        if (ref.isBlank() || ref.codePointCount(0, ref.length()) > 64 || ref.contains("\0")) throw invalid("bookingRef");
         UUID provider = uuid(text(body, "providerId"));
         return new Create(provider, ref, new Change(stars(body, "overall"), comment(body), scores(body)));
     }

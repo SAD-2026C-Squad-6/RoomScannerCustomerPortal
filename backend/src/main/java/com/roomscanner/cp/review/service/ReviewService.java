@@ -1,5 +1,7 @@
 package com.roomscanner.cp.review.service;
 
+import com.roomscanner.cp.bookingpayment.api.BookingPaymentApi;
+import com.roomscanner.cp.bookingpayment.api.ReviewEligibility;
 import com.roomscanner.cp.review.api.*;
 import com.roomscanner.cp.review.dto.ReviewData.*;
 import com.roomscanner.cp.review.repository.*;
@@ -9,7 +11,6 @@ import com.roomscanner.cp.shared.error.ErrorResponse.FieldIssue;
 import java.time.*;
 import java.util.*;
 import java.util.function.Function;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,16 +20,16 @@ import org.springframework.stereotype.Service;
 @Profile("reviews")
 class ReviewService implements ReviewInternalApi {
     private static final Set<String> DENIALS = Set.of("STAY_NOT_STARTED","BOOKING_CANCELLED","NOT_CONFIRMED","NOT_OWNER");
-    private final ObjectProvider<BookingEligibilityApi> partner;
+    private final BookingPaymentApi bookings;
     private final ShardDirectory shards;
     private final ReviewRepository reviews;
     private final ReviewIndex index;
     private final LocatorOutbox outbox;
     private final ReviewCursors cursors;
 
-    ReviewService(ObjectProvider<BookingEligibilityApi> partner, ShardDirectory shards, ReviewRepository reviews,
+    ReviewService(BookingPaymentApi bookings, ShardDirectory shards, ReviewRepository reviews,
                   ReviewIndex index, LocatorOutbox outbox, ReviewCursors cursors) {
-        this.partner = partner;
+        this.bookings = bookings;
         this.shards = shards;
         this.reviews = reviews;
         this.index = index;
@@ -36,12 +37,10 @@ class ReviewService implements ReviewInternalApi {
         this.cursors = cursors;
     }
 
-    private BookingEligibilityApi.Decision verify(UUID owner, Create input) {
-        var api = partner.getIfAvailable();
-        if (api == null) throw unavailable();
-        BookingEligibilityApi.Decision d;
+    private ReviewEligibility verify(UUID owner, Create input) {
+        ReviewEligibility d;
         try {
-            d = api.check(owner, input.bookingRef());
+            d = bookings.checkReviewEligibility(owner, input.bookingRef());
         } catch (ApiException reply) {
             if ("NOT_FOUND".equals(reply.code())) throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Booking unavailable.");
             if ("PARTNER_TIMEOUT".equals(reply.code())) throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT", "Partner timed out.");

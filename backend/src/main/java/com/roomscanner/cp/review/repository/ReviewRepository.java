@@ -1,6 +1,7 @@
 package com.roomscanner.cp.review.repository;
 
 import com.roomscanner.cp.review.api.*;
+import com.roomscanner.cp.bookingpayment.api.ReviewEligibility;
 import com.roomscanner.cp.review.dto.ReviewData.*;
 import com.roomscanner.cp.review.repository.ReviewIndex.Event;
 import java.util.*;
@@ -26,7 +27,7 @@ public class ReviewRepository {
                 Long.class, provider.toString());
     }
 
-    public boolean insert(JdbcTemplate db, UUID id, BookingEligibilityApi.Decision proof, Change change) {
+    public boolean insert(JdbcTemplate db, UUID id, ReviewEligibility proof, Change change) {
         int count = db.update("""
                 INSERT INTO review(review_id,provider_id,customer_id,booking_ref,overall_stars,comment,eligibility_snapshot)
                 VALUES(?,?,?,?,?,?,?::jsonb) ON CONFLICT (provider_id,booking_ref) DO NOTHING
@@ -58,7 +59,7 @@ public class ReviewRepository {
                         SELECT ?,?,category_code,star_group,slot FROM feedback_option
                         WHERE option_code=? AND category_code=?
                         """, provider.toString(), id, code, category);
-                if (count != 1) throw new ReviewReadException(ReviewReadErrorCode.REVIEW_DATA_INTEGRITY);
+                if (count != 1) throw new ReviewReadException(ReviewReadErrorCode.REVIEW_READ_UNAVAILABLE);
             }
         });
     }

@@ -10,7 +10,8 @@ import com.roomscanner.cp.account.api.SessionLookup;
 import com.roomscanner.cp.review.api.*;
 import com.roomscanner.cp.review.dto.ReviewData.*;
 import com.roomscanner.cp.review.repository.*;
-import com.roomscanner.cp.review.service.*;
+import com.roomscanner.cp.shared.partner.PartnerClient;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import com.roomscanner.cp.shared.config.RedisConfig;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.security.*;
@@ -34,8 +35,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
-        "spring.flyway.locations=classpath:db/migration/core,classpath:db/review-prerequisite,classpath:db/migration/review-core",
-        "cp.auth.origin=https://portal.test", "CP_REVIEW_SERVICE_AUTH=test-only", "cp.review.relay-delay-ms=600000",
+        "cp.auth.origin=https://portal.test", "cp.review.relay-delay-ms=500",
         "REVIEW_DB_USER=test", "REVIEW_DB_PASSWORD=test"})
 @ActiveProfiles({"test", "reviews"})
 @Import(TestcontainersConfiguration.class)
@@ -67,14 +67,13 @@ class ReviewFlowTest {
         }
     }
 
-    @MockitoBean BookingEligibilityApi eligibility;
+    @MockitoBean PartnerClient eligibility;
     @MockitoBean SessionLookup sessions;
     @Autowired AccessTokens tokens;
     @Autowired ReviewInternalApi reviews;
     @Autowired RatingReadApi ratings;
     @Autowired BookingReviewReadApi bookings;
-    @Autowired ReviewIndex index;
-    @Autowired LocatorOutbox relay;
+    @MockitoSpyBean ReviewIndex index;
     @Autowired ShardDirectory shards;
     @Autowired JdbcTemplate core;
     @Autowired @Qualifier(RedisConfig.CACHE) StringRedisTemplate cache;
@@ -111,14 +110,33 @@ class ReviewFlowTest {
                 new Scores(new Score(service, List.of(feedback)), extra, extra)));
     }
 
-    BookingEligibilityApi.Decision proof(UUID provider, String ref, Instant checked) {
-        return new BookingEligibilityApi.Decision(ref, OWNER, provider, true,
+    PartnerClient.Eligibility proof(UUID provider, String ref, Instant checked) {
+        return new PartnerClient.Eligibility(ref, OWNER, provider, true,
                 LocalDate.of(2026,12,19), "Asia/Ho_Chi_Minh", null, checked);
     }
 
+    void saveBooking(UUID provider, String ref) {
+        // The FK needs an order. This fixture pairs an accepted order with a confirmed booking.
+        core.update("""
+                WITH booked AS (
+                    INSERT INTO booking_order (customer_id, provider_id, room_id, quote_id, quote_expires_at,
+                            check_in, check_out, property_time_zone, quantity, adults, children, membership_at_quote,
+                            subtotal_minor, total_minor, currency, room_snapshot, status, created_at)
+                    SELECT ?, ?, 'room-test', ?, '2026-12-10 01:15Z', '2026-12-19', '2026-12-21',
+                           'Asia/Ho_Chi_Minh', 1, 1, 0, 'STANDARD', 14000, 14000, 'USD', '{}',
+                           'ACCEPTED', '2026-12-10 01:00Z'
+                    WHERE NOT EXISTS (SELECT 1 FROM booking_mirror WHERE booking_ref = ?)
+                    RETURNING order_id
+                )
+                INSERT INTO booking_mirror (booking_ref, order_id, booking_status, partner_version,
+                                            original_payment_ref, confirmed_at)
+                SELECT ?, order_id, 'CONFIRMED', 1, ?, '2026-12-10 01:30Z' FROM booked
+                """, OWNER, provider.toString(), UUID.randomUUID().toString(), ref, ref, "test-payment-" + ref);
+    }
+
     void allow(UUID provider, String ref) {
-        core.update("INSERT INTO booking_mirror VALUES (?) ON CONFLICT DO NOTHING", ref);
-        when(eligibility.check(OWNER, ref)).thenReturn(proof(provider, ref, FIRST));
+        saveBooking(provider, ref);
+        when(eligibility.reviewEligibility(OWNER, ref)).thenReturn(proof(provider, ref, FIRST));
     }
 
     Review add(UUID provider, String ref, int overall, String comment, int service, String... feedback) {
@@ -195,7 +213,9 @@ class ReviewFlowTest {
     @Test
     void bookingLookupReadsBothShardsBeforeLocatorCatchesUp() {
         var b = add(B, "b", 1, null, 2);
-        when(eligibility.check(OWNER, "a")).thenReturn(proof(A, "a", FIRST));
+        allow(A, "a");
+        doThrow(new org.springframework.dao.DataAccessResourceFailureException("core temporarily down"))
+                .doCallRealMethod().when(index).apply(anyInt(), any());
         var a = reviews.create(OWNER, request(A, "a", 5, null, 1));
         assertThat(index.owned(OWNER, a.reviewId())).isEmpty();
         var keys = List.of(new BookingReviewKey(B,"b"), new BookingReviewKey(A,"a"), new BookingReviewKey(A,"missing"));
@@ -203,10 +223,10 @@ class ReviewFlowTest {
         assertThat(result).extracting(BookingReviewLookupDto::reviewId).containsExactly(b.reviewId(), a.reviewId(), null);
         assertThat(bookings.findActiveReviews(new BookingReviewQuery(UUID.randomUUID(), keys)))
                 .allMatch(row -> row.reviewId() == null);
-        core.update("INSERT INTO booking_mirror VALUES ('a')");
         shards.write(1, db -> db.update("UPDATE review_outbox SET available_at=now()"));
-        relay.relay();
-        assertThat(reviews.mine(OWNER, null).items()).hasSize(2);
+        // Exercise the scheduled retry itself with payments off, rather than calling it directly.
+        org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertThat(reviews.mine(OWNER, null).items()).hasSize(2));
         reviews.archive(OWNER, a.reviewId());
         index.apply(1, new ReviewIndex.Event(a.reviewId(), OWNER, A, "a",1,"ACTIVE"));
         assertThat(index.owned(OWNER, a.reviewId())).isEmpty();
@@ -218,40 +238,40 @@ class ReviewFlowTest {
 
     @Test
     void rejectsInconsistentProofAndHonoursLocalMidnight() {
+        saveBooking(B, "ref");
         Create input = request(A, "ref", 5, null, 2);
-        when(eligibility.check(OWNER, "ref")).thenReturn(null, proof(A, "ref", FIRST.minusSeconds(1)),
-                proof(B, "ref", FIRST), new BookingEligibilityApi.Decision("ref",OWNER,A,false,null,null,"NOT_OWNER",FIRST));
+        when(eligibility.reviewEligibility(OWNER, "ref")).thenReturn(null, proof(B, "ref", FIRST.minusSeconds(1)),
+                proof(B, "ref", FIRST), new PartnerClient.Eligibility("ref",OWNER,A,false,null,null,"NOT_OWNER",FIRST));
         for (var code : List.of("REVIEW_ELIGIBILITY_UNAVAILABLE","REVIEW_ELIGIBILITY_UNAVAILABLE",
                 "VALIDATION_FAILED","REVIEW_NOT_ELIGIBLE")) {
             assertThatThrownBy(() -> reviews.create(OWNER, input))
                     .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo(code));
         }
         assertThat(stats(null).totalReviews()).isZero();
-        assertThat(add(A, "ref", 5, null, 2).version()).isOne();
+        assertThat(add(A, "first-day", 5, null, 2).version()).isOne();
     }
 
     @Test
-    void ratingsRequireCustomerOrDedicatedServiceAndDoNotLeakPrivateFields() throws Exception {
+    void ratingsRequireCustomerAndDoNotLeakPrivateFields() throws Exception {
         add(A,"private",4,"public",5);
         String path = "/providers/" + A + "/rating-stats";
-        String auth = "X-Service-Auth";
+        var session = UUID.randomUUID();
+        var issued = tokens.issue(new CurrentPrincipal(OWNER,"CUSTOMER",session),1,Instant.now().plusSeconds(300));
+        when(sessions.active(OWNER,session,"CUSTOMER",1)).thenReturn(true);
+        String auth = "Authorization";
+        String token = "Bearer " + issued.value();
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
-        mvc.perform(get(path).header(auth,"wrong")).andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
-        mvc.perform(get(path).header(auth,"test-only","other")).andExpect(status().isUnauthorized());
-        mvc.perform(get(path).header(auth,"test-only").header("Authorization","Bearer bad"))
-                .andExpect(status().isUnauthorized());
-        mvc.perform(get("/reviews/me").header(auth,"test-only")).andExpect(status().isUnauthorized());
-        mvc.perform(get(path).header(auth,"test-only").param("scope","ROOM,ROOM"))
+        mvc.perform(get(path).header("X-Service-Auth", "test-only")).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header(auth,token).param("scope","ROOM,ROOM"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.overall").hasJsonPath()).andExpect(jsonPath("$.overall").isEmpty())
                 .andExpect(jsonPath("$.comments").isEmpty()).andExpect(jsonPath("$.subcategories.room.count").value(1));
-        var body = mvc.perform(get(path).header(auth,"test-only"))
+        var body = mvc.perform(get(path).header(auth,token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.comments[0].comment").value("public"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("customerId", "bookingRef", "version", "shard", OWNER.toString());
-        mvc.perform(get(path).header(auth,"test-only").param("scope","ROOM,"))
+        mvc.perform(get(path).header(auth,token).param("scope","ROOM,"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_SCOPE"));
-        mvc.perform(get(path).header(auth,"test-only").param("commentsLimit","0"))
+        mvc.perform(get(path).header(auth,token).param("commentsLimit","0"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_COMMENTS_LIMIT"));
     }
 
@@ -276,6 +296,9 @@ class ReviewFlowTest {
                     .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue()).contentType("application/json").content(bad))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         }
+        mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
+                .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue()).contentType("application/json"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         verifyNoInteractions(eligibility);
         allow(A, "abc");
         var body = mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
@@ -308,6 +331,45 @@ class ReviewFlowTest {
             assertThatThrownBy(() -> ratings.getRatingStats(invalid)).isInstanceOfSatisfying(ReviewReadException.class,
                     ex -> assertThat(ex.code()).isEqualTo(ReviewReadErrorCode.INVALID_CURSOR));
         }
+    }
+
+    @Test
+    void noReviewIsWrittenWhileTheBookingMirrorIsMissingOrContradictsThePartner() {
+        var input = request(A, "late", 5, null, 4);
+        when(eligibility.reviewEligibility(OWNER, "late")).thenReturn(proof(A, "late", FIRST));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThatThrownBy(() -> reviews.create(OWNER, input)).isInstanceOfSatisfying(ApiException.class,
+                    ex -> assertThat(ex.code()).isEqualTo("REVIEW_ELIGIBILITY_UNAVAILABLE"));
+            assertThat(stats(null).totalReviews()).isZero();
+            assertThat(reviews.mine(OWNER, null).items()).isEmpty();
+            if (attempt == 0) saveBooking(B, "late");
+        }
+    }
+
+    @Test
+    void partnerErrorsKeepTheirStatusWithoutForwardingPrivateDetails() {
+        var input = request(A, "failure", 4, null, 3);
+        for (var pair : Map.of("PARTNER_TIMEOUT", 504, "NOT_FOUND", 404, "UNAUTHORIZED", 502).entrySet()) {
+            doThrow(new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, pair.getKey(), "private details"))
+                    .when(eligibility).reviewEligibility(OWNER, "failure");
+            assertThatThrownBy(() -> reviews.create(OWNER, input)).isInstanceOfSatisfying(ApiException.class, ex -> {
+                assertThat(ex.status().value()).isEqualTo(pair.getValue());
+                assertThat(ex.getMessage()).doesNotContain("private details");
+            });
+        }
+        assertThat(stats(null).totalReviews()).isZero();
+    }
+
+    @Test
+    void untrustedShardVersionFailsClosedRatherThanReturningAnEmptyRating() {
+        var empty = ratings.getRatingStats(new RatingStatsQuery(A, null, null, null));
+        assertThat(empty.overall().count()).isZero();
+        assertThat(empty.subcategories().room().feedback()).hasSize(6);
+        add(A, "bad-version", 3, null, 4);
+        shards.write(1, db -> db.update("UPDATE provider_review_state SET statistics_version=0 WHERE provider_id=?",
+                A.toString()));
+        assertThatThrownBy(() -> stats(null)).isInstanceOfSatisfying(ReviewReadException.class,
+                ex -> assertThat(ex.code()).isEqualTo(ReviewReadErrorCode.REVIEW_READ_UNAVAILABLE));
     }
 
     @Test

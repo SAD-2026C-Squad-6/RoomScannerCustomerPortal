@@ -17,7 +17,6 @@ public final class ReviewFailures {
             var status = switch (ex.code()) {
                 case COMMENTS_CHANGED -> HttpStatus.CONFLICT;
                 case REVIEW_READ_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
-                case REVIEW_DATA_INTEGRITY -> HttpStatus.INTERNAL_SERVER_ERROR;
                 default -> HttpStatus.BAD_REQUEST;
             };
             throw new ApiException(status, ex.code().name(), "Review request could not be completed.");

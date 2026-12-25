@@ -66,7 +66,7 @@ class PaymentApiSelectionTest {
 
     @Test
     void theFallbackRefusesWithTheContractError() {
-        BookingPaymentApi fallback = new UnavailableBookingPaymentApi();
+        BookingPaymentApi fallback = new UnavailableBookingPaymentApi(java.util.Optional.empty());
         PaySubscriptionRequest request =
                 new PaySubscriptionRequest(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
 

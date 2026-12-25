@@ -44,7 +44,7 @@ public class RatingRepository {
         var categories = new SubcategoriesDto(category("SERVICE", scores, feedback, overall.count()),
                 category("FRIENDLINESS", scores, feedback, overall.count()),
                 category("ROOM", scores, feedback, overall.count()));
-        if (version == 0 && overall.count() != 0) throw new ReviewReadException(ReviewReadErrorCode.REVIEW_DATA_INTEGRITY);
+        if (version == 0 && overall.count() != 0) throw new ReviewReadException(ReviewReadErrorCode.REVIEW_READ_UNAVAILABLE);
         return new Aggregate(provider, version, overall, categories);
     }
 
@@ -52,7 +52,7 @@ public class RatingRepository {
                                          Map<String, List<FeedbackStatsDto>> options, long total) {
         var summary = scores.getOrDefault(category, new RatingSummaryDto(null, 0));
         var rows = options.getOrDefault(category, List.of());
-        if (summary.count() != total || rows.size() != 6) throw new ReviewReadException(ReviewReadErrorCode.REVIEW_DATA_INTEGRITY);
+        if (summary.count() != total || rows.size() != 6) throw new ReviewReadException(ReviewReadErrorCode.REVIEW_READ_UNAVAILABLE);
         return new SubcategoryStatsDto(summary.average(), total, rows);
     }
 
