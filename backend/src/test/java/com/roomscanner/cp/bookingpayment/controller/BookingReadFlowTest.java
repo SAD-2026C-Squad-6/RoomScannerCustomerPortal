@@ -184,6 +184,21 @@ class BookingReadFlowTest {
                         contains("REQUESTED")));
     }
 
+    @Test
+    @Transactional
+    void aNewPaymentCountsOverAFailedOneFromTheSameMoment() throws Exception {
+        jdbc.update("""
+                INSERT INTO payment_attempt (payment_id, order_id, gateway, idempotency_key, amount_minor, currency,
+                                             status, created_at)
+                SELECT '00000000-0000-4000-8000-000000000001', order_id, gateway, gen_random_uuid(), amount_minor,
+                       currency, 'CREATED', created_at
+                  FROM payment_attempt WHERE order_id = ?::uuid
+                """, b(1));
+        mvc.perform(liv.get("/orders/" + b(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentStatus").value("PENDING"));
+    }
+
     private void cancelCommand(int booking, String status, String ago) {
         jdbc.update("INSERT INTO booking_command (order_id, kind, status, created_at) "
                 + "VALUES (?::uuid, 'CANCEL', ?, now() - ?::interval)", b(booking), status, ago);

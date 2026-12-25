@@ -99,6 +99,13 @@
             <artifactId>s3</artifactId>
         </dependency>
 
+        <!-- Stripe's hosted payment page, test mode only (#79). Not managed by Spring Boot, so it has a version. -->
+        <dependency>
+            <groupId>com.stripe</groupId>
+            <artifactId>stripe-java</artifactId>
+            <version>35.0.0</version>
+        </dependency>
+
         <!-- /actuator/health -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

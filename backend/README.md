@@ -63,6 +63,41 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 
+## Try a payment
+
+**Without Stripe (the `dev` profile).** Nothing to set up. Payments for bookings and Premium go straight to the result page
+and succeed after 3 seconds. Set `CP_PAYMENT_STUB_OUTCOME=FAILED` to see a declined card instead.
+
+**With Stripe's real test page.** Test mode only: no money moves, and the backend refuses to start with a live key.
+
+1. Install the Stripe CLI once: `winget install Stripe.StripeCli`, open a new terminal, then `stripe login`.
+2. Leave this running. It passes Stripe's messages to your PC and prints a secret that starts with `whsec_`:
+   ```bash
+   stripe listen --events checkout.session.completed,checkout.session.expired,payment_intent.payment_failed --forward-to localhost:8080/webhooks/stripe
+   ```
+3. Start the backend with your own keys (ask Tài for a test key; never commit one):
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE = "dev"
+   $env:CP_PAYMENT_STUB = "false"
+   $env:STRIPE_SECRET_KEY = "sk_test_..."
+   $env:STRIPE_WEBHOOK_SECRET = "whsec_..."
+   .\mvnw.cmd spring-boot:run
+   ```
+
+In the Docker stack, put `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `infra/.env` instead. Without them, payments
+answer `502 PAYMENT_GATEWAY_UNAVAILABLE`.
+
+| Test card (any future date, any CVC) | Result |
+|---|---|
+| `4242 4242 4242 4242` | paid |
+| `4000 0000 0000 9995` | declined: insufficient funds |
+| `4000 0000 0000 0069` | declined: expired card |
+| `4000 0000 0000 0127` | declined: wrong CVC |
+
+A page closes when the 15-minute price hold ends (Premium: 30 minutes). If `stripe listen` was off, the backend asks Stripe
+itself at that moment, so a paid booking is still recorded. How it works:
+[79-pr2-stripe-plan.md](../docs/backend/79-pr2-stripe-plan.md) §3.
+
 ## Build and test
 
 ```bash

@@ -75,6 +75,8 @@ class BrowserSecurity {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/db", "/auth/csrf", "/auth/activate",
                                 "/countries", "/cities", "/search", "/providers/*/rooms").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh").permitAll()
+                        // Stripe is not signed in: StripeWebhookService checks its signature (#79).
+                        .requestMatchers(HttpMethod.POST, "/webhooks/stripe").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
                         .requestMatchers("/admin/events", "/admin/events/*").hasRole("ADMIN")
                         .requestMatchers("/customers/me", "/customers/me/avatar", "/providers/*/rating-stats",
@@ -82,7 +84,7 @@ class BrowserSecurity {
                                 "/events/*/favorite", "/reviews", "/reviews/*", "/bookings/me", "/orders",
                                 "/orders/*", "/orders/*/cancel", "/payments", "/notifications",
                                 "/notifications/*/read").hasRole("CUSTOMER")
-                        // Webhooks, partner ingress and WebSocket need separate trust checks from their owners.
+                        // Partner ingress and WebSocket need separate trust checks from their owners.
                         .anyRequest().denyAll()).build();
     }
 

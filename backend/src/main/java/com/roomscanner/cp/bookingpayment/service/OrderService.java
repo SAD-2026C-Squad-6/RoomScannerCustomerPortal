@@ -20,6 +20,7 @@ import jakarta.annotation.PreDestroy;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
@@ -100,8 +101,10 @@ class OrderService implements OrderInternalApi {
         checkQuote(quote, request, tier);
 
         Price price = quote.price();
+        // As the database keeps it, so this answer and GET /orders/{orderId} show the same moment.
+        Instant expiresAt = quote.expiresAt().truncatedTo(ChronoUnit.MICROS);
         BookingOrder order = save(BookingOrder.draft(customerId, quote.providerId(), quote.roomId(),
-                quote.quoteId(), quote.expiresAt(), request.checkIn(), request.checkOut(), quote.timeZone(),
+                quote.quoteId(), expiresAt, request.checkIn(), request.checkOut(), quote.timeZone(),
                 request.quantity(), request.adults(), request.children(), tier.name(),
                 quote.discountPolicy() == null ? null : quote.discountPolicy().packageId(),
                 quote.discountPolicy() == null ? null : quote.discountPolicy().version(),
@@ -111,7 +114,7 @@ class OrderService implements OrderInternalApi {
         return new OrderResponse(order.getOrderId(), order.getStatus(), quote.providerId(), quote.providerName(),
                 quote.roomId(), quote.roomName(), request.checkIn(), request.checkOut(), quote.nights(),
                 request.quantity(), request.adults(), request.children(), quote.timeZone(), tier.name(),
-                new PriceResponse(price.subtotal(), price.discount(), price.total()), quote.expiresAt());
+                new PriceResponse(price.subtotal(), price.discount(), price.total()), expiresAt);
     }
 
     /**

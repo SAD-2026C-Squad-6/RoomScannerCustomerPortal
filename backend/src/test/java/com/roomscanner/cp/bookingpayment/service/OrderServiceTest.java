@@ -113,6 +113,20 @@ class OrderServiceTest {
         assertThat(response.expiresAt()).isEqualTo(EXPIRES);
     }
 
+    /** PostgreSQL keeps microseconds, so the answer must not show more than what is read back later. */
+    @Test
+    void theExpiryIsAnsweredAsItIsSaved() {
+        Quote q = standardQuote();
+        given(partner.quote(any())).willReturn(new Quote(q.quoteId(), q.roomId(), q.providerId(), q.providerName(),
+                q.roomName(), q.roomType(), q.images(), q.timeZone(), q.nights(), q.availableQuantity(), q.price(),
+                q.discountPolicy(), EXPIRES.plusNanos(1_234)));
+
+        OrderResponse response = service.create(CUSTOMER, request(1, 2, 0));
+
+        assertThat(response.expiresAt()).isEqualTo(EXPIRES.plusNanos(1_000));
+        assertThat(savedOrder().getQuoteExpiresAt()).isEqualTo(response.expiresAt());
+    }
+
     @Test
     void premiumGetsThePackage() {
         given(premium.tierOf(CUSTOMER)).willReturn(MembershipTier.PREMIUM);

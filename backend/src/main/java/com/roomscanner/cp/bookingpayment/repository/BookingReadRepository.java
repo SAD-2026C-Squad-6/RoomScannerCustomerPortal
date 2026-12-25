@@ -23,13 +23,13 @@ public class BookingReadRepository {
             LEFT JOIN LATERAL (
                 SELECT p.status, p.failure_reason FROM payment_attempt p
                 WHERE p.order_id = o.order_id
-                ORDER BY p.created_at DESC LIMIT 1
+                ORDER BY p.created_at DESC, p.status = 'FAILED', p.payment_id DESC LIMIT 1
             ) pa ON true
             LEFT JOIN LATERAL (
                 SELECT r.status FROM return_payout r
                 JOIN payment_attempt p ON p.payment_id = r.payment_id
                 WHERE p.order_id = o.order_id
-                ORDER BY r.updated_at DESC LIMIT 1
+                ORDER BY r.updated_at DESC, r.status = 'FAILED', r.return_payout_id DESC LIMIT 1
             ) rp ON true
             LEFT JOIN LATERAL (
                 SELECT c.status FROM booking_command c

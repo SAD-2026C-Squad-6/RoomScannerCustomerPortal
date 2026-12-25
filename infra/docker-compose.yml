@@ -16,6 +16,9 @@ services:
       CP_LOCAL_KEY_DIR: /app/keys
       CP_ACCESS_KEY: ${CP_ACCESS_KEY:-}
       CP_PASSPORT_KEY: ${CP_PASSPORT_KEY:-}
+      CP_FRONTEND_URL: ${CP_BROWSER_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}   # where Stripe sends the browser back to
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}           # Stripe test key (#79); empty: payments answer 502
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       CORE_DB_HOST: core-db
       CORE_DB_PORT: "5432"
       CORE_DB_NAME: ${CORE_DB_NAME}
