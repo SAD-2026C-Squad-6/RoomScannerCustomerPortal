@@ -44,7 +44,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 class PaymentService implements PaymentInternalApi {
 
-    static final Money PREMIUM_PRICE = new Money(10_000, "USD"); // USD 100 a year, never from the caller
+    private static final String CURRENCY = "USD"; // the only one we charge in (contract 7b)
+    static final Money PREMIUM_PRICE = new Money(10_000, CURRENCY); // USD 100 a year, never from the caller
     static final Duration PREMIUM_PAGE_OPEN_FOR = Duration.ofMinutes(30);
     /**
      * When Stripe closes the page by itself, counted from the attempt so a retry sends the same value. Stripe wants at
@@ -58,7 +59,7 @@ class PaymentService implements PaymentInternalApi {
     /** The page to send the browser to; no url when the payment already has a result. */
     private record Checkout(PaymentAttempt attempt, String url) {}
 
-    private record Target(String title, String resultUrl, String cancelledUrl, Instant closesAt, Map<String, String> metadata) {}
+    private record Target(String title, String resultUrl, String cancelledUrl, Instant closesAt) {}
 
     private final PaymentAttemptRepository attempts;
     private final PaymentGateway gateway;
@@ -94,8 +95,7 @@ class PaymentService implements PaymentInternalApi {
         OrderToPay order = found.order();
         String result = frontendUrl + "/payment/result?orderId=" + id;
         Checkout checkout = open(found.attempt(), new Target(order.roomName() + " at " + order.providerName(),
-                result, result + "&cancelled=true", order.expiresAt(),
-                Map.of("purpose", "BOOKING", "orderId", id.toString(), "idempotencyKey", key.toString())));
+                result, result + "&cancelled=true", order.expiresAt()));
         PaymentAttempt attempt = checkout.attempt();
         if (attempt.isSucceeded()) {
             throw alreadyPaid();
@@ -119,8 +119,12 @@ class PaymentService implements PaymentInternalApi {
             return new OrderAttempt(order, own.get());
         }
         if (!order.expiresAt().isAfter(clock.instant())) {
-            throw new ApiException(HttpStatus.CONFLICT, "ORDER_EXPIRED",
-                    "This price hold has expired. Please choose the room again.");
+            throw orderExpired();
+        }
+        if (!CURRENCY.equals(order.total().currency())) {
+            // Every price is in USD since 24 Dec, and PP pays back in it. The customer's way on is a new price too.
+            log.warn("Order {} costs {} and can't be paid: only {} is allowed", orderId, order.total(), CURRENCY);
+            throw orderExpired();
         }
         if (own.isEmpty() && live.isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_IN_PROGRESS",
@@ -135,7 +139,7 @@ class PaymentService implements PaymentInternalApi {
     @Transactional(propagation = Propagation.NEVER)
     public PremiumCheckout payPremium(PaySubscriptionRequest request) {
         UUID subscriptionId = request.subscriptionId();
-        // Derived, so a Premium key can never be the same as a booking's (#33 §4.2).
+        // Derived, so the same key sent for a booking and for Premium gives two payments (#33 §4.2).
         UUID key = UUID.nameUUIDFromBytes(("PREMIUM:" + request.purchaseKey()).getBytes(StandardCharsets.UTF_8));
         PaymentAttempt attempt = attempts.findByKey(key).orElseGet(() -> {
             try {
@@ -144,14 +148,25 @@ class PaymentService implements PaymentInternalApi {
                 return attempts.findByKey(key).orElseThrow(() -> e); // a double click: the other request saved it
             }
         });
+        // However we found it: a browser can send this key for a booking too, and then the page is that booking's.
+        if (!subscriptionId.equals(attempt.subscriptionId())) {
+            throw keyAlreadyUsed();
+        }
         String result = frontendUrl + "/premium/result";
         Checkout checkout = open(attempt, new Target("RoomScanner Premium, 1 year", result, result + "?cancelled=true",
-                attempt.createdAt().plus(PREMIUM_PAGE_OPEN_FOR), Map.of("purpose", "PREMIUM",
-                        "subscriptionId", subscriptionId.toString(), "idempotencyKey", key.toString())));
+                attempt.createdAt().plus(PREMIUM_PAGE_OPEN_FOR)));
         return new PremiumCheckout(checkout.url(), checkout.url() == null ? null : checkout.attempt().checkoutExpiresAt());
     }
 
     // ---- Both
+
+    /** What we give Stripe with the page. It comes back in every message, which may only settle this payment. */
+    static Map<String, String> metadataOf(PaymentAttempt attempt) {
+        String key = attempt.idempotencyKey().toString();
+        return attempt.orderId() != null
+                ? Map.of("purpose", "BOOKING", "orderId", attempt.orderId().toString(), "idempotencyKey", key)
+                : Map.of("purpose", "PREMIUM", "subscriptionId", attempt.subscriptionId().toString(), "idempotencyKey", key);
+    }
 
     private Checkout open(PaymentAttempt attempt, Target target) {
         if (attempt.isSucceeded() || attempt.isFailed()) {
@@ -174,7 +189,7 @@ class PaymentService implements PaymentInternalApi {
         }
         Page page = gateway.open(new PageRequest(attempt.idempotencyKey(), attempt.amount(), target.title(),
                 target.resultUrl(), target.cancelledUrl(), attempt.createdAt().plus(STRIPE_KEEPS_PAGE_FOR),
-                target.metadata()));
+                metadataOf(attempt)));
         attempts.markOpened(attempt.paymentId(), page.sessionId(), target.closesAt());
         // Not opened by us? Then a double click saved the same page, or the payment already has a result.
         PaymentAttempt now = reload(attempt);
@@ -212,6 +227,11 @@ class PaymentService implements PaymentInternalApi {
 
     private static ApiException orderNotFound() {
         return new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "We couldn't find this order.");
+    }
+
+    private static ApiException orderExpired() {
+        return new ApiException(HttpStatus.CONFLICT, "ORDER_EXPIRED",
+                "This price hold has expired. Please choose the room again.");
     }
 
     private static ApiException alreadyPaid() {

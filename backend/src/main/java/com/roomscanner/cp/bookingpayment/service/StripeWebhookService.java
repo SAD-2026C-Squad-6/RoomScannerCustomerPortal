@@ -2,17 +2,16 @@ package com.roomscanner.cp.bookingpayment.service;
 
 import com.roomscanner.cp.bookingpayment.repository.PaymentAttempt;
 import com.roomscanner.cp.bookingpayment.repository.PaymentAttemptRepository;
+import com.roomscanner.cp.bookingpayment.service.PaymentGateway.PageState;
+import com.roomscanner.cp.bookingpayment.service.PaymentGateway.Status;
 import com.roomscanner.cp.shared.error.ApiException;
-import com.roomscanner.cp.shared.money.Money;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.net.Webhook;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -41,16 +40,18 @@ class StripeWebhookService implements StripeWebhookInternalApi {
     private static final Set<String> OURS = Set.of(COMPLETED, EXPIRED, DECLINED);
 
     private final PaymentAttemptRepository attempts;
+    private final PaymentGateway gateway;
     private final PaymentResults results;
     private final TransactionTemplate transaction;
     private final ObjectMapper json;
     private final String secret;
     private final Clock clock;
 
-    StripeWebhookService(PaymentAttemptRepository attempts, PaymentResults results,
+    StripeWebhookService(PaymentAttemptRepository attempts, PaymentGateway gateway, PaymentResults results,
             PlatformTransactionManager transactions, ObjectMapper json,
             @Value("${cp.stripe.webhook-secret:}") String secret, Clock clock) {
         this.attempts = attempts;
+        this.gateway = gateway;
         this.results = results;
         this.transaction = new TransactionTemplate(transactions);
         this.json = json;
@@ -66,10 +67,19 @@ class StripeWebhookService implements StripeWebhookInternalApi {
         if (!OURS.contains(type)) {
             return;
         }
+        JsonNode object = event.path("data").path("object");
+        Optional<PaymentAttempt> found = find(object);
+        if (found.isEmpty()) {
+            // For example from "stripe trigger", or a teammate's payment on the same Stripe account.
+            log.info("Stripe event {} is not about one of our payments", event.path("id").asString());
+            return;
+        }
         // The event id and everything it changes are saved together. An error rolls back both, we answer 500, and
         // Stripe sends the event again.
         try {
-            transaction.executeWithoutResult(status -> apply(event, type, sha256(body)));
+            PageState paid = COMPLETED.equals(type) ? paidPage(found.get(), object) : null; // no transaction is open yet
+            transaction.executeWithoutResult(status ->
+                    apply(found.get().paymentId(), event, type, sha256(body), paid));
         } catch (RuntimeException e) {
             // Money may have been taken, so this must be visible in our log too.
             log.error("Stripe event {} ({}) was not saved: {}", event.path("id").asString(), type, e.toString());
@@ -94,25 +104,31 @@ class StripeWebhookService implements StripeWebhookInternalApi {
         }
     }
 
-    private void apply(JsonNode event, String type, byte[] hash) {
-        JsonNode object = event.path("data").path("object");
-        Optional<PaymentAttempt> found = find(object);
-        if (found.isEmpty()) {
-            // For example from "stripe trigger", or a teammate's payment on the same Stripe account.
-            log.info("Stripe event {} is not about one of our payments", event.path("id").asString());
-            return;
+    /**
+     * The paid page as Stripe has it now; {@code null} when there is nothing to record. The message only has the time it
+     * was written. PP compares the time of the charge with the quote's deadline, so it is read the same way as
+     * everywhere else: whoever sees the payment first, PP gets the same time.
+     */
+    private PageState paidPage(PaymentAttempt attempt, JsonNode session) {
+        if (attempt.isSucceeded() || !"paid".equals(text(session, "payment_status"))) {
+            return null;
         }
-        UUID paymentId = found.get().paymentId();
+        PageState page = gateway.read(text(session, "id"));
+        if (page.status() != Status.PAID) {
+            throw new IllegalStateException("Payment " + attempt.paymentId() + ": Stripe's page is " + page.status());
+        }
+        return page;
+    }
+
+    private void apply(UUID paymentId, JsonNode event, String type, byte[] hash, PageState paid) {
+        JsonNode object = event.path("data").path("object");
         if (!attempts.recordStripeEvent(event.path("id").asString(), hash, summary(event, type, object), clock.instant())) {
             return; // the same event again
         }
         switch (type) {
             case COMPLETED -> {
-                if ("paid".equals(object.path("payment_status").asString(""))) {
-                    results.paid(paymentId, object.path("payment_intent").asString(),
-                            new Money(object.path("amount_total").asLong(),
-                                    object.path("currency").asString().toUpperCase(Locale.ROOT)),
-                            Instant.ofEpochSecond(event.path("created").asLong()));
+                if (paid != null) {
+                    results.apply(paymentId, paid);
                 }
             }
             case EXPIRED -> results.failed(paymentId, PaymentResults.EXPIRED);
@@ -127,13 +143,28 @@ class StripeWebhookService implements StripeWebhookInternalApi {
     private Optional<PaymentAttempt> find(JsonNode object) {
         String id = text(object, "id");
         Optional<PaymentAttempt> bySession = id == null ? Optional.empty() : attempts.findBySession(id);
-        return bySession.or(() -> {
-            String key = text(object.path("metadata"), "idempotencyKey");
-            try {
-                return key == null ? Optional.empty() : attempts.findByKey(UUID.fromString(key));
-            } catch (IllegalArgumentException e) {
-                return Optional.empty();
+        return bySession.or(() -> byMetadata(object.path("metadata")));
+    }
+
+    /**
+     * For a declined card, and for a page whose id we never saved. The key alone is not enough: the message must also
+     * name the same order or purchase, so one can never settle the other.
+     */
+    private Optional<PaymentAttempt> byMetadata(JsonNode metadata) {
+        String key = text(metadata, "idempotencyKey");
+        Optional<PaymentAttempt> found;
+        try {
+            found = key == null ? Optional.empty() : attempts.findByKey(UUID.fromString(key));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        return found.filter(attempt -> {
+            boolean same = PaymentService.metadataOf(attempt).entrySet().stream()
+                    .allMatch(ours -> ours.getValue().equals(text(metadata, ours.getKey())));
+            if (!same) {
+                log.error("A Stripe message has the key of payment {} but is about something else", attempt.paymentId());
             }
+            return same;
         });
     }
 

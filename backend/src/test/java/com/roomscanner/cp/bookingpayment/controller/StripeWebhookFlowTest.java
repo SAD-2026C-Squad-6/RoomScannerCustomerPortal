@@ -30,7 +30,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** {@code POST /webhooks/stripe} (contract 7i) with bodies signed like Stripe's: no sign-in, no CSRF, no Origin. */
 class StripeWebhookFlowTest extends PaymentTestBase {
 
-    private static final long PAID_AT = Instant.now().getEpochSecond() - 5;
+    private static final long PAID_AT = Instant.now().getEpochSecond() - 10;
+    /** Stripe writes its message a little after the charge. Only the charge's time may be kept. */
+    private static final long SENT_AT = PAID_AT + 5;
 
     @Autowired
     MockMvc mvc;
@@ -43,6 +45,7 @@ class StripeWebhookFlowTest extends PaymentTestBase {
 
     private UUID key;
     private String session;
+    private UUID subscription; // null: the payment is for the order
 
     @BeforeEach
     void anOpenPage() {
@@ -52,7 +55,7 @@ class StripeWebhookFlowTest extends PaymentTestBase {
 
     @Test
     void aPaidBookingIsQueuedForThePartner() throws Exception {
-        send(completed("evt_1", 12_600)).andExpect(status().isOk());
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
 
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
         assertThat(jdbc.queryForObject("SELECT succeeded_at FROM payment_attempt WHERE idempotency_key = ?",
@@ -83,8 +86,8 @@ class StripeWebhookFlowTest extends PaymentTestBase {
 
     @Test
     void theSameEventTwiceIsAppliedOnce() throws Exception {
-        send(completed("evt_1", 12_600)).andExpect(status().isOk());
-        send(completed("evt_1", 12_600)).andExpect(status().isOk());
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
         assertThat(commands(order)).isEqualTo(1);
         assertThat(events()).isEqualTo(1);
     }
@@ -95,7 +98,7 @@ class StripeWebhookFlowTest extends PaymentTestBase {
         try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
             var task = (java.util.concurrent.Callable<Integer>) () -> {
                 start.await();
-                return send(completed("evt_1", 12_600)).andReturn().getResponse().getStatus();
+                return send(pays("evt_1", 12_600)).andReturn().getResponse().getStatus();
             };
             Future<Integer> one = threads.submit(task);
             Future<Integer> two = threads.submit(task);
@@ -109,7 +112,7 @@ class StripeWebhookFlowTest extends PaymentTestBase {
     void paidAfterTheQuoteEndedStillCounts() throws Exception { // Minh, #70 review: paid at 29, webhook at 36
         createdMinutesAgo(key, 36);
         quoteEnded(order);
-        send(completed("evt_1", 12_600)).andExpect(status().isOk());
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
         assertThat(orderStatus(order)).isEqualTo("PAID");
     }
@@ -121,13 +124,13 @@ class StripeWebhookFlowTest extends PaymentTestBase {
         assertThatThrownBy(() -> payments.payOrder(LIV, order.toString(), key)).hasMessageContaining("already paid");
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
 
-        send(completed("evt_1", 12_600)).andExpect(status().isOk());
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
         assertThat(commands(order)).isEqualTo(1);
     }
 
     @Test
     void nothingChangesAPaidPaymentAgain() throws Exception {
-        send(completed("evt_1", 12_600)).andExpect(status().isOk());
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
         send(expired("evt_2")).andExpect(status().isOk());
         send(declined("evt_3", "card_declined", "insufficient_funds")).andExpect(status().isOk());
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
@@ -138,7 +141,7 @@ class StripeWebhookFlowTest extends PaymentTestBase {
         send(declined("evt_1", "card_declined", "insufficient_funds")).andExpect(status().isOk());
         assertThat(attempt(key)).isEqualTo("PENDING | card_declined: insufficient_funds");
 
-        send(completed("evt_2", 12_600)).andExpect(status().isOk());
+        send(pays("evt_2", 12_600)).andExpect(status().isOk());
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
     }
 
@@ -166,7 +169,7 @@ class StripeWebhookFlowTest extends PaymentTestBase {
 
     @Test
     void theWrongAmountIs500AndNothingIsSaved() throws Exception {
-        send(completed("evt_1", 100)).andExpect(status().isInternalServerError());
+        send(pays("evt_1", 100)).andExpect(status().isInternalServerError());
         assertThat(attempt(key)).isEqualTo("PENDING");
         assertThat(orderStatus(order)).isEqualTo("DRAFT");
         assertThat(events()).isZero(); // so Stripe's repeat is tried again
@@ -191,69 +194,146 @@ class StripeWebhookFlowTest extends PaymentTestBase {
 
     @Test
     void anAttemptWhosePageWasNeverSavedIsFoundByItsKey() throws Exception {
-        jdbc.update("UPDATE payment_attempt SET status = 'CREATED', checkout_session_id = NULL, "
-                + "checkout_expires_at = NULL WHERE idempotency_key = ?", key);
-        send(completed("evt_1", 12_600)).andExpect(status().isOk());
+        pageNeverSaved();
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
     }
 
     @Test
     void premiumStartsWhenPaidAndFailsWhenExpired() throws Exception {
-        UUID paid = pendingPurchase(UUID.randomUUID());
-        key = openPage(null, paid, 10_000);
-        session = "cs_test_" + key;
-        send(completed("evt_1", 10_000)).andExpect(status().isOk());
+        UUID paid = premiumPage();
+        send(pays("evt_1", 10_000)).andExpect(status().isOk());
         assertThat(purchase(paid)).isEqualTo("PAID | pi_t_1");
 
-        UUID unpaid = pendingPurchase(UUID.randomUUID());
-        key = openPage(null, unpaid, 10_000);
-        session = "cs_test_" + key;
+        UUID unpaid = premiumPage();
         send(expired("evt_2")).andExpect(status().isOk());
         assertThat(purchase(unpaid)).isEqualTo("FAILED | checkout_expired");
     }
 
     @Test
     void whenPremiumFailsNothingIsSavedAndTheRepeatWorks() throws Exception {
-        UUID subscription = pendingPurchase(UUID.randomUUID());
-        key = openPage(null, subscription, 10_000);
-        session = "cs_test_" + key;
+        premiumPage();
         doThrow(new IllegalStateException("database down")).when(premium).activate(any());
 
-        send(completed("evt_1", 10_000)).andExpect(status().isInternalServerError());
+        send(pays("evt_1", 10_000)).andExpect(status().isInternalServerError());
         assertThat(attempt(key)).isEqualTo("PENDING");
         assertThat(events()).isZero();
 
         reset(premium);
-        send(completed("evt_1", 10_000)).andExpect(status().isOk());
+        send(pays("evt_1", 10_000)).andExpect(status().isOk());
         assertThat(purchase(subscription)).isEqualTo("PAID | pi_t_1");
+    }
+
+    // ---- The time paid, and Stripe's own answer (Minh, #150 review)
+
+    @Test
+    void anAlreadyRecordedPaymentNeedsNoAnswerFromStripe() throws Exception {
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
+        stripe.down = true;
+        send(pays("evt_2", 12_600)).andExpect(status().isOk());
+        assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
+    }
+
+    @Test
+    void whenStripeDoesNotAnswerNothingIsSavedAndTheRepeatWorks() throws Exception {
+        String message = pays("evt_1", 12_600);
+        stripe.down = true;
+        send(message).andExpect(status().isInternalServerError());
+        assertThat(attempt(key)).isEqualTo("PENDING");
+        assertThat(events()).isZero();
+
+        stripe.down = false;
+        send(message).andExpect(status().isOk());
+        assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
+    }
+
+    @Test
+    void aPaidMessageThatStripesPageDoesNotConfirmIsNotApplied() throws Exception {
+        stripe.openPage(session);
+        send(completed("evt_1", 12_600)).andExpect(status().isInternalServerError());
+        assertThat(attempt(key)).isEqualTo("PENDING");
+        assertThat(events()).isZero();
+    }
+
+    // ---- A message found by its key must also name the same order or purchase (Minh, #150 review)
+
+    @Test
+    void aBookingsMessageNeverSettlesAPremiumPurchase() throws Exception {
+        UUID purchase = premiumPage();
+        pageNeverSaved();
+        subscription = null; // the message says: a booking, this order
+
+        send(pays("evt_1", 10_000)).andExpect(status().isOk());
+        send(declined("evt_2", "card_declined", null)).andExpect(status().isOk());
+        send(expired("evt_3")).andExpect(status().isOk());
+
+        assertThat(purchase(purchase)).isEqualTo("PENDING_PAYMENT");
+        assertThat(attempt(key)).isEqualTo("CREATED");
+        assertThat(events()).isZero();
+    }
+
+    @Test
+    void aPremiumMessageNeverSettlesABooking() throws Exception {
+        pageNeverSaved();
+        subscription = UUID.randomUUID();
+
+        send(pays("evt_1", 12_600)).andExpect(status().isOk());
+        send(expired("evt_2")).andExpect(status().isOk());
+
+        assertThat(attempt(key)).isEqualTo("CREATED");
+        assertThat(orderStatus(order)).isEqualTo("DRAFT");
+        assertThat(commands(order)).isZero();
+    }
+
+    @Test
+    void aMessageAboutAnotherOrderSettlesNothing() throws Exception {
+        pageNeverSaved();
+        String message = pays("evt_1", 12_600).replace(order.toString(), UUID.randomUUID().toString());
+        send(message).andExpect(status().isOk());
+        assertThat(attempt(key)).isEqualTo("CREATED");
+        assertThat(orderStatus(order)).isEqualTo("DRAFT");
     }
 
     // ---- What Stripe sends (only the fields we read, plus one we don't)
 
+    /** The customer pays: Stripe's page says so from now on, and this is the message Stripe sends. */
+    private String pays(String id, long amount) {
+        stripe.pay(session, "pi_t_1", amount, Instant.ofEpochSecond(PAID_AT));
+        return completed(id, amount);
+    }
+
     private String completed(String id, long amount) {
         return event(id, "checkout.session.completed", """
                 {"id":"%s","payment_intent":"pi_t_1","payment_status":"paid","amount_total":%d,"currency":"usd",
-                 "customer_details":{"email":"someone@example.com"},"metadata":{"purpose":"BOOKING","idempotencyKey":"%s"}}
-                """.formatted(session, amount, key));
+                 "customer_details":{"email":"someone@example.com"},"metadata":%s}
+                """.formatted(session, amount, metadata()));
     }
 
     private String expired(String id) {
         return event(id, "checkout.session.expired", """
                 {"id":"%s","payment_intent":null,"payment_status":"unpaid","amount_total":12600,"currency":"usd",
-                 "metadata":{"idempotencyKey":"%s"}}
-                """.formatted(session, key));
+                 "metadata":%s}
+                """.formatted(session, metadata()));
     }
 
     private String declined(String id, String code, String declineCode) {
         return event(id, "payment_intent.payment_failed", """
-                {"id":"pi_t_1","metadata":{"idempotencyKey":"%s"},
+                {"id":"pi_t_1","metadata":%s,
                  "last_payment_error":{"code":"%s","decline_code":%s,"message":"Your card was declined."}}
-                """.formatted(key, code, declineCode == null ? "null" : "\"" + declineCode + "\""));
+                """.formatted(metadata(), code, declineCode == null ? "null" : "\"" + declineCode + "\""));
+    }
+
+    /** As {@code PaymentService} gives it to Stripe, which sends it back in every message about the payment. */
+    private String metadata() {
+        return subscription == null
+                ? "{\"purpose\":\"BOOKING\",\"orderId\":\"%s\",\"idempotencyKey\":\"%s\"}".formatted(order, key)
+                : "{\"purpose\":\"PREMIUM\",\"subscriptionId\":\"%s\",\"idempotencyKey\":\"%s\"}"
+                        .formatted(subscription, key);
     }
 
     private static String event(String id, String type, String object) {
         return "{\"id\":\"%s\",\"type\":\"%s\",\"created\":%d,\"api_version\":\"2020-01-01\",\"data\":{\"object\":%s}}"
-                .formatted(id, type, PAID_AT, object);
+                .formatted(id, type, SENT_AT, object);
     }
 
     private ResultActions send(String body) throws Exception {
@@ -267,6 +347,19 @@ class StripeWebhookFlowTest extends PaymentTestBase {
 
     private int events() {
         return jdbc.queryForObject("SELECT count(*) FROM inbox_message", Integer.class);
+    }
+
+    private UUID premiumPage() {
+        subscription = pendingPurchase(UUID.randomUUID());
+        key = openPage(null, subscription, 10_000);
+        session = "cs_test_" + key;
+        return subscription;
+    }
+
+    /** The page was opened, but we stopped before saving its id. */
+    private void pageNeverSaved() {
+        jdbc.update("UPDATE payment_attempt SET status = 'CREATED', checkout_session_id = NULL, "
+                + "checkout_expires_at = NULL WHERE idempotency_key = ?", key);
     }
 
     private UUID openPage(UUID orderId, UUID subscriptionId, long amount) {

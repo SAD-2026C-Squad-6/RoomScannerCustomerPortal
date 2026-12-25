@@ -55,6 +55,7 @@ waiting "please book" command, and the customer sees `AWAITING_PP`. The frontend
 | Order already has a successful payment | 409 `ALREADY_PAID` |
 | Same key, and that attempt failed | 201 with `paymentStatus: "FAILED"` and no page (as Premium does; the frontend then opens the result page) |
 | Quote deadline passed | 409 `ORDER_EXPIRED` |
+| The order is not priced in USD (all prices are since 24 Dec) | 409 `ORDER_EXPIRED` too: the customer needs a new price either way |
 | Another key's attempt is still open | 409 `PAYMENT_IN_PROGRESS` |
 | Same key, page still open | 201, the same page |
 | Otherwise | 201, a new page; the amount is the order's total |
@@ -78,7 +79,7 @@ waiting "please book" command, and the customer sees `AWAITING_PP`. The frontend
 
 | Stripe says | Attempt | Booking | Premium |
 |---|---|---|---|
-| Completed and `paid` | `SUCCEEDED`, PaymentIntent id, time paid | order `DRAFT` → `PAID`, one `CREATE` command `QUEUED` | `PremiumApi.activate` |
+| Completed and `paid` | `SUCCEEDED`, PaymentIntent id, time of the charge | order `DRAFT` → `PAID`, one `CREATE` command `QUEUED` | `PremiumApi.activate` |
 | Card declined | stays `PENDING`, keeps the cause | – | – |
 | Page expired | `FAILED`, last cause or `checkout_expired` | – | `PremiumApi.recordFailure` |
 
@@ -87,6 +88,13 @@ waiting "please book" command, and the customer sees `AWAITING_PP`. The frontend
   ₫2,691,853 instead of $100.
 - `SUCCEEDED` never changes again. A `FAILED` attempt can still become `SUCCEEDED`: if Stripe has the money, we record it.
 - The paid amount and currency must equal the attempt's. If not: error in the log, 500, nothing saved.
+- **One time paid** (Minh's review, 25 Dec): the time of the charge, always read from Stripe's page. The webhook's message
+  only has the time it was written, so for a paid page the webhook asks Stripe first, before any transaction is open.
+  Team 11 compares this time with the quote's deadline, so it must not depend on whether the webhook or the job comes
+  first. If Stripe doesn't answer: 500, nothing saved, and Stripe sends the message again.
+- **A payment settles only its own order or purchase** (same review). Premium checks that the attempt it finds by key
+  belongs to this purchase, else 400 `already_used`. A message found by its key (a declined card, or a page whose id was
+  never saved) must also name the same purpose and the same order or purchase, else it is ignored and logged as an error.
 - Cause = `code: decline_code`. Lost, stolen and fraud declines show only `card_declined` (decided 21 Dec).
 - A message without our metadata (for example from `stripe trigger`) is answered 200 and ignored.
 
@@ -147,7 +155,7 @@ interface PaymentGateway {
 - [x] Write `StripeGatewayTest` against a local `HttpServer` (`setApiBase`): the request has the `Idempotency-Key`, `mode=payment`, cards only, amount and lower-case currency, `expires_at`, and the metadata on **both** the session and its PaymentIntent; 5xx, a timeout and a 4xx → `GatewayUnavailable`; `close` on a paid session returns `PAID`; `paidAt` is the charge's time (`expand=payment_intent.latest_charge`).
 - [x] Write `PaymentGatewaySelectionTest`: only `dev` with the stub on → `DevGateway`; otherwise a test key → `StripeGateway`; no key → `UnavailableGateway`; `sk_live_x` → the app doesn't start, and the message doesn't contain the key.
 - [x] Run both: fail.
-- [x] Implement. `StripeClient`: connect 3 s, read 10 s, 1 retry. `DevGateway`: page = the success URL, paid after 3 s, or declined and expired with `cp.payment.stub-outcome=FAILED`; it reports through `PaymentResults` (Task 4). A session it doesn't know (after a restart) → `EXPIRED`.
+- [x] Implement. `StripeClient`: connect 3 s, read 10 s, 1 retry. `DevGateway`: page = the success URL, paid after 3 s, or declined and expired with `cp.payment.stub-outcome=FAILED`; it reports through `PaymentResults` (Task 4). A pretend page it doesn't know (after a restart) → `EXPIRED`. A page of the real Stripe → `GatewayUnavailable`: only Stripe knows whether it was paid.
 - [x] Settings: `cp.stripe.secret-key: ${STRIPE_SECRET_KEY:}`, `cp.stripe.webhook-secret: ${STRIPE_WEBHOOK_SECRET:}`; both passed to the backend in `docker-compose.yml`, both empty in `.env.example`.
 - [x] Run both: pass.
 
@@ -170,7 +178,7 @@ interface PaymentGateway {
 
 - [x] Write the tests, with bodies signed by `Webhook.Signature.generateSignatureHeader`: no, wrong or 6-minute-old signature → 400 and nothing changes; no webhook secret set → 400; paid booking → order `PAID` and exactly one `QUEUED` command; the same event twice, and two at once → applied once; Review focus 1 and 3; a decline then a success on the same page; a decline then expiry keeps the cause; `lost_card` → `card_declined`; wrong amount → 500 and nothing saved; Premium paid and expired; `PremiumApi` throws → 500, and the repeat succeeds; no metadata → 200.
 - [x] Run them: fail.
-- [x] Implement. Verify the signature on the raw bytes, then read our few fields with Jackson (Stripe's own event classes come back empty when the account's API version differs). Find the attempt by session id, else by `metadata.idempotencyKey`.
+- [x] Implement. Verify the signature on the raw bytes, then read our few fields with Jackson (Stripe's own event classes come back empty when the account's API version differs). Find the attempt by session id, else by `metadata.idempotencyKey` when the rest of the metadata matches too (§3).
 - [x] Run them, with `BrowserSecurity`'s tests: pass.
 
 ### Task 5: The two jobs
