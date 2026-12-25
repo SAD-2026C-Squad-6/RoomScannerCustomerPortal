@@ -149,6 +149,36 @@ class ReviewFlowTest {
     }
 
     @Test
+    void batchProjectsOnlyOverallInRequestOrderAcrossBothShards() {
+        add(A, "a", 5, "Nice stay", 4, "SERVICE_HIGH_1");
+        add(A, "b", 4, null, 3);
+        add(A, "c", 4, null, 3);
+        add(A, "d", 4, null, 3);
+        add(B, "e", 1, null, 3);
+        var ids = new ArrayList<>(List.of(B, UUID.randomUUID(), A));
+        while (ids.size() < 50) ids.add(UUID.randomUUID());
+        var batch = ratings.getOverallRatings(ids);
+        assertThat(batch).extracting(ProviderRatingDto::providerId).containsExactlyElementsOf(ids);
+        assertThat(batch.getFirst().overall().average()).isEqualByComparingTo("1.0");
+        assertThat(batch.get(1).overall()).isEqualTo(new RatingSummaryDto(null, 0));
+        assertThat(batch.get(2).overall().average()).isEqualByComparingTo("4.3");
+        assertThat(batch.get(2).overall().count()).isEqualTo(4);
+        ids.add(UUID.randomUUID());
+        assertThatThrownBy(() -> ratings.getOverallRatings(ids)).hasMessage("INVALID_REQUEST");
+        assertThatThrownBy(() -> ratings.getOverallRatings(List.of(A, A))).hasMessage("INVALID_REQUEST");
+    }
+
+    @Test
+    void missingRouteForOneProviderInvalidatesWholeBatch() {
+        core.update("DELETE FROM review_bucket_map WHERE bucket=?", ShardDirectory.bucket(A));
+        try {
+            assertThatThrownBy(() -> ratings.getOverallRatings(List.of(B, A))).hasMessage("REVIEW_READ_UNAVAILABLE");
+        } finally {
+            core.update("INSERT INTO review_bucket_map VALUES (?,1,1)", ShardDirectory.bucket(A));
+        }
+    }
+
+    @Test
     void aggregatesUseAllActiveReviewsAndCommentsStayOutOfCache() {
         assertThat(ShardDirectory.bucket(A)).isEqualTo(113);
         assertThat(ShardDirectory.bucket(B)).isEqualTo(57);

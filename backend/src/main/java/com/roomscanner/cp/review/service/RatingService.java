@@ -28,6 +28,21 @@ class RatingService implements RatingReadApi, BookingReviewReadApi {
         this.cursors = cursors;
     }
 
+    @Override
+    public List<ProviderRatingDto> getOverallRatings(List<UUID> providers) {
+        if (providers == null || providers.isEmpty() || providers.size() > 50
+                || new HashSet<>(providers).size() != providers.size()) throw new ReviewReadException(INVALID_REQUEST);
+        if (providers.stream().anyMatch(Objects::isNull)) throw new ReviewReadException(INVALID_PROVIDER_ID);
+        return guarded(() -> {
+            var byId = new HashMap<UUID, RatingSummaryDto>();
+            shards.groupByShard(providers).forEach((shard, ids) ->
+                    byId.putAll(shards.read(shard, db -> data.overall(db, ids))));
+            // Fill empty results only after every required shard has answered.
+            var empty = new RatingSummaryDto(null, 0);
+            return providers.stream().map(id -> new ProviderRatingDto(id, byId.getOrDefault(id, empty))).toList();
+        });
+    }
+
     private record Snapshot(Aggregate summary, boolean fill, List<RatingCommentDto> comments) {}
 
     @Override
