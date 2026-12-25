@@ -42,6 +42,20 @@ spring:
       pool:
         size: 4                   # the timers share these threads, so a slow Stripe call doesn't hold up the others
 
+  # Emails (#88) go to a Mailtrap test inbox: nothing reaches a real mailbox. The login is only in infra/.env;
+  # without it a send fails and is tried again, then the email row is FAILED (the in-app notice is not affected).
+  mail:
+    host: ${MAIL_HOST:sandbox.smtp.mailtrap.io}
+    port: ${MAIL_PORT:2525}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000   # milliseconds: a slow mail server never holds up the sender for long
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
 server:
   port: ${SERVER_PORT:8080}
   tomcat:
@@ -56,6 +70,10 @@ cp:
   stripe:                         # test keys only, from infra/.env (#79); without a key every payment is refused
     secret-key: ${STRIPE_SECRET_KEY:}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  mail:
+    from: ${CP_MAIL_FROM:RoomScanner <no-reply@roomscanner.example>}   # the sender of our emails (#88)
+  notifications:
+    delivery-timer: ${CP_NOTIFICATIONS_DELIVERY_TIMER:true}   # sends saved notices every 5 s until the job runner exists
   payment:                        # dev profile only: pretends to be Stripe, so nobody needs a key
     stub: ${CP_PAYMENT_STUB:true}
     stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
@@ -100,3 +118,6 @@ management:
   endpoint:
     health:
       show-components: always     # lists db / authRedis / cacheRedis / objectStore as UP or DOWN, no details
+  health:
+    mail:
+      enabled: false              # Mailtrap is outside our stack: its login missing must not mark the backend DOWN

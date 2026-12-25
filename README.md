@@ -61,18 +61,24 @@ Only use this mode directly over loopback. Never expose it via a proxy (includin
   test-only controller without the dev seed. Separate tests exercise the #30 seed and confirm that
   the default profile loads the reference lists without creating test accounts.
 
-## Stubs for notifications (#74)
+## Notifications (#88)
 
-Until the real notifications land (#88) and the WebSocket (#42), stand-ins let other modules call these interfaces. They
-only write a log line, with ids, types and dates, never an email address or a notice's text:
+The inbox (`GET /notifications`, `POST /notifications/{notificationId}/read`) and `eventnotification.api.NotificationApi`
+are real. A notice is saved in the caller's transaction with one `core_outbox` row, and `deliverPending` sends it after
+the commit: in-app through `NotificationPusher`, booking-confirmed and Premium-expired emails through Mailtrap. A failed
+send is retried after 1, 5, 15 and 60 seconds, then marked `FAILED`; the inbox row always stays.
 
-- `eventnotification.api.NotificationApi`: accepts every notice; nothing is saved or sent.
-- `eventnotification.api.NotificationPusher`: answers `OFFLINE`, because no browser can be connected yet.
-- `shared.email.EmailSender`: sends nothing.
-- They are active in **every** profile: they can't grant anything, and a module that
-  needs `NotificationApi` must also start outside `dev`. #88 deletes the first and the last, the WebSocket adapter the
-  second.
-- `NotificationPushEligibility` has no stub. Nobody calls it before #88.
+- **Mailtrap:** put the login of the Mailtrap Email Testing inbox in `infra/.env` (`MAIL_USERNAME`, `MAIL_PASSWORD`),
+  never in Git. Without it the app still starts and `/actuator/health` stays UP; emails fail, are retried, then marked
+  `FAILED`. Emails go to the Mailtrap inbox, never to a real address.
+- **Registering needs that login too:** Account sends the activation email itself, through the same `EmailSender`.
+  Without the login, `POST /auth/register` saves the account but answers `503 AUTH_DEPENDENCY_UNAVAILABLE`.
+- **Delivery timer:** until the job runner exists, a timer calls `deliverPending(50)` every 5 seconds. Switch it off
+  with `CP_NOTIFICATIONS_DELIVERY_TIMER=false`.
+- **Still a stand-in:** `NotificationPusher` answers `OFFLINE` in every profile (no browser can be connected yet), so an
+  in-app notice is marked `SENT` and the customer sees it in the inbox. The WebSocket adapter (#42) deletes it.
+- **No email address** for the customer means the email is marked `FAILED` at once; Account not answering is retried.
+- Nothing is logged with an email address or a notice's text; a failed send keeps only the error type.
 
 ## Prerequisites
 

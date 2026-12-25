@@ -16,7 +16,7 @@ services:
       CP_LOCAL_KEY_DIR: /app/keys
       CP_ACCESS_KEY: ${CP_ACCESS_KEY:-}
       CP_PASSPORT_KEY: ${CP_PASSPORT_KEY:-}
-      CP_FRONTEND_URL: ${CP_BROWSER_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}   # where Stripe sends the browser back to
+      CP_FRONTEND_URL: ${CP_FRONTEND_URL:-${CP_BROWSER_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}}   # where Stripe sends the browser back to, and the links in emails
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}           # Stripe test key (#79); empty: payments answer 502
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       CORE_DB_HOST: core-db
@@ -42,6 +42,9 @@ services:
       KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-PLAINTEXT}
       KAFKA_USERNAME: ${KAFKA_USERNAME:-}
       KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}     # Mailtrap login (#88); empty is fine, emails then fail and are retried
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      CP_NOTIFICATIONS_DELIVERY_TIMER: ${CP_NOTIFICATIONS_DELIVERY_TIMER:-true}   # false stops the 5 s sending timer (#88)
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:

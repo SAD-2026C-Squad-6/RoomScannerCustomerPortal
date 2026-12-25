@@ -112,6 +112,12 @@
             <version>35.0.0</version>
         </dependency>
 
+        <!-- Emails through Mailtrap (#88): booking confirmed and Premium expired -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- /actuator/health -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -22,6 +22,9 @@ public interface NotificationApi {
     /** Premium has ended and was not renewed. In-app and email. Called by the daily job. */
     void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo);
 
-    /** Sends the saved notices that are due, at most {@code limit}. Called by the job runner every few seconds. */
+    /**
+     * Sends the saved notices that are due, at most {@code limit}. Called by the job runner every few seconds, never
+     * inside an open transaction: then it throws {@link IllegalStateException} and sends nothing.
+     */
     void deliverPending(int limit);
 }
