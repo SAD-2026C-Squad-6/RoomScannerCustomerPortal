@@ -116,7 +116,12 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
     same for `OrderService`, added #114's four quote fields and cleans up questions older than 7 days.
   - **For #120 (Tài):** (1) add the cancel command to the messages we keep resending (`SavedRequests.KEPT`); (2) booking outcomes,
     payouts and their notices; a refused booking shows `REJECTED` today, without a notice or the money back; (3) an outcome that
-    comes before the answer to the booking must also close the booking command.
+    comes before the answer to the booking must also close the booking command. All three are built, together
+    with cancelling: PR #152 (25 Dec, reviewers Minh and Nhật Anh). It merges after #111 and #151.
+  - **If the check of #150 or #151 fails** only on `PaymentSweepsTest` or `KafkaBookingTest`, run it again: two tests there could
+    fail now and then. Both are fixed in #152.
+  - **Nhật Anh (small, My Bookings, #89):** read `cancellationStatus` in `BookingCard`: show "Cancellation requested" and hide the
+    button while it is `REQUESTED`, show "Cancellation refused" when it is `REJECTED`. Today the page forgets the request after a reload.
   - **For #132 (Edward):** add `event.favorited` to `SavedRequests.KEPT`, so it is resent for an hour like a booking.
   - **Two texts to change (Tài):** the booking message is stored only in `kafka_request`, not also in `core_outbox`: the Milestone 2
     data dictionary §11, and `37-kafka-topics-freeze.md` §7 point 4 (PR #66).
