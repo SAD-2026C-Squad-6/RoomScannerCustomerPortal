@@ -48,12 +48,12 @@ function firstNotices() {
       suggestions: [
         {
           providerId: 'mock-harborview-hostel', name: 'Harborview Hostel', logoUrl: logo('H'), type: 'MOTEL_HOSTEL',
-          overallRating: 4.6, pricePerNight: { amount: 12000, currency: 'AUD' }, roomName: 'Single/Twin Bed', roomType: 'SINGLE_TWIN',
+          overallRating: 4.6, pricePerNight: { amount: 7800, currency: 'USD' }, roomName: 'Single/Twin Bed', roomType: 'SINGLE_TWIN',
         },
         {
           // No ratings yet: the page shows "No ratings yet", not 0 stars.
           providerId: 'mock-bondi-coast-suites', name: 'Bondi Coast Suites', logoUrl: logo('B'), type: 'RESORT',
-          overallRating: null, pricePerNight: { amount: 24500, currency: 'AUD' }, roomName: 'Double Bed', roomType: 'DOUBLE',
+          overallRating: null, pricePerNight: { amount: 16000, currency: 'USD' }, roomName: 'Double Bed', roomType: 'DOUBLE',
         },
       ],
       searchLink: `/search?cityId=${cityId}`,
@@ -62,7 +62,7 @@ function firstNotices() {
       notificationId: 'mock-notice-membership',
       kind: 'SUBSCRIPTION',
       title: 'Premium expired',
-      body: 'Your Premium membership has expired. Renew for USD 100 / year to keep access to regional events.',
+      body: 'Your Premium membership has expired. Renew for $100 / year to keep access to regional events.',
       createdAt: minutesAgo(3 * 24 * 60),
       readAt: minutesAgo(2 * 24 * 60),
       subscription: { activeTo: minutesAgo(3 * 24 * 60).slice(0, 10) },

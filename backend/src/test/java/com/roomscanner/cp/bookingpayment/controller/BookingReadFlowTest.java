@@ -104,7 +104,7 @@ class BookingReadFlowTest {
                 .andExpect(jsonPath("$.paymentStatus").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.failureReason").value(nullValue()))
                 .andExpect(jsonPath("$.quantity").value(2))
-                .andExpect(jsonPath("$.total.currency").value("AUD"));
+                .andExpect(jsonPath("$.total.currency").value("USD"));
     }
 
     @Test
