@@ -27,13 +27,13 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe, PR #150, in review) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
+| | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe, PR #150) and PR 3 (paid bookings to Team 11, PR #151), both in review; 6 small follow-ups listed | [Code notes](#code-notes) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Hùng again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 merged (24 Dec): Docker evidence on #83, and the two small follow-ups | [Code notes](#code-notes) |
 | | Approve PR #110 (Nhật Anh fixed your last two points; asked 22 Dec) and review PR #111 (#88, added as reviewer 22 Dec) | [Code notes](#code-notes) |
-| | Review PR #114 (#79 orders and My Bookings, backend reviewer), then PR #150 (#79 Stripe payments) | [Code notes](#code-notes) |
+| | Review PR #114 (#79 orders and My Bookings, backend reviewer), then PR #150 (#79 Stripe payments) and PR #151 (#117, paid bookings to Team 11; merges after #150 and #149) | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Review PR #150 (#79 Stripe, frontend use: the `POST /payments` answers); #114 is approved | [Code notes](#code-notes) |
@@ -107,12 +107,23 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
 - [x] **Minh (#38):** §8 of `docs/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
   Card #38 is in Staging.
 - [ ] **Tài (#117, partner link):** the Kafka setup is PR #141 (reviewer Minh); it unblocks #126, #118 and #132. The second,
-  PR #149 (reviewer Minh; cities, search, rooms and quote, saved requests, resends) is built on top of it. Third PR, after #114 and the Stripe part
-  of #79: booking, cancel and `inbox_message`. Before the joint test: try Team 11's login, and mount their certificate in
-  Docker if they switch to TLS.
-  - After #110 and #114 merge: remove the 5 s wait in `SearchService` and `OrderService` (the Kafka client has the shared
-    one; with both, a timeout can show as 502 instead of 504), and add #114's new quote fields to `KafkaPartnerClient`.
-  - Every search leaves a row in `kafka_request`: add a clean-up of answered and failed questions older than 7 days.
+  PR #149 (reviewer Minh; cities, search, rooms and quote, saved requests, resends) is built on top of it. The third part,
+  PR #151 (reviewer Minh; sending the paid booking), was tried on the local broker on 25 Dec; it merges after #150 and #149.
+  Cancelling moved to #120 (`inbox_message` came with #150). Before the joint test: try Team 11's login,
+  and mount their certificate in Docker if they switch to TLS.
+  - After #110 merges: remove the 5 s wait in `SearchService` (the Kafka client has the shared one; with both, a timeout can
+    show as 502 instead of 504). #110 and #140 may also need the new name `quantityAvailable`. The third part already did the
+    same for `OrderService`, added #114's four quote fields and cleans up questions older than 7 days.
+  - **For #120 (Tài):** (1) add the cancel command to the messages we keep resending (`SavedRequests.KEPT`); (2) booking outcomes,
+    payouts and their notices; a refused booking shows `REJECTED` today, without a notice or the money back; (3) an outcome that
+    comes before the answer to the booking must also close the booking command.
+  - **For #132 (Edward):** add `event.favorited` to `SavedRequests.KEPT`, so it is resent for an hour like a booking.
+  - **Two texts to change (Tài):** the booking message is stored only in `kafka_request`, not also in `core_outbox`: the Milestone 2
+    data dictionary §11, and `37-kafka-topics-freeze.md` §7 point 4 (PR #66).
+  - **After it merges, everyone:** orders paid with the older code keep showing "waiting for the provider". Reset the local database once.
+  - **Known limit:** an answer that comes after the hour, while our database is down, is lost. The order is already marked `UNKNOWN`
+    with an error in the log; the backend README shows how to send the message once more.
+  - Still to do: the run with the fake Provider Portal, when Edward's #118 is ready.
 - [ ] **Tài (#121, USD in the stub):** PR #140, reviewer Minh. Merge it after #110 and #114, and first update their tests that still use the old
   room and package names and AUD (`SearchIntegrationTest`, `OrderFlowTest`).
 - [ ] **Edward (#118) and Nhật Anh (#122):** use the same room IDs and USD prices as the stub (#121). The sold-out room is ours
