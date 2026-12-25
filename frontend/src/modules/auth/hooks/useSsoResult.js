@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { forgetSsoQuery, initialSsoQuery } from '../../../shared/http/ssoArrival'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
-import { exchangeSso } from '../services/exchangeSso'
+import { exchangeSso, SsoBootstrapError } from '../services/exchangeSso'
+import { useSecondsLeft, waitFor } from './useSecondsLeft'
 import { signOut } from '../services/signOut'
 import { formErrors, PHONE_TAKEN, serverErrors } from '../utils/accountRules'
 
 // Hook layer (FE-L03): the page Google sign-in comes back to (#41, #44 §4.4).
 // The backend sends ?ticket=…&next=LOGIN|REGISTER or ?error=…. The ticket works once: it is read into memory, taken
-// out of the address bar at once, never stored and never sent twice.
+// out of the address bar at once, never persisted and never replayed automatically.
 
 // What each answer shows: the message, and which button goes with it.
 const RESULTS = {
-  AUTH_RATE_LIMITED: { message: 'Too many attempts. Wait a minute before starting Google sign-in again.', action: 'login' },
   START_AGAIN: { message: "Google sign-in didn't work. Start Google sign-in again.", action: 'google' },
   SSO_FAILED: { message: "Google sign-in didn't work or was cancelled.", action: 'google' },
   SSO_UNAVAILABLE: { message: 'Google sign-in is not available right now. Try again later.', action: null },
@@ -33,6 +33,16 @@ export function readSsoQuery(search) {
   return isTicket ? { ticket: query.ticket, next: query.next } : { result: RESULTS.START_AGAIN }
 }
 
+function exchangeFailure(error) {
+  if (error instanceof SsoBootstrapError) {
+    return { message: 'Could not prepare sign-in. Check your connection and try again.', action: 'retry' }
+  }
+  if (error.status === 429 && error.code === 'AUTH_RATE_LIMITED') {
+    return { message: 'Too many attempts. Try again later.', action: 'retry', wait: waitFor(error.retryAfterSeconds) }
+  }
+  return RESULTS[error.code] ?? RESULTS.START_AGAIN
+}
+
 export function useSsoResult() {
   const { pathname, search } = useLocation()
   const [query] = useState(() => readSsoQuery(search || initialSsoQuery()))
@@ -44,6 +54,14 @@ export function useSsoResult() {
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const ticketSent = useRef(false)
+  const secondsLeft = useSecondsLeft(result?.wait)
+
+  // A retry resumes LOGIN or reopens the existing REGISTER form. Expiry stays with the server.
+  const retry = () => {
+    if (result?.action !== 'retry' || secondsLeft > 0) return
+    ticketSent.current = false
+    setResult(null)
+  }
 
   useEffect(() => {
     forgetSsoQuery()
@@ -56,7 +74,7 @@ export function useSsoResult() {
     ticketSent.current = true
     exchangeSso(query.ticket).then(
       () => setIsDone(true),
-      (error) => setResult(RESULTS[error.code] ?? RESULTS.START_AGAIN),
+      (error) => setResult(exchangeFailure(error)),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSignIn])
@@ -76,7 +94,7 @@ export function useSsoResult() {
         setErrors({ phone: PHONE_TAKEN })
       } else if (error.code === 'DUPLICATE_PHONE') {
         setResult({ message: `${PHONE_TAKEN} Start Google sign-in again.`, action: 'google' })
-      } else setResult(RESULTS[error.code] ?? RESULTS.START_AGAIN)
+      } else setResult(exchangeFailure(error))
     } finally {
       setIsSubmitting(false)
     }
@@ -90,5 +108,5 @@ export function useSsoResult() {
   else if (isSignedIn) view = 'switch' // never replace a session without asking
   else if (query.next === 'REGISTER') view = 'register'
 
-  return { view, result, errors, isSubmitting, register, switchAccount: signOut }
+  return { view, result, errors, isSubmitting, register, switchAccount: signOut, retry, secondsLeft }
 }

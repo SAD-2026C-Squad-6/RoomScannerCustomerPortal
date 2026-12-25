@@ -11,7 +11,7 @@ import { PersonalFields } from './PersonalFields'
 // UI layer (FE-L02), wireframe §01 frames 3 and 4: the page Google sign-in comes back to.
 
 export function SsoResult() {
-  const { view, result, errors, isSubmitting, register, switchAccount } = useSsoResult()
+  const { view, result, errors, isSubmitting, register, switchAccount, retry, secondsLeft } = useSsoResult()
   const email = useProfileStore((state) => state.email)
   const [form, setForm] = useState(EMPTY_PERSONAL)
 
@@ -25,6 +25,11 @@ export function SsoResult() {
         <>
           <p role="alert" className="m-0">{result.message}</p>
           {result.action === 'google' && <GoogleButton />}
+          {result.action === 'retry' && (
+            <Button onClick={retry} disabled={secondsLeft > 0}>
+              {secondsLeft > 0 ? `Try again in ${secondsLeft}s` : 'Try again'}
+            </Button>
+          )}
           {result.action !== 'google' && <Link to={ROUTES.login} className="font-semibold text-primary">Sign in</Link>}
         </>
       )}

@@ -1,6 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { http, HttpResponse } from 'msw'
+import { MOCK_TICKETS, resetAuthMocks } from '../../mocks/handlers/auth'
+import { server } from '../../mocks/server'
+import { SsoResultPage } from '../../pages/SsoResultPage'
+import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
+import { ROUTES } from '../../shared/config/routes'
 import { resetProfileMocks } from '../../mocks/handlers/profile'
 import { ProfilePage } from '../../pages/ProfilePage'
 import { useAuthStore } from '../../shared/state/authStore'
@@ -13,6 +19,8 @@ function renderApp(url) {
       {
         element: <AppLayout />,
         children: [
+          { path: ROUTES.home, element: <p>Home page</p> },
+          { path: ROUTES.ssoResult, element: <SsoResultPage />, handle: { layout: 'account' } },
           { path: '/search', element: <p>Search page</p> },
           { path: '/login', element: <p>Login page</p>, handle: { layout: 'account' } },
           { path: '/room', element: <p>Room page</p>, handle: { layout: 'task', back: { to: '/search', label: 'Back to Search' } } },
@@ -29,11 +37,30 @@ const signIn = (accessToken = 'mock-access-token', role = 'CUSTOMER') => useAuth
 
 beforeEach(() => {
   window.history.replaceState({}, '', 'http://localhost:3000/')
+  resetAuthMocks()
   resetProfileMocks()
   useAuthStore.getState().clearSession()
   useAuthStore.getState().setRestoring('done')
 })
 afterEach(cleanup)
+
+describe('Google result under the sign-out screen', () => {
+  it.each(['LOGIN', 'REGISTER'])('resumes %s after the customer retries a failed sign-out', async (purpose) => {
+    const ticket = purpose === 'LOGIN' ? MOCK_TICKETS.ssoLogin : MOCK_TICKETS.ssoNew
+    let calls = 0
+    server.use(http.post(`${API_BASE_URL}${API_PATHS.auth.logout}`, () => {
+      calls += 1
+      return new HttpResponse(null, { status: calls === 1 ? 503 : 204 })
+    }))
+    signIn()
+    renderApp(`${ROUTES.ssoResult}?ticket=${ticket}&next=${purpose}`)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out and continue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText(purpose === 'LOGIN' ? 'Home page' : 'Create account')).toBeTruthy()
+    expect(calls).toBe(2)
+    expect(screen.queryByText('Login page')).toBeNull()
+  })
+})
 
 describe('header', () => {
   it('shows a guest the public links and Sign in', () => {
