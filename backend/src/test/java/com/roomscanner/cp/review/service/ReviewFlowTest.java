@@ -237,11 +237,47 @@ class ReviewFlowTest {
     }
 
     @Test
+    void partnerCannotOpenTomorrowByReportingAFutureCheck(@Autowired Clock clock) {
+        saveBooking(A, "tomorrow");
+        var zone = ZoneId.of("Asia/Ho_Chi_Minh");
+        var tomorrow = LocalDate.now(clock.withZone(zone)).plusDays(1);
+        core.update("""
+                UPDATE booking_order SET check_in=?, check_out=? WHERE order_id IN
+                    (SELECT order_id FROM booking_mirror WHERE booking_ref='tomorrow')
+                """, tomorrow, tomorrow.plusDays(2));
+        when(eligibility.reviewEligibility(OWNER, "tomorrow")).thenReturn(new PartnerClient.Eligibility(
+                "tomorrow", OWNER, A, true, tomorrow, zone.getId(), null, tomorrow.atStartOfDay(zone).toInstant()));
+        assertThatThrownBy(() -> reviews.create(OWNER, request(A, "tomorrow", 5, null, 2)))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("REVIEW_ELIGIBILITY_UNAVAILABLE"));
+        assertThat(stats(null).totalReviews()).isZero();
+    }
+
+    @Test
+    void cannotUseAnEarlierStayOrInventAMissingDenialAsEvidence() {
+        saveBooking(A, "mismatch");
+        var input = request(A, "mismatch", 5, null, 2);
+        var stay = LocalDate.of(2026, 12, 19);
+        String zone = "Asia/Ho_Chi_Minh";
+        when(eligibility.reviewEligibility(OWNER, "mismatch")).thenReturn(
+                new PartnerClient.Eligibility("mismatch", OWNER, A, true, stay.minusDays(1), zone, null, FIRST),
+                new PartnerClient.Eligibility("mismatch", OWNER, A, true, stay, "Australia/Sydney", null, FIRST),
+                new PartnerClient.Eligibility("mismatch", OWNER, A, false, null, null, "NOT_OWNER", FIRST),
+                new PartnerClient.Eligibility("mismatch", OWNER, A, false, stay, zone, "STAY_NOT_STARTED", FIRST));
+        for (int i = 0; i < 4; i++) {
+            assertThatThrownBy(() -> reviews.create(OWNER, input))
+                    .isInstanceOfSatisfying(ApiException.class,
+                            ex -> assertThat(ex.code()).isEqualTo("REVIEW_ELIGIBILITY_UNAVAILABLE"));
+        }
+        assertThat(stats(null).totalReviews()).isZero();
+    }
+
+    @Test
     void rejectsInconsistentProofAndHonoursLocalMidnight() {
         saveBooking(B, "ref");
         Create input = request(A, "ref", 5, null, 2);
         when(eligibility.reviewEligibility(OWNER, "ref")).thenReturn(null, proof(B, "ref", FIRST.minusSeconds(1)),
-                proof(B, "ref", FIRST), new PartnerClient.Eligibility("ref",OWNER,A,false,null,null,"NOT_OWNER",FIRST));
+                proof(B, "ref", FIRST), new PartnerClient.Eligibility("ref", OWNER, B, false,
+                        LocalDate.of(2026,12,19), "Asia/Ho_Chi_Minh", "NOT_OWNER", FIRST));
         for (var code : List.of("REVIEW_ELIGIBILITY_UNAVAILABLE","REVIEW_ELIGIBILITY_UNAVAILABLE",
                 "VALIDATION_FAILED","REVIEW_NOT_ELIGIBLE")) {
             assertThatThrownBy(() -> reviews.create(OWNER, input))

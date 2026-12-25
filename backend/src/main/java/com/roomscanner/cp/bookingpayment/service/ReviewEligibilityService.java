@@ -25,7 +25,7 @@ class ReviewEligibilityService {
         var answer = partner.reviewEligibility(owner, ref);
         if (answer == null || !owner.equals(answer.customerId()) || !ref.equals(answer.bookingRef())
                 || Boolean.TRUE.equals(answer.eligible()) && (answer.providerId() == null
-                || !bookings.matches(owner, ref, answer.providerId()))) {
+                || !bookings.matches(owner, ref, answer.providerId(), answer.eligibleFrom(), answer.timeZone()))) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "REVIEW_ELIGIBILITY_UNAVAILABLE",
                     "Cannot confirm eligibility.");
         }
