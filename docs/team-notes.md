@@ -27,16 +27,16 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
+| | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe, PR #150, in review) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Hùng again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 merged (24 Dec): Docker evidence on #83, and the two small follow-ups | [Code notes](#code-notes) |
 | | Approve PR #110 (Nhật Anh fixed your last two points; asked 22 Dec) and review PR #111 (#88, added as reviewer 22 Dec) | [Code notes](#code-notes) |
-| | Review PR #114 (#79 orders and My Bookings, backend reviewer) | [Code notes](#code-notes) |
+| | Review PR #114 (#79 orders and My Bookings, backend reviewer), then PR #150 (#79 Stripe payments) | [Code notes](#code-notes) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); pin the nginx image (PR #95 review) | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 (Staging): Docker evidence (the seed and the dev user line up, so no follow-up PR) | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | Review PR #114 (#79, frontend use: the 7f / 7g / 7j answers the booking pages read) | [Code notes](#code-notes) |
+| **Edward** | Review PR #150 (#79 Stripe, frontend use: the `POST /payments` answers); #114 is approved | [Code notes](#code-notes) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: PR #110 waits for Minh's approval. #88: PR #111 is synced with #113 and waits for Minh's re-check of the retry fix | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
@@ -346,6 +346,15 @@ line extended (13 Dec paging, the open list).
   `4242 4242 4242 4242` succeeds, `4000 0000 0000 9995` insufficient funds (the demo's "exact cause" example),
   `4000 0000 0000 0069` expired card, `4000 0000 0000 0127` wrong CVC. Check them against Stripe's "Testing" page.
   Test mode only, no real money; the card is typed on Stripe's page, never on ours.
+- [ ] **PR #150 (#79 part 2, Stripe payments; Tài; Minh reviews backend, Edward the frontend use):** built and tried on Stripe's real test page on 25 Dec (paid, declined then paid,
+  expired, Premium, webhook lost). On top of #114, so it merges after it. Still open:
+  1. Contract lock 2 (PR #116), two notes: 7i, when the webhook never comes the backend asks Stripe itself after the page's
+     time is up; 7b, a repeated key of a failed payment answers 201 with `paymentStatus: "FAILED"` and no page.
+     Also found 25 Dec: Internal "Resend and repeats" still says every repeat gets the stored reply and only event requests are
+     kept. External is right (reads are run again; bookings, cancels, outcomes and payouts are kept too): copy its wording.
+  2. Small, only if we see it: the clean-up job takes the 50 oldest overdue payments each minute, so 50 that fail every time
+     would hold up newer ones (for example after changing to another Stripe account).
+  3. The test cards also go into the demo script (item above).
 - **Note for #87 and the demo (CP-REG-M02, from the SRS):** emails may only use letters, digits, `-` and `_` before
   the `@`, so `john.doe@…` is refused at registration. Use underscores in demo accounts; the #87 form must use the same
   pattern.
