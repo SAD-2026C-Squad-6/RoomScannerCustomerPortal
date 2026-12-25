@@ -2742,6 +2742,8 @@ and Past by check-out, latest first.
 }
 // A booking can appear in both pendingActive and notReviewed (during the stay, before a review is written).
 // reviewId=null alone never proves review eligibility; a missing bookingRef cannot be used to create a review.
+// Response 503 → Error "REVIEW_READ_UNAVAILABLE": the customer has a stay that already started, and CP can't read its
+// review data. It is never shown as "not reviewed"
 
 // BookingSummary
 {
@@ -3069,6 +3071,7 @@ the existing order and seek reconciliation before issuing a new key.
   "expiresAt": "date-time"              // quote deadline. Check paymentStatus before offering a replacement (7g)
 }
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order, it belongs to another customer, or the id isn't a valid order id)
+// Response 503 → Error "REVIEW_READ_UNAVAILABLE", as in 7f: only for a booking whose stay has started
 ```
 
 **Example**
