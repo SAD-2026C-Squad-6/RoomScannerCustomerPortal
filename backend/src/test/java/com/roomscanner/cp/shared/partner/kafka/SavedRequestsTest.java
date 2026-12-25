@@ -62,7 +62,7 @@ class SavedRequestsTest {
     @Test
     void aResendIsExactlyTheTextThatWasSentFirst() {
         UUID id = UUID.randomUUID();
-        SavedRequest first = requests.save(id, "catalogue.search", "SEARCH",
+        SavedRequest first = requests.save(id, "catalogue.search", "SEARCH", id.toString(),
                 "{\"operation\":\"catalogue.search\",  \"b\":1,\"a\":{\"z\":null,\"keyword\":\"phòng đôi\"}}");
         makeDue(id);
 
@@ -221,7 +221,7 @@ class SavedRequestsTest {
 
     private UUID save() {
         UUID id = UUID.randomUUID();
-        requests.save(id, "catalogue.search", "SEARCH", "{}");
+        requests.save(id, "catalogue.search", "SEARCH", id.toString(), "{}");
         return id;
     }
 

@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * The real {@link PartnerClient}: asks Team 11's Provider Portal over Kafka ({@code cp.partner.client=kafka}). The
- * bodies are those of {@code Team12_API_Contract_External.md} §4, 7a, 7c and 7d.
+ * bodies are those of {@code Team12_API_Contract_External.md} §4, 6c, 7a, 7c and 7d.
  */
 @Component
 @ConditionalOnProperty(name = "cp.partner.client", havingValue = "kafka")
@@ -27,8 +27,12 @@ class KafkaPartnerClient implements PartnerClient {
 
     private static final String CATALOGUE = "CATALOGUE";
     private static final String QUOTE = "QUOTE";
+    private static final String BOOKING = "BOOKING";
 
     private record NoFields() {
+    }
+
+    private record ReviewCheck(String bookingRef, UUID customerId) {
     }
 
     private record CityList(List<City> cities) {
@@ -77,6 +81,12 @@ class KafkaPartnerClient implements PartnerClient {
     }
 
     @Override
+    public Eligibility reviewEligibility(UUID customerId, String bookingRef) {
+        return ask("booking.eligibility.get", BOOKING, bookingRef, new ReviewCheck(bookingRef, customerId),
+                Eligibility.class, Eligibility::eligible);
+    }
+
+    @Override
     public Optional<UUID> sendBooking(BookingRequest request) {
         return Optional.of(bookings.save(request));
     }
@@ -86,10 +96,18 @@ class KafkaPartnerClient implements PartnerClient {
         return Optional.of(bookings.save(request));
     }
 
-    /** @param required the field without which the reply is useless; a reply without it counts as "PP is broken" */
     private <T> T ask(String operation, String aggregateType, Object data, Class<T> type,
             Function<T, Object> required) {
-        JsonNode reply = partner.ask(operation, aggregateType, data);
+        return ask(operation, aggregateType, null, data, type, required);
+    }
+
+    /**
+     * @param key      see {@link PartnerCalls#ask}
+     * @param required the field without which the reply is useless; a reply without it counts as "PP is broken"
+     */
+    private <T> T ask(String operation, String aggregateType, String key, Object data, Class<T> type,
+            Function<T, Object> required) {
+        JsonNode reply = partner.ask(operation, aggregateType, key, data);
         try {
             T answer = json.treeToValue(reply, type);
             if (answer != null && required.apply(answer) != null) {

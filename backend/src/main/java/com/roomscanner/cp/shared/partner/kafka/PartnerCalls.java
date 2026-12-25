@@ -56,11 +56,13 @@ class PartnerCalls {
     /**
      * The {@code data} of PP's reply, or an {@code ApiException}: 504 PARTNER_TIMEOUT after 5 s, 502
      * PARTNER_UNAVAILABLE when Kafka is down, or PP's own refusal. After a 504 or 502 the resend job still tries again.
+     *
+     * @param key the message key (#37 §5), or null for a question that stands on its own: then it is the question's id
      */
-    JsonNode ask(String operation, String aggregateType, Object data) {
+    JsonNode ask(String operation, String aggregateType, String key, Object data) {
         UUID id = UUID.randomUUID();
         long deadline = System.nanoTime() + WAIT.toNanos();
-        SavedRequest request = requests.save(id, operation, aggregateType,
+        SavedRequest request = requests.save(id, operation, aggregateType, key == null ? id.toString() : key,
                 messages.request(UUID.randomUUID().toString(), id.toString(), operation, data));
 
         // In the map before we send, or a very fast reply would find nobody waiting.

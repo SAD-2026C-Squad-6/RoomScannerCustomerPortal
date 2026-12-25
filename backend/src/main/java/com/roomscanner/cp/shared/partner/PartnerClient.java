@@ -13,8 +13,8 @@ import java.util.UUID;
  * Kafka). Business modules call this; they never know whether a stub or the real partner answers. Call it outside a
  * transaction: an answer can take 5 s.
  *
- * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a, 7c and 7d. Review eligibility and
- * event suggestions are added later in Sprint 4.
+ * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 6c, 7a, 7c and 7d. Event
+ * suggestions are added later in Sprint 4 (#132).
  *
  * <p>Every question reports a partner error as an {@code ApiException} with the contract's code, for example 404
  * {@code NOT_FOUND} or 409 {@code INSUFFICIENT_AVAILABILITY}.
@@ -29,6 +29,9 @@ public interface PartnerClient {
     RoomList providerRooms(String providerId, SearchQuery query);
 
     Quote quote(QuoteRequest request);
+
+    /** May this customer review this booking? PP decides (6c). */
+    Eligibility reviewEligibility(UUID customerId, String bookingRef);
 
     /**
      * Hands a paid booking over, inside the caller's transaction: it is saved with the payment or not at all, and leaves
@@ -89,6 +92,11 @@ public interface PartnerClient {
     }
 
     record DiscountPolicy(String packageId, int version) {
+    }
+
+    /** {@code reason} is null when {@code eligible}; {@code eligibleFrom} is a date in {@code timeZone}. */
+    record Eligibility(String bookingRef, UUID customerId, UUID providerId, Boolean eligible,
+            LocalDate eligibleFrom, String timeZone, String reason, Instant checkedAt) {
     }
 
     record BookingRequest(UUID cpOrderId, String quoteId, UUID customerId, Tier membershipTier, String roomId,

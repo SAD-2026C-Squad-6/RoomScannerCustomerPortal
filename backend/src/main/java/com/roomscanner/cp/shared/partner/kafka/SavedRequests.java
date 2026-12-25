@@ -10,9 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Every request to PP, in {@code kafka_request}: saved before it is sent, so it can be sent again after a lost message
- * or a restart (#37 §7). There are two kinds. A question (search, rooms, cities, quote) that stays unanswered is sent
- * again 3 times and then dropped. A booking or a cancellation is kept: it is sent again for about an hour, and a late
- * answer still counts.
+ * or a restart (#37 §7). There are two kinds. A question (search, rooms, cities, quote, may review) that stays
+ * unanswered is sent again 3 times and then dropped. A booking or a cancellation is kept: it is sent again for about an
+ * hour, and a late answer still counts.
  */
 @Repository
 class SavedRequests {
@@ -45,7 +45,7 @@ class SavedRequests {
      * <p>Not allowed inside a transaction: the caller would hold a database connection while it waits for PP.
      */
     @Transactional(propagation = Propagation.NEVER)
-    public SavedRequest save(UUID requestId, String operation, String aggregateType, String message) {
+    public SavedRequest save(UUID requestId, String operation, String aggregateType, String key, String message) {
         // First resend: the 5 s wait, then 1 s.
         return jdbc.sql("""
                 INSERT INTO kafka_request (request_id, topic, reply_topic, operation, aggregate_type, aggregate_key,
@@ -58,7 +58,7 @@ class SavedRequests {
                 .param("replyTopic", PartnerTopics.PP_RESPONSES)
                 .param("operation", operation)
                 .param("type", aggregateType)
-                .param("key", requestId.toString())
+                .param("key", key)
                 .param("message", message)
                 .query(SavedRequest.class).single();
     }

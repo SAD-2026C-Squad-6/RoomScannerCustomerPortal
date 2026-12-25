@@ -21,9 +21,11 @@ import com.roomscanner.cp.bookingpayment.service.BookingReadInternalApi;
 import com.roomscanner.cp.bookingpayment.service.CancelInternalApi;
 import com.roomscanner.cp.bookingpayment.service.OrderInternalApi;
 import com.roomscanner.cp.bookingpayment.service.PaymentInternalApi;
+import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.CancelRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.Eligibility;
 import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import com.roomscanner.cp.shared.security.SeedBrowser;
@@ -110,6 +112,29 @@ class StubBookingTest {
     }
 
     /** For example a booking of the seed, or one from before a restart. */
+    /** Also for bookings this stub never made: B8 is past, B7 still to come, B11 cancelled, B6 not confirmed (seed). */
+    @Test
+    void theSeededBookingsCanBeAskedAbout() {
+        Eligibility b8 = partner.reviewEligibility(LIV, "bkg_seed_b08");
+
+        assertThat(b8.eligible()).isTrue();
+        assertThat(b8.providerId()).hasToString("a0000000-0000-4000-8000-000000000001");
+        assertThat(b8.timeZone()).isEqualTo("Asia/Ho_Chi_Minh");
+        assertThat(b8.eligibleFrom()).isEqualTo(
+                pages.myBookings(LIV).notReviewed().stream().filter(b -> "bkg_seed_b08".equals(b.bookingRef()))
+                        .findFirst().orElseThrow().checkIn());
+        assertThat(whyNot("bkg_seed_b07")).isEqualTo("STAY_NOT_STARTED");
+        assertThat(whyNot("bkg_seed_b11")).isEqualTo("BOOKING_CANCELLED");
+        assertThat(whyNot("bkg_seed_b06")).isEqualTo("NOT_CONFIRMED");
+        assertThat(whyNot("bkg_seed_b13")).as("the Premium customer's").isEqualTo("NOT_OWNER");
+        assertThatThrownBy(() -> partner.reviewEligibility(LIV, "bkg_unknown"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("NOT_FOUND"));
+    }
+
+    private String whyNot(String bookingRef) {
+        return partner.reviewEligibility(LIV, bookingRef).reason();
+    }
+
     @Test
     void aBookingTheStubDoesNotKnowIsNotCancelled() {
         CancelRequest unknown = new CancelRequest("bkg_seed_b07", UUID.randomUUID(), LIV, null);

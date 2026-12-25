@@ -11,6 +11,7 @@ import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.City;
 import com.roomscanner.cp.shared.partner.PartnerClient.DiscountPolicy;
+import com.roomscanner.cp.shared.partner.PartnerClient.Eligibility;
 import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
 import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
@@ -28,6 +29,7 @@ import java.util.function.Function;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +55,7 @@ class KafkaPartnerClientTest {
 
     private static final SearchQuery QUERY = new SearchQuery("VN-HCM", null, List.of("HOTEL"), List.of(), List.of(),
             LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20);
+    private static final UUID CUSTOMER = UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99");
     private static final String NO_CITIES = "\"ok\":true,\"data\":{\"cities\":[]},\"error\":null";
 
     @Container
@@ -169,7 +172,6 @@ class KafkaPartnerClientTest {
 
     @Test
     void aQuoteComesBackWithItsPriceAndRoomsLeft() {
-        UUID customer = UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99");
         pp.answer = request -> ok("""
                 {"quoteId":"q1","roomId":"r1","providerId":"p1","providerName":"Saigon Garden","roomName":"Twin",
                  "roomType":"SINGLE_TWIN","images":["https://x/r.jpg"],"timeZone":"Asia/Ho_Chi_Minh","nights":2,"quantityAvailable":3,
@@ -177,7 +179,7 @@ class KafkaPartnerClientTest {
                           "total":{"amount":12600,"currency":"USD"}},
                  "discountPolicy":{"packageId":"d1","version":1},"expiresAt":"2027-03-05T04:05:00Z"}""");
 
-        Quote quote = partner.quote(new QuoteRequest(customer, Tier.PREMIUM, "p1", "r1", 1, 2, 0,
+        Quote quote = partner.quote(new QuoteRequest(CUSTOMER, Tier.PREMIUM, "p1", "r1", 1, 2, 0,
                 LocalDate.of(2027, 4, 12), LocalDate.of(2027, 4, 14)));
 
         assertThat(sentData()).isEqualTo(json.readTree("""
@@ -191,6 +193,53 @@ class KafkaPartnerClientTest {
         assertThat(quote.price().total()).isEqualTo(new Money(12_600, "USD"));
         assertThat(quote.discountPolicy()).isEqualTo(new DiscountPolicy("d1", 1));
         assertThat(quote.expiresAt()).isEqualTo(Instant.parse("2027-03-05T04:05:00Z"));
+    }
+
+    /** All messages about one booking share its key (#37 §5), also when the question is sent again. */
+    @Test
+    void theReviewQuestionIsKeyedByItsBooking() {
+        pp.answer = request -> eligibility("true", "null");
+
+        Eligibility answer = partner.reviewEligibility(CUSTOMER, "bkg_7");
+
+        ConsumerRecord<String, String> sent = pp.received.getFirst();
+        assertThat(json.readTree(sent.value()).path("operation").asString()).isEqualTo("booking.eligibility.get");
+        assertThat(sentData()).isEqualTo(json.readTree("""
+                {"bookingRef":"bkg_7","customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99"}"""));
+        assertThat(sent.key()).isEqualTo("bkg_7");
+        assertThat(jdbc.sql("SELECT aggregate_key FROM kafka_request").query(String.class).single()).isEqualTo("bkg_7");
+        assertThat(answer).isEqualTo(new Eligibility("bkg_7", CUSTOMER,
+                UUID.fromString("9daf4ec4-f022-5c60-857c-7075316d9512"), true, LocalDate.of(2027, 4, 12),
+                "Asia/Ho_Chi_Minh", null, Instant.parse("2027-04-12T03:00:00Z")));
+    }
+
+    @Test
+    void aNoKeepsItsReason() {
+        pp.answer = request -> eligibility("false", "\"STAY_NOT_STARTED\"");
+
+        Eligibility answer = partner.reviewEligibility(CUSTOMER, "bkg_7");
+
+        assertThat(answer.eligible()).isFalse();
+        assertThat(answer.reason()).isEqualTo("STAY_NOT_STARTED");
+    }
+
+    @Test
+    void anAnswerWithoutEligibleIsUnavailable() {
+        ThrowingCallable ask = () -> partner.reviewEligibility(CUSTOMER, "bkg_7");
+
+        pp.answer = request -> eligibility("null", "null");
+        assertError(502, "PARTNER_UNAVAILABLE", ask);
+        pp.answer = request -> ok("{\"bookingRef\":\"bkg_7\"}");
+        assertError(502, "PARTNER_UNAVAILABLE", ask);
+        pp.answer = request -> eligibility("\"maybe\"", "null");
+        assertError(502, "PARTNER_UNAVAILABLE", ask);
+    }
+
+    @Test
+    void anUnknownBookingIs404() {
+        pp.answer = request -> failed("NOT_FOUND", "[]");
+
+        assertError(404, "NOT_FOUND", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
     }
 
     @Test
@@ -263,7 +312,11 @@ class KafkaPartnerClientTest {
     }
 
     private ApiException assertError(int status, String code) {
-        ApiException error = catchThrowableOfType(ApiException.class, partner::cities);
+        return assertError(status, code, partner::cities);
+    }
+
+    private static ApiException assertError(int status, String code, ThrowingCallable ask) {
+        ApiException error = catchThrowableOfType(ApiException.class, ask);
         assertThat(error).isNotNull();
         assertThat(error.status().value()).isEqualTo(status);
         assertThat(error.code()).isEqualTo(code);
@@ -280,6 +333,14 @@ class KafkaPartnerClientTest {
 
     private static String ok(String data) {
         return "\"ok\":true,\"data\":" + data + ",\"error\":null";
+    }
+
+    private static String eligibility(String eligible, String reason) {
+        return ok("""
+                {"bookingRef":"bkg_7","customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99",
+                 "providerId":"9daf4ec4-f022-5c60-857c-7075316d9512","eligible":%s,"eligibleFrom":"2027-04-12",
+                 "timeZone":"Asia/Ho_Chi_Minh","reason":%s,"checkedAt":"2027-04-12T03:00:00Z"}"""
+                .formatted(eligible, reason));
     }
 
     private static String failed(String code, String details) {

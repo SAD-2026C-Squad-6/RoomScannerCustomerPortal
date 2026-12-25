@@ -104,7 +104,8 @@ itself at that moment, so a paid booking is still recorded. How it works:
 pay: the booking waits for approval and is confirmed 10 seconds later. Cancel it, and the money is back after 5 more seconds.
 `CP_PARTNER_STUB_CONFIRM_AFTER` and `CP_PARTNER_STUB_PAYOUT_AFTER` change the two waits, e.g. `60s`. The stub forgets its
 quotes and bookings when the backend stops: pay before you restart it, and don't expect a decision on an older booking.
-Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice.
+Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice. "May this customer review this
+booking?" does work for the seed's bookings, because the stub reads our own database for it.
 
 **With the local broker.** Our messages really go over Kafka, but until the fake PP (#118) is ready nobody answers them, not
 even the question for the price. So for now you can only watch them; `KafkaBookingTest` plays PP and shows the whole way.

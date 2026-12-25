@@ -5,6 +5,7 @@ import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.BookingOutcomes.BookingOutcome;
 import com.roomscanner.cp.shared.partner.BookingOutcomes.PayoutOutcome;
 import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
+import com.roomscanner.cp.shared.partner.SavedBookings.SavedBooking;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -46,7 +47,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>It also plays the receptionist and Team 11's payout job (#120): every booking is confirmed after a while, every
  * cancellation is accepted, and the money comes back a little later. A booking it doesn't know (the seed's, or one from
- * before a restart) is not cancelled and never confirmed.
+ * before a restart) is not cancelled and never confirmed. Only "may this customer review?" also works for those: the
+ * answer comes from CP's own copy ({@link SavedBookings}, #127).
  */
 @Component
 @ConditionalOnProperty(name = "cp.partner.client", havingValue = "stub", matchIfMissing = true)
@@ -118,6 +120,7 @@ class StubPartnerClient implements PartnerClient {
     private final Clock clock;
     private final BookingReplies replies;
     private final BookingOutcomes outcomes;
+    private final SavedBookings saved;
     private final PlatformTransactionManager transactions;
     private final TaskScheduler scheduler;
     private final Duration confirmAfter;
@@ -127,13 +130,14 @@ class StubPartnerClient implements PartnerClient {
     private final Map<String, QuoteRequest> quoteRequests = new ConcurrentHashMap<>();
     private final Map<UUID, Booked> bookings = new ConcurrentHashMap<>();
 
-    StubPartnerClient(Clock clock, BookingReplies replies, BookingOutcomes outcomes,
+    StubPartnerClient(Clock clock, BookingReplies replies, BookingOutcomes outcomes, SavedBookings saved,
             PlatformTransactionManager transactions, TaskScheduler scheduler,
             @Value("${cp.partner.stub.confirm-after:10s}") Duration confirmAfter,
             @Value("${cp.partner.stub.payout-after:5s}") Duration payoutAfter) {
         this.clock = clock;
         this.replies = replies;
         this.outcomes = outcomes;
+        this.saved = saved;
         this.transactions = transactions;
         this.scheduler = scheduler;
         this.confirmAfter = confirmAfter;
@@ -255,6 +259,28 @@ class StubPartnerClient implements PartnerClient {
             tell(order, () -> outcomes.booking(new BookingOutcome(newId("out"), booking.answer().bookingRef(), order,
                     booking.version(), "CONFIRMED", null, null, booking.paymentRef(), clock.instant())));
         }
+    }
+
+    @Override
+    public Eligibility reviewEligibility(UUID customerId, String bookingRef) {
+        SavedBooking booking = saved.byRef(bookingRef).orElseThrow(() -> notFound("Unknown booking."));
+        String reason = whyNotReviewable(booking, customerId);
+        return new Eligibility(booking.bookingRef(), customerId, booking.providerId(), reason == null,
+                booking.checkIn(), booking.timeZone(), reason, clock.instant());
+    }
+
+    private String whyNotReviewable(SavedBooking booking, UUID customerId) {
+        if (!booking.customerId().equals(customerId)) {
+            return "NOT_OWNER";
+        }
+        if ("CANCELLED".equals(booking.status())) {
+            return "BOOKING_CANCELLED";
+        }
+        if (!"CONFIRMED".equals(booking.status())) {
+            return "NOT_CONFIRMED";
+        }
+        LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of(booking.timeZone()));
+        return today.isBefore(booking.checkIn()) ? "STAY_NOT_STARTED" : null;
     }
 
     /** Answers right after the request is committed, never before. */

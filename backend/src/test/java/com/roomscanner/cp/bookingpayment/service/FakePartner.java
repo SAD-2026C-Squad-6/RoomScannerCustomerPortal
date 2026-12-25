@@ -63,4 +63,9 @@ public class FakePartner implements PartnerClient {
     public Quote quote(QuoteRequest request) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public Eligibility reviewEligibility(UUID customerId, String bookingRef) {
+        throw new UnsupportedOperationException();
+    }
 }
