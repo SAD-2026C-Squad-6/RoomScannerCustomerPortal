@@ -226,14 +226,20 @@ line extended (13 Dec paging, the open list).
   "approved" on #111, #114 and #142 because of an older approval: **don't merge them before Minh approves.**
   - **#111 (Nhật Anh, with Edward as owner of Events):** a customer can remove a favourite while its event is being announced, and
     still gets the notice. Check and delete need one lock order, with a test for both orders.
-  - **#114 (Tài):** B7 is in USD since #143; the one failing test is already fixed locally. Next: update from `dev` (#110 is in), then ask again.
+  - **#114 (Tài):** done 26 Dec: `dev` with #110 is in, B7 is expected in USD, and both sets of `StubPartnerClientTest` cases are kept.
+    Waits for Minh's second look.
   - **#141 (Tài):** a reply with `ok: true` but no `data` or no `sentAt` is accepted; check the fields against each other. Also: what
     happens when the broker starts much later than the backend, and how `KAFKA_CA_FILE` gets into the container before `SASL_SSL`.
   - **#142 (Nhật Anh):** rule 2 accepts every class whose name ends in `InternalApi`, also one that isn't an interface.
   - **#149 (Tài):** needs `dev` with #110 merged in (events ask for a city's time zone inside a transaction, which the Kafka question refuses); a
     price in another currency than USD, or a missing required field, must be refused with 502.
-  - **#150 (Tài):** a Premium payment must never reuse a booking's payment page (check the target, not only the key); one payment
-    time for both ways a payment is confirmed; the same page and currency checks for the pretend gateway.
+  - **#150 (Tài):** done 26 Dec: a payment settles only its own order or purchase; the time paid is always the charge's time, also
+    from the webhook; an order that is not in USD is refused with `409 ORDER_EXPIRED`; the pretend gateway no longer calls a
+    real Stripe page expired. Waits for Minh's second look. What follows from it:
+    - **Merge #140 before #150** (or right after it): until #140 the partner stub still gives AUD and VND prices, and #150 refuses to
+      take a payment for them.
+    - **#116:** add to 7i that the webhook takes the time paid from the charge, and to 7b that an order not in USD gets `ORDER_EXPIRED`.
+    - **#151 and #152:** two small conflicts when they take this in (`application.yml`, `StripeWebhookFlowTest`).
   - **#151 (Tài):** the first answer to a booking must have version 1 and the ordered number of rooms; a send that fails must not use
     up a try; describe and test what to do when an answer was unusable (order `UNKNOWN`). Check for old paid orders before the upgrade.
 - [ ] **PR #154 (#127, Tài; Minh reviews):** reviewed stays in My Bookings, and `BookingPaymentApi.checkReviewEligibility`. Merges after
