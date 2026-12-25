@@ -173,10 +173,10 @@ _Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh
 
 **Profile (#97)**
 - [x] `503 PROFILE_DEPENDENCY_UNAVAILABLE` with `Retry-After: 1` when two avatar jobs are already running.
-- [ ] **Decide with Minh (asked on #97, 23 Dec):** the avatar file name must end in `.png`, `.jpg` or `.jpeg`, else `415`. Write it down
+- [x] **Settled by #97 (merged 24 Dec): the name rule is built, and the contract has it.** Was: the avatar file name must end in `.png`, `.jpg` or `.jpeg`, else `415`. Write it down
   (Edward's #87 already sends a name), or let the bytes decide.
 - [x] No query string on the avatar upload; `phone.x` → `not_editable`; a missing profile row → `404 NOT_FOUND`.
-- [ ] **Decide (Minh, asked on #97):** a maximum length for `passportNumber`. The contract describes the code as it is
+- [x] **Settled by #97: at most 32 characters, else `400` with `too_long`; in the contract since 25 Dec.** Was: a maximum length for `passportNumber`. The contract describes the code as it is
   now (rule written, no length yet) until he answers.
 
 **Notifications (#111)**

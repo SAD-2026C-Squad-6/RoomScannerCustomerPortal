@@ -125,9 +125,12 @@ class StubPartnerClient implements PartnerClient {
                 .toList();
 
         int from = offset(query.cursor());
+        if (from >= matches.size()) {
+            return new SearchResult(List.of(), null); // past the end: checked first, so from + size can't overflow
+        }
         int to = Math.min(matches.size(), from + pageSize(query));
         String next = to < matches.size() ? String.valueOf(to) : null;
-        return new SearchResult(from >= matches.size() ? List.of() : matches.subList(from, to), next);
+        return new SearchResult(matches.subList(from, to), next);
     }
 
     @Override
@@ -136,8 +139,17 @@ class StubPartnerClient implements PartnerClient {
                 .filter(p -> p.providerId().equals(providerId))
                 .findFirst()
                 .orElseThrow(() -> notFound("Unknown provider."));
-        checkStay(requireCity(provider.cityId()), query.checkIn(), query.checkOut());
+        // The dates are checked in the searched city, as the search did: near midnight the provider's own city can
+        // already be on the next day, and a valid query must still give an empty list, not 400 (Minh, PR #110).
+        checkStay(requireCity(query.cityId()), query.checkIn(), query.checkOut());
         Wanted wanted = Wanted.from(query);
+        // The room list takes the search's filters (External §4): a city or provider type that doesn't match
+        // this provider leaves no rooms, not an error (Tài, card #72, 21 Dec).
+        boolean otherCity = !provider.cityId().equals(query.cityId());
+        boolean otherType = !wanted.providerTypes.isEmpty() && !wanted.providerTypes.contains(provider.type());
+        if (otherCity || otherType) {
+            return new RoomList(List.of(), null);
+        }
 
         List<Room> rooms = provider.rooms().stream()
                 .filter(r -> !wanted.hasRoomFilters() || wanted.score(r) > 0)
@@ -149,9 +161,12 @@ class StubPartnerClient implements PartnerClient {
                 .toList();
 
         int from = offset(query.cursor());
+        if (from >= rooms.size()) {
+            return new RoomList(List.of(), null); // past the end: checked first, so from + size can't overflow
+        }
         int to = Math.min(rooms.size(), from + pageSize(query));
         String next = to < rooms.size() ? String.valueOf(to) : null;
-        return new RoomList(from >= rooms.size() ? List.of() : rooms.subList(from, to), next);
+        return new RoomList(rooms.subList(from, to), next);
     }
 
     @Override
