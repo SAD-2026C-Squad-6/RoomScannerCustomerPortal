@@ -124,9 +124,10 @@ partition** until the interview.
     requester reports the partner as unavailable and ignores a late reply. For a quote, the customer has already been
     told to try again, which asks for a new quote with new ids, and an unused quote simply expires after 15 minutes;
   - a **booking, cancel, booking outcome, payout status or event request** is kept and retried **every 60 seconds for
-    up to one hour**; after that a person from each team settles it. For a booking, CP counts this hour in sends (64 in
-    all), so it pauses while CP's backend is off: the same booking can still arrive later than an hour after the first
-    send. PP recognises it by its `messageId` and `cpOrderId`, so nothing is booked twice.
+    up to one hour**; after that a person from each team settles it. For a booking or a cancellation, CP counts this
+    hour in sends (64 in all), so it pauses while CP's backend is off: the same message can still arrive later than an
+    hour after the first send. PP recognises it by its `messageId` and `cpOrderId`, so nothing is booked or cancelled
+    twice.
 - **Event requests are the exception** (`event.favorited`): the only answer is `event.notification` on `cp.events`,
   and it can come later than the hour, because PP waits for CP's rating statistics to rank the providers (it retries
   those every 5 minutes, then every hour). CP accepts a late notification and uses it.
@@ -1317,7 +1318,7 @@ return-payout status (ref, amount, failure cause).
   "bookingRef": "string",            // PP's booking, sent back exactly as PP issued it
   "cpOrderId": "string",             // the CP order of this booking (also the message key)
   "customerId": "string",            // the customer cancelling; PP checks the booking is theirs
-  "reason": "string|null"            // optional customer-supplied note
+  "reason": "string|null"            // optional customer-supplied note, at most 500 characters
 }
 // PP → CP: the data of an ok reply on pp.responses
 {
@@ -1523,7 +1524,8 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
   "schemaVersion": "1.0", "messageId": "msg_b304", "correlationId": "out_01HQe001",
   "operation": "booking.outcome.record", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-05T06:30:00Z",
   "data": { "outcomeId": "out_01HQe001", "bookingRef": "17-3f9a0b27c4e1", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
-            "version": 2, "bookingStatus": "CONFIRMED" }
+            "version": 2, "bookingStatus": "CONFIRMED", "cancelledBy": null, "rejectionReason": null,
+            "originalPaymentRef": "pay_01HQd90X", "occurredAt": "2027-03-05T06:30:00Z" }
 }
 ```
 

@@ -150,9 +150,10 @@ partition** until the interview.
     requester reports the partner as unavailable and ignores a late reply. For a quote, the customer has already been
     told to try again, which asks for a new quote with new ids, and an unused quote simply expires after 15 minutes;
   - a **booking, cancel, booking outcome, payout status or event request** is kept and retried **every 60 seconds for
-    up to one hour**; after that a person from each team settles it. For a booking, CP counts this hour in sends (64 in
-    all), so it pauses while CP's backend is off: the same booking can still arrive later than an hour after the first
-    send. PP recognises it by its `messageId` and `cpOrderId`, so nothing is booked twice.
+    up to one hour**; after that a person from each team settles it. For a booking or a cancellation, CP counts this
+    hour in sends (64 in all), so it pauses while CP's backend is off: the same message can still arrive later than an
+    hour after the first send. PP recognises it by its `messageId` and `cpOrderId`, so nothing is booked or cancelled
+    twice.
 - **Event requests are the exception** (`event.favorited`): the only answer is `event.notification` on `cp.events`,
   and it can come later than the hour, because PP waits for CP's rating statistics to rank the providers (it retries
   those every 5 minutes, then every hour). CP accepts a late notification and uses it.
@@ -1712,13 +1713,14 @@ command); both show `CANCELLED` with `cancellationStatus: null`.
 
 ```jsonc
 // POST /orders/{orderId}/cancel — Request  ·  orderId is in the path
-{ "reason": "string|null" }            // optional note, passed to PP
+{ "reason": "string|null" }            // optional note, at most 500 characters, passed to PP
 // Response 202
 {
   "orderId": "string",
   "bookingRef": "string",
   "cancellationStatus": "REQUESTED"    // the booking keeps its status until PP replies; the result shows in 7f and §9
 }
+// Response 400 → Error "VALIDATION_FAILED" (the reason is longer than 500 characters)
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
 // Response 409 → Error "NOT_CANCELLABLE" (not accepted by PP yet, already cancelled or rejected, or a cancellation is already open)
 // Response 409 → Error "CANCELLATION_WINDOW_CLOSED" (the first stay day has started in the property's time zone)
