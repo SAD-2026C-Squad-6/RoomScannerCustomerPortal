@@ -11,7 +11,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 - When you've done your part, tick it `[x]`. When a whole topic is finished, move it to **Done** with the date.
 - A new rule or decision goes into `docs/team-rules.md`, not here.
 
-**Last updated:** 24 Dec 2026
+**Last updated:** 25 Dec 2026
 
 ---
 
@@ -25,10 +25,10 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Sprint 4 plan agreed 23 Dec (`sprint planning #4 (23-12).md`); cards #117 – #139 created, #102 moved in. Stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
-| | Diagram updates (ERD, BE container, FE components, live notification path) | [Diagrams](#diagram-updates-tài) |
+| | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe) and PR 3 (booking command); 6 small follow-ups listed | [Code notes](#code-notes) |
-| | Dictionary §8 subject sentence (PR #105 review) | [Code notes](#code-notes) |
+| | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #66 (Kafka freeze, #37) and PR #70 (contract lock 1) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Hùng again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 merged (24 Dec): Docker evidence on #83, and the two small follow-ups | [Code notes](#code-notes) |
@@ -94,18 +94,25 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
   the hosting plan (`docs/infra/38-kafka-hosting-plan.md` §3 – §4) is the one to follow.
   - **`team-rules.md` §8 (and the secrets rule in §2):** the login (SCRAM-SHA-512) and the topic permissions are answered,
     no longer open; no partner REST and no `X-Service-Auth`; the shared broker is also used for the joint test, not only the
-    demo; bookings, quotes, cancels, outcomes, payouts and events are all kept and retried every 60 s for up to an hour,
-    not only events; a late `event.notification` is accepted.
+    demo; bookings, cancels, outcomes, payouts and events are all kept and retried every 60 s for up to an hour,
+    not only events (a quote stops after the three resends, like a read); a late `event.notification` is accepted.
   - **PR #66 (`37-kafka-topics-freeze.md` §5 – §7):** PP uses two consumer groups (`sea-pp.catalogue`, `sea-pp.booking`), CP
-    uses `sea-cp` or a name starting with `sea-cp.`; Team 11 creates six topics and CP only `cp.events`; creating a quote is
-    kept and retried like a change; a resent catalogue or eligibility read is run again by PP, not replayed (CP still
+    uses `sea-cp` or a name starting with `sea-cp.`; Team 11 creates six topics and CP only `cp.events`; a quote
+    stops after the three resends (as §7 already says), but PP saves its reply; a resent catalogue or eligibility read is run again by PP, not replayed (CP still
     replays rating replies); no REST header.
+- [x] **Tài (25 Dec): a quote request stops after three resends (1, 3 and 9 s).** Lock 2 had put quotes in the one-hour
+  group by mistake: our question to Team 11 never listed them there. Corrected in #116 and the hosting plan. Team 11
+  still saves its quote replies, so a resend gets the same quote.
 - [ ] **Minh:** approve PR #66 (his review comments were answered in `c151c16` and the commits after it).
 - [x] **Minh (#38):** §8 of `docs/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
   Card #38 is in Staging.
-- [ ] **Tài (#117, partner link):** the Kafka setup is PR #141 (reviewer Minh); it unblocks #126, #118 and #132. Next PR: the
-  search, room, quote, booking and cancel calls, resends and saved requests. Before the joint test: try Team 11's login,
-  and mount their certificate in Docker if they switch to TLS.
+- [ ] **Tài (#117, partner link):** the Kafka setup is PR #141 (reviewer Minh); it unblocks #126, #118 and #132. The second PR
+  (cities, search, rooms and quote, saved requests, resends) is built on top of it. Third PR, after #114 and the Stripe part
+  of #79: booking, cancel and `inbox_message`. Before the joint test: try Team 11's login, and mount their certificate in
+  Docker if they switch to TLS.
+  - After #110 and #114 merge: remove the 5 s wait in `SearchService` and `OrderService` (the Kafka client has the shared
+    one; with both, a timeout can show as 502 instead of 504), and add #114's new quote fields to `KafkaPartnerClient`.
+  - Every search leaves a row in `kafka_request`: add a clean-up of answered and failed questions older than 7 days.
 - [ ] **Tài (#121, USD in the stub):** PR #140, reviewer Minh. Merge it after #110 and #114, and first update their tests that still use the old
   room and package names and AUD (`SearchIntegrationTest`, `OrderFlowTest`).
 - [ ] **Edward (#118) and Nhật Anh (#122):** use the same room IDs and USD prices as the stub (#121). The sold-out room is ours
@@ -191,7 +198,7 @@ line extended (13 Dec paging, the open list).
   `docker compose down -v`, then `docker compose up -d`. This deletes your local data.
 - [ ] **PR #142 (Nhật Anh):** Tài approved it from the lead side (24 Dec); it waits for Minh (card reviewer).
 - [ ] **Tài (#131, from Edward's PR #143 review):** the contract files, the data dictionary and the CP–PP agreement still
-  list seven amenities on `dev`; make it four everywhere in contract lock 2. Also the header comment of `formatMoney.js`
+  list seven amenities on `dev`; make it four everywhere in contract lock 2 (the Milestone 2 data dictionary already has four, 25 Dec). Also the header comment of `formatMoney.js`
   still has AUD / VND examples (nit).
 - [ ] **PRs #146 and #147 (Edward, opened 24 Dec; Tài and Nhật Anh review):** #146 (theme and shared parts, #145) merges
   first; #147 (homepage, #144) is based on its branch and then moves to `dev`.
@@ -215,13 +222,13 @@ line extended (13 Dec paging, the open list).
   through `ObjectProvider` and treat a missing bean as "no address".
 - [ ] **Minh (Sprint 4, from the PR #91 review, 20 Dec):** five small points on the account tables; none blocked the
   merge, so they must not get lost:
-  1. Data dictionary §4: one line saying no foreign key has `ON DELETE`, so an account is deleted only after its
+  1. **Written by Tài in the Milestone 2 dictionary, 25 Dec; please check:** Data dictionary §4: one line saying no foreign key has `ON DELETE`, so an account is deleted only after its
      customer, tokens and Google link (the Sprint 4 cleanup of unfinished registrations deletes children first).
   2. Token renewal order: revoke the old refresh token, then insert the new one, then link them (inserting first hits
      `uq_refresh_token_live_family`, error 23505). A comment next to the rotation columns, and a test in #82.
   3. Tests to add (in #82 or a follow-up): `replaced_by_id` set while `revoked_at` is NULL, a token replacing itself, a
      second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
-  4. Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
+  4. **Written by Tài in the Milestone 2 dictionary, 25 Dec; please check:** Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
   5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
 - [x] **Tài (#79, from Minh's PR #103 review):** the database accepts three wrong quote / order combinations on a
   STANDARD order: a changed currency, a discount with both package fields empty, and package fields on STANDARD. G4 and
@@ -250,9 +257,9 @@ line extended (13 Dec paging, the open list).
      there (`docs/api-contract/contract-lock-checklist.md`, decision 1).
   10. #79 part 2 (Stripe), test from Minh's #70 review: paid at minute 29, webhook at minute 36 → no second payment for
      the order.
-- [ ] **Tài (data dictionary, from the PR #105 and #103 reviews):** §8, near line 374, still says some notices have no
-  subject; since `ck_notification_subject` every notice has exactly one. Also decide whether an unpaid purchase may
-  have `starts_at` without `ends_at` (the table and the dictionary both allow it today).
+- [ ] **Tài (data dictionary, from the PR #105 and #103 reviews):** the §8 sentence is fixed (25 Dec, Milestone 2
+  dictionary): every notice has exactly one subject. Still to decide: may an unpaid purchase have `starts_at` without
+  `ends_at` (the table and the dictionary both allow it today).
 - [x] **Edward (#85, from Nhật Anh's PR #103 review):** take `created_at` and `notify_at` of a favourite from the same
   clock value, or a notice that is due at once can break `ck_event_favorite_notify_after_created`. Done in PR #113.
 - [ ] **PR #111 (#88, Nhật Anh; Minh card review, Tài lead check):** Tài's lead check 22 Dec: 218 tests pass with `dev`;
@@ -338,17 +345,25 @@ line extended (13 Dec paging, the open list).
 
 ## Diagram updates (Tài)
 
-**Why:** design changes agreed in docs and PR reviews that the drawings don't show yet. Do them together, then re-export
-the PNGs.
+**Done 25 Dec, not committed yet.** `docs/diagram/` now has two folders: `m1_diagram/` (everything as submitted for
+Milestone 1) and `m2_diagram/` (the updated set: 8 sheets, 6 feature traces, the write-ups and the data dictionary; start
+at its `README.md`). The design changes that waited here are drawn:
 
-- [ ] **ERD (draw.io):** add `review_shard` and `review_bucket_map` with their FK lines (already in the data dictionary).
-- [ ] **ERD:** add `notification.published_at` (accepted in PR #51, #42) and `premium_subscription.expiry_notified_at`,
-  `payment_ref`, `failure_reason` (now in the data dictionary, PR #59).
-- [ ] **BE container PNG:** re-export; the label still says MinIO (now RustFS).
-- [ ] **FE component diagrams:** labels `[React (JSX), CSS]` → `[React (JSX), Tailwind CSS]`; `PaymentCheckout` (UI) vs
-  `PaymentPage` (route page); `profileStore`, `shared/hooks`, `RatingLabel`, `ErrorBox`.
-- [ ] **BE diagrams:** `SearchApi`, `AccountApi`, `EventApi` on the component diagram; the live booking notification path
-  (PP outcome → notification → WebSocket → browser), from internal meeting #6 and PR #51.
+- [x] **ERDs:** `review_shard` and `review_bucket_map` with their lines, `notification.published_at`, the four Premium
+  columns; every table compared with the migrations on `dev` and in draft PR #99.
+- [x] **BE container:** RustFS instead of MinIO; new PNGs for the traces.
+- [x] **FE component diagrams:** Tailwind CSS labels, `PaymentCheckout`, the six stores, `shared/hooks`, `ErrorBox`.
+- [x] **BE diagrams:** `SearchApi`, `AccountApi`, `EventApi`; the live booking notification path.
+
+Still to do:
+
+- [ ] **Tài, when PR #70 merges:** it changes two lines of the data dictionary, and Git puts them in the
+  `m1_diagram/` copy (tried 25 Dec: no conflict with any open PR). The Milestone 2 dictionary already has both, so undo
+  them in `m1_diagram/` to keep the submitted version.
+- [ ] **Whoever merges a card:** links to the dictionary now go to `docs/diagram/m2_diagram/ERD docs/`. Tài changes the
+  status label on the sheets (how: `m2_diagram/README.md` §5).
+- [ ] **Tài and Minh (#99):** one name for the review check: `docs/backend/33-payment-port.md` puts it in
+  `BookingPaymentApi`, draft PR #99 calls it `BookingEligibilityApi`. The sheets use `BookingPaymentApi`.
 
 ## Sprint housekeeping
 
