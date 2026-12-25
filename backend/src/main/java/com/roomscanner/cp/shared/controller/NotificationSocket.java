@@ -31,6 +31,8 @@ public class NotificationSocket extends AbstractWebSocketHandler implements Noti
     private static final CloseStatus INVALID = new CloseStatus(4401);
     private static final CloseStatus FORBIDDEN = new CloseStatus(4403);
     private static final CloseStatus TIMEOUT = new CloseStatus(4408);
+    // A suspended tab can miss a heartbeat. The client should reconnect with backoff, not stop on 1008.
+    private static final CloseStatus MISSED_PONG = new CloseStatus(4410);
     private static final TextMessage PING = new TextMessage("{\"type\":\"ping\"}");
     private final Map<String, Client> sockets = new HashMap<>();
     private final Map<UUID, Set<Client>> customers = new HashMap<>();
@@ -118,7 +120,7 @@ public class NotificationSocket extends AbstractWebSocketHandler implements Noti
                 return;
             }
         }
-        socket.close(CloseStatus.POLICY_VIOLATION);
+        socket.close(CloseStatus.SERVER_ERROR); // capacity changed during Upgrade, client can retry
     }
 
     private ScheduledFuture<?> later(Runnable action, long millis) {
@@ -181,7 +183,7 @@ public class NotificationSocket extends AbstractWebSocketHandler implements Noti
         }
         var group = customers.computeIfAbsent(access.user().accountId(), id -> new HashSet<>());
         if (group.size() >= 5) {
-            close(c,CloseStatus.POLICY_VIOLATION);
+            close(c,CloseStatus.SERVER_ERROR);
             return;
         }
         c.access = access;
@@ -271,12 +273,17 @@ public class NotificationSocket extends AbstractWebSocketHandler implements Noti
                 return false;
             }
             if (frame.eventNotice() != null) {
-                if (!eligibility.getObject().mayPush(c.access.user().accountId(),frame.eventNotice())) return true;
+                var gate = eligibility.getObject();
+                var customer = c.access.user().accountId();
+                if (!gate.mayPush(customer,frame.eventNotice())) return true;
                 // The event check can block while the customer's account is disabled or the session revoked.
                 if (!auth.live(c.access)) {
                     close(c,INVALID);
                     return false;
                 }
+                // An unfavourite can commit while the database/Redis session check is in flight.
+                // Never hold either dependency's locks across a socket write.
+                if (!gate.mayPush(customer,frame.eventNotice())) return true;
             }
             return send(c,frame.message());
         } finally {
@@ -309,7 +316,7 @@ public class NotificationSocket extends AbstractWebSocketHandler implements Noti
     }
 
     private synchronized void missedPong(Client c, long pingNumber) {
-        if (c.pong != null && c.pingNumber == pingNumber) close(c,CloseStatus.POLICY_VIOLATION);
+        if (c.pong != null && c.pingNumber == pingNumber) close(c,MISSED_PONG);
     }
 
     @EventListener

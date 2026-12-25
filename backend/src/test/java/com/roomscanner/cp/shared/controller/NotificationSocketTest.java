@@ -144,9 +144,12 @@ class NotificationSocketTest {
     }
 
     NotificationView booking() {
+        // Use the §9a wire fixture. cancellationStatus is optional on an ordinary confirmation.
+        var details = json.readValue("""
+                {"orderId":"%s","bookingRef":"ref","bookingStatus":"CONFIRMED","returnPayoutStatus":null}
+                """.formatted(UUID.randomUUID()), NotificationView.BookingInfo.class);
         return new NotificationView(UUID.randomUUID(),NotificationKind.BOOKING,"Confirmed","Ready",
-                Instant.now(),null,null,null,null,
-                new NotificationView.BookingInfo(UUID.randomUUID(),"ref",BookingStatus.CONFIRMED,null),null);
+                Instant.now(),null,null,null,null,details,null);
     }
 
     @Test
@@ -193,6 +196,7 @@ class NotificationSocketTest {
         assertThat(push.pushToCustomer(USER,notice)).isEqualTo(PushResult.ACCEPTED);
         String body = first.receive();
         assertThat(second.receive()).isEqualTo(body);
+        assertThat(json.readTree(body).path("notification")).isEqualTo(json.valueToTree(notice));
         assertThat(body).contains("notification.created",notice.notificationId().toString(),"\"readAt\":null")
                 .doesNotContain(USER.toString(),"recipient","eligibility","accessToken");
         assertThat(other.frames).isEmpty();
@@ -237,13 +241,35 @@ class NotificationSocketTest {
         var event = new NotificationView(UUID.randomUUID(),NotificationKind.EVENT,"Private","Text",Instant.now(),null,
                 new NotificationView.EventInfo(UUID.randomUUID(),"Demo","city","address",Instant.now()),
                 List.of(),"/search?cityId=city",null,null);
-        when(eligibility.mayPush(USER,event.notificationId())).thenReturn(false,true)
+        when(eligibility.mayPush(USER,event.notificationId())).thenReturn(false,true,true)
                 .thenThrow(new DataAccessResourceFailureException("test"));
         for (int i=0; i<3; i++) assertThat(push.pushToCustomer(USER,event)).isEqualTo(PushResult.ACCEPTED);
         assertThat(peer.receive()).contains("Private");
         assertThat(peer.code()).isEqualTo(1011);
         assertThat(peer.frames).isEmpty();
-        verify(eligibility,times(3)).mayPush(USER,event.notificationId());
+        verify(eligibility,times(4)).mayPush(USER,event.notificationId());
+    }
+
+    @Test
+    void changedEligibilityAtFinalSendSuppressesOnlyThatEvent() throws Exception {
+        var peer = ready(token(USER));
+        var event = new NotificationView(UUID.randomUUID(),NotificationKind.EVENT,"Private","Text",Instant.now(),null,
+                new NotificationView.EventInfo(UUID.randomUUID(),"Demo","city","address",Instant.now()),
+                List.of(),"/search?cityId=city",null,null);
+        when(eligibility.mayPush(USER,event.notificationId())).thenReturn(true,false);
+        push.pushToCustomer(USER,event);
+        push.pushToCustomer(USER,booking());
+        assertThat(peer.receive()).contains("Confirmed").doesNotContain("Private");
+        verify(eligibility,times(2)).mayPush(USER,event.notificationId());
+    }
+
+    @Test
+    void aSixthSessionIsTemporaryPressureNotAProtocolViolation() throws Exception {
+        for (int i = 0; i < 5; i++) ready(token(USER));
+        var extra = open();
+        extra.auth(token(USER));
+        assertThat(extra.code()).isEqualTo(1011);
+        assertThat(extra.frames).isEmpty();
     }
 
     @Test
@@ -254,7 +280,7 @@ class NotificationSocketTest {
         assertThat(first.ping.await(3,TimeUnit.SECONDS)).isTrue();
         core.update("UPDATE account SET auth_version=2 WHERE account_id=?",USER);
         assertThat(first.code()).isEqualTo(4401);
-        assertThat(silent.code()).isEqualTo(1008);
+        assertThat(silent.code()).isEqualTo(4410);
     }
 
     @Test
