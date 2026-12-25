@@ -106,8 +106,8 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
 - [ ] **Minh:** approve PR #66 (his review comments were answered in `c151c16` and the commits after it).
 - [x] **Minh (#38):** §8 of `docs/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
   Card #38 is in Staging.
-- [ ] **Tài (#117, partner link):** the Kafka setup is PR #141 (reviewer Minh); it unblocks #126, #118 and #132. The second PR
-  (cities, search, rooms and quote, saved requests, resends) is built on top of it. Third PR, after #114 and the Stripe part
+- [ ] **Tài (#117, partner link):** the Kafka setup is PR #141 (reviewer Minh); it unblocks #126, #118 and #132. The second,
+  PR #149 (reviewer Minh; cities, search, rooms and quote, saved requests, resends) is built on top of it. Third PR, after #114 and the Stripe part
   of #79: booking, cancel and `inbox_message`. Before the joint test: try Team 11's login, and mount their certificate in
   Docker if they switch to TLS.
   - After #110 and #114 merge: remove the 5 s wait in `SearchService` and `OrderService` (the Kafka client has the shared
@@ -198,10 +198,13 @@ line extended (13 Dec paging, the open list).
   `docker compose down -v`, then `docker compose up -d`. This deletes your local data.
 - [ ] **PR #142 (Nhật Anh):** Tài approved it from the lead side (24 Dec); it waits for Minh (card reviewer).
 - [ ] **Tài (#131, from Edward's PR #143 review):** the contract files, the data dictionary and the CP–PP agreement still
-  list seven amenities on `dev`; make it four everywhere in contract lock 2 (the Milestone 2 data dictionary already has four, 25 Dec). Also the header comment of `formatMoney.js`
-  still has AUD / VND examples (nit).
+  list seven amenities on `dev`; make it four everywhere in contract lock 2 (the Milestone 2 data dictionary already has four, 25 Dec).
 - [ ] **PRs #146 and #147 (Edward, opened 24 Dec; Tài and Nhật Anh review):** #146 (theme and shared parts, #145) merges
-  first; #147 (homepage, #144) is based on its branch and then moves to `dev`.
+  first; #147 (homepage, #144) is based on its branch and then moves to `dev`. Rechecked 25 Dec: on #146 Tài's two fixes
+  are in, and Nhật Anh's three one-line changes are open (two windows open partly off the screen, the header covers them,
+  one text). On #147 Tài's four points of 25 Dec are open.
+- [ ] **Edward (small, from Nhật Anh's PR #148 review):** `docs/frontend/payment-premium-pages.md` still says
+  "USD 100 / year" and "total USD 100"; the pages now show "$100".
 - [ ] **#145 (UI/UX polish, Edward; added 24 Dec with #144 homepage):** Tài agreed Edward's list on 24 Dec; the scope is on
   the card. First PR early: theme, shell and shared parts, so #137 and #134 can use them. **Deferred:** the night theme,
   until every page uses the theme colours (44 page files on `dev` use fixed ones), only if time is left. Dropped: the
@@ -209,6 +212,12 @@ line extended (13 Dec paging, the open list).
 - [ ] **Merge order, #141 / #142 / #114 (Tài):** #141 and #142 conflict in `backend/pom.xml` (each adds a test
   library at the same spot): the second one to merge keeps both. #143 (merged) changed seeded booking B7 to USD, so
   `BookingReadFlowTest.aConfirmedOrderShowsItsBooking` in #114 must expect `"USD"`; Git shows no conflict for it.
+- [ ] **All open PRs tried together (Tài, 25 Dec; without the drafts #99 – #101):** 289 frontend tests pass; 477 of 483
+  backend tests pass, and the other six only expect old prices or room names (`BookingReadFlowTest`, `OrderFlowTest`,
+  `SearchIntegrationTest`, `StubPartnerClientTest`). Tài updates them when bringing #114 and #140 up to date.
+  - Small conflicts, mostly "keep both": #114, #141, #149 and #140.
+  - #149 needs #114's four new quote fields in `KafkaPartnerClient`, or the backend doesn't compile.
+  - Still to rename in `PartnerClient.Quote`: `availableQuantity` → `quantityAvailable`, the contract's name.
 - [ ] **Minh (#99, before it leaves draft):** `ReviewController` uses `review.api`, `ReviewInput` and `ReviewFailures`, so
   it will fail rule 2 of the module check (found by Nhật Anh, PR #142).
 - [x] **Tài:** reply to Nhật Anh on his module-boundary findings (posted on card #102, 21 Dec): #74 goes ahead unchanged, option A with card #102
@@ -384,9 +393,11 @@ Still to do:
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **25 Dec — #123 USD prices on the payment and Premium pages** merged (PR #148, Edward): Nhật Anh checked the pages and
+  the numbers. Card #123 → Staging (Docker evidence to add). The PP stub stays on the old prices until #140.
 - **24 Dec — #122 USD prices and four amenities: seed and search pages** merged (PR #143, Nhật Anh): Edward checked the
   numbers and the pages, Tài the IDs, prices and totals against Team 11's list; 266 backend tests with #141 and #142.
-  Card #122 → Staging (Docker evidence to add). The payment mocks stay AUD until #123 (Edward), the PP stub until #140.
+  Card #122 → Staging (Docker evidence to add). The payment mocks followed with #123 (25 Dec); the PP stub stays AUD until #140.
 - **24 Dec — #83 profile and avatar backend** merged (PR #97, Minh): Tài reviewed the backend, Edward the frontend side;
   234 tests with `dev`. Card #83 → Staging (Docker evidence to add). Next: the profile page on the real backend (#87).
 - **24 Dec — #85 events, favourites and admin events** merged (PR #113, Edward): Tài synced it with `dev` (GitHub kept
