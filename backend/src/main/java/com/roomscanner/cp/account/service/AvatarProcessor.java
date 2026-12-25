@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import javax.imageio.IIOImage;
@@ -35,7 +36,30 @@ class AvatarProcessor {
     private static final int SIZE = 256;
     private static final byte[] PNG = {(byte) 137, 80, 78, 71, 13, 10, 26, 10};
 
+    // Keep decoded pixels bounded per application instance. Never queue a backlog of multipart bodies.
+    private final Semaphore slots;
+
+    AvatarProcessor() {
+        this(new Semaphore(2));
+    }
+
+    AvatarProcessor(Semaphore slots) {
+        this.slots = slots;
+    }
+
     byte[] jpeg(Upload upload) {
+        if (!slots.tryAcquire()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PROFILE_DEPENDENCY_UNAVAILABLE",
+                    "Image processing is busy. Please try again shortly.").retryAfter(java.time.Duration.ofSeconds(1));
+        }
+        try {
+            return decode(upload);
+        } finally {
+            slots.release();
+        }
+    }
+
+    private byte[] decode(Upload upload) {
         byte[] input = upload.bytes();
         if (input.length > 5 * 1024 * 1024) {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE", "Maximum file size is 5 MiB.");
@@ -44,9 +68,9 @@ class AvatarProcessor {
         String name = upload.name().toLowerCase(Locale.ROOT);
         boolean png = name.endsWith(".png");
         if (!png && !name.endsWith(".jpg") && !name.endsWith(".jpeg")) throw unsupported();
-        if (!Set.of("", "application/octet-stream", png ? "image/png" : "image/jpeg").contains(type)) {
-            throw unsupported();
-        }
+        boolean generic = type.isEmpty() || type.equals("application/octet-stream");
+        boolean matches = png ? type.equals("image/png") : Set.of("image/jpeg", "image/jpg", "image/pjpeg").contains(type);
+        if (!generic && !matches) throw unsupported();
         boolean pngBytes = input.length >= 8 && Arrays.equals(input, 0, 8, PNG, 0, 8);
         boolean jpgBytes = input.length >= 2 && input[0] == -1 && input[1] == -40;
         if (!pngBytes && !jpgBytes) throw formatError(input);
@@ -91,7 +115,8 @@ class AvatarProcessor {
         if (png) {
             metadata = pngMetadata(bytes);
         } else {
-            if (bytes[bytes.length - 2] != -1 || bytes[bytes.length - 1] != -39) throw invalid();
+            // ImageIO reports a missing end marker through the warning listener. Trailing camera
+            // padding after a complete JPEG is discarded when we write the new image.
             metadata = JpegMetadataReader.readMetadata(new ByteArrayInputStream(bytes));
         }
         var exif = metadata.getFirstDirectoryOfType(ExifIFD0Directory.class);

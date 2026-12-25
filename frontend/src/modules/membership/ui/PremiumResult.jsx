@@ -1,9 +1,44 @@
-// Placeholder component. The real UI → hook → service split is built in card #43.
+import { ROUTES } from '../../../shared/config/routes'
+import { formatDay } from '../../../shared/format/formatDate'
+import { paymentFailure } from '../../../shared/format/paymentFailure'
+import { ResultStatePanel } from '../../../shared/ui'
+import { usePremiumStatus } from '../hooks/usePremiumStatus'
+
+// UI layer (FE-L02), wireframe §10 frame 4: one panel for each state of a Premium purchase (#43 §4).
+// Paying again is a link to the checkout page, so this module never needs the Payment module.
+
 export function PremiumResult() {
-  return (
-    <section>
-      <h1>Premium result</h1>
-      <p>Coming in card #43.</p>
-    </section>
-  )
+  const { state, activeTo, failureReason, checkAgain } = usePremiumStatus()
+  const checkAgainButton = { label: 'Check again', onClick: checkAgain }
+
+  const failure = paymentFailure(failureReason)
+  const panels = {
+    processing: { isBusy: true, title: 'Confirming your payment…', message: 'This can take a few seconds.' },
+    succeeded: {
+      tone: 'success',
+      title: 'Premium activated',
+      message: activeTo && `Active until ${formatDay(activeTo)}.`,
+      actions: [{ label: 'Go to events', to: ROUTES.events }],
+    },
+    failed: {
+      tone: 'danger',
+      title: 'Payment failed',
+      message: `${failure.reason} ${failure.advice}`,
+      detail: failure.detail && `Reason from the payment provider: ${failure.detail}`,
+      actions: [{ label: 'Try again', to: ROUTES.premiumCheckout }],
+    },
+    cancelled: {
+      title: 'Payment cancelled',
+      message: 'You left the payment page. Nothing was charged.',
+      actions: [{ label: 'Back to payment', to: `${ROUTES.premiumCheckout}?resume=true` }],
+    },
+    slow: { title: "We're still confirming your payment", actions: [checkAgainButton] },
+    unknown: {
+      title: "We can't show the result of this purchase here",
+      message: 'Your Premium page always shows your current membership.',
+      actions: [{ label: 'Go to Premium', to: ROUTES.premium }, checkAgainButton],
+    },
+    error: { tone: 'danger', title: "Can't check your payment", actions: [checkAgainButton] },
+  }
+  return <ResultStatePanel {...panels[state]} />
 }

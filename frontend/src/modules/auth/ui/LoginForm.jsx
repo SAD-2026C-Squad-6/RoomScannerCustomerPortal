@@ -1,55 +1,58 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { CALLING_CODES } from '../../../shared/config/callingCodes'
 import { ROUTES } from '../../../shared/config/routes'
-import { Button } from '../../../shared/ui'
-import { useLogin } from '../hooks/useLogin'
+import { Button, FormField } from '../../../shared/ui'
+import { isPhoneNumber, useLogin } from '../hooks/useLogin'
+import { useSecondsLeft } from '../hooks/useSecondsLeft'
+import { FormBanner } from './FormBanner'
+import { GoogleButton } from './GoogleButton'
+import { LockoutBanner } from './LockoutBanner'
 
-// UI layer (FE-L02): renders and handles input only. Data and behaviour come from useLogin.
-// The full page (phone login, Google button, validation) is built in card #44.
-
-const FIELD = 'flex flex-col gap-1'
-const INPUT = 'rounded-md border border-slate-300 p-2'
+// UI layer (FE-L02), wireframe §02: renders and handles input only. Data and behaviour come from useLogin.
 
 export function LoginForm() {
-  const { login, isSubmitting, errorMessage } = useLogin()
+  const { login, isSubmitting, errorMessage, callingCodeError, lockout } = useLogin()
+  const secondsLeft = useSecondsLeft(lockout ?? undefined)
   const navigate = useNavigate()
   const location = useLocation()
   const [identifier, setIdentifier] = useState('')
+  const [callingCode, setCallingCode] = useState('')
   const [password, setPassword] = useState('')
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const ok = await login({ identifier, password })
+    const ok = await login({ identifier, callingCode: callingCode || null, password })
     if (ok) navigate(location.state?.from ?? ROUTES.home, { replace: true })
   }
 
   return (
-    <section className="max-w-sm">
+    <section className="mx-auto max-w-sm">
       <h1>Sign in</h1>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <label className={FIELD}>
-          Email or phone
-          <input className={INPUT} value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />
-        </label>
-        <label className={FIELD}>
-          Password
-          <input
-            className={INPUT}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        {errorMessage && (
-          <p role="alert" className="m-0 text-danger">
-            {errorMessage}
-          </p>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {errorMessage && <FormBanner>{errorMessage}</FormBanner>}
+        {lockout && <LockoutBanner message={lockout.message} secondsLeft={lockout.until === null ? null : secondsLeft} />}
+        <FormField label="Email or phone number" hint="Phone login needs country code.">
+          {(field) => <input {...field} value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />}
+        </FormField>
+        {isPhoneNumber(identifier) && (
+          <FormField label="Country calling code" error={callingCodeError ?? undefined}>
+            {(field) => (
+              <select {...field} value={callingCode} onChange={(e) => setCallingCode(e.target.value)}>
+                <option value="">Choose a code</option>
+                {CALLING_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            )}
+          </FormField>
         )}
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Signing in…' : 'Sign in'}
-        </Button>
+        <FormField label="Password">
+          {(field) => <input {...field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />}
+        </FormField>
+        <Button type="submit" disabled={isSubmitting || secondsLeft > 0}>{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
+        <GoogleButton />
+        <p className="m-0 text-sm">
+          New to RoomScanner? <Link to={ROUTES.register} className="font-semibold text-primary">Create account</Link>
+        </p>
       </form>
     </section>
   )

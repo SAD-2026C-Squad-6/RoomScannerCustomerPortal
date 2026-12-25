@@ -328,9 +328,9 @@ Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Paym
 | `event_id` | `uuid` | PK |  | gen_random_uuid() |
 | `city_id` | `text` | FK |  | → city |
 | `created_by_account_id` | `uuid` | FK |  | → account (role ADMIN) |
-| `name` | `text` |  |  |  |
-| `description` | `text` |  |  |  |
-| `location` | `text` |  |  | venue / address within the city |
+| `name` | `text` |  |  | at most 200 characters (checked by the API) |
+| `description` | `text` |  |  | at most 4000 characters (checked by the API); empty when none |
+| `location` | `text` |  |  | venue / address within the city; at most 300 characters (checked by the API) |
 | `starts_at` | `timestamptz` |  |  | UTC instant |
 | `ends_at` | `timestamptz` |  |  | UTC; tells whether the event is ongoing (EVENT-U03) |
 | `status` | `text` |  |  | 'PUBLISHED' | 'CANCELLED' (PUT /admin/events cancels; never hard-deleted) |
@@ -342,7 +342,7 @@ Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Paym
 
 **Indexes:** `(city_id, starts_at) WHERE status = 'PUBLISHED'`
 
-**Enforced by:** Service: ADMIN-only writes; Premium-only reads; PUT requires the current version (409 VERSION_CONFLICT); a changed starts_at recomputes notify_at on unsent favorites.
+**Enforced by:** Service: ADMIN-only writes; text limits on name, location and description (400 VALIDATION_FAILED, `too_long`); Premium-only reads; PUT requires the current version (409 VERSION_CONFLICT); a changed starts_at recomputes notify_at on unsent favorites.
 
 #### <a id="tbl-event_favorite"></a>`event_favorite`
 *Core DB* — A Premium customer favoriting one event (favorites are events, not cities). Also holds the EVENT-U03 notification schedule.  
@@ -406,12 +406,12 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `content_snapshot` | `jsonb` |  |  | Plain text title and body plus kind-specific details (EVENT, including city search link, BOOKING or SUBSCRIPTION). Suggestions remain separate. Use favorite_instance_id and event_version for private delivery checks. Keep correlation data out of the public DTO. |
 | `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
 | `delivery_status` | `text` |  |  | PENDING / SENT / FAILED / SUPPRESSED; delivery handling, not proof of browser display |
-| `published_at` | `timestamptz` |  | yes | Immutable on authorized IN_APP save, visible on commit. NULL for EMAIL. Timing proposed in #35/#42. ERD and migration pending. |
+| `published_at` | `timestamptz` |  | yes | Immutable on authorized IN_APP save, visible on commit. NULL for EMAIL. Timing proposed in #35/#42. ERD pending. |
 | `created_at` | `timestamptz` |  |  | now() |
 | `delivered_at` | `timestamptz` |  | yes |  |
 | `read_at` | `timestamptz` |  | yes | in-app only |
 
-**Rules:** `num_nonnulls(event_id, order_id, subscription_id) = 1` · `kind matches the non-null subject column`
+**Rules:** `num_nonnulls(event_id, order_id, subscription_id) = 1` · `kind matches the non-null subject column` · `(channel = 'IN_APP') = (published_at IS NOT NULL)` · `read_at only for IN_APP` · `EVENT has favorite_instance_id and event_version` · `SENT has delivered_at`
 
 **Indexes:** `(customer_id, created_at DESC, notification_id DESC)`
 
@@ -437,7 +437,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `nightly_amount_minor` | `bigint` |  |  |  |
 | `currency` | `char(3)` | FK |  | → currency |
 
-**Rules:** `rank IN (1,2)` · `UNIQUE (notification_id, provider_id)`
+**Rules:** `rank IN (1,2)` · `UNIQUE (notification_id, provider_id)` · `overall_rating BETWEEN 1 AND 5` · `nightly_amount_minor > 0`
 
 ---
 

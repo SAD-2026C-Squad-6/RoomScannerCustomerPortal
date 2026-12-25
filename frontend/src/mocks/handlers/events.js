@@ -5,7 +5,7 @@ import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
 //   GET /events  ·  GET /events/favorites  ·  POST and DELETE /events/{id}/favorite
 //
 // Answers as for a Premium customer. To see "Premium required", set isPremium to false below,
-// or call setMockPremium(false) in a test.
+// or call setMockPremium(false) in a test. The notification mocks follow the same switch.
 // Favourites are kept in memory: a page reload starts again with one favourite.
 
 const url = (path) => `${API_BASE_URL}${path}`
@@ -50,6 +50,7 @@ let favorites = new Map() // eventId → the answer of POST /events/{id}/favorit
 export const setMockPremium = (value) => {
   isPremium = value
 }
+export const isMockPremium = () => isPremium
 
 export function resetEventMocks() {
   isPremium = true
@@ -78,12 +79,13 @@ function pageOf(events) {
 resetEventMocks()
 
 export const eventHandlers = [
+  // An event stays in the list until it has ended, so one that is on right now still shows.
   http.get(url(API_PATHS.events.list), ({ request }) => {
     if (!isPremium) return premiumRequired()
     const search = new URL(request.url).searchParams
     const cityId = search.get('cityId')
     const from = Date.parse(search.get('from') ?? new Date().toISOString())
-    return pageOf(EVENTS.filter((item) => (!cityId || item.cityId === cityId) && Date.parse(item.startsAt) >= from))
+    return pageOf(EVENTS.filter((item) => (!cityId || item.cityId === cityId) && Date.parse(item.endsAt) > from))
   }),
 
   http.get(url(API_PATHS.events.favorites), () => {

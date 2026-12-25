@@ -91,6 +91,7 @@ class AuthFlowTest {
     @Autowired AuthInternalApi auth;
     @MockitoSpyBean IdentityRepository identities;
     @MockitoSpyBean ProfileRepository profileRows;
+    @MockitoSpyBean com.roomscanner.cp.account.repository.AvatarStore avatars;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
     @MockitoBean EmailSender sender;
     @MockitoBean software.amazon.awssdk.services.s3.S3Client storage;
@@ -103,7 +104,9 @@ class AuthFlowTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(filters).build();
         db.execute("TRUNCATE account CASCADE");
         db.update("INSERT INTO country(country_code,name) VALUES('VN','Vietnam') ON CONFLICT DO NOTHING");
-        redis.delete("login-source:127.0.0.1");
+        for (String route : java.util.List.of("login", "register", "activate", "refresh")) {
+            redis.delete(route + "-source:127.0.0.1");
+        }
         doAnswer(call -> {
             Map<String, String> data = call.getArgument(2);
             assertThat(data.get("activationUrl")).startsWith(ORIGIN + "/activate?token=");
@@ -155,6 +158,69 @@ class AuthFlowTest {
         var session = credentials(mvc.perform(write("/auth/login").content(LOGIN)));
         bootstrap();
         return session;
+    }
+
+    @Test
+    void onlyThePreviousTwentyRequestsToTheSameRouteAndSourceCount() throws Exception {
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(write("/auth/register").content("{}")).andExpect(status().isBadRequest());
+            mvc.perform(get("/auth/activate")).andExpect(status().isBadRequest());
+            mvc.perform(write("/auth/refresh")).andExpect(status().isUnauthorized());
+        }
+        for (var request : java.util.List.of(write("/auth/register").content(REGISTER),
+                get("/auth/activate"), write("/auth/refresh"))) {
+            mvc.perform(request.header("X-Forwarded-For", "192.0.2.111"))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(header().exists("Retry-After"))
+                    .andExpect(jsonPath("$.code").value("AUTH_RATE_LIMITED"));
+        }
+        verifyNoInteractions(sender);
+        assertThat(db.queryForObject("SELECT count(*) FROM account", Integer.class)).isZero();
+        mvc.perform(write("/auth/login").content(LOGIN)).andExpect(status().isUnauthorized());
+        mvc.perform(write("/auth/register").content(REGISTER).with(r -> {
+            r.setRemoteAddr("192.0.2.18");
+            return r;
+        })).andExpect(status().isCreated());
+    }
+
+    @Test
+    void admissionFailureAndRateLimitLeaveRefreshUnspent() throws Exception {
+        var session = signIn();
+        String key = "refresh-source:127.0.0.1";
+        // A wrong-type value makes Redis reject the sorted-set script before any SQL work.
+        redis.opsForValue().set(key, "not-a-window");
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AUTH_DEPENDENCY_UNAVAILABLE"));
+        redis.delete(key);
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(write("/auth/refresh")).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(write("/auth/refresh").cookie(session.cookie()))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("AUTH_RATE_LIMITED"));
+        redis.delete(key);
+        credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+    }
+
+    @Test
+    void refreshWithWrongOriginDoesNotSpendTheCookie() throws Exception {
+        var session = signIn();
+        mvc.perform(post("/auth/refresh").secure(true).cookie(session.cookie(), csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue()).header("Origin", "https://other.test"))
+                .andExpect(status().isForbidden());
+        credentials(mvc.perform(write("/auth/refresh").cookie(session.cookie())));
+    }
+
+    @Test
+    void exactlyTwentyFourHoursIsAlreadyTooLateToActivate() throws Exception {
+        register();
+        var id = db.queryForObject("SELECT account_id FROM activation_token", UUID.class);
+        var digest = db.queryForObject("SELECT token_hash FROM activation_token", byte[].class);
+        var expiry = db.queryForObject("SELECT created_at + interval '24 hours' FROM activation_token",
+                java.sql.Timestamp.class).toInstant();
+        assertThat(identities.activate(id, digest, expiry)).isFalse();
+        assertThat(db.queryForObject("SELECT status FROM account", String.class)).isEqualTo("PENDING_ACTIVATION");
     }
 
     @Test
@@ -241,7 +307,9 @@ class AuthFlowTest {
                 .header("Origin", "https://foreign.test")).andExpect(status().isForbidden());
         mvc.perform(write("/auth/refresh").content("{\"refreshToken\":\"x\"}")).andExpect(status().isBadRequest());
         mvc.perform(get("/customers/me")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/search")).andExpect(status().isNotFound());
+        // A guest reaches routing (404 before #80) or parameter validation (400 without dates).
+        mvc.perform(get("/search")).andExpect(result ->
+                assertThat(result.getResponse().getStatus()).isIn(404, 400));
     }
 
     @Test
@@ -270,7 +338,7 @@ class AuthFlowTest {
         assertThat(tokens.verify(next.bearer()).user()).isEqualTo(tokens.verify(session.bearer()).user());
         mvc.perform(write("/auth/refresh").cookie(session.cookie())).andExpect(status().isUnauthorized());
         mvc.perform(write("/auth/refresh").cookie(next.cookie())).andExpect(status().isUnauthorized());
-        assertThat(auth.refresh(other.cookie()).body().role()).isEqualTo("CUSTOMER");
+        assertThat(auth.refresh(other.cookie(), "127.0.0.1").body().role()).isEqualTo("CUSTOMER");
     }
 
     @Test
@@ -290,7 +358,7 @@ class AuthFlowTest {
         mvc.perform(write("/auth/logout").cookie(new Cookie("__Host-rs-refresh", other.cookie()))
                         .header("Authorization", "Bearer " + session.bearer()))
                 .andExpect(status().isNoContent()).andExpect(cookie().doesNotExist("__Host-rs-refresh"));
-        assertThat(auth.refresh(other.cookie()).body().role()).isEqualTo("CUSTOMER");
+        assertThat(auth.refresh(other.cookie(), "127.0.0.1").body().role()).isEqualTo("CUSTOMER");
     }
 
     @Test
@@ -304,6 +372,28 @@ class AuthFlowTest {
         db.update("UPDATE account SET auth_version = auth_version + 1");
         mvc.perform(get("/customers/me").header("Authorization", "Bearer " + jwe))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void passportLimitMatchesMaskingAndRejectsAnOversizeValueBeforeSaving() throws Exception {
+        // One supplementary character occupies two UTF-16 units but masks as one character.
+        String limit = "A".repeat(27) + "\uD801\uDC00" + "1234";
+        mvc.perform(write("/auth/register").content(REGISTER.replace("PX1234567", limit + "5")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details[0].field").value("passportNumber"))
+                .andExpect(jsonPath("$.details[0].issue").value("too_long"));
+        assertThat(activation.get()).isNull();
+        assertThat(db.queryForObject("SELECT count(*) FROM account", Integer.class)).isZero();
+
+        mvc.perform(write("/auth/register").content(REGISTER.replace("PX1234567", limit)))
+                .andExpect(status().isCreated());
+        activate();
+        var session = credentials(mvc.perform(write("/auth/login").content(LOGIN)));
+        mvc.perform(get("/customers/me").header("Authorization", "Bearer " + session.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passportNumberMasked").value("•".repeat(28) + "1234"))
+                .andExpect(jsonPath("$.passportNumber").doesNotExist());
     }
 
     @Test
@@ -347,6 +437,31 @@ class AuthFlowTest {
         mvc.perform(get("/customers/me").header("Authorization", bearer))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+    }
+
+    @Test
+    void failingToBuildTheResponseDoesNotUndoTheUpdate() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET avatar_object_key='existing.jpg'");
+        doAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            throw SdkClientException.create("signing unavailable");
+        }).when(avatars).signedUrl("existing.jpg");
+        change(bearer, """
+                {"phone":{"callingCode":"+84","number":"912345679"}}
+                """).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+        assertThat(db.queryForObject("SELECT phone_e164 FROM account", String.class)).isEqualTo("+84912345679");
+    }
+
+    @Test
+    void unreadablePassportStillReportsFailureAfterThePhoneCommits() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET passport_ciphertext=?", new byte[]{1});
+        change(bearer, """
+                {"phone":{"callingCode":"+84","number":"912345679"}}
+                """).andExpect(status().isServiceUnavailable());
+        assertThat(db.queryForObject("SELECT phone_e164 FROM account", String.class)).isEqualTo("+84912345679");
     }
 
     @Test
@@ -408,6 +523,35 @@ class AuthFlowTest {
     }
 
     @Test
+    void twoConcurrentUploadsKeepOnlyTheCommittedWinner() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET avatar_object_key='previous.jpg'");
+        var bothStored = new java.util.concurrent.CyclicBarrier(2);
+        when(storage.putObject(any(PutObjectRequest.class), any(RequestBody.class))).thenAnswer(call -> {
+            bothStored.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return null;
+        });
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            java.util.concurrent.Callable<Integer> send = () ->
+                    mvc.perform(upload(bearer, pngFile())).andReturn().getResponse().getStatus();
+            var first = executor.submit(send);
+            var second = executor.submit(send);
+            assertThat(first.get()).isEqualTo(200);
+            assertThat(second.get()).isEqualTo(200);
+        }
+        String winner = db.queryForObject("SELECT avatar_object_key FROM customer", String.class);
+        var puts = ArgumentCaptor.forClass(PutObjectRequest.class);
+        var deletes = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(storage, times(2)).putObject(puts.capture(), any(RequestBody.class));
+        verify(storage, times(2)).deleteObject(deletes.capture());
+        var keys = puts.getAllValues().stream().map(PutObjectRequest::key).toList();
+        assertThat(keys).doesNotHaveDuplicates().contains(winner);
+        var replaced = keys.stream().filter(key -> !key.equals(winner)).findFirst().orElseThrow();
+        assertThat(deletes.getAllValues()).extracting(DeleteObjectRequest::key)
+                .containsExactlyInAnyOrder("previous.jpg", replaced);
+    }
+
+    @Test
     void sqlRollbackRestoresPreviousAvatarAndDiscardsOnlyTheNewObject() throws Exception {
         String bearer = "Bearer " + signIn().bearer();
         db.update("UPDATE customer SET avatar_object_key='previous.jpg'");
@@ -444,7 +588,7 @@ class AuthFlowTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             java.util.concurrent.Callable<Integer> rotate = () -> {
                 try {
-                    auth.refresh(raw);
+                    auth.refresh(raw, "127.0.0.1");
                     return 200;
                 } catch (ApiException e) {
                     return e.status().value();
