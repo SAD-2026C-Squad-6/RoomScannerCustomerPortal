@@ -53,6 +53,8 @@ cp:
     stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
   partner:
     client: ${CP_PARTNER_CLIENT:stub}                       # stub until the Kafka client exists (Sprint 4)
+  search:                         # guests may search (contract §4), with a speed limit per visitor address
+    guest-limit-per-minute: ${CP_SEARCH_GUEST_LIMIT:60}     # calls to /cities, /search, /providers/{id}/rooms
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}
