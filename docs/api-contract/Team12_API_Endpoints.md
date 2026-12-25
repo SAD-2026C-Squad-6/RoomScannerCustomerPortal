@@ -162,10 +162,11 @@ partition** until the interview.
 - The requester waits **5 s** for a reply. With no reply it resends up to **3 times**, waiting **1 s, 3 s and 9 s**
   between tries, and every resend keeps the same `messageId` and `correlationId`.
 - After the last resend:
-  - a **read** (city list, search, room list, review check, rating statistics) is dropped: the requester reports the
-    partner as unavailable and ignores a late reply;
-  - a message that **changes something** (quote, booking, cancel, booking outcome, payout status, event request) is
-    kept and retried **every 60 seconds for up to one hour**; after that a person from each team settles it.
+  - a **read** (city list, search, room list, review check, rating statistics) or a **quote** is dropped: the
+    requester reports the partner as unavailable and ignores a late reply. For a quote, the customer has already been
+    told to try again, which asks for a new quote with new ids, and an unused quote simply expires after 15 minutes;
+  - a **booking, cancel, booking outcome, payout status or event request** is kept and retried **every 60 seconds for
+    up to one hour**; after that a person from each team settles it.
 - **Event requests are the exception** (`event.favorited`): the only answer is `event.notification` on `cp.events`,
   and it can come later than the hour, because PP waits for CP's rating statistics to rank the providers (it retries
   those every 5 minutes, then every hour). CP accepts a late notification and uses it.
