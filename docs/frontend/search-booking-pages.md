@@ -7,8 +7,7 @@
 **Mocks:** `search.js`, `provider.js` and `booking.js` in `frontend/src/mocks/handlers/`.
 
 Each page lists its components by layer, the API calls it makes, what it reads or writes in Shared state, and the
-states it shows. **Built** means the code is in this card's branch. **Sprint 3** means decided in a review, but
-not in the code yet: §8 lists these changes.
+states it shows. **Built** means the code is there: the first version from #45, with the review changes from #89 (§8).
 
 ---
 
@@ -17,13 +16,13 @@ not in the code yet: §8 lists these changes.
 | Page (`src/pages/`) | Route | Composes | Wireframe | API calls | Sign-in | Status |
 |---|---|---|---|---|---|---|
 | **SearchPage** | `/search` | `SearchResults` (Search) | §03, search results (desktop and mobile) | `GET /cities`, `GET /search` | No | Built |
-| **ProviderPage** | `/providers/:providerId` | `ProviderDetails` (Provider) | §03, provider page | `GET /providers/{providerId}/rooms`, `GET /providers/{providerId}/rating-stats` | Only for the ratings (Sprint 3, §8) | Built |
+| **ProviderPage** | `/providers/:providerId` | `ProviderDetails` (Provider) | §03, provider page | `GET /providers/{providerId}/rooms`, `GET /providers/{providerId}/rating-stats` | Only for the ratings | Built |
 | **RoomDetailPage** | `/providers/:providerId/rooms/:roomId` | `RoomDetails` (Room), `BookingPanel` (Booking) | §03, room detail | `GET /providers/{providerId}/rooms`, `POST /orders` | Only to request a booking | Built |
 | **MyBookingsPage** | `/bookings` | `BookingTable` (Booking) | §06, booking groups and details modal | `GET /bookings/me`, `GET /orders/{orderId}`, `POST /orders/{orderId}/cancel` | Yes | Built |
 
 - **Guests can search and browse** without signing in (decided 13 Dec). Signing in is needed from the quote onwards:
   **Request booking** sends a guest to `/login` and then back to the same room.
-- **Ratings need signing in.** A guest sees the rooms and "Sign in to see ratings" (§3.2; Sprint 3, §8).
+- **Ratings need signing in.** A guest sees the rooms and "Sign in to see ratings" (§3.2).
 - The route `/bookings` is behind the `RequireSignedIn` guard.
 - The notification bell and the toasts in wireframe §06 belong to #46. My bookings only reloads when a booking
   notification arrives.
@@ -39,7 +38,7 @@ not in the code yet: §8 lists these changes.
 | UI | **SearchResults** | Connects the hooks to the presentation components below; opens the provider page | SearchPage |
 | UI | **SearchBar**, **CitySelect** | City, keyword, check-in, check-out, **Search** button | SearchResults |
 | UI | **FilterSidebar**, **CheckboxGroup** | Filter groups and **Apply filters**; folded behind a **Filters** button on small screens | SearchResults |
-| UI | **ProviderGrid**, **ProviderCard**, **ProviderLogo** | Result cards in 1, 2 or 3 columns, in PP's order; **View rooms** opens the provider page with the same search. The rating uses `RatingLabel` (Sprint 3, §8) | SearchResults |
+| UI | **ProviderGrid**, **ProviderCard**, **ProviderLogo** | Result cards in 1, 2 or 3 columns, in PP's order; **View rooms** opens the provider page with the same search. The rating uses `RatingLabel` | SearchResults |
 | UI | **ResultsLoading**, **ResultsEmpty**, **LoadMore** | The states in §5 | SearchResults |
 | Hook | **useSearchCriteria** | What the customer is typing and what was submitted; date checks; reads the search from the link and writes it there | SearchResults |
 | Hook | **useProviderSearch** | Runs the search, adds the next page, keeps the error; drops answers of an older search | SearchResults |
@@ -73,7 +72,7 @@ not in the code yet: §8 lists these changes.
 | Layer | Component | Does | Used by |
 |---|---|---|---|
 | UI | **ProviderDetails** | Reads the search from the link, calls the two hooks, puts the four parts together | ProviderPage |
-| UI | **ProviderHeader** | Logo, name, type and city, overall rating (`RatingLabel`: Sprint 3, §8) and number of reviews, **Back to Search** | ProviderDetails |
+| UI | **ProviderHeader** | Logo, name, type and city, overall rating (`RatingLabel`) and number of reviews, **Back to Search** | ProviderDetails |
 | UI | **RatingGrid**, **RatingGroup** | Overall average; Service, Friendliness and Room with the count and percentage of each feedback option | ProviderDetails |
 | UI | **RoomList**, **RoomRow** | Room name, "[n] rooms left", price per night, **View details**; **Show all rooms** after a filtered search | ProviderDetails |
 | UI | **ReviewList**, **ReviewCard** | The 4 newest reviews; **See all reviews** when there are more | ProviderDetails |
@@ -103,7 +102,7 @@ RoomDetailPage gives `RoomDetails` a function, `renderBookingPanel({ room, check
 ### 2.5 Shared parts
 
 - **Common UI:** `Button`, `Label`, `ErrorBox` (the error of one part of a page, with **Try again**).
-- **`RatingLabel`** (`shared/ui`, Sprint 3, §8): "4.6 / 5", or "No ratings yet" for `null`. One component for every page
+- **`RatingLabel`** (`shared/ui`): "4.6 / 5", or "No ratings yet" for `null`. One component for every page
   that shows a rating, also in #46.
 - **Amenities** (`shared/config/amenities.js`): codes and labels of the services, for the search filter and the room page.
 - **Formatting** (`shared/format`): `formatMoney`, `formatDateRange`, and the stay rules used by both search and
@@ -112,7 +111,7 @@ RoomDetailPage gives `RoomDetails` a function, `renderBookingPanel({ room, check
 | Store | Read by | Written by |
 |---|---|---|
 | `bookingDraft` | Payment (#43) | **useBookingQuote**; Payment clears it after a successful payment |
-| `auth` (`useSession`) | BookingPanel; ProviderDetails (Sprint 3, §8) | Auth module |
+| `auth` (`useSession`) | BookingPanel; ProviderDetails | Auth module |
 | `notifications` | useMyBookings | Notification module |
 
 ---
@@ -180,11 +179,11 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
   reload but not a shared link: the title is then "Accommodation provider" (§7, question 3).
 - **Ratings and reviews are one call.** It brings the 20 newest reviews: 4 are on the page, the others in the window.
   `commentsCursor` gets the next 20.
-- **Guests** (Sprint 3, §8): `rating-stats` is only for signed-in customers (security plan §8, PR #49), so the page doesn't
+- **Guests:** `rating-stats` is only for signed-in customers (security plan §8, PR #49), so the page doesn't
   call it for a guest. The rating box shows "Sign in to see ratings" with a link to `/login`, which brings the customer back
   to the same page. The header has no rating and the reviews box is hidden.
 - **Reviews that change while loading more:** `409 COMMENTS_CHANGED`. The list starts again from the first 20, so old and new
-  reviews never mix (agreed with Team 11, team notes 13 Dec). A short message explains the jump (Sprint 3, §8).
+  reviews never mix (agreed with Team 11, team notes 13 Dec). A short message explains the jump.
 - The two calls are independent: if one fails, the rest of the page still shows.
 
 ### 3.3 Room detail — `/providers/:providerId/rooms/:roomId`
@@ -225,7 +224,9 @@ POST /orders
 | `orderId`, `expiresAt` | Paying, and the countdown |
 | `subtotal`, `discount`, `total` | The price |
 | `providerId`, `roomId`, `providerName`, `roomName`, `checkIn`, `checkOut`, `nights`, `quantity`, `adults`, `children` | A copy of the stay, only for display |
-| `roomLink` (Sprint 3, §8) | **Back to room** on the payment page: the path and search of the room page. The room page needs `cityId` and the dates in its link, and the other fields have no `cityId` |
+| `roomLink` | **Back to room** on the payment page: the path and search of the room page. The room page needs `cityId` and the dates in its link, and the other fields have no `cityId` |
+
+   `setDraft` in `bookingDraftStore.js` names these fields and saves nothing else. A new field must be added there first.
 
 5. **Continue to payment** opens `/payment`. From here the Payment module takes over
    (`payment-premium-pages.md` §3.1, #43).
@@ -276,10 +277,10 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Provider | Filtered | The search had a keyword, room type or service | "Showing rooms that match your search." + **Show all rooms** |
 | Provider | No search in the link | `cityId` or a date is missing | "Choose a city and dates in Search to see the rooms" (link) |
 | Provider | Partner unavailable | `504 PARTNER_TIMEOUT` on the rooms | The search page's message + **Try again**, only in the rooms box |
-| Provider | Guest (Sprint 3, §8) | Not signed in | "Sign in to see ratings" (link) in the rating box; the rooms as usual, no reviews box |
+| Provider | Guest | Not signed in | "Sign in to see ratings" (link) in the rating box; the rooms as usual, no reviews box |
 | Provider | Ratings failed | Any error on `rating-stats` | The message + **Try again** in the rating box; the reviews box is hidden |
 | Provider | Not rated | `totalReviews: 0` | "No ratings yet", "No reviews yet" |
-| Provider | Reviews changed | `409 COMMENTS_CHANGED` on the next 20 | The newest 20 reviews again. Sprint 3 (§8): with the message "The reviews have changed. Showing the newest ones." |
+| Provider | Reviews changed | `409 COMMENTS_CHANGED` on the next 20 | The newest 20 reviews again, with the message "The reviews have changed. Showing the newest ones." |
 | Provider | Next reviews failed | Any other error on the next 20 | The loaded reviews stay; the message + **Try again** |
 | Room | Loading | Waiting for `GET /providers/{id}/rooms` | "Loading room…" |
 | Room | Not available | The room is not in the list | "This room is not available for your dates.", no booking panel |
@@ -313,6 +314,7 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 | Tick Kitchen, then open **Mai House** (Ho Chi Minh City) | Only the double room | Filtered, **Show all rooms** |
 | Open **Nha Be Garden Motel** (Ho Chi Minh City) | 2 reviews | No **See all reviews** |
 | Open **Banana Leaf Homestay** (Ho Chi Minh City) | No ratings | Not rated |
+| Open **Circular Quay Hotel** (Sydney), **See all reviews**, then **Load more reviews** twice | 20 more, then `409 COMMENTS_CHANGED` | Reviews changed: the newest 20 again, with the message. The next **Load more reviews** works and the message goes away |
 | Add `&keyword=timeout` to a provider page's link | `504 PARTNER_TIMEOUT` for the rooms | Partner unavailable |
 | Open **Harborview Hostel**, then **Single/Twin Bed** | 3 photos, 10% Premium discount | Room page |
 | Open **Mai House**, then each room | 1 photo, and no photos | Room page, no photos |
@@ -322,6 +324,9 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 | …then open Search, come back and cancel it again | `409 NOT_CANCELLABLE` | Not cancellable |
 | My bookings: cancel **Yarra Laneway Inn** | `409 CANCELLATION_WINDOW_CLOSED` | Stay has started |
 
+- **Sign in first** to see ratings and reviews. Any email and password work, except `locked@example.com`.
+- **Circular Quay Hotel** answers `COMMENTS_CHANGED` every time after its first 40 reviews, so it never shows more than 40 of
+  its 175. Use **Harborview Hostel** to page through all reviews. The case is in `provider.js`.
 - The search mock applies the filter rule in §3.1, but not PP's scoring.
 - **The mock rooms have no dates:** "rooms left" is a fixed number, the same for every stay. Only the order of the two dates
   is checked. The real PP counts the rooms free on the chosen nights, so this number will change with the dates.
@@ -367,16 +372,16 @@ and the states above.
 
 ---
 
-## 8. Changes for Sprint 3
+## 8. Review changes, built in #89
 
-Decided in the reviews of PR #61 and PR #52. This card asks for the document and the mocks, and the pages were built
-early, so these changes are only written down here. The code follows in Sprint 3.
+Decided in the reviews of PR #61 and PR #52. PR #61 only wrote them down; the code is in card #89. The tables show each
+file before and after.
 
 All paths start from `frontend/src/`.
 
 ### 8.1 Guests and ratings (§3.2, §5)
 
-| File | Now | Change to |
+| File | Before | After |
 |---|---|---|
 | `modules/provider/ui/ProviderDetails.jsx` | Always loads the ratings | Reads `isSignedIn` from `useSession()` and gives it to the hook. A guest gets the sign-in prompt and no reviews box |
 | `modules/provider/hooks/useProviderRatings.js` | The effect calls `getRatings` for everyone | No call while the customer is not signed in; the call starts after signing in |
@@ -387,23 +392,23 @@ The link sends `state: { from: location.pathname + location.search }`, the same 
 
 ### 8.2 Booking draft (§4.1)
 
-| File | Now | Change to |
+| File | Before | After |
 |---|---|---|
 | `modules/booking/ui/BookingPanel.jsx` | Calls `useBookingQuote({ providerId, roomId, values })` | Also passes `roomLink: location.pathname + location.search`; `location` is already there |
 | `modules/booking/hooks/useBookingQuote.js` | `setDraft` saves the order and the stay | Also saves `roomLink` |
-| `shared/state/bookingDraftStore.js` | The comment next to `draft` lists 5 fields | Lists all fields of the table in §4.1 |
+| `shared/state/bookingDraftStore.js` | `setDraft` saved any object; a comment listed 5 fields | `setDraft` names all fields of the table in §4.1 and saves only those, so a misspelled field can't slip in. Found while building #89 |
 
 ### 8.3 Shared `RatingLabel` (§2.5)
 
-| File | Now | Change to |
+| File | Before | After |
 |---|---|---|
-| `shared/ui/RatingLabel/RatingLabel.jsx` (new), `shared/ui/index.js` | – | "4.6 / 5", or "No ratings yet" for `null`. Built once, by #45 or #46, whichever comes first |
+| `shared/ui/RatingLabel/RatingLabel.jsx` (new), `shared/ui/index.js` | – | "4.6 / 5", or "No ratings yet" for `null`. The #46 pages will use the same one |
 | `modules/provider/ui/provider-header/ProviderHeader.jsx` | Own function `ratingText`: "Rating: 4.6 / 5 (128 reviews)" | `RatingLabel`; the number of reviews stays next to it |
 | `modules/search/ui/provider-results/ProviderCard.jsx` | Own text in a `Label`: "Rating: 4.6 / 5" | `RatingLabel` |
 
 ### 8.4 Message when the reviews changed (§3.2, §5)
 
-| File | Now | Change to |
+| File | Before | After |
 |---|---|---|
 | `modules/provider/hooks/useProviderRatings.js` | `loadMoreReviews` starts again on `COMMENTS_CHANGED` without a message | Also returns that the reviews changed, until the next **Load more reviews** |
 | `modules/provider/ui/ProviderDetails.jsx`, `provider-reviews/ReviewList.jsx` | – | Pass it on to `AllReviews` |
@@ -411,13 +416,14 @@ The link sends `state: { from: location.pathname + location.search }`, the same 
 
 ### 8.5 Folder name
 
-Rename `modules/booking/ui/my-booking/` to `my-bookings/` (team notes, 15 Dec). Only the import in
-`modules/booking/ui/BookingTable.jsx` changes with it.
+`modules/booking/ui/my-booking/` is now `my-bookings/` (team notes, 15 Dec). Only the import in
+`modules/booking/ui/BookingTable.jsx` changed with it.
 
-### 8.6 Tests
+### 8.6 Tests and mocks
 
 | File | Change |
 |---|---|
-| `modules/provider/ui/ProviderDetails.test.jsx` | Sign in before the tests that expect ratings or reviews. New: a guest sees the prompt and `rating-stats` is not called. Change "starts again from the first 20…": it also expects the message |
-| `modules/booking/ui/BookingPanel.test.jsx` | "requests the quote, … saves the draft…" also expects `roomLink` |
+| `modules/provider/ui/ProviderDetails.test.jsx` | Signs in before every test. New: a guest sees the prompt and `rating-stats` is not called; the ratings load after signing in and disappear when the session ends. "starts again from the first 20…" also expects the message, until the next load |
+| `modules/booking/ui/BookingPanel.test.jsx` | "requests the quote, … saves the draft…" also expects `roomLink`, and a value in every field |
 | `modules/search/ui/SearchResults.test.jsx`, `ProviderDetails.test.jsx` | The expected rating text follows `RatingLabel` |
+| `mocks/handlers/provider.js` | New case: **Circular Quay Hotel** answers `COMMENTS_CHANGED` after 40 reviews (§6) |

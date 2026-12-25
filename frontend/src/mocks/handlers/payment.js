@@ -37,7 +37,7 @@ function order(orderId, overrides = {}) {
     checkIn: '2026-12-04',
     checkOut: '2026-12-07',
     quantity: 1,
-    total: { amount: 36000, currency: 'AUD' },
+    total: { amount: 23400, currency: 'USD' }, // Harborview Single/Twin: 3 nights × $78
     status: 'DRAFT',
     returnPayoutStatus: null,
     reviewId: null,

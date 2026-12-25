@@ -19,6 +19,45 @@ class AvatarProcessorTest {
     private final AvatarProcessor image = new AvatarProcessor();
 
     @Test
+    void legacyJpegTypesAndCameraPaddingAreAcceptedOnlyAfterDecoding() throws Exception {
+        var tiny = new BufferedImage(10, 12, BufferedImage.TYPE_INT_RGB);
+        byte[] jpeg = encode(tiny, "jpg");
+        byte[] padded = java.util.Arrays.copyOf(jpeg, jpeg.length + 12);
+        for (var type : new String[]{"image/jpeg", "image/jpg", "image/pjpeg"}) {
+            assertThat(image.jpeg(new Upload("photo.jpg", type, padded)))
+                    .isEqualTo(image.jpeg(new Upload("photo.jpg", "image/jpeg", jpeg)));
+            reject("photo.jpg", type, encode(tiny, "png"), "UNSUPPORTED_FILE_TYPE");
+            reject("photo.jpg", type, java.util.Arrays.copyOf(jpeg, jpeg.length - 2), "INVALID_IMAGE");
+        }
+    }
+
+    @Test
+    void rejectsTooManyPixelsEvenWhenBothSidesAreUnder8192() throws Exception {
+        // A complete one-bit PNG stays under 5 MiB and exceeds only the decoded pixel limit.
+        byte[] png = encode(new BufferedImage(4001, 4000, BufferedImage.TYPE_BYTE_BINARY), "png");
+        assertThat(png.length).isLessThan(5242880);
+        reject("large.png", "image/png", png, "INVALID_IMAGE");
+    }
+
+    @Test
+    void busyDecoderRejectsImmediatelyAndFailedDecodesReleaseTheSlot() throws Exception {
+        var slots = new java.util.concurrent.Semaphore(0);
+        var bounded = new AvatarProcessor(slots);
+        var invalid = new Upload("test.png", "image/png", new byte[1]);
+        assertThatThrownBy(() -> bounded.jpeg(invalid)).isInstanceOfSatisfying(ApiException.class, ex -> {
+            assertThat(ex.status().value()).isEqualTo(503);
+            assertThat(ex.headers().getFirst("Retry-After")).isEqualTo("1");
+        });
+        assertThat(slots.availablePermits()).isZero();
+        slots.release();
+        assertThatThrownBy(() -> bounded.jpeg(invalid)).isInstanceOf(ApiException.class);
+        assertThat(slots.availablePermits()).isOne();
+        bounded.jpeg(new Upload("photo.png", "image/png",
+                encode(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "png")));
+        assertThat(slots.availablePermits()).isOne();
+    }
+
+    @Test
     void handlesGenericMimeAndCropsTheCentreWithoutStretching() throws Exception {
         var source = new BufferedImage(30, 10, BufferedImage.TYPE_INT_RGB);
         var g = source.createGraphics();
@@ -37,6 +76,7 @@ class AvatarProcessorTest {
     void rejectsMismatchesTruncationInvalidSizeAndAnimation() throws Exception {
         var tiny = new BufferedImage(6, 4, BufferedImage.TYPE_INT_RGB);
         var png = encode(tiny, "png");
+        reject("blob", "image/png", png, "UNSUPPORTED_FILE_TYPE");
         reject("name.jpg", "image/jpeg", png, "UNSUPPORTED_FILE_TYPE");
         reject("name.png", "image/jpeg", png, "UNSUPPORTED_FILE_TYPE");
         reject("name.svg", "image/svg+xml", png, "UNSUPPORTED_FILE_TYPE");

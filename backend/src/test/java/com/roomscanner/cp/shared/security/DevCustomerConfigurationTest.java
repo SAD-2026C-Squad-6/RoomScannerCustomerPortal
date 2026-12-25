@@ -6,7 +6,6 @@ import com.roomscanner.cp.account.api.AccountApi;
 import com.roomscanner.cp.account.api.DevCustomerLookup;
 import com.roomscanner.cp.shared.config.ConditionalOnDevCustomer;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -42,21 +41,8 @@ class DevCustomerConfigurationTest {
                 .run(ctx -> assertThat(ctx)
                         .hasSingleBean(DevCustomerFilter.class)
                         .hasSingleBean(DevCustomerLookup.class)
-                        .hasSingleBean(AccountApi.class));
+                        .doesNotHaveBean(AccountApi.class));
         expectDisabled(runner.withPropertyValues("spring.profiles.active=dev", "cp.dev-customer.enabled=false"));
-    }
-
-    @Test
-    void emailStubWorksBeforeAccountMigrationsAndSeedLoading() {
-        // The runner has no database connection. A1 is the only address in the dev fixture.
-        runner.withPropertyValues("spring.profiles.active=dev").run(ctx -> {
-            AccountApi accounts = ctx.getBean(AccountApi.class);
-            UUID a1 = UUID.fromString("10000000-0000-4000-8000-000000000001");
-            UUID a2 = UUID.fromString("10000000-0000-4000-8000-000000000002");
-
-            assertThat(accounts.emailOf(a1)).contains("liv.parker@example.com");
-            assertThat(accounts.emailOf(a2)).isEmpty();
-        });
     }
 
     @Test

@@ -1,5 +1,6 @@
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toRoom } from '../../../shared/config/routes'
+import { useSession } from '../../../shared/state/authStore'
 import { useProviderRatings } from '../hooks/useProviderRatings'
 import { useProviderRooms } from '../hooks/useProviderRooms'
 import { RoomList } from './available-rooms/RoomList'
@@ -20,7 +21,8 @@ export function ProviderDetails({ providerId }) {
   const [search, setSearch] = useSearchParams()
   const hasSearch = ['cityId', 'checkIn', 'checkOut'].every((field) => search.has(field))
 
-  const ratings = useProviderRatings(providerId)
+  const { isSignedIn } = useSession()
+  const ratings = useProviderRatings(providerId, isSignedIn)
   const rooms = useProviderRooms(providerId, hasSearch ? search.toString() : null)
 
   // Takes the filters out of the link, which makes useProviderRooms load again.
@@ -55,7 +57,7 @@ export function ProviderDetails({ providerId }) {
         onViewDetails={viewDetails}
         onRetry={rooms.reload}
       />
-      {/* The reviews come with the ratings: while those load or fail, the rating box above says so. */}
+      {/* The reviews come with the ratings: while those load or fail, or for a guest, the rating box above says so. */}
       {ratings.status === 'success' && (
         <ReviewList
           reviews={ratings.ratings.comments}
@@ -63,6 +65,7 @@ export function ProviderDetails({ providerId }) {
           hasMore={ratings.ratings.commentsCursor !== null}
           isLoadingMore={ratings.isLoadingMore}
           moreErrorMessage={ratings.moreErrorMessage}
+          reviewsChanged={ratings.reviewsChanged}
           onLoadMore={ratings.loadMoreReviews}
         />
       )}

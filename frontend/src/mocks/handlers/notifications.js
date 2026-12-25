@@ -1,6 +1,6 @@
 import { http, HttpResponse, ws } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
-import { EVENTS } from './events'
+import { EVENTS, isMockPremium } from './events'
 
 // Mocks for notifications (card #46), from the API contract (Internal 9a and 9a.1):
 //   GET /notifications  ·  POST /notifications/{id}/read  ·  WS /ws/notifications
@@ -8,6 +8,7 @@ import { EVENTS } from './events'
 // Starts with one notice of each kind; the booking and the event notice are unread.
 // The socket answers the first message { type: 'auth', accessToken } with 'auth.ok' and, the first time,
 // sends one live notice: the hotel confirmed a booking. A wrong first message closes it with 4401.
+// Without Premium (setMockPremium(false) in events.js) the event notices are hidden.
 // Kept in memory: a page reload starts again.
 
 const url = (path) => `${API_BASE_URL}${path}`
@@ -47,12 +48,12 @@ function firstNotices() {
       suggestions: [
         {
           providerId: 'mock-harborview-hostel', name: 'Harborview Hostel', logoUrl: logo('H'), type: 'MOTEL_HOSTEL',
-          overallRating: 4.6, pricePerNight: { amount: 12000, currency: 'AUD' }, roomName: 'Single/Twin Bed', roomType: 'SINGLE_TWIN',
+          overallRating: 4.6, pricePerNight: { amount: 7800, currency: 'USD' }, roomName: 'Single/Twin Bed', roomType: 'SINGLE_TWIN',
         },
         {
           // No ratings yet: the page shows "No ratings yet", not 0 stars.
           providerId: 'mock-bondi-coast-suites', name: 'Bondi Coast Suites', logoUrl: logo('B'), type: 'RESORT',
-          overallRating: null, pricePerNight: { amount: 24500, currency: 'AUD' }, roomName: 'Double Bed', roomType: 'DOUBLE',
+          overallRating: null, pricePerNight: { amount: 16000, currency: 'USD' }, roomName: 'Double Bed', roomType: 'DOUBLE',
         },
       ],
       searchLink: `/search?cityId=${cityId}`,
@@ -61,7 +62,7 @@ function firstNotices() {
       notificationId: 'mock-notice-membership',
       kind: 'SUBSCRIPTION',
       title: 'Premium expired',
-      body: 'Your Premium membership has expired. Renew for USD 100 / year to keep access to regional events.',
+      body: 'Your Premium membership has expired. Renew for $100 / year to keep access to regional events.',
       createdAt: minutesAgo(3 * 24 * 60),
       readAt: minutesAgo(2 * 24 * 60),
       subscription: { activeTo: minutesAgo(3 * 24 * 60).slice(0, 10) },
@@ -84,6 +85,9 @@ export function resetNotificationMocks() {
   notices = firstNotices()
 }
 
+// Event notices need Premium. They are only hidden, not deleted: after a renewal they are back.
+const visibleNotices = () => notices.filter((notice) => notice.kind !== 'EVENT' || isMockPremium())
+
 const socket = ws.link(`*${API_PATHS.notifications.socket}`)
 
 // The first message must be { type: 'auth', accessToken: '…' }.
@@ -100,13 +104,13 @@ export const notificationHandlers = [
   // `total` counts what the filter matches, so with unreadOnly=true it is the number on the bell.
   http.get(url(API_PATHS.notifications.list), ({ request }) => {
     const unreadOnly = new URL(request.url).searchParams.get('unreadOnly') === 'true'
-    const items = unreadOnly ? notices.filter((notice) => notice.readAt === null) : notices
+    const items = visibleNotices().filter((notice) => !unreadOnly || notice.readAt === null)
     return HttpResponse.json({ items, nextCursor: null, total: items.length })
   }),
 
   // Marking a notice twice is fine: it keeps the first readAt.
   http.post(url('/notifications/:notificationId/read'), ({ params }) => {
-    const found = notices.find((notice) => notice.notificationId === params.notificationId)
+    const found = visibleNotices().find((notice) => notice.notificationId === params.notificationId)
     if (!found) {
       return HttpResponse.json(
         { code: 'NOTIFICATION_NOT_FOUND', message: 'This notification does not exist.', details: [] }, // code proposed in PR #62

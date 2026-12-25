@@ -7,7 +7,8 @@ import { BookingPanel } from './BookingPanel'
 
 // UI → useBookingForm / useBookingQuote → bookingQuoteService → httpClient → the MSW mock of POST /orders.
 
-const PRICE = { amount: 12000, currency: 'AUD' }
+const PRICE = { amount: 7800, currency: 'USD' }
+const ROOM_LINK = '/rooms/mock-hv-twin?cityId=AU-SYD&checkIn=2099-01-15&checkOut=2099-01-18'
 
 function renderPanel(props = {}) {
   const router = createMemoryRouter(
@@ -16,12 +17,12 @@ function renderPanel(props = {}) {
       { path: '/login', element: <p>Login page</p> },
       { path: '/payment', element: <p>Payment page</p> },
     ],
-    { initialEntries: ['/rooms/mock-hv-twin'] },
+    { initialEntries: [ROOM_LINK] },
   )
   render(<RouterProvider router={router} />)
 }
 
-const signIn = () => useAuthStore.getState().setSession({ accessToken: 't', refreshToken: 'r', role: 'CUSTOMER' })
+const signIn = () => useAuthStore.getState().setSession({ accessToken: 't', role: 'CUSTOMER' })
 
 describe('BookingPanel', () => {
   beforeEach(() => {
@@ -33,15 +34,15 @@ describe('BookingPanel', () => {
 
   it('opens on a 3-night stay and estimates the total from the price per night', () => {
     renderPanel()
-    expect(screen.getByText('A$120 / night')).toBeTruthy()
+    expect(screen.getByText('$78 / night')).toBeTruthy()
     expect(screen.getByText('Estimated total (3 nights)')).toBeTruthy()
-    expect(screen.getByText('A$360')).toBeTruthy()
+    expect(screen.getByText('$234')).toBeTruthy()
   })
 
   it('multiplies the estimate by the number of rooms', () => {
     renderPanel()
     fireEvent.click(screen.getByRole('button', { name: 'Increase rooms' }))
-    expect(screen.getByText('A$720')).toBeTruthy()
+    expect(screen.getByText('$468')).toBeTruthy()
   })
 
   it('blocks the request while rooms exceed adults + children', () => {
@@ -98,8 +99,10 @@ describe('BookingPanel', () => {
     expect(await screen.findByText('Price held for 15:00')).toBeTruthy()
     expect(screen.getByText('Total (3 nights)')).toBeTruthy()
     const draft = useBookingDraftStore.getState().draft
-    expect(draft).toMatchObject({ providerName: 'Harborview Hostel', roomName: 'Single/Twin Bed', nights: 3, total: { amount: 36000, currency: 'AUD' } })
+    expect(draft).toMatchObject({ providerName: 'Harborview Hostel', roomName: 'Single/Twin Bed', nights: 3, total: { amount: 23400, currency: 'USD' } })
     expect(draft.orderId).toMatch(/^mock-order-/)
+    expect(draft.roomLink).toBe(ROOM_LINK) // for "Back to room" on the payment page
+    expect(Object.values(draft)).not.toContain(undefined) // every field of the store is filled
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
     expect(await screen.findByText('Payment page')).toBeTruthy()

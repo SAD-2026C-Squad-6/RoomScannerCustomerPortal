@@ -76,6 +76,7 @@ and Membership modules may not import each other:
 |---|---|---|
 | `bookingDraftStore` | usePaymentCheckout | Booking writes (`useBookingQuote`, #45); **usePaymentStatus clears it on SUCCEEDED** only (FP5) |
 | `membershipStore` | Event (the upgrade message on `/events`), `MembershipCard` on the profile page, the header badge | **useMembership** only |
+| `premiumPurchaseStore` | **usePremiumStatus** on `/premium/result`: shows a result only for the purchase this tab started; another one gives the `unknown` state ("We can't show the result of this purchase here", contract 5a) | **usePaymentCheckout** only, on `201` from `POST /subscriptions` |
 
 The draft written by #45 holds `orderId`, `subtotal`, `discount`, `total`, `expiresAt`, a copy of the stay for
 **OrderSummary** (`providerName`, `roomName`, `checkIn`, `checkOut`, `nights`, `quantity`, `adults`, `children`) and
@@ -89,6 +90,9 @@ pages are built in Sprint 3. The backend still checks Premium on every call.
 The Idempotency-Key is **not** Shared state. It is private to the Payment module and kept in sessionStorage under
 `payment.attempt.<orderId>` (or `payment.attempt.premium`), because "Back to payment" must resend the same key after
 the browser has been to Stripe and back (a full page load).
+
+`premiumPurchaseStore` and the `payment.attempt.*` keys are in sessionStorage too, so both empty themselves on sign
+in, sign out and account switch (`resetOnSessionChange`, #44 §2.3): the next customer on the tab never sees them.
 
 ---
 
@@ -158,7 +162,7 @@ GET /orders/{orderId}
 |---|---|---|---|---|
 | 1 | Processing | `PENDING` / `PENDING_PAYMENT`, < 2 min | Spinner, "Confirming your payment… This can take a few seconds." | — |
 | 2 | Success | `SUCCEEDED` / `PAID` | Booking: "Payment received. Booking request sent to the hotel. You'll get a notification when the hotel confirms." + summary · Premium: "Premium activated · active until [date]" | **View my bookings** · **Go to events** |
-| 3 | Failed | `FAILED` | Red alert "Payment failed: [failureReason]" (the exact cause, CP-MONEY-M01). Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
+| 3 | Failed | `FAILED` | Red alert "Payment failed" with the reason in plain words, and the exact `failureReason` in small text (CP-MONEY-M01). A card reported lost, stolen or used for fraud only shows `card_declined`, as Stripe asks. Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
 | 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
 | 5 | Still processing | still pending after 2 min | "We're still confirming your payment." | **Check again** |
 
