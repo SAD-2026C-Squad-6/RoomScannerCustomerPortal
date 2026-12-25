@@ -14,7 +14,7 @@ import { paymentCheckoutService } from '../services/paymentCheckoutService'
 const ROOM_LINK = '/providers/p/rooms/r?cityId=AU-SYD'
 const draftOf = (orderId) => ({
   orderId, providerName: 'Harborview Hostel', roomName: 'Single/Twin Bed', checkIn: '2099-01-15', checkOut: '2099-01-18',
-  nights: 3, quantity: 1, adults: 2, children: 1, total: { amount: 36000, currency: 'AUD' },
+  nights: 3, quantity: 1, adults: 2, children: 1, total: { amount: 23400, currency: 'USD' },
   expiresAt: new Date(Date.now() + 900_000).toISOString(), roomLink: ROOM_LINK,
 })
 const saveDraft = (orderId) => useBookingDraftStore.getState().setDraft(draftOf(orderId))
@@ -56,11 +56,23 @@ describe('PaymentCheckout', () => {
     const summary = screen.getByRole('region', { name: 'Order summary' }).textContent
     expect(summary).toContain('Harborview Hostel')
     expect(summary).toContain('2 adults, 1 child')
-    expect(summary).toContain('A$360')
+    expect(summary).toContain('$234')
     press('Pay with Stripe')
     await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledWith(`/payment/result?orderId=${MOCK_ORDER_IDS.success}`))
     expect(keyOf(MOCK_ORDER_IDS.success)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Opening Stripe…' }).disabled).toBe(true) // no double click
+  })
+
+  it('shows a Premium discount and the total in US dollars and cents', () => {
+    const usd = (amount) => ({ amount, currency: 'USD' })
+    useBookingDraftStore.getState().setDraft({
+      ...draftOf(MOCK_ORDER_IDS.success), subtotal: usd(23400), discount: usd(2340), total: usd(21060),
+    })
+    renderAt('/payment')
+    const summary = screen.getByRole('region', { name: 'Order summary' }).textContent
+    expect(summary).toContain('$234')
+    expect(summary).toContain('−$23.40')
+    expect(summary).toContain('$210.60')
   })
 
   it('says that the booking has expired when there is no draft', () => {
