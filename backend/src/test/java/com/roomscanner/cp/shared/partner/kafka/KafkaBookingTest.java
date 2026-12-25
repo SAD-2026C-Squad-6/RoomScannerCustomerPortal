@@ -79,8 +79,9 @@ class KafkaBookingTest {
     @BeforeAll
     static void team11CreatesItsTopics() throws Exception {
         try (Admin admin = Admin.create(Map.of("bootstrap.servers", BROKER.getBootstrapServers()))) {
-            admin.createTopics(List.of(new NewTopic(PartnerTopics.PP_REQUESTS, 1, (short) 1),
-                    new NewTopic(PartnerTopics.PP_RESPONSES, 1, (short) 1))).all().get(20, TimeUnit.SECONDS);
+            admin.createTopics(List.of(PartnerTopics.PP_REQUESTS, PartnerTopics.PP_RESPONSES,
+                            PartnerTopics.BOOKING_OUTCOME, PartnerTopics.PAYOUT_STATUS).stream()
+                    .map(name -> new NewTopic(name, 1, (short) 1)).toList()).all().get(20, TimeUnit.SECONDS);
         }
     }
 
@@ -213,7 +214,7 @@ class KafkaBookingTest {
         jdbc.sql("UPDATE kafka_request SET attempt_count = 64, next_retry_at = now()").update();
 
         verify(replies, timeout(5_000)).unclear(eq(order), anyString());
-        assertThat(status(message)).isEqualTo("FAILED");
+        await().atMost(Duration.ofSeconds(5)).until(() -> "FAILED".equals(status(message))); // once it is committed
         assertThat(pp.received).hasSize(1);
 
         pp.reply(message.toString(), "booking.create", accepted("bkg_1", order.toString(), "pi_1"));

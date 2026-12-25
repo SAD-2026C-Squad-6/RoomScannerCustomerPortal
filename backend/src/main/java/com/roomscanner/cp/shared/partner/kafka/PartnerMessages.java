@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Writes and reads the envelope around every Kafka message (External contract, "Kafka topics and envelope"). */
@@ -47,11 +48,19 @@ public class PartnerMessages {
 
     /** Our answer when PP's request can't be done. */
     public String failure(PartnerMessage request, String code, String text) {
+        return failure(request, code, text, null, null);
+    }
+
+    /** The same, naming the wrong field in {@code details[]}. */
+    public String failure(PartnerMessage request, String code, String text, String field, String issue) {
         ObjectNode message = replyTo(request, false);
         message.putNull("data");
         ObjectNode error = message.putObject("error");
         error.put("code", code).put("message", text);
-        error.putArray("details");
+        ArrayNode details = error.putArray("details");
+        if (field != null) {
+            details.addObject().put("field", field).put("issue", issue);
+        }
         return message.toString();
     }
 

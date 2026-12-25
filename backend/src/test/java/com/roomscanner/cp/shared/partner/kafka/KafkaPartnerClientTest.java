@@ -67,8 +67,9 @@ class KafkaPartnerClientTest {
     @BeforeAll
     static void team11CreatesItsTopics() throws Exception {
         try (Admin admin = Admin.create(java.util.Map.of("bootstrap.servers", BROKER.getBootstrapServers()))) {
-            admin.createTopics(List.of(new NewTopic(PartnerTopics.PP_REQUESTS, 1, (short) 1),
-                    new NewTopic(PartnerTopics.PP_RESPONSES, 1, (short) 1))).all().get(20, TimeUnit.SECONDS);
+            admin.createTopics(List.of(PartnerTopics.PP_REQUESTS, PartnerTopics.PP_RESPONSES,
+                            PartnerTopics.BOOKING_OUTCOME, PartnerTopics.PAYOUT_STATUS).stream()
+                    .map(name -> new NewTopic(name, 1, (short) 1)).toList()).all().get(20, TimeUnit.SECONDS);
         }
     }
 

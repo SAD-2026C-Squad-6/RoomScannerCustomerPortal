@@ -14,7 +14,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Applies PP's answer to a paid order (contract 7c). The first real answer, accepted or refused, stays. Until then the
  * order is open, also after we stopped asking: the customer has paid, so PP's answer counts whenever it comes. The
- * notice to the customer and the money back come with PP's outcome messages (#120).
+ * notice to the customer and the money back come with PP's news ({@link OutcomeService}).
  */
 @Service
 class BookingAnswers implements BookingReplies {
@@ -23,10 +23,10 @@ class BookingAnswers implements BookingReplies {
     private static final Set<String> OPEN = Set.of("SENT", "UNKNOWN");
 
     /** PP gives the money back by itself. */
-    private static final Set<String> REFUSALS =
+    static final Set<String> REFUSALS =
             Set.of("INSUFFICIENT_AVAILABILITY", "AMOUNT_MISMATCH", "QUOTE_EXPIRED");
     /** Should never happen after a payment. The two teams return the money by hand (agreed 3 Dec). */
-    private static final Set<String> MONEY_BY_HAND = Set.of("NOT_FOUND", "INVALID_REQUEST");
+    static final Set<String> MONEY_BY_HAND = Set.of("NOT_FOUND", "INVALID_REQUEST");
 
     private final BookingCommandRepository commands;
     private final ObjectMapper json;
@@ -72,7 +72,7 @@ class BookingAnswers implements BookingReplies {
             return;
         }
         if (MONEY_BY_HAND.contains(code)) {
-            log.error("PP refused the paid order {} with {}: return the money by hand, together with PP", cpOrderId, code);
+            reportMoneyByHand(cpOrderId, code);
         } else if (REFUSALS.contains(code)) {
             log.info("PP refused order {}: {}", cpOrderId, code);
         } else {
@@ -93,6 +93,10 @@ class BookingAnswers implements BookingReplies {
     /** Empty for an order we don't have. */
     private String lockStatus(UUID cpOrderId) {
         return commands.lockOrderStatus(cpOrderId).orElse("");
+    }
+
+    static void reportMoneyByHand(UUID cpOrderId, String code) {
+        log.error("PP refused the paid order {} with {}: return the money by hand, together with PP", cpOrderId, code);
     }
 
     private static void reportSecondAnswer(UUID cpOrderId, String difference) {

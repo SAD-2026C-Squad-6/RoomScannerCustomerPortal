@@ -196,6 +196,21 @@ class NotificationSavingTest {
                 "We returned 360.00 AUD for your booking at Harbour Inn.");
     }
 
+    /** One message of the partner's can say both: cancelled, and what happened to the money. */
+    @Test
+    void aCancellationSaysWhatHappenedToTheMoney() {
+        UUID order = insertOrder();
+        service.notifyBookingOutcome(booking(order, 3, BookingNoticeType.CANCELLED, BookingStatus.CANCELLED,
+                PayoutStatus.FAILED));
+        service.notifyBookingOutcome(booking(order, 4, BookingNoticeType.CANCELLED, BookingStatus.CANCELLED,
+                PayoutStatus.SUCCEEDED));
+        service.notifyBookingOutcome(booking(order, 5, BookingNoticeType.REJECTED, BookingStatus.REJECTED, null));
+        assertThat(service.list(A2, false, null).items()).extracting(NotificationView::body).containsExactlyInAnyOrder(
+                "Your booking at Harbour Inn was cancelled. Returning your money failed. Our team will look into it.",
+                "Your booking at Harbour Inn was cancelled. Your money has been returned.",
+                "Harbour Inn could not accept your booking.");
+    }
+
     @Test
     void moneyIsWrittenWithTheCurrencysOwnDecimals() {
         assertThat(NotificationTexts.money(new Money(1_500_000, "VND"))).isEqualTo("1,500,000 VND");

@@ -103,7 +103,8 @@ class PaymentSweepsTest extends PaymentTestBase {
     void anOverduePremiumPageEndsThePurchase() {
         UUID subscription = pendingPurchase(key);
         premiumPayments.paySubscription(new PaySubscriptionRequest(LIV, subscription, key));
-        jdbc.update("UPDATE payment_attempt SET checkout_expires_at = now() WHERE subscription_id = ?", subscription);
+        jdbc.update("UPDATE payment_attempt SET checkout_expires_at = now() - interval '1 minute' "
+                + "WHERE subscription_id = ?", subscription);
 
         sweeps.closeOverdue();
 

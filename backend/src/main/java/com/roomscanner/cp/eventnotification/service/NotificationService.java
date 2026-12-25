@@ -132,7 +132,7 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
     public void notifyBookingOutcome(BookingNotice notice) {
         NotificationTexts.Text text = NotificationTexts.booking(notice);
         BookingInfo booking = new BookingInfo(notice.orderId(), notice.bookingRef(), notice.bookingStatus(),
-                notice.returnPayoutStatus(), null); // cancellationStatus comes with the cancel card
+                notice.returnPayoutStatus(), null);
         saveIfNew(bookingNotice(notice, IN_APP,
                 new Snapshot(text.title(), text.body(), null, null, booking, null, null)));
         if (notice.type() == BookingNoticeType.CONFIRMED) {
@@ -232,9 +232,14 @@ class NotificationService implements NotificationInternalApi, NotificationApi {
     }
 
     private NewNotice bookingNotice(BookingNotice notice, String channel, Snapshot snapshot) {
+        // PP can report a cancellation and its payout with the same version, so the two need different keys.
+        String part = switch (notice.type()) {
+            case PAYOUT_SUCCEEDED, PAYOUT_FAILED -> "PAYOUT:";
+            case CONFIRMED, CANCELLED, REJECTED -> "BOOKING:";
+        };
         return new NewNotice(notice.customerId(), NotificationKind.BOOKING.name(), null, notice.orderId(), null, null,
                 null, channel, snapshots.write(snapshot),
-                dedupeKey(notice.customerId(), channel, "BOOKING:" + notice.orderId() + ":" + notice.version()));
+                dedupeKey(notice.customerId(), channel, part + notice.orderId() + ":" + notice.version()));
     }
 
     private NewNotice subscriptionNotice(UUID customerId, UUID subscriptionId, String channel, String what,
