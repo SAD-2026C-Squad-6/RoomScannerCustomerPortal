@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultStayDates, formatDateRange, nightsBetween, stayDatesError } from './formatDate'
+import { defaultStayDates, formatDateRange, formatEventDates, nightsBetween, stayDatesError } from './formatDate'
 import { formatMoney } from './formatMoney'
 
 describe('formatMoney', () => {
@@ -25,6 +25,22 @@ describe('formatDateRange', () => {
   })
   it('writes both years when the stay crosses new year', () => {
     expect(formatDateRange('2026-12-30', '2027-01-02')).toBe('Dec 30, 2026 – Jan 2, 2027')
+  })
+})
+
+describe('formatEventDates', () => {
+  const VIETNAM = 'Asia/Ho_Chi_Minh'
+  it('uses the day in the city, and an event that ends at 00:00 ends on the day before', () => {
+    expect(formatEventDates('2027-04-11T17:00:00Z', '2027-04-14T17:00:00Z', VIETNAM)).toBe('Apr 12 – Apr 14, 2027')
+  })
+  it('starts on the next day in Sydney when it is still evening in UTC', () => {
+    expect(formatEventDates('2026-12-03T20:00:00Z', '2026-12-06T08:00:00Z', 'Australia/Sydney')).toBe('Dec 4 – Dec 6, 2026')
+  })
+  it('writes a one-day event as one date', () => {
+    expect(formatEventDates('2027-09-15T01:00:00Z', '2027-09-15T14:00:00Z', VIETNAM)).toBe('Sep 15, 2027')
+  })
+  it('writes both years when the event crosses new year', () => {
+    expect(formatEventDates('2026-12-30T01:00:00Z', '2027-01-02T10:00:00Z', VIETNAM)).toBe('Dec 30, 2026 – Jan 2, 2027')
   })
 })
 

@@ -20,6 +20,18 @@ export function formatDateRange(checkIn, checkOut) {
 // "Dec 4, 2026" for a date without a time, e.g. the day Premium ends.
 export const formatDay = (isoDate) => format(isoDate, { month: 'short', day: 'numeric', year: 'numeric' })
 
+// 'YYYY-MM-DD' of a moment, on the calendar of the given time zone. en-CA writes dates in this order.
+const dayInZone = (instant, timeZone) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant)
+
+// An event's dates in its city: "Dec 4 – Dec 6, 2026", or "Sep 15, 2027" for one day.
+// An event that ends at exactly 00:00 ends on the day before, so the last moment counts, not the end itself.
+export function formatEventDates(startsAt, endsAt, timeZone) {
+  const firstDay = dayInZone(new Date(startsAt), timeZone)
+  const lastDay = dayInZone(new Date(Date.parse(endsAt) - 1), timeZone)
+  return firstDay === lastDay ? formatDay(firstDay) : formatDateRange(firstDay, lastDay)
+}
+
 // Number of nights of a stay; 0 when a date is missing or check-out is not after check-in.
 export function nightsBetween(checkIn, checkOut) {
   if (!checkIn || !checkOut) return 0
