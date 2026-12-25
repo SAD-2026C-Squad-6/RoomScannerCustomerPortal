@@ -37,6 +37,11 @@ spring:
       repositories:
         enabled: false            # Redis is used through templates only
 
+  task:
+    scheduling:
+      pool:
+        size: 4                   # the timers share these threads, so a slow Stripe call doesn't hold up the others
+
 server:
   port: ${SERVER_PORT:8080}
   tomcat:
@@ -48,11 +53,23 @@ server:
 # Our own connection settings (see shared/config)
 cp:
   frontend-url: ${CP_FRONTEND_URL:http://localhost:5173}   # where a payment page sends the browser back to
-  payment:                        # dev profile only (#33 §6): pretends to be Stripe for Premium
+  stripe:                         # test keys only, from infra/.env (#79); without a key every payment is refused
+    secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  payment:                        # dev profile only: pretends to be Stripe, so nobody needs a key
     stub: ${CP_PAYMENT_STUB:true}
     stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
   partner:
-    client: ${CP_PARTNER_CLIENT:stub}                       # stub until the Kafka client exists (Sprint 4)
+    client: ${CP_PARTNER_CLIENT:stub}                       # stub, or kafka (needs cp.kafka.enabled=true)
+  kafka:                          # the link to Team 11's Provider Portal (#117); defaults: the local broker
+    enabled: ${CP_KAFKA_ENABLED:false}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    consumer-group: ${KAFKA_CONSUMER_GROUP:sea-cp-local}    # sea-cp only on Team 11's broker
+    security-protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT} # Team 11: SASL_PLAINTEXT now, SASL_SSL later
+    sasl-mechanism: ${KAFKA_SASL_MECHANISM:SCRAM-SHA-512}
+    username: ${KAFKA_USERNAME:}
+    password: ${KAFKA_PASSWORD:}
+    ca-file: ${KAFKA_CA_FILE:}                              # Team 11's certificate (PEM), for SASL_SSL
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}

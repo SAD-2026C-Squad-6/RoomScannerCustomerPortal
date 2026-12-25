@@ -1,0 +1,299 @@
+package com.roomscanner.cp.shared.partner.kafka;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+
+import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.bookingpayment.dto.CreateOrderRequest;
+import com.roomscanner.cp.bookingpayment.service.BookingReadInternalApi;
+import com.roomscanner.cp.bookingpayment.service.OrderInternalApi;
+import com.roomscanner.cp.bookingpayment.service.PaymentInternalApi;
+import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.BookingReplies;
+import com.roomscanner.cp.shared.partner.PartnerClient;
+import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
+import com.roomscanner.cp.shared.partner.PartnerClient.BookingRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
+import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
+import com.roomscanner.cp.shared.partner.kafka.KafkaPartnerClientTest.PretendPp;
+import com.roomscanner.cp.shared.security.SeedBrowser;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.kafka.ConfluentKafkaContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/** Paid bookings over a real broker, with a small pretend Provider Portal (#117 part 3). */
+@Testcontainers
+@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka", "cp.payment.timers=false"})
+@ActiveProfiles("dev")
+@Import({TestcontainersConfiguration.class, PretendPp.class})
+class KafkaBookingTest {
+
+    private static final UUID LIV = UUID.fromString("10000000-0000-4000-8000-000000000001");
+
+    @Container
+    static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+
+    @DynamicPropertySource
+    static void servers(DynamicPropertyRegistry registry) {
+        registry.add("cp.kafka.bootstrap-servers", BROKER::getBootstrapServers);
+        SeedBrowser.useTestRedis(registry);
+    }
+
+    @BeforeAll
+    static void team11CreatesItsTopics() throws Exception {
+        try (Admin admin = Admin.create(Map.of("bootstrap.servers", BROKER.getBootstrapServers()))) {
+            admin.createTopics(List.of(new NewTopic(PartnerTopics.PP_REQUESTS, 1, (short) 1),
+                    new NewTopic(PartnerTopics.PP_RESPONSES, 1, (short) 1))).all().get(20, TimeUnit.SECONDS);
+        }
+    }
+
+    @Autowired PartnerClient partner;
+    @Autowired PretendPp pp;
+    @Autowired JdbcClient jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired PlatformTransactionManager transactions;
+    @Autowired OrderInternalApi orders;
+    @Autowired PaymentInternalApi payments;
+    @Autowired BookingReadInternalApi pages;
+    @MockitoSpyBean BookingReplies replies;
+
+    private final UUID order = UUID.randomUUID();
+
+    @BeforeEach
+    void clean() {
+        jdbc.sql("UPDATE booking_command SET request_id = NULL").update();
+        jdbc.sql("DELETE FROM kafka_request").update();
+        pp.received.clear();
+        pp.answer = request -> null;
+        clearInvocations(replies);
+    }
+
+    /** From the quote to the page, with the pretend Stripe of {@code dev}. */
+    @Test
+    void aBookingGoesFromTheQuoteToTeam11AndBack() {
+        LocalDate checkIn = LocalDate.now().plusDays(30);
+        String quoteId = "q-" + order;
+        pp.answer = request -> switch (request.path("operation").asString()) {
+            case "booking.quote.create" -> ok("""
+                    {"quoteId":"%s","roomId":"r1","providerId":"p1","providerName":"Saigon Garden","roomName":"Twin",
+                     "roomType":"SINGLE_TWIN","images":[],"timeZone":"Asia/Ho_Chi_Minh","nights":2,
+                     "quantityAvailable":3,"price":{"subtotal":{"amount":12600,"currency":"USD"},
+                     "discount":{"amount":0,"currency":"USD"},"total":{"amount":12600,"currency":"USD"}},
+                     "discountPolicy":null,"expiresAt":"%s"}"""
+                    .formatted(quoteId, Instant.now().plusSeconds(900)));
+            case "booking.create" -> accepted("17-3f9a0b27c4e1", request.path("data").path("cpOrderId").asString(),
+                    request.path("data").path("payment").path("paymentRef").asString());
+            default -> throw new AssertionError(request);
+        };
+
+        UUID id = orders.create(LIV, new CreateOrderRequest("p1", "r1", checkIn, checkIn.plusDays(2), 1, 2, 0)).orderId();
+        payments.payOrder(LIV, id.toString(), UUID.randomUUID());
+
+        await().atMost(Duration.ofSeconds(15))
+                .until(() -> "PENDING_APPROVAL".equals(pages.order(LIV, id.toString()).status()));
+        assertThat(pages.order(LIV, id.toString()).bookingRef()).isEqualTo("17-3f9a0b27c4e1");
+        JsonNode sent = json.readTree(pp.received.getLast().value()).path("data");
+        assertThat(sent.path("quoteId").asString()).isEqualTo(quoteId);
+        assertThat(sent.path("customerId").asString()).isEqualTo(LIV.toString());
+        assertThat(pp.received).as("one quote, one booking").hasSize(2);
+    }
+
+    @Test
+    void theMessageIsTheOneInTheContractAndIsSentOnce() {
+        BookingRequest example = new BookingRequest(order, "e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c",
+                UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99"), Tier.PREMIUM,
+                "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", 1, 2, 0, LocalDate.of(2027, 4, 12), LocalDate.of(2027, 4, 14),
+                new PaymentProof("pay_01HQd90X", new Money(12_600, "USD"), Instant.parse("2027-03-05T03:59:12Z")));
+        pp.answer = request -> accepted("bkg_1", order.toString(), "pay_01HQd90X");
+
+        UUID message = send(example);
+
+        verify(replies, timeout(5_000))
+                .accepted(order, new BookingConfirmation("bkg_1", order, "PENDING_APPROVAL", "pay_01HQd90X", 1));
+        var sent = pp.received.getFirst();
+        JsonNode envelope = json.readTree(sent.value());
+        assertThat(sent.key()).isEqualTo(order.toString());
+        assertThat(envelope.path("operation").asString()).isEqualTo("booking.create");
+        assertThat(envelope.path("correlationId").asString()).isEqualTo(message.toString());
+        assertThat(envelope.path("messageId").asString()).isNotBlank().isNotEqualTo(message.toString());
+        assertThat(envelope.path("data")).isEqualTo(json.readTree("""
+                {"cpOrderId":"%s","quoteId":"e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c",
+                 "customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99","membershipTier":"PREMIUM",
+                 "roomId":"5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d","quantity":1,"adults":2,"children":0,
+                 "checkIn":"2027-04-12","checkOut":"2027-04-14",
+                 "payment":{"paymentRef":"pay_01HQd90X","amount":{"amount":12600,"currency":"USD"},
+                            "paidAt":"2027-03-05T03:59:12Z"}}""".formatted(order)));
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+        assertThat(pp.received).hasSize(1);
+    }
+
+    @Test
+    void nothingIsSentWhenThePaymentIsNotSaved() {
+        new TransactionTemplate(transactions).executeWithoutResult(payment -> {
+            partner.sendBooking(booking());
+            payment.setRollbackOnly();
+        });
+
+        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(4)).until(() -> pp.received.isEmpty());
+        assertThat(jdbc.sql("SELECT count(*) FROM kafka_request").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void aLostAnswerIsAskedForAgainWithTheSameMessage() {
+        UUID message = send(booking());
+        await().atMost(Duration.ofSeconds(3)).until(() -> pp.received.size() == 1);
+
+        pp.answer = request -> accepted("bkg_1", order.toString(), "pi_1");
+        verify(replies, timeout(10_000)).accepted(eq(order), any());
+
+        assertThat(pp.received).hasSize(2);
+        assertThat(pp.received.get(1).value()).isEqualTo(pp.received.get(0).value());
+        assertThat(pp.received.get(1).key()).isEqualTo(order.toString());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
+    @Test
+    void aRefusalIsPassedOnWithItsCode() {
+        pp.answer = request -> failed("INSUFFICIENT_AVAILABILITY");
+        send(booking());
+        verify(replies, timeout(5_000)).refused(order, "INSUFFICIENT_AVAILABILITY");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"yes\"", "{\"bookingRef\":\"b\",\"cpOrderId\":\"not-a-uuid\"}",
+            "{\"bookingRef\":\"b\",\"version\":\"many\"}"})
+    void anAnswerWeCannotReadIsUnclearAndNotAskedForAgain(String data) {
+        pp.answer = request -> ok(data);
+        UUID message = send(booking());
+        verify(replies, timeout(5_000)).unclear(eq(order), anyString());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
+    @Test
+    void afterTheLastSendWeStopButALateAnswerStillCounts() {
+        UUID message = send(booking());
+        await().atMost(Duration.ofSeconds(3)).until(() -> pp.received.size() == 1);
+        jdbc.sql("UPDATE kafka_request SET attempt_count = 64, next_retry_at = now()").update();
+
+        verify(replies, timeout(5_000)).unclear(eq(order), anyString());
+        assertThat(status(message)).isEqualTo("FAILED");
+        assertThat(pp.received).hasSize(1);
+
+        pp.reply(message.toString(), "booking.create", accepted("bkg_1", order.toString(), "pi_1"));
+        verify(replies, timeout(5_000)).accepted(eq(order), any());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
+    @Test
+    void anAnswerWeCouldNotSaveIsReadAgain() {
+        doThrow(new IllegalStateException("database down")).doNothing().when(replies).accepted(any(), any());
+        pp.answer = request -> accepted("bkg_1", order.toString(), "pi_1");
+        try {
+            UUID message = send(booking());
+            await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+            assertThat(pp.received).as("Kafka gave us the answer again, PP was not asked twice").hasSize(1);
+        } finally {
+            reset(replies);
+        }
+    }
+
+    /** Kafka gives up after 10 tries, but the request is still open, so our next resend makes PP repeat its answer. */
+    @Test
+    void anAnswerWeCannotSaveForAWhileIsAskedForAgain() {
+        doThrow(new IllegalStateException("database down")).when(replies).accepted(any(), any());
+        pp.answer = request -> accepted("bkg_1", order.toString(), "pi_1");
+        try {
+            UUID message = send(booking());
+            verify(replies, timeout(15_000).atLeast(10)).accepted(eq(order), any());
+            assertThat(status(message)).isEqualTo("PENDING");
+
+            doNothing().when(replies).accepted(any(), any());
+            await().atMost(Duration.ofSeconds(10)).until(() -> "REPLIED".equals(status(message)));
+            assertThat(pp.received).hasSizeGreaterThan(1);
+        } finally {
+            reset(replies);
+        }
+    }
+
+    @Test
+    void answersThatAreNotForOurBookingChangeNothing() {
+        UUID message = send(booking());
+        await().atMost(Duration.ofSeconds(3)).until(() -> pp.received.size() == 1);
+        String yes = accepted("bkg_1", order.toString(), "pi_1");
+
+        pp.reply(UUID.randomUUID().toString(), "booking.create", yes);
+        pp.reply("not-one-of-our-ids", "booking.create", yes);
+        pp.reply(message.toString(), "booking.cancel", yes); // our id, but another operation
+        pp.reply(message.toString(), "booking.create", "\"data\":{}"); // no ok
+        pp.reply(message.toString(), "booking.create", failed("QUOTE_EXPIRED"));
+
+        verify(replies, timeout(5_000)).refused(order, "QUOTE_EXPIRED"); // everything before it was read and ignored
+        verify(replies, never()).accepted(any(), any());
+        verify(replies, never()).unclear(any(), anyString());
+    }
+
+    private UUID send(BookingRequest booking) {
+        return new TransactionTemplate(transactions).execute(payment -> partner.sendBooking(booking).orElseThrow());
+    }
+
+    private BookingRequest booking() {
+        return new BookingRequest(order, "q1", LIV, Tier.STANDARD, "r1", 1, 2, 0, LocalDate.of(2027, 4, 12),
+                LocalDate.of(2027, 4, 14), new PaymentProof("pi_1", new Money(12_600, "USD"), Instant.now()));
+    }
+
+    private String status(UUID message) {
+        return jdbc.sql("SELECT status FROM kafka_request WHERE request_id = ?").param(message).query(String.class)
+                .single();
+    }
+
+    private static String accepted(String bookingRef, String orderId, String paymentRef) {
+        return ok("""
+                {"bookingRef":"%s","cpOrderId":"%s","bookingStatus":"PENDING_APPROVAL","paymentRef":"%s","version":1,
+                 "inventory":{"reserved":1}}""".formatted(bookingRef, orderId, paymentRef));
+    }
+
+    private static String ok(String data) {
+        return "\"ok\":true,\"data\":" + data + ",\"error\":null";
+    }
+
+    private static String failed(String code) {
+        return "\"ok\":false,\"data\":null,\"error\":{\"code\":\"%s\",\"message\":\"no\",\"details\":[]}".formatted(code);
+    }
+}
