@@ -15,6 +15,7 @@ import {
   ProfilePage,
   ProviderPage,
   RegisterPage,
+  ReviewFormPage,
   ReviewsPage,
   RoomDetailPage,
   SearchPage,
@@ -60,6 +61,8 @@ export const router = createBrowserRouter([
           { path: ROUTES.premiumResult, element: <PremiumResultPage />, handle: task(ROUTES.premium, 'Back to Premium') },
           { path: ROUTES.notifications, element: <NotificationsPage /> },
           { path: ROUTES.reviews, element: <ReviewsPage /> },
+          { path: ROUTES.newReview, element: <ReviewFormPage />, handle: task(ROUTES.myBookings, 'Back to My bookings') },
+          { path: ROUTES.editReview, element: <ReviewFormPage />, handle: task(ROUTES.reviews, 'Back to My reviews') },
           {
             element: <RequireAdmin />,
             children: [{ path: ROUTES.admin, element: <AdminPage />, handle: { layout: 'admin' } }],

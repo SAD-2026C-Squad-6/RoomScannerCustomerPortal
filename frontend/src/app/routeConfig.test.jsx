@@ -12,8 +12,8 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('events pages', () => {
-  it.each(['/events', '/events/e-1'])('%s asks a guest to sign in first', async (url) => {
+describe('events and review pages', () => {
+  it.each(['/events', '/events/e-1', '/reviews/new?bookingRef=b-1', '/reviews/r-1/edit'])('%s asks a guest to sign in first', async (url) => {
     render(<RouterProvider router={router} />)
     await act(() => router.navigate(url))
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))

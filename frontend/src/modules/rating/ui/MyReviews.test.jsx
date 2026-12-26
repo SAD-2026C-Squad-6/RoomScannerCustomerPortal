@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ALL_MOCK_BOOKINGS } from '../../../mocks/data/bookingData'
 import { resetReviewMocks } from '../../../mocks/handlers/reviews'
@@ -15,6 +15,7 @@ const LODGE = 'Fitzroy Courtyard Lodge'
 const SAIGON = 'Saigon River Boutique'
 const LODGE_STAY = ALL_MOCK_BOOKINGS.find((booking) => booking.bookingRef === 'bkg_mock_0006')
 
+const Path = () => <output>{useLocation().pathname}</output>
 const openPage = () => render(<MyReviews />, { wrapper: MemoryRouter })
 const cardOf = async (title) => (await screen.findByRole('heading', { name: title })).closest('article')
 const dialog = () => screen.queryByRole('dialog', { name: 'Delete this review?' })
@@ -90,6 +91,12 @@ describe('the list', () => {
     expect(screen.getAllByRole('article')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
   })
+})
+
+it('Edit opens the form for that review', async () => {
+  render(<><MyReviews /><Path /></>, { wrapper: MemoryRouter })
+  fireEvent.click(await screen.findByRole('button', { name: `Edit: ${LODGE}` }))
+  expect(screen.getByText('/reviews/mock-review-1/edit')).toBeTruthy()
 })
 
 describe('Delete', () => {

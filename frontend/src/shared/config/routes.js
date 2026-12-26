@@ -23,6 +23,8 @@ export const ROUTES = {
   event: '/events/:eventId',
   notifications: '/notifications',
   reviews: '/reviews',
+  newReview: '/reviews/new',
+  editReview: '/reviews/:reviewId/edit',
   admin: '/admin',
 }
 
@@ -30,4 +32,6 @@ export const ROUTES = {
 export const toProvider = (providerId) => generatePath(ROUTES.provider, { providerId })
 export const toRoom = (providerId, roomId) => generatePath(ROUTES.room, { providerId, roomId })
 export const toEvent = (eventId) => generatePath(ROUTES.event, { eventId })
+export const toNewReview = (bookingRef) => `${ROUTES.newReview}?${new URLSearchParams({ bookingRef })}`
+export const toEditReview = (reviewId) => generatePath(ROUTES.editReview, { reviewId })
 export const toPaymentResult = (orderId) => `${ROUTES.paymentResult}?${new URLSearchParams({ orderId })}`

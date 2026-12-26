@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ROUTES } from '../../../shared/config/routes'
+import { Link, useNavigate } from 'react-router-dom'
+import { ROUTES, toEditReview } from '../../../shared/config/routes'
 import { Button, ErrorBox } from '../../../shared/ui'
 import { useMyReviews } from '../hooks/useMyReviews'
 import { DeleteReviewDialog } from './my-reviews/DeleteReviewDialog'
@@ -10,6 +10,7 @@ import { ReviewCard } from './my-reviews/ReviewCard'
 // This component calls the hook and puts the parts together.
 
 export function MyReviews() {
+  const navigate = useNavigate()
   const list = useMyReviews()
   const [toDelete, setToDelete] = useState(null) // the review in the "Delete this review?" window
 
@@ -39,7 +40,11 @@ export function MyReviews() {
           <ul className="m-0 flex list-none flex-col gap-4 p-0">
             {list.reviews.map((review) => (
               <li key={review.reviewId}>
-                <ReviewCard review={review} onDelete={() => setToDelete(review)} />
+                <ReviewCard
+                  review={review}
+                  onEdit={() => navigate(toEditReview(review.reviewId))}
+                  onDelete={() => setToDelete(review)}
+                />
               </li>
             ))}
           </ul>

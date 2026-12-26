@@ -3,7 +3,7 @@ import { Button } from '../../../../shared/ui'
 
 // Presentation only: one of the customer's reviews (wireframe §08): hotel, stay dates, Overall stars and comment.
 // `review.stay` is null when the booking is not known: the card then has no hotel name and no dates.
-export function ReviewCard({ review, onDelete }) {
+export function ReviewCard({ review, onEdit, onDelete }) {
   const { overall, comment, stay } = review
   const title = stay?.providerName ?? 'Your review'
 
@@ -19,7 +19,10 @@ export function ReviewCard({ review, onDelete }) {
             </span>
           </div>
         </div>
-        <Button variant="secondary" size="sm" onClick={onDelete} aria-label={`Delete: ${title}`}>Delete</Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={onEdit} aria-label={`Edit: ${title}`}>Edit</Button>
+          <Button variant="secondary" size="sm" onClick={onDelete} aria-label={`Delete: ${title}`}>Delete</Button>
+        </div>
       </div>
       {comment && <p className="m-0 break-words whitespace-pre-line">{comment}</p>}
     </article>
