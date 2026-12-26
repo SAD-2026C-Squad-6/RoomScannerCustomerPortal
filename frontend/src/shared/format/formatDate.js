@@ -32,6 +32,14 @@ export function formatEventDates(startsAt, endsAt, timeZone) {
   return firstDay === lastDay ? formatDay(firstDay) : formatDateRange(firstDay, lastDay)
 }
 
+// When an event starts, for a notice, which has no end and no time zone: "Dec 4, 2026" in the event's city.
+// Without the time zone (the city is not known) it is the moment in UTC, and the text says so: "Dec 3, 2026, 8:00 PM UTC".
+export function formatEventStart(startsAt, timeZone) {
+  if (timeZone) return formatDay(dayInZone(new Date(startsAt), timeZone))
+  const options = { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }
+  return `${new Intl.DateTimeFormat('en-US', options).format(new Date(startsAt))} UTC`
+}
+
 // Number of nights of a stay; 0 when a date is missing or check-out is not after check-in.
 export function nightsBetween(checkIn, checkOut) {
   if (!checkIn || !checkOut) return 0
@@ -43,6 +51,22 @@ export function nightsBetween(checkIn, checkOut) {
 export function toIsoDate(date) {
   const pad = (n) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+const ago = (count, unit) => `${count} ${unit}${count === 1 ? '' : 's'} ago`
+
+// How long ago a moment was: "Just now", "10 mins ago", "1 hour ago", "Yesterday" (24 to 48 hours), "3 days ago".
+// From 7 days on it is the date, in the browser's time zone.
+export function formatTimeAgo(instant, now = new Date()) {
+  const date = new Date(instant)
+  const minutes = Math.floor((now - date) / 60_000)
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return ago(minutes, 'min')
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return ago(hours, 'hour')
+  const days = Math.floor(hours / 24)
+  if (days === 1) return 'Yesterday'
+  return days < 7 ? ago(days, 'day') : formatDay(toIsoDate(date))
 }
 
 const addDays = (date, days) => {
