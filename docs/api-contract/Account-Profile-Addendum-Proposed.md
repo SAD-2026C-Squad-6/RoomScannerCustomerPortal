@@ -2,7 +2,7 @@
 
 Version 0.1 · 12 December 2026 · Author: Minh, with AI assistance.
 
-**Status: accepted by Tài on 13 December 2026, with changes: the passport is masked (§7) and avatars are JPEG/PNG only in Sprint 3 (§6). Not implemented yet. To be merged into the Internal contract together with the #40 security plan (PR #49).** This document resolves the seven questions in Edward's #44 account-pages plan. “Must” below describes the proposed implementation contract, not verified current behaviour. Once accepted, incorporate these changes into Internal §1–3, endpoint examples, #40/#41 plans and FE mocks together. Until then, the main contract remains the published baseline.
+**Status: accepted by Tài on 13 December 2026, with changes: the passport is masked (§7) and avatars are JPEG/PNG only in Sprint 3 (§6). Merged into the Internal contract (§1–§3) on 15 December 2026 (PR #59): follow the Internal contract. This file keeps the reasons and the test checklist (§8).** This document resolves the seven questions in Edward's #44 account-pages plan. “Must” below describes the proposed implementation contract, not verified current behaviour. Once accepted, incorporate these changes into Internal §1–3, endpoint examples, #40/#41 plans and FE mocks together. Until then, the main contract remains the published baseline.
 
 Related work: #40 / [security PR #49](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/49), #41 / [SSO PR #50](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/50), and FE #44. Tài reviews BE/security consistency; Edward reviews FE and mock compatibility. Minh owns the Account/Profile behaviour; avatar infrastructure is coordinated with Tài. No message has been sent on Minh's behalf.
 
@@ -30,7 +30,7 @@ Error shape is the existing shared type, with `details` always an array in this 
 {
   "code": "DUPLICATE_PHONE",
   "message": "This phone number is already registered.",
-  "details": [{ "field": "phone.number", "issue": "already_registered" }]
+  "details": [{ "field": "phone", "issue": "already_registered" }]
 }
 ```
 

@@ -28,18 +28,18 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | **Lead checks** (26 Dec): seven PRs are merged (#153, #157, #164, #158, #146, #147, #162). Next: #165, #166 and #160 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
-| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). Next: `dev` into #149, #151, #152 and #154; small follow-ups listed | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149 and #151 have `dev` and Minh's points in and wait for Minh. Next: the same for #152 and #154 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 and #153 merged. Docker evidence is on #83. Follow up on Edward’s two non-blocking points below. | [Code notes](#code-notes) |
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
-| | Reviewed #116 and #163. Recheck #149 and #151 once Tài has merged `dev` into them (#151 merges after #149). New tables: #99 merges next, then #156 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | Reviewed #116 and #163 (26 Dec; three more points on #116, Tài fixes them), #70 is merged. Rechecked #149: two more cases to fix (Tài). Second look at #151 after that (#151 merges after #149). New tables: #99 (approved by Tài, 27 Dec) comes out of draft and merges next, then #156 (approved) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Answer Nhật Anh on PR #111 (the favourite race, in your `EventService`): #111 and #152 wait for it. #165: the small fix from Nhật Anh's comment, point it at `dev`, then his approval again. #166: point it at `dev` and ask Nhật Anh to review it. #133 can start: Stripe payments (PR #150) are on `dev` | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
-| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 needs a fix from Minh's review of 25 Dec. #142 (#102) was synced with #141 and approved again | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 needs a fix from Minh's review of 25 Dec. #142 (#102) is merged (27 Dec) | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88 can use the real `AccountApi.emailOf` from #96 on `dev`. | [Code notes](#code-notes) |
@@ -117,9 +117,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   PR #151 (reviewer Minh; sending the paid booking), was tried on the local broker on 25 Dec; it merges after #149 (#150 is in).
   Cancelling moved to #120 (`inbox_message` is on `dev` since #150). Before the joint test: try Team 11's login,
   and mount their certificate in Docker if they switch to TLS.
-  - #110 is merged (25 Dec), so in #149: remove the 5 s wait in `SearchService` (the Kafka client has the shared one; with both, a timeout can
-    show as 502 instead of 504). #110 and #140 may also need the new name `quantityAvailable`. The third part already did the
-    same for `OrderService`, added #114's four quote fields and cleans up questions older than 7 days.
+  - Done in #149 (26 Dec): only the Kafka client waits 5 s now, for search and for orders, and the quote uses the contract's name `quantityAvailable`.
   - **For #120 (Tài):** (1) add the cancel command to the messages we keep resending (`SavedRequests.KEPT`); (2) booking outcomes,
     payouts and their notices; a refused booking shows `REJECTED` today, without a notice or the money back; (3) an outcome that
     comes before the answer to the booking must also close the booking command. All three are built, together
@@ -241,8 +239,14 @@ line extended (13 Dec paging, the open list).
   nothing changed (#140, #147) or only something small did, like solving a small conflict while merging `dev` in (#150: `infra/.env.example`). The checks must be
   green, and a comment on the PR gives the reason. Not when the code itself changed after the approval, and not while a reviewer's point is open.
 - [x] **Tài, #150:** merged 26 Dec (`176bad3`). `dev` was merged in first (`c3170ad`, 541 tests); `infra/.env.example` keeps the Kafka block and the Stripe block.
-- [ ] **Tài, #149, #151, #152 and #154:** all four conflict with `dev` now. Bring them up to date in this order, together with Minh's points below.
-- [x] **#142:** Nhật Anh kept both dependencies. Minh reapproved 7a73412 after all seven module tests passed with dev 5ccc9aa.
+- [x] **Tài, #149 and #151:** `dev` and Minh's points of 25 Dec are in (26 Dec; `78b2ce7`, 613 backend tests, and `6dbeced`, 677). Both wait for Minh's second look.
+- [ ] **Tài, #152 and #154:** both conflict with `dev`. Bring them up to date in this order, on top of the new #151, together with Minh's points below. In #152 also:
+  - use the new two steps of the resend job (`takeDue`, then `sent` or `notSent`) and the new field `BookingConfirmation.inventory`;
+  - add the test Minh asked for on #151: a bad first answer, then the real outcome with version 2 (the outcomes are built in #152);
+  - an unusable answer to a cancellation: the "unclear" part, as #151 has it for bookings.
+- [ ] **Everyone with a local database, before updating to #151:** look for paid orders that were never sent. The query and what to do with each one are in
+  `docs/backend/117-pr3-booking-command-plan.md` ("Before you update"). Never reset the database to get rid of a paid order.
+- [x] **#142:** Nhật Anh kept both dependencies, Minh approved `7a73412` again after all seven module tests passed with `dev`. Merged 27 Dec (`cd5fc43`).
 - [ ] **Edward, then Nhật Anh, #111:** Edward answers on the fix for the favourite race (asked 26 Dec, 06:24). Also a new conflict in
   `infra/docker-compose.yml`: keep the Kafka block and the mail block. **GitHub shows "approved", but Minh's point is open: don't merge yet.**
 - [ ] **Tài, lead checks, in this order:**
@@ -286,9 +290,9 @@ line extended (13 Dec paging, the open list).
     merged, `PartnerClient` has `Eligibility` and `reviewEligibility` twice without a Git conflict: keep one.
   - **#116:** done 26 Dec (`071d442`): the Kafka message keys next to the examples; the WebSocket close code 4410 for a missed pong; the
     rating batch rule marked as waiting for Team 11; full evidence also when the answer is "may not review". Minh checked it; two small points are left (contract section).
-  - **#70:** Minh approved the revised retry timing at 4907f14 on 26 Dec.
-    See the contract section for remaining Lock 2 checks.
-- [ ] **Minh's reviews of 25 Dec (evening).** #110, #114, #140, #141 and #150 are merged, #142 was approved on 26 Dec. Still open: #111, #149 and #151. GitHub
+  - **#70:** Minh approved the revised retry timing at `4907f14` on 26 Dec; merged 27 Dec (`a6445ee`). See the contract section for the
+    remaining checks of contract lock 2.
+- [ ] **Minh's reviews of 25 Dec (evening).** #110, #114, #140, #141 and #150 are merged, #142 was approved on 26 Dec. Still open: #111 (a fix), and Minh's second look at #149 and #151. GitHub
   still shows "approved" on #111 because of an older approval: **don't merge it before Minh approves.**
   - **#111 (Nhật Anh, with Edward as owner of Events):** a customer can remove a favourite while its event is being announced, and
     still gets the notice. Check and delete need one lock order, with a test for both orders.
@@ -296,23 +300,23 @@ line extended (13 Dec paging, the open list).
   - **#141 (Tài):** done 26 Dec: a reply whose `ok`, `data`, `error` and `sentAt` don't fit together is refused; `cp.events` is created and
     the listeners join also when the broker starts much later; Team 11's certificate goes into `infra/certs`, mounted read-only.
     Merged 26 Dec. What follows from it:
-    - **#149, #151 and #152 (Tài), when they take in #141:** a refused reply now names its request (`BadPartnerMessageException.correlationId()`).
+    - **#152 (Tài), when it takes in #141 (done in #149 and #151, 26 Dec):** a refused reply now names its request (`BadPartnerMessageException.correlationId()`).
       The listeners must use it: a customer's question gets `PARTNER_UNAVAILABLE` at once, a booking or a cancellation becomes "unclear",
       and we stop asking. Without it five of their tests fail, although Git shows no conflict. Tried in a combined copy: all pass.
     - A Kafka test can fail once with "Text file busy" (a timing problem in the test library): run it again. The two Kafka tests of
-      #141 try twice by themselves (`withStartupAttempts(2)`); add the same line to the Kafka tests of #149, #151 and #152.
+      #141 try twice by themselves (`withStartupAttempts(2)`); #149 and #151 have the same line now; add it to the Kafka tests of #152.
     - Not tried yet: a real `SASL_SSL` connection, because we don't have Team 11's address and certificate.
   - **#142 (Nhật Anh):** done 26 Dec: rule 2 only accepts a real `XxxInternalApi` interface or a record inside it. Minh approved it.
-  - **#149 (Tài):** needs `dev` with #110 merged in (events ask for a city's time zone inside a transaction, which the Kafka question refuses); a
-    price in another currency than USD, or a missing required field, must be refused with 502.
+  - **#149 (Tài):** done 26 Dec: every answer is checked before we use it (required fields, whole amounts, USD only; otherwise 502), a slow search stays
+    504, and a test creates an event with Kafka on. Waits for Minh's second look.
   - **#150 (Tài):** done 26 Dec: a payment settles only its own order or purchase; the time paid is always the charge's time, also
     from the webhook; an order that is not in USD is refused with `409 ORDER_EXPIRED`; the pretend gateway no longer calls a
     real Stripe page expired. Minh and Edward approved it on 26 Dec. What follows from it:
     - **#116:** done 26 Dec: 7i says that the webhook takes the time paid from the charge, and 7b that an order not in USD gets `ORDER_EXPIRED`.
-    - **#151, #152 and #154:** small conflicts when they take in this and #140 (`application.yml`, `StripeWebhookFlowTest`, the backend
-      README, `StubPartnerClientTest`), and `StubBookingTest` there still uses the old room names.
-  - **#151 (Tài):** the first answer to a booking must have version 1 and the ordered number of rooms; a send that fails must not use
-    up a try; describe and test what to do when an answer was unusable (order `UNKNOWN`). Check for old paid orders before the upgrade.
+    - **#152 and #154:** small conflicts when they take in this and #140 (`application.yml`, `StripeWebhookFlowTest`, the backend
+      README, `StubPartnerClientTest`). The new room names in `StubBookingTest` come with #151.
+  - **#151 (Tài):** done 26 Dec: the first answer must have version 1 and hold the paid number of rooms; a send counts only when Kafka has stored it;
+    `backend/README.md` has one tested step for an order that became `UNKNOWN`; the plan says how to find old paid orders. Waits for Minh's second look.
 - [ ] **PR #154 (#127, Tài; Minh reviews):** reviewed stays in My Bookings, and `BookingPaymentApi.checkReviewEligibility`. Merges after
   #152. It uses the names and files of #99 at `22420d0`. When both are merged: keep `checkReviewEligibility` without the default, let
   `BookingPaymentService` call Minh's `ReviewEligibilityService`, one test with real review databases, and the Docker evidence for #127.
@@ -353,11 +357,9 @@ line extended (13 Dec paging, the open list).
   pass, and the other nine only ask for old room names (`OrderFlowTest`, `StubBookingTest`, `StubPartnerClientTest`,
   `SearchIntegrationTest`). The whole app also ran in Docker (not tried: Google sign-in,
   real Stripe payments, Team 11's broker). The room names are updated in #140 (26 Dec), except `StubBookingTest`, which comes with #151.
-  - Small conflicts, mostly "keep both": #114, #141, #149 and #140.
-  - #149 needs #114's four new quote fields in `KafkaPartnerClient`, or the backend doesn't compile.
-  - Still to rename in `PartnerClient.Quote`: `availableQuantity` → `quantityAvailable`, the contract's name.
-- [x] **Minh (#99):** ReviewController now uses ReviewWebInternalApi and DTOs. The seven architecture tests passed with #142 on 25 Dec’s draft 1ed1c35.
-  Repeat after integrating the booking changes. Merge the #99 migrations before #156.
+  - The four new quote fields and the name `quantityAvailable` are in #149 since 26 Dec.
+- [x] **Minh (#99):** ReviewController now uses ReviewWebInternalApi and DTOs. All seven module tests pass with #99, #142 and `dev` together (26 Dec).
+  Merge #99 before #156, because of the order of their migrations.
 - [x] **Tài:** reply to Nhật Anh on his module-boundary findings (posted on card #102, 21 Dec): #74 goes ahead unchanged, option A with card #102
   (can he take it?), repositories stay in `repository/`, no Java Modules.
 - [x] **Account lookup for #88:** #96 provides one `AccountApi.emailOf` in every profile. A1 and A2 use their seeded addresses. The separate favourite race is still open.
