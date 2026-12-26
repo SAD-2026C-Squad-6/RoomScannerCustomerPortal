@@ -5,7 +5,7 @@ import { useReveal } from '../hooks/useReveal'
 import { SectionTitle } from './SectionTitle'
 
 // Presentation only: three doors to the main features. Search and events for everyone;
-// the third is "My bookings" for a customer and "Create an account" for a guest.
+// the third is "My bookings" for a customer and "Create an account" for a guest. An admin gets only the first two.
 
 const ICONS = {
   search: <><circle cx="13" cy="13" r="7" /><path d="M18.5 18.5l6 6" /></>,
@@ -38,20 +38,20 @@ function Door({ to, icon, title, text, tag, index }) {
 }
 
 export function ExploreLinks() {
-  const { isCustomer } = useHomeVisitor()
+  const { isCustomer, isGuest } = useHomeVisitor()
   const [ref, shown] = useReveal()
 
   const third = isCustomer
     ? { to: ROUTES.myBookings, icon: 'bookings', title: 'My bookings', text: 'Your stays, payments and cancellations in one place.' }
-    : { to: ROUTES.register, icon: 'account', title: 'Create an account', text: 'Sign up free to book rooms and keep your stays together.' }
+    : isGuest && { to: ROUTES.register, icon: 'account', title: 'Create an account', text: 'Sign up free to book rooms and keep your stays together.' }
 
   return (
     <section ref={ref} aria-labelledby="rs-explore-title" className="rs-home-section" data-shown={shown}>
       <SectionTitle id="rs-explore-title" eyebrow="Explore" title="Where would you like to go?" />
-      <ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-3">
+      <ul className={`m-0 grid list-none gap-6 p-0 ${third ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
         <Door index={0} to={ROUTES.search} icon="search" title="Find a stay" text="Hotels, resorts and hostels in Vietnam and Australia, with real prices for your dates." />
         <Door index={1} to={ROUTES.events} icon="events" title="Regional events" tag="Premium" text="Festivals and shows in the cities we cover, so you can plan your stay around them." />
-        <Door index={2} {...third} />
+        {third && <Door index={2} {...third} />}
       </ul>
     </section>
   )

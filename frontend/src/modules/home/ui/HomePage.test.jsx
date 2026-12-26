@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { useAuthStore } from '../../../shared/state/authStore'
@@ -49,12 +49,13 @@ describe('home page', () => {
     expect(within(hero).getByRole('search', { name: 'Search box' })).toBeTruthy()
   })
 
-  it('shows the three best rated stays, each linking to its provider page', async () => {
+  it('shows the three best rated stays, each linking to its provider page with the city and dates', async () => {
     renderHome()
     const section = await screen.findByRole('region', { name: 'Stays our guests love' })
     const links = await within(section).findAllByRole('link', { name: /View rooms/ })
     expect(links).toHaveLength(3)
-    expect(links[0].getAttribute('href')).toMatch(/^\/providers\//)
+    // with the search in the link, so the provider page lists the rooms instead of asking for a city and dates
+    expect(links[0].getAttribute('href')).toMatch(/^\/providers\/[^?]+\?cityId=[A-Z-]+&checkIn=\d{4}-\d{2}-\d{2}&checkOut=\d{4}-\d{2}-\d{2}$/)
   })
 
   it('the hero rating card shows the real best rated stay, never a made-up score', async () => {
@@ -72,6 +73,10 @@ describe('home page', () => {
     const ribbon = await screen.findByRole('navigation', { name: 'Cities' })
     const sydney = await within(ribbon).findByRole('link', { name: 'Sydney, Australia' })
     expect(sydney.getAttribute('href')).toMatch(/^\/search\?cityId=AU-SYD&checkIn=/)
+    // a few cities are repeated so one row is wider than the window and the slide shows no gap
+    expect(ribbon.querySelector('.rs-ribbon-row').children.length).toBeGreaterThanOrEqual(12)
+    const readOut = within(ribbon).getAllByRole('link').map((link) => link.textContent)
+    expect(new Set(readOut).size).toBe(readOut.length) // the repeats are hidden: each city is read out once
   })
 
   it('a guest gets links to search, events and sign-up, and the Premium invitation', () => {
@@ -88,6 +93,19 @@ describe('home page', () => {
     expect(screen.getByText('Welcome back')).toBeTruthy()
     const explore = screen.getByRole('region', { name: 'Where would you like to go?' })
     expect(within(explore).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/search', '/events', '/bookings'])
+  })
+
+  it('an admin gets search and events, and is not asked to create an account', () => {
+    useAuthStore.setState({ accessToken: 'token', role: 'ADMIN' })
+    renderHome()
+    const explore = screen.getByRole('region', { name: 'Where would you like to go?' })
+    expect(within(explore).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/search', '/events'])
+  })
+
+  it('the steps promise no instant confirmation: the hotel confirms each booking', () => {
+    renderHome()
+    expect(document.body.textContent).not.toMatch(/in seconds/)
+    expect(screen.getByText(/The hotel then confirms your booking/)).toBeTruthy()
   })
 
   it('a Premium customer is not asked to buy Premium again', () => {

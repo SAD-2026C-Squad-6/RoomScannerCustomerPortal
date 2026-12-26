@@ -6,7 +6,7 @@ import { SectionTitle } from './SectionTitle'
 
 const STEPS = [
   { numeral: 'I', title: 'Find a room', text: 'Pick a city and your dates. Filter by type, room and amenities until it feels right.' },
-  { numeral: 'II', title: 'Book it', text: 'Choose your rooms and pay securely online. Your booking is confirmed in seconds.' },
+  { numeral: 'II', title: 'Book it', text: 'Choose your rooms and pay securely online. The hotel then confirms your booking.' },
   { numeral: 'III', title: 'Enjoy your stay', text: 'Walk in, rest well, and tell other guests how it was with a review.' },
 ]
 

@@ -97,7 +97,7 @@ export function HeroScene() {
           </svg>
           <span>
             <strong>Pay online</strong>
-            <span>Confirmed in seconds</span>
+            <span>The hotel confirms your booking</span>
           </span>
         </div>
         <div className="rs-scene-dust">

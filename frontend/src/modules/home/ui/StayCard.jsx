@@ -6,7 +6,8 @@ import { useTilt } from '../hooks/useTilt'
 import { initialsOf, lowestPrice, searchQuery, typeLabel } from '../utils/homeLinks'
 
 // Presentation only: one featured stay. The card leans towards the mouse and a soft light follows it.
-// The link carries what the provider page shows in its header, like a card on the search page does.
+// The link carries the search (city and dates, so the provider page can list rooms) and what the provider page
+// shows in its header, like a card on the search page does.
 export function StayCard({ provider, cityName, stay, index }) {
   const ref = useTilt(7)
   const price = lowestPrice(provider)
@@ -32,7 +33,7 @@ export function StayCard({ provider, cityName, stay, index }) {
               </span>
             )}
           </div>
-          <Link to={toProvider(provider.providerId)} state={state} className="rs-stay-link mt-3">
+          <Link to={`${toProvider(provider.providerId)}?${state.searchQuery}`} state={state} className="rs-stay-link mt-3">
             View rooms
             <span aria-hidden="true">→</span>
           </Link>
