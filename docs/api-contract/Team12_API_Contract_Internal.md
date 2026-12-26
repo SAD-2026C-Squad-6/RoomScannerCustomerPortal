@@ -44,7 +44,7 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 | 23 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
 | 24 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + version + changed fields → updated review (409 on a stale version); edit own review | REST · PUT | CP-RATING-S02 |
 | 25 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → 204; move to the archive, keep references | REST · DELETE | CP-RATING-S04 |
-| 25a | Reviews | [`GET /providers/{id}/rating-stats`](#ep-provider-rating) | [I] | provider id → the provider's rating statistics + newest comments (the same endpoint and response PP uses, External §6b); show ratings on the provider page | REST · GET | CP-RATING-M03, U02 |
+| 25a | Reviews | [`GET /providers/{id}/rating-stats`](#ep-provider-rating) | [I] | provider id → the provider's rating statistics + newest comments (the same response as for one provider on Kafka, External §6b); show ratings on the provider page | REST · GET | CP-RATING-M03, U02 |
 | 26 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
 | 27 | Booking | [`POST /orders`](#ep-orders) | [I] | provider, room, dates, qty, tourist counts → order id + DRAFT + quoted price (subtotal/discount/total) + expiry; CP gets the quote from PP (7a) and keeps it in its own order | REST · POST | CP-BOOK-S01/S02, CP-MONEY-M01 |
 | 28 | Booking | [`POST /orders/{id}/cancel`](#ep-order-cancel) | [I] | order id (+ reason) → 202 REQUESTED; CP checks the cancellation window, then cancels at PP (7d); the result arrives via 7d / 7e | REST · POST | CP-MONEY-M02/M03 |
@@ -118,7 +118,7 @@ partition** until the interview.
 // Request envelope (sender → the target portal's requests topic)
 {
   "schemaVersion": "1.0",
-  "messageId": "string",       // unique per message; a repeat follows its operation's rule (see "Repeats"): a change gets the saved reply, a read is run again
+  "messageId": "string",       // unique per message; a repeat follows its operation's rule (see "Repeats"): a change and a rating request get the saved reply, PP runs a read again
   "correlationId": "string",   // chosen by the requester; the response echoes it (INT-U02)
   "operation": "string",       // e.g. "catalogue.search" — an operation name, not a topic
   "source": "sea:cp|sea:pp",  // Group 11's system names
@@ -950,10 +950,10 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 // no checkout page: there is nothing to pay. Go to the result page (or read GET /subscriptions/me).
 // A customer who is already Premium may buy again: the new year starts when the current one ends.
 // Response 409 → Error "PAYMENT_IN_PROGRESS": another purchase of this customer is still PENDING_PAYMENT.
-//   - Its Stripe page was opened: it blocks until the payment result is known (paid, or Stripe confirms the page
-//     expired unpaid). A past checkoutExpiresAt alone proves nothing: a late webhook can still report a payment.
-//   - No Stripe page was ever opened: it blocks for 35 minutes from its creation. After that it is closed as FAILED
-//     with failureReason "checkout_not_opened", and the new purchase starts.
+//   - CP has recorded its checkout link: it blocks until the payment result is known (paid, or Stripe confirms the
+//     page expired unpaid). A past checkoutExpiresAt alone proves nothing: a late webhook can still report a payment.
+//   - CP has recorded no checkout link (for example, Stripe's answer was lost): it blocks for 35 minutes from its
+//     creation. After that it is closed as FAILED with failureReason "checkout_not_opened", and the new purchase starts.
 //   Read GET /subscriptions/me.
 // Resume only with that purchase's original key. If it was lost, show the pending state and offer Check again.
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
@@ -975,7 +975,7 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "lastPurchase": {                 // latest purchase for this customer, null if none
     "subscriptionId": "string",
     "purchaseStatus": "PENDING_PAYMENT|PAID|FAILED",   // PENDING_PAYMENT until Stripe's webhook (7i) settles it
-    "failureReason": "string|null"  // exact gateway cause when FAILED; "checkout_not_opened" when no Stripe page ever opened
+    "failureReason": "string|null"  // exact gateway cause when FAILED; "checkout_not_opened" when CP never recorded a checkout link
   }
 }
 ```
@@ -994,7 +994,7 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 // GET /subscriptions/me — Response 200, after Stripe's webhook confirmed the payment
 {
   "membershipTier": "PREMIUM", "activeFrom": "2026-11-21", "activeTo": "2027-11-21",
-  "pricePaid": { "amount": 10000, "currency": "USD" }, "paymentRef": "pay_01HQsub01",
+  "pricePaid": { "amount": 10000, "currency": "USD" }, "paymentRef": "pi_01HQsub01",
   "lastPurchase": { "subscriptionId": "759f8c90-9a4f-5097-8b93-3f89ae106353", "purchaseStatus": "PAID", "failureReason": null }
 }
 ```
@@ -1203,7 +1203,7 @@ Validate the client fields, then ask PP to check the requested `bookingRef` agai
 | Valid `eligible: false` decision | `403 REVIEW_NOT_ELIGIBLE`. Use `field: "bookingRef"` with issue `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER`. Keep the message generic. |
 | Valid `eligible: true` decision for a different provider than the client submitted | `400 VALIDATION_FAILED` with `field: "providerId"` and `issue: "booking_provider_mismatch"`. Do not disclose the expected ID. |
 
-For `eligible: true`, verify that PP's `bookingRef` matches the requested booking, `customerId` matches the signed-in customer and `providerId` identifies a valid PP provider. A missing or mismatched booking or customer is inconsistent evidence. Only after these checks, use **PP's verified provider ID** to select the shard and store the review with its eligibility evidence. No rejected request may create a review or update rating statistics.
+For `eligible: true`, verify that PP's `bookingRef` matches the requested booking, `customerId` matches the signed-in customer and `providerId` identifies a valid PP provider. A missing or mismatched booking or customer is inconsistent evidence. An "eligible" answer must also match CP's own confirmed booking (owner, provider, check-in date and property time zone), and both `checkedAt` and CP's own clock must have reached the first stay day. A "not eligible" answer needs all the §6c fields too, with one of the four reasons, and `STAY_NOT_STARTED` must fit the dates: a complete refusal is a `403`, an incomplete one a `502`. Only after these checks, use **PP's verified provider ID** to select the shard and store the review with its eligibility evidence. No rejected request may create a review or update rating statistics.
 
 For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. `404 REVIEW_NOT_FOUND` covers an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
 
@@ -1755,13 +1755,14 @@ the request is accepted only if its `Stripe-Signature` header verifies against C
 `payment_intent.payment_failed` → `200` (acknowledged).
 **What CP does with each event:**
 - `checkout.session.completed` with `payment_status = "paid"` → the attempt is `SUCCEEDED` and `paymentRef` is the
-  PaymentIntent id. A booking is then sent to PP (7c); a Premium purchase becomes `PAID` and the membership starts.
+  PaymentIntent id. The time paid (`paidAt` in 7c) is the time of the charge, not the time the event arrived. A booking is then sent to PP (7c); a Premium purchase becomes `PAID` and the membership starts.
 - `payment_intent.payment_failed` → CP keeps the decline cause as `failureReason`. The attempt stays `PENDING`,
   because the customer can try another card on Stripe's page. For a lost, stolen or fraud decline CP keeps only
   `card_declined`, as Stripe advises.
 - `checkout.session.expired` → the attempt is `FAILED`, with the last decline cause or `checkout_expired`; a Premium
   purchase becomes `FAILED`. No booking is sent.
-- A payment CP doesn't know, or any other event type → `200`, nothing changes.
+- An event whose `metadata.system` is `pp` (Team 11's own payments: both teams use one Stripe account), a payment CP
+  doesn't know, or any other event type → `200`, nothing changes.
 - A missing, wrong or too old signature → `400`, nothing changes. If CP can't save the result → `5xx`, nothing is saved,
   and Stripe sends the event again.
 
@@ -1787,8 +1788,11 @@ follows only a confirmed success.
       "amount_total": "integer",       // session only, minor units — must equal the stored attempt's amount
       "currency": "string",            // lower-case in Stripe, e.g. "usd"
       "metadata": {                    // set by CP on the checkout session and on its PaymentIntent
+        "system": "cp",                // each team labels its own Stripe objects: cp or pp
         "purpose": "BOOKING|PREMIUM",
-        "orderId": "string|null",      // BOOKING only
+        "cpOrderId": "string|null",    // BOOKING only
+        "customerId": "string|null",   // BOOKING only
+        "quoteId": "string|null",      // BOOKING only
         "subscriptionId": "string|null", // PREMIUM only
         "idempotencyKey": "string"     // payment-attempt key (7b direct, 5a derived from the purchase key)
       },
@@ -1809,16 +1813,16 @@ follows only a confirmed success.
 
 ```json
 // Request — the customer paid on Stripe's checkout page
-// (illustrative ids: real Stripe ids start with "evt_" / "cs_" / "pi_"; the PaymentIntent id reuses the 7c placeholder;
-//  the amount matches the order in 7g / 7j, USD 126.00)
+// (example ids; the PaymentIntent id is the paymentRef of 7c, and the amount is the order's in 7g / 7j, USD 126.00)
 {
   "id": "2f8a58b9-8d6c-5b16-93d8-6c793acf4754",
   "type": "checkout.session.completed",
   "data": { "object": {
-    "id": "cs_test_a1B2c3D4", "payment_intent": "pay_01HQd90X", "payment_status": "paid",
+    "id": "cs_test_a1B2c3D4", "payment_intent": "pi_01HQd90X", "payment_status": "paid",
     "amount_total": 12600, "currency": "usd",
-    "metadata": { "purpose": "BOOKING", "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "subscriptionId": null,
-                  "idempotencyKey": "0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e" }
+    "metadata": { "system": "cp", "purpose": "BOOKING", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
+                  "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99", "quoteId": "e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c",
+                  "subscriptionId": null, "idempotencyKey": "0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e" }
   } }
 }
 ```
@@ -1887,7 +1891,7 @@ the existing order and seek reconciliation before issuing a new key.
   "orderId": "d32c801f-9b42-5c13-911a-ad69d321b1aa", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Saigon Garden Homestay",
   "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1,
   "total": { "amount": 12600, "currency": "USD" }, "status": "DRAFT", "returnPayoutStatus": null,
-  "reviewId": null, "paymentStatus": "FAILED", "failureReason": "card_declined: insufficient_funds",
+  "cancellationStatus": null, "reviewId": null, "paymentStatus": "FAILED", "failureReason": "card_declined: insufficient_funds",
   "expiresAt": "2027-03-05T04:20:00Z"
 }
 ```
@@ -1901,7 +1905,7 @@ real time. No partner: PP's messages arrive through §5c and §7e, and CP turns 
 
 ### <a id="ep-ws-protocol"></a>9a.1 Live connection control and recovery
 
-**WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are the **Sprint 4 contract** for #42 (built in #129 and #130). They can still change until the #88 sending worker, the client reconnect and WSS are tested end to end; any change is written here first. A missed heartbeat (for example a suspended tab) is not a protocol error: it is never closed with 1008, and the client reconnects with backoff; the exact close code is fixed in #129.
+**WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are the **Sprint 4 contract** for #42 (built in #129 and #130). They can still change until the #88 sending worker, the client reconnect and WSS are tested end to end; any change is written here first. A missed heartbeat (for example a suspended tab) is not a protocol error: CP closes it with **4410**, never with 1008, and the client reconnects with backoff and jitter, without refreshing the session only for that.
 
 External and backend socket path: `/ws/notifications` (separate Upgrade proxy; REST uses `/api`). WSS in deployment, exact allowed browser Origin. Open initially unauthenticated: no data or recipient registration before one valid CUSTOMER JWE in the first text frame within 5 seconds. Never put tokens in URL/subprotocol/cookie authentication or accept a client customer ID. Server derives the destination from validated account/session state. Auth Redis/DB unavailability fails closed.
 
@@ -1915,7 +1919,7 @@ External and backend socket path: `/ws/notifications` (separate Upgrade proxy; R
 { "type": "pong" }
 ```
 
-`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
+`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; 4410 missed pong (reconnect); standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
 
 Recheck current account/family/revocation state before sends and during heartbeat; close at expiry/logout. Refresh only through the shared Auth coordinator, then reconnect; no in-band account switching. One consecutive 4401 recovery budget avoids refresh loops; reset only after stable authenticated operation/new explicit login. Use bounded exponential reconnect backoff/jitter; stop on logout/protocol/role rejection. Enforce bounded message/queue sizes and serialized sends; initial topology is one backend process.
 

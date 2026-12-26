@@ -92,7 +92,7 @@ partition** until the interview.
 // Request envelope (sender → the target portal's requests topic)
 {
   "schemaVersion": "1.0",
-  "messageId": "string",       // unique per message; a repeat follows its operation's rule (see "Repeats"): a change gets the saved reply, a read is run again
+  "messageId": "string",       // unique per message; a repeat follows its operation's rule (see "Repeats"): a change and a rating request get the saved reply, PP runs a read again
   "correlationId": "string",   // chosen by the requester; the response echoes it (INT-U02)
   "operation": "string",       // e.g. "catalogue.search" — an operation name, not a topic
   "source": "sea:cp|sea:pp",  // Group 11's system names
@@ -923,6 +923,12 @@ when the primary fails (CP-RATING §3 / PP-RATING-U01).
 }
 ```
 
+**Message keys.** A request for one provider has `providerId` as its key; a request with `providerIds` has its `correlationId`
+(waiting for Team 11's answer); every reply on `cp.responses` has the request's `correlationId`. A resend keeps the key.
+
+**All or nothing** (waiting for Team 11's answer): if CP can't read the ratings of one of the `providerIds`, the whole request
+gets `REVIEW_READ_UNAVAILABLE`. A provider with no reviews isn't a failure.
+
 **Retrying a Kafka rating request (K3).** If the reply is lost, resend the original request with unchanged IDs and data.
 CP returns the stored reply even if a review has changed since that read. To get current ratings or restart after
 `COMMENTS_CHANGED`, issue a new request with fresh IDs and omit the cursor. For example, if a review is added
@@ -1197,7 +1203,7 @@ read with `GET /orders/{orderId}` (7j).
 // Response 400 → VALIDATION_FAILED, field Idempotency-Key: missing → issue "required"; not a UUID → "invalid_format";
 //   already used for another order or purchase → "already_used" (use a new key)
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
-// Response 409 → Error "ORDER_EXPIRED" (quote deadline passed). Check the existing order and attempt as above.
+// Response 409 → Error "ORDER_EXPIRED" (quote deadline passed, or the order's total isn't in USD). Check the existing order and attempt as above.
 // Response 409 → Error "ALREADY_PAID" (the order already has a successful payment)
 // Response 409 → Error "PAYMENT_IN_PROGRESS" (an attempt with another key is still open — resend that key to get its page back)
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
@@ -1250,9 +1256,9 @@ receptionist approval. Approval confirms the booking **without a second charge**
   "checkIn": "date",
   "checkOut": "date",
   "payment": {                       // proof of the successful direct payment (PP-MONEY-M01)
-    "paymentRef": "string",
+    "paymentRef": "string",          // Stripe's PaymentIntent id (pi_…)
     "amount": {},                    // Money charged in 7b
-    "paidAt": "date-time"
+    "paidAt": "date-time"            // when Stripe charged the card, not when CP sends the booking
   }
 }
 // PP → CP: the data of an ok reply on pp.responses
@@ -1282,7 +1288,7 @@ receptionist approval. Approval confirms the booking **without a second charge**
   "membershipTier": "PREMIUM", "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "quantity": 1, "adults": 2, "children": 0,
   "checkIn": "2027-04-12", "checkOut": "2027-04-14",
   "payment": {
-    "paymentRef": "pay_01HQd90X",
+    "paymentRef": "pi_01HQd90X",
     "amount": { "amount": 12600, "currency": "USD" },
     "paidAt": "2027-03-05T03:59:12Z"
   }
@@ -1293,7 +1299,7 @@ receptionist approval. Approval confirms the booking **without a second charge**
 // PP → CP, data of the ok reply
 {
   "bookingRef": "17-3f9a0b27c4e1", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
-  "bookingStatus": "PENDING_APPROVAL", "paymentRef": "pay_01HQd90X",
+  "bookingStatus": "PENDING_APPROVAL", "paymentRef": "pi_01HQd90X",
   "version": 1, "inventory": { "reserved": 1 }
 }
 ```
@@ -1329,7 +1335,7 @@ return-payout status (ref, amount, failure cause).
   "originalPaymentRef": "string",     // preserved after cancellation (PP-MONEY-M03)
   "version": "integer",
   "returnPayout": {                    // separate provider → customer payout, NOT a refund (PP-MONEY-M02)
-    "payoutRef": "string|null",        // null until the gateway issues one
+    "payoutRef": "string|null",        // Stripe's transfer id (tr_…); null until the transfer exists
     "status": "PENDING|SUCCEEDED|FAILED",
     "amount": {},                       // Money returned
     "failureReason": "string|null"     // gateway cause when FAILED (PP-MONEY-M03)
@@ -1351,7 +1357,7 @@ return-payout status (ref, amount, failure cause).
 {
   "bookingRef": "17-3f9a0b27c4e1", "bookingStatus": "CANCELLED",
   "cancelledBy": "CUSTOMER", "cancelledAt": "2027-03-20T02:10:00Z",
-  "originalPaymentRef": "pay_01HQd90X", "version": 3,
+  "originalPaymentRef": "pi_01HQd90X", "version": 3,
   "returnPayout": {
     "payoutRef": null, "status": "PENDING",
     "amount": { "amount": 12600, "currency": "USD" }, "failureReason": null
@@ -1364,9 +1370,9 @@ return-payout status (ref, amount, failure cause).
 {
   "bookingRef": "17-3f9a0b27c4e1", "bookingStatus": "CANCELLED",
   "cancelledBy": "CUSTOMER", "cancelledAt": "2027-03-20T02:10:00Z",
-  "originalPaymentRef": "pay_01HQd90X", "version": 3,
+  "originalPaymentRef": "pi_01HQd90X", "version": 3,
   "returnPayout": {
-    "payoutRef": "po_01HQf3AB", "status": "FAILED",
+    "payoutRef": null, "status": "FAILED",
     "amount": { "amount": 12600, "currency": "USD" },
     "failureReason": "payout_failed: recipient_account_invalid"
   }
@@ -1423,8 +1429,9 @@ return payout (if any) → acknowledgement with duplicate detection.
   `originalPaymentRef`, `returnPayout` (`payoutRef`, `status`, `amount`, `failureReason`), `occurredAt`.
 - **`outcomeId`** is unique per message, so the two messages caused by one change have different ids. CP ignores a repeated `outcomeId`.
 - **`version`:** PP keeps one counter per `cpOrderId`. The accepted booking reply (7c) is 1; every later message about the order,
-  booking outcome or payout status, takes the next number, so no two messages share a number (e.g. accepted 1 → confirmed 2 →
-  cancelled 3 → payout pending 4 → payout succeeded 5). A rejected order starts at 1 with its `REJECTED` outcome. CP keeps the last
+  booking outcome or payout status, takes the next number, so no two messages share a number. Cancelled by the customer: accepted 1 → confirmed 2 → `booking.cancel`
+  reply 3 (it already carries the pending payout) → payout succeeded 4. Cancelled by the receptionist: accepted 1 → confirmed 2 →
+  cancelled 3 → payout pending 4 → payout succeeded 5. A failed payout that PP tries again goes from `FAILED` back to `PENDING`, with the next number. A rejected order starts at 1 with its `REJECTED` outcome. CP keeps the last
   `version` it applied for the booking part and for the payout part separately, and ignores a message whose `version` is not higher
   than that part's last one (agreed 3 Dec).
 - CP replies `{ recorded, duplicate }` to each message on `cp.responses`, with the same `correlationId`. Both
@@ -1437,19 +1444,19 @@ return payout (if any) → acknowledgement with duplicate detection.
 {
   "outcomeId": "out_01HQe001", "bookingRef": "17-3f9a0b27c4e1", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
   "version": 2, "bookingStatus": "CONFIRMED", "cancelledBy": null, "rejectionReason": null,
-  "originalPaymentRef": "pay_01HQd90X",
+  "originalPaymentRef": "pi_01HQd90X",
   "occurredAt": "2027-03-05T06:30:00Z"
 }
 ```
 
 ```json
-// → payout.status, data of payout.status.record — return payout completed after a cancellation
+// → payout.status, data of payout.status.record — return payout completed after the receptionist cancelled
 {
   "outcomeId": "out_01HQf9ZZ", "bookingRef": "17-3f9a0b27c4e1", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
   "version": 5,
-  "originalPaymentRef": "pay_01HQd90X",
+  "originalPaymentRef": "pi_01HQd90X",
   "returnPayout": {
-    "payoutRef": "po_01HQf3AB", "status": "SUCCEEDED",
+    "payoutRef": "tr_01HQf3AB", "status": "SUCCEEDED",
     "amount": { "amount": 12600, "currency": "USD" }, "failureReason": null
   },
   "occurredAt": "2027-03-21T09:00:00Z"
@@ -1463,7 +1470,7 @@ return payout (if any) → acknowledgement with duplicate detection.
   "outcomeId": "out_01HQd9R1", "bookingRef": null, "cpOrderId": "87c52a68-3bbc-50a3-b472-cfaa296d47d3",
   "version": 1, "bookingStatus": "REJECTED", "cancelledBy": null,
   "rejectionReason": "INSUFFICIENT_AVAILABILITY",
-  "originalPaymentRef": "pay_01HQd92Z",
+  "originalPaymentRef": "pi_01HQd92Z",
   "occurredAt": "2027-03-05T04:00:03Z"
 }
 ```
@@ -1492,7 +1499,7 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
     "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "quoteId": "e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
     "membershipTier": "PREMIUM", "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "quantity": 1, "adults": 2, "children": 0,
     "checkIn": "2027-04-12", "checkOut": "2027-04-14",
-    "payment": { "paymentRef": "pay_01HQd90X",
+    "payment": { "paymentRef": "pi_01HQd90X",
                  "amount": { "amount": 12600, "currency": "USD" }, "paidAt": "2027-03-05T03:59:12Z" }
   }
 }
@@ -1504,7 +1511,8 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
   "schemaVersion": "1.0", "messageId": "msg_b302", "correlationId": "req_booking_7a1",
   "operation": "booking.create", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-05T04:00:02Z", "ok": true,
   "data": { "bookingRef": "17-3f9a0b27c4e1", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
-            "bookingStatus": "PENDING_APPROVAL", "paymentRef": "pay_01HQd90X", "version": 1 },
+            "bookingStatus": "PENDING_APPROVAL", "paymentRef": "pi_01HQd90X", "version": 1,
+            "inventory": { "reserved": 1 } },
   "error": null
 }
 ```
@@ -1525,17 +1533,17 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
   "operation": "booking.outcome.record", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-05T06:30:00Z",
   "data": { "outcomeId": "out_01HQe001", "bookingRef": "17-3f9a0b27c4e1", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
             "version": 2, "bookingStatus": "CONFIRMED", "cancelledBy": null, "rejectionReason": null,
-            "originalPaymentRef": "pay_01HQd90X", "occurredAt": "2027-03-05T06:30:00Z" }
+            "originalPaymentRef": "pi_01HQd90X", "occurredAt": "2027-03-05T06:30:00Z" }
 }
 ```
 
 ```json
-// → payout.status  (the payout part, after a customer cancellation)
+// → payout.status  (the payout part, after the receptionist cancelled)
 {
   "schemaVersion": "1.0", "messageId": "msg_b305", "correlationId": "out_01HQe004",
   "operation": "payout.status.record", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-03-20T02:10:05Z",
   "data": { "outcomeId": "out_01HQe004", "bookingRef": "17-3f9a0b27c4e1", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
-            "version": 4, "originalPaymentRef": "pay_01HQd90X",
+            "version": 4, "originalPaymentRef": "pi_01HQd90X",
             "returnPayout": { "payoutRef": null, "status": "PENDING",
                               "amount": { "amount": 12600, "currency": "USD" }, "failureReason": null },
             "occurredAt": "2027-03-20T02:10:05Z" }

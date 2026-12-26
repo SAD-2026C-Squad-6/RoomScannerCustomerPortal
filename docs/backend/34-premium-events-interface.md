@@ -125,11 +125,12 @@ interface PremiumInternalApi {
 `startPurchase` rules (contract 5a, data dictionary §6):
 1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge).
 2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS` (#33 §4.5):
-   - **its Stripe page was opened** (`checkout_opened_at` is set): it blocks until the payment result is known (paid,
+   - **CP has recorded its checkout link** (`checkout_opened_at` is set): it blocks until the payment result is known (paid,
      or Stripe confirms the page expired unpaid). A past `checkoutExpiresAt` alone proves nothing, because the webhook
      can be late;
-   - **no Stripe page was ever opened** (e.g. after a `502`): it blocks for **35 minutes** from its creation. After that
-     it is marked `FAILED` (`checkout_not_opened`) and the new purchase goes on to rule 3, so a customer who lost the
+   - **CP has recorded no checkout link** (`checkout_opened_at` is empty): it blocks for **35 minutes** from its creation.
+     A `502` alone doesn't tell the customer which of the two it is: CP may have recorded a page earlier. After that it
+     is marked `FAILED` (`checkout_not_opened`) and the new purchase goes on to rule 3, so a customer who lost the
      Idempotency-Key (closed tab) is never stuck.
 3. Otherwise save a `premium_subscription` row (`PENDING_PAYMENT`, `purchase_key` = the key, USD 100) and **commit
    it**, then ask Payment for a checkout page through `BookingPaymentApi.paySubscription` (§4.4) **with no

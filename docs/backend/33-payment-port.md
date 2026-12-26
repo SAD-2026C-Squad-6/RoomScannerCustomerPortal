@@ -165,7 +165,7 @@ are separate `@Transactional` methods on another bean (or a `TransactionTemplate
 - **New error code:** `502 PAYMENT_GATEWAY_UNAVAILABLE` on `POST /subscriptions` (and on `POST /payments`, 7b, for the
   same reason). It needs adding to the Internal contract (contract sync).
 
-### 4.5 A purchase that never opened a Stripe page
+### 4.5 A purchase with no recorded Stripe page
 
 **This rule is for Premium only.** A booking order has its own attempt, and several bookings can be paid at the same
 time.
@@ -183,8 +183,11 @@ to the browser (`markCheckoutOpened`, #84).
     page expired unpaid (`checkout.session.expired` → `recordFailure`). A past `checkoutExpiresAt` alone proves
     nothing: the customer can pay at minute 29 and the webhook arrive at minute 36 (Minh's case, #70);
   - **if `checkout_opened_at` is not set:** for **35 minutes** from its creation.
-- **A retry with the same key recovers the attempt:** Payment asks Stripe again with the same idempotency key, gets the
-  same session if one was created, and Premium records the link then. "Unpaid" is never inferred from a timeout or a
+- **A retry with the same key recovers the attempt while that is still possible.** With a recorded page, Payment asks
+  Stripe for that page again. Without one, Payment tries to open it only in the first **3 minutes** after the purchase
+  was created (`OPEN_WITHIN`, #150): it asks Stripe with the same idempotency key, gets the same session if one was
+  created, and Premium records the link then. A later retry gets no page, and the attempt ends as `checkout_not_opened`.
+  "Unpaid" is never inferred from a timeout or a
   502 alone; only the 35-minute rule below, or Stripe's own `checkout.session.expired`, ends a purchase.
 - **Test for #79 part 2 (lost response):** Stripe creates the session but the answer is lost (CP returns 502); the
   retry with the same key returns the same page and sets `checkout_opened_at`; no second session is created.
