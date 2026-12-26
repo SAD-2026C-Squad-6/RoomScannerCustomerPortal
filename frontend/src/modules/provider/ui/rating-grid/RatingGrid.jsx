@@ -47,7 +47,7 @@ export function RatingGrid({ ratings, status, errorMessage, onRetry }) {
             <strong className="font-heading text-3xl">{`${ratings.overall.average.toFixed(1)} / 5`}</strong>
             <RatingStars value={ratings.overall.average} size={20} />
           </div>
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
             {groups.map((group) => (
               <RatingGroup key={group.key} title={group.title} average={group.average} options={chosenOptions(group)} limit={showAll ? null : TOP_FEEDBACK} />
             ))}
