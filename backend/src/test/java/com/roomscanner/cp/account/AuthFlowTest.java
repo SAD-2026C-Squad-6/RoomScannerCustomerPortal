@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.account.dto.AccountRequests.Login;
 import com.roomscanner.cp.account.repository.IdentityRepository;
+import com.roomscanner.cp.account.repository.ProfileRepository;
 import com.roomscanner.cp.account.service.AuthInternalApi;
 import com.roomscanner.cp.shared.config.RedisConfig;
 import com.roomscanner.cp.shared.email.EmailSender;
@@ -23,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +46,10 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.containers.GenericContainer;
+import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = "cp.auth.origin=https://portal.test")
@@ -84,8 +90,11 @@ class AuthFlowTest {
     @Autowired com.roomscanner.cp.shared.security.AccountKeys keys;
     @Autowired AuthInternalApi auth;
     @MockitoSpyBean IdentityRepository identities;
+    @MockitoSpyBean ProfileRepository profileRows;
+    @MockitoSpyBean com.roomscanner.cp.account.repository.AvatarStore avatars;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
     @MockitoBean EmailSender sender;
+    @MockitoBean software.amazon.awssdk.services.s3.S3Client storage;
     final AtomicReference<String> activation = new AtomicReference<>();
     MockMvc mvc;
     Cookie csrf;
@@ -363,6 +372,214 @@ class AuthFlowTest {
         db.update("UPDATE account SET auth_version = auth_version + 1");
         mvc.perform(get("/customers/me").header("Authorization", "Bearer " + jwe))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void passportLimitMatchesMaskingAndRejectsAnOversizeValueBeforeSaving() throws Exception {
+        // One supplementary character occupies two UTF-16 units but masks as one character.
+        String limit = "A".repeat(27) + "\uD801\uDC00" + "1234";
+        mvc.perform(write("/auth/register").content(REGISTER.replace("PX1234567", limit + "5")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details[0].field").value("passportNumber"))
+                .andExpect(jsonPath("$.details[0].issue").value("too_long"));
+        assertThat(activation.get()).isNull();
+        assertThat(db.queryForObject("SELECT count(*) FROM account", Integer.class)).isZero();
+
+        mvc.perform(write("/auth/register").content(REGISTER.replace("PX1234567", limit)))
+                .andExpect(status().isCreated());
+        activate();
+        var session = credentials(mvc.perform(write("/auth/login").content(LOGIN)));
+        mvc.perform(get("/customers/me").header("Authorization", "Bearer " + session.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passportNumberMasked").value("•".repeat(28) + "1234"))
+                .andExpect(jsonPath("$.passportNumber").doesNotExist());
+    }
+
+    @Test
+    void onlyOwnerCanReadTheMaskedProfileAndChangePermittedFields() throws Exception {
+        var session = signIn();
+        String bearer = "Bearer " + session.bearer();
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("case@example.org"))
+                .andExpect(jsonPath("$.passportNumberMasked").value("•••••4567"))
+                .andExpect(jsonPath("$.passportNumber").doesNotExist())
+                .andExpect(jsonPath("$.membershipTier").doesNotExist())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+        for (String field : new String[]{"email", "customerId", "birthday", "role", "passportNumber", "avatarUrl"}) {
+            change(bearer, "{\"" + field + "\":\"replacement\"}").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details[0].field").value(field))
+                    .andExpect(jsonPath("$.details[0].issue").value("not_editable"));
+        }
+        change(bearer, "{\"phone\":null}").andExpect(status().isBadRequest());
+        change(bearer, "{\"countryOfResidence\":\"ZZ\"}").andExpect(status().isBadRequest());
+        change(bearer, "{}").andExpect(status().isOk());
+        change(bearer, "{\"phone\":{\"callingCode\":\"+61\",\"number\":\"412345678\"}}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone.number").value("412345678"));
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(jsonPath("$.phone.callingCode").value("+61"));
+        mvc.perform(get("/customers/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void profileMasksShortPassportsAndDistinguishesAbsentFromDamagedData() throws Exception {
+        mvc.perform(write("/auth/register").content(REGISTER.replace("PX1234567", "1234")))
+                .andExpect(status().isCreated());
+        activate();
+        String bearer = "Bearer " + credentials(mvc.perform(write("/auth/login").content(LOGIN))).bearer();
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passportNumberMasked").value("••••"));
+        db.update("UPDATE customer SET passport_ciphertext=NULL");
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passportNumberMasked").hasJsonPath())
+                .andExpect(jsonPath("$.passportNumberMasked").value(org.hamcrest.Matchers.nullValue()));
+        db.update("UPDATE customer SET passport_ciphertext=?", new byte[]{1});
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+    }
+
+    @Test
+    void failingToBuildTheResponseDoesNotUndoTheUpdate() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET avatar_object_key='existing.jpg'");
+        doAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            throw SdkClientException.create("signing unavailable");
+        }).when(avatars).signedUrl("existing.jpg");
+        change(bearer, """
+                {"phone":{"callingCode":"+84","number":"912345679"}}
+                """).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+        assertThat(db.queryForObject("SELECT phone_e164 FROM account", String.class)).isEqualTo("+84912345679");
+    }
+
+    @Test
+    void unreadablePassportStillReportsFailureAfterThePhoneCommits() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET passport_ciphertext=?", new byte[]{1});
+        change(bearer, """
+                {"phone":{"callingCode":"+84","number":"912345679"}}
+                """).andExpect(status().isServiceUnavailable());
+        assertThat(db.queryForObject("SELECT phone_e164 FROM account", String.class)).isEqualTo("+84912345679");
+    }
+
+    @Test
+    void conflictingPhoneRollsBackCountryAndLeavesOtherCustomerUntouched() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("INSERT INTO country(country_code,name) VALUES('AU','Australia') ON CONFLICT DO NOTHING");
+        db.update("""
+                WITH a AS (
+                  INSERT INTO account(email_normalized,calling_code,national_number,role,status,auth_method,activated_at)
+                  VALUES ('second@example.org','+61','412345678','CUSTOMER','ACTIVE','SSO',now())
+                  RETURNING account_id)
+                INSERT INTO customer(customer_id,birthday,residence_country_code)
+                SELECT account_id,'2000-01-01','AU' FROM a
+                """);
+        change(bearer, """
+                {"countryOfResidence":"AU","phone":{"callingCode":"+61","number":"412345678"}}
+                """).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DUPLICATE_PHONE"));
+        mvc.perform(get("/customers/me").header("Authorization", bearer))
+                .andExpect(jsonPath("$.countryOfResidence").value("VN"));
+        change(bearer, "{\"countryOfResidence\":\"AU\"}").andExpect(jsonPath("$.countryOfResidence").value("AU"));
+        assertThat(db.queryForObject("SELECT phone_e164 FROM account WHERE email_normalized='second@example.org'",
+                String.class)).isEqualTo("+61412345678");
+    }
+
+    private ResultActions change(String bearer, String body) throws Exception {
+        return mvc.perform(put("/customers/me").secure(true).header("Authorization", bearer).header("Origin", ORIGIN)
+                .header("X-XSRF-TOKEN", csrf.getValue()).cookie(csrf).contentType("application/json").content(body));
+    }
+
+    private org.springframework.mock.web.MockPart pngFile() throws Exception {
+        var image = new java.awt.image.BufferedImage(16, 20, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        var file = new org.springframework.mock.web.MockPart("file", "test.png", out.toByteArray());
+        file.getHeaders().setContentType(org.springframework.http.MediaType.IMAGE_PNG);
+        return file;
+    }
+
+    @Test
+    void avatarRejectsOwnerOverrideAndFailedStoreKeepsPreviousObject() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        var file = pngFile();
+        mvc.perform(write("/customers/me/avatar").header("Authorization", bearer).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(upload(bearer, new org.springframework.mock.web.MockPart("file", "empty.jpg", new byte[0])))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(upload(bearer, file).part(new org.springframework.mock.web.MockPart("customerId", new byte[]{1})))
+                .andExpect(status().isBadRequest());
+        mvc.perform(upload(bearer, file)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").value(org.hamcrest.Matchers.containsString("X-Amz-Expires=900")));
+        String key = db.queryForObject("SELECT avatar_object_key FROM customer", String.class);
+        assertThat(key).endsWith(".jpg").doesNotContain("test.png");
+        clearInvocations(storage);
+        when(storage.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenThrow(SdkClientException.create("PUT response lost"));
+        mvc.perform(upload(bearer, file)).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+        assertOnlyAttemptedUploadDiscarded(key);
+    }
+
+    @Test
+    void twoConcurrentUploadsKeepOnlyTheCommittedWinner() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET avatar_object_key='previous.jpg'");
+        var bothStored = new java.util.concurrent.CyclicBarrier(2);
+        when(storage.putObject(any(PutObjectRequest.class), any(RequestBody.class))).thenAnswer(call -> {
+            bothStored.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return null;
+        });
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            java.util.concurrent.Callable<Integer> send = () ->
+                    mvc.perform(upload(bearer, pngFile())).andReturn().getResponse().getStatus();
+            var first = executor.submit(send);
+            var second = executor.submit(send);
+            assertThat(first.get()).isEqualTo(200);
+            assertThat(second.get()).isEqualTo(200);
+        }
+        String winner = db.queryForObject("SELECT avatar_object_key FROM customer", String.class);
+        var puts = ArgumentCaptor.forClass(PutObjectRequest.class);
+        var deletes = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(storage, times(2)).putObject(puts.capture(), any(RequestBody.class));
+        verify(storage, times(2)).deleteObject(deletes.capture());
+        var keys = puts.getAllValues().stream().map(PutObjectRequest::key).toList();
+        assertThat(keys).doesNotHaveDuplicates().contains(winner);
+        var replaced = keys.stream().filter(key -> !key.equals(winner)).findFirst().orElseThrow();
+        assertThat(deletes.getAllValues()).extracting(DeleteObjectRequest::key)
+                .containsExactlyInAnyOrder("previous.jpg", replaced);
+    }
+
+    @Test
+    void sqlRollbackRestoresPreviousAvatarAndDiscardsOnlyTheNewObject() throws Exception {
+        String bearer = "Bearer " + signIn().bearer();
+        db.update("UPDATE customer SET avatar_object_key='previous.jpg'");
+        doAnswer(call -> {
+            call.callRealMethod();
+            throw new DataAccessResourceFailureException("failure after SQL write, before commit");
+        }).when(profileRows).avatar(any(), anyString());
+        mvc.perform(upload(bearer, pngFile())).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
+        assertOnlyAttemptedUploadDiscarded("previous.jpg");
+    }
+
+    private void assertOnlyAttemptedUploadDiscarded(String key) {
+        assertThat(db.queryForObject("SELECT avatar_object_key FROM customer", String.class)).isEqualTo(key);
+        var put = ArgumentCaptor.forClass(PutObjectRequest.class);
+        var delete = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(storage).putObject(put.capture(), any(RequestBody.class));
+        verify(storage).deleteObject(delete.capture());
+        assertThat(delete.getValue().key()).isEqualTo(put.getValue().key()).isNotEqualTo(key);
+        assertThat(delete.getValue().bucket()).isEqualTo(put.getValue().bucket());
+    }
+
+    private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder upload(
+            String bearer, org.springframework.mock.web.MockPart part) {
+        var builder = multipart("/customers/me/avatar").part(part);
+        builder.secure(true).header("Authorization", bearer).header("Origin", ORIGIN).cookie(csrf)
+                .header("X-XSRF-TOKEN", csrf.getValue());
+        return builder;
     }
 
     @Test

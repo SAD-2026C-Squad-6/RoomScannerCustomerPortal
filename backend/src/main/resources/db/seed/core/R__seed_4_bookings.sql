@@ -7,17 +7,17 @@ CREATE TEMP TABLE seed_hotel ON COMMIT DROP AS
 SELECT h.*, c.time_zone
 FROM (VALUES
     ('P1', 'a0000000-0000-4000-8000-000000000001', 'Saigon River Boutique', 'VN-HCM',
-     'room-saigon-river-twin', 'Single/Twin Bed', 'SINGLE_TWIN', 1800000, 'VND'),
+     'b0000000-0000-4000-8000-000000000001', 'Single/Twin Bed', 'SINGLE_TWIN', 7000, 'USD'),
     ('P2', 'a0000000-0000-4000-8000-000000000002', 'Ben Thanh Guesthouse', 'VN-HCM',
-     'room-ben-thanh-bunk', 'Bunk Bed', 'BUNK', 950000, 'VND'),
+     'b0000000-0000-4000-8000-000000000002', 'Bunk Bed', 'BUNK', 3700, 'USD'),
     ('P3', 'a0000000-0000-4000-8000-000000000003', 'Harborview Hostel', 'AU-SYD',
-     'room-harborview-twin', 'Single/Twin Bed', 'SINGLE_TWIN', 12000, 'AUD'),
+     'b0000000-0000-4000-8000-000000000003', 'Single/Twin Bed', 'SINGLE_TWIN', 7800, 'USD'),
     ('P4', 'a0000000-0000-4000-8000-000000000004', 'Bondi Coast Suites', 'AU-SYD',
-     'room-bondi-double', 'Double Bed', 'DOUBLE', 24500, 'AUD'),
+     'b0000000-0000-4000-8000-000000000004', 'Double Bed', 'DOUBLE', 16000, 'USD'),
     ('P5', 'a0000000-0000-4000-8000-000000000005', 'Yarra Laneway Inn', 'AU-MEL',
-     'room-yarra-double', 'Double Bed', 'DOUBLE', 18900, 'AUD'),
+     'b0000000-0000-4000-8000-000000000005', 'Double Bed', 'DOUBLE', 12300, 'USD'),
     ('P6', 'a0000000-0000-4000-8000-000000000012', 'Hung Temple Hotel', 'VN-VTR',
-     'room-hung-temple-twin', 'Single/Twin Bed', 'SINGLE_TWIN', 750000, 'VND')
+     'b0000000-0000-4000-8000-000000000012', 'Single/Twin Bed', 'SINGLE_TWIN', 2900, 'USD')
 ) AS h (hotel, provider_id, provider_name, city_id, room_id, room_name, room_type, price_per_night, currency)
 JOIN city c USING (city_id);
 
@@ -51,7 +51,7 @@ priced AS (
            (now() AT TIME ZONE 'UTC')::date + b.first_day AS check_in,
            now() - b.ordered_days_ago * interval '1 day' AS created_at,
            b.nights * b.rooms * h.price_per_night AS subtotal,
-           CASE WHEN b.no = 13 THEN 4900 ELSE 0 END AS discount
+           CASE WHEN b.no = 13 THEN 3200 ELSE 0 END AS discount
     FROM booking b
     JOIN seed_hotel h USING (hotel)
 )
@@ -64,7 +64,7 @@ SELECT ('40000000-0000-4000-8000-' || lpad(no::text, 12, '0'))::uuid,
        provider_id, room_id, 'qte_seed_b' || lpad(no::text, 2, '0'), created_at + interval '15 minutes',
        check_in, check_in + nights, time_zone, rooms, adults, children,
        CASE WHEN no = 13 THEN 'PREMIUM' ELSE 'STANDARD' END,
-       CASE WHEN no = 13 THEN 'pkg_seed_p4_10' END,
+       CASE WHEN no = 13 THEN 'c0000000-0000-4000-8000-000000000004' END,
        CASE WHEN no = 13 THEN 1 END,
        subtotal, discount, subtotal - discount, currency,
        jsonb_build_object('providerName', provider_name, 'roomName', room_name, 'roomType', room_type,
