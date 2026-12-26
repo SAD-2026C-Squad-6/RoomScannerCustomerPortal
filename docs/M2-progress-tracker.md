@@ -117,7 +117,7 @@ is still open, with its card.
 
 ## 6. Waiting on someone
 
-- **Team 11** (questions file, `docs/team11-qna-questions-note.md`): answered 21 Dec, our replies written 22 Dec. Still needed: the broker
+- **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
 - **Minh's reviews (25 Dec):** #110 (merged) and #140 approved. Fixes first, then Minh again: #111 and #142 (Nhật Anh), #114, #141, #149, #150 and
   #151 (Tài). Not reviewed yet: #152, #154 and #70.

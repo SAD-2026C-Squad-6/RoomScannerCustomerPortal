@@ -19,7 +19,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 
 | Who | What | Details |
 |---|---|---|
-| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Hùng (24 Dec); still to send: our test-booking list (B2); contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
+| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); still to send: our answers to their payment document (26 Dec); our test-booking list (B2); contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
 | | PR #70 waits on **you**: Minh's four points from 16 Dec (Premium checkout wording now settled by #112, cancellation-refused notice, mark C5 / C8 as proposals, event example a day late); then copy the five files to `SharedDocumentation`; contract lock 2 once Team 11 answers (by Fri 1 Jan) | [Contracts](#api-contract-lock) |
 | | Create the shared Mailtrap sandbox inbox and send each member the login privately on Discord (decided 22 Dec, PR #111) | [Code notes](#code-notes) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
@@ -30,7 +30,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | #79 PR 1 is PR #114 (orders and My Bookings): merge once approved, then PR 2 (Stripe, PR #150) and PR 3 (paid bookings to Team 11, PR #151), both in review; 6 small follow-ups listed | [Code notes](#code-notes) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #70 (contract lock 1). PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
-| | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Hùng again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
+| | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 merged (24 Dec): Docker evidence on #83, and the two small follow-ups | [Code notes](#code-notes) |
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
 | | Review PR #114 (#79 orders and My Bookings, backend reviewer), then PR #150 (#79 Stripe payments) and PR #151 (#117, paid bookings to Team 11; merges after #150 and #149) | [Code notes](#code-notes) |
@@ -53,17 +53,19 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 **Why:** Team 11 told us in chat (13 – 15 Dec) that there is **no shared broker during development**: each team runs its own
 Kafka in Docker, and we connect to theirs only at the demo. So the broker date (Fri 18) and the Mon 21 connection test are
 off. Sprint 3 is not affected (it uses the PP stub); the Kafka link from 22 Dec is built on a local broker with the fake PP.
-Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one file is what we send.
+**Everything we agreed with Team 11 is in `docs/team11-agreements.md`** (26 Dec); its part 10 lists what is still open. The old
+questions file and our replies are in `docs/archive/team11/`. The question numbers below (A1, B2, F1 …) are from those two files.
 
 - [x] **Tài:** questions file and a short chat message sent (16 Dec), answers asked by **Mon 21 Dec**.
-- [x] **Team 11 answered** (21 Dec, file returned with answers; Hùng's chat 22 Dec: four amenities, USD). Recorded in
-  `docs/team11-qna-questions-note.md` with our replies of 22 Dec. **Decided by Tài, 22 Dec:** room prices in **USD**
+- [x] **Team 11 answered** (21 Dec, file returned with answers; their chat of 22 Dec: four amenities, USD). Recorded in
+  the questions file with our replies of 22 Dec. **Decided by Tài, 22 Dec:** room prices in **USD**
   (cents) with Team 11's UUID room and package ids; amenities are **four** (`FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`,
   `PETS_ALLOWED`); we create `cp.events`; we accept a late `event.notification`; resent reads are re-run, not saved; we
   send our test bookings (B2); yes to ratings for several providers at once (E1, up to 50).
 - **Decided by Tài, 22 Dec: Kafka (Ultimo) for every call between CP and PP, both directions** (Team 11's contract v2.1
-  already works this way; their Catalogue has no REST for us). No partner REST and no `X-Service-Auth`. Our replies are
-  in `docs/team11-qna-replies.md` (the short file we send; the full questions file keeps their answers).
+  already works this way; their Catalogue has no REST for us). No partner REST and no `X-Service-Auth`. Team 11
+  hasn't confirmed dropping the header, the REST outcomes and their REST fallback for ratings yet (asked in the replies of
+  24 Dec, and again in part 10 of the agreements note).
 - [ ] **Tài (contract lock 2):** remove the partner REST rows from the External contract and the Endpoints file (search,
   rooms, cities, quotes, bookings, cancel, review eligibility, `POST /booking-outcomes`, rating stats) and the
   `X-Service-Auth` rule; Kafka becomes the only transport. Check #110 and #114 (partner stub only, no REST client yet).
@@ -87,7 +89,7 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
     (F1: `providerName`, `roomName`, `roomType`, `images`, needed by #114), "an empty room list, not an error" for a city
     or type mismatch (F2), and the key and failure rule for ratings of several providers (F3).
   - **F1 matters for the joint test (found 26 Dec):** #114 refuses a quote without the provider and room names, so if Team 11
-    doesn't send them, every order fails. Ask Hùng again on Mon 28 Dec; if the answer is no, CP needs
+    doesn't send them, every order fails. Ask Team 11 again on Mon 28 Dec; if the answer is no, CP needs
     another source for the names (to decide, for example its own answer to the room list).
   - **Team 11 still owes:** the broker address (A1), our login (A3), the CA certificate (A2), a message when they are ready
     for the joint test (A4) and their contract draft before Fri 1 Jan (D3).
@@ -95,8 +97,8 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
   #38 §8, is done). Most urgent from Team 11 now: the broker address and logins, and when they are ready for the joint test (A4).
 - [ ] **Tài (from the PR #98 review, 24 Dec): bring the older Kafka texts in line with Team 11's answers.** Until then
   the hosting plan (`docs/infra/38-kafka-hosting-plan.md` §3 – §4) is the one to follow.
-  - **`team-rules.md` §8 (and the secrets rule in §2):** the login (SCRAM-SHA-512) and the topic permissions are answered,
-    no longer open; no partner REST and no `X-Service-Auth`; the shared broker is also used for the joint test, not only the
+  - **`team-rules.md` §8 (and the secrets rule in §2):** the login, the topic permissions and "no partner REST" are done in §8
+    (26 Dec). Still to change: the shared broker is also used for the joint test, not only the
     demo; bookings, cancels, outcomes, payouts and events are all kept and retried every 60 s for up to an hour,
     not only events (a quote stops after the three resends, like a read); a late `event.notification` is accepted.
   - **PR #66 (`37-kafka-topics-freeze.md` §5 – §7):** PP uses two consumer groups (`sea-pp.catalogue`, `sea-pp.booking`), CP
@@ -140,8 +142,19 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
   (`39-fake-pp-responder-plan.md` §6, §8) still has the old names; Edward updates it with #118.
 - [ ] **Minh + Tài (#139):** the joint test itself. Nothing has been tested on the shared broker yet; the steps and the
   evidence to keep are in §6 of the hosting plan.
-- Still open with Team 11, tracked in the questions file: who writes and reads each of the 7 topics (A6), message keys (A7),
-  the reply to `event.favorited` (A9), repeats and resends (A10, A11), the REST credential (C4), base URLs (D1).
+- [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points are in `docs/team11-payment-replies.md` (Tài sends).
+  What it means for us:
+  - **Tài (#150):** the labels on our Stripe payments: `system=cp`, `cpOrderId` (today `orderId`), `customerId` and `quoteId` on a booking,
+    `system=cp` on Premium, and a test that an event with `system=pp` changes nothing. Then the same in 7i of the contract (#116).
+  - **Tài, when Team 11 sends them:** their Stripe test key goes only into `infra/.env`; finish the setup of the returns account
+    through their link, and tell them when it can receive transfers.
+  - **Joint test (#139):** pay with `4000 0000 0000 0077`, because only then is the money available for the return at once. Their document
+    has ten test cases; use them next to §6 of the hosting plan. First check that one payment and its return both show USD.
+  - Already built: a payout tried again after `FAILED` (#152), the PaymentIntent as `paymentRef` and USD only (#150).
+- [ ] **Tài:** send Team 11 the agreements note, the payment replies and the booking list. Once they answer, write the result into
+  `docs/team11-agreements.md` (their six payment points too) and move the payment replies to `docs/archive/team11/`.
+- [ ] **Tài (PR #66):** `37-kafka-topics-freeze.md` still links the old questions file in three places. Link the agreements note
+  instead when finishing that PR.
 
 ## API contract lock
 
@@ -230,8 +243,15 @@ line extended (13 Dec paging, the open list).
     still gets the notice. Check and delete need one lock order, with a test for both orders.
   - **#114 (Tài):** done 26 Dec: `dev` with #110 is in, B7 is expected in USD, and both sets of `StubPartnerClientTest` cases are kept.
     Waits for Minh's second look.
-  - **#141 (Tài):** a reply with `ok: true` but no `data` or no `sentAt` is accepted; check the fields against each other. Also: what
-    happens when the broker starts much later than the backend, and how `KAFKA_CA_FILE` gets into the container before `SASL_SSL`.
+  - **#141 (Tài):** done 26 Dec: a reply whose `ok`, `data`, `error` and `sentAt` don't fit together is refused; `cp.events` is created and
+    the listeners join also when the broker starts much later; Team 11's certificate goes into `infra/certs`, mounted read-only.
+    Waits for Minh's second look. What follows from it:
+    - **#149, #151 and #152 (Tài), when they take in #141:** a refused reply now names its request (`BadPartnerMessageException.correlationId()`).
+      The listeners must use it: a customer's question gets `PARTNER_UNAVAILABLE` at once, a booking or a cancellation becomes "unclear",
+      and we stop asking. Without it five of their tests fail, although Git shows no conflict. Tried in a combined copy: all pass.
+    - A Kafka test can fail once with "Text file busy" (a timing problem in the test library): run it again. The two Kafka tests of
+      #141 try twice by themselves (`withStartupAttempts(2)`); add the same line to the Kafka tests of #149, #151 and #152.
+    - Not tried yet: a real `SASL_SSL` connection, because we don't have Team 11's address and certificate.
   - **#142 (Nhật Anh):** rule 2 accepts every class whose name ends in `InternalApi`, also one that isn't an interface.
   - **#149 (Tài):** needs `dev` with #110 merged in (events ask for a city's time zone inside a transaction, which the Kafka question refuses); a
     price in another currency than USD, or a missing required field, must be refused with 502.
@@ -419,7 +439,8 @@ line extended (13 Dec paging, the open list).
   advises; every other decline shows its exact cause. Already written in `docs/frontend/payment-premium-pages.md` row 3.
 - [ ] **Tài (#79):** add the Stripe test cards to the backend README ("try a payment") and the demo script:
   `4242 4242 4242 4242` succeeds, `4000 0000 0000 9995` insufficient funds (the demo's "exact cause" example),
-  `4000 0000 0000 0069` expired card, `4000 0000 0000 0127` wrong CVC. Check them against Stripe's "Testing" page.
+  `4000 0000 0000 0069` expired card, `4000 0000 0000 0127` wrong CVC, `4000 0000 0000 0002` declined without a reason,
+  `4000 0000 0000 0077` succeeds with the money available at once (needed to show a return). Check them against Stripe's "Testing" page.
   Test mode only, no real money; the card is typed on Stripe's page, never on ours.
 - [ ] **PR #150 (#79 part 2, Stripe payments; Tài; Minh reviews backend, Edward the frontend use):** built and tried on Stripe's real test page on 25 Dec (paid, declined then paid,
   expired, Premium, webhook lost). On top of #114, so it merges after it. Still open:

@@ -147,7 +147,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #24 | Viva prep: cross-explain the design (carried over) | 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec |
 | #2 | Internal stand-up minutes (recurring) | each meeting | **Do** … | Review … | Review … | Review … |
 | #13 | Sprint review and retro minutes | 19 Dec | **Do** … | **Do** … | Review — | Review — |
-| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #49, #50, #51, #52, #53, #54, #55, #57, #61, #58, #60, #62, #63, #64, #65, #67, #68, #69; small fixes on #49–#53, #55–#57, #62, #68; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/team11-qna-questions-note.md`) | | | |
+| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #49, #50, #51, #52, #53, #54, #55, #57, #61, #58, #60, #62, #63, #64, #65, #67, #68, #69; small fixes on #49–#53, #55–#57, #62, #68; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/archive/team11/team11-qna-questions-note.md`) | | | |
 
 **Notes (⚠):**
 - **#31:** the card names Kiếm Minh as reviewer. Nhật Anh reviewed and approved PR #54 first (approval reset when the PR moved to `dev`), and Minh then reviewed it too (comment review, 13 Dec). Count Nhật Anh's as an extra review.
@@ -188,7 +188,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: §8 filled with Team 11's answers (PR #98); the joint test is card #139 | Mon 21 Dec | Review ✓ 24 Dec (checked against contract lock 2, #66 and Team 11's answers) | **Do** ✓ 24 Dec | | |
 | #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
-| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
+| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/archive/team11/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
 
 #### New build cards (#71 – #89)
 
