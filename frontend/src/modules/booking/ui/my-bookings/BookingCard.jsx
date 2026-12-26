@@ -19,9 +19,9 @@ export function BookingCard({ booking, group, onWriteReview }) {
 
   return (
     <li className="list-none">
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-300 bg-white p-3 md:flex-row md:items-center md:gap-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-gold/60 md:flex-row md:items-center md:gap-5">
         <div className="min-w-0 flex-1 md:min-w-44">
-          <p className="m-0 font-bold">{booking.providerName}</p>
+          <p className="m-0 font-heading text-xl leading-tight font-bold text-[var(--rs-heading)]">{booking.providerName}</p>
           <p className="m-0 text-sm text-gray-600">{booking.roomName}</p>
           {payout && <p className="m-0 text-xs text-gray-500">{`Return payout: ${payout}`}</p>}
         </div>
@@ -47,7 +47,7 @@ export function BookingCard({ booking, group, onWriteReview }) {
       </div>
 
       {cancellation.errorMessage && !detailOpen && (
-        <p role="alert" className="mt-1 mb-0 rounded-md border-2 border-danger bg-red-50 p-2 text-sm font-semibold text-danger">
+        <p role="alert" className="mt-2 mb-0 rounded-xl border border-danger/40 bg-red-50 px-4 py-3 text-sm font-semibold text-danger">
           {cancellation.errorMessage}
         </p>
       )}

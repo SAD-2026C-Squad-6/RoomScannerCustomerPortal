@@ -25,7 +25,7 @@ in twice**), the CP–PP Agreement, Minh's Account-Profile addendum, the data di
 4. `GET /events/favorites` keeps listing cancelled and ended events with their status; written down.
 5. Avatar file-name rule and a `passportNumber` maximum length: Minh decides; the contract writes down what the code
    does now.
-6. The two questions Team 11 was never asked go into `docs/team11-qna-replies.md` (Tài sends).
+6. The two questions Team 11 was never asked go into our replies to Team 11 (Tài sends; now `docs/team11-agreements.md`, part 10).
 7. 7j stays without `adults`, `children` and `nights` (Edward's pages hide those rows).
 
 ---
@@ -104,7 +104,7 @@ notice identity; booking payments are already safe through `ORDER_EXPIRED`.
 - [x] C7 / E7: `quantityAvailable` in the quote (code: `PartnerClient.Quote.availableQuantity`, follow-up).
 - [x] E1 / E10: `rating.stats.get` also takes `providerIds` (up to 50) with `scope: ["OVERALL"]`, one short entry each.
 
-### D. Still to ask Team 11 (add to `docs/team11-qna-replies.md` or a short follow-up)
+### D. Still to ask Team 11 (all three are in `docs/team11-agreements.md`, part 10)
 
 - [x] The quote (7a) also returns `providerName`, `roomName`, `roomType`, `images` (#114 needs them for the order's
   room copy). Until they agree: **proposed**.

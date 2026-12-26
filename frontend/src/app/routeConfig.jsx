@@ -4,6 +4,7 @@ import {
   AdminPage,
   EventDetailPage,
   EventsPage,
+  HomePage,
   LoginPage,
   MyBookingsPage,
   NotificationsPage,
@@ -35,7 +36,7 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: ROUTES.home, element: <Navigate to={ROUTES.search} replace /> },
+      { path: ROUTES.home, element: <HomePage /> },
       { path: ROUTES.login, element: <LoginPage />, handle: account },
       { path: ROUTES.register, element: <RegisterPage />, handle: account },
       { path: ROUTES.activate, element: <ActivatePage />, handle: account },

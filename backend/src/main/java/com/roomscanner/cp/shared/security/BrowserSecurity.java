@@ -63,7 +63,7 @@ class BrowserSecurity {
                 // Bearer validation repeats on every request. Only login and logout rotate CSRF.
                 .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(rawHeader)
                         .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
-                        .ignoringRequestMatchers("/webhooks/stripe", "/booking-outcomes"))
+                        .ignoringRequestMatchers(BrowserSecurity::stripeWebhook))
                 .addFilterBefore(guard, CsrfFilter.class)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((r, s, ex) -> error(mapper, s, 401, "ACCESS_TOKEN_INVALID"))
@@ -75,6 +75,8 @@ class BrowserSecurity {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/db", "/auth/csrf", "/auth/activate",
                                 "/countries", "/cities", "/search", "/providers/*/rooms").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh").permitAll()
+                        // Stripe is not signed in: StripeWebhookService checks its signature (#79).
+                        .requestMatchers(HttpMethod.POST, "/webhooks/stripe").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
                         .requestMatchers("/admin/events", "/admin/events/*").hasRole("ADMIN")
                         .requestMatchers("/customers/me", "/customers/me/avatar", "/providers/*/rating-stats",
@@ -82,8 +84,14 @@ class BrowserSecurity {
                                 "/events/*/favorite", "/reviews", "/reviews/*", "/bookings/me", "/orders",
                                 "/orders/*", "/orders/*/cancel", "/payments", "/notifications",
                                 "/notifications/*/read").hasRole("CUSTOMER")
-                        // Webhooks, partner ingress and WebSocket need separate trust checks from their owners.
+                        // WebSocket needs its own trust check.
                         .anyRequest().denyAll()).build();
+    }
+
+    // Booking outcomes arrive via Kafka. Only Stripe's exact POST uses a signature instead of browser CSRF.
+    static boolean stripeWebhook(HttpServletRequest request) {
+        return "POST".equals(request.getMethod())
+                && request.getRequestURI().equals(request.getContextPath() + "/webhooks/stripe");
     }
 
     static void error(ObjectMapper mapper, HttpServletResponse response, int status, String code) throws IOException {

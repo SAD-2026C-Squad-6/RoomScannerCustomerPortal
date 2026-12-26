@@ -69,8 +69,8 @@ class SearchIntegrationTest {
         mvc.perform(get("/providers/a0000000-0000-4000-8000-000000000004/rooms?cityId=AU-SYD&checkIn={in}&checkOut={out}",
                         inTenDays(), inTenDays().plusDays(2)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rooms[0].roomId").value("room-bondi-double"))
-                .andExpect(jsonPath("$.rooms[0].premiumDiscount.packageId").value("pkg_seed_p4_10"));
+                .andExpect(jsonPath("$.rooms[0].roomId").value("b0000000-0000-4000-8000-000000000004"))
+                .andExpect(jsonPath("$.rooms[0].premiumDiscount.packageId").value("c0000000-0000-4000-8000-000000000004"));
     }
 
     @Test

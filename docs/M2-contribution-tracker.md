@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Fri 25 Dec 2026 (PR #148 merged; 24 Dec: PRs #97, #98, #113 and #143)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sat 26 Dec 2026 (PRs #114, #140, #141, #146, #147, #150, #153, #157, #158 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -147,7 +147,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #24 | Viva prep: cross-explain the design (carried over) | 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec | **Do** ✓ 9 Dec |
 | #2 | Internal stand-up minutes (recurring) | each meeting | **Do** … | Review … | Review … | Review … |
 | #13 | Sprint review and retro minutes | 19 Dec | **Do** … | **Do** … | Review — | Review — |
-| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #49, #50, #51, #52, #53, #54, #55, #57, #61, #58, #60, #62, #63, #64, #65, #67, #68, #69; small fixes on #49–#53, #55–#57, #62, #68; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/team11-qna-questions-note.md`) | | | |
+| — | PR reviews and merges, rulesets, `dev`/`main` flow, team notes | ongoing | **Do** … (merged #47, #48, #49, #50, #51, #52, #53, #54, #55, #57, #61, #58, #60, #62, #63, #64, #65, #67, #68, #69; small fixes on #49–#53, #55–#57, #62, #68; M1 package rule for all modules, 14 Dec; questions for Team 11 collected in `docs/archive/team11/team11-qna-questions-note.md`) | | | |
 
 **Notes (⚠):**
 - **#31:** the card names Kiếm Minh as reviewer. Nhật Anh reviewed and approved PR #54 first (approval reset when the PR moved to `dev`), and Minh then reviewed it too (comment review, 13 Dec). Count Nhật Anh's as an extra review.
@@ -188,7 +188,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: §8 filled with Team 11's answers (PR #98); the joint test is card #139 | Mon 21 Dec | Review ✓ 24 Dec (checked against contract lock 2, #66 and Team 11's answers) | **Do** ✓ 24 Dec | | |
 | #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
-| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
+| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/archive/team11/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
 
 #### New build cards (#71 – #89)
 
@@ -202,12 +202,12 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #76 | Migrations: account and customer tables (review shards optional) (PR #91) | Fri 18 Dec | Review ✓ 20 Dec (approved; 5 small points moved to Sprint 4) | **Do** ✓ 20 Dec | | |
 | #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) (PR #103, with #75) | Fri 18 Dec | **Do** ✓ 21 Dec | | | Review ✓ 21 Dec (comment review, no blockers) |
 | #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) (PR #105) | Fri 18 Dec | Lead check ✓ 20 Dec | Review ✓ 21 Dec (approved) | | **Do** ✓ 21 Dec |
-| #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) (PR #95) | Sat 19 Dec | Lead check ✓ 20 Dec (ran the stack) | **Do** ✓ 21 Dec | Review ✓ 20 Dec (ran it in Compose; nginx pin suggested) | |
+| #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) (PR #95; follow-up PR #157, nginx version, merged 26 Dec) | Sat 19 Dec | Lead check ✓ 20 Dec (ran the stack) | **Do** ✓ 21 Dec | Review ✓ 20 Dec (ran it in Compose; nginx pin suggested) | |
 | #84 | Premium subscriptions (Premium & events, part B) (PR #112) | Sat 19 Dec | Review ✓ 22 Dec (two rounds; 217 tests merged with `dev`); merged 23 Dec | | **Do** ✓ 23 Dec | |
-| #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages). Split in 3 PRs: part 1 orders + My Bookings (PR #114, opened 22 Dec), part 2 Stripe, part 3 booking command | Sun 20 Dec | **Do** (part 1 in review) | Review (BE) | Review (FE) | |
+| #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages). Split in 3 PRs: part 1 orders + My Bookings (PR #114, opened 22 Dec, merged 26 Dec), part 2 Stripe, part 3 booking command (both in Sprint 4) | Sun 20 Dec | **Do** (part 1 ✓ 26 Dec) | Review (BE) ✓ 26 Dec (approved) | Review (FE) ✓ 26 Dec (approved) | |
 | #80 | Search backend: cities, search, provider rooms (PP stub from #72; real `timeZoneOf`) (PR #110) | Sun 20 Dec | Lead check ✓ 21 Dec; merged 25 Dec | Review ✓ 25 Dec (three rounds; 291 tests with `dev`) | | **Do** ✓ 25 Dec |
-| #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) (PR #96) | Sun 20 Dec | Review (BE) ✓ 22 Dec (two review rounds; 199 tests merged with `dev`); merged 23 Dec | **Do** ✓ 23 Dec | Review (FE) ✓ 22 Dec (approved; #115 handles `AUTH_RATE_LIMITED`) | |
-| #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) (PR #97) | Sun 20 Dec | Review (BE) ✓ 24 Dec (approved) | **Do** ✓ 24 Dec | Review (FE) ✓ 24 Dec (approved) | |
+| #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) (PR #96; follow-up PR #158, approved by Tài, merged 26 Dec) | Sun 20 Dec | Review (BE) ✓ 22 Dec (two review rounds; 199 tests merged with `dev`); merged 23 Dec | **Do** ✓ 23 Dec | Review (FE) ✓ 22 Dec (approved; #115 handles `AUTH_RATE_LIMITED`) | |
+| #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) (PR #97; follow-up PR #153, approved by Edward, merged 26 Dec) | Sun 20 Dec | Review (BE) ✓ 24 Dec (approved) | **Do** ✓ 24 Dec | Review (FE) ✓ 24 Dec (approved) | |
 | #85 | Events, favourites and admin events (Premium & events, part C; admin events moves to Sprint 4 first if late) (PR #113) | Sun 20 Dec | Review (BE) ✓ 22 Dec; synced with `dev` and re-approved ✓ 24 Dec (235 tests) | | **Do** ✓ 24 Dec | Review ✓ 24 Dec (approved) |
 | #86 | Payment and Premium pages (#43 plan): Premium on the real backend, booking payment on MSW mocks (PR #109) | Sun 20 Dec | Lead check ✓ 21 Dec; merger fix ✓ 22 Dec (`dev` merged in, re-approved) | | **Do** ✓ 22 Dec | Review ✓ 21 Dec (changes requested, then approved) |
 | #87 | Account pages and layout (#44 plan) + cookie / CSRF sessions (PR #108); follow-up: `429 AUTH_RATE_LIMITED` from #82 (PR #115) | Sun 20 Dec | Lead check ✓ 21 Dec; #115 lead check ✓ 22 Dec (279 tests with `dev`), merged 23 Dec | | **Do** ✓ 22 Dec; #115 ✓ 23 Dec | Review ✓ 21 Dec (CSRF refresh fix asked, then approved); #115 ✓ 23 Dec (approved) |
@@ -245,14 +245,14 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| #79 | Booking & payment core, part 2: Stripe payment, webhook, real `paySubscription`, the 5-minute sweep (carried; 2) (PR #150, in review) | Mon 28 Dec | **Do** | Review (BE) | Review (FE) | |
-| #117 | Partner link over Kafka: partner client replacing the PP stub, with the booking command (#79 part 3) (3) (PR #141 setup, PR #149 search, rooms and quotes, PR #151 paid bookings; all in review) | Mon 28 Dec | **Do** | Review | | |
+| #79 | Booking & payment core, part 2: Stripe payment, webhook, real `paySubscription`, the 5-minute sweep (carried; 2) (PR #150, merged 26 Dec) | Mon 28 Dec | **Do** ✓ 26 Dec | Review (BE) ✓ 26 Dec, approved | Review (FE) ✓ 26 Dec, approved | |
+| #117 | Partner link over Kafka: partner client replacing the PP stub, with the booking command (#79 part 3) (3) (PR #141 setup, merged 26 Dec; PR #149 search, rooms and quotes, and PR #151 paid bookings, in review) | Mon 28 Dec | **Do** (part 1 ✓ 26 Dec) | Review (part 1 ✓ 26 Dec, approved) | | |
 | #118 | Fake PP responder, part 1: answers CP's requests (2) | Mon 28 Dec | Review | | **Do** | |
 | #119 | Fake PP responder, part 2: PP's own messages to CP (2) | Mon 28 Dec | Review | | **Do** | |
 | #120 | Booking outcomes, cancellation and return payouts (2) (PR #152, in review) | Mon 28 Dec | **Do** | Review | | |
-| #121 | USD prices, Team 11's room and package IDs, four amenities: PP stub and contract (1) | Mon 28 Dec | **Do** | Review | | |
+| #121 | USD prices, Team 11's room and package IDs, four amenities: PP stub and contract (1) (PR #140) | Mon 28 Dec | **Do** ✓ 26 Dec | Review ✓ 26 Dec (approved) | | |
 | #122 | USD prices and four amenities: seed and search pages (1) (PR #143) | Mon 28 Dec | Lead check ✓ 24 Dec | | Review ✓ 24 Dec (approved) | **Do** ✓ 24 Dec |
-| #123 | USD prices: payment and Premium pages (1) (PR #148) | Mon 28 Dec | | | **Do** ✓ 25 Dec | Review ✓ 25 Dec (approved) |
+| #123 | USD prices: payment and Premium pages (1) (PR #148; follow-up PR #164, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 25 Dec | Review ✓ 25 Dec (approved) |
 | #124 | Premium-expiry daily job (1) | Mon 28 Dec | Review | | **Do** | |
 | #125 | Review module: write, edit, delete, my reviews, rating stats (3) | Mon 28 Dec | Review (BE) | **Do** | | Review (FE) |
 | #126 | Rating requests over Kafka (1) | Mon 28 Dec | Review | **Do** | | |
@@ -265,8 +265,8 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #133 | Booking payment pages on the real backend (1) | Mon 28 Dec | | | **Do** | Review |
 | #134 | Admin events page (1) | Mon 28 Dec | | | **Do** | Review |
 | #135 | Stretch: two headless components (Product Backlog, only if time) | — | | | **Do** | Review |
-| #144 | Homepage (1), added 24 Dec at Edward's request (PR #147, on #146) | Mon 28 Dec | | | **Do** | Review |
-| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (first PR #146) | Wed 30 Dec | | | **Do** | Review |
+| #144 | Homepage (1), added 24 Dec at Edward's request (PR #147, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 26 Dec | Review ✓ 26 Dec (approved) |
+| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, in review) | Wed 30 Dec | | | **Do** (part 1 ✓ 26 Dec) | Review (part 1 ✓ 26 Dec, approved) |
 | #136 | 2-month reminder scheduler (2) | Mon 28 Dec | | | Review | **Do** |
 | #137 | Reviews, events and notifications pages (3) | Mon 28 Dec | | | Review | **Do** |
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) | Mon 28 Dec | Review | | | **Do** |

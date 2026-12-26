@@ -1,0 +1,20 @@
+package com.roomscanner.cp.bookingpayment.dto;
+
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
+
+/**
+ * {@code POST /orders} body (contract 7g). The customer and the membership tier never come from here. Rules that
+ * compare two fields (check-out after check-in, quantity at most the guests) are checked by the service.
+ */
+public record CreateOrderRequest(
+        @NotBlank String providerId,
+        @NotBlank String roomId,
+        @NotNull LocalDate checkIn,
+        @NotNull LocalDate checkOut,
+        @NotNull @Min(1) Integer quantity,
+        @NotNull @Min(1) Integer adults,
+        @NotNull @Min(0) Integer children) {
+}
