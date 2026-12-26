@@ -1,6 +1,8 @@
 # RoomScanner API Contract — Customer Portal (CP)
 
-**Status:** Milestone 2. Everything is agreed except items marked **proposed** or **open**, which still need Group 11's confirmation. The rules agreed with Group 11 are listed in the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
+> **Archived 26 Dec 2026.** No longer kept up to date. The current contract starts at [docs/api-contract](../../api-contract/README.md).
+
+**Status:** Milestone 2. Everything is agreed except items marked **proposed** or **open**, which still need Group 11's confirmation. The rules agreed with Group 11 are listed in the [CP–PP Agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
 **Last updated:** 2026-12-25 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
@@ -207,7 +209,7 @@ partition** until the interview.
   is done in two steps: the connection first (log in, send and read on `test.cp-pp`), then one full booking round trip
   (quote, booking, approval, outcome).
 
-**Conventions** _(agreed with Group 11 — see the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md))_
+**Conventions** _(agreed with Group 11 — see the [CP–PP Agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md))_
 
 - JSON field names in **`camelCase`** (squad convention, as Group 11). Enum values and error codes
   stay `UPPER_SNAKE`; CP's database columns stay `snake_case`.
@@ -2044,7 +2046,7 @@ use this path: it asks over Kafka with `rating.stats.get` (External §6b).
   before looking up aggregates in Cache Redis (`rating:{provider_id}:{statistics_version}`, 60 s TTL).
   Read requested comments and compute any missing aggregates on that same snapshot. Exclude archived reviews.
 - If Redis is unavailable, compute on the shard. If the shard is unavailable, or the stored data can't be trusted, the response is `503 REVIEW_READ_UNAVAILABLE`
-  even if an earlier result is cached. See [the rating read plan](../review/36-rating-read-plan.md) for CP-RATING-U02 and CP-RATING-S04.
+  even if an earlier result is cached. See [the rating read plan](../../review/36-rating-read-plan.md) for CP-RATING-U02 and CP-RATING-S04.
 - The response shape is the one agreed with PP and does not change for this caller. If the provider page ever needs
   more per review (for example each review's subcategory stars), that goes in a separate internal endpoint, not here.
 
@@ -3182,7 +3184,7 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
 }
 ```
 
-**Agreed with Group 11** _(see the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md))_:
+**Agreed with Group 11** _(see the [CP–PP Agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md))_:
 - Pay first, then book; no escrow on either side.
 - Quote: PP calculates, valid **15 minutes**, and PP honours a quote paid before it expires; rounding as in Conventions.
 - Rooms gone after payment: `INSUFFICIENT_AVAILABILITY`, no booking, money returned by return payout, reported
@@ -3396,7 +3398,7 @@ socket → best-effort notification after committed publication.
 
 ## Cross-cutting items to agree with PP
 
-_Agreed between Team 12 and Group 11 — the signed list is [`CP-PP-Agreement.md`](PP-Agreement/CP-PP-Agreement.md)._
+_Agreed between Team 12 and Group 11 — the signed list is [`CP-PP-Agreement.md`](../../api-contract/PP-Agreement/CP-PP-Agreement.md)._
 
 - **Inter-subsystem auth (INT-M03) — decided:** PP creates CP's Kafka username and password (SASL/SCRAM-SHA-512,
   plain now and TLS later) and the topic permissions in *Kafka access*: who writes and reads each of the 7 topics,

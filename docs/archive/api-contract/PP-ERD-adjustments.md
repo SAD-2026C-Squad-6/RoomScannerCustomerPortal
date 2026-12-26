@@ -1,5 +1,7 @@
 # Suggested adjustments to the Provider Portal ERD
 
+> **Archived 26 Dec 2026.** No longer kept up to date. The current contract starts at [docs/api-contract](../../api-contract/README.md).
+
 **From:** Team 12 (Customer Portal) · **To:** Group 11 (Provider Portal) · **Date:** 2026-11-29
 **Based on:** your "RoomScanner | Integrated ERD" draft and our agreed API (`CP-PP-Agreement.md`)
 
