@@ -36,7 +36,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
 | | Reviewed #116 and #163. Recheck #149 and #151 once Tài has merged `dev` into them (#151 merges after #149). New tables: #99 merges next, then #156 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
-| | #29 Docker check posted. Google sandbox checklist only (#100). Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
+| | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | Answer Nhật Anh on PR #111 (the favourite race, in your `EventService`): #111 and #152 wait for it. #165: the small fix from Nhật Anh's comment, point it at `dev`, then his approval again. #166: point it at `dev` and ask Nhật Anh to review it. #133 can start: Stripe payments (PR #150) are on `dev` | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 needs a fix from Minh's review of 25 Dec. #142 (#102) was synced with #141 and approved again | [Seed and dev user](#seed-and-dev-user) |
@@ -451,9 +451,9 @@ line extended (13 Dec paging, the open list).
 - [ ] **Edward (#108, from Minh's #96 follow-up):** `429 AUTH_RATE_LIMITED` on register, activate or refresh means
   nothing happened yet: keep what the customer was doing, show `Retry-After` and let them try again after it.
   `refreshOutcome` must not treat it as "unknown" (that ends the session), and `useActivate` needs a retry state.
-- [ ] **Sprint 4 (Minh with #88, Nhật Anh):** "resend activation email". If the email fails after registration, the
-  account stays pending and a new try gets `409 DUPLICATE_EMAIL`, so the customer is stuck for 24 h. Needs an endpoint
-  (or retry in #88's delivery) and a line in the contract.
+- [ ] **Minh with Nhật Anh (#82 / #88):** draft #159 adds the resend endpoint for pending accounts.
+  Agree the activation timer and #111 rollout with Tài. Confirm #116, a persistent `CP_ACTIVATION_KEY` for HTTPS
+  and the manual UI with Edward. Local Mailpit checks do not establish live delivery.
 - [x] **PR #97 (#83, Minh; Tài reviews backend, Edward the frontend side):** merged 24 Dec. Tài's first review 20 Dec: 88 tests pass merged with `dev`; every card #83 item is covered. Minh's fixes (21 Dec,
   `8497cf5`): the edit is saved before it is shown, at most 2 avatar decodes at once (`Retry-After` 1 s), `image/jpg`
   and bytes after the JPEG end accepted. For #87: on a 503 or a lost answer to the profile save, GET the profile
