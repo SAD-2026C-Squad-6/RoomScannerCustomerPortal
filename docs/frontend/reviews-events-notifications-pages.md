@@ -26,7 +26,7 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | **EventsPage** | `/events` | `EventList` (Event) | §09: list, upgrade message | `GET /events`, `GET /events/favorites`, `GET /cities`, `POST` / `DELETE /events/{eventId}/favorite` |
 | **EventDetailPage** *(new)* | `/events/:eventId` | `EventDetails` (Event) | §09: event details | `GET /cities`, `POST` / `DELETE /events/{eventId}/favorite` |
 | **NotificationsPage** | `/notifications` | `NotificationList` (Notification) | §05 | `GET /notifications`, `POST /notifications/{notificationId}/read`, `GET /cities` |
-| *(every page)* | — | `NotificationBell`, `NotificationToasts` (Notification), in `AppLayout` | §09: live message | `GET /notifications`, `WS /ws/notifications` |
+| *(every page)* | — | `NotificationBell`, `NotificationToasts` *(card #130)* (Notification), in `AppLayout` | §09: live message | `GET /notifications`, `WS /ws/notifications` |
 
 - All these pages need a signed-in customer (`RequireSignedIn`). `/events` and `/events/:eventId` are inside that
   guard since card #137.
@@ -66,22 +66,23 @@ The placeholder `RatingStats` is removed once #45 is merged: the Provider module
 | UI | **UpgradePrompt** | "Upgrade to Premium to view events" + a link to `/premium` | EventList, EventDetails |
 | Hook | **useEvents** | Loads events or favourites; reports `403 PREMIUM_REQUIRED` (§4.3) | EventList |
 | Hook | **useEventFilters** | Keeps the filters in the page's link (§4.1) | EventList |
-| Hook | **useEventCities** | The cities, for the filter and the city names | EventList, EventDetails |
 | Hook | **useFavorite** | Adds or removes one favourite | FavoriteButton |
-| Service | **eventService** | The event calls and `GET /cities` | useEvents, useFavorite, useEventCities |
+| Service | **eventService** | The event calls | useEvents, useFavorite |
 
-### 2.3 Notification module (exports `NotificationList`, `NotificationBell`, `NotificationToasts`)
+### 2.3 Notification module (exports `NotificationList`, `NotificationBell`; `NotificationToasts` comes with card #130)
 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
-| UI | **NotificationList** | **All** / **Unread**, the notices, **Load more** | NotificationsPage |
-| UI | **NotificationCard** | Label (Booking, Event, Membership), time, text, **Mark as read** | NotificationList |
-| UI | **EventSuggestion** | Event, location, up to 2 hotels, search link | NotificationCard, NotificationToasts |
+| UI | **NotificationList** | Puts the page together: **All** / **Unread** (in the page's link), the notices, **Load more** | NotificationsPage |
+| UI | **NotificationCard** | Label (Booking, Event, Membership), time, text, link, **Mark as read** with its own error message | NotificationList |
+| UI | **EventSuggestion** | Date and place, up to 2 hotels, search link | NotificationCard, NotificationToasts |
 | UI | **NotificationBell** | The bell with the unread number; opens `/notifications` | `AppLayout` (#44) |
-| UI | **NotificationToasts** | The live message at the top right; closes by itself after 8 s | `AppLayout` (#44) |
-| Hook | **useNotifications** | Loads the list, marks as read; **writes `notificationStore`** | NotificationList, NotificationBell |
-| Hook | **useLiveNotifications** | Opens the socket after sign in, merges live notices (§5.3), closes it on sign out | NotificationToasts (mounted once) |
-| Service | **notificationService** | The two notification calls and `GET /cities` | useNotifications, useLiveNotifications |
+| UI | **NotificationToasts** *(card #130)* | The live message at the top right; closes by itself after 8 s | `AppLayout` (#44) |
+| Hook | **useNotifications** | Loads the list, page by page; **writes `notificationStore`** | NotificationList |
+| Hook | **useMarkAsRead** | Marks one notice as read; **writes `notificationStore`** | NotificationCard |
+| Hook | **useUnreadCount** | The number on the bell (§5.2); **writes `notificationStore`** | NotificationBell |
+| Hook | **useLiveNotifications** *(card #130)* | Opens the socket after sign in, merges live notices (§5.3), closes it on sign out | NotificationToasts (mounted once) |
+| Service | **notificationService** | The two notification calls | the hooks above |
 
 The socket itself stays in `shared/socket/socketClient.js`.
 
@@ -91,6 +92,9 @@ The socket itself stays in `shared/socket/socketClient.js`.
   ("4.6 / 5", or "No ratings yet" for `null`).
 - **Formatting:** `formatMoney` and `formatDateRange` come with #45. New:
   **`formatEventDates(startsAt, endsAt, timeZone)`**, and **`eventStayDates(event)`**, the stay for an event (§4.2).
+  For notices: **`formatTimeAgo`** ("10 mins ago") and **`formatEventStart`** (§5.1).
+- **Cities:** `useAllCities` (`shared/hooks/`) loads `GET /cities` for the Event, Notification and Search modules.
+- **Provider types:** the codes and labels ("Motel/Hostel") are in `shared/config/providerTypes.js`.
 
 | Store | Read by | Written by |
 |---|---|---|
@@ -251,9 +255,19 @@ POST /notifications/{notificationId}/read
 | `EVENT` | Event | Event, location, date, up to 2 hotels (logo, name, type, rating, price per night) and a link to `/search?cityId=…` (CP-EVENT-M03) |
 | `SUBSCRIPTION` | Membership | Link to `/premium` |
 
+- **All / Unread** is in the page's link (`/notifications?view=unread`). There are 20 notices per page.
 - **No hotels** (`suggestions: []`): only the event and the search link. **No rating** (`overallRating: null`): "No
   ratings yet".
-- **Mark as read** changes the notice after the `204`. Seeing a live message does not mark it as read.
+- **Mark as read** is for one notice, and changes it after the `204`. Under **Unread** the notice then leaves the list. If
+  the call fails, the message is on that notice. Nothing else marks a notice as read: not opening the page, not
+  following its link, not seeing a live message.
+- **The notice is gone** (`404 NOTIFICATION_NOT_FOUND`, for example an event notice after Premium has ended): "This
+  notification is no longer available.", and the list loads again.
+- **Time:** "10 mins ago", "Yesterday"; from 7 days on, the date.
+- **The event's date** is the day in its city, with the time zone from `GET /cities` (question 6). If the city is not
+  known, it is the time in UTC, marked "UTC".
+- **The search link has only the city.** A notice has no `endsAt`, so the page can't fill in the stay dates as the event
+  details do (§4.2). The hotels are not links: the hotel page needs stay dates too.
 - **Empty:** "You have no notifications yet", or "No unread notifications" in the Unread tab.
 
 ### 5.2 The bell
@@ -261,7 +275,12 @@ POST /notifications/{notificationId}/read
 The number is `total` of `GET /notifications?unreadOnly=true` (question 4). It goes up with each live notice and down
 with each **Mark as read**.
 
+The bell asks for it after sign in, when the inbox opens, and when the customer comes back to the browser tab. If the
+call fails, the bell keeps the number it had.
+
 ### 5.3 Live messages (`useLiveNotifications`, contract 9a.1)
+
+**Not built yet:** card #130.
 
 1. After sign in, open `/ws/notifications` and send `{ "type": "auth", "accessToken": "…" }` as the first message.
    The token is never in the URL.
@@ -281,7 +300,7 @@ with each **Mark as read**.
 | Sign out, or another account | Close the socket, clear the store, ignore late answers from the old session |
 
 `socketClient.js` does not do this yet: it treats an open connection as ready, sends no token and waits 1, 3, 9 and
-15 s. It changes in Sprint 3.
+15 s. It changes with card #130.
 
 **Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML
 (no `dangerouslySetInnerHTML`). `searchLink` is not followed as received: the page builds `/search?cityId=…` from
