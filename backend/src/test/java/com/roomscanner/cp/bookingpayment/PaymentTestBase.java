@@ -121,6 +121,10 @@ public abstract class PaymentTestBase {
         return jdbc.queryForObject("SELECT status FROM booking_order WHERE order_id = ?", String.class, orderId);
     }
 
+    protected String quoteOf(UUID orderId) {
+        return jdbc.queryForObject("SELECT quote_id FROM booking_order WHERE order_id = ?", String.class, orderId);
+    }
+
     protected int commands(UUID orderId) {
         return jdbc.queryForObject("SELECT count(*) FROM booking_command WHERE order_id = ? AND kind = 'CREATE' "
                 + "AND status = 'QUEUED'", Integer.class, orderId);

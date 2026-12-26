@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,12 +55,18 @@ class PaymentService implements PaymentInternalApi {
     static final Duration STRIPE_KEEPS_PAGE_FOR = Duration.ofMinutes(34);
     static final Duration OPEN_WITHIN = Duration.ofMinutes(3);
 
+    /** Both teams use one Stripe account, so each labels its own payments: {@code cp} or {@code pp}. */
+    static final String SYSTEM_LABEL = "system";
+    static final String OUR_SYSTEM = "cp";
+
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     /** The page to send the browser to; no url when the payment already has a result. */
     private record Checkout(PaymentAttempt attempt, String url) {}
 
-    private record Target(String title, String resultUrl, String cancelledUrl, Instant closesAt) {}
+    /** {@code labels}: what this payment tells Stripe on top of {@link #labelsOf}. */
+    private record Target(String title, String resultUrl, String cancelledUrl, Instant closesAt,
+            Map<String, String> labels) {}
 
     private final PaymentAttemptRepository attempts;
     private final PaymentGateway gateway;
@@ -95,7 +102,8 @@ class PaymentService implements PaymentInternalApi {
         OrderToPay order = found.order();
         String result = frontendUrl + "/payment/result?orderId=" + id;
         Checkout checkout = open(found.attempt(), new Target(order.roomName() + " at " + order.providerName(),
-                result, result + "&cancelled=true", order.expiresAt()));
+                result, result + "&cancelled=true", order.expiresAt(),
+                Map.of("customerId", customerId.toString(), "quoteId", order.quoteId())));
         PaymentAttempt attempt = checkout.attempt();
         if (attempt.isSucceeded()) {
             throw alreadyPaid();
@@ -154,18 +162,23 @@ class PaymentService implements PaymentInternalApi {
         }
         String result = frontendUrl + "/premium/result";
         Checkout checkout = open(attempt, new Target("RoomScanner Premium, 1 year", result, result + "?cancelled=true",
-                attempt.createdAt().plus(PREMIUM_PAGE_OPEN_FOR)));
+                attempt.createdAt().plus(PREMIUM_PAGE_OPEN_FOR), Map.of()));
         return new PremiumCheckout(checkout.url(), checkout.url() == null ? null : checkout.attempt().checkoutExpiresAt());
     }
 
     // ---- Both
 
-    /** What we give Stripe with the page. It comes back in every message, which may only settle this payment. */
-    static Map<String, String> metadataOf(PaymentAttempt attempt) {
+    /**
+     * The labels (Stripe's metadata, contract 7i) that say which payment this is. They come back in every message,
+     * which may only settle this payment. The customer and the quote are added for bookings, for people to read.
+     */
+    static Map<String, String> labelsOf(PaymentAttempt attempt) {
         String key = attempt.idempotencyKey().toString();
         return attempt.orderId() != null
-                ? Map.of("purpose", "BOOKING", "orderId", attempt.orderId().toString(), "idempotencyKey", key)
-                : Map.of("purpose", "PREMIUM", "subscriptionId", attempt.subscriptionId().toString(), "idempotencyKey", key);
+                ? Map.of(SYSTEM_LABEL, OUR_SYSTEM, "purpose", "BOOKING", "cpOrderId", attempt.orderId().toString(),
+                        "idempotencyKey", key)
+                : Map.of(SYSTEM_LABEL, OUR_SYSTEM, "purpose", "PREMIUM", "subscriptionId",
+                        attempt.subscriptionId().toString(), "idempotencyKey", key);
     }
 
     private Checkout open(PaymentAttempt attempt, Target target) {
@@ -187,9 +200,11 @@ class PaymentService implements PaymentInternalApi {
             PaymentAttempt now = reload(attempt);
             return "PENDING".equals(now.status()) ? openAgain(now) : new Checkout(now, null);
         }
+        Map<String, String> labels = new HashMap<>(labelsOf(attempt));
+        labels.putAll(target.labels());
         Page page = gateway.open(new PageRequest(attempt.idempotencyKey(), attempt.amount(), target.title(),
                 target.resultUrl(), target.cancelledUrl(), attempt.createdAt().plus(STRIPE_KEEPS_PAGE_FOR),
-                metadataOf(attempt)));
+                labels));
         attempts.markOpened(attempt.paymentId(), page.sessionId(), target.closesAt());
         // Not opened by us? Then a double click saved the same page, or the payment already has a result.
         PaymentAttempt now = reload(attempt);

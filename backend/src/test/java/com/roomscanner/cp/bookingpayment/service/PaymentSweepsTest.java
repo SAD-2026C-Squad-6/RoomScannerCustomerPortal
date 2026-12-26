@@ -174,7 +174,7 @@ class PaymentSweepsTest extends PaymentTestBase {
         String body = """
                 {"id":"evt_order_of_arrival","type":"checkout.session.completed","created":%d,"data":{"object":
                  {"id":"cs_test_%s","payment_intent":"pi_t_1","payment_status":"paid","amount_total":12600,"currency":"usd",
-                  "metadata":{"purpose":"BOOKING","orderId":"%s","idempotencyKey":"%s"}}}}
+                  "metadata":{"system":"cp","purpose":"BOOKING","cpOrderId":"%s","idempotencyKey":"%s"}}}}
                 """.formatted(written.getEpochSecond(), key, order, key);
         webhook.receive(body.getBytes(StandardCharsets.UTF_8),
                 Webhook.Signature.generateSignatureHeader(body, WEBHOOK_SECRET));

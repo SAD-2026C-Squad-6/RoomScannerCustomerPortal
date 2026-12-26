@@ -68,9 +68,13 @@ class StripeWebhookService implements StripeWebhookInternalApi {
             return;
         }
         JsonNode object = event.path("data").path("object");
+        String system = text(object.path("metadata"), PaymentService.SYSTEM_LABEL);
+        if (system != null && !PaymentService.OUR_SYSTEM.equals(system)) {
+            return; // Team 11's own payment, on the Stripe account we share
+        }
         Optional<PaymentAttempt> found = find(object);
         if (found.isEmpty()) {
-            // For example from "stripe trigger", or a teammate's payment on the same Stripe account.
+            // For example from "stripe trigger", or from a teammate's computer.
             log.info("Stripe event {} is not about one of our payments", event.path("id").asString());
             return;
         }
@@ -159,7 +163,7 @@ class StripeWebhookService implements StripeWebhookInternalApi {
             return Optional.empty();
         }
         return found.filter(attempt -> {
-            boolean same = PaymentService.metadataOf(attempt).entrySet().stream()
+            boolean same = PaymentService.labelsOf(attempt).entrySet().stream()
                     .allMatch(ours -> ours.getValue().equals(text(metadata, ours.getKey())));
             if (!same) {
                 log.error("A Stripe message has the key of payment {} but is about something else", attempt.paymentId());

@@ -2,6 +2,7 @@ package com.roomscanner.cp.bookingpayment.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -69,8 +70,9 @@ class PaymentServiceTest extends PaymentTestBase {
         assertThat(sent.idempotencyKey()).isEqualTo(key);
         assertThat(sent.successUrl()).isEqualTo("http://localhost:5173/payment/result?orderId=" + order);
         assertThat(sent.cancelUrl()).isEqualTo("http://localhost:5173/payment/result?orderId=" + order + "&cancelled=true");
-        assertThat(sent.metadata()).containsEntry("purpose", "BOOKING").containsEntry("orderId", order.toString())
-                .containsEntry("idempotencyKey", key.toString()).hasSize(3);
+        assertThat(sent.metadata()).containsOnly(entry("system", "cp"), entry("purpose", "BOOKING"),
+                entry("cpOrderId", order.toString()), entry("customerId", LIV.toString()),
+                entry("quoteId", quoteOf(order)), entry("idempotencyKey", key.toString()));
         // Stripe wants at least 30 minutes, also on a retry 3 minutes later.
         assertThat(sent.expiresAt()).isBetween(
                 Instant.now().plus(Duration.ofMinutes(33)), Instant.now().plus(Duration.ofMinutes(34)));
@@ -233,8 +235,9 @@ class PaymentServiceTest extends PaymentTestBase {
         assertThat(sent.amount()).isEqualTo(new Money(10_000, "USD"));
         assertThat(sent.successUrl()).isEqualTo("http://localhost:5173/premium/result");
         assertThat(sent.cancelUrl()).isEqualTo("http://localhost:5173/premium/result?cancelled=true");
-        assertThat(sent.metadata()).containsEntry("purpose", "PREMIUM")
-                .containsEntry("subscriptionId", subscription.toString());
+        assertThat(sent.metadata()).containsOnly(entry("system", "cp"), entry("purpose", "PREMIUM"),
+                entry("subscriptionId", subscription.toString()),
+                entry("idempotencyKey", sent.idempotencyKey().toString()));
         assertThat(checkout.checkoutUrl()).startsWith("https://stripe.example/");
         assertThat(checkout.checkoutExpiresAt()).isBetween(
                 Instant.now().plus(Duration.ofMinutes(29)), Instant.now().plus(Duration.ofMinutes(30)));

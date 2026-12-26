@@ -192,6 +192,38 @@ class StripeWebhookFlowTest extends PaymentTestBase {
         assertThat(attempt(key)).isEqualTo("PENDING");
     }
 
+    /** Both teams use one Stripe account, so we get Team 11's messages too (contract 7i). */
+    @Test
+    void aMessageAboutTeam11sOwnPaymentChangesNothing() throws Exception {
+        for (String message : new String[] {pays("evt_1", 12_600), expired("evt_2"), declined("evt_3", "card_declined", null)}) {
+            // Even one that names our own page and order.
+            send(message.replace("\"system\":\"cp\"", "\"system\":\"pp\"")).andExpect(status().isOk());
+        }
+        assertThat(attempt(key)).isEqualTo("PENDING");
+        assertThat(orderStatus(order)).isEqualTo("DRAFT");
+        assertThat(commands(order)).isZero();
+        assertThat(events()).isZero();
+    }
+
+    @Test
+    void norWhenOurPageWasNeverSavedAndOnlyTheKeyMatches() throws Exception {
+        pageNeverSaved();
+        for (String message : new String[] {pays("evt_1", 12_600), expired("evt_2"), declined("evt_3", "card_declined", null)}) {
+            send(message.replace("\"system\":\"cp\"", "\"system\":\"pp\"")).andExpect(status().isOk());
+        }
+        assertThat(attempt(key)).isEqualTo("CREATED");
+        assertThat(orderStatus(order)).isEqualTo("DRAFT");
+        assertThat(events()).isZero();
+    }
+
+    /** Pages opened before 26 Dec have no {@code system} label. Their saved id is enough. */
+    @Test
+    void anOlderPageWithoutTheLabelIsStillFoundByItsId() throws Exception {
+        send(pays("evt_1", 12_600).replace("\"system\":\"cp\",", "")).andExpect(status().isOk());
+        assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
+        assertThat(orderStatus(order)).isEqualTo("PAID");
+    }
+
     @Test
     void anAttemptWhosePageWasNeverSavedIsFoundByItsKey() throws Exception {
         pageNeverSaved();
@@ -326,9 +358,12 @@ class StripeWebhookFlowTest extends PaymentTestBase {
     /** As {@code PaymentService} gives it to Stripe, which sends it back in every message about the payment. */
     private String metadata() {
         return subscription == null
-                ? "{\"purpose\":\"BOOKING\",\"orderId\":\"%s\",\"idempotencyKey\":\"%s\"}".formatted(order, key)
-                : "{\"purpose\":\"PREMIUM\",\"subscriptionId\":\"%s\",\"idempotencyKey\":\"%s\"}"
-                        .formatted(subscription, key);
+                ? """
+                {"system":"cp","purpose":"BOOKING","cpOrderId":"%s","customerId":"%s","quoteId":"%s","idempotencyKey":"%s"}\
+                """.formatted(order, LIV, quoteOf(order), key)
+                : """
+                {"system":"cp","purpose":"PREMIUM","subscriptionId":"%s","idempotencyKey":"%s"}\
+                """.formatted(subscription, key);
     }
 
     private static String event(String id, String type, String object) {

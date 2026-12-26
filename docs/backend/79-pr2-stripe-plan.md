@@ -97,6 +97,10 @@ waiting "please book" command, and the customer sees `AWAITING_PP`. The frontend
   never saved) must also name the same purpose and the same order or purchase, else it is ignored and logged as an error.
 - Cause = `code: decline_code`. Lost, stolen and fraud declines show only `card_declined` (decided 21 Dec).
 - A message without our metadata (for example from `stripe trigger`) is answered 200 and ignored.
+- **Labels we put on every payment** (contract 7i, 26 Dec): `system` = `cp`, `purpose`, `cpOrderId` or `subscriptionId`, and
+  `idempotencyKey`; a booking also has `customerId` and `quoteId`. Both teams use one Stripe account, so a message with
+  another `system` (Team 11's `pp`) is answered 200 and ignored, before anything is looked up. A page opened before
+  26 Dec has no `system` label: its messages still count when they name the page id we saved, but not by the key alone.
 
 ## 4. Global constraints
 
