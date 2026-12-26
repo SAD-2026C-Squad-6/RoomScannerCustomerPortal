@@ -993,7 +993,11 @@ eligibility"), PP-RATING-S01.
 ```
 
 **Open (waiting for Team 11's answer):** PP sends **every** field above also when `eligible` is `false`. If one is missing, CP
-can't check the answer and refuses the review with `502 PARTNER_UNAVAILABLE`.
+can't check the answer and refuses the review.
+
+**What the customer's browser gets** (only between CP's backend and its own pages; PP receives no error for it):
+- an incomplete or unusable answer, an error from PP other than `NOT_FOUND`, or PP can't be reached: `502 REVIEW_ELIGIBILITY_UNAVAILABLE`;
+- no answer within 5 seconds: `504 PARTNER_TIMEOUT`.
 
 **Decided:**
 - The operation above (`booking.eligibility.get`); PP returns `eligibleFrom` and `timeZone`, not the full stay dates.
