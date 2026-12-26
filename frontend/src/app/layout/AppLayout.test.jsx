@@ -48,6 +48,16 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Google result under the sign-out screen', () => {
+  it('requires a manual retry after the sign-out delay on the Google path', async () => {
+    server.use(http.post(API_BASE_URL + API_PATHS.auth.logout, () =>
+      new HttpResponse(null, { status: 503, headers: { 'Retry-After': '30' } })))
+    signIn()
+    renderApp('/register')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out and continue with Google' }))
+    expect((await screen.findByRole('button', { name: /Try again in/ })).disabled).toBe(true)
+    expect(useAuthStore.getState().accessToken).not.toBeNull()
+  })
+
   it('continues to Google exactly once after a recoverable sign-out failure on register', async () => {
     const start = vi.spyOn(authService, 'startGoogle').mockImplementation(() => {})
     let calls = 0
