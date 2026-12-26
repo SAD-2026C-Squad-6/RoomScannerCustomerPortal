@@ -1,24 +1,40 @@
 package com.roomscanner.cp.eventnotification.service;
 
 import com.roomscanner.cp.eventnotification.api.ActivationQueueApi;
+import com.roomscanner.cp.shared.email.EmailSender;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import java.time.Duration;
+import java.time.Instant;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.stereotype.Component;
 
-/** Like the #88 timer, replace with the common job runner once it owns these rows. */
-@Configuration(proxyBeanMethods = false)
-@EnableScheduling
-@ConditionalOnProperty(name = "cp.notifications.activation-timer", havingValue = "true", matchIfMissing = true)
+/** A private single worker keeps blocking mail off the scheduler used by payment sweeps. */
+@Component
+@ConditionalOnProperty(name = "cp.notifications.activation-enabled", havingValue = "true")
 class NotificationActivationTimer {
     private final ActivationQueueApi queue;
+    private final EmailSender sender;
+    private final ThreadPoolTaskScheduler worker = new ThreadPoolTaskScheduler();
 
-    NotificationActivationTimer(ActivationQueueApi queue) {
+    NotificationActivationTimer(ActivationQueueApi queue, EmailSender sender) {
+        this.sender = sender;
         this.queue = queue;
     }
 
-    @Scheduled(initialDelay = 5000, fixedDelay = 1000)
-    void deliver() {
-        queue.deliverPending(10);
+    @PostConstruct
+    void start() {
+        // Keep existing outbox rows untouched on a machine with only the logging stub.
+        if (sender.simulated()) return;
+        worker.setThreadNamePrefix("activation-mail-");
+        worker.initialize();
+        worker.scheduleWithFixedDelay(() -> queue.deliverPending(10),
+                Instant.now().plusSeconds(5), Duration.ofSeconds(1));
+    }
+
+    @PreDestroy
+    void stop() {
+        worker.shutdown();
     }
 }

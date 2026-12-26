@@ -70,13 +70,16 @@ HMAC key to reconstruct the same link for a retry, verifies the digest and curre
 EmailSender. All replicas need the same persistent CP_ACTIVATION_KEY. Changing it while jobs are outstanding
 prevents reconstruction. Drain jobs before rotation. Already delivered links are checked against their hashes.
 
-The timer calls ActivationQueueApi every second after the previous round, up to ten jobs per round.
-Set cp.notifications.activation-timer=false only when a test or another runner handles this queue.
+Activation resend and its worker default to off. Set CP_NOTIFICATIONS_ACTIVATION_ENABLED=true on the backend
+only after #111 provides a working sandbox sender and the team has agreed which runner owns activation jobs.
+A disabled or simulated sender returns 503 before the account lookup for any well-formed address and keeps
+the previous link valid. The private mail worker calls ActivationQueueApi one second after the previous
+round, up to ten jobs per round. Slow SMTP does not occupy the scheduler used by Stripe sweeps.
 A claim lasts two minutes. Failures retry after 1, 5, 15 and 60 seconds, up to five delivery attempts.
 A terminal row has delivered_at set. Check last_error for LINK_INACTIVE or DELIVERY_UNCONFIRMED.
 An in-flight email may contain an already superseded link. A lost SMTP acknowledgement can cause duplicate
 copies of one link. Only one link can activate the account. Never log email addresses, links or provider errors.
-The logging sender on dev acknowledges without sending. Real delivery requires #88 / PR #111 and SMTP configuration.
+When combining with #111 keep its removal of LoggingEmailSender. Verify delivery against local SMTP before enabling it elsewhere.
 
 ## Verification and handoff
 

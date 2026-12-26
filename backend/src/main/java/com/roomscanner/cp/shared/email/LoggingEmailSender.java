@@ -15,6 +15,9 @@ class LoggingEmailSender implements EmailSender {
     private static final Logger log = LoggerFactory.getLogger(LoggingEmailSender.class);
 
     @Override
+    public boolean simulated() { return true; }
+
+    @Override
     public void send(String to, EmailTemplate template, Map<String, String> data) {
         log.info("Email stub: {} not sent", template);
     }

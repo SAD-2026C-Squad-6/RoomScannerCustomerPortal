@@ -53,7 +53,7 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(properties = {"cp.auth.origin=https://portal.test", "cp.notifications.activation-timer=false"})
+@SpringBootTest(properties = {"cp.auth.origin=https://portal.test", "cp.notifications.activation-enabled=true"})
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 class AuthFlowTest {
@@ -96,6 +96,8 @@ class AuthFlowTest {
     @MockitoSpyBean ProfileRepository profileRows;
     @MockitoSpyBean com.roomscanner.cp.account.repository.AvatarStore avatars;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
+    // Tests drive queue delivery explicitly, including retries and obsolete messages.
+    @MockitoBean(name = "notificationActivationTimer") Object activationTimer;
     @MockitoBean EmailSender sender;
     @MockitoBean software.amazon.awssdk.services.s3.S3Client storage;
     final AtomicReference<String> activation = new AtomicReference<>();
@@ -161,6 +163,22 @@ class AuthFlowTest {
         var session = credentials(mvc.perform(write("/auth/login").content(LOGIN)));
         bootstrap();
         return session;
+    }
+
+    @Test
+    void noPartnerRestBypassAndOnlyExactStripePostSkipsBrowserChecks() throws Exception {
+        for (String path : java.util.List.of("/booking-outcomes", "/webhooks/stripe/")) {
+            mvc.perform(post(path).secure(true).header("Origin", ORIGIN))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+            mvc.perform(post(path).secure(true).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        }
+        mvc.perform(put("/webhooks/stripe").secure(true).header("Origin", ORIGIN))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        // Before the webhook lands this is denied by default. Afterwards Stripe must reject the missing signature.
+        mvc.perform(post("/webhooks/stripe").secure(true).contentType("application/json").content("{}"))
+                .andExpect(status().is4xxClientError())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).doesNotContain("CSRF_INVALID"));
     }
 
     @Test
@@ -299,6 +317,19 @@ class AuthFlowTest {
 
         void due() {
             db.update("UPDATE core_outbox SET available_at=now() WHERE aggregate_type='ACTIVATION_TOKEN'");
+        }
+
+        @Test
+        void simulatedSenderCannotReplaceAnExistingLinkOrRevealAnAccount() throws Exception {
+            register();
+            ageLink();
+            doReturn(true).when(sender).simulated();
+            for (String email : java.util.List.of(REQUEST, REQUEST.replace("Case", "missing"))) {
+                mvc.perform(write(PATH).content(email)).andExpect(status().isServiceUnavailable())
+                        .andExpect(jsonPath("$.code").value("AUTH_DEPENDENCY_UNAVAILABLE"));
+            }
+            assertThat(jobs()).isZero();
+            activate();
         }
 
         @Test
@@ -822,6 +853,8 @@ class AuthFlowTest {
         var delete = ArgumentCaptor.forClass(DeleteObjectRequest.class);
         verify(storage).putObject(put.capture(), any(RequestBody.class));
         verify(storage).deleteObject(delete.capture());
+        assertThat(put.getValue().overrideConfiguration().orElseThrow().apiCallTimeout())
+                .contains(java.time.Duration.ofSeconds(5));
         assertThat(delete.getValue().key()).isEqualTo(put.getValue().key()).isNotEqualTo(key);
         assertThat(delete.getValue().bucket()).isEqualTo(put.getValue().bucket());
     }

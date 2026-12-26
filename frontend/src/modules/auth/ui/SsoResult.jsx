@@ -5,6 +5,7 @@ import { useProfileStore } from '../../../shared/state/profileStore'
 import { Button } from '../../../shared/ui'
 import { useSsoResult } from '../hooks/useSsoResult'
 import { EMPTY_PERSONAL } from '../utils/accountRules'
+import { AuthShell } from './AuthShell'
 import { GoogleButton } from './GoogleButton'
 import { PersonalFields } from './PersonalFields'
 
@@ -18,8 +19,7 @@ export function SsoResult() {
   if (view === 'done') return <Navigate to={ROUTES.home} replace />
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-4">
-      <h1 className="m-0">Continue with Google</h1>
+    <AuthShell eyebrow="Google account" title="Continue with Google">
       {view === 'working' && <p role="status">Signing you in…</p>}
       {view === 'result' && (
         <>
@@ -51,6 +51,6 @@ export function SsoResult() {
           <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Creating account…' : 'Create account'}</Button>
         </form>
       )}
-    </section>
+    </AuthShell>
   )
 }

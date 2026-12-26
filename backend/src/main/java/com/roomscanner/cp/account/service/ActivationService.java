@@ -3,12 +3,16 @@ package com.roomscanner.cp.account.service;
 import com.roomscanner.cp.account.dto.ActivationResend;
 import com.roomscanner.cp.account.repository.ActivationRepository;
 import com.roomscanner.cp.eventnotification.api.ActivationQueueApi;
+import com.roomscanner.cp.shared.email.EmailSender;
+import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.security.AuthRedis;
 import jakarta.validation.Validator;
 import java.time.Clock;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,9 +26,14 @@ class ActivationService implements ActivationInternalApi {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final Validator validator;
+    private final EmailSender sender;
+    private final boolean deliveryEnabled;
 
     ActivationService(AuthRedis redis, ActivationRepository activations, ActivationQueueApi queue,
-                      ActivationLinks links, TransactionTemplate tx, Clock clock, Validator validator) {
+                      ActivationLinks links, TransactionTemplate tx, Clock clock, Validator validator,
+                      EmailSender sender, @Value("${cp.notifications.activation-enabled:false}") boolean deliveryEnabled) {
+        this.sender = sender;
+        this.deliveryEnabled = deliveryEnabled;
         this.validator = validator;
         this.redis = redis;
         this.activations = activations;
@@ -42,6 +51,11 @@ class ActivationService implements ActivationInternalApi {
         if (email.length() > 254 || (!AccountValidation.validLocalEmail(email)
                 && !validator.validate(new ActivationResend(email)).isEmpty())) {
             throw AccountValidation.invalid("email", "invalid");
+        }
+        // Check before the account lookup. Leave the previous link valid even for an old pending account.
+        if (!deliveryEnabled || sender.simulated()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AUTH_DEPENDENCY_UNAVAILABLE",
+                    "Activation delivery is unavailable.");
         }
         var prepared = new AtomicBoolean();
         try {
