@@ -1,0 +1,114 @@
+package com.roomscanner.cp.review.repository;
+
+import static com.roomscanner.cp.review.api.ReviewReadErrorCode.*;
+
+import com.roomscanner.cp.review.api.ReviewReadException;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import jakarta.annotation.PreDestroy;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import org.flywaydb.core.Flyway;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Repository
+@Profile("reviews")
+public class ShardDirectory {
+    private final JdbcTemplate core;
+    private final String user;
+    private final String password;
+    private final Map<Integer, Pool> pools = new ConcurrentHashMap<>();
+
+    public ShardDirectory(JdbcTemplate core, @Value("${REVIEW_DB_USER}") String user,
+                          @Value("${REVIEW_DB_PASSWORD}") String password) {
+        this.core = core;
+        this.user = user;
+        this.password = password;
+    }
+
+    private record Endpoint(int number, String host, int port, String database) {}
+    private record Pool(Endpoint endpoint, HikariDataSource source, JdbcTemplate db) {}
+
+    public static int bucket(UUID provider) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(provider.toString().getBytes(StandardCharsets.UTF_8));
+            return hash[hash.length - 1] & 127;
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    public record Route(int number, int mapVersion, boolean writable) {}
+
+    public Route route(UUID provider) {
+        return core.query("""
+                SELECT b.shard_no,b.map_version,s.status FROM review_bucket_map b
+                JOIN review_shard s USING(shard_no) WHERE b.bucket=?
+                """, (rs, i) -> new Route(rs.getInt(1), rs.getInt(2), "ACTIVE".equals(rs.getString(3))),
+                bucket(provider)).stream().findFirst().orElseThrow(ShardDirectory::unavailable);
+    }
+
+    public List<Integer> writableShards() {
+        return core.queryForList("SELECT shard_no FROM review_shard WHERE status='ACTIVE'", Integer.class);
+    }
+
+    public <T> T read(int shard, Function<JdbcTemplate, T> operation) {
+        return transact(shard, true, operation);
+    }
+
+    public <T> T write(int shard, Function<JdbcTemplate, T> operation) {
+        return transact(shard, false, operation);
+    }
+
+    private <T> T transact(int shard, boolean readOnly, Function<JdbcTemplate, T> operation) {
+        var endpoint = core.query("""
+                SELECT shard_no,host,port,database_name FROM review_shard
+                WHERE shard_no=? AND (status='ACTIVE' OR ?)
+                """, (rs, i) -> new Endpoint(rs.getInt(1), rs.getString(2), rs.getInt(3), rs.getString(4)),
+                shard, readOnly).stream().findFirst().orElseThrow(ShardDirectory::unavailable);
+        Pool pool = pools.computeIfAbsent(shard, n -> connect(endpoint));
+        // Endpoint moves require an operator restart. Never send a query to a retired pool.
+        if (!endpoint.equals(pool.endpoint())) throw unavailable();
+        var tx = new TransactionTemplate(new DataSourceTransactionManager(pool.source()));
+        tx.setReadOnly(readOnly);
+        tx.setTimeout(8);
+        if (readOnly) tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        return tx.execute(status -> operation.apply(pool.db()));
+    }
+
+    private Pool connect(Endpoint endpoint) {
+        var config = new HikariConfig();
+        config.setJdbcUrl("jdbc:postgresql://" + endpoint.host() + ":" + endpoint.port() + "/"
+                + endpoint.database() + "?connectTimeout=2&socketTimeout=6");
+        config.setUsername(user);
+        config.setPassword(password);
+        config.setMaximumPoolSize(4);
+        config.setMinimumIdle(0);
+        config.setConnectionTimeout(2500);
+        config.setInitializationFailTimeout(-1);
+        var source = new HikariDataSource(config);
+        try {
+            Flyway.configure().dataSource(source).locations("classpath:db/migration/review-shard").load().migrate();
+            return new Pool(endpoint, source, new JdbcTemplate(source));
+        } catch (RuntimeException failure) {
+            source.close();
+            throw unavailable();
+        }
+    }
+
+    private static ReviewReadException unavailable() { return new ReviewReadException(REVIEW_READ_UNAVAILABLE); }
+
+    @PreDestroy
+    public void close() { pools.values().forEach(pool -> pool.source().close()); }
+}

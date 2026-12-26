@@ -1,0 +1,15 @@
+# Local two-shard stack. See docs/setup/reviews.md.
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: ${CP_REVIEW_PROFILES:-reviews}
+      CP_REVIEW_LOCAL_DIRECTORY: "true"
+      REVIEW_DB_NAME: ${REVIEW_DB_NAME:?Provide the review database name}
+      REVIEW_DB_USER: ${REVIEW_DB_USER:?Provide the review database user}
+      REVIEW_DB_PASSWORD: ${REVIEW_DB_PASSWORD:?Provide the review database password}
+      CP_REVIEW_CURSOR_KEY: ${CP_REVIEW_CURSOR_KEY:?Provide an independent base64 32-byte key}
+    depends_on:
+      review-shard-1:
+        condition: service_healthy
+      review-shard-2:
+        condition: service_healthy
