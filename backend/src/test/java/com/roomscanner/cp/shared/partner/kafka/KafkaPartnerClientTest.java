@@ -1,10 +1,12 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.search.service.SearchService;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.error.ErrorResponse.FieldIssue;
 import com.roomscanner.cp.shared.money.Money;
@@ -17,20 +19,27 @@ import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import javax.sql.DataSource;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -39,6 +48,9 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.ConfluentKafkaContainer;
@@ -54,10 +66,12 @@ class KafkaPartnerClientTest {
     private static final SearchQuery QUERY = new SearchQuery("VN-HCM", null, List.of("HOTEL"), List.of(), List.of(),
             LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20);
     private static final String NO_CITIES = "\"ok\":true,\"data\":{\"cities\":[]},\"error\":null";
+    private static final String WITHOUT_OK = "\"data\":{\"cities\":[]},\"error\":null";
 
     @Container
     static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
-            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+            .withStartupAttempts(2);   // Testcontainers can start its script too early ("Text file busy")
 
     @DynamicPropertySource
     static void broker(DynamicPropertyRegistry registry) {
@@ -103,8 +117,11 @@ class KafkaPartnerClientTest {
     }
 
     @Autowired PartnerClient partner;
+    @Autowired SearchService search;
     @Autowired PretendPp pp;
     @Autowired JdbcClient jdbc;
+    @Autowired DataSource database;
+    @Autowired PlatformTransactionManager transactions;
     @Autowired ObjectMapper json;
 
     @BeforeEach
@@ -172,7 +189,8 @@ class KafkaPartnerClientTest {
         UUID customer = UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99");
         pp.answer = request -> ok("""
                 {"quoteId":"q1","roomId":"r1","providerId":"p1","providerName":"Saigon Garden","roomName":"Twin",
-                 "roomType":"SINGLE_TWIN","images":["https://x/r.jpg"],"timeZone":"Asia/Ho_Chi_Minh","nights":2,"quantityAvailable":3,
+                 "roomType":"SINGLE_TWIN","images":["https://x/r.jpg"],"timeZone":"Asia/Ho_Chi_Minh",
+                 "nights":2,"quantityAvailable":3,
                  "price":{"subtotal":{"amount":14000,"currency":"USD"},"discount":{"amount":1400,"currency":"USD"},
                           "total":{"amount":12600,"currency":"USD"}},
                  "discountPolicy":{"packageId":"d1","version":1},"expiresAt":"2027-03-05T04:05:00Z"}""");
@@ -216,6 +234,40 @@ class KafkaPartnerClientTest {
     }
 
     @Test
+    void aPriceInAnotherCurrencyIsNotPassedOn() {
+        pp.answer = request -> ok("""
+                {"rooms":[{"roomId":"r1","branchId":"b1","name":"Deluxe Twin","quantityAvailable":3,
+                  "pricePerNight":{"amount":7000,"currency":"VND"},"images":[],"amenities":[],
+                  "premiumDiscount":null}],"nextCursor":null}""");
+
+        ApiException error = catchThrowableOfType(ApiException.class, () -> partner.providerRooms("p1", QUERY));
+
+        assertThat(error.code()).isEqualTo("PARTNER_UNAVAILABLE");
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status()));
+    }
+
+    /** An answer that breaks the envelope is still an answer: nobody waits longer, and we don't ask again. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"ok\":true,\"data\":null,\"error\":null", WITHOUT_OK})
+    void anUnusableAnswerEndsTheWaitAtOnceAndIsNotAskedAgain(String outcome) {
+        pp.answer = request -> outcome;
+        long start = System.nanoTime();
+
+        assertError(502, "PARTNER_UNAVAILABLE");
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status()));
+    }
+
+    @Test
+    void aSearchWithoutAnAnswerStaysATimeoutForTheCustomer() {
+        ApiException error = catchThrowableOfType(ApiException.class, () -> search.search(QUERY));
+
+        assertThat(error.status().value()).isEqualTo(504);
+        assertThat(error.code()).isEqualTo("PARTNER_TIMEOUT");
+    }
+
+    @Test
     void noAnswerGivesATimeoutAfterFiveSecondsAndTheResendRepeatsTheSameMessage() {
         long start = System.nanoTime();
         assertError(504, "PARTNER_TIMEOUT");
@@ -226,6 +278,53 @@ class KafkaPartnerClientTest {
         assertThat(pp.received).hasSize(2);
         assertThat(pp.received.get(1).value()).isEqualTo(pp.received.get(0).value());
         assertThat(pp.received.get(1).key()).isEqualTo(pp.received.get(0).key());
+    }
+
+    @Test
+    void anAnswerThatComesAfterTheCustomerLeftClosesTheRequest() {
+        CountDownLatch customerLeft = new CountDownLatch(1);
+        pp.answer = request -> {
+            waitFor(customerLeft);
+            return NO_CITIES;
+        };
+
+        assertError(504, "PARTNER_TIMEOUT");
+        customerLeft.countDown();
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status()));
+        assertThat(pp.received).hasSize(1); // answered before the first resend was due
+    }
+
+    /** The 5 s are for everything the customer waits for: saving the request, sending it, and the answer. */
+    @Test
+    void aBlockedSaveDoesntKeepTheCustomerLongerAndTheRequestIsStillSentLater() throws Exception {
+        pp.answer = request -> NO_CITIES;
+        try (Connection other = database.getConnection(); Statement lock = other.createStatement()) {
+            other.setAutoCommit(false);
+            lock.execute("LOCK TABLE kafka_request IN ACCESS EXCLUSIVE MODE");
+            try {
+                var asked = CompletableFuture.supplyAsync(
+                        () -> catchThrowableOfType(ApiException.class, () -> search.search(QUERY)));
+
+                assertThat(asked).succeedsWithin(Duration.ofSeconds(6)).satisfies(error -> {
+                    assertThat(error.status().value()).isEqualTo(504);
+                    assertThat(error.code()).isEqualTo("PARTNER_TIMEOUT");
+                });
+            } finally {
+                other.rollback();
+            }
+        }
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> "REPLIED".equals(status()));
+        assertThat(pp.received).hasSize(1);
+    }
+
+    /** The caller would hold a database connection for up to 5 s. */
+    @Test
+    void askingInsideATransactionIsRefused() {
+        assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(open -> partner.cities()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThat(pp.received).isEmpty();
     }
 
     @Test
@@ -253,6 +352,11 @@ class KafkaPartnerClientTest {
             pp.reply("not-one-of-our-ids", "catalogue.cities.list", NO_CITIES);
             pp.reply(UUID.randomUUID().toString(), "catalogue.cities.list", NO_CITIES);
             pp.reply(id, "catalogue.search", NO_CITIES); // our id, but another operation
+            pp.reply(id, "catalogue.search", WITHOUT_OK);
+            pp.reply(UUID.randomUUID().toString(), "catalogue.cities.list", WITHOUT_OK);
+            pp.raw("""
+                    {"schemaVersion":"1.0","messageId":"m","correlationId":"%s","operation":"catalogue.cities.list",
+                     "source":"sea:other","target":"sea:cp","sentAt":"2027-01-10T09:00:01Z",%s}""".formatted(id, WITHOUT_OK));
             pp.reply(id, "catalogue.cities.list", ok("""
                     {"cities":[{"cityId":"AU-SYD","name":"Sydney","countryCode":"AU","timeZone":"Australia/Sydney"}]}"""));
             return NO_CITIES; // the same reply once more: the first one counts
@@ -275,7 +379,15 @@ class KafkaPartnerClientTest {
     }
 
     private String status() {
-        return jdbc.sql("SELECT status FROM kafka_request").query(String.class).single();
+        return jdbc.sql("SELECT status FROM kafka_request").query(String.class).optional().orElse("NOT SAVED YET");
+    }
+
+    private static void waitFor(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String ok(String data) {

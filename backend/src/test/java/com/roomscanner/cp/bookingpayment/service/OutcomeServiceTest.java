@@ -12,6 +12,7 @@ import com.roomscanner.cp.shared.partner.BookingOutcomes.PayoutOutcome;
 import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
 import com.roomscanner.cp.shared.partner.BookingReplies;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
+import com.roomscanner.cp.shared.partner.PartnerClient.Inventory;
 import com.roomscanner.cp.shared.partner.UnfitOutcomeException;
 import java.time.Instant;
 import java.util.List;
@@ -239,7 +240,8 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(command()).isEqualTo("ACCEPTED");
 
         int errors = errorsIn(log);
-        replies.accepted(order, new BookingConfirmation(REF, order, "PENDING_APPROVAL", PAID_WITH, 1));
+        replies.accepted(order, new BookingConfirmation(REF, order, "PENDING_APPROVAL", PAID_WITH, 1,
+                new Inventory(1)));
         assertThat(booking()).isEqualTo("bkg_t_1 CONFIRMED v2");
         assertThat(errorsIn(log)).as("the same booking, so nothing to report").isEqualTo(errors);
     }
@@ -438,7 +440,8 @@ class OutcomeServiceTest extends PaymentTestBase {
 
     private void booked() {
         pay();
-        replies.accepted(order, new BookingConfirmation(REF, order, "PENDING_APPROVAL", PAID_WITH, 1));
+        replies.accepted(order, new BookingConfirmation(REF, order, "PENDING_APPROVAL", PAID_WITH, 1,
+                new Inventory(1)));
     }
 
     private boolean give(BookingOutcome news) {

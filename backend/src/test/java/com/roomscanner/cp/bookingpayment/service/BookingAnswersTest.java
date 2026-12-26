@@ -9,6 +9,7 @@ import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.BookingReplies;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.Inventory;
 import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import java.time.Duration;
@@ -173,20 +174,26 @@ class BookingAnswersTest extends PaymentTestBase {
 
     @ParameterizedTest
     @ValueSource(strings = {"another order", "no order", "another payment", "no payment", "no number", "blank number",
-            "number too long", "version 0", "already confirmed", "no status"})
+            "number too long", "version 0", "version 2", "version 99", "already confirmed", "no status", "no rooms",
+            "too few rooms", "too many rooms"})
     void anAnswerThatDoesNotFitAcceptsNothing(String problem) {
         pay("pi_t_1");
         BookingConfirmation bad = switch (problem) {
-            case "another order" -> new BookingConfirmation("bkg_t_1", UUID.randomUUID(), "PENDING_APPROVAL", "pi_t_1", 1);
-            case "no order" -> new BookingConfirmation("bkg_t_1", null, "PENDING_APPROVAL", "pi_t_1", 1);
-            case "another payment" -> new BookingConfirmation("bkg_t_1", order, "PENDING_APPROVAL", "pi_other", 1);
-            case "no payment" -> new BookingConfirmation("bkg_t_1", order, "PENDING_APPROVAL", null, 1);
+            case "another order" -> new BookingConfirmation("bkg_t_1", UUID.randomUUID(), "PENDING_APPROVAL", "pi_t_1", 1, rooms());
+            case "no order" -> new BookingConfirmation("bkg_t_1", null, "PENDING_APPROVAL", "pi_t_1", 1, rooms());
+            case "another payment" -> new BookingConfirmation("bkg_t_1", order, "PENDING_APPROVAL", "pi_other", 1, rooms());
+            case "no payment" -> new BookingConfirmation("bkg_t_1", order, "PENDING_APPROVAL", null, 1, rooms());
             case "no number" -> answer(null, 1);
             case "blank number" -> answer(" ", 1);
             case "number too long" -> answer("b".repeat(65), 1);
             case "version 0" -> answer("bkg_t_1", 0);
-            case "already confirmed" -> new BookingConfirmation("bkg_t_1", order, "CONFIRMED", "pi_t_1", 1);
-            case "no status" -> new BookingConfirmation("bkg_t_1", order, null, "pi_t_1", 1);
+            case "version 2" -> answer("bkg_t_1", 2);
+            case "version 99" -> answer("bkg_t_1", 99);
+            case "already confirmed" -> new BookingConfirmation("bkg_t_1", order, "CONFIRMED", "pi_t_1", 1, rooms());
+            case "no status" -> new BookingConfirmation("bkg_t_1", order, null, "pi_t_1", 1, rooms());
+            case "no rooms" -> reserved(null);
+            case "too few rooms" -> reserved(new Inventory(rooms().reserved() - 1));
+            case "too many rooms" -> reserved(new Inventory(rooms().reserved() + 1));
             default -> throw new AssertionError(problem);
         };
 
@@ -196,6 +203,7 @@ class BookingAnswersTest extends PaymentTestBase {
         assertThat(mirror()).isNull();
         replies.accepted(order, answer("b".repeat(64), 1));
         assertThat(state()).as("a good answer afterwards").isEqualTo("ACCEPTED / ACCEPTED");
+        assertThat(mirror()).as("so a later outcome with version 2 is newer").endsWith(" PENDING_APPROVAL 1 pi_t_1");
     }
 
     @Test
@@ -261,7 +269,17 @@ class BookingAnswersTest extends PaymentTestBase {
     }
 
     private BookingConfirmation answer(String bookingRef, long version) {
-        return new BookingConfirmation(bookingRef, order, "PENDING_APPROVAL", "pi_t_1", version);
+        return new BookingConfirmation(bookingRef, order, "PENDING_APPROVAL", "pi_t_1", version, rooms());
+    }
+
+    private BookingConfirmation reserved(Inventory rooms) {
+        return new BookingConfirmation("bkg_t_1", order, "PENDING_APPROVAL", "pi_t_1", 1, rooms);
+    }
+
+    /** As many rooms as the customer paid for. */
+    private Inventory rooms() {
+        return new Inventory(jdbc.queryForObject("SELECT quantity FROM booking_order WHERE order_id = ?", Integer.class,
+                order));
     }
 
     /** The order's status, then its command's status and error code. */

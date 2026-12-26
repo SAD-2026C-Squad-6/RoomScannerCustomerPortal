@@ -2,8 +2,10 @@ package com.roomscanner.cp.bookingpayment.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 
 import com.roomscanner.cp.bookingpayment.PaymentTestBase;
 import com.roomscanner.cp.bookingpayment.api.BookingPaymentApi;
@@ -13,9 +15,11 @@ import com.roomscanner.cp.bookingpayment.dto.PaymentResponse;
 import com.roomscanner.cp.bookingpayment.repository.PaymentAttemptRepository;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -43,7 +47,7 @@ class PaymentServiceTest extends PaymentTestBase {
     @MockitoSpyBean
     PaymentResults results;
 
-    @Autowired
+    @MockitoSpyBean
     PaymentAttemptRepository attempts;
 
     @Autowired
@@ -66,8 +70,9 @@ class PaymentServiceTest extends PaymentTestBase {
         assertThat(sent.idempotencyKey()).isEqualTo(key);
         assertThat(sent.successUrl()).isEqualTo("http://localhost:5173/payment/result?orderId=" + order);
         assertThat(sent.cancelUrl()).isEqualTo("http://localhost:5173/payment/result?orderId=" + order + "&cancelled=true");
-        assertThat(sent.metadata()).containsEntry("purpose", "BOOKING").containsEntry("orderId", order.toString())
-                .containsEntry("idempotencyKey", key.toString()).hasSize(3);
+        assertThat(sent.metadata()).containsOnly(entry("system", "cp"), entry("purpose", "BOOKING"),
+                entry("cpOrderId", order.toString()), entry("customerId", LIV.toString()),
+                entry("quoteId", quoteOf(order)), entry("idempotencyKey", key.toString()));
         // Stripe wants at least 30 minutes, also on a retry 3 minutes later.
         assertThat(sent.expiresAt()).isBetween(
                 Instant.now().plus(Duration.ofMinutes(33)), Instant.now().plus(Duration.ofMinutes(34)));
@@ -133,6 +138,18 @@ class PaymentServiceTest extends PaymentTestBase {
         pay(key);
         order = draft(Duration.ofMinutes(15));
         assertCode(400, "VALIDATION_FAILED", () -> pay(key));
+    }
+
+    /** Prices are only in USD since 24 Dec; an order from before, or a wrong one, never reaches Stripe. */
+    @Test
+    void anOrderInAnotherCurrencyCannotBePaid() {
+        jdbc.update("UPDATE booking_order SET currency = 'AUD' WHERE order_id = ?", order);
+        assertCode(409, "ORDER_EXPIRED", () -> pay(key));
+        assertThat(attemptsOf(order)).isZero();
+
+        attempts.insertForOrder(order, key, new Money(12_600, "AUD"), Instant.now()); // saved before this check
+        assertCode(409, "ORDER_EXPIRED", () -> pay(key));
+        assertThat(stripe.opened).isEmpty();
     }
 
     @Test
@@ -218,8 +235,9 @@ class PaymentServiceTest extends PaymentTestBase {
         assertThat(sent.amount()).isEqualTo(new Money(10_000, "USD"));
         assertThat(sent.successUrl()).isEqualTo("http://localhost:5173/premium/result");
         assertThat(sent.cancelUrl()).isEqualTo("http://localhost:5173/premium/result?cancelled=true");
-        assertThat(sent.metadata()).containsEntry("purpose", "PREMIUM")
-                .containsEntry("subscriptionId", subscription.toString());
+        assertThat(sent.metadata()).containsOnly(entry("system", "cp"), entry("purpose", "PREMIUM"),
+                entry("subscriptionId", subscription.toString()),
+                entry("idempotencyKey", sent.idempotencyKey().toString()));
         assertThat(checkout.checkoutUrl()).startsWith("https://stripe.example/");
         assertThat(checkout.checkoutExpiresAt()).isBetween(
                 Instant.now().plus(Duration.ofMinutes(29)), Instant.now().plus(Duration.ofMinutes(30)));
@@ -253,6 +271,56 @@ class PaymentServiceTest extends PaymentTestBase {
         assertThat(purchase(subscription)).isEqualTo("PAID | pi_t_2");
     }
 
+    // ---- A booking and a purchase never share a page (Minh, #150 review)
+
+    @Test
+    void aPurchaseCannotUseThePageOfABooking() {
+        UUID subscription = pendingPurchase(key);
+        pay(premiumKey()); // a browser that sends exactly the key Premium will make from its own
+
+        assertAlreadyUsed(() -> payPremium(subscription));
+
+        // The booking's page is paid: only the order is settled.
+        stripe.pay("cs_test_" + premiumKey(), "pi_t_1", 12_600, Instant.now());
+        assertCode(409, "ALREADY_PAID", () -> pay(premiumKey()));
+        assertThat(orderStatus(order)).isEqualTo("SENT");
+        assertAlreadyUsed(() -> payPremium(subscription));
+        assertThat(purchase(subscription)).isEqualTo("PENDING_PAYMENT");
+        assertThat(stripe.opened).hasSize(1);
+    }
+
+    @Test
+    void aBookingCannotUseThePageOfAPurchase() {
+        UUID subscription = pendingPurchase(key);
+        payPremium(subscription);
+
+        assertAlreadyUsed(() -> pay(premiumKey()));
+
+        stripe.pay("cs_test_" + premiumKey(), "pi_t_1", 10_000, Instant.now());
+        assertThat(payPremium(subscription)).isEqualTo(new PremiumCheckout(null, null));
+        assertThat(purchase(subscription)).isEqualTo("PAID | pi_t_1");
+        assertThat(orderStatus(order)).isEqualTo("DRAFT");
+        assertThat(attemptsOf(order)).isZero();
+    }
+
+    @Test
+    void aPurchaseCannotUseThePageOfAnotherPurchase() {
+        payPremium(pendingPurchase(key));
+        assertAlreadyUsed(() -> payPremium(UUID.randomUUID()));
+        assertThat(stripe.opened).hasSize(1);
+    }
+
+    @Test
+    void aPurchaseThatLosesTheRaceForItsKeyToABookingIsRefusedToo() {
+        UUID subscription = pendingPurchase(key);
+        pay(premiumKey());
+        // The booking is saved between our first look and our insert, so only the second look finds it.
+        doReturn(Optional.empty()).doCallRealMethod().when(attempts).findByKey(premiumKey());
+
+        assertAlreadyUsed(() -> payPremium(subscription));
+        assertThat(stripe.opened).hasSize(1);
+    }
+
     @Test
     void neitherMayRunInsideATransaction() {
         assertThatThrownBy(() -> transaction.execute(s -> pay(key)))
@@ -267,6 +335,11 @@ class PaymentServiceTest extends PaymentTestBase {
 
     private PremiumCheckout payPremium(UUID subscription) {
         return premiumPayments.paySubscription(new PaySubscriptionRequest(LIV, subscription, key));
+    }
+
+    /** The key Premium makes from the customer's (#33 §4.2). */
+    private UUID premiumKey() {
+        return UUID.nameUUIDFromBytes(("PREMIUM:" + key).getBytes(StandardCharsets.UTF_8));
     }
 
     private UUID paymentId(UUID ofKey) {
@@ -290,6 +363,13 @@ class PaymentServiceTest extends PaymentTestBase {
             })).toList();
             return List.of(running.get(0).get(), running.get(1).get());
         }
+    }
+
+    private static void assertAlreadyUsed(Callable<?> call) {
+        assertThatThrownBy(call::call).isInstanceOfSatisfying(ApiException.class, e -> {
+            assertThat(e.status().value()).isEqualTo(400);
+            assertThat(e.details().toString()).contains("already_used");
+        });
     }
 
     private static void assertCode(int status, String code, Callable<?> call) {

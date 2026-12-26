@@ -63,6 +63,29 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 
+## Try search
+
+Guests may call these three, so no sign-in is needed (#80). Search and room lists come from the partner (PP) stub
+until the Kafka link in Sprint 4. The stub holds the seed providers, and it refuses a check-in in the past, so pick
+dates after today:
+
+```bash
+curl http://localhost:8080/cities
+curl "http://localhost:8080/search?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12&amenities=FREE_WIFI,KITCHEN"
+curl "http://localhost:8080/providers/a0000000-0000-4000-8000-000000000004/rooms?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12"
+```
+
+- **The answer is PP's, unchanged:** same order, same fields, `nextCursor` for the next page (`pageSize` always 20,
+  contract §4, may be left out). CP checks only the shape: `cityId`, `checkIn` and `checkOut` are required. The date
+  rules are PP's.
+- **When PP fails:** no answer within 5 s gives `504 PARTNER_TIMEOUT`; PP's 401 or 5xx gives `502 PARTNER_UNAVAILABLE`;
+  the stub never fails like this, so `SearchServiceTest` covers these cases. PP's `INVALID_REQUEST` (e.g. a check-in in
+  the past) becomes `400 VALIDATION_FAILED` with PP's message and details; PP's 404 passes through unchanged.
+- **Speed limit:** 60 calls a minute per address to these three paths, then `429 SEARCH_RATE_LIMITED` with
+  `Retry-After`. To see it, start with a limit of 3 (`CP_SEARCH_GUEST_LIMIT=3 ./mvnw spring-boot:run`, PowerShell:
+  `$env:CP_SEARCH_GUEST_LIMIT = "3"`) and call `/cities` four times. Behind nginx (the Docker stack) the
+  visitor's own address is counted; an `X-Forwarded-For` header sent straight to the backend is ignored.
+
 ## Try a payment
 
 **Without Stripe (the `dev` profile).** Nothing to set up. Payments for bookings and Premium go straight to the result page
@@ -104,7 +127,11 @@ itself at that moment, so a paid booking is still recorded. How it works:
 pay: the booking waits for approval and is confirmed 10 seconds later. Cancel it, and the money is back after 5 more seconds.
 `CP_PARTNER_STUB_CONFIRM_AFTER` and `CP_PARTNER_STUB_PAYOUT_AFTER` change the two waits, e.g. `60s`. The stub forgets its
 quotes and bookings when the backend stops: pay before you restart it, and don't expect a decision on an older booking.
-Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice.
+Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice. If the backend stops right after a
+payment or a cancel request, before the stub has answered, that order or request keeps waiting for good: the stub saves no
+message, so there is nothing to send again and the step for `UNKNOWN` below doesn't help. Book again. This can't happen with
+Kafka (below), where the message is saved together with the payment or the request, so the joint test and the demo always run
+with Kafka.
 
 **With the local broker.** Our messages really go over Kafka, but until the fake PP (#118) is ready nobody answers them, not
 even the question for the price. So for now you can only watch them; `KafkaBookingTest` plays PP and shows the whole way.
@@ -127,18 +154,27 @@ even the question for the price. So for now you can only watch them; `KafkaBooki
 
 A paid booking is sent within a second. Without an answer it is sent again after 6, 3 and 9 seconds, then every minute, 64
 times in all, always as the same message. If you killed the backend instead of stopping it with Ctrl+C, it reads answers only
-after 45 seconds: Kafka first waits for the old one.
+after 45 seconds: Kafka first waits for the old one. While Kafka itself is down, a booking waits and loses no try.
 
 A cancellation goes the same way, as `booking.cancel`. PP's decisions come on `booking.outcome`, the money on `payout.status`,
 and we answer both on `cp.responses`. A message that doesn't fit our booking changes nothing: it is set aside in the table
 `inbox_message` with status `QUARANTINED` and the reason in `last_error`, and the log has an error.
 
-**When PP never answers,** the log says `Order … is paid, but we don't know if PP booked it`, and the order becomes `UNKNOWN`.
-Ask PP. If they don't have the booking, send the same message once more:
+**When an order becomes `UNKNOWN`,** the customer has paid, but we don't know if PP booked the rooms. The log says so, with the
+reason. `kafka_request` shows which of the two happened:
+
+- `FAILED`: PP never answered.
+- `REPLIED`: PP answered, but we couldn't use the answer (a wrong version, another payment, not the rooms that were paid, a
+  number that isn't a whole number, or no `ok`).
+  When we could read it, it is kept in `booking_command.response_snapshot`.
+
+Never reset the database for this: it would lose a paid order. Ask PP first, so that they can repair their side. Then send the
+same message once more. It has the same ids, so PP can't book twice, and a good answer settles the order as usual:
 
 ```sql
-UPDATE kafka_request SET status = 'PENDING', next_retry_at = now(), attempt_count = 63
-WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status = 'FAILED';
+UPDATE kafka_request SET status = 'PENDING', replied_at = NULL, next_retry_at = now(), attempt_count = 63
+WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status IN ('FAILED', 'REPLIED')
+  AND EXISTS (SELECT 1 FROM booking_order WHERE order_id = aggregate_key::uuid AND status = 'UNKNOWN');
 ```
 
 For a cancellation that PP never answered, use `'booking.cancel'` instead.
@@ -218,6 +254,8 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
 - Codes the handler uses on its own: `VALIDATION_FAILED` (400), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404),
   `METHOD_NOT_ALLOWED` (405, with the `Allow` header), `INTERNAL_ERROR` (500; the cause goes to the log, never to
   the response).
+- Codes for a failing partner, in `CommonErrorCodes`: `PARTNER_TIMEOUT` (504) and `PARTNER_UNAVAILABLE` (502). Search
+  uses them; quotes can too.
 - **When the client must wait** (423 `ACCOUNT_LOCKED`, throttling): `throw new ApiException(...).retryAfter(duration);`
   adds `Retry-After` in seconds.
 

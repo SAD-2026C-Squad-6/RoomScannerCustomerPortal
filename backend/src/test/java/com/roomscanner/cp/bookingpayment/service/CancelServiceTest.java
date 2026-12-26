@@ -18,6 +18,7 @@ import com.roomscanner.cp.shared.partner.BookingReplies;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
 import com.roomscanner.cp.shared.partner.PartnerClient.CancelConfirmation;
 import com.roomscanner.cp.shared.partner.PartnerClient.CancelRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.Inventory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -355,7 +356,8 @@ class CancelServiceTest extends PaymentTestBase {
 
     private void booked() {
         pay();
-        replies.accepted(order, new BookingConfirmation("bkg_t_1", order, "PENDING_APPROVAL", "pi_t_1", 1));
+        replies.accepted(order, new BookingConfirmation("bkg_t_1", order, "PENDING_APPROVAL", "pi_t_1", 1,
+                new Inventory(1)));
     }
 
     private void asked() {

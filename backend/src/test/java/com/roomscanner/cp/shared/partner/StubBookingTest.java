@@ -124,7 +124,7 @@ class StubBookingTest {
     /** Pays a new order and waits until the stub has answered. */
     private String paidBooking() {
         String id = orders.create(LIV, new CreateOrderRequest("a0000000-0000-4000-8000-000000000001",
-                "room-saigon-river-twin", CHECK_IN, CHECK_IN.plusDays(2), 1, 2, 0)).orderId().toString();
+                "b0000000-0000-4000-8000-000000000001", CHECK_IN, CHECK_IN.plusDays(2), 1, 2, 0)).orderId().toString();
         payments.payOrder(LIV, id, UUID.randomUUID()); // the pretend Stripe pays after 3 s
         await().atMost(Duration.ofSeconds(10))
                 .until(() -> "PENDING_APPROVAL".equals(pages.order(LIV, id).status()));

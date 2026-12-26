@@ -191,7 +191,8 @@ a link here; this page has no extra banner for it (§2.4).
 ### 5.2 Premium checkout — `/premium/checkout` (wireframe §10 frame 2)
 
 **PremiumCheckoutPage** shows `PaymentCheckout` in Premium mode, with `PREMIUM_PLAN` from Membership as a prop:
-plan "Premium membership", "USD 100 / year", "valid 12 months", total USD 100.
+plan "Premium membership", "$100 / year", "valid 12 months", total $100. The label comes from the price in US cents
+(`{ amount: 10000, currency: 'USD' }`), so the two always agree.
 
 ```
 POST /subscriptions
@@ -249,7 +250,7 @@ the whole flow can be clicked through. Mock state is kept in sessionStorage, so 
 Same key again → the same `checkoutUrl`; a new key while open → 409 `PAYMENT_IN_PROGRESS`; no key → 400.
 
 **Premium:** starts `STANDARD`. After `POST /subscriptions`, `GET /subscriptions/me` returns `PENDING_PAYMENT` twice,
-then `PREMIUM` for one year (USD 100). Same key → same purchase; a new key while pending → 409; no key → 400.
+then `PREMIUM` for one year ($100). Same key → same purchase; a new key while pending → 409; no key → 400.
 
 Buying Premium sends no id, so the case is chosen with `premiumCase` at the top of `membership.js`
 (in a test: `setMockPremiumCase()`):

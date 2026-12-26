@@ -20,8 +20,8 @@ import org.springframework.stereotype.Repository;
 public class PaymentAttemptRepository {
 
     /** What a payment needs from its order. */
-    public record OrderToPay(UUID orderId, String status, Money total, Instant expiresAt, String providerName,
-            String roomName) {}
+    public record OrderToPay(UUID orderId, String quoteId, String status, Money total, Instant expiresAt,
+            String providerName, String roomName) {}
 
     private static final String GATEWAY = "STRIPE_SANDBOX";
 
@@ -36,13 +36,13 @@ public class PaymentAttemptRepository {
     /** Locks the order until the transaction ends, so two payments of one order are checked one after the other. */
     public Optional<OrderToPay> lockOrder(UUID orderId, UUID customerId) {
         return jdbc.sql("""
-                SELECT order_id, status, total_minor, currency, quote_expires_at,
+                SELECT order_id, quote_id, status, total_minor, currency, quote_expires_at,
                        room_snapshot ->> 'providerName' AS provider_name, room_snapshot ->> 'roomName' AS room_name
                   FROM booking_order WHERE order_id = :orderId AND customer_id = :customerId FOR UPDATE
                 """)
                 .param("orderId", orderId).param("customerId", customerId)
-                .query((rs, n) -> new OrderToPay(rs.getObject("order_id", UUID.class), rs.getString("status"),
-                        new Money(rs.getLong("total_minor"), rs.getString("currency")),
+                .query((rs, n) -> new OrderToPay(rs.getObject("order_id", UUID.class), rs.getString("quote_id"),
+                        rs.getString("status"), new Money(rs.getLong("total_minor"), rs.getString("currency")),
                         instant(rs, "quote_expires_at"), rs.getString("provider_name"), rs.getString("room_name")))
                 .optional();
     }

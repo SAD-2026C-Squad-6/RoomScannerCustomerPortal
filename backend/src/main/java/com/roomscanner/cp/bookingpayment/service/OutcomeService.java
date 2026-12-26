@@ -192,7 +192,7 @@ class OutcomeService implements BookingOutcomes {
             return order;
         }
         check(orders.insertBooking(order.orderId(), new BookingConfirmation(ref, order.orderId(), "PENDING_APPROVAL",
-                news.originalPaymentRef(), 0)), "bookingRef", "belongs to another order");
+                news.originalPaymentRef(), 0, null)), "bookingRef", "belongs to another order");
         orders.setStatus(order.orderId(), "ACCEPTED", null, json.writeValueAsString(news));
         log.info("Order {} is booked at PP: its news came before the answer", order.orderId());
         return orders.lockOrder(order.orderId()).orElseThrow();
