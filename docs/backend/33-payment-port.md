@@ -183,16 +183,20 @@ to the browser (`markCheckoutOpened`, #84).
     page expired unpaid (`checkout.session.expired` → `recordFailure`). A past `checkoutExpiresAt` alone proves
     nothing: the customer can pay at minute 29 and the webhook arrive at minute 36 (Minh's case, #70);
   - **if `checkout_opened_at` is not set:** for **35 minutes** from its creation.
-- **A retry with the same key recovers the attempt while that is still possible.** With a recorded page, Payment asks
-  Stripe for that page again. Without one, Payment tries to open it only in the first **3 minutes** after the purchase
-  was created (`OPEN_WITHIN`, #150): it asks Stripe with the same idempotency key, gets the same session if one was
-  created, and Premium records the link then. A later retry gets no page, and the attempt ends as `checkout_not_opened`.
-  "Unpaid" is never inferred from a timeout or a
-  502 alone; only the 35-minute rule below, or Stripe's own `checkout.session.expired`, ends a purchase.
-- **Test for #79 part 2 (lost response):** Stripe creates the session but the answer is lost (CP returns 502); the
-  retry with the same key returns the same page and sets `checkout_opened_at`; no second session is created.
+- **Trying again with the same key** (built in #150):
 
-  After those 35 minutes a row with no page is marked `FAILED` (`checkout_not_opened`) and the new purchase starts.
+  | The purchase | What happens |
+  |---|---|
+  | Has a recorded page | Payment asks Stripe for that page again. |
+  | Has none, up to **3 minutes** after the first try (`OPEN_WITHIN`) | Payment asks Stripe with the same idempotency key and gets the same session if one was created. Premium records the link then. |
+  | Has none, **later than that** | The purchase ends at once: `FAILED` (`checkout_not_opened`), without a page. The customer never got a link, so nothing was paid, and a new key can start another purchase immediately. |
+
+- **Another key**, while a purchase without a page is still pending, gets the 409 until that purchase is 35 minutes old. Then
+  the old row is marked `FAILED` (`checkout_not_opened`) and the new purchase starts.
+- **"Unpaid" is never inferred from a timeout or a 502 alone.** A purchase **with** a recorded page ends only when Stripe says
+  so. One **without** can also end through the late retry above, another key after 35 minutes, or the sweep below.
+- **Test for #79 part 2 (lost response):** Stripe creates the session but the answer is lost (CP returns 502); the
+  retry with the same key within 3 minutes returns the same page and sets `checkout_opened_at`; no second session is created.
 - **Why 35, not 30:** the Stripe session (if Stripe did create one before a crash, §4.3) is created a moment *after*
   the row and lives 30 minutes. 35 minutes is safely past that, so a row Premium gives up on can never still be paid.
 - **Payment:** a sweep every 5 minutes marks attempts still `CREATED` (no `checkout_session_id`) more than 35 minutes
@@ -315,6 +319,8 @@ stub calls `PremiumApi`, so that PR either comes together with Edward's first `P
   attempts left `CREATED`. Edward updates the 409 rule in #34 §4.2 to match.
 - §4.5 (22 Dec, Minh's #70 review): a purchase whose Stripe page was opened blocks until the payment result is known;
   the 35 minutes only apply to a purchase with no page (as built in #84).
+- §4.5 (26 Dec, Minh's #70 review): the same key more than 3 minutes after a first try without a page ends the purchase at
+  once; the 35 minutes are for another key (as built in #150).
 
 ## 10. Follow-ups outside this card
 

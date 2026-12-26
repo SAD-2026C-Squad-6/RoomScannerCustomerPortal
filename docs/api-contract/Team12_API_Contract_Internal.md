@@ -833,6 +833,9 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 //     creation. After that it is closed as FAILED with failureReason "checkout_not_opened", and the new purchase starts.
 //   Read GET /subscriptions/me.
 // Resume only with that purchase's original key. If it was lost, show the pending state and offer Check again.
+// If the first try never opened a page, the original key can still open it for 3 minutes. After that the same key ends
+// the purchase as FAILED ("checkout_not_opened"), without a page: nothing was paid, and a new key can start another one
+// at once.
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
 // Recheck GET /subscriptions/me. Retry this same purchase explicitly with the original key only.
 // Reconcile any uncertain Session before another purchase. A 502 does not establish payment failure.
