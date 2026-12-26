@@ -83,7 +83,8 @@ record SuggestedProvider(
 ) {}
 record BookingInfo(
     UUID orderId, String bookingRef,                   // bookingRef is null when a paid order was rejected
-    BookingStatus bookingStatus, PayoutStatus returnPayoutStatus   // null when no money goes back
+    BookingStatus bookingStatus, PayoutStatus returnPayoutStatus,  // null when no money goes back
+    String cancellationStatus                          // REJECTED = PP refused the cancellation, otherwise null (23 Dec)
 ) {}
 record SubscriptionInfo(LocalDate activeTo) {}
 
@@ -233,7 +234,8 @@ enum EmailTemplate { BOOKING_CONFIRMED, PREMIUM_EXPIRED }
 2. **Send, after the commit.** `deliverPending` takes the outbox rows that are due and calls the pusher or the email
    sender. Nothing is sent inside the caller's transaction.
 3. **Retry** as in the WebSocket plan: after 1, 5, 15 and 60 seconds. After the fifth failure the row is `FAILED` and
-   kept. The notice stays in the inbox.
+   kept. The notice stays in the inbox. A failed attempt is saved in a new transaction, after the failed one is undone;
+   saved in the same one, it would be lost and the notice tried forever.
 
 | `delivery_status` | Meaning |
 |---|---|
