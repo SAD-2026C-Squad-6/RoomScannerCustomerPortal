@@ -28,8 +28,8 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | **NotificationsPage** | `/notifications` | `NotificationList` (Notification) | §05 | `GET /notifications`, `POST /notifications/{notificationId}/read`, `GET /cities` |
 | *(every page)* | — | `NotificationBell`, `NotificationToasts` (Notification), in `AppLayout` | §09: live message | `GET /notifications`, `WS /ws/notifications` |
 
-- All these pages need a signed-in customer (`RequireSignedIn`). `/events` is outside that guard today and moves
-  inside it.
+- All these pages need a signed-in customer (`RequireSignedIn`). `/events` and `/events/:eventId` are inside that
+  guard since card #137.
 - The *(new)* routes are added to `routes.js` and `routeConfig.jsx` in Sprint 3, with the pages.
 - **Write review** in My bookings (#45) opens `/reviews` today. It changes to `/reviews/new?bookingRef=…`.
 
@@ -58,13 +58,17 @@ The placeholder `RatingStats` is removed once #45 is merged: the Provider module
 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
-| UI | **EventList** | City and date filter, **All** / **Favorites**, the cards, **Load more** | EventsPage |
-| UI | **EventCard** | Dates, city, name, **Favorite** / **Favorited**; opens the details | EventList |
+| UI | **EventList** | Puts the page together: the filters, the cards, **Load more** | EventsPage |
+| UI | **EventFilters** | **All** / **Favorites**, city and date | EventList |
+| UI | **EventCard** | Dates, city, name, "Cancelled" label, favourite button; the name opens the details | EventList |
 | UI | **EventDetails** | Dates, location, description, favourite button, **Search stays in [city]** | EventDetailPage |
+| UI | **FavoriteButton** | **Favorite** / **Favorited**, with its own error message | EventCard, EventDetails |
 | UI | **UpgradePrompt** | "Upgrade to Premium to view events" + a link to `/premium` | EventList, EventDetails |
 | Hook | **useEvents** | Loads events or favourites; reports `403 PREMIUM_REQUIRED` (§4.3) | EventList |
-| Hook | **useFavorite** | Adds or removes one favourite | EventCard, EventDetails |
-| Service | **eventService** | The event calls and `GET /cities` | useEvents, useFavorite |
+| Hook | **useEventFilters** | Keeps the filters in the page's link (§4.1) | EventList |
+| Hook | **useEventCities** | The cities, for the filter and the city names | EventList, EventDetails |
+| Hook | **useFavorite** | Adds or removes one favourite | FavoriteButton |
+| Service | **eventService** | The event calls and `GET /cities` | useEvents, useFavorite, useEventCities |
 
 ### 2.3 Notification module (exports `NotificationList`, `NotificationBell`, `NotificationToasts`)
 
@@ -86,12 +90,12 @@ The socket itself stays in `shared/socket/socketClient.js`.
 - **Common UI:** `Button`, `Label`; `ErrorBox` comes with #45. New, because two modules need it: **`RatingLabel`**
   ("4.6 / 5", or "No ratings yet" for `null`).
 - **Formatting:** `formatMoney` and `formatDateRange` come with #45. New:
-  **`formatEventDates(startsAt, endsAt, timeZone)`**.
+  **`formatEventDates(startsAt, endsAt, timeZone)`**, and **`eventStayDates(event)`**, the stay for an event (§4.2).
 
 | Store | Read by | Written by |
 |---|---|---|
 | `notificationStore` | NotificationBell, NotificationList, My bookings (#45) | Notification module |
-| `membershipStore` | EventList, EventDetails | **useMembership** only (Membership, #43) |
+| `membershipStore` | MembershipBadge (header). The event pages follow the backend's `403` instead (§4.3) | Membership module only (#43): useMembership, usePremiumStatus, useReloadMembership |
 | `authStore` | useLiveNotifications (access token) | Auth module |
 
 ---
@@ -190,6 +194,10 @@ GET /events/favorites?cursor=           only the customer's favourites (agreed i
 - The filter and the order are the backend's work; the page shows events in the order they arrive. `from` is a
   date-time compared with `endsAt`; without it, the backend uses the current time, so events that have started
   but not ended stay in the list and can be favourited (question 9, agreed in PR #64; #34 §5.3 is updated to match).
+- **The filters are in the page's link** (`/events?cityId=AU-SYD&from=2027-05-01`, `/events?view=favorites`) and work at
+  once, without a button. Under **Favorites**, city and date are hidden: that call has no filters.
+- **The date** the customer picks means 00:00 of that day in their own time zone.
+- **Cancelled events** still come back in **Favorites**. They show a "Cancelled" label and can be removed.
 
 **Favourites:**
 
@@ -203,8 +211,13 @@ The button is off while the call runs, and changes only after the answer.
 
 ### 4.2 Event details — `/events/:eventId`
 
-There is no call for one event. The list passes the event along when the customer opens it. After a page reload it
-is gone, so the page goes back to `/events` (question 2). **Search stays in [city]** opens `/search?cityId=…`.
+There is no call for one event. The list passes the event along when the customer opens it (the router's `state`),
+together with the list's filters for the way back. The browser keeps both on a page reload. A link opened directly has
+no event, so the page goes to `/events` (question 2).
+
+**Search stays in [city]** opens `/search?cityId=…&checkIn=…&checkOut=…` with the days of the event: check-in on its
+first day (today, if it has started), check-out on the day after its last day, at most 30 nights. A cancelled event
+doesn't show this link.
 
 ### 4.3 Premium required
 
@@ -212,7 +225,8 @@ The backend checks Premium on every call; the browser only decides what to show.
 
 1. A call answers `403 PREMIUM_REQUIRED`, for example because Premium ended while the tab was open.
 2. The Event module calls its `onPremiumRequired` prop. The page connects this to the Membership module, which reloads
-   `GET /subscriptions/me` and writes `membershipStore` (question 7).
+   `GET /subscriptions/me` and writes `membershipStore` (question 7). Its hook is `useReloadMembership`; if that call
+   fails, the upgrade message still shows.
 3. The page shows **UpgradePrompt** instead of the events.
 
 A Standard customer who opens `/events` gets the same message.
@@ -277,7 +291,8 @@ with each **Mark as read**.
 
 ## 6. Mock responses (MSW)
 
-Turn on with `VITE_USE_MOCKS=true`. The mock data is kept in memory, so a page reload starts again.
+Turn on with `VITE_USE_MOCKS=true`. The mock data is kept in memory, so a page reload starts again. Only the event
+favourites are kept in the browser tab, like the mock Premium purchase: a new tab starts again.
 
 **Reviews** start with one review, `mock-review-1`. The booking numbers are the ones in the mock bookings of #45.
 
@@ -291,13 +306,15 @@ Turn on with `VITE_USE_MOCKS=true`. The mock data is kept in memory, so a page r
 Missing stars, an option from the wrong group or more than 1,000 words → 400. An old `version` in `PUT` → 409
 `VERSION_CONFLICT`. An unknown review → 404.
 
-**Events** answer as for a Premium customer. `setMockPremium(false)` makes the Premium-only calls answer 403
-`PREMIUM_REQUIRED`, and hides the event notices from the inbox and the unread number. An unknown event → 404
+**Events** need Premium: the mock customer starts as Standard, and buying Premium on the site opens them. In a test,
+`setMockPremium(true)` or `setMockPremium(false)` sets it. Without Premium, the Premium-only calls answer 403
+`PREMIUM_REQUIRED`, and the event notices are hidden from the inbox and the unread number. An unknown event → 404
 `EVENT_NOT_FOUND`.
 
-**Notifications** start with one notice of each kind, two of them unread. The mock socket answers `auth` with
-`auth.ok`, then sends one live booking notice (only the first time, not on every
-reconnect). A wrong first message closes the socket with `4401`. An unknown notice → 404 `NOTIFICATION_NOT_FOUND`.
+**Notifications** start with one notice of each kind, two of them unread. A Standard customer sees one unread, because
+the event notice needs Premium. The mock socket answers `auth` with `auth.ok`, then sends one live booking notice
+(only the first time, not on every reconnect). A wrong first message closes the socket with `4401`. An unknown notice
+→ 404 `NOTIFICATION_NOT_FOUND`.
 
 Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the mocks against the contract.
 
@@ -321,6 +338,9 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 - **Feedback options:** the wireframe has older texts (e.g. "Beds are okay"). The form uses the 18 agreed labels.
 - **Field name:** the team notes write `feedback`, the contract `feedbackOptions`. The contract is used.
 - **All / Favorites on the event list** is not on the wireframe. It is the place for `GET /events/favorites`.
+- **Event details:** the way back to the list is a link in the page, not in the header, so it can keep the filters.
+- **Favourite button:** the words "Favorite" and "Favorited", without the heart icon.
+- **Event dates** are written "Dec 4 – Dec 6, 2026", as on the other pages, not "4–6 Dec 2026".
 
 **Open questions.** None of them blocks this card; the mocks follow the proposals. Questions 1, 2, 7, 8 and 9 were
 answered in the review of PR #64 (15 Dec); 3–6 wait for the contract sync (PR #59).
