@@ -1088,10 +1088,10 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "checkoutExpiresAt": "date-time"  // planned closure after 30 minutes. Wait for a confirmed unpaid expiry before reporting FAILED
 }
 // Response 409 → Error "PAYMENT_IN_PROGRESS": another purchase of this customer is still PENDING_PAYMENT.
-//   - Its Stripe page was opened: it blocks until the payment result is known (paid, or Stripe confirms the page
-//     expired unpaid). A past checkoutExpiresAt alone proves nothing: a late webhook can still report a payment.
-//   - No Stripe page was ever opened: it blocks for 35 minutes from its creation. After that it is closed as FAILED
-//     with failureReason "checkout_not_opened", and the new purchase starts.
+//   - CP has recorded its checkout link: it blocks until the payment result is known (paid, or Stripe confirms the
+//     page expired unpaid). A past checkoutExpiresAt alone proves nothing: a late webhook can still report a payment.
+//   - CP has recorded no checkout link (for example, Stripe's answer was lost): it blocks for 35 minutes from its
+//     creation. After that it is closed as FAILED with failureReason "checkout_not_opened", and the new purchase starts.
 //   Read GET /subscriptions/me.
 // Resume only with that purchase's original key. If it was lost, show the pending state and offer Check again.
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
@@ -1113,7 +1113,7 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
   "lastPurchase": {                 // latest purchase for this customer, null if none
     "subscriptionId": "string",
     "purchaseStatus": "PENDING_PAYMENT|PAID|FAILED",   // PENDING_PAYMENT until Stripe's webhook (7i) settles it
-    "failureReason": "string|null"  // exact gateway cause when FAILED; "checkout_not_opened" when no Stripe page ever opened
+    "failureReason": "string|null"  // exact gateway cause when FAILED; "checkout_not_opened" when CP never recorded a checkout link
   }
 }
 ```
