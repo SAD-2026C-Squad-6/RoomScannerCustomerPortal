@@ -20,7 +20,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | Who | What | Details |
 |---|---|---|
 | **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); still to send: our answers to their payment document (26 Dec); our test-booking list (B2); contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
-| | #70 is merged (27 Dec). Now: Minh's three points on #116, point it at `dev`, then #163. After both: sync the agreed files to SharedDocumentation and follow up on Lock 2 with Team 11. | [Contracts](#api-contract-lock) |
+| | #70 is merged (27 Dec). #116 has Minh's three points in, points at `dev` and waits for Minh. Then #163. After both: sync the agreed files to SharedDocumentation and follow up on Lock 2 with Team 11. | [Contracts](#api-contract-lock) |
 | | Create the shared Mailtrap sandbox inbox and send each member the login privately on Discord (decided 22 Dec, PR #111) | [Code notes](#code-notes) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Sprint 4 plan agreed 23 Dec (`sprint planning #4 (23-12).md`); cards #117 – #139 created, #102 moved in. Stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
@@ -28,13 +28,13 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165 and #160 on 27 Dec. Next: #167 and #168 (small, Minh; also Edward), merge #99 and then #156, review #155 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
-| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). Next: Minh's two new points on #149, then #151 on top of it, then the same for #152 and #154 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149 has Minh's two new points in and waits for Minh. Next: Minh's point on #151, then #152 and #154 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 and #153 merged. Docker evidence is on #83. Follow up on Edward’s two non-blocking points below. | [Code notes](#code-notes) |
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
-| | Reviewed #116 and #163 (26 Dec; three more points on #116, Tài fixes them), #70 is merged. Rechecked #149: two more cases to fix (Tài). Second look at #151 after that (#151 merges after #149). New tables: #99 (approved by Tài, 27 Dec) comes out of draft and merges next, then #156 (approved) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Look again at #116 and #149:** your points are in (27 Dec). #151 follows, and merges after #149. #99 and #156 are approved and out of draft; they merge after Nhật Anh's look at the JSON of #99 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | #165 and #166 are merged (27 Dec). Next #145 PR: `Panel` and `PageHeader` on the events, notifications and reviews pages, and a theme colour for `slate-100`. #111 goes ahead with the fix Nhật Anh proposed for the favourite race (in your `EventService`): say so on the PR if you object. #133 can start: Stripe payments (PR #150) are on `dev`. Review #167 and #168 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
@@ -167,9 +167,10 @@ line extended (13 Dec paging, the open list).
   `docs/frontend/account-pages-layout.md` and in `frontend/src/mocks/handlers/auth.js` and `profile.js`, and look for other links to the moved files.
 - [ ] **Tài, ask Team 11:** do they send every field of the review check (`providerId`, `eligibleFrom`, `timeZone`, `checkedAt`) also when the
   answer is "not eligible"? #99 answers `502` when one is missing. In External's open list (#163), not yet in `docs/team11-agreements.md`.
-- [ ] **Contract follow-up, 26 Dec:** Minh approved #70 (merged 27 Dec) and reviewed #116 and #163. **Tài fixes the three new points on #116:** what CP does
+- [ ] **Contract follow-up, 26 Dec:** Minh approved #70 (merged 27 Dec) and reviewed #116 and #163. **The three new points on #116 are in
+  (27 Dec, `0da4884`; waits for Minh):** what CP does
   when the answer to the review check is incomplete; the Premium answer in #34; and that Payment's Stripe session and Premium's `checkout_opened_at` are two
-  separate records (#33 §4.5). Also to add there: the error codes the reviews backend (#99) really sends.
+  separate records (#33 §4.5). Also added: the error codes the reviews backend (#99) really sends. #163 takes the same changes over next.
   Before the freeze, align incomplete evidence with `REVIEW_ELIGIBILITY_UNAVAILABLE` and update the Premium response in #34 to match Internal §5a. See [#116](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/116#pullrequestreview-6515748122).
   - **#70 (Premium, §4.5 of #33, §4.2 of #34, 5a in Internal and Endpoints):** say what happens when the **first** try to open Stripe failed and the
     customer tries again. Tried by Minh on #150: the same key within 3 minutes can still get a page; the same key after 3 minutes ends
@@ -242,23 +243,27 @@ line extended (13 Dec paging, the open list).
   green, and a comment on the PR gives the reason. Not when the code itself changed after the approval, and not while a reviewer's point is open.
 - [x] **Tài, #150:** merged 26 Dec (`176bad3`). `dev` was merged in first (`c3170ad`, 541 tests); `infra/.env.example` keeps the Kafka block and the Stripe block.
 - [x] **Tài, #149 and #151:** `dev` and Minh's points of 25 Dec are in (26 Dec; `78b2ce7`, 613 backend tests, and `6dbeced`, 677). Minh checked #149 again on 26 Dec.
-- [ ] **Tài, #149, Minh's two new points (26 Dec, 17:00 UTC; the earlier points are fixed, 613 tests pass):**
+- [x] **Tài, #149, Minh's two new points (26 Dec, 17:00 UTC): done 27 Dec (`b55aa06`), 625 backend tests pass with `dev`. Waits for Minh.**
   1. An answer with the right request number but **without `ok`** is ignored like a stranger's message: the customer waits 5 s and gets 504, and the saved
      request stays open. It must count as an unusable answer: 502 at once, the request closed and not sent again. Messages that aren't ours are still ignored.
   2. Saving the request and sending it happen **before** the 5-second wait starts: with the table locked, a search still waited after 6.3 s. The whole
      wait (save, send, answer) gets one limit of 5 s; the saved resends stay. Tests: a blocked save, and a normal late answer.
-  Then #151 takes this in and gets Minh's second look.
+- [ ] **Tài, #151, Minh's recheck (26 Dec, 17:03 UTC; the earlier points are fixed):**
+  - **Blocker:** a booking answer with `1.9` or `"1"` for the version or the rooms was read as 1 and booked. The numbers must be checked in the JSON itself;
+    otherwise the order becomes `UNKNOWN` and no booking is saved. The fix is built and goes on the PR next, together with the new #149.
+  - **To document:** without Kafka, a stop between saving the payment and the stub's answer leaves the order waiting for good. The joint test and the demo use Kafka.
 - [ ] **Tài, #152 and #154:** both conflict with `dev`. Bring them up to date in this order, on top of the new #151, together with Minh's points below. In #152 also:
   - use the new two steps of the resend job (`takeDue`, then `sent` or `notSent`) and the new field `BookingConfirmation.inventory`;
   - add the test Minh asked for on #151: a bad first answer, then the real outcome with version 2 (the outcomes are built in #152);
-  - an unusable answer to a cancellation: the "unclear" part, as #151 has it for bookings.
+  - an unusable answer to a cancellation: the "unclear" part, as #151 has it for bookings, also when `ok` is missing;
+  - check the numbers in the answer to a cancellation in the JSON itself, as #151 does for bookings. The outcome messages already do.
 - [ ] **Everyone with a local database, before updating to #151:** look for paid orders that were never sent. The query and what to do with each one are in
   `docs/backend/117-pr3-booking-command-plan.md` ("Before you update"). Never reset the database to get rid of a paid order.
 - [x] **#142:** Nhật Anh kept both dependencies, Minh approved `7a73412` again after all seven module tests passed with `dev`. Merged 27 Dec (`cd5fc43`).
 - [ ] **Nhật Anh, #111:** Tài answered 27 Dec: go ahead with the proposed fix for the favourite race; Edward hasn't answered and can still object on the PR. Two tests, one for each order. Then merge
   `dev` in (conflicts in `pom.xml`, `application.yml` and `infra/docker-compose.yml`: keep the Kafka block and the mail block). **GitHub shows "approved", but Minh's
   point is open: don't merge before Minh approves.** #159 (resend activation email) merges after #111 (answered on #159, 27 Dec).
-- [ ] **Tài, #99 → #156 → #155:** #99 (reviews backend) and #156 are approved (27 Dec), and #99 is out of draft. Before #99 merges, Nhật Anh looks once at its JSON
+- [ ] **Tài, #99 → #156 → #155:** #99 (reviews backend) and #156 are approved (27 Dec), and both are out of draft. Before #99 merges, Nhật Anh looks once at its JSON
   against his pages. Then #156 right away, because of the order of the migrations. #155 (rating requests) is not reviewed yet; it waits for #99 and Team 11's answer (F3).
 - [ ] **Tài and Edward, two small follow-ups from Minh:** #167 (`Retry-After` with the 503 of the profile, answers Edward's point on #153) and #168 (README: how to update
   nginx, answers the point on #157).
@@ -305,7 +310,7 @@ line extended (13 Dec paging, the open list).
     rating batch rule marked as waiting for Team 11; full evidence also when the answer is "may not review". Minh checked it; two small points are left (contract section).
   - **#70:** Minh approved the revised retry timing at `4907f14` on 26 Dec; merged 27 Dec (`a6445ee`). See the contract section for the
     remaining checks of contract lock 2.
-- [ ] **Minh's reviews of 25 Dec (evening).** #110, #114, #140, #141 and #150 are merged, #142 was approved on 26 Dec. Still open: #111 (a fix), and Minh's second look at #149 and #151. GitHub
+- [ ] **Minh's reviews of 25 Dec (evening).** #110, #114, #140, #141 and #150 are merged, #142 was approved on 26 Dec. Still open: #111 (a fix), and Minh's next look at #149 and #151. GitHub
   still shows "approved" on #111 because of an older approval: **don't merge it before Minh approves.**
   - **#111 (Nhật Anh, with Edward as owner of Events):** a customer can remove a favourite while its event is being announced, and
     still gets the notice. Check and delete need one lock order, with a test for both orders.
@@ -321,7 +326,7 @@ line extended (13 Dec paging, the open list).
     - Not tried yet: a real `SASL_SSL` connection, because we don't have Team 11's address and certificate.
   - **#142 (Nhật Anh):** done 26 Dec: rule 2 only accepts a real `XxxInternalApi` interface or a record inside it. Minh approved it.
   - **#149 (Tài):** done 26 Dec: every answer is checked before we use it (required fields, whole amounts, USD only; otherwise 502), a slow search stays
-    504, and a test creates an event with Kafka on. Waits for Minh's second look.
+    504, and a test creates an event with Kafka on. Two more points came on 26 Dec, see [above](#after-the-merges-of-26-dec).
   - **#150 (Tài):** done 26 Dec: a payment settles only its own order or purchase; the time paid is always the charge's time, also
     from the webhook; an order that is not in USD is refused with `409 ORDER_EXPIRED`; the pretend gateway no longer calls a
     real Stripe page expired. Minh and Edward approved it on 26 Dec. What follows from it:
