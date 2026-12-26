@@ -1,19 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { reviewService } from '../services/reviewService'
+import { findBooking, stayOf } from '../utils/stay'
 
 // Hook layer (FE-L03): the customer's own reviews, page by page (`nextCursor` → loadMore() adds the next page).
 // Each review gets its `stay`: { providerName, checkIn, checkOut } from the booking with the same bookingRef, or null
 // when that booking is not known.   status: 'loading' | 'success' | 'error'
 
 const INITIAL = { items: [], bookings: [], nextCursor: null, status: 'loading', errorMessage: null }
-
-function withStay(review, bookings) {
-  const booking = bookings.find(({ bookingRef }) => bookingRef === review.bookingRef)
-  const stay = booking
-    ? { providerName: booking.providerName, checkIn: booking.checkIn, checkOut: booking.checkOut }
-    : null
-  return { ...review, stay }
-}
 
 export function useMyReviews() {
   const [state, setState] = useState(INITIAL)
@@ -67,7 +60,7 @@ export function useMyReviews() {
     setState((current) => ({ ...current, items: current.items.filter((review) => review.reviewId !== reviewId) }))
 
   return {
-    reviews: state.items.map((review) => withStay(review, state.bookings)),
+    reviews: state.items.map((review) => ({ ...review, stay: stayOf(findBooking(state.bookings, review.bookingRef)) })),
     status: state.status,
     errorMessage: state.errorMessage,
     hasMore: state.nextCursor !== null,
