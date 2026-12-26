@@ -52,7 +52,7 @@ cp:
     stub: ${CP_PAYMENT_STUB:true}
     stub-outcome: ${CP_PAYMENT_STUB_OUTCOME:PAID}           # PAID or FAILED
   partner:
-    client: ${CP_PARTNER_CLIENT:stub}                       # stub until the Kafka client exists (Sprint 4)
+    client: ${CP_PARTNER_CLIENT:stub}                       # stub, or kafka (needs cp.kafka.enabled=true)
   kafka:                          # the link to Team 11's Provider Portal (#117); defaults: the local broker
     enabled: ${CP_KAFKA_ENABLED:false}
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
