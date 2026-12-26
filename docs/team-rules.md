@@ -83,15 +83,17 @@ the diagrams.
 - **Layers:** controller → `XxxInternalApi` (interface in `service/`) → `XxxService` → repository. A service usually
   implements two interfaces: the internal one and the `api/` one. Example: `CountryController` → `CountryInternalApi`
   ← `CountryService`. Call other modules only through their `api` interface, never their services or repositories.
-- **These rules are checked by a test, not only by the reviewer (20 Dec, card #102).** Common Requirements §5.2 asks us
-  to _enforce_ layer access. An ArchUnit test makes `./mvnw verify` and CI fail when:
-  1. a class uses another business module except through its `api` package (`shared` may be used by everyone);
-  2. a controller uses anything but its module's `XxxInternalApi` and `dto/` (no repositories, entities or services);
+- **These rules are checked by a test, not only by the reviewer (20 Dec; card #102, on `dev` since 27 Dec).** Common Requirements
+  §5.2 asks us to _enforce_ layer access. `ModuleRulesTest` (ArchUnit) makes `./mvnw verify` and CI fail when:
+  1. a class uses another business module except through its `api` package. This is also true for classes in `shared`; `shared`
+     itself may be used by everyone;
+  2. a controller uses anything but its module's `XxxInternalApi`, its `dto/` and `shared` (no repositories, entities or service
+     classes, and no `api/`). A record declared inside the `XxxInternalApi` counts as part of it;
   3. a `repository/` class is used by anything but the `service/` and `repository/` classes of the same module;
   4. an `api/` class uses its own module's `repository/`, `dto/`, `service/` or `controller/` (entities and internal DTOs
      never leave the module; `api/` has its own DTOs);
   5. a business module has a package other than the five folders.
-  Until #102 merges, reviewers check these by hand. A failing check is fixed in the code, never by loosening the rule;
+  A failing check is fixed in the code, never by loosening the rule;
   a real need for an exception is raised with Tài first.
 - **Repositories stay in `repository/` (20 Dec).** We don't move them next to the services and make them non-public, as
   the Week 5 example does; rule 3 above gives the same protection without moving files in every open PR.
@@ -172,8 +174,7 @@ desktop (a UX/UI rubric point).
 
 **Codes, not display text (12 Dec).** The frontend shows its own labels.
 - Room types: `BUNK`, `SINGLE_TWIN`, `DOUBLE`.
-- Amenities (7): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`,
-  `DISABLED_FACILITIES`.
+- Amenities (4): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`.
 - Provider types: `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY` (not "Hotel" or "Motel/Hostel").
 
 **Pages.**
@@ -244,12 +245,11 @@ From Squad Meeting 2 (11 / 12 Dec) and the Kafka plans (#37, #38).
 - **No shared broker during development** (Team 11, chat, 15 Dec): each team runs its own Kafka in Docker and we connect
   to theirs only at the demo, over the local network (LAN). Develop against the local broker and fake PP (#39).
 - Team 11 hosts the broker for the demo. PP creates our Kafka username and password; we don't create Kafka users
-  ourselves (mechanism and TLS open, question A2). How each team's topic permissions work (who writes and reads which of the 7 topics) is still open:
-  see `docs/team11-qna-questions-note.md`, group A.
+  ourselves. The login, and who writes and reads each topic, are agreed: see `docs/team11-agreements.md`, parts 1 and 2.
 - **Resend rule for all partner calls:** wait 5 s for a reply, then resend up to 3 times after 1, 3 and 9 s, with the
   same `messageId` and `correlationId`. After the last resend, report the partner unavailable and ignore late replies.
   Event requests are kept and retried later. **CP's own addition:** when a customer is waiting on screen (search, room
   list), CP stops after the first 5 s and shows `504 PARTNER_TIMEOUT`; this doesn't change what PP does.
-- How PP and CP prove who they are on REST calls is still open (question C4 in the Team 11 file). Until then, REST calls
-  keep the `X-Service-Auth` header.
-- **Every question for Team 11 goes into `docs/team11-qna-questions-note.md`**, and that one file is what we send.
+- **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header.
+- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10. When they send
+  us a new document, we answer it in its own short file. Answered files move to `docs/archive/team11/`.

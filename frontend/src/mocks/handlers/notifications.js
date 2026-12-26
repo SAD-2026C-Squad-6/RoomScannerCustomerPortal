@@ -8,7 +8,7 @@ import { EVENTS, isMockPremium } from './events'
 // Starts with one notice of each kind; the booking and the event notice are unread.
 // The socket answers the first message { type: 'auth', accessToken } with 'auth.ok' and, the first time,
 // sends one live notice: the hotel confirmed a booking. A wrong first message closes it with 4401.
-// Without Premium (setMockPremium(false) in events.js) the event notices are hidden.
+// Without Premium (see events.js) the event notice is hidden.
 // Kept in memory: a page reload starts again.
 
 const url = (path) => `${API_BASE_URL}${path}`
@@ -49,12 +49,12 @@ function firstNotices() {
       suggestions: [
         {
           providerId: 'mock-harborview-hostel', name: 'Harborview Hostel', logoUrl: logo('H'), type: 'MOTEL_HOSTEL',
-          overallRating: 4.6, pricePerNight: { amount: 12000, currency: 'AUD' }, roomName: 'Single/Twin Bed', roomType: 'SINGLE_TWIN',
+          overallRating: 4.6, pricePerNight: { amount: 7800, currency: 'USD' }, roomName: 'Single/Twin Bed', roomType: 'SINGLE_TWIN',
         },
         {
           // No ratings yet: the page shows "No ratings yet", not 0 stars.
           providerId: 'mock-bondi-coast-suites', name: 'Bondi Coast Suites', logoUrl: logo('B'), type: 'RESORT',
-          overallRating: null, pricePerNight: { amount: 24500, currency: 'AUD' }, roomName: 'Double Bed', roomType: 'DOUBLE',
+          overallRating: null, pricePerNight: { amount: 16000, currency: 'USD' }, roomName: 'Double Bed', roomType: 'DOUBLE',
         },
       ],
       searchLink: `/search?cityId=${cityId}`,
@@ -63,7 +63,7 @@ function firstNotices() {
       notificationId: 'mock-notice-membership',
       kind: 'SUBSCRIPTION',
       title: 'Premium expired',
-      body: 'Your Premium membership has expired. Renew for USD 100 / year to keep access to regional events.',
+      body: 'Your Premium membership has expired. Renew for $100 / year to keep access to regional events.',
       createdAt: minutesAgo(3 * 24 * 60),
       readAt: minutesAgo(2 * 24 * 60),
       subscription: { activeTo: minutesAgo(3 * 24 * 60).slice(0, 10) },

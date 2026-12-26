@@ -15,7 +15,7 @@ import { error, matchingRooms, searchError } from './searchRules'
 //   Banana Leaf Homestay                      → no ratings yet
 //   Circular Quay Hotel (Sydney)              → "See all reviews", then "Load more reviews" twice: the reviews have
 //                                               "changed" (COMMENTS_CHANGED), so the list starts again with a message
-//   Harborview Hostel's Single/Twin Bed, Circular Quay Hotel's Double Bed → Premium discount (10%, A$40)
+//   Harborview Hostel's Single/Twin Bed, Circular Quay Hotel's Double Bed → Premium discount (10%, $40)
 //   Mai House (Ho Chi Minh City)              → one room with 1 photo, one without photos
 //   "&keyword=timeout" added to the page's link → the rooms answer 504 PARTNER_TIMEOUT
 

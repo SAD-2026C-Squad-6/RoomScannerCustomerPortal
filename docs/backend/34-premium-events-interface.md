@@ -88,8 +88,8 @@ same files; in the shared `api/` folder each interface is its own file.
 // GET /subscriptions/me → 200
 record SubscriptionStatusResponse(
     MembershipTier membershipTier,   // STANDARD | PREMIUM
-    LocalDate activeFrom,            // null when not Premium
-    LocalDate activeTo,              // null when not Premium
+    LocalDate activeFrom,            // last paid period start; null only when never Premium
+    LocalDate activeTo,              // last paid period end, kept with STANDARD after expiry
     Money pricePaid,                 // { 10000, "USD" }; null when not Premium
     String paymentRef,               // null when not Premium
     LastPurchase lastPurchase        // the latest POST /subscriptions; null if none
@@ -123,11 +123,17 @@ interface PremiumInternalApi {
 ```
 
 `startPurchase` rules (contract 5a, data dictionary §6):
-1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge).
-2. Another purchase is still `PENDING_PAYMENT` **and can still be paid** → `409 PAYMENT_IN_PROGRESS`. It can still be
-   paid while its `checkoutExpiresAt` is in the future, or, when it has no Stripe page yet (e.g. after a `502`), while
-   it is less than **35 minutes** old (#33 §4.5). An older one is marked `FAILED` (`checkout_not_opened`) and the new
-   purchase goes on to rule 3, so a customer who lost the Idempotency-Key (closed tab) is never stuck.
+1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge). If its
+   first try never opened a page and is more than 3 minutes old, the purchase ends at once as `FAILED`
+   (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5).
+2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS` (#33 §4.5):
+   - **CP has recorded its checkout link** (`checkout_opened_at` is set): it blocks until the payment result is known (paid,
+     or Stripe confirms the page expired unpaid). A past `checkoutExpiresAt` alone proves nothing, because the webhook
+     can be late;
+   - **CP has recorded no checkout link** (`checkout_opened_at` is empty): it blocks for **35 minutes** from its creation.
+     A `502` alone doesn't tell the customer which of the two it is: CP may have recorded a page earlier. After that it
+     is marked `FAILED` (`checkout_not_opened`) and the new purchase goes on to rule 3, so a customer who lost the
+     Idempotency-Key (closed tab) is never stuck.
 3. Otherwise save a `premium_subscription` row (`PENDING_PAYMENT`, `purchase_key` = the key, USD 100) and **commit
    it**, then ask Payment for a checkout page through `BookingPaymentApi.paySubscription` (§4.4) **with no
    transaction open** (#33 §4.3: the payment attempt's foreign key needs the committed row, and the Stripe call must
@@ -360,7 +366,8 @@ record NotifiableFavorite(
 - `NotifyAtCalculator`: the SRS example (12 Apr → 11 Feb), favourite after the mark (→ now), the 30 April month end,
   and an Australian city across a daylight-saving change.
 - `PremiumService`: same key → same purchase; a second key while pending → 409; a second key after a `502`, once the
-  pending purchase is 35 minutes old → it is marked `FAILED` and the new purchase starts; `activate` twice → one PAID
+  pending purchase is 35 minutes old → it is marked `FAILED` and the new purchase starts; a second key while an opened
+  page's result is still unknown (paid at minute 29, webhook at minute 36) → 409; `activate` twice → one PAID
   period; renewal starts at the end of the current period; tier at the exact `ends_at` instant is STANDARD.
 - `EventService` list: an event that has started but not ended is listed; one ending exactly at `from` is not.
 - Controllers (`@WebMvcTest`): JSON field names match the contract; `403 PREMIUM_REQUIRED`; `409 VERSION_CONFLICT`.

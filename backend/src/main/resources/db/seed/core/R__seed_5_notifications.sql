@@ -25,9 +25,9 @@ ON CONFLICT DO NOTHING;
 INSERT INTO notification_suggestion (notification_id, rank, provider_id, provider_name, provider_type, room_name, room_type,
                                      overall_rating, nightly_amount_minor, currency) VALUES
     ('60000000-0000-4000-8000-000000000001', 1, 'a0000000-0000-4000-8000-000000000002', 'Ben Thanh Guesthouse',
-     'HOMESTAY', 'Bunk Bed', 'BUNK', 4.25, 950000, 'VND'),
+     'HOMESTAY', 'Bunk Bed', 'BUNK', 4.25, 3700, 'USD'),
     ('60000000-0000-4000-8000-000000000001', 2, 'a0000000-0000-4000-8000-000000000001', 'Saigon River Boutique',
-     'HOTEL', 'Single/Twin Bed', 'SINGLE_TWIN', 3.96, 1800000, 'VND')
+     'HOTEL', 'Single/Twin Bed', 'SINGLE_TWIN', 3.96, 7000, 'USD')
 ON CONFLICT DO NOTHING;
 
 -- N2 to N4: Premium started (A2) and ended (A3). The end is also emailed (N4).
@@ -73,7 +73,7 @@ FROM (VALUES
      'Your booking was cancelled', 'Your booking at Hung Temple Hotel was cancelled. Your money is on its way back.',
      now() - interval '50 days', now() - interval '49 days'),
     ('60000000-0000-4000-8000-000000000008', 'qte_seed_b11', 5, 'IN_APP', 'CANCELLED', 'SUCCEEDED',
-     'Your money has been returned', 'We returned 1,500,000 VND for your booking at Hung Temple Hotel.',
+     'Your money has been returned', 'We returned 58.00 USD for your booking at Hung Temple Hotel.',
      now() - interval '48 days', now() - interval '47 days'),
     ('60000000-0000-4000-8000-000000000009', 'qte_seed_b05', 1, 'IN_APP', 'REJECTED', 'PENDING',
      'Your booking was not accepted', 'Hung Temple Hotel has no room left for your dates. Your money is on its way back.',

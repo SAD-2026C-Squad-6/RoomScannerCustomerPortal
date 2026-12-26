@@ -2,7 +2,9 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import {
   ActivatePage,
   AdminPage,
+  EventDetailPage,
   EventsPage,
+  HomePage,
   LoginPage,
   MyBookingsPage,
   NotificationsPage,
@@ -14,6 +16,7 @@ import {
   ProfilePage,
   ProviderPage,
   RegisterPage,
+  ReviewFormPage,
   ReviewsPage,
   RoomDetailPage,
   SearchPage,
@@ -33,7 +36,7 @@ export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: ROUTES.home, element: <Navigate to={ROUTES.search} replace /> },
+      { path: ROUTES.home, element: <HomePage /> },
       { path: ROUTES.login, element: <LoginPage />, handle: account },
       { path: ROUTES.register, element: <RegisterPage />, handle: account },
       { path: ROUTES.activate, element: <ActivatePage />, handle: account },
@@ -41,7 +44,6 @@ export const router = createBrowserRouter([
       { path: ROUTES.search, element: <SearchPage /> },
       { path: ROUTES.provider, element: <ProviderPage /> },
       { path: ROUTES.room, element: <RoomDetailPage />, handle: task(ROUTES.search, 'Back to Search') },
-      { path: ROUTES.events, element: <EventsPage /> },
       { path: ROUTES.premium, element: <PremiumPage /> },
       {
         element: <RequireSignedIn />,
@@ -52,12 +54,16 @@ export const router = createBrowserRouter([
             element: <PremiumCheckoutPage />,
             handle: { layout: 'task', back: { to: ROUTES.premium, label: 'Back to Premium' } },
           },
+          { path: ROUTES.events, element: <EventsPage /> },
+          { path: ROUTES.event, element: <EventDetailPage /> },
           { path: ROUTES.myBookings, element: <MyBookingsPage /> },
           { path: ROUTES.payment, element: <PaymentPage />, handle: task(ROUTES.search, 'Back to Search') },
           { path: ROUTES.paymentResult, element: <PaymentResultPage />, handle: task(ROUTES.myBookings, 'Back to My bookings') },
           { path: ROUTES.premiumResult, element: <PremiumResultPage />, handle: task(ROUTES.premium, 'Back to Premium') },
           { path: ROUTES.notifications, element: <NotificationsPage /> },
           { path: ROUTES.reviews, element: <ReviewsPage /> },
+          { path: ROUTES.newReview, element: <ReviewFormPage />, handle: task(ROUTES.myBookings, 'Back to My bookings') },
+          { path: ROUTES.editReview, element: <ReviewFormPage />, handle: task(ROUTES.reviews, 'Back to My reviews') },
           {
             element: <RequireAdmin />,
             children: [{ path: ROUTES.admin, element: <AdminPage />, handle: { layout: 'admin' } }],
