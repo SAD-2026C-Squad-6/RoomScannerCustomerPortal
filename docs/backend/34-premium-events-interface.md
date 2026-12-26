@@ -123,7 +123,9 @@ interface PremiumInternalApi {
 ```
 
 `startPurchase` rules (contract 5a, data dictionary §6):
-1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge).
+1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge). If its
+   first try never opened a page and is more than 3 minutes old, the purchase ends at once as `FAILED`
+   (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5).
 2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS` (#33 §4.5):
    - **CP has recorded its checkout link** (`checkout_opened_at` is set): it blocks until the payment result is known (paid,
      or Stripe confirms the page expired unpaid). A past `checkoutExpiresAt` alone proves nothing, because the webhook
