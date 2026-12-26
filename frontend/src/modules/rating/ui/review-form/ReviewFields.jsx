@@ -31,6 +31,7 @@ export function ReviewFields({ review, bookingRef, providerId, onReload }) {
         <StarInput label="Overall" value={values.overall} onChange={form.setOverall} error={errors.overall} />
 
         <div className="flex flex-col gap-4 rounded-lg border border-slate-300 bg-white p-4">
+          <p className="m-0 text-sm text-gray-600">Choose 0 to 2 options per group. The options depend on the stars.</p>
           {CATEGORIES.map((category) => (
             <CategoryRating
               key={category.key}
@@ -41,13 +42,18 @@ export function ReviewFields({ review, bookingRef, providerId, onReload }) {
               onToggleOption={(code) => form.toggleOption(category.key, code)}
             />
           ))}
-          <p className="m-0 text-sm text-gray-600">Choose 0 to 2 options per group. The options depend on the stars.</p>
         </div>
 
         <div className="flex flex-col gap-1">
           <FormField label="Comments (optional, up to 1,000 words)" error={errors.comment}>
             {(field) => (
-              <textarea {...field} rows={6} value={values.comment} onChange={(event) => form.setComment(event.target.value)} />
+              <textarea
+                {...field}
+                rows={6}
+                placeholder="Share details about your stay…"
+                value={values.comment}
+                onChange={(event) => form.setComment(event.target.value)}
+              />
             )}
           </FormField>
           <span className={`text-sm ${wordCount > MAX_WORDS ? 'text-danger' : 'text-gray-600'}`}>
@@ -58,7 +64,7 @@ export function ReviewFields({ review, bookingRef, providerId, onReload }) {
         {problem && <SaveProblem problem={problem} onReload={onReload} />}
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit">{isSaving ? 'Submitting…' : 'Submit'}</Button>
+          <Button type="submit">{isSaving ? 'Submitting…' : 'Submit review'}</Button>
           <Button variant="secondary" onClick={() => navigate(review ? ROUTES.reviews : ROUTES.myBookings)}>Cancel</Button>
           {Object.keys(errors).length > 0 && (
             <span role="alert" className="text-danger">Please check the fields marked in red.</span>

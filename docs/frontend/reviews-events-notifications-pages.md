@@ -44,7 +44,7 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | UI | **ReviewCard** | Hotel, stay dates, overall stars, comment, **Edit**, **Delete** | MyReviews |
 | UI | **DeleteReviewDialog** | "Delete this review? It will be archived and removed from public lists." | MyReviews |
 | UI | **ReviewForm** | Create and edit: loads the stay or the review, then opens the fields. Props: `bookingRef` or `reviewId` | ReviewFormPage |
-| UI | **ReviewFields** | The fields, **Submit** and **Cancel** | ReviewForm |
+| UI | **ReviewFields** | The fields, **Submit review** and **Cancel** | ReviewForm |
 | UI | **CategoryRating** | One category: stars, then its two feedback options | ReviewFields (×3) |
 | UI | **StarInput** | 1 to 5 stars, as radio buttons so the keyboard works too | ReviewFields, CategoryRating |
 | UI | **SaveProblem** | Why the review can't be written or saved, and the button to continue (§3.5) | ReviewForm, ReviewFields |
@@ -148,7 +148,7 @@ GET /reviews/me?cursor=…
 - 4★ → 5★ is the same group: the ticks stay.
 - 5★ → 2★ is another group: the options change and the ticks are cleared.
 
-**Submit** with something missing shows a message at each field and sends nothing. While the review is being saved, the
+**Submit review** with something missing shows a message at each field and sends nothing. While the review is being saved, the
 whole form is locked. After saving, the customer goes to `/reviews`, and the browser's Back button skips the form.
 **Cancel** goes back to My bookings (write) or My reviews (edit).
 
@@ -190,8 +190,8 @@ When saving fails, the form keeps what the customer typed.
 | `409 REVIEW_EXISTS` | "You have already reviewed this stay." + **Go to My reviews** |
 | `409 VERSION_CONFLICT` | "This review was changed somewhere else." + **Load the latest version**. The customer's text stays until they press it |
 | `404 REVIEW_NOT_FOUND` (question 5) | "This review no longer exists." + **Back to My reviews** |
-| `502 REVIEW_ELIGIBILITY_UNAVAILABLE`, `504 PARTNER_TIMEOUT` | "We can't check your booking right now. Please try again." **Submit** sends it again |
-| `NETWORK_ERROR`, other errors | The message. **Submit** sends it again. While the form is loading: the message + **Try again** |
+| `502 REVIEW_ELIGIBILITY_UNAVAILABLE`, `504 PARTNER_TIMEOUT` | "We can't check your booking right now. Please try again." **Submit review** sends it again |
+| `NETWORK_ERROR`, other errors | The message. **Submit review** sends it again. While the form is loading: the message + **Try again** |
 
 ---
 

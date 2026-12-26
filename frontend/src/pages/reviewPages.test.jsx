@@ -25,7 +25,7 @@ it.each([
   openPage(url)
   expect(await screen.findByText(hotel)).toBeTruthy()
   expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Submit' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Submit review' })).toBeTruthy()
 })
 
 it('says so when the URL has no booking', async () => {

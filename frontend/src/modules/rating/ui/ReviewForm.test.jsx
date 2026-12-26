@@ -31,12 +31,12 @@ function openForm(props) {
 }
 const openNew = async (bookingRef = TO_REVIEW) => {
   const router = openForm({ bookingRef })
-  await screen.findByRole('button', { name: 'Submit' })
+  await screen.findByRole('button', { name: 'Submit review' })
   return router
 }
 const openEdit = async () => {
   const router = openForm({ reviewId: REVIEW })
-  await screen.findByRole('button', { name: 'Submit' })
+  await screen.findByRole('button', { name: 'Submit review' })
   return router
 }
 
@@ -84,7 +84,7 @@ describe('write a review', () => {
     choose('Room', 1)
     type('Great stay.')
     expect(drawn('Overall')).toBe('★★★★☆')
-    press('Submit')
+    press('Submit review')
 
     expect(await screen.findByText('My reviews page')).toBeTruthy()
     expect((await reviewService.getMyReviews()).items[0]).toMatchObject({
@@ -120,7 +120,7 @@ describe('write a review', () => {
     const sent = countSent()
     await openNew()
     choose('Service', 3)
-    press('Submit')
+    press('Submit review')
     expect(screen.getByText(RED_FIELDS)).toBeTruthy()
     expect(within(stars('Overall').parentElement).getByText('Choose an overall rating.')).toBeTruthy()
     expect(['Overall', 'Service', 'Friendliness', 'Room'].map((label) => stars(label).getAttribute('aria-invalid'))).toEqual([
@@ -131,7 +131,7 @@ describe('write a review', () => {
 
     fillStars()
     expect(screen.queryByText(RED_FIELDS)).toBeNull()
-    press('Submit')
+    press('Submit review')
     await screen.findByText('My reviews page')
     expect(sent.count).toBe(1)
   })
@@ -143,11 +143,11 @@ describe('write a review', () => {
     expect(screen.getByText('0 / 1,000 words')).toBeTruthy()
     type('word '.repeat(1001))
     expect(screen.getByText('1,001 / 1,000 words')).toBeTruthy()
-    press('Submit')
+    press('Submit review')
     expect(screen.getByText('Your comment can have up to 1,000 words.')).toBeTruthy()
     expect(sent.count).toBe(0)
     type('word '.repeat(1000))
-    press('Submit')
+    press('Submit review')
     await screen.findByText('My reviews page')
   })
 })
@@ -163,7 +163,7 @@ describe('edit a review', () => {
 
     choose('Overall', 2)
     type('')
-    press('Submit')
+    press('Submit review')
     await screen.findByText('My reviews page')
     expect((await reviewService.getMyReviews()).items).toMatchObject([{ reviewId: REVIEW, version: 2, overall: 2, comment: null }])
   })
@@ -189,7 +189,7 @@ describe('when saving fails', () => {
     await openNew()
     fillStars()
     type('Great stay.')
-    press('Submit')
+    press('Submit review')
     expect(await screen.findByText(message)).toBeTruthy()
     expect(comment().value).toBe('Great stay.')
     press(button)
@@ -201,14 +201,14 @@ describe('when saving fails', () => {
     await openNew()
     fillStars()
     type('Great stay.')
-    press('Submit')
+    press('Submit review')
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Cannot reach the server')
     expect(within(alert).queryByRole('button')).toBeNull()
     expect(comment().value).toBe('Great stay.')
     expect(drawn('Overall')).toBe('★★★★☆')
     server.resetHandlers()
-    press('Submit')
+    press('Submit review')
     expect(await screen.findByText('My reviews page')).toBeTruthy()
   })
 
@@ -216,7 +216,7 @@ describe('when saving fails', () => {
     refuse('post', 400, 'VALIDATION_FAILED', [{ field: 'service', issue: 'invalid' }])
     await openNew()
     fillStars()
-    press('Submit')
+    press('Submit review')
     expect(await screen.findByText('Please check your rating for Service.')).toBeTruthy()
     expect(screen.getByText(RED_FIELDS)).toBeTruthy()
   })
@@ -227,7 +227,7 @@ describe('when saving fails', () => {
     await reviewService.updateReview(REVIEW, { ...review, overall: 1, comment: 'From another tab.' })
 
     type('My new text.')
-    press('Submit')
+    press('Submit review')
     expect(await screen.findByText('This review was changed somewhere else.')).toBeTruthy()
     expect(comment().value).toBe('My new text.')
     press('Load the latest version')
@@ -236,7 +236,7 @@ describe('when saving fails', () => {
     expect(screen.queryByRole('alert')).toBeNull()
 
     type('My new text.')
-    press('Submit') // now with the new version
+    press('Submit review') // now with the new version
     expect(await screen.findByText('My reviews page')).toBeTruthy()
   })
 })
@@ -248,7 +248,7 @@ describe('when the form cannot open', () => {
   ])('%s: says why and shows the way back', async (_name, props, message, button, page) => {
     openForm(props)
     expect(await screen.findByText(message)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Submit review' })).toBeNull()
     press(button)
     expect(await screen.findByText(page)).toBeTruthy()
   })
@@ -259,7 +259,7 @@ describe('when the form cannot open', () => {
     await screen.findByText(/Cannot reach the server/)
     server.resetHandlers()
     press('Try again')
-    expect(await screen.findByRole('button', { name: 'Submit' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Submit review' })).toBeTruthy()
   })
 })
 
@@ -276,7 +276,7 @@ it('is locked while saving', async () => {
   )
   await openNew()
   fillStars()
-  press('Submit')
+  press('Submit review')
   const button = await screen.findByRole('button', { name: 'Submitting…' })
   for (const control of [button, comment(), star('Overall', 1), screen.getByRole('button', { name: 'Cancel' })]) {
     expect(control.matches(':disabled')).toBe(true)
