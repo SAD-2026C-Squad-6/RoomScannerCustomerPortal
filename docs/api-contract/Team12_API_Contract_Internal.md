@@ -46,7 +46,7 @@ array (empty when no field is involved). A code listed at an endpoint comes firs
 | 405 `METHOD_NOT_ALLOWED` | Unsupported method; the `Allow` header lists the right ones. |
 | 429 `SEARCH_RATE_LIMITED` | More than 60 calls a minute from one address on `GET /cities`, `GET /search` and the room list together. Wait `Retry-After` seconds. |
 | 500 `INTERNAL_ERROR` | Unexpected error, without internal details. |
-| 502 `PARTNER_UNAVAILABLE` | PP is unavailable, refused CP's own login, or sent an answer CP can't safely use. Never makes the customer sign in again. |
+| 502 `PARTNER_UNAVAILABLE` | PP is unavailable, refused CP's own login, or sent an answer CP can't safely use. Never makes the customer sign in again. The review check has its own code, `REVIEW_ELIGIBILITY_UNAVAILABLE` (6a). |
 | 504 `PARTNER_TIMEOUT` | PP didn't answer within 5 s while the customer waits (search, room list, quote, review check). |
 
 - An error keeps the headers its status needs, such as `Allow` or `Retry-After`.
@@ -742,9 +742,9 @@ Sells the yearly membership for USD 100. The customer pays on **Stripe's page**,
 //     creation. After that it is closed as FAILED with failureReason "checkout_not_opened", and the new purchase starts.
 //   Read GET /subscriptions/me.
 // Resume only with that purchase's original key. If it was lost, show the pending state and offer Check again.
-// If the first try never opened a page, the original key can still open it for 3 minutes. After that the same key ends
-// the purchase as FAILED ("checkout_not_opened"), without a page: nothing was paid, and a new key can start another one
-// at once.
+// The original key again: if CP has saved the Stripe page, it gives that page again, at any time while the page is open.
+// If CP has saved none, the key can still open one until 3 minutes after the first try. After that it ends the purchase as
+// FAILED ("checkout_not_opened"), without a page: nothing was paid, and a new key can start another one at once.
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
 // Recheck GET /subscriptions/me. Retry this same purchase explicitly with the original key only.
 // Reconcile any uncertain Session before another purchase. A 502 does not establish payment failure.
@@ -1030,7 +1030,11 @@ Deleting moves the review to the archive.
 // DELETE /reviews/{reviewId} — own review only · Response 204
 // The review moves to the archive: it leaves GET /reviews/me and the rating statistics (CP-RATING-S04)
 
-// GET /reviews/me?cursor= — Response 200 → Page of Review (active reviews only)
+// GET /reviews/me?cursor= — Response 200 → Page of Review (active reviews only), newest first
+// Response 400 → Error "INVALID_CURSOR": not a cursor of this customer, or older than 15 minutes. Start again from the first page.
+
+// All four calls → 503 "REVIEW_READ_UNAVAILABLE" when CP can't reach the database that holds the review. Never shown as an
+// empty list. After a write, read GET /reviews/me before trying again: the change may already be saved.
 
 // Review
 {

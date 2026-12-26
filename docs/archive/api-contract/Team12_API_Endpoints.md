@@ -254,7 +254,7 @@ partition** until the interview.
 | 405 `METHOD_NOT_ALLOWED` | Unsupported HTTP method. Include the `Allow` header. |
 | 500 `INTERNAL_ERROR` | Unexpected server error. Omit internal exception details. |
 | 429 `SEARCH_RATE_LIMITED` | More than 60 calls a minute from one address on `GET /cities`, `GET /search` and the room list together. `Retry-After` gives the seconds to wait. |
-| 502 `PARTNER_UNAVAILABLE` | Provider Portal is unavailable, refused CP's own partner login, or sent an answer CP can't safely use (e.g. a quote that breaks the price rules in 7g). Never makes the customer sign in again. |
+| 502 `PARTNER_UNAVAILABLE` | Provider Portal is unavailable, refused CP's own partner login, or sent an answer CP can't safely use (e.g. a quote that breaks the price rules in 7g). Never makes the customer sign in again. The review check has its own code: `REVIEW_ELIGIBILITY_UNAVAILABLE` (6a). |
 | 504 `PARTNER_TIMEOUT` | Provider Portal didn't answer within 5 s while the customer waits (search, room list, quote, review check). |
 
 In local `dev` runs only, a call can also answer `503 DEV_CUSTOMER_UNAVAILABLE` when the fake signed-in customer can't be
@@ -1209,9 +1209,9 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 //     creation. After that it is closed as FAILED with failureReason "checkout_not_opened", and the new purchase starts.
 //   Read GET /subscriptions/me.
 // Resume only with that purchase's original key. If it was lost, show the pending state and offer Check again.
-// If the first try never opened a page, the original key can still open it for 3 minutes. After that the same key ends
-// the purchase as FAILED ("checkout_not_opened"), without a page: nothing was paid, and a new key can start another one
-// at once.
+// The original key again: if CP has saved the Stripe page, it gives that page again, at any time while the page is open.
+// If CP has saved none, the key can still open one until 3 minutes after the first try. After that it ends the purchase as
+// FAILED ("checkout_not_opened"), without a page: nothing was paid, and a new key can start another one at once.
 // Response 502 → PAYMENT_GATEWAY_UNAVAILABLE when Checkout cannot be reached or confirmed.
 // Recheck GET /subscriptions/me. Retry this same purchase explicitly with the original key only.
 // Reconcile any uncertain Session before another purchase. A 502 does not establish payment failure.
@@ -1670,7 +1670,11 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 // DELETE /reviews/{reviewId} — own review only · Response 204
 // The review moves to the archive: it leaves GET /reviews/me and the rating statistics (CP-RATING-S04)
 
-// GET /reviews/me?cursor= — Response 200 → Page of Review (active reviews only)
+// GET /reviews/me?cursor= — Response 200 → Page of Review (active reviews only), newest first
+// Response 400 → Error "INVALID_CURSOR": not a cursor of this customer, or older than 15 minutes. Start again from the first page.
+
+// All four calls → 503 "REVIEW_READ_UNAVAILABLE" when CP can't reach the database that holds the review. Never shown as an
+// empty list. After a write, read GET /reviews/me before trying again: the change may already be saved.
 
 // Review
 {
@@ -2246,7 +2250,11 @@ eligibility"), PP-RATING-S01.
 ```
 
 **Open (waiting for Team 11's answer):** PP sends **every** field above also when `eligible` is `false`. If one is missing, CP
-can't check the answer and refuses the review with `502 PARTNER_UNAVAILABLE`.
+can't check the answer and refuses the review.
+
+**What the customer's browser gets** (only between CP's backend and its own pages; PP receives no error for it):
+- an incomplete or unusable answer, an error from PP other than `NOT_FOUND`, or PP can't be reached: `502 REVIEW_ELIGIBILITY_UNAVAILABLE`;
+- no answer within 5 seconds: `504 PARTNER_TIMEOUT`.
 
 **Decided:**
 - The operation above (`booking.eligibility.get`); PP returns `eligibleFrom` and `timeZone`, not the full stay dates.

@@ -531,7 +531,9 @@ that the first stay day has started. CP keeps the answer with the review as evid
 
 - The first stay day starts at **midnight in the property's time zone**. A cancelled booking can't be reviewed.
 - An unknown `bookingRef` → `NOT_FOUND`.
-- **Open:** CP needs every field also when `eligible` is false, as in the second example.
+- **Open:** CP needs every field also when `eligible` is false, as in the second example. If one is missing, CP can't
+  check the answer and refuses the review. PP gets no error for that; what CP's own page shows is in
+  [Internal 6a](Team12_API_Contract_Internal.md#ep-reviews).
 
 **Schema**
 
