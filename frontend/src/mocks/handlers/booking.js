@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
 import { ALL_MOCK_BOOKINGS, MOCK_BOOKINGS } from '../data/bookingData'
 import { MOCK_PROVIDERS, ROOM_NAMES } from '../data/searchData'
+import { mockReviewIdOf } from './reviews'
 
 // Mocks for booking (card #45), from the API contract:
 //   POST /orders (§7g)  ·  GET /bookings/me (§7f)  ·  POST /orders/{id}/cancel (§7h)  ·  GET /orders/{id} (§7j, our bookings only)
@@ -12,6 +13,7 @@ import { MOCK_PROVIDERS, ROOM_NAMES } from '../data/searchData'
 //   cancel            → "mock-bk-pending" works (202). Leave the page, come back and cancel it again: 409 NOT_CANCELLABLE,
 //                       a cancellation is already open (forgotten on reload).
 //                       "mock-bk-active" fails: its stay has already started (409 CANCELLATION_WINDOW_CLOSED).
+//   GET /bookings/me  → follows the mock reviews: a stay with a review is in Past, without one in Not Reviewed.
 //   GET /orders/{id}  → only for the mock bookings above; any other id falls through to the payment mocks.
 
 const url = (path) => `${API_BASE_URL}${path}`
@@ -28,6 +30,22 @@ function findRoom(providerId, roomId) {
 }
 
 const nightsBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
+
+const withReview = (booking) => ({ ...booking, reviewId: mockReviewIdOf(booking.bookingRef) })
+
+// The groups of My bookings, newest stay first. Like the backend: a finished stay is in Not Reviewed until it has a
+// review. A cancelled booking can't be reviewed, so it is always in Past.
+function myBookings() {
+  const finished = [...MOCK_BOOKINGS.notReviewed, ...MOCK_BOOKINGS.past]
+    .map(withReview)
+    .sort((a, b) => b.checkIn.localeCompare(a.checkIn))
+  const isWaiting = (booking) => booking.status !== 'CANCELLED' && booking.reviewId === null
+  return {
+    pendingActive: MOCK_BOOKINGS.pendingActive.map(withReview),
+    notReviewed: finished.filter(isWaiting),
+    past: finished.filter((booking) => !isWaiting(booking)),
+  }
+}
 
 export const bookingHandlers = [
   http.post(url(API_PATHS.orders.create), async ({ request }) => {
@@ -70,7 +88,7 @@ export const bookingHandlers = [
     )
   }),
 
-  http.get(url(API_PATHS.bookings.mine), () => HttpResponse.json(MOCK_BOOKINGS)),
+  http.get(url(API_PATHS.bookings.mine), () => HttpResponse.json(myBookings())),
 
   http.post(url('/orders/:orderId/cancel'), ({ params }) => {
     const booking = ALL_MOCK_BOOKINGS.find((b) => b.orderId === params.orderId)
@@ -87,7 +105,7 @@ export const bookingHandlers = [
     const booking = ALL_MOCK_BOOKINGS.find((b) => b.orderId === params.orderId)
     if (!booking) return undefined
     return HttpResponse.json({
-      ...booking,
+      ...withReview(booking),
       paymentStatus: 'SUCCEEDED',
       failureReason: null,
       expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),

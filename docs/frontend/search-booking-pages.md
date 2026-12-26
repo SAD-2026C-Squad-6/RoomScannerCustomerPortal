@@ -42,9 +42,9 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | UI | **ResultsLoading**, **ResultsEmpty**, **LoadMore** | The states in §5 | SearchResults |
 | Hook | **useSearchCriteria** | What the customer is typing and what was submitted; date checks; reads the search from the link and writes it there | SearchResults |
 | Hook | **useProviderSearch** | Runs the search, adds the next page, keeps the error; drops answers of an older search | SearchResults |
-| Hook | **useCities** | City list for the dropdown | SearchResults |
-| Service | **searchService** | `GET /cities`, `GET /search`; `toSearchParams` and `fromSearchParams` are the only place that knows the query fields | useCities, useProviderSearch |
-| Constants | **searchOptions** | Codes and labels of the filters | UI, hooks, utils |
+| Hook | **useCities** | The cities for the dropdown: Vietnam and Australia only, sorted. The shared `useAllCities` loads them | SearchResults |
+| Service | **searchService** | `GET /search`; `toSearchParams` and `fromSearchParams` are the only place that knows the query fields | useProviderSearch |
+| Constants | **searchOptions** | Codes and labels of the filters. Provider types and services come from `shared/config/`, because other modules show them too | UI, hooks, utils |
 
 ### 2.2 Booking module (exports `BookingPanel`, `BookingTable`) — built
 
@@ -82,7 +82,7 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | Service | **providerService** | `GET /providers/{providerId}/rooms`, `GET /providers/{providerId}/rating-stats` | useProviderRooms, useProviderRatings |
 
 The statistics and reviews are part of this module, as in `CP-frontend-container.md` ("Rooms, rating stats, reviews").
-The Rating module (#46) keeps the review form and My reviews; no page uses its `RatingStats` placeholder any more.
+The Rating module (#46) keeps the review form and My reviews.
 
 ### 2.4 Room module (exports `RoomDetails`) — built
 
@@ -254,7 +254,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Group | Actions |
 |---|---|
 | Pending and Active | **View**, and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
-| Not Reviewed | **View** + **Write review** (opens `/reviews`, #46) |
+| Not Reviewed | **View** + **Write review** (opens `/reviews/new?bookingRef=…`, #46) |
 | Past | **View**; a reviewed booking also has a "Reviewed" label |
 
 - `202` only means PP has been asked. The row shows "Cancellation requested" and the booking keeps its status until

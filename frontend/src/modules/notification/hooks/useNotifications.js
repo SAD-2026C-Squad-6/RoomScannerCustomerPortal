@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNotificationStore } from '../../../shared/state/notificationStore'
+import { notificationService } from '../services/notificationService'
+import { refreshUnreadCount } from './refreshUnreadCount'
+
+// Hook layer (FE-L03): the inbox, page by page (`nextCursor` → loadMore() adds the next page).
+// view: 'all' | 'unread'   status: 'loading' | 'success' | 'error'
+// The notices are in the shared notificationStore, because the bell and My bookings use them too. Only what this page
+// needs alone (loading, error, cursor) is kept here.
+
+const INITIAL = { nextCursor: null, status: 'loading', errorMessage: null }
+
+// Puts a list in the store and leaves the number on the bell as it is.
+const showNotices = (items) => {
+  const { replaceAll, unreadCount } = useNotificationStore.getState()
+  replaceAll(items, unreadCount)
+}
+
+export function useNotifications({ view }) {
+  const items = useNotificationStore((store) => store.items)
+  const [state, setState] = useState(INITIAL)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0) // bump to load the same list again ("Try again")
+  const listId = useRef(0) // changes with every new list: a late answer for an older one is dropped
+
+  const getPage = useCallback(
+    (cursor) => notificationService.getNotifications({ unreadOnly: view === 'unread' }, { cursor }),
+    [view],
+  )
+
+  // Another view starts a new list from the first page. The bell's number is asked again, so the two agree.
+  useEffect(() => {
+    const mine = ++listId.current
+    setState(INITIAL)
+    setIsLoadingMore(false)
+    refreshUnreadCount()
+    getPage(null)
+      .then((page) => {
+        if (mine !== listId.current) return
+        showNotices(page.items)
+        setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
+      })
+      .catch((error) => mine === listId.current && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
+    return () => {
+      listId.current += 1 // leaving the page: drop any answer still on its way
+    }
+  }, [getPage, reloadKey])
+
+  const reload = useCallback(() => setReloadKey((key) => key + 1), [])
+
+  const loadMore = async () => {
+    if (!state.nextCursor || isLoadingMore) return
+    const mine = listId.current
+    setIsLoadingMore(true)
+    setState((current) => ({ ...current, errorMessage: null }))
+    try {
+      const page = await getPage(state.nextCursor)
+      if (mine !== listId.current) return
+      showNotices([...useNotificationStore.getState().items, ...page.items])
+      setState((current) => ({ ...current, nextCursor: page.nextCursor ?? null }))
+    } catch (error) {
+      // The notices already on screen stay.
+      if (mine === listId.current) setState((current) => ({ ...current, errorMessage: error.message }))
+    } finally {
+      if (mine === listId.current) setIsLoadingMore(false)
+    }
+  }
+
+  return {
+    // Under Unread, a notice that was just marked as read leaves the list.
+    notifications: view === 'unread' ? items.filter((notice) => notice.readAt == null) : items,
+    status: state.status,
+    errorMessage: state.errorMessage,
+    hasMore: state.nextCursor !== null,
+    isLoadingMore,
+    loadMore,
+    reload,
+  }
+}
