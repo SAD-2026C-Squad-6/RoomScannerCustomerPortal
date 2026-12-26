@@ -70,9 +70,13 @@ class ProfileController {
                 || part.getSubmittedFileName().isBlank() || part.getSize() == 0) {
             throw invalid("file", "one_file_required");
         }
+        byte[] bytes;
         try (var input = part.getInputStream()) {
-            return profiles.upload(UUID.fromString(user.getName()), new Upload(part.getSubmittedFileName(),
-                    part.getContentType(), input.readNBytes(5242881)));
+            bytes = input.readNBytes(5242881);
+        } catch (IOException failure) {
+            throw new org.springframework.web.multipart.MultipartException("Cannot read upload", failure);
         }
+        return profiles.upload(UUID.fromString(user.getName()), new Upload(part.getSubmittedFileName(),
+                part.getContentType(), bytes));
     }
 }

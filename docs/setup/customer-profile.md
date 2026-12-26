@@ -37,12 +37,18 @@ published localhost port. Set an external HTTPS origin for deployment. A presign
 Never log the signed URL. Refresh the profile to get a new one. See the
 [AWS presigning guide](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/examples-s3-presign.html).
 
-Every upload uses a fresh key. If RustFS loses the PUT response, SQL has never seen the key, so
+Every upload uses a fresh key. The SDK limits the RustFS PUT to five seconds across all attempts
+for the processed JPEG (at most 256 KiB). A timeout follows the same 503 recovery path as an
+unavailable store. If RustFS loses the PUT response, SQL has never seen the key, so
 the backend attempts to delete only this new object. Once the PUT succeeds, PostgreSQL locks the
 owner and replaces the pointer. A confirmed rollback triggers cleanup of the new object. A confirmed
 commit triggers cleanup of the previous one. If commit is uncertain, keep both and read the profile
 again before retrying. Each delete has a two-second SDK timeout and is best effort. A late PUT or
 a failed delete can still leave an orphan. There is no distributed transaction or automatic sweep.
+
+An invalid multipart form gives 400 and oversized requests give 413. A server-side I/O failure
+while parsing the form gives 503 `PROFILE_DEPENDENCY_UNAVAILABLE`. Check temporary storage and
+permissions before retrying. Never send local file paths back to the browser.
 
 ## Reproduce
 

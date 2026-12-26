@@ -227,6 +227,10 @@ Premium keeps a normal constructor parameter `BookingPaymentApi bookingPaymentAp
 
 ## 6. The dev stub
 
+> **Replaced in #79 part 2.** The stub and the fallback below are gone. `dev` now has a pretend Stripe that works for
+> bookings too and saves real `payment_attempt` rows. The settings are the same. See
+> [79-pr2-stripe-plan.md](79-pr2-stripe-plan.md) §2 (D3).
+
 So Edward can build and demo the whole Premium flow before Stripe is wired, and before anyone needs a Stripe
 account or `stripe listen`:
 
