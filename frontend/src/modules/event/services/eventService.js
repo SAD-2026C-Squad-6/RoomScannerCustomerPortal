@@ -28,7 +28,4 @@ export const eventService = {
 
   // DELETE /events/{eventId}/favorite → 204
   removeFavorite: (eventId) => httpClient.delete(API_PATHS.events.favorite(eventId)),
-
-  // GET /cities → { cities: [{ cityId, name, countryCode, timeZone }] }
-  getCities: () => httpClient.get(API_PATHS.search.cities).then((body) => body.cities),
 }

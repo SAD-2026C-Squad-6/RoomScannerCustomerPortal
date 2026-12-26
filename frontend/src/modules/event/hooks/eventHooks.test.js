@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EVENTS, resetEventMocks, setMockPremium } from '../../../mocks/handlers/events'
 import { server } from '../../../mocks/server'
 import { toEventParams } from '../services/eventService'
-import { useEventCities } from './useEventCities'
 import { useEvents } from './useEvents'
 import { useFavorite } from './useFavorite'
 
@@ -145,13 +144,5 @@ describe('useFavorite', () => {
     expect(hook.result.current.errorMessage).toContain('Cannot reach the server')
     expect(hook.result.current.isSaving).toBe(false)
     expect(report.onChange).not.toHaveBeenCalled()
-  })
-})
-
-describe('useEventCities', () => {
-  it('gives the city name, and null when it is not known', async () => {
-    const hook = renderHook(() => useEventCities())
-    await waitFor(() => expect(hook.result.current.cityNameOf('AU-SYD')).toBe('Sydney'))
-    expect(hook.result.current.cityNameOf('XX')).toBeNull()
   })
 })

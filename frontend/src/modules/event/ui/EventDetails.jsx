@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES, toEvent } from '../../../shared/config/routes'
 import { eventStayDates, formatEventDates } from '../../../shared/format/formatDate'
+import { useAllCities } from '../../../shared/hooks/useAllCities'
 import { Label } from '../../../shared/ui'
-import { useEventCities } from '../hooks/useEventCities'
 import { FavoriteButton } from './event-parts/FavoriteButton'
 import { UpgradePrompt } from './event-parts/UpgradePrompt'
 
@@ -15,7 +15,7 @@ import { UpgradePrompt } from './event-parts/UpgradePrompt'
 export function EventDetails({ eventId, onPremiumRequired }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const { cityNameOf } = useEventCities()
+  const { cityOf } = useAllCities()
   const [problem, setProblem] = useState(null) // null | 'gone' | 'premiumRequired'
   const isOpen = useRef(false)
 
@@ -41,7 +41,7 @@ export function EventDetails({ eventId, onPremiumRequired }) {
   }
 
   const isCancelled = event.status === 'CANCELLED'
-  const cityName = cityNameOf(event.cityId)
+  const cityName = cityOf(event.cityId)?.name
   // The city and the days of the event. Without days (it is over), Search uses its own.
   const searchQuery = new URLSearchParams({ cityId: event.cityId, ...eventStayDates(event) })
 
