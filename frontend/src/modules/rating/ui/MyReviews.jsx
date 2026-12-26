@@ -1,9 +1,58 @@
-// Placeholder component. The real UI → hook → service split is built in card #46.
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ROUTES } from '../../../shared/config/routes'
+import { Button, ErrorBox } from '../../../shared/ui'
+import { useMyReviews } from '../hooks/useMyReviews'
+import { DeleteReviewDialog } from './my-reviews/DeleteReviewDialog'
+import { ReviewCard } from './my-reviews/ReviewCard'
+
+// "My reviews" (wireframe §08): the customer's own reviews, newest first, and the window to delete one.
+// This component calls the hook and puts the parts together.
+
 export function MyReviews() {
+  const list = useMyReviews()
+  const [toDelete, setToDelete] = useState(null) // the review in the "Delete this review?" window
+
+  const closeDialog = () => setToDelete(null)
+  const handleDeleted = (reviewId) => {
+    closeDialog()
+    list.removeFromList(reviewId)
+  }
+
   return (
-    <section>
-      <h1>My reviews</h1>
-      <p>Coming in card #46.</p>
+    <section aria-label="My reviews" className="flex max-w-4xl flex-col gap-5">
+      <h1 className="m-0">My reviews</h1>
+
+      {list.status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading your reviews…</p>}
+      {list.status === 'error' && <ErrorBox message={list.errorMessage} onRetry={list.reload} />}
+      {list.status === 'success' && (
+        <>
+          {list.reviews.length === 0 && !list.hasMore && (
+            <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center">
+              <p className="m-0 font-semibold">You have no reviews yet</p>
+              <p className="m-0 mt-1 text-gray-600">
+                Stays you can review appear in Not Reviewed under{' '}
+                <Link to={ROUTES.myBookings} className="font-semibold text-primary">My bookings</Link>.
+              </p>
+            </div>
+          )}
+          <ul className="m-0 flex list-none flex-col gap-4 p-0">
+            {list.reviews.map((review) => (
+              <li key={review.reviewId}>
+                <ReviewCard review={review} onDelete={() => setToDelete(review)} />
+              </li>
+            ))}
+          </ul>
+          {list.errorMessage && <p role="alert" className="m-0 text-center text-danger">{list.errorMessage}</p>}
+          {list.hasMore && (
+            <Button variant="secondary" className="self-center" onClick={list.loadMore} disabled={list.isLoadingMore}>
+              {list.isLoadingMore ? 'Loading more reviews…' : 'Load more'}
+            </Button>
+          )}
+        </>
+      )}
+
+      {toDelete && <DeleteReviewDialog review={toDelete} onDeleted={handleDeleted} onClose={closeDialog} />}
     </section>
   )
 }
