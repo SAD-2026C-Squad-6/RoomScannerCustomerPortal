@@ -41,7 +41,7 @@ export function BookingTable() {
 
   return (
     <section aria-label="My bookings" className="mx-auto flex max-w-5xl flex-col gap-6">
-      <PageHeader eyebrow="Account" title="My bookings" description="Your stays, cancellations and the reviews you still owe." />
+      <PageHeader eyebrow="Account" title="My bookings" description="Your stays, cancellations and reviews." />
 
       {status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading your bookings…</p>}
       {status === 'error' && <ErrorBox message={errorMessage} onRetry={reload} />}

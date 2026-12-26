@@ -140,7 +140,7 @@
   /* Sticky from the md breakpoint up only: on a phone the signed-in header is tall and would cover a fifth of the screen. */
   .rs-header {
     position: relative;
-    z-index: 30;
+    z-index: 5; /* above the page, below the z-10 windows (Booking details, All reviews) */
     background: color-mix(in srgb, var(--rs-band) 95%, transparent);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--rs-band-line);
@@ -384,7 +384,7 @@ html {
 }
 @layer components {
   .rs-page-enter {
-    animation: rs-page-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation: rs-page-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; /* not `both`: a kept transform would place fixed windows against the page */
   }
 }
 @keyframes rs-page-in {
