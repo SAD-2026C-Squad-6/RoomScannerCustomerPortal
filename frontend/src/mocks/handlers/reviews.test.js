@@ -79,4 +79,30 @@ describe('review mocks', () => {
     await expect(edit('nope', { version: 1 })).rejects.toMatchObject({ status: 404, code: 'REVIEW_NOT_FOUND' })
     await expect(remove('nope')).rejects.toMatchObject({ status: 404, code: 'REVIEW_NOT_FOUND' })
   })
+
+  it('moves the stay in My bookings when its review is written or deleted', async () => {
+    const groups = async () => {
+      const { notReviewed, past } = await httpClient.get(API_PATHS.bookings.mine)
+      const refs = (bookings) => bookings.map((booking) => booking.bookingRef)
+      return { notReviewed: refs(notReviewed), past: refs(past) }
+    }
+    expect(await groups()).toEqual({
+      notReviewed: ['bkg_mock_0003', 'bkg_mock_0004'],
+      past: ['bkg_mock_0005', 'bkg_mock_0006'],
+    })
+
+    const { reviewId } = await create()
+    expect(await groups()).toEqual({
+      notReviewed: ['bkg_mock_0004'],
+      past: ['bkg_mock_0003', 'bkg_mock_0005', 'bkg_mock_0006'],
+    })
+    expect((await httpClient.get(API_PATHS.bookings.mine)).past[0].reviewId).toBe(reviewId)
+
+    await remove(reviewId)
+    await remove('mock-review-1')
+    expect(await groups()).toEqual({
+      notReviewed: ['bkg_mock_0003', 'bkg_mock_0004', 'bkg_mock_0006'],
+      past: ['bkg_mock_0005'], // cancelled: can't be reviewed
+    })
+  })
 })

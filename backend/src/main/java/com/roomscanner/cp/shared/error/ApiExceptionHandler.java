@@ -1,10 +1,14 @@
 package com.roomscanner.cp.shared.error;
 
+import java.io.IOException;
 import java.lang.annotation.Annotation;
 import java.util.List;
+import org.apache.tomcat.util.http.fileupload.FileUploadException;
+import org.apache.tomcat.util.http.fileupload.MultipartStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.http.HttpStatus;
@@ -53,7 +57,19 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
-    ResponseEntity<ErrorResponse> malformedUpload() {
+    ResponseEntity<ErrorResponse> multipartFailure(org.springframework.web.multipart.MultipartException failure) {
+        // Tomcat also uses IOException for malformed multipart syntax. Look past any parser
+        // wrapper so a real storage failure (such as a full temporary volume) remains a 5xx.
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(failure);
+        boolean invalidForm = failure.contains(org.apache.coyote.BadRequestException.class)
+                || cause instanceof FileUploadException
+                || cause instanceof MultipartStream.MalformedStreamException
+                || cause instanceof MultipartStream.IllegalBoundaryException;
+        if (!invalidForm && (cause instanceof IOException || cause instanceof IllegalStateException)) {
+            log.warn("Multipart processing unavailable ({})", cause.getClass().getSimpleName());
+            return status(HttpStatus.SERVICE_UNAVAILABLE,
+                    ErrorResponse.of("PROFILE_DEPENDENCY_UNAVAILABLE", "Upload temporarily unavailable."));
+        }
         return status(HttpStatus.BAD_REQUEST, ErrorResponse.of("VALIDATION_FAILED", "Expected one file."));
     }
 

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../../shared/config/routes'
-import { RatingLabel } from '../../../../shared/ui'
+import { ArchFrame, RatingLabel } from '../../../../shared/ui'
 
 // Presentation only: the provider's logo, name, "Hotel · Sydney, Australia" and rating, with a link back to Search.
 // `searchQuery` is the search the customer came from.
@@ -14,7 +14,11 @@ export function ProviderHeader({ name = 'Accommodation provider', logoUrl, subti
     <header className="flex flex-col gap-3">
       <Link to={`${ROUTES.search}?${searchQuery}`} className="text-sm font-semibold text-primary">← Back to Search</Link>
       <div className="flex items-center gap-4 rounded-lg border border-slate-300 bg-white p-5">
-        {logoUrl && <img src={logoUrl} alt="" className="h-20 w-32 shrink-0 rounded-md object-cover" />}
+        {logoUrl && (
+          <ArchFrame className="h-24 w-36 shrink-0">
+            <img src={logoUrl} alt="" className="object-cover" />
+          </ArchFrame>
+        )}
         <div>
           <h1 className="m-0">{name}</h1>
           {subtitle && <p className="m-0 mt-1 text-gray-600">{subtitle}</p>}

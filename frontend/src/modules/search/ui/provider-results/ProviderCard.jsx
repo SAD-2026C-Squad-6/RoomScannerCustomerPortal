@@ -12,8 +12,8 @@ export function ProviderCard({ provider, locationLabel, onViewRooms }) {
 
   return (
     <article className="flex w-full flex-col gap-2 rounded-lg border border-slate-300 bg-white p-4">
-      <ProviderLogo name={provider.name} logoUrl={provider.logoUrl} className="h-32 w-full rounded-md" />
-      <h3 className="m-0 mt-1 text-lg font-bold">{provider.name}</h3>
+      <ProviderLogo name={provider.name} logoUrl={provider.logoUrl} className="h-40 w-full" />
+      <h3 className="m-0 mt-2 text-[1.6rem] leading-tight font-bold">{provider.name}</h3>
       <p className="m-0 text-sm text-gray-600">{providerSubtitle(provider, locationLabel)}</p>
       <p className="m-0 text-sm font-semibold">{price ? `From ${formatMoney(price)} / night` : 'Price unavailable'}</p>
       <div>
