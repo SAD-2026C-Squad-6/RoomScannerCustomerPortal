@@ -111,7 +111,6 @@ class StubBookingTest {
                 .until(() -> "SUCCEEDED".equals(pages.order(LIV, id).returnPayoutStatus()));
     }
 
-    /** For example a booking of the seed, or one from before a restart. */
     /** Also for bookings this stub never made: B8 is past, B7 still to come, B11 cancelled, B6 not confirmed (seed). */
     @Test
     void theSeededBookingsCanBeAskedAbout() {
@@ -135,6 +134,7 @@ class StubBookingTest {
         return partner.reviewEligibility(LIV, bookingRef).reason();
     }
 
+    /** For example a booking of the seed, or one from before a restart. */
     @Test
     void aBookingTheStubDoesNotKnowIsNotCancelled() {
         CancelRequest unknown = new CancelRequest("bkg_seed_b07", UUID.randomUUID(), LIV, null);

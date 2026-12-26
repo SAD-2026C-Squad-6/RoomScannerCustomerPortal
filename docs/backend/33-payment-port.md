@@ -80,7 +80,8 @@ public interface BookingPaymentApi {
 
     /**
      * "Check eligibility" (line 17), added by #127: asks PP whether this customer may review this booking (contract 6c).
-     * Review checks PP's answer and keeps it with the review. Call it with no transaction open: it can take 5 s.
+     * A yes must also fit our own confirmed booking. Review checks the rest and keeps the answer with the review.
+     * Call it with no transaction open: it can take 5 s.
      *
      * @throws ApiException 404 NOT_FOUND for a booking PP doesn't know, 504 PARTNER_TIMEOUT, or another code when PP
      *         can't be asked or its answer is no use
@@ -266,7 +267,8 @@ class DevBookingPaymentApiStub implements BookingPaymentApi { ... }
   `502 PAYMENT_GATEWAY_UNAVAILABLE` (§4.4). So the app still starts without `dev` (CI, Docker, #84's constructor
   parameter) and nothing is ever granted. #79 replaces both the stub and the fallback.
 - The payment stub answers only payments. "Check eligibility" (#127) goes to PP, so without Kafka the partner stub answers
-  it, from the bookings in our own database.
+  it, from the bookings in our own database. The check runs with the `reviews` profile; without it the answer is
+  `502 REVIEW_ELIGIBILITY_UNAVAILABLE`.
 
 ---
 

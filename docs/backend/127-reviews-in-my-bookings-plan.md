@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Card:** #127 · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Due:** Mon 28 Dec
-**Status:** D1 – D7 approved by Tài on 25 Dec, built the same day. §4 lists what was decided while building.
+**Status:** D1 – D7 approved by Tài on 25 Dec, built the same day. §4 lists what was decided while building and after Minh's review (27 Dec).
 
 **Goal:** My Bookings shows which stays are already reviewed, and the review module can ask Team 11 whether a customer may review a booking.
 
@@ -13,7 +13,7 @@
 
 **Spec:** `docs/review/36-rating-read-plan.md` §6 (the lookup); contract 7f, 7j and 6a (`Team12_API_Contract_Internal.md`) and 6c (`Team12_API_Contract_External.md`), as in PR #116; `37-kafka-topics-freeze.md` §5 (PR #66); `33-payment-port.md` §3.
 
-**Built on:** PR #152. It merges after it. **No new tables or columns.**
+**Built on:** PR #152 and PR #99 (the review module), both merged into this branch. It merges after them. **No new tables or columns.**
 
 ---
 
@@ -27,7 +27,8 @@
 **Writing a review (built by Minh in #125)**
 1. Review calls `BookingPaymentApi.checkReviewEligibility(customerId, bookingRef)`.
 2. We send `booking.eligibility.get` to Team 11 and wait at most 5 s.
-3. Review gets Team 11's answer as it came, checks it, and saves the review with it. We only pass it on.
+3. A yes must also fit our own confirmed booking (same customer, hotel, check-in day and time zone, `ReviewEligibilityService` of #99). Otherwise it doesn't count.
+4. Review gets the answer unchanged, checks the rest, and saves the review with it.
 
 ## 2. Decisions (approved by Tài, 25 Dec)
 
@@ -68,26 +69,29 @@ A cancelled or refused booking stays in Past. A deleted review counts as no revi
 | `eligible: true` or `false` with a reason | the answer, unchanged | saves the review, or `403 REVIEW_NOT_ELIGIBLE` |
 | `NOT_FOUND` | `404 NOT_FOUND` | `404 NOT_FOUND` |
 | no answer in 5 s | `504 PARTNER_TIMEOUT` | `504 PARTNER_TIMEOUT` |
-| down, another error, or no usable `eligible` | an `ApiException` with another code | `502 REVIEW_ELIGIBILITY_UNAVAILABLE` |
+| down, another error, or `eligible` isn't a real `true` or `false` | an `ApiException` with another code | `502 REVIEW_ELIGIBILITY_UNAVAILABLE` |
+| a yes that doesn't fit our own booking, or the review module isn't running (no `reviews` profile) | `502 REVIEW_ELIGIBILITY_UNAVAILABLE` | the same |
 
 - The message key is `bookingRef` (#37 §5). An unanswered question is resent 3 times and then dropped, like a search.
-- A `bookingRef` that is blank, longer than 64 characters or has control characters gets `404 NOT_FOUND` without asking Team 11.
+- A `bookingRef` that is blank, has `\u0000` or is longer than 64 characters gets `404 NOT_FOUND` without asking Team 11. The 64 are counted as the database counts them (an emoji is one), the same as in the review form.
 - The stub's reasons, checked in this order: another customer's booking `NOT_OWNER`, cancelled `BOOKING_CANCELLED`, not confirmed `NOT_CONFIRMED`, before check-in at the hotel `STAY_NOT_STARTED`.
 
 ## 4. Decided while building
 
 - **One class instead of two for the stub's bookings (Task 3).** `SavedBookingsRepository` implements `SavedBookings` itself; a service in between would only pass the call on.
 - **`BookingReadService` takes the app's `Clock`,** like the other services, instead of making its own. So the groups and the question to Review always use the same "today".
-- **An answer from Team 11 is checked only for `eligible`.** Everything else (right booking, right customer, known reason, valid time zone) is checked by Review, because Review saves it. #99 already does this.
+- **An answer from Team 11 is checked only for `eligible`, and strictly:** it must be a JSON `true` or `false`. The text `"true"` or the number `1` is refused, because our JSON library would turn both into `true` (Minh's review, 27 Dec). Everything else (right booking, right customer, known reason, valid time zone) is checked by Review, because Review saves it. #99 already does this.
 - **A booking that waits for the provider is never asked about** (found in the review). Without this, a stay booked for today could show an error right after paying when a review database is down. A cancelled booking is still asked about: the provider can cancel after the customer wrote a review.
 - **Any problem Review reports becomes `503 REVIEW_READ_UNAVAILABLE`,** also a question it refuses. The log has the exact code.
-- **The names are those of #99** (updated on 25 Dec, commit `22420d0`): `checkReviewEligibility`, `PartnerClient.reviewEligibility(customerId, bookingRef)` and the record `ReviewEligibility`, copied unchanged like the six files. #99 also checks the answer against our own booking before a review is saved (`ReviewEligibilityService`); when both are merged, `BookingPaymentService` calls that class.
+- **#99 is merged into this branch (27 Dec),** so both parts are tested together. There is one `PartnerClient.Eligibility` and one `reviewEligibility`, without a default. `BookingPaymentService` is the one of #99: it calls `ReviewEligibilityService`, which asks Team 11 and then compares a yes with our own booking.
+- **The review module only runs with the `reviews` profile.** Without it the app still starts, no booking counts as reviewed, and "may review?" is `502 REVIEW_ELIGIBILITY_UNAVAILABLE`.
+- **With only the stub a review can be written too** (D6): the stub answers from our bookings, so its yes fits them. `ReviewFlowTest` proves it.
 
 ---
 
 ## Global Constraints
 
-- Another module only through its `api` package (`docs/team-rules.md` §2). `ObjectProvider` only for `BookingReviewReadApi`, until #125 is on `dev`.
+- Another module only through its `api` package (`docs/team-rules.md` §2). `ObjectProvider` only for `BookingReviewReadApi`, because the review module only runs with the `reviews` profile.
 - `checkReviewEligibility` is called with no transaction open: it can take 5 s.
 - The six files from #99 stay letter for letter the same: `BookingReviewKey`, `BookingReviewLookupDto`, `BookingReviewQuery`, `BookingReviewReadApi`, `ReviewReadErrorCode`, `ReviewReadException`.
 - No customer id, booking number or message text from Team 11 in our log.
@@ -99,7 +103,7 @@ A cancelled or refused booking stays in Past. A deleted review counts as no revi
 2. A provider id that isn't a UUID → no review and no error, because one odd row must not break the whole page. (Task 1)
 3. The hotel is already in the next day while UTC isn't → the stay counts as started. (Tasks 1 and 3)
 4. A `bookingRef` with `\u0000` typed by a customer → `404`, not a database error. (Task 2)
-5. An answer without `eligible` → an error, never "allowed". (Task 2)
+5. An answer without a real `true` or `false` in `eligible` → an error, never "allowed". (Tasks 2 and 5)
 
 ---
 
@@ -148,4 +152,10 @@ A cancelled or refused booking stays in Past. A deleted review counts as no revi
 - [x] Real run with the `dev` profile (25 Dec): `GET /bookings/me` on the seed is the same as before, and a stay booked for today goes from "waiting" to Pending & Active and Not Reviewed. "May review?" has no address of its own until #125, so it is proven by the Kafka test, not by a call.
 - [x] Learning guide and to-do lines in `docs/learning/` (not committed).
 
-**After #125 merges (goes to the team notes):** `BookingReviewReadApi` becomes required instead of optional, once reviews run in every profile; one test with real review databases; Docker evidence for this card, with a review written from My Bookings.
+## Task 5: Minh's review and #99 (27 Dec)
+
+- [x] Take in #152 and #99; one `Eligibility`, the abstract method in `BookingPaymentApi`, the `BookingPaymentService` of #99. Which booking numbers are asked at all is now tested by `ReviewEligibilityFacadeTest` of #99, so that case left `BookingPaymentServiceTest`.
+- [x] `KafkaPartnerClientTest.anAnswerWithoutTrueOrFalseIsUnavailable`, seen failing first for `"true"`, `"false"`, `1` and `0`; then `AnswerCheck.eligibility` made strict.
+- [x] `ReviewFlowTest` with real review databases: `aStayLeavesNotReviewedWithItsReviewAndComesBackWhenThatIsArchived` (one booking on each database) · `withoutKafkaAStartedStayCanBeReviewedAndAFutureOneCannot` · `anUnusablePartnerAnswerIsReviewEligibilityUnavailable`.
+
+**Still open (in the team notes):** `BookingReviewReadApi` becomes required instead of optional once reviews run in every profile; Docker evidence for this card, with a review written from My Bookings.

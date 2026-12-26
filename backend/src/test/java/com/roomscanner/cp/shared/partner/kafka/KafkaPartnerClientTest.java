@@ -241,16 +241,18 @@ class KafkaPartnerClientTest {
         assertThat(answer.reason()).isEqualTo("STAY_NOT_STARTED");
     }
 
+    /** Only a real true or false is evidence. Jackson would also turn "true" and 1 into true. */
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"true\"", "\"false\"", "\"maybe\"", "1", "0", "{}"})
+    void anAnswerWithoutTrueOrFalseIsUnavailable(String eligible) {
+        pp.answer = request -> eligibility(eligible, "null");
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
     @Test
     void anAnswerWithoutEligibleIsUnavailable() {
-        ThrowingCallable ask = () -> partner.reviewEligibility(CUSTOMER, "bkg_7");
-
-        pp.answer = request -> eligibility("null", "null");
-        assertError(502, "PARTNER_UNAVAILABLE", ask);
         pp.answer = request -> ok("{\"bookingRef\":\"bkg_7\"}");
-        assertError(502, "PARTNER_UNAVAILABLE", ask);
-        pp.answer = request -> eligibility("\"maybe\"", "null");
-        assertError(502, "PARTNER_UNAVAILABLE", ask);
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
     }
 
     @Test

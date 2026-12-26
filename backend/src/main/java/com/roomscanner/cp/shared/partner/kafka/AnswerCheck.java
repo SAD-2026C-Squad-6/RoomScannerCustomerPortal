@@ -97,7 +97,7 @@ final class AnswerCheck {
 
     /** The answer to {@code booking.eligibility.get}. The review module checks the rest before it saves it. */
     static void eligibility(JsonNode data) {
-        require(!isEmpty(data.path("eligible")), "eligible");
+        require(data.path("eligible").isBoolean(), "eligible");
     }
 
     private static void premiumDiscount(JsonNode discount) {

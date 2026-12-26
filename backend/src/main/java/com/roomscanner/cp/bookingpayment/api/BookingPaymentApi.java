@@ -30,7 +30,8 @@ public interface BookingPaymentApi {
      * <p>Call it with no database transaction open: an answer can take 5 s.
      *
      * @throws com.roomscanner.cp.shared.error.ApiException 404 {@code NOT_FOUND} for a booking PP doesn't know, 504
-     *         {@code PARTNER_TIMEOUT} after 5 s, or another code when PP can't be asked or its answer is no use
+     *         {@code PARTNER_TIMEOUT} after 5 s, 502 {@code REVIEW_ELIGIBILITY_UNAVAILABLE} when a yes doesn't fit our own
+     *         booking or without the {@code reviews} profile, or another code when PP can't be asked or its answer is no use
      */
     ReviewEligibility checkReviewEligibility(UUID customerId, String bookingRef);
 }

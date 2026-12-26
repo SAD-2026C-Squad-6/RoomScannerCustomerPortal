@@ -128,7 +128,7 @@ pay: the booking waits for approval and is confirmed 10 seconds later. Cancel it
 `CP_PARTNER_STUB_CONFIRM_AFTER` and `CP_PARTNER_STUB_PAYOUT_AFTER` change the two waits, e.g. `60s`. The stub forgets its
 quotes and bookings when the backend stops: pay before you restart it, and don't expect a decision on an older booking.
 Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice. "May this customer review this
-booking?" does work for the seed's bookings, because the stub reads our own database for it.
+booking?" does work for the seed's bookings, because the stub reads our own database for it. It needs the `reviews` profile (`docs/setup/reviews.md`).
 
 If the backend stops right after a payment or a cancel request, before the stub has answered, that order or request keeps
 waiting for good: the stub saves no message, so there is nothing to send again and the step for `UNKNOWN` below doesn't help.
