@@ -18,9 +18,12 @@ import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -31,7 +34,7 @@ import tools.jackson.databind.JsonNode;
 @ConditionalOnProperty(name = "cp.kafka.enabled", havingValue = "true")
 class PartnerCalls {
 
-    /** How long a customer waits before seeing PARTNER_TIMEOUT (External contract, "Resend and repeats"). */
+    /** The longest a customer waits before seeing PARTNER_TIMEOUT, our save and send included (External contract, "Resend and repeats"). */
     private static final Duration WAIT = Duration.ofSeconds(5);
 
     private static final Logger log = LoggerFactory.getLogger(PartnerCalls.class);
@@ -55,24 +58,26 @@ class PartnerCalls {
 
     /**
      * The {@code data} of PP's reply, or an {@code ApiException}: 504 PARTNER_TIMEOUT after 5 s, 502
-     * PARTNER_UNAVAILABLE when Kafka is down or the reply can't be used, or PP's own refusal. After a 504 or 502 the resend job still tries again.
+     * PARTNER_UNAVAILABLE when Kafka is down or the reply can't be used, or PP's own refusal. A request
+     * that got no reply stays saved, and the resend job sends it again.
+     *
+     * <p>Not allowed inside a transaction: the caller would hold a database connection while it waits for PP.
      */
     JsonNode ask(String operation, String aggregateType, Object data) {
+        // Checked here, because the save runs on another thread and can't see the caller's transaction.
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalTransactionStateException("Ask PP before or after the transaction, not inside it.");
+        }
         UUID id = UUID.randomUUID();
-        long deadline = System.nanoTime() + WAIT.toNanos();
-        SavedRequest request = requests.save(id, operation, aggregateType,
-                messages.request(UUID.randomUUID().toString(), id.toString(), operation, data));
+        String message = messages.request(UUID.randomUUID().toString(), id.toString(), operation, data);
 
         // In the map before we send, or a very fast reply would find nobody waiting.
         CompletableFuture<PartnerMessage> reply = new CompletableFuture<>();
         waiting.put(id, new Waiting(operation, reply));
         try {
-            sender.send(PartnerTopics.PP_REQUESTS, request.key(), request.message()).whenComplete((sent, failure) -> {
-                if (failure != null) {
-                    reply.completeExceptionally(failure);
-                }
-            });
-            PartnerMessage answer = reply.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            // On its own thread, so a slow database or broker can't keep the customer longer than the 5 s.
+            Thread.startVirtualThread(() -> saveAndSend(id, operation, aggregateType, message, reply));
+            PartnerMessage answer = reply.get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
             if (answer.isFailure()) {
                 throw refusal(operation, answer.error());
             }
@@ -81,6 +86,9 @@ class PartnerCalls {
             throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT",
                     "The accommodation partner did not answer in time. Please try again.");
         } catch (ExecutionException e) {
+            if (e.getCause() instanceof DataAccessException ourDatabase) {
+                throw ourDatabase; // our own failure, so not "the partner is not available"
+            }
             log.warn("{} {} could not be sent, or its answer can't be used", operation, id, e.getCause());
             throw unavailable();
         } catch (InterruptedException e) {
@@ -88,6 +96,21 @@ class PartnerCalls {
             throw unavailable();
         } finally {
             waiting.remove(id);
+        }
+    }
+
+    /** Also when the save took so long that the customer has left: the answer then only closes the request. */
+    private void saveAndSend(UUID id, String operation, String aggregateType, String message,
+            CompletableFuture<PartnerMessage> reply) {
+        try {
+            SavedRequest request = requests.save(id, operation, aggregateType, message);
+            sender.send(PartnerTopics.PP_REQUESTS, request.key(), request.message()).whenComplete((sent, failure) -> {
+                if (failure != null) {
+                    reply.completeExceptionally(failure);
+                }
+            });
+        } catch (RuntimeException e) {
+            reply.completeExceptionally(e);
         }
     }
 
@@ -107,7 +130,9 @@ class PartnerCalls {
             return;
         }
         if (reply.ok() == null) {
-            log.warn("Ignored reply {}: ok is missing", id);
+            // Fine for a request, so read() allows it. For an answer it means we can't use it.
+            log.warn("Can't use reply {}: ok is missing", id);
+            onUnusable(new BadPartnerMessageException("ok is missing.", reply.correlationId(), reply.operation()));
             return;
         }
         if (BookingMessages.CREATE.equals(reply.operation())) {

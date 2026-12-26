@@ -1,6 +1,7 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 
@@ -18,20 +19,27 @@ import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import javax.sql.DataSource;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -40,6 +48,9 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.ConfluentKafkaContainer;
@@ -55,6 +66,7 @@ class KafkaPartnerClientTest {
     private static final SearchQuery QUERY = new SearchQuery("VN-HCM", null, List.of("HOTEL"), List.of(), List.of(),
             LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20);
     private static final String NO_CITIES = "\"ok\":true,\"data\":{\"cities\":[]},\"error\":null";
+    private static final String WITHOUT_OK = "\"data\":{\"cities\":[]},\"error\":null";
 
     @Container
     static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
@@ -107,6 +119,8 @@ class KafkaPartnerClientTest {
     @Autowired SearchService search;
     @Autowired PretendPp pp;
     @Autowired JdbcClient jdbc;
+    @Autowired DataSource database;
+    @Autowired PlatformTransactionManager transactions;
     @Autowired ObjectMapper json;
 
     @BeforeEach
@@ -232,9 +246,10 @@ class KafkaPartnerClientTest {
     }
 
     /** An answer that breaks the envelope is still an answer: nobody waits longer, and we don't ask again. */
-    @Test
-    void anUnusableAnswerEndsTheWaitAtOnceAndIsNotAskedAgain() {
-        pp.answer = request -> "\"ok\":true,\"data\":null,\"error\":null";
+    @ParameterizedTest
+    @ValueSource(strings = {"\"ok\":true,\"data\":null,\"error\":null", WITHOUT_OK})
+    void anUnusableAnswerEndsTheWaitAtOnceAndIsNotAskedAgain(String outcome) {
+        pp.answer = request -> outcome;
         long start = System.nanoTime();
 
         assertError(502, "PARTNER_UNAVAILABLE");
@@ -265,6 +280,53 @@ class KafkaPartnerClientTest {
     }
 
     @Test
+    void anAnswerThatComesAfterTheCustomerLeftClosesTheRequest() {
+        CountDownLatch customerLeft = new CountDownLatch(1);
+        pp.answer = request -> {
+            waitFor(customerLeft);
+            return NO_CITIES;
+        };
+
+        assertError(504, "PARTNER_TIMEOUT");
+        customerLeft.countDown();
+
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status()));
+        assertThat(pp.received).hasSize(1); // answered before the first resend was due
+    }
+
+    /** The 5 s are for everything the customer waits for: saving the request, sending it, and the answer. */
+    @Test
+    void aBlockedSaveDoesntKeepTheCustomerLongerAndTheRequestIsStillSentLater() throws Exception {
+        pp.answer = request -> NO_CITIES;
+        try (Connection other = database.getConnection(); Statement lock = other.createStatement()) {
+            other.setAutoCommit(false);
+            lock.execute("LOCK TABLE kafka_request IN ACCESS EXCLUSIVE MODE");
+            try {
+                var asked = CompletableFuture.supplyAsync(
+                        () -> catchThrowableOfType(ApiException.class, () -> search.search(QUERY)));
+
+                assertThat(asked).succeedsWithin(Duration.ofSeconds(6)).satisfies(error -> {
+                    assertThat(error.status().value()).isEqualTo(504);
+                    assertThat(error.code()).isEqualTo("PARTNER_TIMEOUT");
+                });
+            } finally {
+                other.rollback();
+            }
+        }
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> "REPLIED".equals(status()));
+        assertThat(pp.received).hasSize(1);
+    }
+
+    /** The caller would hold a database connection for up to 5 s. */
+    @Test
+    void askingInsideATransactionIsRefused() {
+        assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(open -> partner.cities()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThat(pp.received).isEmpty();
+    }
+
+    @Test
     void aRequestLeftOpenByARestartIsSentAgain() {
         // What a crash right after the save leaves behind: a row, and nobody in memory waiting for it.
         UUID id = UUID.randomUUID();
@@ -289,6 +351,11 @@ class KafkaPartnerClientTest {
             pp.reply("not-one-of-our-ids", "catalogue.cities.list", NO_CITIES);
             pp.reply(UUID.randomUUID().toString(), "catalogue.cities.list", NO_CITIES);
             pp.reply(id, "catalogue.search", NO_CITIES); // our id, but another operation
+            pp.reply(id, "catalogue.search", WITHOUT_OK);
+            pp.reply(UUID.randomUUID().toString(), "catalogue.cities.list", WITHOUT_OK);
+            pp.raw("""
+                    {"schemaVersion":"1.0","messageId":"m","correlationId":"%s","operation":"catalogue.cities.list",
+                     "source":"sea:other","target":"sea:cp","sentAt":"2027-01-10T09:00:01Z",%s}""".formatted(id, WITHOUT_OK));
             pp.reply(id, "catalogue.cities.list", ok("""
                     {"cities":[{"cityId":"AU-SYD","name":"Sydney","countryCode":"AU","timeZone":"Australia/Sydney"}]}"""));
             return NO_CITIES; // the same reply once more: the first one counts
@@ -311,7 +378,15 @@ class KafkaPartnerClientTest {
     }
 
     private String status() {
-        return jdbc.sql("SELECT status FROM kafka_request").query(String.class).single();
+        return jdbc.sql("SELECT status FROM kafka_request").query(String.class).optional().orElse("NOT SAVED YET");
+    }
+
+    private static void waitFor(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String ok(String data) {
