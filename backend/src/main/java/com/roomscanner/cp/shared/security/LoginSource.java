@@ -18,7 +18,9 @@ public class LoginSource {
 
     public boolean secureTransport(HttpServletRequest request) {
         if (request.isSecure()) return true;
-        if (proxy.isBlank() || !"https".equals(request.getHeader("X-Forwarded-Proto"))) return false;
+        var schemes = request.getHeaders("X-Forwarded-Proto");
+        if (proxy.isBlank() || schemes == null || !schemes.hasMoreElements()
+                || !"https".equals(schemes.nextElement()) || schemes.hasMoreElements()) return false;
         try {
             return Arrays.stream(InetAddress.getAllByName(proxy))
                     .anyMatch(ip -> ip.getHostAddress().equals(request.getRemoteAddr()));

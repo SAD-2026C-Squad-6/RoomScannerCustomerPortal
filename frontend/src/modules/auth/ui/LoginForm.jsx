@@ -7,6 +7,7 @@ import { isPhoneNumber, useLogin } from '../hooks/useLogin'
 import { useSecondsLeft } from '../hooks/useSecondsLeft'
 import { FormBanner } from './FormBanner'
 import { GoogleButton } from './GoogleButton'
+import { AuthShell, OrDivider } from './AuthShell'
 import { LockoutBanner } from './LockoutBanner'
 
 // UI layer (FE-L02), wireframe §02: renders and handles input only. Data and behaviour come from useLogin.
@@ -27,8 +28,7 @@ export function LoginForm() {
   }
 
   return (
-    <section className="mx-auto max-w-sm">
-      <h1>Sign in</h1>
+    <AuthShell eyebrow="Welcome back" title="Sign in">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {errorMessage && <FormBanner>{errorMessage}</FormBanner>}
         {lockout && <LockoutBanner message={lockout.message} secondsLeft={lockout.until === null ? null : secondsLeft} />}
@@ -49,11 +49,12 @@ export function LoginForm() {
           {(field) => <input {...field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />}
         </FormField>
         <Button type="submit" disabled={isSubmitting || secondsLeft > 0}>{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
+        <OrDivider />
         <GoogleButton />
         <p className="m-0 text-sm">
           New to RoomScanner? <Link to={ROUTES.register} className="font-semibold text-primary">Create account</Link>
         </p>
       </form>
-    </section>
+    </AuthShell>
   )
 }
