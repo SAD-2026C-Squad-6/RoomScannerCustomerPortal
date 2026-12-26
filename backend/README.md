@@ -124,7 +124,10 @@ itself at that moment, so a paid booking is still recorded. How it works:
 ## Try a booking over Kafka
 
 **Without Kafka.** Nothing to set up: our stub answers for the Provider Portal (PP). Book a room, pay, and the booking waits
-for approval. The stub forgets its quotes when the backend stops, so pay before you restart it.
+for approval. The stub forgets its quotes when the backend stops, so pay before you restart it. If the backend stops right after
+a payment, before the stub has answered, that order keeps waiting for good: the stub saves no message, so there is nothing to
+send again and the step for `UNKNOWN` below doesn't help. Book again. This can't happen with Kafka (below), where the message is
+saved together with the payment, so the joint test and the demo always run with Kafka.
 
 **With the local broker.** Our messages really go over Kafka, but until the fake PP (#118) is ready nobody answers them, not
 even the question for the price. So for now you can only watch them; `KafkaBookingTest` plays PP and shows the whole way.
@@ -153,7 +156,8 @@ after 45 seconds: Kafka first waits for the old one. While Kafka itself is down,
 reason. `kafka_request` shows which of the two happened:
 
 - `FAILED`: PP never answered.
-- `REPLIED`: PP answered, but we couldn't use the answer (a wrong version, another payment, not the rooms that were paid).
+- `REPLIED`: PP answered, but we couldn't use the answer (a wrong version, another payment, not the rooms that were paid, a
+  number that isn't a whole number, or no `ok`).
   When we could read it, it is kept in `booking_command.response_snapshot`.
 
 Never reset the database for this: it would lose a paid order. Ask PP first, so that they can repair their side. Then send the

@@ -58,12 +58,14 @@ class BookingMessages {
             replies.refused(order.get(), reply.error().code());
             return;
         }
-        BookingConfirmation booking = read(reply.data());
-        if (booking == null) {
-            replies.unclear(order.get(), UNUSABLE);
-        } else {
-            replies.accepted(order.get(), booking);
+        BookingConfirmation booking;
+        try {
+            booking = read(reply.data());
+        } catch (BadPartnerMessageException e) {
+            replies.unclear(order.get(), UNUSABLE + ": " + e.getMessage());
+            return;
         }
+        replies.accepted(order.get(), booking);
     }
 
     /** PP answered, but outside the contract, so we can't know if it booked. A person asks PP (backend/README.md). */
@@ -82,10 +84,12 @@ class BookingMessages {
     }
 
     private BookingConfirmation read(JsonNode data) {
+        AnswerCheck.booking(data); // before Jackson turns 1.9 rooms into 1
         try {
             return json.treeToValue(data, BookingConfirmation.class);
         } catch (JacksonException e) {
-            return null; // not logged: Jackson's text can quote the message
+            // Not passed on as the cause: its text can quote the message.
+            throw new BadPartnerMessageException("a field can't be read");
         }
     }
 }

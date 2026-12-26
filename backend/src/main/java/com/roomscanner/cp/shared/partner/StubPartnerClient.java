@@ -220,7 +220,10 @@ class StubPartnerClient implements PartnerClient {
         return quote;
     }
 
-    /** Answers right after the payment is committed, never before. */
+    /**
+     * Answers right after the payment is committed, never before. Nothing is saved for it: if the backend stops exactly in
+     * between, the order stays open. With Kafka the message is saved together with the payment, so that can't happen.
+     */
     @Override
     public Optional<UUID> sendBooking(BookingRequest request) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

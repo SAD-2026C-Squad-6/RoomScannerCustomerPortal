@@ -44,6 +44,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -114,7 +115,7 @@ class KafkaBookingTest {
     @Test
     void aBookingGoesFromTheQuoteToTeam11AndBack() {
         String quoteId = "q-" + order;
-        answerQuoteAndBooking(quoteId, 1);
+        answerQuoteAndBooking(quoteId, "1", "1");
 
         UUID id = payForABooking();
 
@@ -130,12 +131,12 @@ class KafkaBookingTest {
     /** PP answered, so its request is closed, but we couldn't use the answer. This runs the step of backend/README.md. */
     @Test
     void afterAnAnswerWeCouldNotUseTheSameMessageCanBeSentOnceMoreByHand() throws Exception {
-        answerQuoteAndBooking("q-" + order, 99); // the wrong version: a new booking starts at 1
+        answerQuoteAndBooking("q-" + order, "99", "1"); // the wrong version: a new booking starts at 1
         UUID id = payForABooking();
         await().atMost(Duration.ofSeconds(15)).until(() -> "UNKNOWN".equals(orderStatus(id)));
         assertThat(bookingRequest(id)).isEqualTo("REPLIED");
 
-        answerQuoteAndBooking("q-" + order, 1); // Team 11 repaired it
+        answerQuoteAndBooking("q-" + order, "1", "1"); // Team 11 repaired it
         assertThat(jdbc.sql(stepOfTheReadme(id)).update()).isEqualTo(1);
 
         await().atMost(Duration.ofSeconds(10))
@@ -146,7 +147,22 @@ class KafkaBookingTest {
         assertThat(jdbc.sql(stepOfTheReadme(id)).update()).as("a booked order is never sent again").isZero();
     }
 
-    private void answerQuoteAndBooking(String quoteId, int version) {
+    /** Jackson turns 1.9 and "1" into 1, so the order would look booked (Minh's #151 recheck). */
+    @ParameterizedTest(name = "version {0}, reserved {1}")
+    @CsvSource(quoteCharacter = '`', value = {"1.9, 1", "1, 1.9", "\"1\", 1", "1, \"1\"", "1, 4294967297"})
+    void aNumberThatIsNotAWholeNumberNeverCountsAsABooking(String version, String reserved) {
+        answerQuoteAndBooking("q-" + order, version, reserved);
+
+        UUID id = payForABooking();
+
+        await().atMost(Duration.ofSeconds(15)).until(() -> "REPLIED".equals(bookingRequest(id)));
+        assertThat(orderStatus(id)).isEqualTo("UNKNOWN");
+        assertThat(jdbc.sql("SELECT count(*) FROM booking_mirror WHERE order_id = ?").param(id).query(Integer.class)
+                .single()).isZero();
+    }
+
+    /** The numbers as they stand in the JSON, so a test can send a wrong one. */
+    private void answerQuoteAndBooking(String quoteId, String version, String reserved) {
         pp.answer = request -> switch (request.path("operation").asString()) {
             case "booking.quote.create" -> ok("""
                     {"quoteId":"%s","roomId":"r1","providerId":"p1","providerName":"Saigon Garden","roomName":"Twin",
@@ -157,7 +173,8 @@ class KafkaBookingTest {
                     .formatted(quoteId, Instant.now().plusSeconds(900)));
             case "booking.create" -> accepted("17-" + quoteId, request.path("data").path("cpOrderId").asString(),
                     request.path("data").path("payment").path("paymentRef").asString())
-                    .replace("\"version\":1", "\"version\":" + version);
+                    .replace("\"version\":1", "\"version\":" + version)
+                    .replace("\"reserved\":1", "\"reserved\":" + reserved);
             default -> throw new AssertionError(request);
         };
     }
@@ -175,7 +192,7 @@ class KafkaBookingTest {
 
     private String bookingRequest(UUID id) {
         return jdbc.sql("SELECT status FROM kafka_request WHERE operation = 'booking.create' AND aggregate_key = ?")
-                .param(id.toString()).query(String.class).single();
+                .param(id.toString()).query(String.class).optional().orElse("NOT PAID YET");
     }
 
     private static String stepOfTheReadme(UUID id) throws IOException {
@@ -256,6 +273,16 @@ class KafkaBookingTest {
         await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
     }
 
+    /** Only {@code ok} is missing: it is still PP's answer to this booking, so a person has to ask what it means. */
+    @Test
+    void anAnswerWithoutOkIsUnclearAndNotAskedForAgain() {
+        pp.answer = request -> accepted("bkg_1", order.toString(), "pi_1").replace("\"ok\":true,", "");
+        UUID message = send(booking());
+        verify(replies, timeout(5_000)).unclear(eq(order), anyString());
+        verify(replies, never()).accepted(any(), any());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
     @Test
     void afterTheLastSendWeStopButALateAnswerStillCounts() {
         UUID message = send(booking());
@@ -311,7 +338,8 @@ class KafkaBookingTest {
         pp.reply(UUID.randomUUID().toString(), "booking.create", yes);
         pp.reply("not-one-of-our-ids", "booking.create", yes);
         pp.reply(message.toString(), "booking.cancel", yes); // our id, but another operation
-        pp.reply(message.toString(), "booking.create", "\"data\":{}"); // no ok
+        pp.reply(message.toString(), "booking.cancel", "\"data\":{}"); // the same without ok
+        pp.reply(UUID.randomUUID().toString(), "booking.create", "\"data\":{}");
         pp.reply(message.toString(), "booking.create", failed("QUOTE_EXPIRED"));
 
         verify(replies, timeout(5_000)).refused(order, "QUOTE_EXPIRED"); // everything before it was read and ignored

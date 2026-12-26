@@ -60,11 +60,12 @@
 | No answer after the last send | `UNKNOWN` | `UNKNOWN`, error logged | `AWAITING_PP` |
 | Unknown error code, or an answer that doesn't fit | `UNKNOWN` | `UNKNOWN`, error logged | `AWAITING_PP` |
 
-- An answer fits when `cpOrderId` and `paymentRef` are ours, `bookingRef` has 1 – 64 characters, `bookingStatus` is `PENDING_APPROVAL`, `version` is exactly 1 (with a higher number we would later ignore the real outcome) and `inventory.reserved` is the number of rooms the customer paid for.
+- An answer fits when `cpOrderId` and `paymentRef` are ours, `bookingRef` has 1 – 64 characters, `bookingStatus` is `PENDING_APPROVAL`, `version` is exactly 1 (with a higher number we would later ignore the real outcome) and `inventory.reserved` is the number of rooms the customer paid for. Both numbers are checked in the JSON itself (`AnswerCheck.booking`), before Jackson can turn `1.9` or `"1"` into 1.
 - An answer that breaks the envelope or doesn't fit closes the request (`REPLIED`), and the order becomes `UNKNOWN`: asking again by itself would bring the same answer. A person asks Team 11, then sends the same message once more with the step in `backend/README.md`; a test runs that step as written there.
 - A repeated answer changes nothing. An order that is already `ACCEPTED` or `REJECTED` keeps that. If a later answer says something else (another booking number, or refused after booked), an error is logged: Team 11 may hold a room we don't know about.
 - The answer and the closed request are saved together. If saving fails, Kafka gives us the message again; if it still fails, our next resend makes Team 11 repeat its answer.
 - **Known limit:** after the last send nobody asks again. If a late answer arrives while our database is down for more than a few seconds, it is lost. The order is already `UNKNOWN` with an error in the log, so a person is asking Team 11; `backend/README.md` shows how to send the message once more.
+- **Known limit of the stub (without Kafka only):** it answers after the payment is saved and saves no message of its own. If the backend stops exactly in between, the order stays `SENT` for good and there is no request to send again. With Kafka the message is saved together with the payment, so the joint test and the demo use Kafka.
 - The job reads only `kafka_request`. The unfinished seed orders have no row there, so they are never sent.
 
 **Before you update a database that already has paid orders.** Since PR #150 a paid order waits as `PAID`, and nothing sends it.

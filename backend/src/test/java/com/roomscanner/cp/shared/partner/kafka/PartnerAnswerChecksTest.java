@@ -1,6 +1,7 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -42,6 +43,10 @@ class PartnerAnswerChecksTest {
              "total":{"amount":14000,"currency":"USD"}},"discountPolicy":null,"expiresAt":"2027-03-05T04:05:00Z"}""";
     private static final String CITIES = """
             {"cities":[{"cityId":"VN-HCM","name":"Ho Chi Minh City","countryCode":"VN","timeZone":"Asia/Ho_Chi_Minh"}]}""";
+
+    private static final String BOOKING = """
+            {"bookingRef":"bkg_1","cpOrderId":"457dc4b2-c157-57ca-8516-15ec868bbb99","bookingStatus":"PENDING_APPROVAL",
+             "paymentRef":"pi_1","version":1,"inventory":{"reserved":1}}""";
 
     private static final SearchQuery QUERY = new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
             LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20);
@@ -175,6 +180,37 @@ class PartnerAnswerChecksTest {
         answer(broken(CITIES, ",\"timeZone\":\"Asia/Ho_Chi_Minh\"", null));
 
         assertUnavailable(partner::cities);
+    }
+
+    @Test
+    void aGoodBookingAnswerPasses() {
+        assertThatCode(() -> AnswerCheck.booking(json.readTree(BOOKING))).doesNotThrowAnyException();
+    }
+
+    /** Which version and how many rooms are right is the order's check; here it is only their form. */
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            "version":1                | "version":1.9
+            "version":1                | "version":1.0
+            "version":1                | "version":"1"
+            "version":1                | "version":-1
+            "version":1                | "version":18446744073709551617
+            "version":1                | "version":null
+            "version":1,               |
+            "reserved":1               | "reserved":1.9
+            "reserved":1               | "reserved":"1"
+            "reserved":1               | "reserved":true
+            "reserved":1               |
+            {"reserved":1}             | null
+            {"reserved":1}             | 1
+            "bookingRef":"bkg_1"       | "bookingRef":17
+            "bookingRef":"bkg_1",      |
+            "paymentRef":"pi_1"        | "paymentRef":" "
+            "bookingStatus":"PENDING_APPROVAL" | "bookingStatus":null
+            """)
+    void aBrokenBookingAnswerIsRefused(String good, String bad) {
+        assertThatThrownBy(() -> AnswerCheck.booking(json.readTree(broken(BOOKING, good, bad))))
+                .isInstanceOf(BadPartnerMessageException.class);
     }
 
     private Quote quote() {
