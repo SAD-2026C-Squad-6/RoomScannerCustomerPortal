@@ -10,10 +10,11 @@ import { BookingTable } from './BookingTable'
 // UI → hooks → services → httpClient → the MSW mocks of GET /bookings/me, POST /orders/{id}/cancel, GET /orders/{id}.
 
 function renderTable() {
-  const router = createMemoryRouter([{ path: '/bookings', element: <BookingTable /> }, { path: '/reviews', element: <p>Reviews page</p> }], {
+  const router = createMemoryRouter([{ path: '/bookings', element: <BookingTable /> }, { path: '/reviews/new', element: <p>Review form</p> }], {
     initialEntries: ['/bookings'],
   })
   render(<RouterProvider router={router} />)
+  return router
 }
 
 const group = (name) => screen.getByRole('region', { name })
@@ -95,11 +96,12 @@ describe('BookingTable', () => {
     expect(within(dialog).queryByRole('button', { name: 'Request cancellation' })).toBeNull()
   })
 
-  it('"Write review" leaves for the reviews page', async () => {
-    renderTable()
+  it('"Write review" opens the review form for that booking', async () => {
+    const router = renderTable()
     await screen.findByText('Saigon River Boutique')
     fireEvent.click(within(row('Saigon River Boutique')).getByRole('button', { name: 'Write review' }))
-    expect(await screen.findByText('Reviews page')).toBeTruthy()
+    expect(await screen.findByText('Review form')).toBeTruthy()
+    expect(router.state.location.search).toBe('?bookingRef=bkg_mock_0003')
   })
 
   it('shows an error with a retry button when the list cannot load', async () => {

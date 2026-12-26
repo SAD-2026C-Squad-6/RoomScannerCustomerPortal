@@ -22,7 +22,7 @@ public interface BookingPaymentApi {
 
     /**
      * "Check eligibility": asks PP whether this customer may review this booking (contract 6c). PP decides, because it
-     * owns the bookings; this module only passes the question and the answer on.
+     * owns the bookings, and a yes must also fit our own confirmed booking.
      *
      * <p>When the answer is no, {@code reason} is {@code NOT_OWNER}, {@code BOOKING_CANCELLED}, {@code NOT_CONFIRMED} or
      * {@code STAY_NOT_STARTED}. {@code eligibleFrom} is the first day of the stay, a date in {@code timeZone}.
