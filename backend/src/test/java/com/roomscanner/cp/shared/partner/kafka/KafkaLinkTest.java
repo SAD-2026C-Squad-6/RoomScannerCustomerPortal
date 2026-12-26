@@ -2,6 +2,7 @@ package com.roomscanner.cp.shared.partner.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.List;
@@ -37,7 +38,8 @@ class KafkaLinkTest {
 
     @Container
     static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
-            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+            .withStartupAttempts(2);   // Testcontainers can start its script too early ("Text file busy")
 
     @DynamicPropertySource
     static void broker(DynamicPropertyRegistry registry) {
@@ -88,7 +90,8 @@ class KafkaLinkTest {
     @Test
     void atStartUpCpCreatesCpEventsAndNoOtherTopic() throws Exception {
         try (Admin admin = admin()) {
-            assertThat(admin.listTopics().names().get(20, TimeUnit.SECONDS)).contains(PartnerTopics.CP_EVENTS)
+            await().atMost(20, TimeUnit.SECONDS).until(() -> admin.listTopics().names().get().contains(PartnerTopics.CP_EVENTS));
+            assertThat(admin.listTopics().names().get(20, TimeUnit.SECONDS))
                     .doesNotContain(PartnerTopics.CP_REQUESTS, PartnerTopics.CP_RESPONSES,
                             PartnerTopics.BOOKING_OUTCOME, PartnerTopics.PAYOUT_STATUS);
             var topic = new ConfigResource(ConfigResource.Type.TOPIC, PartnerTopics.CP_EVENTS);

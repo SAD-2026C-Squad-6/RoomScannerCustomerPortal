@@ -2,6 +2,8 @@ package com.roomscanner.cp.shared.partner.kafka;
 
 import com.roomscanner.cp.shared.partner.kafka.PartnerMessage.PartnerError;
 import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -55,7 +57,10 @@ public class PartnerMessages {
         return message.toString();
     }
 
-    /** Reads a message from PP. Unknown extra fields are allowed; a broken envelope is refused. */
+    /**
+     * Reads a message from PP. Unknown extra fields are allowed; a broken envelope is refused, also a reply whose
+     * {@code ok}, {@code data} and {@code error} contradict each other. What {@code data} holds is the caller's check.
+     */
     public PartnerMessage read(String text) {
         JsonNode message = parse(text);
         if (!text(message, "schemaVersion").startsWith("1.")) {
@@ -64,17 +69,72 @@ public class PartnerMessages {
         if (!PP.equals(text(message, "source")) || !CP.equals(text(message, "target"))) {
             throw new BadPartnerMessageException("The message is not from PP to CP.");
         }
+        String correlationId = text(message, "correlationId");
+        String operation = text(message, "operation");
+        try {
+            return checked(message, correlationId, operation);
+        } catch (BadPartnerMessageException e) {
+            // From here on we know which request it belongs to, so the listener can still close that one.
+            throw new BadPartnerMessageException(e.getMessage(), correlationId, operation);
+        }
+    }
+
+    private static PartnerMessage checked(JsonNode message, String correlationId, String operation) {
+        String messageId = text(message, "messageId");
+        checkSentAt(text(message, "sentAt"));
         JsonNode ok = message.path("ok");
         if (!ok.isMissingNode() && !ok.isBoolean()) {
             throw new BadPartnerMessageException("ok must be true or false.");
         }
         Boolean succeeded = ok.isBoolean() ? ok.asBoolean() : null;
+        JsonNode data = message.path("data");
         JsonNode error = message.path("error");
-        PartnerError problem = Boolean.FALSE.equals(succeeded)
-                ? new PartnerError(text(error, "code"), error.path("message").asString(""), error.path("details"))
-                : null;
-        return new PartnerMessage(text(message, "messageId"), text(message, "correlationId"),
-                text(message, "operation"), succeeded, message.path("data"), problem);
+        PartnerError problem = null;
+        if (Boolean.FALSE.equals(succeeded)) {
+            if (!isEmpty(data)) {
+                throw new BadPartnerMessageException("data must be null when ok is false.");
+            }
+            problem = problem(error);
+        } else if (!isEmpty(error)) {
+            throw new BadPartnerMessageException("error is set, but ok is not false.");
+        } else if (Boolean.TRUE.equals(succeeded) && !data.isObject()) {
+            throw new BadPartnerMessageException("data must be an object when ok is true.");
+        }
+        return new PartnerMessage(messageId, correlationId, operation, succeeded, data, problem);
+    }
+
+    /** Code and message are text, details is always a list of objects (External contract, "Shared common types"). */
+    private static PartnerError problem(JsonNode error) {
+        if (!error.isObject()) {
+            throw new BadPartnerMessageException("error must be an object when ok is false.");
+        }
+        JsonNode code = error.path("code");
+        if (!code.isString() || code.asString().isBlank()) {
+            throw new BadPartnerMessageException("error.code is missing.");
+        }
+        JsonNode message = error.path("message");
+        if (!message.isString()) {
+            throw new BadPartnerMessageException("error.message is missing.");
+        }
+        JsonNode details = error.path("details");
+        if (!details.isArray() || !details.valueStream().allMatch(JsonNode::isObject)) {
+            throw new BadPartnerMessageException("error.details must be a list of objects.");
+        }
+        return new PartnerError(code.asString(), message.asString(), details);
+    }
+
+    private static void checkSentAt(String sentAt) {
+        try {
+            OffsetDateTime.parse(sentAt);
+        } catch (DateTimeParseException e) {
+            // Not passed on as the cause: its text quotes the value.
+            throw new BadPartnerMessageException("The field sentAt is not a time with a time zone.");
+        }
+    }
+
+    /** Left out means the same as null. */
+    private static boolean isEmpty(JsonNode value) {
+        return value.isMissingNode() || value.isNull();
     }
 
     private JsonNode parse(String text) {

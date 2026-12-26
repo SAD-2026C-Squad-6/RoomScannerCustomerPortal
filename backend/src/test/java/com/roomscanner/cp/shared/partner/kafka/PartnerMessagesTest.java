@@ -2,13 +2,17 @@ package com.roomscanner.cp.shared.partner.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -69,20 +73,116 @@ class PartnerMessagesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "not json", "[]", "{}",
-        // no correlationId
-        "{\"schemaVersion\":\"1.0\",\"messageId\":\"m\",\"operation\":\"o\",\"source\":\"sea:pp\",\"target\":\"sea:cp\"}",
-        // our own message coming back
-        "{\"schemaVersion\":\"1.0\",\"messageId\":\"m\",\"correlationId\":\"c\",\"operation\":\"o\",\"source\":\"sea:cp\",\"target\":\"sea:pp\"}",
-        // a version we don't know
-        "{\"schemaVersion\":\"2.0\",\"messageId\":\"m\",\"correlationId\":\"c\",\"operation\":\"o\",\"source\":\"sea:pp\",\"target\":\"sea:cp\"}",
-        // a failure that doesn't say why
-        "{\"schemaVersion\":\"1.0\",\"messageId\":\"m\",\"correlationId\":\"c\",\"operation\":\"o\",\"source\":\"sea:pp\",\"target\":\"sea:cp\",\"ok\":false,\"error\":null}"
-    })
+    @ValueSource(strings = {"not json", "[]", "{}"})
     void aMessageThatBreaksTheContractIsRefusedWithoutQuotingIt(String text) {
         assertThatThrownBy(() -> messages.read(text)).isInstanceOf(BadPartnerMessageException.class)
                 .hasNoCause().message().doesNotContain("not json");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', emptyValue = "", value = {
+        "messageId     | ''          | The field messageId is missing.",
+        "correlationId | ''          | The field correlationId is missing.",
+        "operation     | \" \"       | The field operation is missing.",
+        "source        | \"sea:cp\"  | The message is not from PP to CP.", // our own message coming back
+        "target        | \"sea:pp\"  | The message is not from PP to CP.",
+        "schemaVersion | \"2.0\"     | Unknown schemaVersion."})
+    void aBrokenEnvelopeIsRefused(String field, String value, String why) {
+        assertThatThrownBy(() -> messages.read(reply(true, field, value)))
+                .isInstanceOf(BadPartnerMessageException.class).hasMessage(why);
+    }
+
+    // ---- sentAt, and a reply whose ok, data and error contradict each other (Minh, #141 review)
+
+    /** A good reply with one part replaced, or removed when {@code value} is empty. */
+    private static String reply(boolean ok, String field, String value) {
+        var parts = new LinkedHashMap<String, String>();
+        parts.put("schemaVersion", "\"1.0\"");
+        parts.put("messageId", "\"m\"");
+        parts.put("correlationId", "\"c\"");
+        parts.put("operation", "\"catalogue.search\"");
+        parts.put("source", "\"sea:pp\"");
+        parts.put("target", "\"sea:cp\"");
+        parts.put("sentAt", "\"2027-01-10T09:00:01Z\"");
+        parts.put("ok", String.valueOf(ok));
+        parts.put("data", ok ? "{\"providers\":[]}" : "null");
+        parts.put("error", ok ? "null" : "{\"code\":\"NOT_FOUND\",\"message\":\"No such room.\",\"details\":[]}");
+        parts.compute(field, (name, old) -> value.isEmpty() ? null : value);
+        return parts.entrySet().stream().map(part -> "\"" + part.getKey() + "\":" + part.getValue())
+                .collect(Collectors.joining(",", "{", "}"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', emptyValue = "", value = {
+        "true  | sentAt | ''                       | sentAt",
+        "true  | sentAt | null                     | sentAt",
+        "true  | sentAt | 1799571601               | sentAt",
+        "true  | sentAt | \"yesterday\"            | sentAt",
+        "true  | sentAt | \"2027-01-10T09:00:01\"  | sentAt", // no time zone
+        "false | sentAt | ''                       | sentAt",
+        "true  | ok     | \"true\"                 | ok",
+        "true  | ok     | null                     | ok",
+        "false | ok     | ''                       | ok", // an error, but not said to be a reply
+        "true  | data   | ''                       | data",
+        "true  | data   | null                     | data",
+        "true  | data   | []                       | data",
+        "true  | data   | \"done\"                 | data",
+        "true  | error  | {\"code\":\"X\",\"message\":\"m\",\"details\":[]} | error",
+        "false | data   | {\"bookingRef\":\"b\"}   | data",
+        "false | error  | ''                       | error",
+        "false | error  | null                     | error",
+        "false | error  | \"NOT_FOUND\"            | error",
+        "false | error  | {\"message\":\"m\",\"details\":[]}                        | error.code",
+        "false | error  | {\"code\":\" \",\"message\":\"m\",\"details\":[]}         | error.code",
+        "false | error  | {\"code\":\"X\",\"details\":[]}                           | error.message",
+        "false | error  | {\"code\":\"X\",\"message\":7,\"details\":[]}             | error.message",
+        "false | error  | {\"code\":\"X\",\"message\":\"m\"}                        | error.details",
+        "false | error  | {\"code\":\"X\",\"message\":\"m\",\"details\":{}}         | error.details",
+        "false | error  | {\"code\":\"X\",\"message\":\"m\",\"details\":[\"cityId\"]} | error.details"})
+    void aReplyThatBreaksTheContractIsRefusedAndNamesTheField(boolean ok, String field, String value, String named) {
+        assertThatThrownBy(() -> messages.read(reply(ok, field, value))).isInstanceOf(BadPartnerMessageException.class)
+                .hasMessageContaining(named + " ");
+    }
+
+    /** So its listener can stop waiting, or stop asking again, instead of treating it as no answer at all. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', emptyValue = "", value = {"sentAt | ''", "ok | null", "data | null", "error | {}"})
+    void aBrokenReplyStillSaysWhichRequestItAnswers(String field, String value) {
+        BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
+                () -> messages.read(reply(true, field, value)));
+        assertThat(refused.correlationId()).isEqualTo("c");
+        assertThat(refused.operation()).isEqualTo("catalogue.search");
+    }
+
+    @Test
+    void aMessageThatIsNotForUsNamesNoRequest() {
+        BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
+                () -> messages.read(reply(true, "source", "\"sea:cp\"")));
+        assertThat(refused.correlationId()).isNull();
+        assertThat(refused.operation()).isNull();
+    }
+
+    @Test
+    void moreThanTheContractAsksForIsFine() {
+        PartnerMessage found = messages.read(reply(true, "tookMs", "12"));
+        assertThat(found.ok()).isTrue();
+        assertThat(found.data().has("providers")).isTrue();
+        assertThat(found.error()).isNull();
+        assertThat(messages.read(reply(true, "error", "")).ok()).isTrue(); // left out means the same as null
+        assertThat(messages.read(reply(true, "sentAt", "\"2027-01-10T16:00:01.25+07:00\"")).ok()).isTrue();
+
+        PartnerMessage refused = messages.read(reply(false, "error", """
+                {"code":"INVALID_REQUEST","message":"","details":[{"field":"cityId","issue":"unknown","hint":"x"}],"trace":"t"}"""));
+        assertThat(refused.error().code()).isEqualTo("INVALID_REQUEST");
+        assertThat(refused.error().details().get(0).get("field").asString()).isEqualTo("cityId");
+        assertThat(messages.read(reply(false, "data", "")).isFailure()).isTrue();
+    }
+
+    /** The listener answers these itself with INVALID_REQUEST, so it must still get to see them. */
+    @Test
+    void aRequestWithoutDataIsLeftToItsListener() {
+        assertThat(messages.read(RATING_REQUEST.replace("\"data\": { \"providerId\": \"p1\" },", "")).data()
+                .path("providerId").isMissingNode()).isTrue();
     }
 
     @Test

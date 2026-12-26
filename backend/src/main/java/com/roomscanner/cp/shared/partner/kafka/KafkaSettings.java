@@ -1,5 +1,7 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -47,6 +49,10 @@ public record KafkaSettings(boolean enabled, String bootstrapServers, String con
         if (!sharedGroup) {
             throw refused("KAFKA_CONSUMER_GROUP must be sea-cp or start with sea-cp. on Team 11's broker.");
         }
+        if ("SASL_SSL".equals(securityProtocol) && !isReadableFile(caFile)) {
+            throw refused("SASL_SSL needs Team 11's certificate, but KAFKA_CA_FILE=" + caFile + " is not a file the "
+                    + "backend can read. In Docker it is the path inside the container (infra/certs/README.md).");
+        }
     }
 
     /** The connection part, the same for sending, reading and creating topics. */
@@ -71,6 +77,10 @@ public record KafkaSettings(boolean enabled, String bootstrapServers, String con
     private boolean isLocal() {
         return Arrays.stream(bootstrapServers.split(",")).map(String::strip)
                 .allMatch(address -> LOCAL_HOSTS.contains(address.replaceFirst(":\\d+$", "")));
+    }
+
+    private static boolean isReadableFile(String path) {
+        return !isBlank(path) && Files.isRegularFile(Path.of(path)) && Files.isReadable(Path.of(path));
     }
 
     private static boolean isBlank(String value) {
