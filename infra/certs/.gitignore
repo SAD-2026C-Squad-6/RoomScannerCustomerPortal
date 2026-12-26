@@ -1,0 +1,4 @@
+# Certificates stay on this machine. Only this file and the README are committed.
+*
+!.gitignore
+!README.md
