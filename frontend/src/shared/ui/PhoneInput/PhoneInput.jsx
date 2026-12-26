@@ -11,7 +11,7 @@ export function PhoneInput({ value, onChange, error }) {
         <div className="flex gap-2">
           <select
             aria-label="Country calling code"
-            className="rounded-md border border-slate-300 bg-white p-2"
+            className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-gray-900"
             value={value.callingCode}
             onChange={(e) => onChange({ ...value, callingCode: e.target.value })}
           >

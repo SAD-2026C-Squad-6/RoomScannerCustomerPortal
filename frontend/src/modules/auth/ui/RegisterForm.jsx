@@ -8,6 +8,7 @@ import { EMPTY_PERSONAL, PASSWORD_HINT } from '../utils/accountRules'
 import { CheckEmailPanel } from './CheckEmailPanel'
 import { FormBanner } from './FormBanner'
 import { GoogleButton } from './GoogleButton'
+import { AuthShell, OrDivider } from './AuthShell'
 import { LockoutBanner } from './LockoutBanner'
 import { PersonalFields } from './PersonalFields'
 
@@ -33,8 +34,7 @@ export function RegisterForm() {
   )
 
   return (
-    <section className="mx-auto max-w-md">
-      <h1>Create an account</h1>
+    <AuthShell eyebrow="Join RoomScanner" title="Create an account">
       {/* noValidate: our own messages show under the fields instead of the browser's. */}
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         {errorMessage && <FormBanner>{errorMessage}</FormBanner>}
@@ -46,9 +46,10 @@ export function RegisterForm() {
         <FormField label="Repeat password" error={errors.repeatPassword}>{input('repeatPassword', 'password', 'new-password')}</FormField>
         <FormField label="Passport number (optional)" error={errors.passportNumber}>{input('passportNumber', 'text', 'off')}</FormField>
         <Button type="submit" disabled={isSubmitting || secondsLeft > 0}>{isSubmitting ? 'Creating account…' : 'Create account'}</Button>
+        <OrDivider />
         <GoogleButton />
         <p className="m-0 text-sm">Already have an account? {signInLink}</p>
       </form>
-    </section>
+    </AuthShell>
   )
 }

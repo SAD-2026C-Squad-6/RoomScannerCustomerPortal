@@ -321,8 +321,8 @@ const PROVIDERS = {
 function logo(name) {
   const initials = name.split(' ').slice(0, 2).map((word) => word[0]).join('')
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#334155"/>' +
-    `<text x="160" y="118" font-family="sans-serif" font-size="64" font-weight="700" text-anchor="middle" fill="white">${initials}</text></svg>`
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#1a2c25"/><path d="M40 200V70l120-40 120 40v130" fill="none" stroke="#c7a653" stroke-width="2" opacity=".6"/>' +
+    `<text x="160" y="118" font-family="Georgia, serif" font-size="60" font-weight="700" letter-spacing="6" text-anchor="middle" fill="#e3c260">${initials}</text></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
