@@ -570,6 +570,8 @@ class AuthFlowTest {
         var delete = ArgumentCaptor.forClass(DeleteObjectRequest.class);
         verify(storage).putObject(put.capture(), any(RequestBody.class));
         verify(storage).deleteObject(delete.capture());
+        assertThat(put.getValue().overrideConfiguration().orElseThrow().apiCallTimeout())
+                .contains(java.time.Duration.ofSeconds(5));
         assertThat(delete.getValue().key()).isEqualTo(put.getValue().key()).isNotEqualTo(key);
         assertThat(delete.getValue().bucket()).isEqualTo(put.getValue().bucket());
     }

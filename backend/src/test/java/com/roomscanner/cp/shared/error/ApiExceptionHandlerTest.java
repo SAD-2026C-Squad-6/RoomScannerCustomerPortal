@@ -6,6 +6,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import java.nio.file.FileSystemException;
+import org.apache.tomcat.util.http.fileupload.FileUploadException;
+import org.apache.tomcat.util.http.fileupload.MultipartStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -15,6 +18,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 /**
  * Validation cases of the shared handler that the country example doesn't reach, using a test-only controller.
@@ -28,6 +33,21 @@ class ApiExceptionHandlerTest {
 
     @RestController
     static class ProbeController {
+
+        @GetMapping("/test-probe/multipart/{problem}")
+        String multipart(@PathVariable("problem") String problem) {
+            throw switch (problem) {
+                case "file" -> new MultipartException("parse", new FileUploadException("wrapper",
+                        new FileSystemException("/private/storage", null, "disk full")));
+                case "client" -> new MultipartException("parse", new org.apache.coyote.BadRequestException(
+                        new java.io.IOException("incomplete request")));
+                case "boundary" -> new MultipartException("parse", new FileUploadException("missing boundary"));
+                case "truncated" -> new MultipartException("parse",
+                        new MultipartStream.MalformedStreamException("unexpected end"));
+                case "size" -> new MaxUploadSizeExceededException(1024);
+                default -> new MultipartException("invalid form");
+            };
+        }
 
         @GetMapping("/test-probe/comments")
         String comments(@RequestParam(name = "commentsLimit") @Min(1) int limit) {
@@ -44,6 +64,27 @@ class ApiExceptionHandlerTest {
         String brokenAnswer() {
             return "";
         }
+    }
+
+    @Test
+    void multipartStorageFailureDoesNotExposeServerDetails() throws Exception {
+        mvc.perform(get("/test-probe/multipart/file"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").value("Upload temporarily unavailable."))
+                .andExpect(jsonPath("$.details").isEmpty());
+    }
+
+    @Test
+    void malformedFormAndSizeLimitKeepTheirContractErrors() throws Exception {
+        for (String problem : new String[]{"boundary", "truncated", "form", "client"}) {
+            mvc.perform(get("/test-probe/multipart/{problem}", problem))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+        mvc.perform(get("/test-probe/multipart/size"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("FILE_TOO_LARGE"));
     }
 
     @Test
