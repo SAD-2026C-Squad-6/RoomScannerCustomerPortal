@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sat 26 Dec 2026 (#79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sat 26 Dec 2026 (#144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -24,8 +24,8 @@ Fri 1 Jan, 18:00. Who does what: `docs/M2-contribution-tracker.md` §3 "Sprint 4
 **Where we are:** on `dev`, the backend has working endpoints for accounts and sessions (#82), profile and avatar (#83),
 Premium (#84), events and favourites (#85), search (#80), orders and My Bookings (#79 part 1), and Stripe payments (#79 part 2);
 notifications and reviews don't have theirs yet. Booking outcomes (PR #152) and the notifications core (PR #111) are in
-review. The Kafka setup for the link to Team 11 is on `dev` (PR #141, off by default); its messages (PRs #149 and #151) are in review. The frontend has the account, search, booking, payment and Premium pages; the
-reviews, events, notifications and admin pages are still to come. Prices are in USD in the seed, on every page
+review. The Kafka setup for the link to Team 11 is on `dev` (PR #141, off by default); its messages (PRs #149 and #151) are in review. The frontend has the homepage (#144) and the account, search, booking, payment and Premium pages, all in
+the new ivory and gold theme (#145). The reviews, events and notifications pages are in review (PR #162); the admin page is still to come. Prices are in USD in the seed, on every page
 and in the partner stub (#121).
 
 ---
@@ -58,7 +58,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 
 | Module | Plan | Mocks | Pages | Real backend | Mobile + desktop | Docker | Cards |
 |---|---|---|---|---|---|---|---|
-| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 |
+| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 · S4 theme #145 (PR #146 ✓; PRs #165, #166), homepage #144 ✓ (PR #147) |
 | `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | ✓ #87 (cookie + CSRF sessions) | — #87 (#82 merged 23 Dec; `429 AUTH_RATE_LIMITED` handled in #115) | — #87 | — #87 | S3 #87 · S4 Google sign-in |
 | `profile` | ✓ #44 | ✓ #44 | ✓ #87 | — #87 (#83 merged 24 Dec) | — #87 | — #87 | S3 #87 |
 | `search` | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (#80 merged 25 Dec) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
@@ -120,8 +120,8 @@ is still open, with its card.
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
 - **Minh (26 Dec):** #114, #140, #141 and #150 approved and merged (Edward approved #150 too). Fixes first, then Minh again: #149, #151, #152, #154, #70, #116 and #163 (Tài), #111 and #142 (Nhật Anh).
-- **Tài's lead check (26 Dec):** seven PRs have their reviewer's approval and wait only for Tài: #146, #147, #153, #157, #162, #164 and #165 (after one small
-  fix). On #158, #160 and #166 Tài is the only reviewer asked.
+- **Tài's lead check (26 Dec):** #146, #147, #153, #157, #158 and #164 are merged. #162 is read and tried, ready once its small conflict is solved.
+  #165 waits for Edward's small fix and Nhật Anh's approval, #166 for a review, #160 for `dev` merged in (Minh).
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".
