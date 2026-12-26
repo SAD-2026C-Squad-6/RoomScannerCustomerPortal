@@ -28,13 +28,13 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165 and #160 on 27 Dec. Next: #167 and #168 (small, Minh; also Edward), merge #99 and then #156, review #155 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
-| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149 and #151 have Minh's points in and wait for Minh. Next: #152, then #154 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149, #151 and #152 have Minh's points in and wait for Minh. Next: #154 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 and #153 merged. Docker evidence is on #83. Follow up on Edward’s two non-blocking points below. | [Code notes](#code-notes) |
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
-| | **Look again at #116, #149 and #151:** your points are in (27 Dec). #151 merges after #149. #99 and #156 are approved and out of draft; they merge after Nhật Anh's look at the JSON of #99 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Look again at #116, #149, #151 and #152:** your points are in (27 Dec). #151 merges after #149, #152 after #111 and #151. #99 and #156 are approved and out of draft; they merge after Nhật Anh's look at the JSON of #99 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | #165 and #166 are merged (27 Dec). Next #145 PR: `Panel` and `PageHeader` on the events, notifications and reviews pages, and a theme colour for `slate-100`. #111 goes ahead with the fix Nhật Anh proposed for the favourite race (in your `EventService`): say so on the PR if you object. #133 can start: Stripe payments (PR #150) are on `dev`. Review #167 and #168 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
@@ -252,11 +252,13 @@ line extended (13 Dec paging, the open list).
   - **Blocker:** a booking answer with `1.9` or `"1"` for the version or the rooms was read as 1 and booked. The numbers must be checked in the JSON itself;
     otherwise the order becomes `UNKNOWN` and no booking is saved. The fix is on the PR, together with the new #149.
   - **To document:** without Kafka, a stop between saving the payment and the stub's answer leaves the order waiting for good. The joint test and the demo use Kafka.
-- [ ] **Tài, #152 and #154:** both conflict with `dev`. Bring them up to date in this order, on top of the new #151, together with Minh's points below. In #152 also:
-  - use the new two steps of the resend job (`takeDue`, then `sent` or `notSent`) and the new field `BookingConfirmation.inventory`;
-  - add the test Minh asked for on #151: a bad first answer, then the real outcome with version 2 (the outcomes are built in #152);
-  - an unusable answer to a cancellation: the "unclear" part, as #151 has it for bookings, also when `ok` is missing;
-  - check the numbers in the answer to a cancellation in the JSON itself, as #151 does for bookings. The outcome messages already do.
+- [x] **Tài, #152, Minh's two payout cases (25 Dec), done 27 Dec (`2e9b80a`; 923 backend tests with `dev`, 0 failures). Waits for Minh:**
+  - A payout that comes before its booking or refusal waits in `inbox_message` (`RECEIVED`) and counts only with the right booking number; a wrong one is set
+    aside. Team 11 already got "recorded" for it, so a person must tell them; a corrected message needs a new `outcomeId`.
+  - The new #151 is in: the resend job in two steps, `BookingConfirmation.inventory`, and the test with a bad first answer and then version 2.
+  - A broken answer to a cancellation, also without `ok`, is "unclear" now; before, nobody was told. The README step to send a cancellation again was wrong and is tested now.
+  - It no longer conflicts with `dev`. The version of #111 in it is the old one: take in Nhật Anh's fix when #111 is ready.
+- [ ] **Tài, #154:** conflicts with `dev`. Bring it up to date on top of the new #152, together with Minh's points below.
 - [ ] **Everyone with a local database, before updating to #151:** look for paid orders that were never sent. The query and what to do with each one are in
   `docs/backend/117-pr3-booking-command-plan.md` ("Before you update"). Never reset the database to get rid of a paid order.
 - [x] **#142:** Nhật Anh kept both dependencies, Minh approved `7a73412` again after all seven module tests passed with `dev`. Merged 27 Dec (`cd5fc43`).
@@ -302,8 +304,7 @@ line extended (13 Dec paging, the open list).
   - **Cards corrected:** #125 (reviews from the first day of the stay, not only finished bookings), #132 and #136 (`event.favorited` goes out
     only when the notice is due; #136 decides when, #132 sends it).
 - [ ] **Minh's reviews of 25 Dec (night), not yet in the list below (Tài):**
-  - **#152:** a payout that arrives before its booking loses the booking number; a payout with a wrong booking number can reach the
-    customer's cancellation notice. Add a test for both orders of arrival.
+  - **#152:** done 27 Dec, see [above](#after-the-merges-of-26-dec).
   - **#154:** `eligible` sent as text or a number is accepted; count the 64 characters of `bookingRef` as the database does. With #99
     merged, `PartnerClient` has `Eligibility` and `reviewEligibility` twice without a Git conflict: keep one.
   - **#116:** done 26 Dec (`071d442`): the Kafka message keys next to the examples; the WebSocket close code 4410 for a missed pong; the
@@ -318,11 +319,11 @@ line extended (13 Dec paging, the open list).
   - **#141 (Tài):** done 26 Dec: a reply whose `ok`, `data`, `error` and `sentAt` don't fit together is refused; `cp.events` is created and
     the listeners join also when the broker starts much later; Team 11's certificate goes into `infra/certs`, mounted read-only.
     Merged 26 Dec. What follows from it:
-    - **#152 (Tài), when it takes in #141 (done in #149 and #151, 26 Dec):** a refused reply now names its request (`BadPartnerMessageException.correlationId()`).
+    - **#152 (Tài), when it takes in #141 (done in #149 and #151, 26 Dec, and in #152, 27 Dec):** a refused reply now names its request (`BadPartnerMessageException.correlationId()`).
       The listeners must use it: a customer's question gets `PARTNER_UNAVAILABLE` at once, a booking or a cancellation becomes "unclear",
       and we stop asking. Without it five of their tests fail, although Git shows no conflict. Tried in a combined copy: all pass.
     - A Kafka test can fail once with "Text file busy" (a timing problem in the test library): run it again. The two Kafka tests of
-      #141 try twice by themselves (`withStartupAttempts(2)`); #149 and #151 have the same line now; add it to the Kafka tests of #152.
+      #141 try twice by themselves (`withStartupAttempts(2)`); #149, #151 and #152 have the same line now.
     - Not tried yet: a real `SASL_SSL` connection, because we don't have Team 11's address and certificate.
   - **#142 (Nhật Anh):** done 26 Dec: rule 2 only accepts a real `XxxInternalApi` interface or a record inside it. Minh approved it.
   - **#149 (Tài):** done 26 Dec: every answer is checked before we use it (required fields, whole amounts, USD only; otherwise 502), a slow search stays
