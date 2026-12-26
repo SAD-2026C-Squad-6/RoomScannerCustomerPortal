@@ -24,18 +24,32 @@ class AccountKeysTest {
 
     @Test
     void deploymentRequiresExplicitKeys() {
-        assertThatThrownBy(() -> new AccountKeys("https://portal.test", "", "", dir))
+        assertThatThrownBy(() -> new AccountKeys("https://portal.test", "", "", "", dir))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("CP_ACCESS_KEY");
         assertThat(dir).isEmptyDirectory();
     }
 
     @Test
+    void activationKeyCannotReuseEitherExistingKey() {
+        String access = java.util.Base64.getEncoder().encodeToString(new byte[32]);
+        byte[] other = new byte[32];
+        other[0] = 1;
+        String passport = java.util.Base64.getEncoder().encodeToString(other);
+        for (String repeated : java.util.List.of(access, passport)) {
+            assertThatThrownBy(() -> new AccountKeys("https://portal.test", access, passport, repeated, dir))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Separate keys");
+        }
+    }
+
+    @Test
     void developmentKeysArePrivateSeparateAndStable() throws Exception {
-        var first = new AccountKeys("http://localhost:5173", "", "", dir);
-        var next = new AccountKeys("http://localhost:5173", "", "", dir);
+        var first = new AccountKeys("http://localhost:5173", "", "", "", dir);
+        var next = new AccountKeys("http://localhost:5173", "", "", "", dir);
         assertThat(first.access()).isEqualTo(next.access()).isNotEqualTo(next.passport());
         assertThat(first.passport()).isEqualTo(next.passport());
-        for (String name : new String[]{"access.key", "passport.key"}) {
+        assertThat(first.activation()).isEqualTo(next.activation());
+        assertThat(first.activation().getAlgorithm()).isEqualTo("HmacSHA256");
+        for (String name : new String[]{"access.key", "passport.key", "activation.key"}) {
             Path path = dir.resolve(name);
             if (Files.getFileAttributeView(path, PosixFileAttributeView.class) != null) {
                 assertThat(Files.getPosixFilePermissions(path)).isEqualTo(PosixFilePermissions.fromString("rw-------"));
@@ -54,7 +68,7 @@ class AccountKeysTest {
             for (int i = 0; i < 8; i++) {
                 tasks.add(executor.submit(() -> {
                     start.await();
-                    return new AccountKeys("http://localhost:5173", "", "", dir);
+                    return new AccountKeys("http://localhost:5173", "", "", "", dir);
                 }));
             }
             start.countDown();
@@ -65,21 +79,21 @@ class AccountKeysTest {
             }
         }
         try (var files = Files.list(dir)) {
-            assertThat(files).hasSize(2);
+            assertThat(files).hasSize(3);
         }
     }
 
     @Test
     void malformedExistingKeyIsNeverReplaced() throws Exception {
         var file = Files.writeString(dir.resolve("access.key"), "bad");
-        assertThatThrownBy(() -> new AccountKeys("http://localhost:5173", "", "", dir))
+        assertThatThrownBy(() -> new AccountKeys("http://localhost:5173", "", "", "", dir))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(Files.readString(file)).isEqualTo("bad");
     }
 
     @Test
     void differentAudienceOrIssuerCannotAuthenticate() throws Exception {
-        var keys = new AccountKeys("http://localhost:5173", "", "", dir);
+        var keys = new AccountKeys("http://localhost:5173", "", "", "", dir);
         Clock clock = Clock.systemUTC();
         var tokens = new AccessTokens(keys, clock);
         var principal = new CurrentPrincipal(UUID.randomUUID(), "CUSTOMER", UUID.randomUUID());
