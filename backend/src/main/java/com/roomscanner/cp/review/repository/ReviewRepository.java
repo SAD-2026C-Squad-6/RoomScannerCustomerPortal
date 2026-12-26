@@ -99,6 +99,6 @@ public class ReviewRepository {
                 UPDATE provider_review_state SET statistics_version=statistics_version+1 WHERE provider_id=?
                 """, review.providerId().toString());
         outbox.enqueue(db, new Event(review.reviewId(), owner, review.providerId(), review.bookingRef(),
-                archived ? review.version() + 1 : review.version(), archived ? "ARCHIVED" : "ACTIVE"));
+                archived ? review.version() + 1 : review.version(), archived ? "ARCHIVED" : "ACTIVE", review.createdAt()));
     }
 }

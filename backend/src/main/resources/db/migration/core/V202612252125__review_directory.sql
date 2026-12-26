@@ -20,7 +20,8 @@ CREATE TABLE review_locator (
     booking_ref text NOT NULL REFERENCES booking_mirror(booking_ref),
     record_state text NOT NULL CHECK (record_state IN ('ACTIVE','ARCHIVED')),
     record_version bigint NOT NULL CHECK (record_version > 0),
+    created_at timestamptz NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX review_locator_owner ON review_locator(customer_id,record_state,review_id DESC);
+CREATE INDEX review_locator_owner ON review_locator(customer_id,record_state,created_at DESC,review_id DESC);
 CREATE INDEX review_locator_booking ON review_locator(booking_ref);
