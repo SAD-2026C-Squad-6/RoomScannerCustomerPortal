@@ -28,10 +28,9 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | **NotificationsPage** | `/notifications` | `NotificationList` (Notification) | §05 | `GET /notifications`, `POST /notifications/{notificationId}/read`, `GET /cities` |
 | *(every page)* | — | `NotificationBell`, `NotificationToasts` *(card #130)* (Notification), in `AppLayout` | §09: live message | `GET /notifications`, `WS /ws/notifications` |
 
-- All these pages need a signed-in customer (`RequireSignedIn`). `/events` and `/events/:eventId` are inside that
-  guard since card #137.
-- The *(new)* routes are added to `routes.js` and `routeConfig.jsx` in Sprint 3, with the pages.
-- **Write review** in My bookings (#45) opens `/reviews` today. It changes to `/reviews/new?bookingRef=…`.
+- All these pages need a signed-in customer (`RequireSignedIn`). `/events` is inside that guard since card #137.
+- The *(new)* routes are in `routes.js` and `routeConfig.jsx` since card #137, with the pages.
+- **Write review** in My bookings (#45) opens `/reviews/new?bookingRef=…` for that booking.
 
 ---
 
@@ -44,15 +43,20 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | UI | **MyReviews** | The customer's reviews, **Load more**, the empty list | ReviewsPage |
 | UI | **ReviewCard** | Hotel, stay dates, overall stars, comment, **Edit**, **Delete** | MyReviews |
 | UI | **DeleteReviewDialog** | "Delete this review? It will be archived and removed from public lists." | MyReviews |
-| UI | **ReviewForm** | The form for both create and edit. Props: `bookingRef` or `reviewId` | ReviewFormPage |
-| UI | **CategoryRating** | One category: stars, then its two feedback options | ReviewForm (×3) |
-| UI | **StarInput** | 1 to 5 stars, as radio buttons so the keyboard works too | ReviewForm, CategoryRating |
-| Hook | **useMyReviews** | Loads the pages, adds hotel and dates (§3.1), deletes | MyReviews |
-| Hook | **useReviewForm** | Form values, form rules (§3.2), word count, submit, errors | ReviewForm |
-| Service | **reviewService** | The four review calls and `GET /bookings/me` | useMyReviews, useReviewForm |
-| Constant | **FEEDBACK_OPTIONS** | The 18 codes and labels, by category and star group (External contract §6) | CategoryRating |
-
-The placeholder `RatingStats` is removed once #45 is merged: the Provider module shows the ratings.
+| UI | **ReviewForm** | Create and edit: loads the stay or the review, then opens the fields. Props: `bookingRef` or `reviewId` | ReviewFormPage |
+| UI | **ReviewFields** | The fields, **Submit** and **Cancel** | ReviewForm |
+| UI | **CategoryRating** | One category: stars, then its two feedback options | ReviewFields (×3) |
+| UI | **StarInput** | 1 to 5 stars, as radio buttons so the keyboard works too | ReviewFields, CategoryRating |
+| UI | **SaveProblem** | Why the review can't be written or saved, and the button to continue (§3.5) | ReviewForm, ReviewFields |
+| Hook | **useMyReviews** | Loads the pages, adds hotel and dates (§3.1) | MyReviews |
+| Hook | **useDeleteReview** | Deletes one review | DeleteReviewDialog |
+| Hook | **useReviewSource** | Finds the stay to review (§3.3) or the review to edit (§3.4) | ReviewForm |
+| Hook | **useReviewForm** | Form values, messages at the fields, word count | ReviewFields |
+| Hook | **useSaveReview** | Sends the review and turns errors into messages (§3.5) | ReviewFields |
+| Service | **reviewService** | The four review calls and `GET /bookings/me` | the hooks above |
+| Functions | **reviewRules** | The form rules (§3.2) | useReviewForm, ReviewFields, CategoryRating |
+| Functions | **stay** | The hotel and dates of a booking | useMyReviews, useReviewSource |
+| Constant | **CATEGORIES** | The 18 codes and labels, by category and star group (External contract §6) | useReviewForm, reviewRules, ReviewFields |
 
 ### 2.2 Event module (exports `EventList`, `EventDetails`)
 
@@ -118,8 +122,10 @@ GET /reviews/me?cursor=…
 - **Hotel name and stay dates** are on the wireframe but not in a review. `reviewService` also loads
   `GET /bookings/me`, and the hook matches the two by `bookingRef` (question 1). If that call fails, the reviews
   still show, without name and dates.
+- **Load more** shows while there is a `nextCursor`. A page can have fewer than 20 reviews and still have a next one.
 - **Delete** asks first, then sends `DELETE /reviews/{reviewId}` → `204`, and the row leaves the list. The booking is
-  then "Not Reviewed" again, and the customer may write a new review for it (PR #52).
+  then "Not Reviewed" again, and the customer may write a new review for it (PR #52). A review that was already
+  deleted somewhere else (`404 REVIEW_NOT_FOUND`) leaves the list too.
 
 ### 3.2 The review form
 
@@ -140,7 +146,11 @@ GET /reviews/me?cursor=…
 | 4–5 | HIGH | `SERVICE_HIGH_1`, `SERVICE_HIGH_2` |
 
 - 4★ → 5★ is the same group: the ticks stay.
-- 5★ → 2★ is another group: the options change and the ticks are cleared. This gets its own test.
+- 5★ → 2★ is another group: the options change and the ticks are cleared.
+
+**Submit** with something missing shows a message at each field and sends nothing. While the review is being saved, the
+whole form is locked. After saving, the customer goes to `/reviews`, and the browser's Back button skips the form.
+**Cancel** goes back to My bookings (write) or My reviews (edit).
 
 ### 3.3 Write a review — `/reviews/new?bookingRef=…`
 
@@ -153,13 +163,14 @@ POST /reviews
   "subcategories": { "service":      { "stars": 4, "feedbackOptions": ["SERVICE_HIGH_2"] },
                      "friendliness": { "stars": 5, "feedbackOptions": [] },
                      "room":         { "stars": 3, "feedbackOptions": ["ROOM_MID_1"] } } }
-→ 201 Review (version 1), then go to /reviews
+→ 201 Review (version 1)
 ```
 
 ### 3.4 Edit a review — `/reviews/:reviewId/edit`
 
-There is no call for one review, so the form takes it from the list, or loads `GET /reviews/me` after a page reload
-(with `cursor`, until it is found). It sends the `version` it read:
+There is no call for one review, so the form goes through `GET /reviews/me` (with `cursor`) until it finds it. It always
+asks the backend: a copy passed along by the list could be an old version, and saving that gives a conflict. The hotel
+and dates come from `GET /bookings/me`; if that call fails, the form opens without them. It sends the `version` it read:
 
 ```
 PUT /reviews/{reviewId}
@@ -169,14 +180,18 @@ PUT /reviews/{reviewId}
 
 ### 3.5 Errors
 
+When saving fails, the form keeps what the customer typed.
+
 | Error | Shown as |
 |---|---|
-| `400 VALIDATION_FAILED` | The message next to the field named in `details` |
-| `403 REVIEW_NOT_ELIGIBLE` | `STAY_NOT_STARTED`: "You can review this stay from your check-in day." · `BOOKING_CANCELLED`: "This booking was cancelled, so it can't be reviewed." · others: "This booking can't be reviewed." |
+| `400 VALIDATION_FAILED` | A message next to the field named in `details`. Not a field of the form: as in the last row |
+| `403 REVIEW_NOT_ELIGIBLE` | `STAY_NOT_STARTED`: "You can review this stay from your check-in day." · `BOOKING_CANCELLED`: "This booking was cancelled, so it can't be reviewed." · others: "This booking can't be reviewed." All with **Back to My bookings** |
+| `404 NOT_FOUND` (booking not known) | "This booking can't be reviewed." + **Back to My bookings** |
 | `409 REVIEW_EXISTS` | "You have already reviewed this stay." + **Go to My reviews** |
 | `409 VERSION_CONFLICT` | "This review was changed somewhere else." + **Load the latest version**. The customer's text stays until they press it |
 | `404 REVIEW_NOT_FOUND` (question 5) | "This review no longer exists." + **Back to My reviews** |
-| `NETWORK_ERROR` / 5xx | The message + **Try again**; the form keeps what was typed |
+| `502 REVIEW_ELIGIBILITY_UNAVAILABLE`, `504 PARTNER_TIMEOUT` | "We can't check your booking right now. Please try again." **Submit** sends it again |
+| `NETWORK_ERROR`, other errors | The message. **Submit** sends it again. While the form is loading: the message + **Try again** |
 
 ---
 
@@ -362,15 +377,15 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 - **Event dates** are written "Dec 4 – Dec 6, 2026", as on the other pages, not "4–6 Dec 2026".
 
 **Open questions.** None of them blocks this card; the mocks follow the proposals. Questions 1, 2, 7, 8 and 9 were
-answered in the review of PR #64 (15 Dec); 3–6 wait for the contract sync (PR #59).
+answered in the review of PR #64 (15 Dec), 3 and 5 by the contract; 4 and 6 wait for the contract sync (PR #59).
 
 | # | Question | Ask | Proposal | Answer |
 |---|---|---|---|---|
 | 1 | Where do the hotel name and stay dates of a review come from? | Ngọc Tài | `GET /bookings/me`, matched by `bookingRef`. No contract change | **Agreed** (Tài): `GET /bookings/me` is not paged, so one call gives every booking |
 | 2 | Is there a call for one event? | Ngọc Tài | Not needed: reuse the event from the list | **Agreed** (Tài) |
-| 3 | Where is the reason in `403 REVIEW_NOT_ELIGIBLE`? The contract says only "+ PP's reason" | Kiếm Minh | `details: [{ field: "bookingRef", issue: "STAY_NOT_STARTED" }]` | Open (#59) |
+| 3 | Where is the reason in `403 REVIEW_NOT_ELIGIBLE`? The contract says only "+ PP's reason" | Kiếm Minh | `details: [{ field: "bookingRef", issue: "STAY_NOT_STARTED" }]` | In the contract as proposed (Internal 6a) |
 | 4 | Which call gives the unread number? | Kiếm Minh | `total` with `unreadOnly=true`, as in the #35 document (PR #62) | Open (#59) |
-| 5 | Which error for an unknown review, or another customer's? | Kiếm Minh | `404 REVIEW_NOT_FOUND` for both | Open (#59) |
+| 5 | Which error for an unknown review, or another customer's? | Kiếm Minh | `404 REVIEW_NOT_FOUND` for both | In the contract as proposed (Internal 6a) |
 | 6 | An event notice has no `timeZone`. How do we show its date in city time? | Kiếm Minh | Take it from `GET /cities` by `cityId` | Open (#59) |
 | 7 | The Event module may not import Membership. How does it reload the membership? | Edward, Ngọc Tài | The page connects them with a prop (§4.3) | **Agreed** (Edward): Membership exports a small reload hook |
 | 8 | Where does a Standard customer see the upgrade message? PR #55 and the FE container use the `RequirePremium` guard, which sends them to `/premium`; wireframe §09 shows it on `/events` | Edward, Ngọc Tài | On `/events`, as in the wireframe, without the guard | **Agreed** (Edward): #43 drops its banner row |

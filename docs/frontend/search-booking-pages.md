@@ -82,7 +82,7 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | Service | **providerService** | `GET /providers/{providerId}/rooms`, `GET /providers/{providerId}/rating-stats` | useProviderRooms, useProviderRatings |
 
 The statistics and reviews are part of this module, as in `CP-frontend-container.md` ("Rooms, rating stats, reviews").
-The Rating module (#46) keeps the review form and My reviews; no page uses its `RatingStats` placeholder any more.
+The Rating module (#46) keeps the review form and My reviews.
 
 ### 2.4 Room module (exports `RoomDetails`) — built
 
@@ -254,7 +254,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Group | Actions |
 |---|---|
 | Pending and Active | **View**, and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
-| Not Reviewed | **View** + **Write review** (opens `/reviews`, #46) |
+| Not Reviewed | **View** + **Write review** (opens `/reviews/new?bookingRef=…`, #46) |
 | Past | **View**; a reviewed booking also has a "Reviewed" label |
 
 - `202` only means PP has been asked. The row shows "Cancellation requested" and the booking keeps its status until
