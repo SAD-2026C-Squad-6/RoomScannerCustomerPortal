@@ -19,7 +19,7 @@ describe('payment mocks', () => {
   it('opens a checkout page that returns to our result page', async () => {
     const res = await pay(MOCK_ORDER_IDS.success, 'key-1')
     expect(res).toMatchObject({ orderId: MOCK_ORDER_IDS.success, paymentStatus: 'PENDING' })
-    expect(res.amount).toEqual({ amount: 36000, currency: 'AUD' })
+    expect(res.amount).toEqual({ amount: 23400, currency: 'USD' })
     expect(res.checkoutUrl).toBe(`/payment/result?orderId=${MOCK_ORDER_IDS.success}`)
   })
 

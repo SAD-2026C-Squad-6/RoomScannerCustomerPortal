@@ -125,9 +125,12 @@ class StubPartnerClient implements PartnerClient {
                 .toList();
 
         int from = offset(query.cursor());
+        if (from >= matches.size()) {
+            return new SearchResult(List.of(), null); // past the end: checked first, so from + size can't overflow
+        }
         int to = Math.min(matches.size(), from + pageSize(query));
         String next = to < matches.size() ? String.valueOf(to) : null;
-        return new SearchResult(from >= matches.size() ? List.of() : matches.subList(from, to), next);
+        return new SearchResult(matches.subList(from, to), next);
     }
 
     @Override
@@ -136,22 +139,34 @@ class StubPartnerClient implements PartnerClient {
                 .filter(p -> p.providerId().equals(providerId))
                 .findFirst()
                 .orElseThrow(() -> notFound("Unknown provider."));
-        checkStay(requireCity(provider.cityId()), query.checkIn(), query.checkOut());
+        // The dates are checked in the searched city, as the search did: near midnight the provider's own city can
+        // already be on the next day, and a valid query must still give an empty list, not 400 (Minh, PR #110).
+        checkStay(requireCity(query.cityId()), query.checkIn(), query.checkOut());
         Wanted wanted = Wanted.from(query);
+        // The room list takes the search's filters (External §4): a city or provider type that doesn't match
+        // this provider leaves no rooms, not an error (Tài, card #72, 21 Dec).
+        boolean otherCity = !provider.cityId().equals(query.cityId());
+        boolean otherType = !wanted.providerTypes.isEmpty() && !wanted.providerTypes.contains(provider.type());
+        if (otherCity || otherType) {
+            return new RoomList(List.of(), null);
+        }
 
         List<Room> rooms = provider.rooms().stream()
                 .filter(r -> !wanted.hasRoomFilters() || wanted.score(r) > 0)
                 .map(r -> new Room(r.roomId(), "br_" + provider.providerId().substring(34), r.name(), r.stock(),
-                        r.pricePerNight(), List.of("https://cdn.roomscanner.example/rooms/" + r.roomId() + ".jpg"),
+                        r.pricePerNight(), List.of(imageOf(r)),
                         r.amenities(), r.discounted()
                                 ? new PremiumDiscount(PACKAGE_ID, "Premium 10%", "PERCENT", PACKAGE_PERCENT, null, null)
                                 : null))
                 .toList();
 
         int from = offset(query.cursor());
+        if (from >= rooms.size()) {
+            return new RoomList(List.of(), null); // past the end: checked first, so from + size can't overflow
+        }
         int to = Math.min(rooms.size(), from + pageSize(query));
         String next = to < rooms.size() ? String.valueOf(to) : null;
-        return new RoomList(from >= rooms.size() ? List.of() : rooms.subList(from, to), next);
+        return new RoomList(rooms.subList(from, to), next);
     }
 
     @Override
@@ -179,7 +194,8 @@ class StubPartnerClient implements PartnerClient {
         long discount = discounted ? percentOf(subtotal, PACKAGE_PERCENT) : 0;
 
         Quote quote = new Quote("qte_dev_" + UUID.randomUUID().toString().substring(0, 8), room.roomId(),
-                provider.providerId(), city.timeZone(), nights, room.stock(),
+                provider.providerId(), provider.name(), room.name(), room.roomType(), List.of(imageOf(room)),
+                city.timeZone(), nights, room.stock(),
                 new Price(new Money(subtotal, currency), new Money(discount, currency),
                         new Money(subtotal - discount, currency)),
                 discounted ? new DiscountPolicy(PACKAGE_ID, 1) : null,
@@ -271,6 +287,10 @@ class StubPartnerClient implements PartnerClient {
                 shown.stream()
                         .map(r -> new RoomSummary(r.roomId(), r.roomType(), r.stock(), r.pricePerNight()))
                         .toList());
+    }
+
+    private static String imageOf(StubRoom room) {
+        return "https://cdn.roomscanner.example/rooms/" + room.roomId() + ".jpg";
     }
 
     private static StubRoom room(String id, String name, String type, int stock, long usdCents,

@@ -16,6 +16,10 @@ public final class CommonErrorCodes {
     public static final String METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED";
     /** 500: an unexpected error; the cause is in the server log, never in the response. */
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+    /** 502: the Provider Portal refused CP's credentials (401) or failed (5xx). Search, room lists, quotes. */
+    public static final String PARTNER_UNAVAILABLE = "PARTNER_UNAVAILABLE";
+    /** 504: the Provider Portal did not answer within 5 s while a customer waits. Search, room lists, quotes. */
+    public static final String PARTNER_TIMEOUT = "PARTNER_TIMEOUT";
 
     private CommonErrorCodes() {
     }

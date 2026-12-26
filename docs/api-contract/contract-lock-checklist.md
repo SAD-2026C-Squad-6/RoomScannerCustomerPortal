@@ -109,7 +109,7 @@ notice identity; booking payments are already safe through `ORDER_EXPIRED`.
 - [x] The quote (7a) also returns `providerName`, `roomName`, `roomType`, `images` (#114 needs them for the order's
   room copy). Until they agree: **proposed**.
 - [x] The room list for a provider in another city or of another type: an empty list, not an error (card #72 decision).
-- [ ] **F3 (asked 23 Dec, Minh's point):** the batch rating request's message key (`correlationId`) and all-or-nothing
+- [ ] **F3 (Minh's point; sent to Team 11 on 24 Dec with F1 and F2):** the batch rating request's message key (`correlationId`) and all-or-nothing
   failure (`REVIEW_READ_UNAVAILABLE` for the whole request). Write it into External 6b and the Agreement E10 once Team 11
   answers.
 
@@ -173,10 +173,10 @@ _Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh
 
 **Profile (#97)**
 - [x] `503 PROFILE_DEPENDENCY_UNAVAILABLE` with `Retry-After: 1` when two avatar jobs are already running.
-- [ ] **Decide with Minh (asked on #97, 23 Dec):** the avatar file name must end in `.png`, `.jpg` or `.jpeg`, else `415`. Write it down
+- [x] **Settled by #97 (merged 24 Dec): the name rule is built, and the contract has it.** Was: the avatar file name must end in `.png`, `.jpg` or `.jpeg`, else `415`. Write it down
   (Edward's #87 already sends a name), or let the bytes decide.
 - [x] No query string on the avatar upload; `phone.x` → `not_editable`; a missing profile row → `404 NOT_FOUND`.
-- [ ] **Decide (Minh, asked on #97):** a maximum length for `passportNumber`. The contract describes the code as it is
+- [x] **Settled by #97: at most 32 characters, else `400` with `too_long`; in the contract since 25 Dec.** Was: a maximum length for `passportNumber`. The contract describes the code as it is
   now (rule written, no length yet) until he answers.
 
 **Notifications (#111)**

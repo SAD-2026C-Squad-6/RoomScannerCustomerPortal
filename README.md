@@ -61,15 +61,6 @@ Only use this mode directly over loopback. Never expose it via a proxy (includin
   test-only controller without the dev seed. Separate tests exercise the #30 seed and confirm that
   the default profile loads the reference lists without creating test accounts.
 
-## Dev stub for Events (#73)
-
-Until the real Events service lands (#85), the `dev` profile has a stand-in for `eventnotification.api.EventApi`, so
-other modules can call it. It answers like the #32 seed and uses no database:
-
-- `findNotifiable` knows A2's favourites F1 (E2, Ho Chi Minh City, in 20 days) and F2 (E3, Sydney, in 100 days), and
-  returns empty when A2 is not Premium or for any other favourite. No reminder is due.
-- Like the dev customer, it exists only when `dev` is the sole active profile. #85 deletes it.
-
 ## Stubs for notifications (#74)
 
 Until the real notifications land (#88) and the WebSocket (#42), stand-ins let other modules call these interfaces. They
@@ -78,7 +69,7 @@ only write a log line, with ids, types and dates, never an email address or a no
 - `eventnotification.api.NotificationApi`: accepts every notice; nothing is saved or sent.
 - `eventnotification.api.NotificationPusher`: answers `OFFLINE`, because no browser can be connected yet.
 - `shared.email.EmailSender`: sends nothing.
-- Unlike the Events stub, they are active in **every** profile: they can't grant anything, and a module that
+- They are active in **every** profile: they can't grant anything, and a module that
   needs `NotificationApi` must also start outside `dev`. #88 deletes the first and the last, the WebSocket adapter the
   second.
 - `NotificationPushEligibility` has no stub. Nobody calls it before #88.

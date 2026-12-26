@@ -62,6 +62,19 @@ class StubPartnerClientTest {
     }
 
     @Test
+    void aCursorPastTheEndGivesAnEmptyLastPage() {
+        String largest = String.valueOf(Integer.MAX_VALUE); // from + 20 would overflow to a negative cursor
+
+        var search = partner.search(query("VN-HCM", null, List.of(), 20, largest));
+        assertThat(search.providers()).isEmpty();
+        assertThat(search.nextCursor()).isNull();
+
+        var rooms = partner.providerRooms(BONDI, query("AU-SYD", null, List.of(), 20, largest));
+        assertThat(rooms.rooms()).isEmpty();
+        assertThat(rooms.nextCursor()).isNull();
+    }
+
+    @Test
     void onlyTheFourAgreedAmenitiesAppear() {
         assertThat(partner.cities().stream()
                 .flatMap(c -> partner.search(query(c.cityId(), null, List.of(), 20, null)).providers().stream())
@@ -93,6 +106,42 @@ class StubPartnerClientTest {
                 .premiumDiscount().packageId()).isEqualTo(packageId);
         assertThat(partner.quote(quote(Tier.PREMIUM, BONDI, BONDI_ROOM, 1)).discountPolicy().packageId())
                 .isEqualTo(packageId);
+    }
+
+    @Test
+    void quoteCarriesTheNamesForTheOrderCopy() {
+        Quote quote = partner.quote(quote(Tier.STANDARD, BONDI, BONDI_ROOM, 1));
+        assertThat(quote.providerName()).isEqualTo("Bondi Coast Suites");
+        assertThat(quote.roomName()).isEqualTo("Double Bed");
+        assertThat(quote.roomType()).isEqualTo("DOUBLE");
+        assertThat(quote.images()).containsExactly("https://cdn.roomscanner.example/rooms/" + BONDI_ROOM + ".jpg");
+    }
+
+    @Test
+    void theRoomListIsEmptyWhenTheCityOrProviderTypeDoesNotMatch() {
+        // Bondi Coast Suites is a RESORT in AU-SYD.
+        assertThat(rooms(query("AU-SYD", null, List.of(), 20, null))).hasSize(1);
+        assertThat(rooms(query("VN-HCM", null, List.of(), 20, null))).isEmpty();
+        assertThat(rooms(query("AU-SYD", "hotel", List.of(), 20, null))).isEmpty();
+        assertThat(rooms(new SearchQuery("VN-HCM", null, List.of("HOTEL"), List.of(), List.of(), CHECK_IN, CHECK_OUT,
+                null, 20))).isEmpty();
+    }
+
+    @Test
+    void aValidQueryInAnotherCityGivesNoRoomsEvenWhenTheProviderIsAlreadyOnTheNextDay() {
+        // 13:30 UTC on 21 Dec: 20:30 on the 21st in Ho Chi Minh City, already 00:30 on the 22nd in Sydney.
+        PartnerClient atMidnight =
+                new StubPartnerClient(Clock.fixed(Instant.parse("2026-12-21T13:30:00Z"), ZoneOffset.UTC));
+        SearchQuery tonightInHcm = new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
+                LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 22), null, 20);
+
+        assertThat(atMidnight.search(tonightInHcm).providers()).isNotEmpty();
+        assertThat(atMidnight.providerRooms(BONDI, tonightInHcm).rooms()).isEmpty();
+    }
+
+    @Test
+    void anUnknownProviderIsStillNotFound() {
+        assertCode("NOT_FOUND", () -> partner.providerRooms("nobody", query("AU-SYD", null, List.of(), 20, null)));
     }
 
     @Test
@@ -163,6 +212,10 @@ class StubPartnerClientTest {
 
     private List<String> names(SearchQuery query) {
         return partner.search(query).providers().stream().map(ProviderSummary::name).toList();
+    }
+
+    private List<PartnerClient.Room> rooms(SearchQuery query) {
+        return partner.providerRooms(BONDI, query).rooms();
     }
 
     private static SearchQuery query(String cityId, String keyword, List<String> amenities, int pageSize,

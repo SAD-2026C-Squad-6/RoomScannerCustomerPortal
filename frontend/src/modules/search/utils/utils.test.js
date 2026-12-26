@@ -6,11 +6,11 @@ describe('providerSummary', () => {
   it('picks the cheapest room summary', () => {
     const provider = {
       roomSummaries: [
-        { pricePerNight: { amount: 18900, currency: 'AUD' } },
-        { pricePerNight: { amount: 12000, currency: 'AUD' } },
+        { pricePerNight: { amount: 18900, currency: 'USD' } },
+        { pricePerNight: { amount: 12000, currency: 'USD' } },
       ],
     }
-    expect(lowestPricePerNight(provider)).toEqual({ amount: 12000, currency: 'AUD' })
+    expect(lowestPricePerNight(provider)).toEqual({ amount: 12000, currency: 'USD' })
   })
   it('returns null when there are no room summaries', () => {
     expect(lowestPricePerNight({ roomSummaries: [] })).toBeNull()

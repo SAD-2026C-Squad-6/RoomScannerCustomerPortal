@@ -38,7 +38,7 @@ describe('GET /providers/{id}/rooms mock', () => {
     expect(twin.images).toHaveLength(3)
     expect([twin.premiumDiscount.type, double.premiumDiscount]).toEqual(['PERCENT', null])
     const quay = await getRooms('mock-circular-quay-hotel', { cityId: 'AU-SYD' })
-    expect(quay[1].premiumDiscount).toMatchObject({ type: 'FIXED', value: 4000, currency: 'AUD' })
+    expect(quay[1].premiumDiscount).toMatchObject({ type: 'FIXED', value: 4000, currency: 'USD' })
   })
 
   it('needs a city, and knows its providers', async () => {
