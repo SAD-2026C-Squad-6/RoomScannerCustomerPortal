@@ -28,7 +28,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165 and #160 on 27 Dec. Next: #167 and #168 (small, Minh; also Edward), merge #99 and then #156, review #155 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
-| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149, #151 and #152 have Minh's points in and wait for Minh. Next: #154 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149, #151, #152 and #154 have Minh's points in and wait for Minh. Next: #163 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
@@ -258,7 +258,11 @@ line extended (13 Dec paging, the open list).
   - The new #151 is in: the resend job in two steps, `BookingConfirmation.inventory`, and the test with a bad first answer and then version 2.
   - A broken answer to a cancellation, also without `ok`, is "unclear" now; before, nobody was told. The README step to send a cancellation again was wrong and is tested now.
   - It no longer conflicts with `dev`. The version of #111 in it is the old one: take in Nhật Anh's fix when #111 is ready.
-- [ ] **Tài, #154:** conflicts with `dev`. Bring it up to date on top of the new #152, together with Minh's points below.
+- [x] **Tài, #154:** Minh's points are in (27 Dec, `707bcd8`), waits for Minh's next look. It merges after #99 and #152.
+  - `eligible` counts only as a JSON `true` or `false`; the text `"true"` and the number `1` are refused.
+  - The new #152 and #99 (`81f5449`) are merged into it, with one `Eligibility` and one `reviewEligibility`. If #99 still changes, take it in again.
+  - `ReviewFlowTest` checks My Bookings with two real review databases, before and after a review and after archiving it.
+  - Without Kafka a review can be written with the stub's answer. The sentence in `docs/setup/reviews.md` changed; Minh was asked to confirm.
 - [ ] **Everyone with a local database, before updating to #151:** look for paid orders that were never sent. The query and what to do with each one are in
   `docs/backend/117-pr3-booking-command-plan.md` ("Before you update"). Never reset the database to get rid of a paid order.
 - [x] **#142:** Nhật Anh kept both dependencies, Minh approved `7a73412` again after all seven module tests passed with `dev`. Merged 27 Dec (`cd5fc43`).
@@ -305,8 +309,7 @@ line extended (13 Dec paging, the open list).
     only when the notice is due; #136 decides when, #132 sends it).
 - [ ] **Minh's reviews of 25 Dec (night), not yet in the list below (Tài):**
   - **#152:** done 27 Dec, see [above](#after-the-merges-of-26-dec).
-  - **#154:** `eligible` sent as text or a number is accepted; count the 64 characters of `bookingRef` as the database does. With #99
-    merged, `PartnerClient` has `Eligibility` and `reviewEligibility` twice without a Git conflict: keep one.
+  - **#154:** done 27 Dec, see [above](#after-the-merges-of-26-dec).
   - **#116:** done 26 Dec (`071d442`): the Kafka message keys next to the examples; the WebSocket close code 4410 for a missed pong; the
     rating batch rule marked as waiting for Team 11; full evidence also when the answer is "may not review". Minh checked it; two small points are left (contract section).
   - **#70:** Minh approved the revised retry timing at `4907f14` on 26 Dec; merged 27 Dec (`a6445ee`). See the contract section for the
@@ -337,8 +340,8 @@ line extended (13 Dec paging, the open list).
   - **#151 (Tài):** done 26 Dec: the first answer must have version 1 and hold the paid number of rooms; a send counts only when Kafka has stored it;
     `backend/README.md` has one tested step for an order that became `UNKNOWN`; the plan says how to find old paid orders. Waits for Minh's second look.
 - [ ] **PR #154 (#127, Tài; Minh reviews):** reviewed stays in My Bookings, and `BookingPaymentApi.checkReviewEligibility`. Merges after
-  #152. It uses the names and files of #99 at `22420d0`. When both are merged: keep `checkReviewEligibility` without the default, let
-  `BookingPaymentService` call Minh's `ReviewEligibilityService`, one test with real review databases, and the Docker evidence for #127.
+  #99 and #152. Still open after the merge: the Docker evidence for #127, with a review written from My Bookings, and `BookingReviewReadApi`
+  becomes required once reviews run in every profile.
 - [x] **PR #153 (#83 follow-up, Minh; Edward approved, lead check Tài; merged 26 Dec):** the two small points from the PR #97 review below.
 - [ ] **Minh's small point on #110 (Nhật Anh, not blocking):** the stub accepts a negative cursor and answers with page one.
 - [x] **Minh (small follow-up from the PR #97 review, 24 Dec; done in PR #153):** (1) give `S3Client` a call timeout, so a
