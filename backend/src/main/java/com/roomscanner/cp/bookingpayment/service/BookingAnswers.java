@@ -76,6 +76,7 @@ class BookingAnswers implements BookingReplies {
             return;
         }
         commands.setStatus(cpOrderId, "ACCEPTED", null, reply);
+        outcomes.applyWaitingPayouts(cpOrderId);
         log.info("Order {} is booked at PP and waits for the receptionist", cpOrderId);
     }
 
@@ -98,6 +99,7 @@ class BookingAnswers implements BookingReplies {
             return;
         }
         commands.setStatus(cpOrderId, "REJECTED", code, null);
+        outcomes.applyWaitingPayouts(cpOrderId);
     }
 
     @Override

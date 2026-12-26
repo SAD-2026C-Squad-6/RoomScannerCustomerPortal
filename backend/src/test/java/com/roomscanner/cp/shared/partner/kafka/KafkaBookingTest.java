@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.bookingpayment.dto.CreateOrderRequest;
 import com.roomscanner.cp.bookingpayment.service.BookingReadInternalApi;
+import com.roomscanner.cp.bookingpayment.service.CancelInternalApi;
 import com.roomscanner.cp.bookingpayment.service.OrderInternalApi;
 import com.roomscanner.cp.bookingpayment.service.PaymentInternalApi;
 import com.roomscanner.cp.shared.money.Money;
@@ -102,6 +103,7 @@ class KafkaBookingTest {
     @Autowired OrderInternalApi orders;
     @Autowired PaymentInternalApi payments;
     @Autowired BookingReadInternalApi pages;
+    @Autowired CancelInternalApi cancels;
     @MockitoSpyBean BookingReplies replies;
 
     private final UUID order = UUID.randomUUID();
@@ -141,14 +143,15 @@ class KafkaBookingTest {
         assertThat(bookingRequest(id)).isEqualTo("REPLIED");
 
         answerQuoteAndBooking("q-" + order, "1", "1"); // Team 11 repaired it
-        assertThat(jdbc.sql(stepOfTheReadme(id)).update()).isEqualTo(1);
+        assertThat(jdbc.sql(stepOfTheReadme("booking.create", id)).update()).isEqualTo(1);
 
         await().atMost(Duration.ofSeconds(10))
                 .until(() -> "PENDING_APPROVAL".equals(pages.order(LIV, id.toString()).status()));
         assertThat(bookingRequest(id)).isEqualTo("REPLIED");
         assertThat(pp.received).as("one quote, the booking twice").hasSize(3);
         assertThat(pp.received.get(2).value()).isEqualTo(pp.received.get(1).value());
-        assertThat(jdbc.sql(stepOfTheReadme(id)).update()).as("a booked order is never sent again").isZero();
+        assertThat(jdbc.sql(stepOfTheReadme("booking.create", id)).update()).as("a booked order is never sent again")
+                .isZero();
     }
 
     /** Jackson turns 1.9 and "1" into 1, so the order would look booked (Minh's #151 recheck). */
@@ -194,14 +197,19 @@ class KafkaBookingTest {
         return jdbc.sql("SELECT status FROM booking_order WHERE order_id = ?").param(id).query(String.class).single();
     }
 
+    private String cancelStatus(UUID id) {
+        return jdbc.sql("SELECT status FROM booking_command WHERE kind = 'CANCEL' AND order_id = ?").param(id)
+                .query(String.class).single();
+    }
+
     private String bookingRequest(UUID id) {
         return jdbc.sql("SELECT status FROM kafka_request WHERE operation = 'booking.create' AND aggregate_key = ?")
                 .param(id.toString()).query(String.class).optional().orElse("NOT PAID YET");
     }
 
-    private static String stepOfTheReadme(UUID id) throws IOException {
+    private static String stepOfTheReadme(String operation, UUID id) throws IOException {
         String readme = Files.readString(Path.of("README.md")).replace("\r\n", "\n");
-        int start = readme.indexOf("UPDATE kafka_request");
+        int start = readme.lastIndexOf("UPDATE kafka_request", readme.indexOf("operation = '" + operation + "'"));
         return readme.substring(start, readme.indexOf(';', start)).replace("<order id>", id.toString());
     }
 
@@ -353,12 +361,7 @@ class KafkaBookingTest {
 
     @Test
     void aCancellationIsTheContractsMessageAndItsAnswerIsReadFieldByField() {
-        pp.answer = request -> ok("""
-                {"bookingRef":"17-3f9a0b27c4e1","bookingStatus":"CANCELLED","cancelledBy":"CUSTOMER",
-                 "cancelledAt":"2027-03-20T02:10:00Z","originalPaymentRef":"pay_01HQd90X","version":3,
-                 "returnPayout":{"payoutRef":"po_01HQf3AB","status":"FAILED",
-                                 "amount":{"amount":12600,"currency":"USD"},
-                                 "failureReason":"payout_failed: recipient_account_invalid"}}""");
+        pp.answer = request -> cancelled();
 
         UUID message = sendCancel(null);
 
@@ -418,6 +421,52 @@ class KafkaBookingTest {
         await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
     }
 
+    /** Jackson turns 3.9 and "3" into 3, and without {@code ok} we can't know if PP cancelled it. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "version":3      | "version":3.9
+            "version":3      | "version":"3"
+            "amount":12600   | "amount":12600.9
+            "amount":12600   | "amount":"12600"
+            "ok":true,       | ''
+            """)
+    void aCancelAnswerOutsideTheContractIsUnclearAndTheNextOneStillCounts(String good, String bad) {
+        String fine = cancelled();
+        pp.answer = request -> fine.replace(good, bad);
+        UUID message = sendCancel(null);
+        verify(replies, timeout(5_000)).cancelUnclear(eq(order), anyString());
+        verify(replies, never()).cancelled(any(), any());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "FAILED".equals(status(message)));
+
+        pp.reply(message.toString(), "booking.cancel", fine); // Team 11 repaired it
+        verify(replies, timeout(5_000)).cancelled(eq(order), any());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
+    /** The second step of backend/README.md: the customer's request goes out once more, and only while it is open. */
+    @Test
+    void afterACancelAnswerWeCouldNotUseTheSameMessageCanBeSentOnceMoreByHand() throws Exception {
+        answerQuoteAndBooking("q-" + order, "1", "1");
+        UUID id = payForABooking();
+        await().atMost(Duration.ofSeconds(15))
+                .until(() -> "PENDING_APPROVAL".equals(pages.order(LIV, id.toString()).status()));
+        String fine = cancelled().replace("17-3f9a0b27c4e1", "17-q-" + order).replace("pay_01HQd90X",
+                json.readTree(pp.received.getLast().value()).at("/data/payment/paymentRef").asString());
+        pp.answer = request -> fine.replace("\"version\":3", "\"version\":3.9");
+        cancels.cancel(LIV, id.toString(), null);
+        await().atMost(Duration.ofSeconds(10)).until(() -> "UNKNOWN".equals(cancelStatus(id)));
+
+        pp.answer = request -> fine; // Team 11 repaired it
+        assertThat(jdbc.sql(stepOfTheReadme("booking.cancel", id)).update()).isEqualTo(1);
+
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> "CANCELLED".equals(pages.order(LIV, id.toString()).status()));
+        assertThat(cancelStatus(id)).isEqualTo("ACCEPTED");
+        assertThat(pp.received).as("one quote, one booking, the cancellation twice").hasSize(4);
+        assertThat(pp.received.get(3).value()).isEqualTo(pp.received.get(2).value());
+        assertThat(jdbc.sql(stepOfTheReadme("booking.cancel", id)).update()).as("it is settled").isZero();
+    }
+
     @Test
     void afterTheLastSendOfACancellationWeStopButALateAnswerStillCounts() {
         UUID message = sendCancel(null);
@@ -455,6 +504,15 @@ class KafkaBookingTest {
         return ok("""
                 {"bookingRef":"%s","cpOrderId":"%s","bookingStatus":"PENDING_APPROVAL","paymentRef":"%s","version":1,
                  "inventory":{"reserved":1}}""".formatted(bookingRef, orderId, paymentRef));
+    }
+
+    private static String cancelled() {
+        return ok("""
+                {"bookingRef":"17-3f9a0b27c4e1","bookingStatus":"CANCELLED","cancelledBy":"CUSTOMER",
+                 "cancelledAt":"2027-03-20T02:10:00Z","originalPaymentRef":"pay_01HQd90X","version":3,
+                 "returnPayout":{"payoutRef":"po_01HQf3AB","status":"FAILED",
+                                 "amount":{"amount":12600,"currency":"USD"},
+                                 "failureReason":"payout_failed: recipient_account_invalid"}}""");
     }
 
     private static String ok(String data) {

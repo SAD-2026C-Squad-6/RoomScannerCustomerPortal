@@ -4,10 +4,10 @@ import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 7a and 7c, so a customer never sees half a
- * room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0 and 70.5 into 70.
- * What only the order can know (does the quote fit what was asked, does the total add up, are these the paid rooms)
- * stays in the booking module.
+ * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 7a, 7c and 7d, so a customer never sees half
+ * a room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0 and 70.5 into
+ * 70. What only the order can know (does the quote fit what was asked, does the total add up, are these the paid
+ * rooms) stays in the booking module.
  */
 final class AnswerCheck {
 
@@ -80,6 +80,19 @@ final class AnswerCheck {
         texts(data, "bookingRef", "cpOrderId", "bookingStatus", "paymentRef");
         wholeNumber(data, "version");
         wholeNumber(data.path("inventory"), "reserved");
+    }
+
+    /** The answer to {@code booking.cancel}. Which values fit our booking is up to the booking module. */
+    static void cancellation(JsonNode data) {
+        texts(data, "bookingRef", "bookingStatus", "cancelledBy", "cancelledAt", "originalPaymentRef");
+        wholeNumber(data, "version");
+        JsonNode payout = data.path("returnPayout");
+        if (!isEmpty(payout)) {
+            texts(payout, "status");
+            optionalText(payout, "payoutRef");
+            optionalText(payout, "failureReason");
+            money(payout, "amount");
+        }
     }
 
     private static void premiumDiscount(JsonNode discount) {

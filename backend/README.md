@@ -158,7 +158,8 @@ after 45 seconds: Kafka first waits for the old one. While Kafka itself is down,
 
 A cancellation goes the same way, as `booking.cancel`. PP's decisions come on `booking.outcome`, the money on `payout.status`,
 and we answer both on `cp.responses`. A message that doesn't fit our booking changes nothing: it is set aside in the table
-`inbox_message` with status `QUARANTINED` and the reason in `last_error`, and the log has an error.
+`inbox_message` with status `QUARANTINED` and the reason in `last_error`, and the log has an error. A payout that comes before
+we know its booking waits there with status `RECEIVED`; the customer sees it once the booking is known.
 
 **When an order becomes `UNKNOWN`,** the customer has paid, but we don't know if PP booked the rooms. The log says so, with the
 reason. `kafka_request` shows which of the two happened:
@@ -177,7 +178,15 @@ WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status I
   AND EXISTS (SELECT 1 FROM booking_order WHERE order_id = aggregate_key::uuid AND status = 'UNKNOWN');
 ```
 
-For a cancellation that PP never answered, use `'booking.cancel'` instead.
+**When a cancellation stays "requested",** the log says why: PP never answered, or its answer was no use. Ask PP first here too,
+then send the customer's open request once more:
+
+```sql
+UPDATE kafka_request SET status = 'PENDING', next_retry_at = now(), attempt_count = 63
+WHERE operation = 'booking.cancel' AND status = 'FAILED'
+  AND request_id = (SELECT request_id FROM booking_command
+                    WHERE order_id = '<order id>' AND kind = 'CANCEL' AND status = 'UNKNOWN');
+```
 
 How it works: [117-pr3-booking-command-plan.md](../docs/backend/117-pr3-booking-command-plan.md) §3 and
 [120-booking-outcomes-plan.md](../docs/backend/120-booking-outcomes-plan.md).

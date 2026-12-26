@@ -228,12 +228,16 @@ class OutcomeServiceTest extends PaymentTestBase {
 
     /** The booking's answer and its news come on different topics too (D2). */
     @ParameterizedTest
-    @ValueSource(strings = {"SENT", "UNKNOWN"})
-    void newsBeforeTheAnswerCountsAtOnce(String orderStatus, CapturedOutput log) {
+    @ValueSource(strings = {"not there yet", "lost", "not usable"})
+    void newsBeforeTheAnswerCountsAtOnce(String firstAnswer, CapturedOutput log) {
         pay();
-        if ("UNKNOWN".equals(orderStatus)) {
-            replies.unclear(order, "no answer");
+        switch (firstAnswer) {
+            case "lost" -> replies.unclear(order, "no answer");
+            case "not usable" -> replies.accepted(order, new BookingConfirmation(REF, order, "PENDING_APPROVAL",
+                    PAID_WITH, 99, new Inventory(1))); // a new booking starts at version 1
+            default -> { }
         }
+        assertThat(orderStatus(order)).isEqualTo("not there yet".equals(firstAnswer) ? "SENT" : "UNKNOWN");
 
         give(confirmed(2));
         assertThat(shown()).isEqualTo("CONFIRMED -");
@@ -246,12 +250,103 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(errorsIn(log)).as("the same booking, so nothing to report").isEqualTo(errors);
     }
 
+    /** It names a booking we don't know yet, so nothing is shown or told until that booking is known (#152 review). */
     @Test
-    void aPayoutBeforeTheAnswerIsKeptToo() {
+    void aPayoutBeforeTheAnswerWaitsForItsBooking() {
         pay();
-        give(payout(3, null, "PENDING", null));
+
+        assertThat(give(payout(3, null, "PENDING", null))).as("we have it, so Team 11 can stop sending").isTrue();
+        assertThat(payouts()).isEmpty();
+        assertThat(waiting()).containsExactly("RECEIVED v3");
+
         give(cancelled(2));
         assertThat(shown()).isEqualTo("CANCELLED PENDING");
+        assertThat(payouts()).containsExactly("bkg_t_1 - PENDING - v3");
+        assertThat(waiting()).containsExactly("PROCESSED v3");
+        assertThat(notices()).containsExactly("IN_APP Your booking was cancelled / bkg_t_1 CANCELLED PENDING");
+    }
+
+    @Test
+    void theAnswerItselfAlsoBringsWaitingPayoutsInTheirOwnOrder() {
+        pay();
+        give(payout(4, "po_t_1", "SUCCEEDED", null)); // arrives before the failure it follows
+        give(payout(3, null, "FAILED", "bank_error"));
+        assertThat(notices()).isEmpty();
+        assertThat(shown()).isEqualTo("AWAITING_PP -");
+
+        accepted();
+
+        assertThat(payouts()).containsExactly("bkg_t_1 - FAILED bank_error v3", "bkg_t_1 po_t_1 SUCCEEDED - v4");
+        assertThat(notices()).containsExactlyInAnyOrder(
+                "IN_APP We could not return your money / bkg_t_1 CANCELLED FAILED",
+                "IN_APP Your money has been returned / bkg_t_1 CANCELLED SUCCEEDED");
+        give(cancelled(2));
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+    }
+
+    @Test
+    void aPayoutForAnotherBookingNeverCountsForThisOne(CapturedOutput log) {
+        pay();
+        PayoutOutcome wrong = new PayoutOutcome(id(), "bkg_not_ours", order, 5, PAID_WITH,
+                new ReturnPayout("po_other", "SUCCEEDED", TOTAL, null), AT);
+        give(wrong);
+        assertThat(notices()).as("we can't know yet whose money it is").isEmpty();
+
+        give(cancelled(3));
+
+        assertThat(shown()).isEqualTo("CANCELLED -");
+        assertThat(notices()).containsExactly("IN_APP Your booking was cancelled / bkg_t_1 CANCELLED PENDING");
+        assertThat(payouts()).isEmpty();
+        assertThat(waiting()).containsExactly("QUARANTINED v5");
+        assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(wrong.outcomeId()));
+
+        give(payout(4, "po_t_1", "SUCCEEDED", null)); // the right one, although its version is lower
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+        assertThat(payouts()).containsExactly("bkg_t_1 po_t_1 SUCCEEDED - v4");
+    }
+
+    /** Without a booking number the money is for a refused order, so it waits for that refusal (contract 7e). */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aPayoutWithoutANumberWaitsForTheRefusal(boolean answerFirst) {
+        pay();
+        PayoutOutcome money = new PayoutOutcome(id(), null, order, 2, PAID_WITH,
+                new ReturnPayout("po_t_1", "SUCCEEDED", TOTAL, null), AT);
+        give(money);
+        assertThat(notices()).isEmpty();
+        assertThat(payouts()).isEmpty();
+
+        if (answerFirst) {
+            replies.refused(order, "QUOTE_EXPIRED");
+            assertThat(payouts()).containsExactly("- po_t_1 SUCCEEDED - v2");
+        }
+        give(rejected(1, "QUOTE_EXPIRED"));
+
+        assertThat(shown()).isEqualTo("REJECTED SUCCEEDED");
+        assertThat(payouts()).containsExactly("- po_t_1 SUCCEEDED - v2");
+        assertThat(notices()).containsExactlyInAnyOrder("IN_APP Your money has been returned / - REJECTED SUCCEEDED",
+                "IN_APP Your booking was not accepted / - REJECTED SUCCEEDED");
+    }
+
+    @Test
+    void aPayoutWithoutANumberDoesNotCountForABooking() {
+        pay();
+        give(new PayoutOutcome(id(), null, order, 2, PAID_WITH,
+                new ReturnPayout("po_t_1", "SUCCEEDED", TOTAL, null), AT));
+        accepted();
+        assertThat(payouts()).isEmpty();
+        assertThat(notices()).isEmpty();
+        assertThat(waiting()).containsExactly("QUARANTINED v2");
+    }
+
+    @Test
+    void aRefusedOrderHasNoBookingToReturnMoneyFor() {
+        pay();
+        replies.refused(order, "QUOTE_EXPIRED");
+        assertThatExceptionOfType(UnfitOutcomeException.class)
+                .isThrownBy(() -> give(payout(2, "po_t_1", "SUCCEEDED", null)))
+                .satisfies(e -> assertThat(e.field()).isEqualTo("bookingRef"));
+        assertThat(payouts()).isEmpty();
     }
 
     @Test
@@ -440,6 +535,10 @@ class OutcomeServiceTest extends PaymentTestBase {
 
     private void booked() {
         pay();
+        accepted();
+    }
+
+    private void accepted() {
         replies.accepted(order, new BookingConfirmation(REF, order, "PENDING_APPROVAL", PAID_WITH, 1,
                 new Inventory(1)));
     }
@@ -505,6 +604,12 @@ class OutcomeServiceTest extends PaymentTestBase {
                               COALESCE(r.failure_reason, '-'), ' v', r.partner_version)
                   FROM return_payout r JOIN payment_attempt USING (payment_id) WHERE order_id = ?
                  ORDER BY r.partner_version""", String.class, order);
+    }
+
+    /** Payout news that came before its booking, and what became of it. */
+    private List<String> waiting() {
+        return jdbc.queryForList("SELECT concat(status, ' v', payload ->> 'version') FROM inbox_message "
+                + "WHERE payload ->> 'cpOrderId' = ? ORDER BY received_at", String.class, order.toString());
     }
 
     private List<String> notices() {

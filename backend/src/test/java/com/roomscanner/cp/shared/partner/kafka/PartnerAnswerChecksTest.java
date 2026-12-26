@@ -47,6 +47,11 @@ class PartnerAnswerChecksTest {
     private static final String BOOKING = """
             {"bookingRef":"bkg_1","cpOrderId":"457dc4b2-c157-57ca-8516-15ec868bbb99","bookingStatus":"PENDING_APPROVAL",
              "paymentRef":"pi_1","version":1,"inventory":{"reserved":1}}""";
+    private static final String CANCELLATION = """
+            {"bookingRef":"bkg_1","bookingStatus":"CANCELLED","cancelledBy":"CUSTOMER",
+             "cancelledAt":"2027-03-20T02:10:00Z","originalPaymentRef":"pi_1","version":3,
+             "returnPayout":{"payoutRef":null,"status":"PENDING","amount":{"amount":12600,"currency":"USD"},
+                             "failureReason":null}}""";
 
     private static final SearchQuery QUERY = new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
             LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20);
@@ -210,6 +215,42 @@ class PartnerAnswerChecksTest {
             """)
     void aBrokenBookingAnswerIsRefused(String good, String bad) {
         assertThatThrownBy(() -> AnswerCheck.booking(json.readTree(broken(BOOKING, good, bad))))
+                .isInstanceOf(BadPartnerMessageException.class);
+    }
+
+    /** The money may also come later, in a message of its own. */
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            "version":3         | "version":4
+            "payoutRef":null    | "payoutRef":"tr_1"
+            "payoutRef":null,   |
+            """)
+    void aGoodCancelAnswerIsFine(String good, String other) {
+        AnswerCheck.cancellation(json.readTree(broken(CANCELLATION, good, other)));
+        AnswerCheck.cancellation(json.readTree(CANCELLATION.substring(0, CANCELLATION.indexOf("\"returnPayout\""))
+                + "\"returnPayout\":null}"));
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            "version":3                 | "version":3.9
+            "version":3                 | "version":"3"
+            "version":3,                |
+            "bookingRef":"bkg_1"        | "bookingRef":17
+            "bookingStatus":"CANCELLED" | "bookingStatus":null
+            "cancelledBy":"CUSTOMER",   |
+            "2027-03-20T02:10:00Z"      | 1805508600
+            "originalPaymentRef":"pi_1" | "originalPaymentRef":" "
+            "status":"PENDING"          | "status":1
+            "payoutRef":null            | "payoutRef":7
+            "failureReason":null        | "failureReason":{}
+            "amount":12600              | "amount":12600.9
+            "amount":12600              | "amount":"12600"
+            "currency":"USD"            | "currency":"VND"
+            {"amount":12600,"currency":"USD"} | 12600
+            """)
+    void aBrokenCancelAnswerIsRefused(String good, String bad) {
+        assertThatThrownBy(() -> AnswerCheck.cancellation(json.readTree(broken(CANCELLATION, good, bad))))
                 .isInstanceOf(BadPartnerMessageException.class);
     }
 

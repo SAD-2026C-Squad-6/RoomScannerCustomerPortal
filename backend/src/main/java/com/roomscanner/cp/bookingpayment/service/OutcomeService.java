@@ -84,10 +84,18 @@ class OutcomeService implements BookingOutcomes {
         }
         LockedOrder order = found.get();
         UUID payment = paymentOf(order, news.originalPaymentRef());
-        check(order.bookingRef() == null || order.bookingRef().equals(news.bookingRef()), "bookingRef",
-                "is not the booking number of this order");
         ReturnPayout payout = news.returnPayout();
         checkPayout(order, payout);
+        if (order.bookingRef() == null && !"REJECTED".equals(order.status())) {
+            // Its booking number can't be checked yet, so it changes nothing and nobody is told.
+            payouts.keepWaiting(news.outcomeId(), json.writeValueAsString(news));
+            log.info("The return payout {} of order {} waits until we know the booking or its refusal",
+                    news.outcomeId(), order.orderId());
+            return true;
+        }
+        // Both are null for a refused order: PP returns the money, but there is no booking.
+        check(Objects.equals(order.bookingRef(), news.bookingRef()), "bookingRef",
+                "is not the booking number of this order");
 
         Optional<Payout> latest = payouts.findLatest(payment);
         if (latest.isPresent() && news.version() <= latest.get().version()) {
@@ -98,6 +106,25 @@ class OutcomeService implements BookingOutcomes {
             tellPayout(order, news.version(), news.bookingRef(), payout);
         }
         return true;
+    }
+
+    /**
+     * Call it as soon as the order is booked or refused, in the same transaction: now the payouts that came too early
+     * can be checked. One that doesn't fit is set aside for a person, like any other message that doesn't fit.
+     */
+    public void applyWaitingPayouts(UUID orderId) {
+        for (String waiting : payouts.findWaiting(orderId)) {
+            PayoutOutcome news = json.readValue(waiting, PayoutOutcome.class);
+            String problem = null;
+            try {
+                payout(news);
+            } catch (UnfitOutcomeException e) {
+                problem = e.getMessage();
+                log.error("PP's return payout {} doesn't fit order {} and is set aside, please check it with PP: {}",
+                        news.outcomeId(), orderId, problem);
+            }
+            payouts.endWaiting(news.outcomeId(), problem);
+        }
     }
 
     /**
@@ -174,6 +201,7 @@ class OutcomeService implements BookingOutcomes {
             return;
         }
         log.info("Order {} is refused by PP: {}", order.orderId(), reason);
+        applyWaitingPayouts(order.orderId());
         if (byHand && !"REJECTED".equals(order.status())) {
             BookingAnswers.reportMoneyByHand(order.orderId(), reason);
         }
@@ -195,6 +223,7 @@ class OutcomeService implements BookingOutcomes {
                 news.originalPaymentRef(), 0, null)), "bookingRef", "belongs to another order");
         orders.setStatus(order.orderId(), "ACCEPTED", null, json.writeValueAsString(news));
         log.info("Order {} is booked at PP: its news came before the answer", order.orderId());
+        applyWaitingPayouts(order.orderId());
         return orders.lockOrder(order.orderId()).orElseThrow();
     }
 

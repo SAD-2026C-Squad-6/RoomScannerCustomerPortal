@@ -1,6 +1,7 @@
 package com.roomscanner.cp.bookingpayment.repository;
 
 import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -61,5 +62,36 @@ public class ReturnPayoutRepository {
                 .param("ref", payout.payoutRef()).param("amount", payout.amount().amount())
                 .param("status", payout.status()).param("reason", payout.failureReason()).param("version", version)
                 .param("id", returnPayoutId).update();
+    }
+
+    // ---- News about a payout that came before the booking or the refusal it belongs to: it waits in inbox_message
+
+    /** The Kafka listener has already saved the message in this transaction; then only its status changes. */
+    public void keepWaiting(String outcomeId, String newsJson) {
+        jdbc.sql("""
+                INSERT INTO inbox_message (source_system, source_event_id, payload_hash, payload, status)
+                VALUES ('PP', :id, sha256(convert_to(:news, 'UTF8')), :news::jsonb, 'RECEIVED')
+                ON CONFLICT (source_system, source_event_id) DO UPDATE SET status = 'RECEIVED', processed_at = NULL""")
+                .param("id", outcomeId).param("news", newsJson).update();
+    }
+
+    /** As JSON, in the order PP sent them. */
+    public List<String> findWaiting(UUID orderId) {
+        // lower(): PP may write our order id in capitals.
+        return jdbc.sql("""
+                SELECT payload::text FROM inbox_message
+                 WHERE source_system = 'PP' AND status = 'RECEIVED' AND lower(payload ->> 'cpOrderId') = :order
+                 ORDER BY (payload ->> 'version')::numeric""")
+                .param("order", orderId.toString()).query(String.class).list();
+    }
+
+    /** @param problem why it doesn't fit, so a person must look at it; null when it was applied */
+    public void endWaiting(String outcomeId, String problem) {
+        jdbc.sql("""
+                UPDATE inbox_message
+                   SET status = CASE WHEN :problem::text IS NULL THEN 'PROCESSED' ELSE 'QUARANTINED' END,
+                       processed_at = CASE WHEN :problem::text IS NULL THEN now() END, last_error = :problem
+                 WHERE source_system = 'PP' AND source_event_id = :id""")
+                .param("problem", problem).param("id", outcomeId).update();
     }
 }

@@ -66,8 +66,9 @@
 **Repeats, order and wrong messages**
 - Each `outcomeId` is saved once in `inbox_message`. The same id with the same data: answer `duplicate: true`, nothing changes.
 - The booking and the payout each keep their own last `version`. A message whose version isn't higher is recorded and changes nothing. So a payout may arrive before its cancellation.
+- **A payout can even arrive before we know the booking or the refusal it belongs to.** Then it waits in `inbox_message` with status `RECEIVED`, and Team 11 gets "recorded". Nothing is saved in `return_payout` and the customer sees nothing yet. As soon as the booking or the refusal is known, the waiting payouts are checked in the order of their `version`: the same booking number counts, or no number for a refused order. Any other one is set aside.
 - A notice is sent only when the status really changes.
-- Set aside (D5): a missing or wrong field; the same `outcomeId` with other data; another booking number or payment than ours; an order nobody paid; `CONFIRMED` after `CANCELLED`; `REJECTED` for an accepted booking, or other booking news for a refused one; a payout without an amount, in another currency, or `SUCCEEDED` without `payoutRef`.
+- Set aside (D5): a missing or wrong field; the same `outcomeId` with other data; another booking number or payment than ours; a payout with a booking number for a refused order, or without one for a booked order; an order nobody paid; `CONFIRMED` after `CANCELLED`; `REJECTED` for an accepted booking, or other booking news for a refused one; a payout without an amount, in another currency, or `SUCCEEDED` without `payoutRef`.
 - An order we don't have: answered with `NOT_FOUND`, not saved.
 - A failed payout followed by a new one gets a new row, so the history stays.
 
@@ -94,13 +95,16 @@ Only the first answer we can use counts for each request. So a repeated "refused
 
 - **News before the booking answer (D2):** the order is first saved as booked, then the news is applied. A late first answer then changes nothing.
 - **A refused order gets one notice,** when the `REJECTED` news comes. The refusal in the first answer only changes the status.
-- **An answer to a cancellation that we can't use** (not readable, doesn't fit, unknown code) stops the resends, because Team 11 would repeat it. The request stays open, and a later answer still counts.
+- **An answer to a cancellation that we can't use** (not readable, no `ok`, a number that isn't a whole number, doesn't fit, unknown code) stops the resends, because Team 11 would repeat it. The request stays open, and a later answer still counts. `backend/README.md` has the step to send it once more.
+- **A payout that waited and then doesn't fit** (27 Dec, Minh's review) is set aside under its `outcomeId`, although Team 11 already got "recorded". So a person must tell them: a corrected message needs a new `outcomeId`.
 - **After `SUCCEEDED` no other payout news fits:** it is set aside. A new payout after a failed one is a new row and a new notice.
 - **The payout notice names the amount that came back** and has its own key, `PAYOUT:{orderId}:{version}`: Team 11's answer to a cancellation can carry the cancellation and the payout under one version.
 - **Messages set aside** are saved under their `messageId`, used ones under their `outcomeId`. So Team 11 can send a corrected message with the same `outcomeId`.
 - **Known limit:** text with a zero character (`\u0000`) can't be stored in PostgreSQL. Such news is only logged as an error, and such a cancel reason gets a `500`. Nothing is saved in both cases.
 
 **Checked on 25 Dec:** all 693 backend tests pass, and a real run over the local broker with a script that plays Team 11: confirm; the same news twice; a refused cancellation, then a second one; money back; the provider cancels, the payout fails and a new one works; news that doesn't fit; the backend killed between the cancel request and its answer; a refused order with the money back.
+
+**Checked on 27 Dec** (with #149, #151 and Minh's points): all 923 backend tests pass together with `dev`, over Kafka also a payout that comes before its booking.
 
 ## Global Constraints
 

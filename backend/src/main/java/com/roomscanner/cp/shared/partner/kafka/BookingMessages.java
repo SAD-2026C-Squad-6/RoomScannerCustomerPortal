@@ -91,11 +91,18 @@ class BookingMessages {
         replies.accepted(order.get(), booking);
     }
 
-    /** PP answered, but outside the contract, so we can't know if it booked. A person asks PP (backend/README.md). */
+    /** PP answered, but outside the contract, so we can't know what it did. A person asks PP (backend/README.md). */
     @Transactional
-    public void onUnusable(UUID requestId) {
-        requests.answerKept(requestId, CREATE).map(UUID::fromString)
-                .ifPresent(order -> replies.unclear(order, UNUSABLE));
+    public void onUnusable(UUID requestId, String operation) {
+        if (CANCEL.equals(operation)) {
+            requests.firstAnswerKept(requestId, CANCEL).map(UUID::fromString).ifPresent(order -> {
+                replies.cancelUnclear(order, UNUSABLE);
+                requests.markUnusable(requestId);
+            });
+        } else {
+            requests.answerKept(requestId, CREATE).map(UUID::fromString)
+                    .ifPresent(order -> replies.unclear(order, UNUSABLE));
+        }
     }
 
     /**
@@ -118,6 +125,7 @@ class BookingMessages {
         }
         CancelConfirmation answer;
         try {
+            AnswerCheck.cancellation(reply.data());
             answer = read(reply.data(), CancelConfirmation.class);
         } catch (BadPartnerMessageException e) {
             replies.cancelUnclear(order, UNUSABLE + ": " + e.getMessage());
