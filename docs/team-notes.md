@@ -27,7 +27,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | **Lead checks** (26 Dec): six PRs are merged (#153, #157, #164, #158, #146, #147). #162 is read and tried: ready once its small conflict is solved. Then #165, #166 and #160 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Lead checks** (26 Dec): seven PRs are merged (#153, #157, #164, #158, #146, #147, #162). Next: #165, #166 and #160 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). Next: `dev` into #149, #151, #152 and #154; small follow-ups listed | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Review PR #70 (contract lock 1). PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
@@ -247,17 +247,15 @@ line extended (13 Dec paging, the open list).
   `infra/docker-compose.yml`: keep the Kafka block and the mail block. **GitHub shows "approved", but Minh's point is open: don't merge yet.**
 - [ ] **Tài, lead checks, in this order:**
   1. Done 26 Dec: #153, #157, #164, #158 (approved by Tài), #146 and #147 are merged.
-  2. #162 (reviews, events and notifications pages): Edward approved it. Tài read it and tried it on `dev` with the new theme (desktop and phone size,
-     465 tests): no blocker. It conflicts with `dev` in `BookingTable.jsx`: keep `toNewReview` from `routes`, `ErrorBox` and `PageHeader` from `shared/ui`,
-     and `navigate(toNewReview(booking.bookingRef))`.
+  2. Done 26 Dec: #162 is merged (`8eb8ebe`). Tài solved its small conflict in `BookingTable.jsx` on Nhật Anh's branch (`71d1fd9`).
   3. #165 (provider page): only after Edward's fix, because the review count link loses the hotel's name and logo. GitHub dropped Nhật Anh's approval, so he
      approves it again. Then #166 (nobody has reviewed it yet). Both must point at `dev` first.
   4. #160 (Minh's docs): conflicts with `dev` in the contribution tracker and in these notes; Minh merges `dev` in first.
 - [ ] **Minh, small points from Edward's approvals, not blocking:** #153: send `Retry-After` with the new 503, as the avatar jobs do, and a comment that the shared handler
   answers with a profile code for every upload. #157: a line in the README (or Dependabot) so that the pinned nginx version gets its security updates.
-- [ ] **Edward:** once #162 is merged, move its pages to `Panel` and `PageHeader` (planned for the next #145 PR), and give `slate-100` a theme colour: a read
+- [ ] **Edward:** #162 is merged, so move its pages to `Panel` and `PageHeader` (planned for the next #145 PR), and give `slate-100` a theme colour: a read
   notice looks blue-grey on the ivory page. An admin goes straight to `/admin` once #134 is built.
-- [ ] **Tài, before the next merges (#70, #116, #162, #163, #165, #166):** commit the Milestone 2 diagram work first. These PRs change documents that are open there
+- [ ] **Tài, before the next merges (#70, #116, #163, #165, #166):** commit the Milestone 2 diagram work first. These PRs change documents that are open there
   and not committed (#33, #34, the frontend plans, both READMEs). #150 and #164 changed three of them (`backend/README.md`, #33, `payment-premium-pages.md`), so the local `dev` can't be updated until then.
 
 ### Checks and reviews
@@ -554,6 +552,9 @@ Still to do:
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **26 Dec — #137 reviews, events and notifications pages** merged (PR #162, Nhật Anh): Edward approved it, Tài read the pages and tried them on desktop and phone
+  size; 465 frontend tests. Admin bypass after a small conflict in `BookingTable.jsx` (reason on the PR). Card #137 → Staging: Docker evidence to add, and the pages
+  move from the mocks to the real backend once #111 and #125 are on `dev`.
 - **26 Dec — #144 homepage and #145 part 1, the ivory and gold theme** merged (PRs #147 and #146, Edward): Nhật Anh approved both, and every point of Tài's lead
   checks is in; 465 frontend tests together with #162. #147 with the admin bypass (reason on the PR). Card #144 → Staging (Docker evidence to add); #145 stays in Review for #165 and #166.
 - **26 Dec — four small follow-ups** merged: #153 (#83, Minh: an avatar upload stops after 5 s, and a storage problem gives 503), #157 (#81, Minh: fixed nginx version),

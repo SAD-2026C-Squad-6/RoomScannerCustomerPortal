@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sat 26 Dec 2026 (PRs #114, #140, #141, #146, #147, #150, #153, #157, #158 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sat 26 Dec 2026 (PRs #114, #140, #141, #146, #147, #150, #153, #157, #158, #162 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -268,7 +268,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #144 | Homepage (1), added 24 Dec at Edward's request (PR #147, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 26 Dec | Review ✓ 26 Dec (approved) |
 | #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, in review) | Wed 30 Dec | | | **Do** (part 1 ✓ 26 Dec) | Review (part 1 ✓ 26 Dec, approved) |
 | #136 | 2-month reminder scheduler (2) | Mon 28 Dec | | | Review | **Do** |
-| #137 | Reviews, events and notifications pages (3) | Mon 28 Dec | | | Review | **Do** |
+| #137 | Reviews, events and notifications pages (3) (PR #162, merged 26 Dec) | Mon 28 Dec | | | Review ✓ 26 Dec (approved) | **Do** ✓ 26 Dec |
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) | Mon 28 Dec | Review | | | **Do** |
 | #102 | Automatic check of the module rules (ArchUnit) (2) | Mon 28 Dec | | Review | | **Do** |
 | #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** | **Do** | | |

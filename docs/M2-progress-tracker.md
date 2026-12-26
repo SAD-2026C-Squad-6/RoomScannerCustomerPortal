@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sat 26 Dec 2026 (#144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sat 26 Dec 2026 (#137 reviews, events and notifications pages, PR #162; #144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -15,7 +15,7 @@ gets ✓ when its PR is merged into `dev`; "Docker" only gets ✓ when the card 
 | Area | Steps done | In progress | Not started |
 |---|---|---|---|
 | Backend (§2, 9 module rows × 7 steps; 2 not needed) | 44 of 61 | 5 | 12 |
-| Frontend (§3, 13 module rows × 6 steps) | 37 of 78 | 0 | 41 |
+| Frontend (§3, 13 module rows × 6 steps) | 43 of 78 | 0 | 35 |
 | Infrastructure and integration (§4, 14 items) | 10 of 14 | 4 | 0 |
 
 **Due (Sprint 4, 22 – 31 Dec):** PRs open by Mon 28 Dec, joint test with Team 11 by Thu 31 Dec, M2 API contract final
@@ -25,7 +25,7 @@ Fri 1 Jan, 18:00. Who does what: `docs/M2-contribution-tracker.md` §3 "Sprint 4
 Premium (#84), events and favourites (#85), search (#80), orders and My Bookings (#79 part 1), and Stripe payments (#79 part 2);
 notifications and reviews don't have theirs yet. Booking outcomes (PR #152) and the notifications core (PR #111) are in
 review. The Kafka setup for the link to Team 11 is on `dev` (PR #141, off by default); its messages (PRs #149 and #151) are in review. The frontend has the homepage (#144) and the account, search, booking, payment and Premium pages, all in
-the new ivory and gold theme (#145). The reviews, events and notifications pages are in review (PR #162); the admin page is still to come. Prices are in USD in the seed, on every page
+the new ivory and gold theme (#145), and the reviews, events and notifications pages (#137, on mocks until their backends are on `dev`); the admin page is still to come. Prices are in USD in the seed, on every page
 and in the partner stub (#121).
 
 ---
@@ -67,9 +67,9 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | `booking`: booking step, My Bookings | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (orders and My Bookings on `dev` since 26 Dec) | ✓ #89 | S4 #89 (after #79, #80) | ✓ S3 #89 · S4 cancel, outcomes, Write review passes the booking |
 | `payment`: booking payment, result page | ✓ #43 | ✓ #43, USD in #123 | ✓ #86 (on mocks), USD in #123 | S4 #133 (still on mocks; Stripe is on `dev` since 26 Dec, PR #150) | — #86 | — #86 | S3 #86 · S4 #123 ✓ (PR #148), real backend #133 |
 | `membership`: Premium purchase and status | ✓ #43 | ✓ #43 | ✓ #86, "$100 / year" in #123 | — #86 (#84 merged 23 Dec) | — #86 | — #86 | S3 #86 · S4 #123 ✓ (PR #148) |
-| `event`: events list, favourites | ✓ #46 | ✓ #46 (ongoing events fixed, #106) | S4 | S4 (backend #85 in S3) | S4 | S4 | S4 #46 pages |
-| `notification`: inbox, live notices | ✓ #46 | ✓ #46 (event notices hidden without Premium, #106) | S4 | S4 (backend #88 in S3) | S4 | S4 | S4 #46 pages, WebSocket |
-| `rating`: write review, my reviews, hotel ratings | ✓ #46 | ✓ #46 | S4 | S4 | S4 | S4 | S4 #46 pages, review module |
+| `event`: events list, favourites | ✓ #46 | ✓ #46 (ongoing events fixed, #106) | ✓ #137 (on mocks, PR #162) | S4 (backend #85 merged) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · real backend |
+| `notification`: inbox, live notices | ✓ #46 | ✓ #46 (event notices hidden without Premium, #106) | ✓ #137 (on mocks, PR #162) | S4 (after #88, PR #111) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · real backend, WebSocket #130 |
+| `rating`: write review, my reviews, hotel ratings | ✓ #46 | ✓ #46 | ✓ #137 (on mocks, PR #162) | S4 (after #125) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · review module #125, real backend |
 | `admin`: admin events page | — (no plan yet) | — | S4 | S4 (backend #85 in S3) | S4 | S4 | S4 (gap found 16 Dec) |
 
 ---
@@ -109,9 +109,9 @@ is still open, with its card.
 | Booking (CP-BOOK) | ✓ FE #89, BE #79 (PR #114) · open: the pages on the real backend (#89) | n/a (the SRS has only S01, S02) | n/a |
 | Payment and money (CP-MONEY) | S4: booking confirmed (S01, needs PP outcomes) | ✓ page #86 on mocks · Stripe payment (M01): BE ✓ on `dev` (PR #150), page in #133 · S4: cancel and return payouts (M02, M03) | S4: with the partner link |
 | Premium (CP-SUB) | ✓ BE #84, FE #86 · Stripe: BE ✓ on `dev` (PR #150) · S4: expiry email | n/a (the SRS has only S01, S02) | n/a |
-| Regional events (CP-EVENT) | ✓ admin events API #85 · S4: admin page | ✓ BE list and favourites #85 · S4: pages (#46), suggestions (M02, M03, need Kafka) | S4: event notices over Kafka, 2-month reminder |
-| Reviews and ratings (CP-RATING) | S4: review module (S01 – S04) and pages | S4: subcategories, rating stats (M01 – M03) | S4: shards + rating cache (U01, U02) |
-| Notifications (§9) | S4: inbox #88 (PR #111), inbox page #137 | S4: emails in #88 (PR #111) | S4: live notices over WebSocket |
+| Regional events (CP-EVENT) | ✓ admin events API #85 · S4: admin page | ✓ BE list and favourites #85, FE #137 (on mocks) · S4: suggestions (M02, M03, need Kafka) | S4: event notices over Kafka, 2-month reminder |
+| Reviews and ratings (CP-RATING) | FE ✓ #137 (on mocks) · S4: review module (S01 – S04) | S4: subcategories, rating stats (M01 – M03) | S4: shards + rating cache (U01, U02) |
+| Notifications (§9) | FE ✓ #137 (on mocks) · S4: inbox #88 (PR #111) | S4: emails in #88 (PR #111) | S4: live notices over WebSocket |
 
 ---
 
@@ -120,7 +120,7 @@ is still open, with its card.
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
 - **Minh (26 Dec):** #114, #140, #141 and #150 approved and merged (Edward approved #150 too). Fixes first, then Minh again: #149, #151, #152, #154, #70, #116 and #163 (Tài), #111 and #142 (Nhật Anh).
-- **Tài's lead check (26 Dec):** #146, #147, #153, #157, #158 and #164 are merged. #162 is read and tried, ready once its small conflict is solved.
+- **Tài's lead check (26 Dec):** #146, #147, #153, #157, #158, #162 and #164 are merged.
   #165 waits for Edward's small fix and Nhật Anh's approval, #166 for a review, #160 for `dev` merged in (Minh).
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
