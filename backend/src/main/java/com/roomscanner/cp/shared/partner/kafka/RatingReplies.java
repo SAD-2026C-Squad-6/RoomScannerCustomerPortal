@@ -1,0 +1,84 @@
+package com.roomscanner.cp.shared.partner.kafka;
+
+import jakarta.annotation.PostConstruct;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.Optional;
+import java.util.function.Supplier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import tools.jackson.databind.JsonNode;
+
+/** K3: persist the first exact wire reply (including errors) before attempting to publish it. */
+@Repository
+@DependsOnDatabaseInitialization
+@Profile("reviews")
+@ConditionalOnProperty(name = "cp.kafka.enabled", havingValue = "true")
+class RatingReplies {
+    private final JdbcTemplate db;
+
+    RatingReplies(JdbcTemplate db) { this.db = db; }
+
+    @PostConstruct
+    void requireSharedInbox() {
+        // Fail at startup if #150's core migration has not landed. Never consume and discard requests.
+        db.execute("SELECT source_event_id, payload_hash, payload FROM inbox_message WHERE false");
+    }
+
+    private record Saved(byte[] hash, String reply) {}
+
+    // Each SQL statement commits independently. The unique inbox key elects the winner even across CP replicas.
+    Optional<String> first(PartnerMessage request, String key, Supplier<String> calculate) {
+        String id = "rating:" + request.messageId();
+        byte[] hash = fingerprint(request, key);
+        var saved = find(id);
+        if (saved.isEmpty()) {
+            String reply = calculate.get();
+            int inserted = db.update("""
+                    INSERT INTO inbox_message(source_system,source_event_id,payload_hash,payload,status,processed_at)
+                    VALUES ('PP',?,?,jsonb_build_object('reply',?::text),'PROCESSED',now())
+                    ON CONFLICT (source_system,source_event_id) DO NOTHING
+                    """, id, hash, reply);
+            if (inserted == 1) return Optional.of(reply);
+            saved = find(id);
+        }
+        var row = saved.orElseThrow();
+        if (row.reply() == null) throw new IllegalStateException("Missing saved rating reply");
+        return Arrays.equals(row.hash(), hash) ? Optional.of(row.reply()) : Optional.empty();
+    }
+
+    private Optional<Saved> find(String id) {
+        return db.query("""
+                SELECT payload_hash,payload->>'reply' FROM inbox_message
+                WHERE source_system='PP' AND source_event_id=?
+                """, (rs, i) -> new Saved(rs.getBytes(1), rs.getString(2)), id).stream().findFirst();
+    }
+
+    private byte[] fingerprint(PartnerMessage request, String key) {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            for (var part : new String[] {request.operation(), request.correlationId(), key}) {
+                byte[] bytes = part == null ? null : part.getBytes(StandardCharsets.UTF_8);
+                digest.update(ByteBuffer.allocate(4).putInt(bytes == null ? -1 : bytes.length).array());
+                if (bytes != null) digest.update(bytes);
+            }
+            return digest.digest(canonical(request.data()).getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    // Field order can change between resends. The order of the provider array is significant.
+    private String canonical(JsonNode data) {
+        if (!data.isObject()) return data.toString();
+        var sorted = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        data.propertyNames().stream().sorted().forEach(name -> sorted.set(name, data.get(name)));
+        return sorted.toString();
+    }
+}

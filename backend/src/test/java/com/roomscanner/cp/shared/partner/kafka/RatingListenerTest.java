@@ -1,0 +1,186 @@
+package com.roomscanner.cp.shared.partner.kafka;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import com.roomscanner.cp.review.api.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.test.context.*;
+import org.testcontainers.junit.jupiter.*;
+import org.testcontainers.kafka.ConfluentKafkaContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.ObjectMapper;
+
+@Testcontainers
+@ActiveProfiles({"test", "reviews"})
+@SpringBootTest(classes = RatingListenerTest.App.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+class RatingListenerTest {
+    @Container static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+    @Container static final PostgreSQLContainer DB = new PostgreSQLContainer("postgres:17-alpine");
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("cp.kafka.enabled", () -> "true");
+        registry.add("cp.kafka.bootstrap-servers", BROKER::getBootstrapServers);
+    }
+
+    @BeforeAll
+    static void topics() throws Exception {
+        try (Admin admin = Admin.create(Map.of("bootstrap.servers", BROKER.getBootstrapServers()))) {
+            admin.createTopics(List.of(new NewTopic(PartnerTopics.CP_REQUESTS, 1, (short) 1),
+                    new NewTopic(PartnerTopics.CP_RESPONSES, 1, (short) 1))).all().get(20, TimeUnit.SECONDS);
+        }
+    }
+
+    @Import({KafkaLinkConfig.class, PartnerMessages.class, PartnerSender.class, RatingListener.class,
+            RatingReplies.class, Partner.class})
+    @ImportAutoConfiguration({KafkaAutoConfiguration.class, JacksonAutoConfiguration.class})
+    @EnableConfigurationProperties(KafkaSettings.class)
+    static class App {
+        @Bean RatingReadApi ratings() { return mock(RatingReadApi.class); }
+        @Bean JdbcTemplate core() {
+            var db = new JdbcTemplate(new DriverManagerDataSource(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword()));
+            // Test fixture for the shared inbox. The production migration belongs to booking/payment (#150).
+            db.execute("""
+                    CREATE TABLE inbox_message(source_system text,source_event_id text,payload_hash bytea NOT NULL,
+                        payload jsonb NOT NULL,status text NOT NULL,processed_at timestamptz,
+                        PRIMARY KEY(source_system,source_event_id))
+                    """);
+            return db;
+        }
+    }
+
+    static class Partner {
+        final BlockingQueue<ConsumerRecord<String, String>> replies = new LinkedBlockingQueue<>();
+        @KafkaListener(topics = PartnerTopics.CP_RESPONSES)
+        void reply(ConsumerRecord<String, String> record) { replies.add(record); }
+    }
+
+    @Autowired PartnerSender sender;
+    @Autowired Partner partner;
+    @Autowired RatingReadApi ratings;
+    @Autowired ObjectMapper json;
+    @Autowired PartnerMessages messages;
+    @Autowired RatingReplies replies;
+    static final UUID ID = UUID.randomUUID();
+    static final String BATCH = """
+            {"providerIds":["%s"],"scope":["OVERALL"]}
+            """.formatted(ID);
+
+    String request(String id, String data) {
+        return """
+                {"schemaVersion":"1.0","messageId":"%s","correlationId":"c%s","source":"sea:pp",
+                 "target":"sea:cp","operation":"rating.stats.get","sentAt":"2026-12-25T00:00:00Z","data":%s}
+                """.formatted(id, id, data);
+    }
+
+    String roundTrip(String key, String id, String data) throws Exception {
+        sender.send(PartnerTopics.CP_REQUESTS, key, request(id, data)).get(10, TimeUnit.SECONDS);
+        var reply = partner.replies.poll(20, TimeUnit.SECONDS);
+        assertThat(reply).isNotNull();
+        assertThat(reply.key()).isEqualTo("c" + id);
+        assertThat(json.readTree(reply.value()).path("correlationId").asString()).isEqualTo(reply.key());
+        return reply.value();
+    }
+
+    @Test
+    void lostReplyIsReplayedAndOnlyNewIdsReadAgain() throws Exception {
+        when(ratings.getOverallRatings(List.of(ID)))
+                .thenThrow(new ReviewReadException(ReviewReadErrorCode.REVIEW_READ_UNAVAILABLE))
+                .thenReturn(List.of(new ProviderRatingDto(ID, new RatingSummaryDto(null, 0))));
+        String first = roundTrip("c1", "1", BATCH);
+        assertThat(first).contains("REVIEW_READ_UNAVAILABLE");
+        assertThat(roundTrip("c1", "1", BATCH)).isEqualTo(first);
+        assertThat(roundTrip("c1", "1", BATCH.replace(ID.toString(), UUID.randomUUID().toString())))
+                .contains("INVALID_REQUEST");
+        var fresh = roundTrip("c2", "2", BATCH);
+        assertThat(fresh).contains("\"average\":null", "\"count\":0", ID.toString()).doesNotContain("comments", "shard");
+        assertThat(roundTrip("c2", "2", BATCH)).isEqualTo(fresh);
+        verify(ratings, times(2)).getOverallRatings(List.of(ID));
+    }
+
+    @Test
+    void validatesScopeKeyProviderAndPaging() throws Exception {
+        String single = "{\"providerId\":\"" + ID + "\"}";
+        assertThat(roundTrip("c3", "3", BATCH.replace("OVERALL", "ROOM"))).contains("INVALID_SCOPE");
+        assertThat(roundTrip("c4", "4", BATCH.replace(ID.toString(), "0-0-0-0-1"))).contains("INVALID_PROVIDER_ID");
+        assertThat(roundTrip("wrong", "5", single)).contains("INVALID_REQUEST");
+        assertThat(roundTrip(ID.toString(), "6", single.replace("}", ",\"commentsLimit\":1.5}")))
+                .contains("INVALID_COMMENTS_LIMIT");
+        when(ratings.getRatingStats(new RatingStatsQuery(ID, null, null, null)))
+                .thenReturn(new RatingStatsDto(ID, new RatingSummaryDto(null, 0), null, 0, List.of(), null));
+        assertThat(roundTrip(ID.toString(), "7", single)).contains("\"comments\":[]", "\"commentsCursor\":null");
+    }
+
+    @Test
+    void aMissingKeyIsAStableFailureEvenIfTheSenderChangesItLater() throws Exception {
+        String invalid = roundTrip(null, "9", BATCH);
+        assertThat(invalid).contains("INVALID_REQUEST");
+        assertThat(roundTrip(null, "9", BATCH)).isEqualTo(invalid);
+        assertThat(roundTrip("c9", "9", BATCH)).contains("INVALID_REQUEST");
+    }
+
+    @Test
+    void failedPublishKeepsTheExactWinnerForPartnerRetry() {
+        var outgoing = mock(PartnerSender.class);
+        var calls = mock(RatingReadApi.class);
+        when(calls.getOverallRatings(List.of(ID))).thenReturn(List.of(new ProviderRatingDto(ID, new RatingSummaryDto(null, 0))));
+        when(outgoing.send(eq(PartnerTopics.CP_RESPONSES), eq("c10"), anyString()))
+                .thenReturn(CompletableFuture.failedFuture(new TimeoutException()))
+                .thenReturn(CompletableFuture.completedFuture(null));
+        var listener = new RatingListener(messages, outgoing, calls, replies, json);
+        var record = new ConsumerRecord<>(PartnerTopics.CP_REQUESTS, 0, 1, "c10", request("10", BATCH));
+        listener.receive(record);
+        listener.receive(record);
+        var wire = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(outgoing, times(2)).send(eq(PartnerTopics.CP_RESPONSES), eq("c10"), wire.capture());
+        assertThat(wire.getAllValues().getFirst()).isEqualTo(wire.getAllValues().getLast());
+        verify(calls).getOverallRatings(List.of(ID));
+    }
+
+    @Test
+    void unavailableReplayStoreCannotLeakUncommittedResults() {
+        var db = mock(JdbcTemplate.class);
+        when(db.query(anyString(), org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<Object>>any(),
+                anyString())).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("offline"));
+        var outgoing = mock(PartnerSender.class);
+        var calls = mock(RatingReadApi.class);
+        var listener = new RatingListener(messages, outgoing, calls, new RatingReplies(db), json);
+        var record = new ConsumerRecord<>(PartnerTopics.CP_REQUESTS, 0, 1, "c11", request("11", BATCH));
+        assertThatThrownBy(() -> listener.receive(record))
+                .isInstanceOf(org.springframework.dao.DataAccessResourceFailureException.class);
+        verifyNoInteractions(calls, outgoing);
+    }
+
+    @Test
+    void concurrentReplicasPublishOnlyTheWinner() throws Exception {
+        var barrier = new CyclicBarrier(2);
+        var message = messages.read(request("8", BATCH));
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            Callable<String> read = () -> replies.first(message, "c8", () -> {
+                try { barrier.await(5, TimeUnit.SECONDS); }
+                catch (Exception e) { throw new AssertionError(e); }
+                return UUID.randomUUID().toString();
+            }).orElseThrow();
+            var a = workers.submit(read);
+            var b = workers.submit(read);
+            assertThat(a.get(10, TimeUnit.SECONDS)).isEqualTo(b.get(10, TimeUnit.SECONDS));
+        }
+    }
+}

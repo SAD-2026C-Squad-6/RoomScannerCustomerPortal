@@ -1,0 +1,77 @@
+package com.roomscanner.cp.shared.partner.kafka;
+
+import com.roomscanner.cp.review.api.*;
+import java.time.Instant;
+import java.util.concurrent.CompletionException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.time.format.DateTimeParseException;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+
+@Component
+@Profile("reviews")
+@ConditionalOnProperty(name = "cp.kafka.enabled", havingValue = "true")
+class RatingListener {
+    private static final Logger LOG = LoggerFactory.getLogger(RatingListener.class);
+    private final PartnerMessages messages;
+    private final PartnerSender sender;
+    private final RatingReadApi ratings;
+    private final RatingReplies replies;
+    private final ObjectMapper json;
+
+    RatingListener(PartnerMessages messages, PartnerSender sender, RatingReadApi ratings,
+                   RatingReplies replies, ObjectMapper json) {
+        this.messages = messages;
+        this.sender = sender;
+        this.ratings = ratings;
+        this.replies = replies;
+        this.json = json;
+    }
+
+    @KafkaListener(topics = PartnerTopics.CP_REQUESTS)
+    void receive(ConsumerRecord<String, String> record) {
+        PartnerMessage request;
+        try {
+            request = messages.read(record.value());
+            if (!"rating.stats.get".equals(request.operation()) || request.ok() != null
+                    || !valid(request.messageId()) || !valid(request.correlationId())) return;
+            var envelope = json.readTree(record.value());
+            if (!envelope.get("schemaVersion").asString().matches("1[.][0-9]+")
+                    || envelope.has("error") || !envelope.path("sentAt").isString()) return;
+            Instant.parse(envelope.get("sentAt").asString());
+        } catch (BadPartnerMessageException | DateTimeParseException malformed) {
+            return; // No trustworthy request envelope. Never echo or log its contents.
+        }
+        String key = record.key();
+        String reply = replies.first(request, key,
+                () -> valid(key) ? calculate(request, key) : invalid(request)).orElseGet(() -> invalid(request));
+        // K3 gives PP the retry clock. Avoid blocking the single partition with ten producer timeouts.
+        try {
+            sender.send(PartnerTopics.CP_RESPONSES, request.correlationId(), reply).join();
+        } catch (CompletionException | org.springframework.kafka.KafkaException unavailable) {
+            LOG.warn("Rating publish unconfirmed at partition {} offset {}. A PP resend can replay the saved result.",
+                    record.partition(), record.offset());
+        }
+    }
+
+    private boolean valid(String value) {
+        return value != null && !value.isBlank() && value.length() <= 512 && value.indexOf(0) < 0;
+    }
+
+    private String calculate(PartnerMessage request, String key) {
+        try {
+            return messages.reply(request, RatingRequests.answer(ratings, request, key));
+        } catch (ReviewReadException e) {
+            return messages.failure(request, e.code().name(), "Rating request could not be completed.");
+        }
+    }
+
+    private String invalid(PartnerMessage request) {
+        return messages.failure(request, "INVALID_REQUEST", "Invalid request key or conflicting replay.");
+    }
+}
