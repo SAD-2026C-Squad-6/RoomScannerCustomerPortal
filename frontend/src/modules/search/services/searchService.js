@@ -38,9 +38,6 @@ export function fromSearchParams(query) {
 }
 
 export const searchService = {
-  // GET /cities → { cities: [{ cityId, name, countryCode, timeZone }] }
-  getCities: () => httpClient.get(API_PATHS.search.cities).then((body) => body.cities),
-
   // GET /search → { providers: [...], nextCursor }
   searchProviders: (criteria, { cursor = null } = {}) =>
     httpClient.get(API_PATHS.search.search, { params: toSearchParams(criteria, cursor) }),

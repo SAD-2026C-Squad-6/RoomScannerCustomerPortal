@@ -216,6 +216,38 @@ class ReviewFlowTest {
     }
 
     @Test
+    void mineUsesOriginalCreationTimeAndBreaksTiesAcrossThePageBoundary() {
+        List<Review> rows = new ArrayList<>();
+        for (int i = 0; i < 22; i++) {
+            Review saved = add(i % 2 == 0 ? A : B, "page-" + i, 5, "original", 5);
+            assertThat(index.owned(OWNER, saved.reviewId()).orElseThrow().createdAt()).isEqualTo(saved.createdAt());
+            rows.add(saved);
+        }
+        // Force opposite UUID/time orders, with a tie at positions 20 and 21.
+        rows.sort(Comparator.comparing(r -> r.reviewId().toString()));
+        for (int i = 0; i < rows.size(); i++) {
+            Review row = rows.get(i);
+            var created = java.sql.Timestamp.from(FIRST.minusSeconds(i == 20 ? 19 : i));
+            shards.write(shards.route(row.providerId()).number(), db ->
+                    db.update("UPDATE review SET created_at=? WHERE review_id=?", created, row.reviewId()));
+            core.update("UPDATE review_locator SET created_at=? WHERE review_id=?", created, row.reviewId());
+        }
+        Collections.swap(rows, 19, 20);
+        reviews.edit(OWNER, rows.getLast().reviewId(), new Edit(1, null, true, "changed", null));
+        var first = reviews.mine(OWNER, null);
+        assertThat(first.items()).hasSize(20);
+        assertThat(first.nextCursor()).isNotBlank();
+        add(B, "newer", 5, "new", 5);
+        var second = reviews.mine(OWNER, first.nextCursor());
+        assertThat(second.nextCursor()).isNull();
+        var received = new ArrayList<>(first.items());
+        received.addAll(second.items());
+        assertThat(received).extracting(Review::reviewId).containsExactlyElementsOf(
+                rows.stream().map(Review::reviewId).toList());
+        assertThat(received.getLast().comment()).isEqualTo("changed");
+    }
+
+    @Test
     void movesToANewerVersionOnceWhenTwoTabsEdit() throws Exception {
         var r = add(A, "edit", 5, "before", 5);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -258,7 +290,7 @@ class ReviewFlowTest {
         org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 assertThat(reviews.mine(OWNER, null).items()).hasSize(2));
         reviews.archive(OWNER, a.reviewId());
-        index.apply(1, new ReviewIndex.Event(a.reviewId(), OWNER, A, "a",1,"ACTIVE"));
+        index.apply(1, new ReviewIndex.Event(a.reviewId(), OWNER, A, "a",1,"ACTIVE", a.createdAt()));
         assertThat(index.owned(OWNER, a.reviewId())).isEmpty();
         assertThat(bookings.findActiveReviews(new BookingReviewQuery(OWNER, keys)).get(1).reviewId()).isNull();
         assertThatThrownBy(() -> bookings.findActiveReviews(new BookingReviewQuery(OWNER, List.of(keys.getFirst(), keys.getFirst()))))

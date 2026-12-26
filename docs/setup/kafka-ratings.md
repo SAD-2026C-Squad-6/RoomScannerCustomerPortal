@@ -2,7 +2,7 @@
 
 ## Before enabling
 
-This is a stacked integration draft. Use the Review setup from #125, the partner link from #117 and the shared core inbox migration V202612251200 from #150. With the reviews profile and cp.kafka.enabled=true, startup checks the inbox before consuming. The listener stays off in the normal stub stack. Never create a second inbox migration. The small table in RatingListenerTest is a test fixture only.
+This is a stacked integration draft. Use the Review setup from #125, the partner link from #117 and the shared core inbox migration V202612251200 from #150. With the reviews profile and cp.kafka.enabled=true, startup checks the inbox before consuming. The listener stays off in the normal stub stack. Never create a second inbox migration. RatingListenerTest applies the same shared migration to disposable PostgreSQL. It verifies that a PP retry gets the exact stored reply across repository instances, a changed correlation is rejected and a Stripe event with the same ID remains independent.
 
 Use the local broker first. Create cp.requests and cp.responses from the partner side with one partition each, and enable the reviews overlay and local Kafka settings. Keep broker credentials outside Git. The consumer accepts envelopes from sea:pp addressed to sea:cp. Broker authentication and topic permissions are required for a shared run.
 

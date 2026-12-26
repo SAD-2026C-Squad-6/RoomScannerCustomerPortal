@@ -136,15 +136,17 @@ class ReviewService implements ReviewInternalApi {
 
     @Override
     public Page mine(UUID owner, String cursor) {
-        String query = "mine:" + owner;
+        String query = "mine:created:" + owner;
         var before = cursors.read(cursor, query);
-        var candidates = index.page(owner, before == null ? null : before.id(), 21);
+        var candidates = index.page(owner, before == null ? null : before.time(),
+                before == null ? null : before.id(), 21);
         List<Review> found = new ArrayList<>();
         for (Position p : candidates.stream().limit(20).toList()) {
             int shard = shards.route(p.provider()).number();
             shards.read(shard, db -> reviews.find(db, owner, p.provider(), p.id())).ifPresent(found::add);
         }
-        String next = candidates.size() <= 20 ? null : cursors.issue(query, 0, null, candidates.get(19).id());
+        String next = candidates.size() <= 20 ? null : cursors.issue(query, 0,
+                candidates.get(19).createdAt(), candidates.get(19).id());
         return new Page(found, next, null);
     }
 }

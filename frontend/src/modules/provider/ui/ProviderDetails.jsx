@@ -29,7 +29,7 @@ export function ProviderDetails({ providerId }) {
   const showAllRooms = () => {
     const everyRoom = new URLSearchParams(search)
     ROOM_FILTERS.forEach((field) => everyRoom.delete(field))
-    setSearch(everyRoom, { replace: true, state: provider })
+    setSearch(everyRoom, { replace: true, state: provider, preventScrollReset: true }) // stay at the room list
   }
 
   // The room page needs the same search to find the room.

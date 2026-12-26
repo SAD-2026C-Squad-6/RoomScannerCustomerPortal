@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cityLabel, toSupportedCities } from './cityLabels'
-import { initialsOf, lowestPricePerNight, providerTypeLabel } from './providerSummary'
+import { initialsOf, lowestPricePerNight } from './providerSummary'
 
 describe('providerSummary', () => {
   it('picks the cheapest room summary', () => {
@@ -15,10 +15,6 @@ describe('providerSummary', () => {
   it('returns null when there are no room summaries', () => {
     expect(lowestPricePerNight({ roomSummaries: [] })).toBeNull()
     expect(lowestPricePerNight({})).toBeNull()
-  })
-  it('labels the provider type codes and keeps an unknown one', () => {
-    expect(providerTypeLabel('MOTEL_HOSTEL')).toBe('Motel/Hostel')
-    expect(providerTypeLabel('CAPSULE')).toBe('CAPSULE')
   })
   it('builds initials', () => {
     expect(initialsOf('Harborview Hostel')).toBe('HH')

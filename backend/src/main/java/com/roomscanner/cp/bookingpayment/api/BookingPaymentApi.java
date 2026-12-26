@@ -1,8 +1,6 @@
 package com.roomscanner.cp.bookingpayment.api;
 
-import com.roomscanner.cp.shared.error.ApiException;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 
 /**
  * The entry of the Booking &amp; payment module (BE-M03, "Booking &amp; payment API" on the M1 diagram): the only
@@ -22,9 +20,6 @@ public interface BookingPaymentApi {
      */
     PremiumCheckout paySubscription(PaySubscriptionRequest request);
 
-    /** Only the partner can grant eligibility. Payment-only adapters must fail closed. */
-    default ReviewEligibility checkReviewEligibility(UUID customerId, String bookingRef) {
-        throw new ApiException(HttpStatus.BAD_GATEWAY,
-                "REVIEW_ELIGIBILITY_UNAVAILABLE", "Cannot confirm eligibility.");
-    }
+    /** Check the partner's evidence before granting a review. A local booking alone is insufficient. */
+    ReviewEligibility checkReviewEligibility(UUID customerId, String bookingRef);
 }

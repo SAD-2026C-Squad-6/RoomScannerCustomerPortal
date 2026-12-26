@@ -243,12 +243,11 @@ From Squad Meeting 2 (11 / 12 Dec) and the Kafka plans (#37, #38).
 - **No shared broker during development** (Team 11, chat, 15 Dec): each team runs its own Kafka in Docker and we connect
   to theirs only at the demo, over the local network (LAN). Develop against the local broker and fake PP (#39).
 - Team 11 hosts the broker for the demo. PP creates our Kafka username and password; we don't create Kafka users
-  ourselves (mechanism and TLS open, question A2). How each team's topic permissions work (who writes and reads which of the 7 topics) is still open:
-  see `docs/team11-qna-questions-note.md`, group A.
+  ourselves. The login, and who writes and reads each topic, are agreed: see `docs/team11-agreements.md`, parts 1 and 2.
 - **Resend rule for all partner calls:** wait 5 s for a reply, then resend up to 3 times after 1, 3 and 9 s, with the
   same `messageId` and `correlationId`. After the last resend, report the partner unavailable and ignore late replies.
   Event requests are kept and retried later. **CP's own addition:** when a customer is waiting on screen (search, room
   list), CP stops after the first 5 s and shows `504 PARTNER_TIMEOUT`; this doesn't change what PP does.
-- How PP and CP prove who they are on REST calls is still open (question C4 in the Team 11 file). Until then, REST calls
-  keep the `X-Service-Auth` header.
-- **Every question for Team 11 goes into `docs/team11-qna-questions-note.md`**, and that one file is what we send.
+- **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header.
+- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10. When they send
+  us a new document, we answer it in its own short file. Answered files move to `docs/archive/team11/`.

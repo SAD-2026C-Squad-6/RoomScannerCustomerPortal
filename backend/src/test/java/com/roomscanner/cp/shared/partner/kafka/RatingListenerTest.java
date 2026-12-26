@@ -17,8 +17,10 @@ import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.*;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.test.context.*;
 import org.testcontainers.junit.jupiter.*;
@@ -55,14 +57,10 @@ class RatingListenerTest {
     static class App {
         @Bean RatingReadApi ratings() { return mock(RatingReadApi.class); }
         @Bean JdbcTemplate core() {
-            var db = new JdbcTemplate(new DriverManagerDataSource(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword()));
-            // Test fixture for the shared inbox. The production migration belongs to booking/payment (#150).
-            db.execute("""
-                    CREATE TABLE inbox_message(source_system text,source_event_id text,payload_hash bytea NOT NULL,
-                        payload jsonb NOT NULL,status text NOT NULL,processed_at timestamptz,
-                        PRIMARY KEY(source_system,source_event_id))
-                    """);
-            return db;
+            var source = new DriverManagerDataSource(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
+            new ResourceDatabasePopulator(new ClassPathResource(
+                    "db/migration/core/V202612251200__shared_inbox_message.sql")).execute(source);
+            return new JdbcTemplate(source);
         }
     }
 
@@ -78,6 +76,7 @@ class RatingListenerTest {
     @Autowired ObjectMapper json;
     @Autowired PartnerMessages messages;
     @Autowired RatingReplies replies;
+    @Autowired JdbcTemplate core;
     static final UUID ID = UUID.randomUUID();
     static final String BATCH = """
             {"providerIds":["%s"],"scope":["OVERALL"]}
@@ -113,6 +112,40 @@ class RatingListenerTest {
         assertThat(fresh).contains("\"average\":null", "\"count\":0", ID.toString()).doesNotContain("comments", "shard");
         assertThat(roundTrip("c2", "2", BATCH)).isEqualTo(fresh);
         verify(ratings, times(2)).getOverallRatings(List.of(ID));
+    }
+
+    @Test
+    void replaySurvivesNewStoreAndRejectsChangedCorrelationWithoutTouchingGateway() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String key = provider.toString();
+        String single = "{\"providerId\":\"" + key + "\"}";
+        var query = new RatingStatsQuery(provider, null, null, null);
+        when(ratings.getRatingStats(query)).thenReturn(new RatingStatsDto(provider,
+                new RatingSummaryDto(null, 0), null, 0, List.of(), null));
+        core.update("""
+                INSERT INTO inbox_message(source_system,source_event_id,payload_hash,payload,status,processed_at)
+                VALUES ('GATEWAY','rating:distinct',?,'{"source":"stripe"}','PROCESSED',now())
+                """, new byte[32]);
+
+        String original = roundTrip(key, "distinct", single);
+        assertThat(original).contains(key);
+        String wire = request("distinct", single);
+        sender.send(PartnerTopics.CP_REQUESTS, key, wire.replace("cdistinct", "changed")).get(10, TimeUnit.SECONDS);
+        var conflict = partner.replies.poll(20, TimeUnit.SECONDS);
+        assertThat(conflict).isNotNull();
+        assertThat(conflict.key()).isEqualTo("changed");
+        assertThat(json.readTree(conflict.value()).path("correlationId").asString()).isEqualTo("changed");
+        assertThat(conflict.value()).contains("INVALID_REQUEST").doesNotContain(key);
+
+        assertThat(new RatingReplies(core).first(messages.read(wire), key, () -> {
+            throw new AssertionError("A fresh store must replay the persisted wire reply");
+        })).contains(original);
+        assertThat(roundTrip(key, "distinct", single)).isEqualTo(original);
+        verify(ratings).getRatingStats(query);
+        assertThat(core.queryForObject("""
+                SELECT payload->>'source' FROM inbox_message
+                WHERE source_system='GATEWAY' AND source_event_id='rating:distinct'
+                """, String.class)).isEqualTo("stripe");
     }
 
     @Test

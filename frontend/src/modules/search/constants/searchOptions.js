@@ -1,16 +1,10 @@
 import { AMENITY_OPTIONS } from '../../../shared/config/amenities'
+import { PROVIDER_TYPE_OPTIONS } from '../../../shared/config/providerTypes'
 
 // Search options in one place: the wireframe's labels and the contract's codes,
 // so adding a room type later is a one-line change that no component needs to know about.
-// The services are in shared/config/amenities.js, because the room page shows them too.
+// The services and the provider types are in shared/config/, because other modules show them too.
 // The codes are the ones fixed with Team 11 (External contract §4, squad meeting 11 Dec).
-
-export const PROVIDER_TYPE_OPTIONS = [
-  { value: 'RESORT', label: 'Resort' },
-  { value: 'HOTEL', label: 'Hotel' },
-  { value: 'MOTEL_HOSTEL', label: 'Motel/Hostel' },
-  { value: 'HOMESTAY', label: 'Homestay' },
-]
 
 export const ROOM_TYPE_OPTIONS = [
   { value: 'BUNK', label: 'Bunk Bed' },
