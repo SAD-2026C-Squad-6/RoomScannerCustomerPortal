@@ -132,8 +132,9 @@ Everything we ask Team 11 is in `docs/team11-qna-questions-note.md`; that one fi
   - **Known limit:** an answer that comes after the hour, while our database is down, is lost. The order is already marked `UNKNOWN`
     with an error in the log; the backend README shows how to send the message once more.
   - Still to do: the run with the fake Provider Portal, when Edward's #118 is ready.
-- [ ] **Tài (#121, USD in the stub):** PR #140, reviewer Minh. Merge it after #110 and #114, and first update their tests that still use the old
-  room and package names and AUD (`SearchIntegrationTest`, `OrderFlowTest`).
+- [ ] **Tài (#121, USD in the stub):** PR #140, reviewer Minh. Done 26 Dec: #114 with `dev` is in, and `SearchIntegrationTest` and
+  `OrderFlowTest` use Team 11's IDs and USD. The push cleared Minh's approval, so it needs a new one. Merge it after #114 and
+  before #150. Tried with #150: every room of the stub can be ordered and paid.
 - [ ] **Edward (#118) and Nhật Anh (#122):** use the same room IDs and USD prices as the stub (#121). The sold-out room is ours
   alone, so its ID is our own choice: `b0000000-0000-4000-8000-000000000099`, 82.00 USD, one left. The fake PP plan
   (`39-fake-pp-responder-plan.md` §6, §8) still has the old names; Edward updates it with #118.
@@ -223,7 +224,8 @@ line extended (13 Dec paging, the open list).
     waiting for Team 11; full evidence also when the answer is "may not review".
   - **#70:** a Premium purchase stays blocked while CP has recorded a checkout link (`checkout_opened_at`).
 - [ ] **Minh's reviews of 25 Dec (evening). #110 (merged) and #140 are approved; on the others Minh holds the approval.** GitHub still shows
-  "approved" on #111, #114 and #142 because of an older approval: **don't merge them before Minh approves.**
+  "approved" on #111 and #142 because of an older approval: **don't merge them before Minh approves.** (#114 and #140 lost theirs
+  with the pushes of 26 Dec.)
   - **#111 (Nhật Anh, with Edward as owner of Events):** a customer can remove a favourite while its event is being announced, and
     still gets the notice. Check and delete need one lock order, with a test for both orders.
   - **#114 (Tài):** done 26 Dec: `dev` with #110 is in, B7 is expected in USD, and both sets of `StubPartnerClientTest` cases are kept.
@@ -239,7 +241,8 @@ line extended (13 Dec paging, the open list).
     - **Merge #140 before #150** (or right after it): until #140 the partner stub still gives AUD and VND prices, and #150 refuses to
       take a payment for them.
     - **#116:** add to 7i that the webhook takes the time paid from the charge, and to 7b that an order not in USD gets `ORDER_EXPIRED`.
-    - **#151 and #152:** two small conflicts when they take this in (`application.yml`, `StripeWebhookFlowTest`).
+    - **#151, #152 and #154:** small conflicts when they take in this and #140 (`application.yml`, `StripeWebhookFlowTest`, the backend
+      README, `StubPartnerClientTest`), and `StubBookingTest` there still uses the old room names.
   - **#151 (Tài):** the first answer to a booking must have version 1 and the ordered number of rooms; a send that fails must not use
     up a try; describe and test what to do when an answer was unusable (order `UNKNOWN`). Check for old paid orders before the upgrade.
 - [ ] **PR #154 (#127, Tài; Minh reviews):** reviewed stays in My Bookings, and `BookingPaymentApi.checkReviewEligibility`. Merges after
@@ -286,7 +289,7 @@ line extended (13 Dec paging, the open list).
 - [ ] **All open code PRs tried together (Tài, 26 Dec, drafts included):** 304 frontend tests pass; 846 of 855 backend tests
   pass, and the other nine only ask for old room names (`OrderFlowTest`, `StubBookingTest`, `StubPartnerClientTest`,
   `SearchIntegrationTest`). The whole app also ran in Docker (not tried: Google sign-in,
-  real Stripe payments, Team 11's broker). Tài updates the tests when bringing #140 up to date.
+  real Stripe payments, Team 11's broker). The room names are updated in #140 (26 Dec), except `StubBookingTest`, which comes with #151.
   - Small conflicts, mostly "keep both": #114, #141, #149 and #140.
   - #149 needs #114's four new quote fields in `KafkaPartnerClient`, or the backend doesn't compile.
   - Still to rename in `PartnerClient.Quote`: `availableQuantity` → `quantityAvailable`, the contract's name.
