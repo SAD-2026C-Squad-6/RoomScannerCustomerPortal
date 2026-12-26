@@ -1,7 +1,9 @@
 # Seed-data plan (#32)
 
 **Card:** #32 · **Owner:** Ngọc Tài · **Author:** Nhật Anh · **Reviewer:** Ngọc Tài
-**Status:** ready for review. The answers received so far are filled in; what is still open is in §11
+**Status:** built in #30: start the backend in the `dev` profile (`backend/README.md`, "Start with test data"). Not loaded yet,
+because their tables come with the reviews in Sprint 4: `review_shard`, `review_bucket_map`, `review_locator`,
+`rating_category`, `feedback_option` and all of §7. What is still open is in §11
 **Sources:** data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`), API contracts, team notes, notifications
 interface (PR #62), Premium and events interface (PR #57), Docker stack (PR #60), security plan (PR #49), payment port
 (PR #65), fake Provider Portal plan (PR #68).
@@ -32,6 +34,9 @@ Password of every local account: `Str0ng!pass`
 | Rating statistics, comment paging | any account | provider P1: 24 reviews, 22 comments, so 2 pages |
 | "No ratings yet" | any account | providers P5 and P6 |
 
+**Until the reviews are loaded (Sprint 4):** My Reviews is empty, there are no rating statistics, and every past confirmed
+stay is under "Not Reviewed", so B9 and B10 too.
+
 Search results, rooms and prices come from Team 11. On a laptop the fake Provider Portal (card #39) plays their part, with
 the same IDs as this document.
 
@@ -42,9 +47,9 @@ the same IDs as this document.
 | Rule | Why |
 |---|---|
 | Every row has a fixed ID. Load with `INSERT … ON CONFLICT DO NOTHING` | Loading twice changes nothing |
-| Dates are relative: **T** = the moment of loading, **D** = its date. `D+14` = 14 days later | "Premium today" stays true whenever the data is loaded |
+| Dates are relative: **T** = the moment of loading, **D** = its date in UTC. `D+14` = 14 days later | "Premium today" stays true whenever the data is loaded |
 | Codes, not display text (`SINGLE_TWIN`) | Team notes, 12 Dec |
-| Money in the smallest unit: A$120 = `12000`, 1,800,000 ₫ = `1800000` | Data dictionary §5 |
+| Money in the smallest unit: $78 = `7800`, $82.50 = `8250` | Data dictionary §5 |
 | No row waits to be sent | Background jobs would send seeded emails or Kafka messages when the app starts |
 | Columns not mentioned here: the default, or null if allowed | Shorter tables |
 
@@ -87,7 +92,7 @@ Two more columns need a unique UUID:
    `review_feedback`, `review_archive`
 6. Core: `review_locator`, `notification`, `notification_suggestion`
 
-**How the rows are loaded.** This is a proposal; #30 works out the details.
+**How the rows are loaded** (built in #30, files in `backend/src/main/resources/db/seed/core/`).
 
 - **Flyway loads them**, the tool that also creates the tables. The seed files are in their own folder, not between the
   migrations, and the folder is switched on only for development.
@@ -95,7 +100,9 @@ Two more columns need a unique UUID:
   only when a file changes. `ON CONFLICT DO NOTHING` makes the second run safe.
 - **One set of files per database:** core, shard 0 and shard 1. Today the backend runs Flyway only on core, so #30 and the
   review module (#36) have to add the shards.
-- **Our own lists (§4.1) go in separate files.** The app always needs them, also without the test accounts.
+- **Our own lists (§4.1) are a normal migration, not a seed file.** The app always needs them, also without the test
+  accounts: countries, currencies and cities are in `db/migration/core/V202612181500__reference_data.sql`, which runs
+  in every profile, Docker included.
 - **After a change to a seed file, start with an empty database.** Rows that already exist are not updated.
 
 ---
@@ -147,9 +154,10 @@ the picture is a file in RustFS. Both can be added on the Profile page.
 
 | ID | `account_id` | `token_hash` | `created_at` | `expires_at` | `consumed_at` |
 |---|---|---|---|---|---|
-| K1 | A5 | SHA-256 of `seed-activation-token-a5` | T | T + 24 hours | null |
+| K1 | A5 | SHA-256 of `seed-activation-token-a5-for-local-tests-00` | T | T + 24 hours | null |
 
-Use the token `seed-activation-token-a5` in the activation link. It works once, within 24 hours after loading.
+Use the token `seed-activation-token-a5-for-local-tests-00` in the activation link (43 characters: #82 refuses any
+other length). It works once, within 24 hours after loading.
 
 ### 3.5 A locked account: steps, not a row
 
@@ -191,30 +199,30 @@ The lock is in the Auth Redis (`login-fail:{account_id}`, `login-lock:{account_i
 
 The loader writes the laptop or the Docker values, depending on where the backend runs.
 
-### 4.2 Providers and rooms (shared with Team 11, open: Q1)
+### 4.2 Providers and rooms (shared with Team 11)
 
 These rows are Team 11's data; ours only stores the IDs. The fake Provider Portal uses the same ones. **This is the only
 table to change if Team 11 uses other IDs.** The rest of the document uses P1 to P6.
 
 | Label | Provider | `type` | `cityId` | Room | `pricePerNight` |
 |---|---|---|---|---|---|
-| P1 | Saigon River Boutique | HOTEL | `VN-HCM` | Single/Twin Bed, `SINGLE_TWIN` | 1800000 VND |
-| P2 | Ben Thanh Guesthouse | HOMESTAY | `VN-HCM` | Bunk Bed, `BUNK` | 950000 VND |
-| P3 | Harborview Hostel | MOTEL_HOSTEL | `AU-SYD` | Single/Twin Bed, `SINGLE_TWIN` | 12000 AUD |
-| P4 | Bondi Coast Suites | RESORT | `AU-SYD` | Double Bed, `DOUBLE` | 24500 AUD |
-| P5 | Yarra Laneway Inn | HOTEL | `AU-MEL` | Double Bed, `DOUBLE` | 18900 AUD |
-| P6 | Hung Temple Hotel | HOTEL | `VN-VTR` | Single/Twin Bed, `SINGLE_TWIN` | 750000 VND |
+| P1 | Saigon River Boutique | HOTEL | `VN-HCM` | Single/Twin Bed, `SINGLE_TWIN` | 7000 USD |
+| P2 | Ben Thanh Guesthouse | HOMESTAY | `VN-HCM` | Bunk Bed, `BUNK` | 3700 USD |
+| P3 | Harborview Hostel | MOTEL_HOSTEL | `AU-SYD` | Single/Twin Bed, `SINGLE_TWIN` | 7800 USD |
+| P4 | Bondi Coast Suites | RESORT | `AU-SYD` | Double Bed, `DOUBLE` | 16000 USD |
+| P5 | Yarra Laneway Inn | HOTEL | `AU-MEL` | Double Bed, `DOUBLE` | 12300 USD |
+| P6 | Hung Temple Hotel | HOTEL | `VN-VTR` | Single/Twin Bed, `SINGLE_TWIN` | 2900 USD |
 
 Their IDs, and the review shard that follows from the `providerId`:
 
 | Label | `providerId` | Bucket | Shard | `roomId` |
 |---|---|---|---|---|
-| P1 | `a0000000-0000-4000-8000-000000000001` | 124 | 1 | `room-saigon-river-twin` |
-| P2 | `a0000000-0000-4000-8000-000000000002` | 10 | 0 | `room-ben-thanh-bunk` |
-| P3 | `a0000000-0000-4000-8000-000000000003` | 85 | 1 | `room-harborview-twin` |
-| P4 | `a0000000-0000-4000-8000-000000000004` | 15 | 0 | `room-bondi-double` |
-| P5 | `a0000000-0000-4000-8000-000000000005` | 104 | 1 | `room-yarra-double` |
-| P6 | `a0000000-0000-4000-8000-000000000012` | 27 | 0 | `room-hung-temple-twin` |
+| P1 | `a0000000-0000-4000-8000-000000000001` | 124 | 1 | `b0000000-0000-4000-8000-000000000001` |
+| P2 | `a0000000-0000-4000-8000-000000000002` | 10 | 0 | `b0000000-0000-4000-8000-000000000002` |
+| P3 | `a0000000-0000-4000-8000-000000000003` | 85 | 1 | `b0000000-0000-4000-8000-000000000003` |
+| P4 | `a0000000-0000-4000-8000-000000000004` | 15 | 0 | `b0000000-0000-4000-8000-000000000004` |
+| P5 | `a0000000-0000-4000-8000-000000000005` | 104 | 1 | `b0000000-0000-4000-8000-000000000005` |
+| P6 | `a0000000-0000-4000-8000-000000000012` | 27 | 0 | `b0000000-0000-4000-8000-000000000012` |
 
 Bucket = `sha256(providerId) mod 128`, calculated on the ID as text. **If an ID changes, its shard can change:**
 calculate it again. P1, P2, P3 and P4 have reviews, so both shards must still be used by them.
@@ -233,24 +241,24 @@ How the tables work together:
 
 | ID | Customer | Provider | `check_in` → `check_out` | Rooms / adults / children | Total | `status` | `created_at` |
 |---|---|---|---|---|---|---|---|
-| B1 | A1 | P3 | D+30 → D+32 | 1 / 2 / 0 | 24000 AUD | DRAFT | T−2 days |
-| B2 | A1 | P5 | D+40 → D+42 | 1 / 2 / 0 | 37800 AUD | PAID | T−1 day |
-| B3 | A1 | P4 | D+21 → D+23 | 1 / 2 / 1 | 49000 AUD | SENT | T−1 day |
-| B4 | A1 | P1 | D+25 → D+27 | 1 / 2 / 0 | 3600000 VND | UNKNOWN | T−1 day |
-| B5 | A1 | P6 | D+10 → D+11 | 1 / 1 / 0 | 750000 VND | REJECTED | T−3 days |
-| B6 | A1 | P3 | D+14 → D+17 | 1 / 2 / 0 | 36000 AUD | ACCEPTED | T−1 day |
-| B7 | A1 | P5 | D+45 → D+48 | 2 / 3 / 1 | 113400 AUD | ACCEPTED | T−4 days |
-| B8 | A1 | P1 | D−9 → D−7 | 1 / 2 / 0 | 3600000 VND | ACCEPTED | T−20 days |
-| B9 | A1 | P2 | D−60 → D−58 | 1 / 1 / 0 | 1900000 VND | ACCEPTED | T−75 days |
-| B10 | A1 | P1 | D−90 → D−87 | 1 / 2 / 0 | 5400000 VND | ACCEPTED | T−100 days |
-| B11 | A1 | P6 | D−45 → D−43 | 1 / 2 / 0 | 1500000 VND | ACCEPTED | T−60 days |
-| B12 | A1 | P4 | D+5 → D+7 | 1 / 2 / 0 | 49000 AUD | ACCEPTED | T−10 days |
-| B13 | A2 | P4 | D+35 → D+37 | 1 / 2 / 0 | 44100 AUD | ACCEPTED | T−5 days |
+| B1 | A1 | P3 | D+30 → D+32 | 1 / 2 / 0 | 15600 USD | DRAFT | T−2 days |
+| B2 | A1 | P5 | D+40 → D+42 | 1 / 2 / 0 | 24600 USD | PAID | T−1 day |
+| B3 | A1 | P4 | D+21 → D+23 | 1 / 2 / 1 | 32000 USD | SENT | T−1 day |
+| B4 | A1 | P1 | D+25 → D+27 | 1 / 2 / 0 | 14000 USD | UNKNOWN | T−1 day |
+| B5 | A1 | P6 | D+10 → D+11 | 1 / 1 / 0 | 2900 USD | REJECTED | T−3 days |
+| B6 | A1 | P3 | D+14 → D+17 | 1 / 2 / 0 | 23400 USD | ACCEPTED | T−1 day |
+| B7 | A1 | P5 | D+45 → D+48 | 2 / 3 / 1 | 73800 USD | ACCEPTED | T−4 days |
+| B8 | A1 | P1 | D−9 → D−7 | 1 / 2 / 0 | 14000 USD | ACCEPTED | T−20 days |
+| B9 | A1 | P2 | D−60 → D−58 | 1 / 1 / 0 | 7400 USD | ACCEPTED | T−75 days |
+| B10 | A1 | P1 | D−90 → D−87 | 1 / 2 / 0 | 21000 USD | ACCEPTED | T−100 days |
+| B11 | A1 | P6 | D−45 → D−43 | 1 / 2 / 0 | 5800 USD | ACCEPTED | T−60 days |
+| B12 | A1 | P4 | D+5 → D+7 | 1 / 2 / 0 | 32000 USD | ACCEPTED | T−10 days |
+| B13 | A2 | P4 | D+35 → D+37 | 1 / 2 / 0 | 28800 USD | ACCEPTED | T−5 days |
 | B14–B46 | A7 | see 5.5 | past | 1 / 1 / 0 | one night | ACCEPTED | see 5.5 |
 
 - Total = nights × rooms × price in §4.2. `discount_minor` = 0 and `membership_at_quote` = STANDARD, except for B13.
-- **B13 is the Premium booking:** PREMIUM, `subtotal_minor` 49000, `discount_minor` 4900 (10%), `total_minor` 44100,
-  `discount_package_id` = `pkg_seed_p4_10`, `discount_package_version` = 1.
+- **B13 is the Premium booking:** PREMIUM, `subtotal_minor` 32000, `discount_minor` 3200 (10%), `total_minor` 28800,
+  `discount_package_id` = `c0000000-0000-4000-8000-000000000004`, `discount_package_version` = 1.
 - `provider_id` and `room_id`: from §4.2. `property_time_zone`: the time zone of the provider's city.
 - `quote_id`: `qte_seed_b01` to `qte_seed_b46`, the number of the order (open: Q2). `quote_expires_at` = `created_at` + 15 minutes.
 - `room_snapshot`: provider name, room name and room type from §4.2, and an empty image list.
@@ -261,7 +269,7 @@ One per order. `gateway` = `STRIPE_SANDBOX`, amount and currency = the order's t
 
 | Payments | `status` | Other values |
 |---|---|---|
-| PB1 | FAILED | `failure_reason` = `card_declined`, `gateway_payment_ref` null, `succeeded_at` null |
+| PB1 | FAILED | `failure_reason` = `card_declined: insufficient_funds`, `gateway_payment_ref` null, `succeeded_at` null |
 | PB2 to PB46 | SUCCEEDED | `gateway_payment_ref` = `pi_seed_b02` … `pi_seed_b46`, `succeeded_at` = the order's `created_at` + 5 minutes |
 
 `created_at` = the order's `created_at` + 2 minutes, for all of them.
@@ -309,11 +317,12 @@ booking to test a real payment.
 
 | ID | `payment_id` | Order's booking | Amount | `status` | `payout_ref` | `partner_version` |
 |---|---|---|---|---|---|---|
-| M1 | PB5 | `booking_ref` null: rejected, so no booking | 750000 VND | PENDING | null | 2 |
-| M2 | PB11 | B11 | 1500000 VND | SUCCEEDED | `po_seed_b11` | 5 |
-| M3 | PB12 | B12 | 49000 AUD | FAILED | null | 5 |
+| M1 | PB5 | `booking_ref` null: rejected, so no booking | 2900 USD | PENDING | null | 2 |
+| M2 | PB11 | B11 | 5800 USD | SUCCEEDED | `po_seed_b11` | 5 |
+| M3 | PB12 | B12 | 32000 USD | FAILED | null | 5 |
 
-M3: `failure_reason` = `payout_failed: recipient_account_invalid`, the example of the External contract.
+- M3: `failure_reason` = `payout_failed: recipient_account_invalid`, the example of the External contract.
+- `updated_at`: M1 = T−3 days + 10 minutes (the rejection), M2 = T−48 days (as N8), M3 = T−2 days (the cancellation).
 
 ### 5.5 Extra bookings behind the reviews (B14 to B46)
 
@@ -352,7 +361,7 @@ A customer is Premium while a PAID period covers today. There is no flag.
   yet. They must be in the migration before this table is loaded.
 - S2 is marked as already notified, so the daily job doesn't send its email again.
 
-### 6.2 `regional_event` (created by A8, `version` 1, invented events)
+### 6.2 `regional_event` (created by A8, `version` 1, E5 `version` 2 because cancelling is an edit; invented events)
 
 | ID | `city_id` | `name` | `location` | `starts_at` | `ends_at` | `status` | Tests |
 |---|---|---|---|---|---|---|---|
@@ -473,11 +482,12 @@ for EMAIL (agreed in PR #51; the column is added to the data dictionary by PR #5
 | N6 | A1 | BOOKING | B7 | EMAIL | Your booking is confirmed | T−3 days | null |
 | N7 | A1 | BOOKING | B11 | IN_APP | Your booking was cancelled | T−50 days | T−49 days |
 | N8 | A1 | BOOKING | B11 | IN_APP | Your money has been returned | T−48 days | T−47 days |
-| N9 | A1 | BOOKING | B5 | IN_APP | Your booking was not accepted | T−3 days | null |
+| N9 | A1 | BOOKING | B5 | IN_APP | Your booking was not accepted | T−3 days + 10 minutes | null |
 
 - The inbox shows only IN_APP rows. Unread: A1 has 2, A2 has 1, A3 has 1. N4 and N6 check that email rows stay hidden.
 - N1: `event_version` = 1, `favorite_instance_id` = F1.
-- `content_snapshot`: title, body and the details of the notice (PR #62, §3.1). N1 also has the link
+- `content_snapshot`: title, body and the details of the notice (PR #62, §3.1), with the payout state at that moment:
+  PENDING for N7 and N9, SUCCEEDED for N8. N1 also has the link
   `/search?cityId=VN-HCM`.
 - `dedupe_key` starts with the customer and the channel (PR #62, §4). `{A1}` and `{B7}` stand for the full IDs:
 
@@ -497,8 +507,8 @@ for EMAIL (agreed in PR #51; the column is added to the data dictionary by PR #5
 
 | `rank` | Provider | `overall_rating` | `nightly_amount_minor` | Room |
 |---|---|---|---|---|
-| 1 | P2 | 4.25 | 950000 VND | Bunk Bed, `BUNK` |
-| 2 | P1 | 3.96 | 1800000 VND | Single/Twin Bed, `SINGLE_TWIN` |
+| 1 | P2 | 4.25 | 3700 USD | Bunk Bed, `BUNK` |
+| 2 | P1 | 3.96 | 7000 USD | Single/Twin Bed, `SINGLE_TWIN` |
 
 `provider_id`: from §4.2. `logo_url`: null.
 
@@ -533,7 +543,7 @@ With these 5, all 32 tables of the data dictionary are covered.
 
 | # | Question | Answer | Still open |
 |---|---|---|---|
-| Q1 | Which provider, room and Premium package IDs? | Our proposal (§4.2) and `pkg_seed_p4_10`: the fake Provider Portal uses them (PR #68) | **Team 11**, through Ngọc Tài: can they use them too? If an ID changes, change §4.2 and calculate its shard again |
+| Q1 | Which provider, room and Premium package IDs? | Our provider IDs, and Team 11's own room IDs, package ID and USD prices (their answer B1, 21 Dec): see §4.2 and §5.1 | Nothing. If a provider ID changes, change §4.2 and calculate its shard again |
 | Q2 | Which `bookingRef` and `quoteId`? | `bkg_seed_bNN` and `qte_seed_bNN` (Ngọc Tài, card #32) | **Team 11**, through Ngọc Tài: can they load the same bookings? Without them, cancelling or reviewing a seeded booking fails in the joint test |
 | Q3 | bcrypt or Argon2id, and in which format? | Argon2id (PR #49), stored as `$argon2id$…` without `{argon2}` in front (Kiếm Minh, PR #69) | Nothing |
 | Q4 | Is there a Google test account? | No answer yet, so a placeholder is used | **Ngọc Tài**: is the placeholder enough? A real person's Google ID or email must not be in Git |

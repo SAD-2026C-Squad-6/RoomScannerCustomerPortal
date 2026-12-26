@@ -1,20 +1,20 @@
 # Internal Meeting #6 — 11 Dec 2026 (Fri)
 
 **Type:** Internal CP team meeting (TW-S04)
-**Present:** _to confirm_
+**Present:** Huỳnh Ngọc Tài, Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (all members)
 **Logged by:** Huỳnh Ngọc Tài _(notes only — no recording)_
 **Focus:** what we learned from the lecturer interview (Milestone 1 viva, 9 Dec) and what it changes in our Sprint 2 design work
 
 ## Stand-up (Did / Do / Blocks — TW-S04)
 
-_Each member confirms or corrects their row._
+_Rows checked against the board and the PRs on 16 Dec._
 
 | Member | Did | Do | Blocks |
 |---|---|---|---|
 | Ngọc Tài | Repo layout and README with branch and commit rules (#25, PR #48); docker-compose for the data stores (#28); contracts updated after the squad meeting with Team 11 | Backend skeleton (#26); payment port DTOs (#33); Kafka freeze (#37); fake PP responder plan (#39); review Minh's and Edward's PRs | — |
 | Kiếm Minh | Opened PRs for the security plan (#40), Google SSO (#41), WebSocket plan (#42), rating read (#36) and Kafka hosting (#38) | Dev profile with a fake signed-in user (#29); answer review comments | — |
 | Edward | Frontend skeleton (#27, PR #47); opened PRs for CI (#31), Premium & events DTOs (#34), payment/Premium pages (#43), account pages and layout (#44) | Rename the search fields in PR #47 to the new contract; answer review comments | — |
-| Nhật Anh | _to confirm_ | Seed-data plan (#32); notifications DTOs (#35); search/booking pages (#45); reviews/events/notifications pages (#46); review PR #47 | _to confirm_ |
+| Nhật Anh | Reviewing Edward's frontend skeleton (#27, PR #47; review posted 12 Dec) | Seed-data plan (#32); notifications DTOs (#35); search/booking pages (#45); reviews/events/notifications pages (#46); review PR #47 | Less time this week: busy with the family business at home |
 
 ## Insights from the lecturer interview
 

@@ -7,14 +7,14 @@
 
 ## Stand-up (Did / Do / Blocks — TW-S04)
 
-_Each member confirms or corrects their row._
+_Rows checked against the board, the PRs and the contribution tracker on 16 Dec._
 
 | Member | Did | Do | Blocks |
 |---|---|---|---|
-| Ngọc Tài | Reviewed PRs #49, #50, #51, #52, #57; approved and merged #53 (Kafka hosting) and #58 (account/profile addendum) | Backend skeleton (#26); docker-compose (#28); payment port (#33); Kafka freeze (#37); fake PP plan (#39) | — |
+| Ngọc Tài | Reviewed PRs #49, #50, #51, #52, #57; approved and merged #53 (Kafka hosting) and #58 (account/profile addendum) | Backend skeleton (#26); docker-compose (#28); `BookingPaymentApi.paySubscription` for Premium (#33, first titled "payment port"); Kafka freeze (#37); fake PP plan (#39) | — |
 | Kiếm Minh | Kafka hosting plan merged (#38, PR #53); account/profile addendum merged (PR #58); fixes pushed on #49, #50, #51 | Answer review comments on #49 – #52; dev profile with a fake signed-in user (#29, needs #26) | #29 waits for the backend skeleton (#26) |
 | Edward | Reviewed #49 and #50 | Premium & events interface (#34, PR #57); payment/Premium pages (#43, PR #55, retarget to `dev`); account pages (#44) | — |
-| Nhật Anh | Search results and my-bookings pages started on the #45 branch | Seed-data plan (#32) then loader (#30); notifications interface (#35); #45 and #46 page docs; second reviews on #52 and #57 | _to confirm_ |
+| Nhật Anh | Search results and my-bookings pages started on the #45 branch | Seed-data plan (#32) then loader (#30); notifications interface (#35); #45 and #46 page docs; second reviews on #52 and #57 | #30 (seed loader) waits for his #32 plan and for the backend skeleton (#26), which picks the migration tool |
 
 ## Topics discussed
 
@@ -40,7 +40,7 @@ Roles — **Owner** = who assigned the task · **Assignee(s)** = who does it · 
 
 | Task | Card / PR | Owner | Assignee(s) | Reviewer |
 |---|---|---|---|---|
-| Backend skeleton, docker-compose, payment port, Kafka freeze, fake PP plan | #26, #28, #33, #37, #39 | Ngọc Tài | Ngọc Tài | Kiếm Minh (#33: Edward) |
+| Backend skeleton, docker-compose, `BookingPaymentApi.paySubscription` (first titled "payment port"), Kafka freeze, fake PP plan | #26, #28, #33, #37, #39 | Ngọc Tài | Ngọc Tài | Kiếm Minh (#33: Edward) |
 | Answer review comments; dev profile with a fake signed-in user | #49 – #52, #29 | Ngọc Tài | Kiếm Minh | Ngọc Tài |
 | Premium & events interface (backend) | #34, PR #57 | Ngọc Tài | Edward | Ngọc Tài (second review: Nhật Anh, Premium eligibility) |
 | Payment/Premium and account pages | #43, #44 | Ngọc Tài | Edward | Nhật Anh |

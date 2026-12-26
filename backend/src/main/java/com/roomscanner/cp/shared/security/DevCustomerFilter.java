@@ -22,7 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 /** Temporary adapter for the customer HTTP routes in #40. Never issues a token or creates a session. */
 final class DevCustomerFilter extends OncePerRequestFilter {
 
-    private static final Set<String> SESSION_COOKIES = Set.of("__Host-rs-refresh", "rs-refresh", "JSESSIONID");
+    private static final Set<String> SESSION_COOKIES = Set.of("__Host-rs-refresh", "rs-refresh", "rs-refresh-dev", "JSESSIONID");
     // Only contracted customer routes qualify. Variable segments are single, unencoded IDs.
     private static final String ID = "[a-zA-Z0-9_-]+";
     private static final Set<String> LOOPBACK = Set.of("127.0.0.1", "::1", "0:0:0:0:0:0:0:1");
@@ -84,6 +84,7 @@ final class DevCustomerFilter extends OncePerRequestFilter {
             unavailable(response);
             return;
         }
+        request.setAttribute(DevCustomerFilter.class.getName(), customerId);
         Principal customer = customerId::toString;
         chain.doFilter(new HttpServletRequestWrapper(request) {
             @Override

@@ -4,7 +4,8 @@
 **Builds on:** `docs/infra/37-kafka-topics-freeze.md` (topics, envelope, keys, resends, permissions) and
 `docs/infra/38-kafka-hosting-plan.md` §4 and §6 (isolation rules). Message bodies: `docs/api-contract/Team12_API_Contract_External.md` §4–§7.
 
-**Why:** Team 11's broker is planned for Fri 18 Dec and real messages for 22 – 31 Dec (#37 §2). Our Kafka code (Partner
+**Why:** Team 11's broker is only reachable at the demo (their answer, 16 Dec), so each of us develops against a local one;
+real messages with Team 11 wait for a joint test (date to agree). Our Kafka code (Partner
 client, outcome handling, rating replies, event notifications) has to be written and tested before that. The fake PP
 plays Team 11's part on a **local broker on your own machine**, with fixed test data, so each of us can run the whole
 CP side alone.

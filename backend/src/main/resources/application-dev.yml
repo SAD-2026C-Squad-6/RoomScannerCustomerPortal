@@ -1,0 +1,7 @@
+# Extra settings for the dev profile only (SPRING_PROFILES_ACTIVE=dev).
+
+spring:
+  flyway:
+    locations:
+      - classpath:db/migration/core   # the tables, as in application.yml
+      - classpath:db/seed/core        # test data (#30), never loaded outside dev

@@ -3,4 +3,6 @@
 export { ActivationStatus } from './ui/ActivationStatus'
 export { LoginForm } from './ui/LoginForm'
 export { RegisterForm } from './ui/RegisterForm'
+export { SignOutStatus } from './ui/SignOutStatus'
 export { SsoResult } from './ui/SsoResult'
+export { UserMenu } from './ui/UserMenu'

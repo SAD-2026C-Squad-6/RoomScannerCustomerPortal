@@ -1,6 +1,6 @@
 # Premium pays through the Booking & payment API ("Pay subscription") — interface, DTOs and dev stub (#33)
 
-**Card:** #33 ("payment port used by Premium") · **Owner:** Ngọc Tài · **Reviewer:** Edward
+**Card:** #33 ("`BookingPaymentApi.paySubscription` used by Premium"; first titled "payment port") · **Owner:** Ngọc Tài · **Reviewer:** Edward
 **Sources:** BE component diagram "BE - Booking and Payment" (`docs/diagram/BE docs/BE-component-diagrams.md` §3:
 lines 4–16, decisions B3–B6, B10); Edward's Premium & events interface (`docs/backend/34-premium-events-interface.md`,
 PR #57: §4.3 `PremiumApi`, §4.4 what Premium needs); API contract Internal 5a (`POST /subscriptions`) and 7i (Stripe
@@ -11,7 +11,7 @@ external interface, the **Booking & payment API** ("Pay subscription", component
 payment tells Premium the result later through `PremiumApi` ("Activate Premium", line 14; decision B10). This doc
 fixes that call so Edward can build Premium now, against a stub, while the real Stripe side is built separately.
 
-**Names follow the M1 diagram:** the card calls it a "payment port"; in code it is the module entry
+**Names follow the M1 diagram:** the card was first planned as a "payment port"; in code it is the module entry
 `BookingPaymentApi` with the method `paySubscription`, so the code reads the same as the diagram. It is the module's
 **only** door (BE-M03): Review's "Check eligibility" (line 17) is added to the same interface by the review card.
 
@@ -253,14 +253,17 @@ Premium keeps a normal constructor parameter `BookingPaymentApi bookingPaymentAp
 
 ## 6. The dev stub
 
+> **Replaced in #79 part 2.** The stub and the fallback below are gone. `dev` now has a pretend Stripe that works for
+> bookings too and saves real `payment_attempt` rows. The settings are the same. See
+> [79-pr2-stripe-plan.md](79-pr2-stripe-plan.md) §2 (D3).
+
 So Edward can build and demo the whole Premium flow before Stripe is wired, and before anyone needs a Stripe
 account or `stripe listen`:
 
 ```java
 // bookingpayment/service/DevBookingPaymentApiStub.java
 @Service
-@Profile("dev")                                                              // never in the deployed build
-@ConditionalOnProperty(name = "cp.payment.stub", havingValue = "true", matchIfMissing = true)
+@Conditional(DevPaymentStubCondition.class)   // only `dev` alone, and cp.payment.stub not false
 class DevBookingPaymentApiStub implements BookingPaymentApi { ... }
 ```
 
@@ -273,9 +276,13 @@ class DevBookingPaymentApiStub implements BookingPaymentApi { ... }
 | Writes nothing | No `payment_attempt` rows: there was no payment. |
 
 - `cp.frontend-url` defaults to `http://localhost:5173` (the Vite dev server).
-- **The deployed build can never grant free Premium:** the stub only exists when the `dev` profile is active (#29
-  adds that profile), and the real implementation is the only `BookingPaymentApi` otherwise. To try real Stripe sandbox
-  payments locally, set `cp.payment.stub=false` and run `stripe listen` (B4).
+- **The deployed build can never grant free Premium:** the stub only exists when `dev` is the **only** active profile
+  (the same rule as the dev customer, #29, and the #73 stubs). `@Profile("dev")` is not enough, because it also matches
+  `dev,prod` and a default profile of `dev` (found in the #72 review). To try real Stripe sandbox payments locally, set
+  `cp.payment.stub=false` and run `stripe listen` (B4).
+- **Every other case gets a fallback** until #79 lands: `UnavailableBookingPaymentApi` refuses every payment with
+  `502 PAYMENT_GATEWAY_UNAVAILABLE` (§4.4). So the app still starts without `dev` (CI, Docker, #84's constructor
+  parameter) and nothing is ever granted. #79 replaces both the stub and the fallback.
 - The stub stands in for the **whole** `BookingPaymentApi`. When the review card adds "Check eligibility" (line 17),
   the stub answers it too (e.g. "eligible"), or the stub is dropped once the real Payment service exists.
 

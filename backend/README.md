@@ -6,13 +6,15 @@ PostgreSQL with Flyway, two Redis servers, RustFS (S3-compatible) for avatars. C
 New to the structure? Read [docs/setup/backend-skeleton-guide.md](../docs/setup/backend-skeleton-guide.md) first:
 it explains the modules, layers, errors, migrations and tests with a worked example.
 
-## Run it
+## Run the backend on the host
+
+For the full Docker stack run `docker compose up -d --build` in `infra/` after copying the example environment once. To run Java on the host instead, stop any Compose application containers first, then follow these steps.
 
 1. **Start the data stores** (needs Docker Desktop, see [docs/setup/docker-guide.md](../docs/setup/docker-guide.md)):
    ```bash
    cd infra
    cp .env.example .env        # first time only
-   docker compose up -d
+   docker compose up -d core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init
    ```
 2. **Make sure Java 25 is used:** `java -version` must say 25. If not, set `JAVA_HOME` to your JDK 25 folder
    for this terminal, e.g. in Git Bash:
@@ -29,7 +31,7 @@ it explains the modules, layers, errors, migrations and tests with a worked exam
 4. **Check it:**
    - http://localhost:8080/actuator/health shows `UP` for `db`, `redis` (auth + cache) and `objectStore`.
      If one is `DOWN`, that store isn't running: check `docker compose ps` in `infra/`.
-   - http://localhost:8080/countries returns `{"countries":[...]}` (empty until the seed loader, #30).
+   - http://localhost:8080/countries returns `{"countries":[...]}` with all 249 countries.
 
 The settings in [application.yml](src/main/resources/application.yml) default to the values in
 `infra/.env.example`. If you changed a port in your `infra/.env`, set the same environment variable before
@@ -37,6 +39,87 @@ starting the backend (e.g. `CORE_DB_PORT=5442`).
 
 **Without the compose stack:** run `TestCpBackendApplication` (in `src/test/java`) from your IDE. It starts a
 throwaway PostgreSQL in Docker for you. Redis and the object store will show `DOWN` in health.
+
+## Start with test data
+
+In the `dev` profile, Flyway also loads the test data in
+[src/main/resources/db/seed/core/](src/main/resources/db/seed/core/): accounts, bookings, events, notifications.
+Any other profile loads only the tables and the lists that every profile needs: countries, currencies and cities
+(migration `V202612181500__reference_data.sql`).
+
+```bash
+SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
+# PowerShell: $env:SPRING_PROFILES_ACTIVE = "dev"; .\mvnw.cmd spring-boot:run
+```
+
+- **Accounts:** for example `liv.parker@example.com` (bookings in every state), `premium@example.com`,
+  `expired@example.com` and `admin@example.com`. Password: `Str0ng!pass`. The full list, with what each one is for, is in
+  the [seed-data plan](../docs/data/32-seed-data-plan.md) §1.
+- **In `dev` you are already signed in as `liv.parker@example.com`.** Real login comes with #82.
+- **Dates count from the day of loading** and get old, and rows that already exist are never updated. To start fresh, run
+  `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
+- **Changing a seed file:** give every row a fixed id and end every `INSERT` with `ON CONFLICT DO NOTHING`. Then change the
+  numbers in `SeedDataTest` too.
+- **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
+  refuses to start on a database where an applied migration has changed.
+
+## Try search
+
+Guests may call these three, so no sign-in is needed (#80). Search and room lists come from the partner (PP) stub
+until the Kafka link in Sprint 4. The stub holds the seed providers, and it refuses a check-in in the past, so pick
+dates after today:
+
+```bash
+curl http://localhost:8080/cities
+curl "http://localhost:8080/search?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12&amenities=FREE_WIFI,KITCHEN"
+curl "http://localhost:8080/providers/a0000000-0000-4000-8000-000000000004/rooms?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12"
+```
+
+- **The answer is PP's, unchanged:** same order, same fields, `nextCursor` for the next page (`pageSize` always 20,
+  contract §4, may be left out). CP checks only the shape: `cityId`, `checkIn` and `checkOut` are required. The date
+  rules are PP's.
+- **When PP fails:** no answer within 5 s gives `504 PARTNER_TIMEOUT`; PP's 401 or 5xx gives `502 PARTNER_UNAVAILABLE`;
+  the stub never fails like this, so `SearchServiceTest` covers these cases. PP's `INVALID_REQUEST` (e.g. a check-in in
+  the past) becomes `400 VALIDATION_FAILED` with PP's message and details; PP's 404 passes through unchanged.
+- **Speed limit:** 60 calls a minute per address to these three paths, then `429 SEARCH_RATE_LIMITED` with
+  `Retry-After`. To see it, start with a limit of 3 (`CP_SEARCH_GUEST_LIMIT=3 ./mvnw spring-boot:run`, PowerShell:
+  `$env:CP_SEARCH_GUEST_LIMIT = "3"`) and call `/cities` four times. Behind nginx (the Docker stack) the
+  visitor's own address is counted; an `X-Forwarded-For` header sent straight to the backend is ignored.
+
+## Try a payment
+
+**Without Stripe (the `dev` profile).** Nothing to set up. Payments for bookings and Premium go straight to the result page
+and succeed after 3 seconds. Set `CP_PAYMENT_STUB_OUTCOME=FAILED` to see a declined card instead.
+
+**With Stripe's real test page.** Test mode only: no money moves, and the backend refuses to start with a live key.
+
+1. Install the Stripe CLI once: `winget install Stripe.StripeCli`, open a new terminal, then `stripe login`.
+2. Leave this running. It passes Stripe's messages to your PC and prints a secret that starts with `whsec_`:
+   ```bash
+   stripe listen --events checkout.session.completed,checkout.session.expired,payment_intent.payment_failed --forward-to localhost:8080/webhooks/stripe
+   ```
+3. Start the backend with your own keys (ask Tài for a test key; never commit one):
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE = "dev"
+   $env:CP_PAYMENT_STUB = "false"
+   $env:STRIPE_SECRET_KEY = "sk_test_..."
+   $env:STRIPE_WEBHOOK_SECRET = "whsec_..."
+   .\mvnw.cmd spring-boot:run
+   ```
+
+In the Docker stack, put `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `infra/.env` instead. Without them, payments
+answer `502 PAYMENT_GATEWAY_UNAVAILABLE`.
+
+| Test card (any future date, any CVC) | Result |
+|---|---|
+| `4242 4242 4242 4242` | paid |
+| `4000 0000 0000 9995` | declined: insufficient funds |
+| `4000 0000 0000 0069` | declined: expired card |
+| `4000 0000 0000 0127` | declined: wrong CVC |
+
+A page closes when the 15-minute price hold ends (Premium: 30 minutes). If `stripe listen` was off, the backend asks Stripe
+itself at that moment, so a paid booking is still recorded. How it works:
+[79-pr2-stripe-plan.md](../docs/backend/79-pr2-stripe-plan.md) §3.
 
 ## Build and test
 
@@ -110,6 +193,8 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
 - Codes the handler uses on its own: `VALIDATION_FAILED` (400), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404),
   `METHOD_NOT_ALLOWED` (405, with the `Allow` header), `INTERNAL_ERROR` (500; the cause goes to the log, never to
   the response).
+- Codes for a failing partner, in `CommonErrorCodes`: `PARTNER_TIMEOUT` (504) and `PARTNER_UNAVAILABLE` (502). Search
+  uses them; quotes can too.
 - **When the client must wait** (423 `ACCOUNT_LOCKED`, throttling): `throw new ApiException(...).retryAfter(duration);`
   adds `Retry-After` in seconds.
 
@@ -124,7 +209,7 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
   applied one changed. Add a new migration instead.
 - Column names and types follow the data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`).
   For `char(n)` columns add `@JdbcTypeCode(SqlTypes.CHAR)` on the entity field (see `Country`).
-- Seed/test rows are not migrations; they belong to the seed loader (#30).
+- Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` loads.
 - The review shards have their own databases and are opened by the review module (BE-M07), not here.
 
 ## Redis and the object store
