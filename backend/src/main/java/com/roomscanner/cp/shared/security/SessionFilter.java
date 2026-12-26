@@ -37,7 +37,7 @@ final class SessionFilter extends OncePerRequestFilter {
             throws IOException, ServletException {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         boolean write = !Set.of("GET", "HEAD", "OPTIONS").contains(request.getMethod());
-        boolean service = Set.of("/webhooks/stripe", "/booking-outcomes").contains(path);
+        boolean service = BrowserSecurity.stripeWebhook(request);
         String origin = request.getHeader("Origin");
         if (!service && (write || (origin != null && path.equals("/auth/csrf"))) && !keys.origin().equals(origin)) {
             BrowserSecurity.error(mapper, response, 403, "CSRF_INVALID");
