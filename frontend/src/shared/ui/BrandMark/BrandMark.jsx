@@ -1,4 +1,4 @@
-// Common UI (FE-M01): the RoomScanner mark, an arch with a diamond keystone (the same arch as the entrance gate).
+// Common UI (FE-M01): the RoomScanner mark, an arch with a diamond keystone.
 export function BrandMark({ size = 26 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
