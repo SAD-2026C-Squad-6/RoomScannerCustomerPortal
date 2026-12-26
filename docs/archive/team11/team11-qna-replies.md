@@ -1,6 +1,9 @@
 # Team 12 (Customer Portal): our replies to Team 11's answers
 
-**Replied:** 22 Dec 2026, updated 24 Dec · **To:** Team 11's answers of 21 Dec and Hùng's chat of 22 Dec
+> **Archived 26 Dec 2026.** Kept as the record of what each team wrote. The result is in
+> [`team11-agreements.md`](../../team11-agreements.md): use that one.
+
+**Replied:** 22 Dec 2026, updated 24 Dec · **To:** Team 11's answers of 21 Dec and your chat of 22 Dec
 
 Thanks for the answers. Everything you said "yes" to is fine with us as written, except the REST parts (see D1). Below are
 the points where you asked us for a change or an answer. Each one repeats what you asked, so you don't need the questions
@@ -28,7 +31,7 @@ file open; the numbers are only there if you want to look something up.
   - `keyword` is optional, 1 to 100 characters.
   - `providerTypes`: `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY`.
   - `roomTypes`: `BUNK`, `SINGLE_TWIN`, `DOUBLE`.
-  - `amenities`, now only four (Hùng, 22 Dec): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`.
+  - `amenities`, now only four (your chat of 22 Dec): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`.
   - `checkIn` is not before today in the city's time zone, `checkOut` is after `checkIn`, and a stay is at most 30 nights.
   - `pageSize` is 1 to 50, default 20.
 - **Our reply:** OK to all of them. We drop `PRIVATE_BATHROOM`, `AIR_CONDITIONING` and `DISABLED_FACILITIES` from our

@@ -32,7 +32,7 @@ class StripeGatewayTest {
     private static final UUID KEY = UUID.fromString("0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e");
     private static final PageRequest REQUEST = new PageRequest(KEY, new Money(12_600, "USD"), "Double Bed at Bondi",
             "http://front/ok", "http://front/cancelled", Instant.ofEpochSecond(1_800_000_000),
-            Map.of("purpose", "BOOKING", "orderId", "o-1"));
+            Map.of("purpose", "BOOKING", "cpOrderId", "o-1"));
 
     private record Call(String method, String path, String key, String body) {}
 
@@ -87,8 +87,8 @@ class StripeGatewayTest {
                 "line_items[0][quantity]=1", "line_items[0][price_data][unit_amount]=12600",
                 "line_items[0][price_data][currency]=usd",
                 "line_items[0][price_data][product_data][name]=Double Bed at Bondi",
-                "metadata[purpose]=BOOKING", "metadata[orderId]=o-1",
-                "payment_intent_data[metadata][purpose]=BOOKING", "payment_intent_data[metadata][orderId]=o-1");
+                "metadata[purpose]=BOOKING", "metadata[cpOrderId]=o-1",
+                "payment_intent_data[metadata][purpose]=BOOKING", "payment_intent_data[metadata][cpOrderId]=o-1");
         // Otherwise Stripe offers the visitor's own currency first: a customer in Vietnam saw dong instead of $100.
         assertThat(call.body().split("&")).contains("adaptive_pricing[enabled]=false");
         assertThat(call.body()).containsPattern("allowed_payment_method_types\\[0]=card");

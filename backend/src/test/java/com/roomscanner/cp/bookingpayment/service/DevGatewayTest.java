@@ -1,6 +1,7 @@
 package com.roomscanner.cp.bookingpayment.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.inOrder;
@@ -80,6 +81,14 @@ class DevGatewayTest {
     void aPageFromBeforeARestartIsExpired() {
         assertThat(gateway(DevGateway.Outcome.PAID).read("cs_dev_old").status()).isEqualTo(Status.EXPIRED);
         assertThat(gateway(DevGateway.Outcome.PAID).close("cs_dev_old").status()).isEqualTo(Status.EXPIRED);
+    }
+
+    /** The database still has a page of the real Stripe: only Stripe knows whether it was paid (Minh, #150 review). */
+    @Test
+    void aPageOfTheRealStripeIsNeverCalledExpired() {
+        DevGateway gateway = gateway(DevGateway.Outcome.PAID);
+        assertThatThrownBy(() -> gateway.read("cs_test_1")).isInstanceOf(PaymentGateway.GatewayUnavailable.class);
+        assertThatThrownBy(() -> gateway.close("cs_test_1")).isInstanceOf(PaymentGateway.GatewayUnavailable.class);
     }
 
     private DevGateway gateway(DevGateway.Outcome outcome) {

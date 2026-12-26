@@ -41,6 +41,9 @@ class OrderFlowTest {
     private static final String HARBORVIEW = "a0000000-0000-4000-8000-000000000003";
     private static final String BONDI = "a0000000-0000-4000-8000-000000000004";
     private static final String SAIGON = "a0000000-0000-4000-8000-000000000001";
+    private static final String HARBORVIEW_ROOM = "b0000000-0000-4000-8000-000000000003"; // 78.00 USD a night
+    private static final String BONDI_ROOM = "b0000000-0000-4000-8000-000000000004"; // 160.00 USD a night
+    private static final String LAST_ROOM = "b0000000-0000-4000-8000-000000000099"; // only one left
 
     @DynamicPropertySource
     static void authRedis(DynamicPropertyRegistry properties) {
@@ -75,7 +78,7 @@ class OrderFlowTest {
     void standardCustomerGetsADraft() throws Exception {
         int before = draftsOf(A1);
 
-        mvc.perform(liv().post("/orders").content(order(HARBORVIEW, "room-harborview-twin", 1, 2)))
+        mvc.perform(liv().post("/orders").content(order(HARBORVIEW, HARBORVIEW_ROOM, 1, 2)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.membershipAtQuote").value("STANDARD"))
@@ -84,33 +87,33 @@ class OrderFlowTest {
                 .andExpect(jsonPath("$.nights").value(2))
                 .andExpect(jsonPath("$.timeZone").value("Australia/Sydney"))
                 .andExpect(jsonPath("$.price.discount.amount").value(0))
-                .andExpect(jsonPath("$.price.total.amount").value(24_000))
-                .andExpect(jsonPath("$.price.total.currency").value("AUD"));
+                .andExpect(jsonPath("$.price.total.amount").value(15_600))
+                .andExpect(jsonPath("$.price.total.currency").value("USD"));
 
         assertThat(draftsOf(A1)).isEqualTo(before + 1);
     }
 
     @Test
     void premiumCustomerGetsTheTenPercentPackage() throws Exception {
-        mvc.perform(premium().post("/orders").content(order(BONDI, "room-bondi-double", 1, 2)))
+        mvc.perform(premium().post("/orders").content(order(BONDI, BONDI_ROOM, 1, 2)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.membershipAtQuote").value("PREMIUM"))
-                .andExpect(jsonPath("$.price.subtotal.amount").value(49_000))
-                .andExpect(jsonPath("$.price.discount.amount").value(4_900))
-                .andExpect(jsonPath("$.price.total.amount").value(44_100));
+                .andExpect(jsonPath("$.price.subtotal.amount").value(32_000))
+                .andExpect(jsonPath("$.price.discount.amount").value(3_200))
+                .andExpect(jsonPath("$.price.total.amount").value(28_800));
 
         entities.flush();
         assertThat(jdbc.queryForObject("""
                 SELECT discount_package_id FROM booking_order
                 WHERE customer_id = ?::uuid AND status = 'DRAFT' AND quote_id LIKE 'qte_dev_%'
-                """, String.class, A2)).isEqualTo("pkg_seed_p4_10");
+                """, String.class, A2)).isEqualTo("c0000000-0000-4000-8000-000000000004");
     }
 
     @Test
     void soldOutRoomIs409() throws Exception {
         int before = draftsOf(A1);
 
-        mvc.perform(liv().post("/orders").content(order(SAIGON, "room-last-one", 2, 2)))
+        mvc.perform(liv().post("/orders").content(order(SAIGON, LAST_ROOM, 2, 2)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INSUFFICIENT_AVAILABILITY"));
 
@@ -119,7 +122,7 @@ class OrderFlowTest {
 
     @Test
     void invalidBodyIs400() throws Exception {
-        mvc.perform(liv().post("/orders").content(order(HARBORVIEW, "room-harborview-twin", 0, 2)))
+        mvc.perform(liv().post("/orders").content(order(HARBORVIEW, HARBORVIEW_ROOM, 0, 2)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.details[0].field").value("quantity"));
@@ -127,7 +130,7 @@ class OrderFlowTest {
 
     @Test
     void nobodySignedInIs401EvenWithAValidCsrfToken() throws Exception {
-        mvc.perform(SeedBrowser.anonymous(mvc).post("/orders").content(order(HARBORVIEW, "room-harborview-twin", 1, 2)))
+        mvc.perform(SeedBrowser.anonymous(mvc).post("/orders").content(order(HARBORVIEW, HARBORVIEW_ROOM, 1, 2)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ACCESS_TOKEN_INVALID"));
     }
@@ -137,7 +140,7 @@ class OrderFlowTest {
         SeedBrowser liv = liv();
         int before = draftsOf(A1);
 
-        mvc.perform(liv.postWithoutCsrf("/orders").content(order(HARBORVIEW, "room-harborview-twin", 1, 2)))
+        mvc.perform(liv.postWithoutCsrf("/orders").content(order(HARBORVIEW, HARBORVIEW_ROOM, 1, 2)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
 
