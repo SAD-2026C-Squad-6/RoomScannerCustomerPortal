@@ -404,7 +404,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `event_version` | `bigint` |  | yes | event version shown |
 | `channel` | `text` |  |  | 'IN_APP' | 'EMAIL' |
 | `content_snapshot` | `jsonb` |  |  | Plain text title and body plus kind-specific details (EVENT, including city search link, BOOKING or SUBSCRIPTION). Suggestions remain separate. Use favorite_instance_id and event_version for private delivery checks. Keep correlation data out of the public DTO. |
-| `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
+| `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `CANCEL_REFUSED:{commandId}` (a refused cancellation, which has no new PP version), `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
 | `delivery_status` | `text` |  |  | PENDING / SENT / FAILED / SUPPRESSED; delivery handling, not proof of browser display |
 | `published_at` | `timestamptz` |  | yes | Immutable on authorized IN_APP save, visible on commit. NULL for EMAIL. Timing proposed in #35/#42. ERD pending. |
 | `created_at` | `timestamptz` |  |  | now() |
@@ -1103,7 +1103,7 @@ Shared decisions agreed between Team 12 and Group 11 on 2026-11-27. Full list wi
 
 **Also decided (no table change):** top 2 event suggestions = highest `overallRating`, then more reviews, then name, unrated providers fill the gaps (11 Dec); a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../api-contract/PP-Agreement/CP-PP-Agreement.md).
 
-**Still open:** the error format (B9), the squad code and both base URLs. None of them changes a table.
+**Still open:** both base URLs (the error format was agreed on 3 Dec, and Group 11's channel names replaced the squad code). Neither changes a table.
 
 
 ---

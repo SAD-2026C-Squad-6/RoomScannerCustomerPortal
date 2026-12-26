@@ -165,20 +165,38 @@ are separate `@Transactional` methods on another bean (or a `TransactionTemplate
 - **New error code:** `502 PAYMENT_GATEWAY_UNAVAILABLE` on `POST /subscriptions` (and on `POST /payments`, 7b, for the
   same reason). It needs adding to the Internal contract (contract sync).
 
-### 4.5 A purchase that never opened a Stripe page
+### 4.5 A purchase with no recorded Stripe page
 
 **This rule is for Premium only.** A booking order has its own attempt, and several bookings can be paid at the same
 time.
 
-After a 502 there is no Stripe session, so `checkout.session.expired` never comes for it. If the customer loses the
-Idempotency-Key (it lives in `sessionStorage`; closing the tab is enough), they could be stuck behind
-`409 PAYMENT_IN_PROGRESS` for good. So a pending purchase only blocks while it can still be paid:
+A 502 means **CP has no confirmed Stripe page** for the purchase. It does not prove that Stripe has none: the answer
+may have been lost after Stripe created the session (§4.3). Either way CP may never hear `checkout.session.expired`
+for it, and if the customer loses the Idempotency-Key (it lives in `sessionStorage`; closing the tab is enough), they
+could be stuck behind `409 PAYMENT_IN_PROGRESS` for good. So a pending purchase only blocks while it can still be paid,
+or while CP doesn't know yet whether it was paid. What CP can see is whether it recorded a page:
+**`premium_subscription.checkout_opened_at`** is set when Premium receives the checkout link, before the link goes back
+to the browser (`markCheckoutOpened`, #84).
 
-- **Premium (#34 §4.2, Edward):** a `PENDING_PAYMENT` row blocks a new purchase only while
-  - its `checkoutExpiresAt` is in the future, or
-  - it has no Stripe page yet and was created **less than 35 minutes ago**.
+- **Premium (#34 §4.2, Edward; built in #84):** a `PENDING_PAYMENT` row blocks a new purchase
+  - **if `checkout_opened_at` is set:** until the payment result is known: paid (`activate`), or Stripe confirms the
+    page expired unpaid (`checkout.session.expired` → `recordFailure`). A past `checkoutExpiresAt` alone proves
+    nothing: the customer can pay at minute 29 and the webhook arrive at minute 36 (Minh's case, #70);
+  - **if `checkout_opened_at` is not set:** for **35 minutes** from its creation.
+- **Trying again with the same key** (built in #150):
 
-  An older one is marked `FAILED` (`checkout_not_opened`) and the new purchase starts.
+  | The purchase | What happens |
+  |---|---|
+  | Has a recorded page | Payment asks Stripe for that page again. |
+  | Has none, up to **3 minutes** after the first try (`OPEN_WITHIN`) | Payment asks Stripe with the same idempotency key and gets the same session if one was created. Premium records the link then. |
+  | Has none, **later than that** | The purchase ends at once: `FAILED` (`checkout_not_opened`), without a page. The customer never got a link, so nothing was paid, and a new key can start another purchase immediately. |
+
+- **Another key**, while a purchase without a page is still pending, gets the 409 until that purchase is 35 minutes old. Then
+  the old row is marked `FAILED` (`checkout_not_opened`) and the new purchase starts.
+- **"Unpaid" is never inferred from a timeout or a 502 alone.** A purchase **with** a recorded page ends only when Stripe says
+  so. One **without** can also end through the late retry above, another key after 35 minutes, or the sweep below.
+- **Test for #79 part 2 (lost response):** Stripe creates the session but the answer is lost (CP returns 502); the
+  retry with the same key within 3 minutes returns the same page and sets `checkout_opened_at`; no second session is created.
 - **Why 35, not 30:** the Stripe session (if Stripe did create one before a crash, §4.3) is created a moment *after*
   the row and lives 30 minutes. 35 minutes is safely past that, so a row Premium gives up on can never still be paid.
 - **Payment:** a sweep every 5 minutes marks attempts still `CREATED` (no `checkout_session_id`) more than 35 minutes
@@ -302,6 +320,10 @@ stub calls `PremiumApi`, so that PR either comes together with Edward's first `P
   `subscription_id` foreign key and makes §4.4 true.
 - §4.5 (new): a pending purchase only blocks while it can still be paid (35-minute rule), and a 5-minute sweep fails
   attempts left `CREATED`. Edward updates the 409 rule in #34 §4.2 to match.
+- §4.5 (22 Dec, Minh's #70 review): a purchase whose Stripe page was opened blocks until the payment result is known;
+  the 35 minutes only apply to a purchase with no page (as built in #84).
+- §4.5 (26 Dec, Minh's #70 review): the same key more than 3 minutes after a first try without a page ends the purchase at
+  once; the 35 minutes are for another key (as built in #150).
 
 ## 10. Follow-ups outside this card
 
