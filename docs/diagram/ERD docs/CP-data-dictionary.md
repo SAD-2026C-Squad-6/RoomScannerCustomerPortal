@@ -2,7 +2,7 @@
 
 **Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 15 Dec 2026 · Milestone 1 diagram in [`CP-diagram.drawio`](../CP-diagram.drawio), sheet "Shared ERD v6"
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
-The Milestone 2 definitions follow the [CP contracts](../../api-contract/Team12_API_Endpoints.md). See the [partner notes](../../api-contract/PP-Agreement/PP-agreement-notes.md) for earlier decisions. Diagram updates and database migrations are tracked separately.
+The Milestone 2 definitions follow the [CP contracts](../../api-contract/README.md). See the [partner notes](../../archive/api-contract/PP-agreement-notes.md) for earlier decisions. Diagram updates and database migrations are tracked separately.
 
 **Dictionary scope** · 24 core and 8 review-shard tables (**32 CP tables**, **265 CP columns**), 8 Provider Portal reference boxes and 71 relationships in the appendix. Each review-shard table is counted once.
 
@@ -1089,7 +1089,7 @@ PP owns these; they are not our tables. The shared ERD shows Group 11's real tab
 
 ## 13. Decisions with PP and open items
 
-Shared decisions agreed between Team 12 and Group 11 on 2026-11-27. Full list with SRS references: [`PP-agreement-notes.md`](../../api-contract/PP-Agreement/PP-agreement-notes.md).
+Shared decisions agreed between Team 12 and Group 11 on 2026-11-27. Full list with SRS references: [`PP-agreement-notes.md`](../../archive/api-contract/PP-agreement-notes.md).
 
 **Agreed (affects the model):**
 
