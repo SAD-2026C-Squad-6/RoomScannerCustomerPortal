@@ -10,8 +10,9 @@ import { UpgradePrompt } from './event-parts/UpgradePrompt'
 // One event (wireframe §09, second frame). The backend has no call for one event, so the list sends it along with the
 // link: { event, listQuery }. The browser keeps that on a reload. A link opened from somewhere else has no event:
 // back to the list. `listQuery` holds the filters of the list, for the way back.
+// onPremiumRequired(): the backend said 403 PREMIUM_REQUIRED; the page then reloads the membership.
 
-export function EventDetails({ eventId }) {
+export function EventDetails({ eventId, onPremiumRequired }) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const { cityNameOf } = useEventCities()
@@ -32,6 +33,11 @@ export function EventDetails({ eventId }) {
   // it would bring them back.
   const saveFavorite = (_, isFavorite) => {
     if (isOpen.current) navigate(toEvent(eventId), { replace: true, state: { ...state, event: { ...event, isFavorite } } })
+  }
+
+  const askToUpgrade = () => {
+    setProblem('premiumRequired')
+    onPremiumRequired?.()
   }
 
   const isCancelled = event.status === 'CANCELLED'
@@ -66,7 +72,7 @@ export function EventDetails({ eventId }) {
                 event={event}
                 onChange={saveFavorite}
                 onGone={() => setProblem('gone')}
-                onPremiumRequired={() => setProblem('premiumRequired')}
+                onPremiumRequired={askToUpgrade}
               />
             )}
           </div>

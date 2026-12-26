@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Button, ErrorBox } from '../../../shared/ui'
 import { useEventCities } from '../hooks/useEventCities'
@@ -10,18 +10,23 @@ import { UpgradePrompt } from './event-parts/UpgradePrompt'
 
 // The regional events page (wireframe §09): the filters and the cards, or the upgrade message without Premium.
 // This component calls the hooks and puts the parts together.
+// onPremiumRequired(): the backend said 403 PREMIUM_REQUIRED; the page then reloads the membership.
 
 const EMPTY = {
   all: 'No upcoming events match your filters.',
   favorites: 'You have no favorite events yet.',
 }
 
-export function EventList() {
+export function EventList({ onPremiumRequired }) {
   const { view, cityId, from, fromDate, today, setFilter } = useEventFilters()
   const { search: listQuery } = useLocation() // "?cityId=AU-SYD": the details page needs it for the way back
   const { cities, cityNameOf } = useEventCities()
   const list = useEvents({ view, cityId, fromDate })
   const [isEventGone, setIsEventGone] = useState(false) // a favourite was refused: the event was cancelled meanwhile
+
+  useEffect(() => {
+    if (list.status === 'premiumRequired') onPremiumRequired?.()
+  }, [list.status, onPremiumRequired])
 
   const changeFilter = (name, value) => {
     setIsEventGone(false)
