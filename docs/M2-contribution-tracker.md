@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Fri 25 Dec 2026 (PR #148 merged; 24 Dec: PRs #97, #98, #113 and #143)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sat 26 Dec 2026 (PRs #114 and #141 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -204,7 +204,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) (PR #105) | Fri 18 Dec | Lead check ✓ 20 Dec | Review ✓ 21 Dec (approved) | | **Do** ✓ 21 Dec |
 | #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) (PR #95) | Sat 19 Dec | Lead check ✓ 20 Dec (ran the stack) | **Do** ✓ 21 Dec | Review ✓ 20 Dec (ran it in Compose; nginx pin suggested) | |
 | #84 | Premium subscriptions (Premium & events, part B) (PR #112) | Sat 19 Dec | Review ✓ 22 Dec (two rounds; 217 tests merged with `dev`); merged 23 Dec | | **Do** ✓ 23 Dec | |
-| #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages). Split in 3 PRs: part 1 orders + My Bookings (PR #114, opened 22 Dec), part 2 Stripe, part 3 booking command | Sun 20 Dec | **Do** (part 1 in review) | Review (BE) | Review (FE) | |
+| #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages). Split in 3 PRs: part 1 orders + My Bookings (PR #114, opened 22 Dec, merged 26 Dec), part 2 Stripe, part 3 booking command (both in Sprint 4) | Sun 20 Dec | **Do** (part 1 ✓ 26 Dec) | Review (BE) ✓ 26 Dec (approved) | Review (FE) ✓ 26 Dec (approved) | |
 | #80 | Search backend: cities, search, provider rooms (PP stub from #72; real `timeZoneOf`) (PR #110) | Sun 20 Dec | Lead check ✓ 21 Dec; merged 25 Dec | Review ✓ 25 Dec (three rounds; 291 tests with `dev`) | | **Do** ✓ 25 Dec |
 | #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) (PR #96) | Sun 20 Dec | Review (BE) ✓ 22 Dec (two review rounds; 199 tests merged with `dev`); merged 23 Dec | **Do** ✓ 23 Dec | Review (FE) ✓ 22 Dec (approved; #115 handles `AUTH_RATE_LIMITED`) | |
 | #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) (PR #97) | Sun 20 Dec | Review (BE) ✓ 24 Dec (approved) | **Do** ✓ 24 Dec | Review (FE) ✓ 24 Dec (approved) | |
@@ -246,11 +246,11 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #79 | Booking & payment core, part 2: Stripe payment, webhook, real `paySubscription`, the 5-minute sweep (carried; 2) (PR #150, in review) | Mon 28 Dec | **Do** | Review (BE) | Review (FE) | |
-| #117 | Partner link over Kafka: partner client replacing the PP stub, with the booking command (#79 part 3) (3) (PR #141 setup, PR #149 search, rooms and quotes, PR #151 paid bookings; all in review) | Mon 28 Dec | **Do** | Review | | |
+| #117 | Partner link over Kafka: partner client replacing the PP stub, with the booking command (#79 part 3) (3) (PR #141 setup, merged 26 Dec; PR #149 search, rooms and quotes, and PR #151 paid bookings, in review) | Mon 28 Dec | **Do** (part 1 ✓ 26 Dec) | Review (part 1 ✓ 26 Dec, approved) | | |
 | #118 | Fake PP responder, part 1: answers CP's requests (2) | Mon 28 Dec | Review | | **Do** | |
 | #119 | Fake PP responder, part 2: PP's own messages to CP (2) | Mon 28 Dec | Review | | **Do** | |
 | #120 | Booking outcomes, cancellation and return payouts (2) (PR #152, in review) | Mon 28 Dec | **Do** | Review | | |
-| #121 | USD prices, Team 11's room and package IDs, four amenities: PP stub and contract (1) | Mon 28 Dec | **Do** | Review | | |
+| #121 | USD prices, Team 11's room and package IDs, four amenities: PP stub and contract (1) (PR #140, in review) | Mon 28 Dec | **Do** | Review | | |
 | #122 | USD prices and four amenities: seed and search pages (1) (PR #143) | Mon 28 Dec | Lead check ✓ 24 Dec | | Review ✓ 24 Dec (approved) | **Do** ✓ 24 Dec |
 | #123 | USD prices: payment and Premium pages (1) (PR #148) | Mon 28 Dec | | | **Do** ✓ 25 Dec | Review ✓ 25 Dec (approved) |
 | #124 | Premium-expiry daily job (1) | Mon 28 Dec | Review | | **Do** | |
