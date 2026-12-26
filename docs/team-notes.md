@@ -144,8 +144,9 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   evidence to keep are in §6 of the hosting plan.
 - [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points are in `docs/team11-payment-replies.md` (Tài sends).
   What it means for us:
-  - **Tài (#150):** the labels on our Stripe payments: `system=cp`, `cpOrderId` (today `orderId`), `customerId` and `quoteId` on a booking,
-    `system=cp` on Premium, and a test that an event with `system=pp` changes nothing. The contract already says so (7i, #116, 26 Dec), so **the code is behind the contract** until this is done.
+  - **Tài (#150):** done 26 Dec (`c3f9f6f`), as contract 7i says: every payment of ours has `system=cp`; a booking also has `cpOrderId`
+    (was `orderId`), `customerId` and `quoteId`. A Stripe message with `system=pp` is Team 11's: we answer 200 and change nothing. This
+    also closes the blocker Minh found the same day. Waits for Minh's second look. #151, #152 and #154 get it when they take in #150.
   - **Tài, when Team 11 sends them:** their Stripe test key goes only into `infra/.env`; finish the setup of the returns account
     through their link, and tell them when it can receive transfers.
   - **Joint test (#139):** pay with `4000 0000 0000 0077`, because only then is the money available for the return at once. Their document
