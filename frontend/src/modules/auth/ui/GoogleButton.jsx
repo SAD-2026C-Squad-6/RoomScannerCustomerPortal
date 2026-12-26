@@ -1,6 +1,5 @@
+import { buttonClass } from '../../../shared/ui'
 import { useGoogleStart } from '../hooks/useGoogleStart'
-
-const buttonStyle = 'rounded-md border border-slate-400 px-5 py-2.5 text-center font-semibold text-gray-900'
 
 export function GoogleButton() {
   const { isSignedIn, restoring, busy, switchAccount, url } = useGoogleStart()
@@ -9,10 +8,10 @@ export function GoogleButton() {
   }
   if (isSignedIn) {
     return (
-      <button type="button" className={buttonStyle} onClick={switchAccount} disabled={busy}>
+      <button type="button" className={buttonClass('secondary')} onClick={switchAccount} disabled={busy}>
         Sign out and continue with Google
       </button>
     )
   }
-  return <a href={url} className={buttonStyle}>Continue with Google</a>
+  return <a href={url} className={buttonClass('secondary')}>Continue with Google</a>
 }

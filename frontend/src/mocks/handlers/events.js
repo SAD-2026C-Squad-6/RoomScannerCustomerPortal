@@ -1,12 +1,14 @@
 import { http, HttpResponse } from 'msw'
 import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
+import { clearMockState, readMockState, writeMockState } from '../mockState'
+import { hasMockMembership } from './membership'
 
 // Mocks for regional events (card #46), from the API contract (Internal 5b):
 //   GET /events  ·  GET /events/favorites  ·  POST and DELETE /events/{id}/favorite
 //
-// Answers as for a Premium customer. To see "Premium required", set isPremium to false below,
-// or call setMockPremium(false) in a test. The notification mocks follow the same switch.
-// Favourites are kept in memory: a page reload starts again with one favourite.
+// Needs Premium like the real backend: the customer starts as Standard, and buying Premium on the site opens the
+// events. A test sets it directly with setMockPremium(true or false). The notification mocks follow the same rule.
+// Favourites start with one, and survive a page reload; a new browser tab starts again.
 
 const url = (path) => `${API_BASE_URL}${path}`
 const error = (status, code, message) => HttpResponse.json({ code, message, details: [] }, { status })
@@ -44,44 +46,44 @@ export const EVENTS = [
   }),
 ]
 
-let isPremium = true
-let favorites = new Map() // eventId → the answer of POST /events/{id}/favorite
-
+let premiumForTest = null // null: ask the membership mock
 export const setMockPremium = (value) => {
-  isPremium = value
+  premiumForTest = value
 }
-export const isMockPremium = () => isPremium
+export const isMockPremium = () => premiumForTest ?? hasMockMembership()
 
+const FAVORITES = 'favorites' // eventId → the answer of POST /events/{id}/favorite
+const readFavorites = () => readMockState(FAVORITES, null) ?? { [EVENTS[2].eventId]: favoriteOf(EVENTS[2]) }
+
+// For tests: a Premium customer with the one favourite of the start.
 export function resetEventMocks() {
-  isPremium = true
-  favorites = new Map()
-  addFavorite(EVENTS[2])
+  premiumForTest = true
+  clearMockState(FAVORITES)
 }
 
 // The notice is due two months and a day before the start, or now when that day has passed.
 // (The backend works this out in the city's time zone; here UTC is close enough.)
-function addFavorite({ eventId, startsAt }) {
+function favoriteOf({ eventId, startsAt }) {
   const now = new Date().toISOString()
   const due = new Date(startsAt)
   due.setUTCMonth(due.getUTCMonth() - 2)
   due.setUTCDate(due.getUTCDate() - 1)
   const notifyAt = due.toISOString() > now ? due.toISOString() : now
-  favorites.set(eventId, { favoriteId: `mock-favorite-${eventId}`, eventId, favoritedAt: now, notifyAt })
+  return { favoriteId: `mock-favorite-${eventId}`, eventId, favoritedAt: now, notifyAt }
 }
 
 const premiumRequired = () => error(403, 'PREMIUM_REQUIRED', 'Premium is required to view regional events.')
 
 function pageOf(events) {
-  const items = events.map((item) => ({ ...item, isFavorite: favorites.has(item.eventId) }))
+  const favorites = readFavorites()
+  const items = events.map((item) => ({ ...item, isFavorite: item.eventId in favorites }))
   return HttpResponse.json({ items, nextCursor: null, total: items.length })
 }
-
-resetEventMocks()
 
 export const eventHandlers = [
   // An event stays in the list until it has ended, so one that is on right now still shows.
   http.get(url(API_PATHS.events.list), ({ request }) => {
-    if (!isPremium) return premiumRequired()
+    if (!isMockPremium()) return premiumRequired()
     const search = new URL(request.url).searchParams
     const cityId = search.get('cityId')
     const from = Date.parse(search.get('from') ?? new Date().toISOString())
@@ -89,23 +91,29 @@ export const eventHandlers = [
   }),
 
   http.get(url(API_PATHS.events.favorites), () => {
-    if (!isPremium) return premiumRequired()
-    return pageOf(EVENTS.filter((item) => favorites.has(item.eventId)))
+    if (!isMockPremium()) return premiumRequired()
+    const favorites = readFavorites()
+    return pageOf(EVENTS.filter((item) => item.eventId in favorites))
   }),
 
   http.post(url('/events/:eventId/favorite'), ({ params }) => {
-    if (!isPremium) return premiumRequired()
+    if (!isMockPremium()) return premiumRequired()
     const found = EVENTS.find((item) => item.eventId === params.eventId)
     if (!found) return error(404, 'EVENT_NOT_FOUND', 'This event is no longer available.')
 
-    const isNew = !favorites.has(found.eventId)
-    if (isNew) addFavorite(found)
-    return HttpResponse.json(favorites.get(found.eventId), { status: isNew ? 201 : 200 })
+    const favorites = readFavorites()
+    const isNew = !(found.eventId in favorites)
+    if (isNew) {
+      favorites[found.eventId] = favoriteOf(found)
+      writeMockState(FAVORITES, favorites)
+    }
+    return HttpResponse.json(favorites[found.eventId], { status: isNew ? 201 : 200 })
   }),
 
   // Works without Premium too, so a page opened before Premium ended can still remove a favourite (PR #57).
   http.delete(url('/events/:eventId/favorite'), ({ params }) => {
-    favorites.delete(params.eventId)
+    const { [params.eventId]: _removed, ...others } = readFavorites()
+    writeMockState(FAVORITES, others)
     return new HttpResponse(null, { status: 204 })
   }),
 ]

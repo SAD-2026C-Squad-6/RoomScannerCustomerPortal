@@ -12,7 +12,7 @@ export function MembershipBadge() {
   if (status !== 'success') return null
   return (
     <Link to={ROUTES.premium} aria-label={`Membership: ${isPremium ? 'Premium' : 'Standard'}`}>
-      <Label tone={isPremium ? 'success' : 'neutral'}>{isPremium ? 'Premium' : 'Standard'}</Label>
+      <Label tone={isPremium ? 'premium' : 'neutral'}>{isPremium ? 'Premium' : 'Standard'}</Label>
     </Link>
   )
 }
