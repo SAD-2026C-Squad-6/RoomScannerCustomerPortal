@@ -44,7 +44,7 @@ afterEach(() => {
 
 async function buy() {
   renderAt('/premium/checkout')
-  expect(screen.getByRole('region', { name: 'Order summary' }).textContent).toContain('USD 100 / year, valid 12 months')
+  expect(screen.getByRole('region', { name: 'Order summary' }).textContent).toContain('$100 / year, valid 12 months')
   fireEvent.click(screen.getByRole('button', { name: 'Pay with Stripe' }))
   await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledWith('/premium/result'))
   cleanup()

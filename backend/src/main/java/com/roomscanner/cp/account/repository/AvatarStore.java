@@ -27,7 +27,8 @@ public class AvatarStore {
     public String put(UUID id, byte[] jpeg) {
         String key = "customers/" + id + "/" + UUID.randomUUID() + ".jpg";
         var request = PutObjectRequest.builder().bucket(bucket).key(key).contentType("image/jpeg")
-                .cacheControl("private, no-store").build();
+                .cacheControl("private, no-store")
+                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(5))).build();
         try {
             client.putObject(request, RequestBody.fromBytes(jpeg));
             return key;

@@ -1,5 +1,9 @@
 # Review of Team 11's API contract draft (3 Dec)
 
+> **Historical (16 Dec 2026).** This was our review of Team 11's 3 Dec draft. Several points have changed since: the
+> search fields, the 7 amenity codes, Kafka access and the resend rules. The current rules are in
+> [`CP-PP-Agreement.md`](CP-PP-Agreement.md).
+
 From Team 12 (Customer Portal). Thanks for the draft and for the sharding update. Most of it matches what we agreed on 27 Nov. Below are the places where it differs, what is missing, what we changed on our side, and answers to your open questions. Our side of the contract is `Team12_API_Contract_External.md` in the shared repository (updated 3 Dec), with a one-page summary in `CP-PP-Agreement.md`. Please align your draft to it, so we both build against the same text.
 
 ## 1. Please change to match what we agreed

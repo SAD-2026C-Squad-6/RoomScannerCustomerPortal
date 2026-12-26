@@ -8,7 +8,7 @@ import { EVENTS, isMockPremium } from './events'
 // Starts with one notice of each kind; the booking and the event notice are unread.
 // The socket answers the first message { type: 'auth', accessToken } with 'auth.ok' and, the first time,
 // sends one live notice: the hotel confirmed a booking. A wrong first message closes it with 4401.
-// Without Premium (setMockPremium(false) in events.js) the event notices are hidden.
+// Without Premium (see events.js) the event notice is hidden.
 // Kept in memory: a page reload starts again.
 
 const url = (path) => `${API_BASE_URL}${path}`
@@ -62,7 +62,7 @@ function firstNotices() {
       notificationId: 'mock-notice-membership',
       kind: 'SUBSCRIPTION',
       title: 'Premium expired',
-      body: 'Your Premium membership has expired. Renew for USD 100 / year to keep access to regional events.',
+      body: 'Your Premium membership has expired. Renew for $100 / year to keep access to regional events.',
       createdAt: minutesAgo(3 * 24 * 60),
       readAt: minutesAgo(2 * 24 * 60),
       subscription: { activeTo: minutesAgo(3 * 24 * 60).slice(0, 10) },

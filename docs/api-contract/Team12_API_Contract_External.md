@@ -1,8 +1,8 @@
 # RoomScanner API Contract — Customer Portal (CP) · External exchanges
 
-**Status:** Milestone 2. Items marked proposed or open still need confirmation. See the [earlier agreement notes](PP-Agreement/PP-agreement-notes.md).
+**Status:** Milestone 2. Everything is agreed except items marked **proposed** or **open**, which still need Group 11's confirmation. The rules agreed with Group 11 are listed in the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-15 · **Milestone 1 submission:** 4 Dec 2026, 18:00 (Common Req) · **API-contract deadline:** 18:00 Friday, two weeks before submission (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-22 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
 **Scope:** The **graded API contract** — the services CP supplies to / consumes from **Provider Portal** (the partner subsystem, TW-S06), plus the cross-ecosystem PMS. CP-only internal endpoints live in the companion file **`Team12_API_Contract_Internal.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -45,7 +45,7 @@ Legend for Tag: `[P]` Partner (crosses to PP). Direction: `CP→PP` CP calls PP 
 
 **Level strategy (this team — locked):** **Backend = Medium architecture + Ultimo Kafka integration.**
 Every CP↔PP exchange (search, event suggestions, rating-stats, booking, cancellation) is **planned over
-Kafka** (INT-U01/U02/U03); the Premium discount comes inside the room details (§4, decision B5). Also **in scope:**
+Kafka** (INT-U01/U02/U03); the Premium discount comes inside the room details (§4). Also **in scope:**
 **SSO (Google)** (REG/LOGIN-U01/U02), the **event 2-month timing** (CP-EVENT-U03), and **shard-scoped
 rating reads** (CP-RATING-U02 — reviews sharded by `providerId` per BE-M07).
 **Out of scope** (deliberately not implemented): escrow (CP-MONEY-U04), account sharding (CP-REG-U03,
@@ -60,7 +60,7 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 - **Kafka** — Ultimo integration (CommonRequirements §7.3; INT-U01/U02/U03). Every request has a
   send channel + a receive channel; responses correlate to their request; failed requests are resent.
 - **Socket** — only CP frontend ↔ CP backend live push (`WS /ws/notifications`). Event suggestions from PP use
-  Kafka instead of PP's Medium socket (PP-EVENT-M01) — decision B4.
+  Kafka instead of PP's Medium socket (PP-EVENT-M01).
 
 **Kafka topics and envelope** _(channel names proposed by Group 11, adopted on 3 Dec)_
 
@@ -117,21 +117,23 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 - The receiver never does the work twice: for a repeated `messageId` it sends the stored reply again.
 - After the last resend the requester reports the partner as unavailable and ignores any late reply. Event requests
   (`event.favorited`) are kept and retried later, so no notification is lost.
-- When a customer is waiting on the screen (search, room list), CP stops waiting after the first 5 s and shows
-  `PARTNER_TIMEOUT` (CP's own choice; it does not change what PP does).
+- When a customer is waiting on the screen (search, room list), CP stops waiting after the first 5 s and answers
+  the browser `504 PARTNER_TIMEOUT` (CP's own choice; it does not change what PP does).
 
 **Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
 
-- PP creates CP's Kafka username and password and sends them to CP. Connections use SASL/SCRAM over TLS.
+- PP creates CP's Kafka username and password and sends them to CP (a SASL login). **Open with Group 11:** which SCRAM
+  variant, and whether TLS is used on the local network. During development each team runs its own broker; the two
+  portals connect to Group 11's broker over the local network at the demo.
 - Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction.** The 11 Dec shorthand only covers the caller. Responders also need permission to consume requests and publish replies. For example, CP reads `cp.requests` and writes `cp.responses` for rating statistics. Before deployment, both teams must confirm the topics, permitted operations and consumer groups for each Kafka principal.
 - REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
 
-**Conventions** _(agreed with Group 11 — see `PP-agreement-notes.md`)_
+**Conventions** _(agreed with Group 11 — see the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md))_
 
-- JSON field names in **`camelCase`** (squad convention, as Group 11 — decision A9). Enum values and error codes
+- JSON field names in **`camelCase`** (squad convention, as Group 11). Enum values and error codes
   stay `UPPER_SNAKE`; CP's database columns stay `snake_case`.
 - IDs are plain strings minted by their owner, with no `sea:…` prefix: PP mints `providerId`, `roomId`, `quoteId`,
-  `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued (decision B8).
+  `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued.
   CP's ids (`customerId`, `cpOrderId`, `reviewId`, `eventId`) and PP's `providerId` are UUIDs, sent as lower-case
   text with hyphens (agreed 3 Dec).
 - `quoteId` and `bookingRef` are text of up to 64 characters in PP's own format (PP builds its booking shard into
@@ -143,10 +145,10 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   `18900` = A$189.00) or `VND` (zero-decimal, so `1800000` = 1,800,000 ₫). **Premium** is fixed by the SRS at
   **USD 100/year** = `{ "amount": 10000, "currency": "USD" }`. No conversion rates are stored; any
   card-side conversion is handled by the payment gateway.
-- **Rounding (decision A3):** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
+- **Rounding:** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
   `VND` to the nearest **1,000 ₫** (still sent in whole đồng, e.g. `3240000`).
 - Auth: application JWT/JWE in `Authorization: Bearer <token>` for internal calls. Partner REST calls carry the
-  shared squad secret in `X-Service-Auth` (decision A10); Kafka uses the per-team username and password PP issues
+  shared squad secret in `X-Service-Auth`; Kafka uses the per-team username and password PP issues
   (see *Kafka access* and Cross-cutting).
 - **Fixed codes (Squad Meeting 2):** messages carry codes and each portal shows its own labels. New codes may be
   added later; existing codes are never renamed or removed.
@@ -155,7 +157,7 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
     `DISABLED_FACILITIES`
   - Provider types: `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY`
 
-**Shared common types** _(proposals)_
+**Shared common types** _(agreed with Group 11, 3 Dec)_
 
 ```jsonc
 // Error — returned on any 4xx/5xx
@@ -221,6 +223,13 @@ Annual Premium membership at US$100.00
 | `NOT_FOUND` | 404 | partner resource lookups | Unknown provider, room, quote or booking. Under the proposed [E10 rule](#ep-rating-stats), a valid provider ID with no CP reviews returns empty statistics. |
 | `INVALID_REQUEST` | 400 | any | a field is missing or wrong; `details[]` names it |
 | `UNAUTHORIZED` | 401 | any | REST: `X-Service-Auth` is missing or wrong (Kafka refuses unknown users at connection) |
+| `INVALID_COMMENTS_LIMIT` | 400 | 6b | `commentsLimit` is outside 1–20 (agreed 13 Dec) |
+| `INVALID_CURSOR` | 400 | 6b | `commentsCursor` is malformed or belongs to a different query (agreed 13 Dec) |
+| `COMMENTS_CHANGED` | 409 | 6b | reviews changed between two comment pages: drop the earlier pages and start again without a cursor (agreed 13 Dec) |
+
+When a specific code fits, it is used instead of `INVALID_REQUEST`. The other rating codes in 6b (`INVALID_PROVIDER_ID`,
+`INVALID_SCOPE`, `REVIEW_READ_UNAVAILABLE`, `REVIEW_DATA_INTEGRITY`) are still proposals to Group 11, so they are not in
+this table yet.
 
 On Kafka the same code travels in the response's `error` (with `ok: false`).
 
@@ -357,7 +366,8 @@ Room listings for a selected provider; open a room's details (CP-SEARCH-S03).
         "value": "number",        // percent (e.g. 10) when PERCENT; minor units when FIXED
         "currency": "string|null",// set when FIXED
         "effectiveUntil": "date|null" } }
-  ]
+  ],
+  "nextCursor": "string|null"   // pass back as `cursor` for the next page; null on the last page (as in search)
 }
 ```
 
@@ -380,13 +390,14 @@ Room listings for a selected provider; open a room's details (CP-SEARCH-S03).
       "premiumDiscount": { "packageId": "disc_spring10", "name": "Spring Premium 10%", "type": "PERCENT",
                            "value": 10, "currency": null, "effectiveUntil": "2027-06-30" }
     }
-  ]
+  ],
+  "nextCursor": null
 }
 ```
 
 ### <a id="ep-pp-cities"></a>`GET /cities` → PP  · S
 PP owns the city list, because providers add branches in new cities (PP-ROOM-S01). CP fetches the list from PP and
-keeps a copy (decision B1); CP's own `GET /cities` (internal, §5b) serves that copy to the CP frontend.
+keeps a copy; CP's own `GET /cities` (internal, §5b) serves that copy to the CP frontend.
 
 **Protocol · direction:** REST · GET · `[Partner]` CP→PP  (Ultimo: Kafka operation `catalogue.cities.list`)
 **Data exchanged:** — → every city PP has branches in (id, name, country, time zone).
@@ -441,7 +452,7 @@ and the city list `catalogue.cities.list` the same way.
 }
 ```
 
-**Agreed with Team 11 (B2, B7; updated at Squad Meeting 2, 11 Dec):**
+**Agreed with Team 11 (updated at Squad Meeting 2, 11 Dec):**
 - The path, query params and result fields above; cursor paging with `nextCursor` and `pageSize` 20 (CP-SEARCH-M02).
 - The filters use the fixed codes in *Conventions* (7 amenities, 3 room types, 4 provider types), and combine as in
   *How the filters combine*.
@@ -461,7 +472,7 @@ SRS: CP-EVENT-M02/M03, U01–U03; CP §3 "Premium room discounts". PP owns event
 When a Premium customer's favorite is due, CP asks PP for the two top-rated providers in the event's city; PP
 publishes them back on CP's event topic.
 
-**Protocol · direction:** Kafka (decision B4) · `[Partner]` CP→PP `event.favorited`, then PP→CP `event.notification`
+**Protocol · direction:** Kafka · `[Partner]` CP→PP `event.favorited`, then PP→CP `event.notification`
 on CP's topic `cp.events`. REST (PP-EVENT-S02) stays as the fallback with the same data.
 **Data exchanged:** favorited `eventId` + `cityId` + event info (name, location, start/end) → the same event info + the
 top-2 providers in that city (name, logo, type, rating, price per night, and the name and type of the room that
@@ -469,7 +480,7 @@ price is for). CP adds the search-UI link.
 **Purpose:** Suggest places to stay for a favorited event and notify eligible Premium customers at the right time.
 **SRS:** CP-EVENT-M02, M03, U01–U03 / PP-EVENT-S02, M01, U01, U02.
 
-**Who does what (decision B3).** **CP decides when:** it stores `notifyAt` on the favorite — immediately if the
+**Who does what.** **CP decides when:** it stores `notifyAt` on the favorite — immediately if the
 event is ongoing or the 2-month mark has passed, otherwise at 00:00 city time on the day before the 2-month mark
 (start date − 2 calendar months − 1 day: 12 April → 11 February, as in the SRS example) — re-checks active Premium at that
 time, then sends `event.favorited`. **PP decides how it publishes:** on receiving it, PP picks the top 2 providers
@@ -503,7 +514,7 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
 // → pp.requests
 {
   "schemaVersion": "1.0", "messageId": "msg_e101", "correlationId": "req_evt_55",
-  "operation": "event.favorited", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-02-11T17:00:00Z",
+  "operation": "event.favorited", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-02-10T17:00:00Z",
   "data": { "eventId": "2bff4741-5548-5c50-8846-5fd48e114218", "cityId": "VN-VTR", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
             "event": { "name": "Hùng King's Temple Festival", "location": "Hùng Temple, Phú Thọ",
                        "startsAt": "2027-04-11T17:00:00Z", "endsAt": "2027-04-14T17:00:00Z" } }
@@ -514,7 +525,7 @@ and publishes `event.notification` straight away. PP runs no scheduler (CP-EVENT
 // → cp.events  (topic created by CP)
 {
   "schemaVersion": "1.0", "messageId": "msg_e102", "correlationId": "req_evt_55",
-  "operation": "event.notification", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-02-11T17:00:02Z",
+  "operation": "event.notification", "source": "sea:pp", "target": "sea:cp", "sentAt": "2027-02-10T17:00:02Z",
   "data": {
     "eventId": "2bff4741-5548-5c50-8846-5fd48e114218", "cityId": "VN-VTR",
     "event": { "name": "Hùng King's Temple Festival", "location": "Hùng Temple, Phú Thọ",
@@ -554,7 +565,7 @@ active-Premium favorites (CP-EVENT-U02).
   checked at booking (quote, 7a), because membership or the discount package may change before then.
 
 ### <a id="ep-discount"></a>5d. Premium room discount — inside the room details  `[Partner — CP→PP]`
-There is **no separate discount call** (decision B5). PP returns each room's Premium package as `premiumDiscount`
+There is **no separate discount call**. PP returns each room's Premium package as `premiumDiscount`
 in the room listings (§4 `GET /providers/{providerId}/rooms`). It is **display only**: the price actually charged
 comes from the **booking quote** (§7a), where PP applies the policy and fixes the total before payment.
 
@@ -846,10 +857,10 @@ CP returns the stored reply even if a review has changed since that read. To get
 `COMMENTS_CHANGED`, issue a new request with fresh IDs and omit the cursor. For example, if a review is added
 after `msg_r201` was handled, retrying `msg_r201` still returns the empty result above. A fresh read includes the review.
 
-**Agreed with Group 11 (B6):**
+**Agreed with Group 11:**
 - CP calculates and PP displays the result (PP-RATING-M01). Team 11 still needs to review the draft expiry, rounding, null and error refinements.
 - The 18 feedback codes/labels and the percentage denominator in the Feedback option catalogue.
-- PP's REST calls are authenticated with `X-Service-Auth` (A10); on Kafka, PP's own username and password. REST stays the fallback for the Kafka operation.
+- PP's REST calls are authenticated with `X-Service-Auth`; on Kafka, PP's own username and password. REST stays the fallback for the Kafka operation.
 - **Provider level (Squad Meeting 2):** a rating request names one `providerId` only, with no branch. A review is about
   the provider as a whole, so all its branches share one rating; PP's booking details carry no branch either.
 
@@ -905,8 +916,8 @@ eligibility"), PP-RATING-S01.
 
 **Decided:**
 - The path and Kafka operation above (`booking.eligibility.get`); PP returns `eligibleFrom` and `timeZone`, not the full stay dates.
-- **A7:** the first stay day starts at **midnight in the property's time zone**, and a **cancelled booking
-  is not reviewable** (`reason: BOOKING_CANCELLED`). Reason codes as in the schema (A6).
+- **First stay day:** the first stay day starts at **midnight in the property's time zone**, and a **cancelled booking
+  is not reviewable** (`reason: BOOKING_CANCELLED`). Reason codes as in the schema.
 
 ---
 
@@ -938,8 +949,8 @@ Before the customer pays, CP asks PP for the **exact, final price** of the selec
 room's Premium discount policy and returns a **quote** it promises to honour until `expiresAt`. CP charges
 exactly the quote's `total` (7b) and sends the `quoteId` with the booking order (7c), so the charged amount
 and the reserved price always match. CP never calculates the discount itself (PP-DISCOUNT-S02). A quote is valid
-for **15 minutes**, and amounts are rounded as in Conventions — AUD/USD to the cent, VND to the nearest 1,000 ₫
-(decision A3). The quote also returns the property's `timeZone`; CP stores it with the order to apply the
+for **15 minutes**, and amounts are rounded as in Conventions — AUD/USD to the cent, VND to the nearest 1,000 ₫.
+The quote also returns the property's `timeZone`; CP stores it with the order to apply the
 customer cancellation window (R7) and the booking groups.
 
 **Protocol · direction:** REST · POST · `[Partner]` CP→PP  (Ultimo: Kafka operation `booking.quote.create`)
@@ -1014,7 +1025,7 @@ S02, PP-BOOK-S01.
 ### <a id="ep-payments"></a>7b. Pay for the order  · S→M
 - **S:** CP issues a simulated transaction order (no third party); PP issues completion/cancellation;
   CP emails the customer on confirmation (CP-MONEY-S01).
-- **M:** CP charges the order via a third-party sandbox (**Stripe**, decision B10) as a **direct customer →
+- **M:** CP charges the order via a third-party sandbox (**Stripe**) as a **direct customer →
   provider payment**, on **Stripe's hosted checkout page** (card details go only to Stripe). The booking order
   (7c) is sent **only after** a successful payment; a failure reports the exact gateway cause (CP-MONEY-M01).
 
@@ -1234,7 +1245,8 @@ return-payout status (ref, amount, failure cause).
     "failureReason": "string|null"     // gateway cause when FAILED (PP-MONEY-M03)
   }
 }
-// PP → CP response 409 — Error "CANCELLATION_CLOSED": the first stay day has started (property time zone)
+// PP → CP response 409 — Error "CANCELLATION_CLOSED": the first stay day has started (property time zone).
+//   The booking is unchanged and PP sends no new version; CP records the refusal on its own cancel command.
 ```
 
 **Example**
@@ -1292,7 +1304,7 @@ return payout (if any) → acknowledgement with duplicate detection.
   "outcomeId": "string",               // unique per update; CP ignores a repeated id (duplicate)
   "bookingRef": "string|null",         // null when PP rejected the paid order (no booking was created)
   "cpOrderId": "string",              // always present — CP matches the outcome to its order by this id
-  "version": "integer",                 // per cpOrderId; CP ignores an update older than the one it has
+  "version": "integer",                 // per cpOrderId; CP ignores an update whose version is not higher than the one it has
   "bookingStatus": "CONFIRMED|CANCELLED|REJECTED",  // REJECTED = refused after payment (7c); PENDING_APPROVAL comes only in the 7c reply
   "cancelledBy": "CUSTOMER|RECEPTIONIST|null",
   "rejectionReason": "string|null",    // REJECTED only: INSUFFICIENT_AVAILABILITY | AMOUNT_MISMATCH | QUOTE_EXPIRED (or NOT_FOUND | INVALID_REQUEST, money returned by hand)
@@ -1307,6 +1319,10 @@ return payout (if any) → acknowledgement with duplicate detection.
 }
 // CP → PP response 200
 { "recorded": "boolean", "duplicate": "boolean" }
+// CP → PP response 400 → Error "INVALID_REQUEST" (a field is missing or wrong; `details[]` names it)
+// CP → PP response 401 → Error "UNAUTHORIZED" (REST: `X-Service-Auth` missing or wrong)
+// CP → PP response 404 → Error "NOT_FOUND" (no CP order with this cpOrderId)
+// The answer to a repeated outcomeId that carries different data is still open with Group 11 (Kafka rules).
 ```
 
 **On Kafka the outcome is sent as two messages** (PP uses a separate channel for each; REST sends both parts in one call, as above):
@@ -1437,19 +1453,19 @@ clearly distinguishing pending/cancelled from completed (CP-MONEY-U02/U03). _(Es
 }
 ```
 
-**Agreed with Group 11** _(see `PP-agreement-notes.md`)_:
-- Pay first, then book (A2); no escrow on either side (A1).
-- Quote: PP calculates, valid **15 minutes**, and PP honours a quote paid before it expires; rounding as in Conventions (A3).
+**Agreed with Group 11** _(see the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md))_:
+- Pay first, then book; no escrow on either side.
+- Quote: PP calculates, valid **15 minutes**, and PP honours a quote paid before it expires; rounding as in Conventions.
 - Rooms gone after payment: `409 INSUFFICIENT_AVAILABILITY`, no booking, money returned by return payout, reported
-  through 7e as `REJECTED` with `bookingRef: null` (A4). A wrong paid amount (`AMOUNT_MISMATCH`) or a payment after the
+  through 7e as `REJECTED` with `bookingRef: null`. A wrong paid amount (`AMOUNT_MISMATCH`) or a payment after the
   quote expired (`QUOTE_EXPIRED`) is handled the same way (agreed 3 Dec). Any other refusal after payment
   (`NOT_FOUND`, `INVALID_REQUEST`) still gets a `REJECTED` outcome, and the money is returned by hand.
-- Outcome delivery (7e): `outcomeId` de-duplication and `version` ordering per `cpOrderId` (A5); a repeated
+- Outcome delivery (7e): `outcomeId` de-duplication and `version` ordering per `cpOrderId`; a repeated
   `cpOrderId` in 7c is the same booking.
 - Status enums: booking `PENDING_APPROVAL | CONFIRMED | CANCELLED | REJECTED`; return payout
-  `PENDING | SUCCEEDED | FAILED` with the gateway's cause when FAILED (A6).
-- Customer cancellation only before the first stay day, in the property's time zone (A8).
-- Payment gateway: **Stripe** test mode (B10), in **one shared Stripe test account held for the provider** (agreed 3 Dec):
+  `PENDING | SUCCEEDED | FAILED` with the gateway's cause when FAILED.
+- Customer cancellation only before the first stay day, in the property's time zone.
+- Payment gateway: **Stripe** test mode, in **one shared Stripe test account held for the provider** (agreed 3 Dec):
   CP charges the customer into it (7b) and PP sends return payouts from it (7d/7e). The test keys are shared privately
   between the teams and kept only in local settings, never in a repo.
 
@@ -1479,24 +1495,26 @@ cross-squad setup.
 
 ## Cross-cutting items to agree with PP
 
-_Agreed between Team 12 and Group 11 — see [`PP-agreement-notes.md`](PP-Agreement/PP-agreement-notes.md)._
+_Agreed between Team 12 and Group 11 — the signed list is [`CP-PP-Agreement.md`](PP-Agreement/CP-PP-Agreement.md)._
 
-- **Inter-subsystem auth (INT-M03):** **Kafka** — PP creates CP's username and password (SASL/SCRAM over TLS) and
-  topic permissions, so each team writes only to its request topics and reads only its reply topics (agreed 11 Dec).
-  **REST** — every partner call carries the shared squad secret in an `X-Service-Auth` header (A10) until the squad
+- **Inter-subsystem auth (INT-M03):** **Kafka** — PP creates CP's username and password (a SASL login; the variant and TLS are still open) and
+  topic permissions (agreed 11 Dec). **Open correction:** which team writes to and reads from each of the 7 topics,
+  and the consumer groups, are still being agreed with Group 11 (each side must also be able to answer the other's
+  requests).
+  **REST** — every partner call carries the shared squad secret in an `X-Service-Auth` header until the squad
   agrees the REST credential (token or API key) at the next squad meeting. Both subsystems **reject untrusted
   callers**. This is separate from the end-user JWT.
-- **Naming + Kafka — decided (A9):** `camelCase` JSON; channels named as PP proposed (`pp.requests`, `pp.responses`,
+- **Naming + Kafka — decided:** `camelCase` JSON; channels named as PP proposed (`pp.requests`, `pp.responses`,
   `booking.outcome`, `payout.status`; CP's `cp.requests`, `cp.responses`, `cp.events` in the same style); the `operation` field selects the operation; `correlationId`
   correlation and resend (INT-U02/U03). See *Kafka topics and envelope*.
-- **Shared ID ownership — decided (B8):** PP mints `providerId`, `roomId`, `quoteId`, `bookingRef`; CP mints
+- **Shared ID ownership — decided:** PP mints `providerId`, `roomId`, `quoteId`, `bookingRef`; CP mints
   `customerId`, `cpOrderId`, `reviewId`. Plain strings, never changed once issued; `quoteId` and `bookingRef` are up to
   64 characters and CP sends them back unchanged.
-- **City IDs — decided (B1):** PP owns the city list (`GET /cities` → PP, §4). IDs are `{country}-{code}`, e.g.
+- **City IDs — decided:** PP owns the city list (`GET /cities` → PP, §4). IDs are `{country}-{code}`, e.g.
   `VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`; CP keeps a copy for events and search.
-- **Money — decided (A3):** integer minor units + ISO currency; rooms in the property's currency (`AUD`, `VND`);
+- **Money — decided:** integer minor units + ISO currency; rooms in the property's currency (`AUD`, `VND`);
   Premium in `USD`; rounding as in Conventions. No FX conversion is exchanged.
-- **Error format — proposed to Group 11 on 3 Dec (B9):** the `Error` type and the partner error codes under *Shared common types*.
+- **Error format — agreed 3 Dec:** the `Error` type and the partner error codes under *Shared common types*.
 - **Stable entry points (PP-BOOK-U01):** CP always calls PP through PP's normal base URL and Kafka topics, never a
   specific server, so PP's backup booking service can take over without any change on CP's side.
 - **Base URLs:** each team shares its base URL before the Milestone 2 deployment. No URL versioning — every Kafka

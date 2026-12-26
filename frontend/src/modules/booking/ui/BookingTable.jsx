@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { ROUTES } from '../../../shared/config/routes'
+import { toNewReview } from '../../../shared/config/routes'
 import { ErrorBox, PageHeader } from '../../../shared/ui'
 import { useMyBookings } from '../hooks/useMyBookings'
 import { BookingCard } from './my-bookings/BookingCard'
@@ -36,8 +36,8 @@ function BookingGroup({ title, empty, group, bookings, onWriteReview }) {
 export function BookingTable() {
   const navigate = useNavigate()
   const { groups, status, errorMessage, reload } = useMyBookings()
-  // The review form belongs to the Rating module; until it has a route of its own, go to the reviews page.
-  const writeReview = () => navigate(ROUTES.reviews)
+  // The review form belongs to the Rating module: this only opens its page.
+  const writeReview = (booking) => navigate(toNewReview(booking.bookingRef))
 
   return (
     <section aria-label="My bookings" className="mx-auto flex max-w-5xl flex-col gap-6">
