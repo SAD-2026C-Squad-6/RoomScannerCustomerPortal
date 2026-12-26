@@ -32,5 +32,6 @@ export const authService = {
   ssoRegister: (form) => httpClient.post(API_PATHS.auth.ssoRegister, form),
 
   // A page change, not an API call: the backend sends the browser on to Google.
+  startGoogle: () => window.location.assign(authService.googleUrl),
   googleUrl: `${API_BASE_URL}${API_PATHS.auth.ssoGoogle}`,
 }

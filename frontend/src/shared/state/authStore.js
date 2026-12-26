@@ -19,16 +19,22 @@ export const useAuthStore = create((set, get) => ({
   restoring: 'done',
   // Signing out: null | 'working' | 'retry' (not finished, can try again) | 'signInAgain' (the outcome is unknown)
   signOut: null,
+  signOutTarget: null,
+  restoreWait: undefined,
 
-  setRestoring: (restoring) => set({ restoring }),
-  setSignOut: (signOut) => set({ signOut }),
+  setRestoring: (restoring, seconds) => {
+    const from = Date.now()
+    const restoreWait = seconds > 0 ? { from, until: from + seconds * 1000 } : undefined
+    set({ restoring, restoreWait })
+  },
+  setSignOut: (signOut, signOutTarget = null) => set({ signOut, signOutTarget }),
 
   // Sign in (or switch account): a new session.
   setSession: ({ accessToken, role }) =>
-    set((state) => ({ accessToken, role, signOut: null, generation: state.generation + 1 })),
+    set((state) => ({ accessToken, role, signOut: null, signOutTarget: null, generation: state.generation + 1 })),
 
   // Sign out: no session.
-  clearSession: () => set((state) => ({ ...emptySession, signOut: null, generation: state.generation + 1 })),
+  clearSession: () => set((state) => ({ ...emptySession, signOut: null, signOutTarget: null, generation: state.generation + 1 })),
 
   // A new access token for the same session (refresh, or restore after a reload). The generation stays, so the
   // booking draft survives the trip to Stripe. Returns false when the session has changed: the result is dropped.

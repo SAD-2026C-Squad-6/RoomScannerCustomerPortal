@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { MOCK_TICKETS, resetAuthMocks } from '../../mocks/handlers/auth'
 import { server } from '../../mocks/server'
+import { GoogleButton } from '../../modules/auth/ui/GoogleButton'
+import { authService } from '../../modules/auth/services/authService'
 import { SsoResultPage } from '../../pages/SsoResultPage'
 import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
 import { ROUTES } from '../../shared/config/routes'
@@ -22,6 +24,7 @@ function renderApp(url) {
           { path: ROUTES.home, element: <p>Home page</p> },
           { path: ROUTES.ssoResult, element: <SsoResultPage />, handle: { layout: 'account' } },
           { path: '/search', element: <p>Search page</p> },
+          { path: '/register', element: <GoogleButton />, handle: { layout: 'account' } },
           { path: '/login', element: <p>Login page</p>, handle: { layout: 'account' } },
           { path: '/room', element: <p>Room page</p>, handle: { layout: 'task', back: { to: '/search', label: 'Back to Search' } } },
           { element: <RequireSignedIn />, children: [{ path: '/profile', element: <ProfilePage /> }] },
@@ -45,6 +48,26 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Google result under the sign-out screen', () => {
+  it('continues to Google exactly once after a recoverable sign-out failure on register', async () => {
+    const start = vi.spyOn(authService, 'startGoogle').mockImplementation(() => {})
+    let calls = 0
+    server.use(http.post(API_BASE_URL + API_PATHS.auth.logout, () =>
+      new HttpResponse(null, { status: ++calls === 1 ? 503 : 204 })))
+    try {
+      signIn()
+      renderApp('/register')
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out and continue with Google' }))
+      const retry = await screen.findByRole('button', { name: 'Try again' })
+      expect(start).not.toHaveBeenCalled()
+      fireEvent.click(retry)
+      await waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+      expect(useAuthStore.getState().signOutTarget).toBeNull()
+      expect(calls).toBe(2)
+    } finally {
+      start.mockRestore()
+    }
+  })
+
   it.each(['LOGIN', 'REGISTER'])('resumes %s after the customer retries a failed sign-out', async (purpose) => {
     const ticket = purpose === 'LOGIN' ? MOCK_TICKETS.ssoLogin : MOCK_TICKETS.ssoNew
     let calls = 0

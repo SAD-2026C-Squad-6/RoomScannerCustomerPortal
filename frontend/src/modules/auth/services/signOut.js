@@ -6,9 +6,10 @@ import { authService } from './authService'
 // session back on a reload. So the customer is shown as signed out only when the backend confirmed it.
 // Returns true when signed out. Otherwise authStore.signOut says what the page shows (SignOutStatus).
 
-export async function signOut() {
+export async function signOut(target = null) {
   const { generation, signOut: before, setSignOut } = useAuthStore.getState()
-  setSignOut('working') // the layout hides the customer's data from here on
+  const destination = target === 'google' ? 'google' : null
+  setSignOut('working', destination) // the layout hides the customer's data from here on
   const outcome = await inSessionQueue(async () => {
     if (before === 'retry') await loadCsrf().catch(() => {}) // the failed try may have used up the CSRF cookie
     const result = await tryLogout(generation)
@@ -18,7 +19,7 @@ export async function signOut() {
   })
   if (useAuthStore.getState().generation !== generation) return false // another session started meanwhile
   if (outcome !== 'done') {
-    setSignOut(outcome)
+    setSignOut(outcome, outcome === 'retry' ? destination : null)
     return false
   }
   useAuthStore.getState().clearSession()

@@ -8,7 +8,7 @@ export function useGoogleStart() {
   const busy = useAuthStore((state) => state.signOut !== null)
 
   async function switchAccount() {
-    if (!busy && (await signOut())) window.location.assign(authService.googleUrl)
+    if (!busy && (await signOut('google'))) authService.startGoogle()
   }
 
   return { isSignedIn, restoring, busy, switchAccount, url: authService.googleUrl }

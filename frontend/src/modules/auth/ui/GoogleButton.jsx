@@ -1,11 +1,11 @@
 import { buttonClass } from '../../../shared/ui'
+import { SessionRetry } from './SessionRetry'
 import { useGoogleStart } from '../hooks/useGoogleStart'
 
 export function GoogleButton() {
   const { isSignedIn, restoring, busy, switchAccount, url } = useGoogleStart()
-  if (restoring !== 'done') {
-    return <p role="status">{restoring === 'pending' ? 'Checking your session…' : 'Check your session before using Google.'}</p>
-  }
+  if (restoring === 'failed') return <SessionRetry />
+  if (restoring === 'pending') return <p role="status">Checking your session…</p>
   if (isSignedIn) {
     return (
       <button type="button" className={buttonClass('secondary')} onClick={switchAccount} disabled={busy}>

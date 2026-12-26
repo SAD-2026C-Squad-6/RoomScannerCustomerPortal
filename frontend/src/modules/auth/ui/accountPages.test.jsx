@@ -6,6 +6,7 @@ import { server } from '../../../mocks/server'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from '../../../mocks/handlers/auth'
 import { useAuthStore } from '../../../shared/state/authStore'
+import { restoreSession } from '../../../shared/http/session'
 import { captureSsoArrival } from '../../../shared/http/ssoArrival'
 import { GoogleButton } from './GoogleButton'
 import { readSsoQuery } from '../hooks/useSsoResult'
@@ -139,6 +140,42 @@ describe('SsoResult', () => {
       renderAt(<SsoResult />, `/page?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`)
       expect((await screen.findByRole('alert')).textContent).toContain("couldn't check")
       expect(useAuthStore.getState().accessToken).toBeNull()
+    } finally {
+      cleanup()
+      useAuthStore.getState().setRestoring('done')
+    }
+  })
+
+  it('recovers a failed session check without spending the Google ticket twice', async () => {
+    let exchanges = 0
+    server.use(
+      http.get(API_BASE_URL + API_PATHS.auth.csrf, () => new HttpResponse(null, { status: 503 }), { once: true }),
+      http.post(API_BASE_URL + API_PATHS.auth.refresh, () => new HttpResponse(null, { status: 401 })),
+      http.post(API_BASE_URL + API_PATHS.auth.ssoSession, () => {
+        exchanges += 1
+        return HttpResponse.json({ accessToken: 'google', role: 'CUSTOMER' })
+      }),
+    )
+    await restoreSession()
+    try {
+      renderAt(<SsoResult />, '/page?ticket=only-once&next=LOGIN')
+      expect(exchanges).toBe(0)
+      press('Check session again')
+      expect(await screen.findByText('Home page')).toBeTruthy()
+      expect(exchanges).toBe(1)
+    } finally {
+      cleanup()
+      useAuthStore.getState().setRestoring('done')
+    }
+  })
+
+  it('waits for Retry-After before offering another Google session check', async () => {
+    server.use(http.post(API_BASE_URL + API_PATHS.auth.refresh, () =>
+      HttpResponse.json({ code: 'AUTH_RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': '20' } })))
+    await restoreSession()
+    try {
+      renderAt(<GoogleButton />)
+      expect(screen.getByRole('button', { name: /Check again in/ }).disabled).toBe(true)
     } finally {
       cleanup()
       useAuthStore.getState().setRestoring('done')
