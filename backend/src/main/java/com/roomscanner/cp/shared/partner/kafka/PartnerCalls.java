@@ -132,6 +132,10 @@ class PartnerCalls {
         } catch (IllegalArgumentException notOurs) {
             return;
         }
+        if (BookingMessages.CREATE.equals(e.operation())) {
+            bookings.onUnusable(id); // nobody waits for this one
+            return;
+        }
         Waiting customer = waiting.get(id);
         if (customer != null && customer.operation().equals(e.operation())) {
             customer.reply().completeExceptionally(e);

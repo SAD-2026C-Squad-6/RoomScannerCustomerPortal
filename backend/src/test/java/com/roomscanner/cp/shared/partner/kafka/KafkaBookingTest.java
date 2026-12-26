@@ -23,10 +23,14 @@ import com.roomscanner.cp.shared.partner.BookingReplies;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.Inventory;
 import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import com.roomscanner.cp.shared.partner.kafka.KafkaPartnerClientTest.PretendPp;
 import com.roomscanner.cp.shared.security.SeedBrowser;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -68,7 +72,8 @@ class KafkaBookingTest {
 
     @Container
     static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
-            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+            .withStartupAttempts(2);   // Testcontainers can start its script too early ("Text file busy")
 
     @DynamicPropertySource
     static void servers(DynamicPropertyRegistry registry) {
@@ -108,8 +113,40 @@ class KafkaBookingTest {
     /** From the quote to the page, with the pretend Stripe of {@code dev}. */
     @Test
     void aBookingGoesFromTheQuoteToTeam11AndBack() {
-        LocalDate checkIn = LocalDate.now().plusDays(30);
         String quoteId = "q-" + order;
+        answerQuoteAndBooking(quoteId, 1);
+
+        UUID id = payForABooking();
+
+        await().atMost(Duration.ofSeconds(15))
+                .until(() -> "PENDING_APPROVAL".equals(pages.order(LIV, id.toString()).status()));
+        assertThat(pages.order(LIV, id.toString()).bookingRef()).isEqualTo("17-" + quoteId);
+        JsonNode sent = json.readTree(pp.received.getLast().value()).path("data");
+        assertThat(sent.path("quoteId").asString()).isEqualTo(quoteId);
+        assertThat(sent.path("customerId").asString()).isEqualTo(LIV.toString());
+        assertThat(pp.received).as("one quote, one booking").hasSize(2);
+    }
+
+    /** PP answered, so its request is closed, but we couldn't use the answer. This runs the step of backend/README.md. */
+    @Test
+    void afterAnAnswerWeCouldNotUseTheSameMessageCanBeSentOnceMoreByHand() throws Exception {
+        answerQuoteAndBooking("q-" + order, 99); // the wrong version: a new booking starts at 1
+        UUID id = payForABooking();
+        await().atMost(Duration.ofSeconds(15)).until(() -> "UNKNOWN".equals(orderStatus(id)));
+        assertThat(bookingRequest(id)).isEqualTo("REPLIED");
+
+        answerQuoteAndBooking("q-" + order, 1); // Team 11 repaired it
+        assertThat(jdbc.sql(stepOfTheReadme(id)).update()).isEqualTo(1);
+
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> "PENDING_APPROVAL".equals(pages.order(LIV, id.toString()).status()));
+        assertThat(bookingRequest(id)).isEqualTo("REPLIED");
+        assertThat(pp.received).as("one quote, the booking twice").hasSize(3);
+        assertThat(pp.received.get(2).value()).isEqualTo(pp.received.get(1).value());
+        assertThat(jdbc.sql(stepOfTheReadme(id)).update()).as("a booked order is never sent again").isZero();
+    }
+
+    private void answerQuoteAndBooking(String quoteId, int version) {
         pp.answer = request -> switch (request.path("operation").asString()) {
             case "booking.quote.create" -> ok("""
                     {"quoteId":"%s","roomId":"r1","providerId":"p1","providerName":"Saigon Garden","roomName":"Twin",
@@ -118,21 +155,33 @@ class KafkaBookingTest {
                      "discount":{"amount":0,"currency":"USD"},"total":{"amount":12600,"currency":"USD"}},
                      "discountPolicy":null,"expiresAt":"%s"}"""
                     .formatted(quoteId, Instant.now().plusSeconds(900)));
-            case "booking.create" -> accepted("17-3f9a0b27c4e1", request.path("data").path("cpOrderId").asString(),
-                    request.path("data").path("payment").path("paymentRef").asString());
+            case "booking.create" -> accepted("17-" + quoteId, request.path("data").path("cpOrderId").asString(),
+                    request.path("data").path("payment").path("paymentRef").asString())
+                    .replace("\"version\":1", "\"version\":" + version);
             default -> throw new AssertionError(request);
         };
+    }
 
+    private UUID payForABooking() {
+        LocalDate checkIn = LocalDate.now().plusDays(30);
         UUID id = orders.create(LIV, new CreateOrderRequest("p1", "r1", checkIn, checkIn.plusDays(2), 1, 2, 0)).orderId();
         payments.payOrder(LIV, id.toString(), UUID.randomUUID());
+        return id;
+    }
 
-        await().atMost(Duration.ofSeconds(15))
-                .until(() -> "PENDING_APPROVAL".equals(pages.order(LIV, id.toString()).status()));
-        assertThat(pages.order(LIV, id.toString()).bookingRef()).isEqualTo("17-3f9a0b27c4e1");
-        JsonNode sent = json.readTree(pp.received.getLast().value()).path("data");
-        assertThat(sent.path("quoteId").asString()).isEqualTo(quoteId);
-        assertThat(sent.path("customerId").asString()).isEqualTo(LIV.toString());
-        assertThat(pp.received).as("one quote, one booking").hasSize(2);
+    private String orderStatus(UUID id) {
+        return jdbc.sql("SELECT status FROM booking_order WHERE order_id = ?").param(id).query(String.class).single();
+    }
+
+    private String bookingRequest(UUID id) {
+        return jdbc.sql("SELECT status FROM kafka_request WHERE operation = 'booking.create' AND aggregate_key = ?")
+                .param(id.toString()).query(String.class).single();
+    }
+
+    private static String stepOfTheReadme(UUID id) throws IOException {
+        String readme = Files.readString(Path.of("README.md")).replace("\r\n", "\n");
+        int start = readme.indexOf("UPDATE kafka_request");
+        return readme.substring(start, readme.indexOf(';', start)).replace("<order id>", id.toString());
     }
 
     @Test
@@ -146,7 +195,8 @@ class KafkaBookingTest {
         UUID message = send(example);
 
         verify(replies, timeout(5_000))
-                .accepted(order, new BookingConfirmation("bkg_1", order, "PENDING_APPROVAL", "pay_01HQd90X", 1));
+                .accepted(order, new BookingConfirmation("bkg_1", order, "PENDING_APPROVAL", "pay_01HQd90X", 1,
+                        new Inventory(1)));
         var sent = pp.received.getFirst();
         JsonNode envelope = json.readTree(sent.value());
         assertThat(sent.key()).isEqualTo(order.toString());

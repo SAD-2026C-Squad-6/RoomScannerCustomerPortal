@@ -116,8 +116,12 @@ class BookingAnswers implements BookingReplies {
         if (ref == null || ref.isBlank() || ref.length() > 64) {
             return "its booking number is missing or too long";
         }
-        if (booking.version() < 1) {
-            return "its version is missing";
+        // With a higher number we would later ignore PP's real outcome, because only newer versions count (#120).
+        if (booking.version() != 1) {
+            return "a new booking starts at version 1, not " + booking.version();
+        }
+        if (booking.inventory() == null || !commands.isForRooms(cpOrderId, booking.inventory().reserved())) {
+            return "it doesn't hold the rooms the customer paid for";
         }
         return "PENDING_APPROVAL".equals(booking.bookingStatus()) ? null : "its status is not PENDING_APPROVAL";
     }

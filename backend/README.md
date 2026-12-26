@@ -147,14 +147,22 @@ even the question for the price. So for now you can only watch them; `KafkaBooki
 
 A paid booking is sent within a second. Without an answer it is sent again after 6, 3 and 9 seconds, then every minute, 64
 times in all, always as the same message. If you killed the backend instead of stopping it with Ctrl+C, it reads answers only
-after 45 seconds: Kafka first waits for the old one.
+after 45 seconds: Kafka first waits for the old one. While Kafka itself is down, a booking waits and loses no try.
 
-**When PP never answers,** the log says `Order … is paid, but we don't know if PP booked it`, and the order becomes `UNKNOWN`.
-Ask PP. If they don't have the booking, send the same message once more:
+**When an order becomes `UNKNOWN`,** the customer has paid, but we don't know if PP booked the rooms. The log says so, with the
+reason. `kafka_request` shows which of the two happened:
+
+- `FAILED`: PP never answered.
+- `REPLIED`: PP answered, but we couldn't use the answer (a wrong version, another payment, not the rooms that were paid).
+  When we could read it, it is kept in `booking_command.response_snapshot`.
+
+Never reset the database for this: it would lose a paid order. Ask PP first, so that they can repair their side. Then send the
+same message once more. It has the same ids, so PP can't book twice, and a good answer settles the order as usual:
 
 ```sql
-UPDATE kafka_request SET status = 'PENDING', next_retry_at = now(), attempt_count = 63
-WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status = 'FAILED';
+UPDATE kafka_request SET status = 'PENDING', replied_at = NULL, next_retry_at = now(), attempt_count = 63
+WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status IN ('FAILED', 'REPLIED')
+  AND EXISTS (SELECT 1 FROM booking_order WHERE order_id = aggregate_key::uuid AND status = 'UNKNOWN');
 ```
 
 How it works: [117-pr3-booking-command-plan.md](../docs/backend/117-pr3-booking-command-plan.md) §3.

@@ -97,6 +97,10 @@ public interface PartnerClient {
     }
 
     record BookingConfirmation(String bookingRef, UUID cpOrderId, String bookingStatus, String paymentRef,
-            long version) {
+            long version, Inventory inventory) {
+    }
+
+    /** The rooms PP holds for the booking. */
+    record Inventory(int reserved) {
     }
 }

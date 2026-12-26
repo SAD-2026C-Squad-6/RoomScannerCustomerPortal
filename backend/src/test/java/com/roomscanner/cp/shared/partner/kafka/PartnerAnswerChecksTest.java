@@ -53,7 +53,9 @@ class PartnerAnswerChecksTest {
     private KafkaPartnerClient client() {
         var beans = new StaticListableBeanFactory();
         beans.addBean("calls", calls);
-        return new KafkaPartnerClient(beans.getBeanProvider(PartnerCalls.class), json);
+        beans.addBean("bookings", mock(BookingMessages.class));
+        return new KafkaPartnerClient(beans.getBeanProvider(PartnerCalls.class),
+                beans.getBeanProvider(BookingMessages.class), json);
     }
 
     @Test

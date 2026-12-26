@@ -3,7 +3,7 @@ package com.roomscanner.cp.shared.partner.kafka;
 import com.roomscanner.cp.shared.partner.kafka.SavedRequests.SavedRequest;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -12,8 +12,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Sends saved bookings for the first time, and unanswered requests again. It reads only {@code kafka_request}, never the order or command status: the seed has
- * unfinished orders on purpose, and those must not go to Team 11.
+ * Sends saved bookings for the first time, and unanswered requests again. It reads only {@code kafka_request}, never the
+ * order or command status: the seed has unfinished orders on purpose, and those must not go to Team 11.
  */
 @Component
 @EnableScheduling
@@ -37,12 +37,14 @@ class PartnerResends {
         Optional<SavedRequest> due;
         while ((due = requests.takeDue()).isPresent()) {
             SavedRequest request = due.get();
-            CompletableFuture<Void> sent = sender.send(PartnerTopics.PP_REQUESTS, request.key(), request.message());
-            if (sent.isCompletedExceptionally()) {
-                // The broker is down. The others keep their tries for a later run.
+            try {
+                sender.send(PartnerTopics.PP_REQUESTS, request.key(), request.message()).join(); // at most about 4 s
+            } catch (CompletionException e) {
                 log.warn("Request {} could not be sent: Kafka is not reachable", request.requestId());
-                return;
+                requests.notSent(request.requestId());
+                return; // the others would fail too, so they wait for a later run
             }
+            requests.sent(request.requestId());
         }
     }
 

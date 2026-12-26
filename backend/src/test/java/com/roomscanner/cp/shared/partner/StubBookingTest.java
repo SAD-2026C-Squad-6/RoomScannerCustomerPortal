@@ -67,7 +67,7 @@ class StubBookingTest {
     @Test
     void aPaidBookingGetsItsAnswer() {
         UUID id = orders.create(LIV, new CreateOrderRequest("a0000000-0000-4000-8000-000000000001",
-                "room-saigon-river-twin", CHECK_IN, CHECK_IN.plusDays(2), 1, 2, 0)).orderId();
+                "b0000000-0000-4000-8000-000000000001", CHECK_IN, CHECK_IN.plusDays(2), 1, 2, 0)).orderId();
         payments.payOrder(LIV, id.toString(), UUID.randomUUID()); // the pretend Stripe pays after 3 s
 
         await().atMost(Duration.ofSeconds(10))

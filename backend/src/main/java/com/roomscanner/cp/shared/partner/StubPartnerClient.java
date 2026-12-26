@@ -36,8 +36,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * (Sprint 4). The providers are the seed plan's (#32). The room ids, the package id and the USD prices are Team 11's
  * (their answer B1 of 21 Dec), and the fake Provider Portal (#118) must use the same ones.
  *
- * <p>It keeps quotes and bookings in memory only (after a restart it refuses a booking for an older quote), and does not reduce the rooms left when one is booked. A booking
- * must repeat its quote's customer, tier, room, quantity, guests and dates, or it is refused with
+ * <p>It keeps quotes and bookings in memory only (after a restart it refuses a booking for an older quote), and does
+ * not reduce the rooms left when one is booked. A booking must repeat its quote's customer, tier, room, quantity,
+ * guests and dates, or it is refused with
  * {@code 400 INVALID_REQUEST}, so a wrong booking command from #79 fails here and not only at the real Provider Portal.
  */
 @Component
@@ -276,7 +277,7 @@ class StubPartnerClient implements PartnerClient {
         String bookingRef = "bkg_%s_%s".formatted(request.checkIn().format(DateTimeFormatter.BASIC_ISO_DATE),
                 UUID.randomUUID().toString().substring(0, 8));
         return new BookingConfirmation(bookingRef, request.cpOrderId(), "PENDING_APPROVAL",
-                request.payment().paymentRef(), 1);
+                request.payment().paymentRef(), 1, new Inventory(request.quantity()));
     }
 
     private static boolean matchesQuote(BookingRequest booking, QuoteRequest quoted) {

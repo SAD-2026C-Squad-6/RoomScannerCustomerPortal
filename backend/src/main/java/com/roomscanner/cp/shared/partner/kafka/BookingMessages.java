@@ -22,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 class BookingMessages {
 
     static final String CREATE = "booking.create";
+    private static final String UNUSABLE = "PP's answer does not fit the contract";
 
     private final SavedRequests requests;
     private final PartnerMessages messages;
@@ -59,10 +60,17 @@ class BookingMessages {
         }
         BookingConfirmation booking = read(reply.data());
         if (booking == null) {
-            replies.unclear(order.get(), "PP's answer does not fit the contract");
+            replies.unclear(order.get(), UNUSABLE);
         } else {
             replies.accepted(order.get(), booking);
         }
+    }
+
+    /** PP answered, but outside the contract, so we can't know if it booked. A person asks PP (backend/README.md). */
+    @Transactional
+    public void onUnusable(UUID requestId) {
+        requests.answerKept(requestId, CREATE).map(UUID::fromString)
+                .ifPresent(order -> replies.unclear(order, UNUSABLE));
     }
 
     /** Stops asking about one booking whose last send got no answer either. False when there is none (left). */
