@@ -992,6 +992,9 @@ eligibility"), PP-RATING-S01.
 }
 ```
 
+**Open (waiting for Team 11's answer):** PP sends **every** field above also when `eligible` is `false`. If one is missing, CP
+can't check the answer and refuses the review with `502 PARTNER_UNAVAILABLE`.
+
 **Decided:**
 - The operation above (`booking.eligibility.get`); PP returns `eligibleFrom` and `timeZone`, not the full stay dates.
   An unknown `bookingRef` gets `NOT_FOUND` (`ok: false`). A resend is run again, not answered from a saved reply.

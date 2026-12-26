@@ -569,7 +569,7 @@ SRS: CP-LOGIN-S01–S02, M01–M04, U01–U06. Purpose: authenticate and manage 
 
 Browser writes use the CSRF bootstrap/header above and exact trusted Origin. Serialize session-changing operations in one active tab; generation guards prevent stale response application and replay of another account's request but do not undo cookie writes. Unknown refresh outcome requires fresh sign-in, not automatic retry; only guaranteed pre-commit failures are explicitly retryable. A refresh 401 during restoration leaves a guest anonymous on public routes, prompting login only for protected routes. Preserve payment idempotency keys and re-read authoritative payment/order state after Stripe. Multi-tab coordination remains later work.
 
-**Authentication failure/replay contract:** an authentication-layer `401 ACCESS_TOKEN_EXPIRED` permits at most one shared refresh and at most one replay of the original business request, only if rejected before its handler ran and its original session generation is still current. Preserve body and Idempotency-Key. `401 ACCESS_TOKEN_INVALID` is not refreshable. The only auth-endpoint exception is the bounded logout flow below. Never refresh or replay an SSO exchange, 403, 423 or 429 automatically. Never replay a business request after an ambiguous network outcome merely because auth recovered.
+**Authentication failure/replay contract:** an authentication-layer `401 ACCESS_TOKEN_EXPIRED` permits at most one shared refresh and at most one replay of the original business request, only if rejected before its handler ran and its original session generation is still current. Preserve body and Idempotency-Key. `401 ACCESS_TOKEN_INVALID` is not refreshable. The only auth-endpoint exception is the bounded logout flow below. Never refresh or replay an SSO exchange, 403, 423 or 429 automatically. **One exception:** `403 CSRF_INVALID` is refused before the handler runs, so FE loads a new CSRF cookie and sends that request once more. This does not apply to an SSO exchange: its ticket works only once, so it is never sent again automatically. Never replay a business request after an ambiguous network outcome merely because auth recovered.
 
 Startup sequence is GET `/auth/csrf`, then one POST `/auth/refresh`. A **refresh** 401 sets anonymous state; it is not an expected CSRF-bootstrap result. Public routes remain usable. Dependency failure leaves protected identity unresolved; unknown refresh commit/cookie outcome ends automatic restoration and requires explicit fresh sign-in. Client CSRF bootstrap and subsequent session writes use one coordinator.
 
@@ -720,7 +720,7 @@ refresh response. Reusing the old cookie after rotation can revoke the entire se
 |---|---|
 | 200 in the original session generation | Read the current CSRF cookie. During sign-out, retry logout once and keep protected data hidden. |
 | 401 or a changed session generation | Stop recovery. Never send an old request under another session. |
-| 429 `AUTH_RATE_LIMITED` | Refused before the cookie was used, so the session is unchanged. Wait `Retry-After`, then retry; never treat it as an uncertain outcome. |
+| 429 `AUTH_RATE_LIMITED` | Refused before the cookie was used, so keep the session. FE never retries by itself; the customer may try again after `Retry-After`. Never treat it as an uncertain outcome. |
 | 503 `AUTH_DEPENDENCY_UNAVAILABLE` | CP sends it only when the rotation did not commit and the session is unchanged. The customer may retry by hand. |
 | Timeout, lost reply, `503 REFRESH_OUTCOME_UNKNOWN` or another 503 (uncertain commit) | Stop refresh and request a fresh sign-in. Keep protected data hidden. |
 
@@ -742,7 +742,7 @@ strategy.)_
 //                token also ends its login session — log in again)
 // Response 400 → Error "MALFORMED_REQUEST" (a request body was sent: refresh uses the cookie only)
 // Response 403 → Error "CSRF_INVALID" (no valid CSRF token, or a missing or wrong Origin)
-// Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (session unchanged; retry after the wait)
+// Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (session unchanged; the customer may try again after the wait)
 // Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (nothing changed; retry by hand) or "REFRESH_OUTCOME_UNKNOWN"
 //                (the outcome is unknown; sign in again, never resend the old cookie)
 ```
