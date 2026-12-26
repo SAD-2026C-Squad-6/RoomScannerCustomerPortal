@@ -356,9 +356,11 @@ a cookie that was already set. Several tabs at once: later work.
 the same body and `Idempotency-Key`. Only when it was refused before its handler ran and the session is still the
 same. Requests that expire together **share one refresh**, because using an old refresh token again ends the session.
 
-**Never repeated automatically:** a `401 ACCESS_TOKEN_INVALID`, a ticket exchange, a 403 (except `CSRF_INVALID`,
-once), 423, 429 (only `POST /auth/refresh` itself waits and tries again), and any request with an unclear network
-result, even after the sign-in recovered. The only sign-in call with its own recovery is [logout](#ep-logout).
+**Never repeated automatically:** a `401 ACCESS_TOKEN_INVALID`, a ticket exchange, a 403, 423 or 429 (also not on
+`POST /auth/refresh`: the customer tries again after `Retry-After`), and any request with an unclear network result, even
+after the sign-in recovered. **One exception:** `403 CSRF_INVALID` is refused before anything happens, so the frontend loads
+a new CSRF cookie and sends that request once more. Never for a ticket exchange, because a ticket works only once.
+The only sign-in call with its own recovery is [logout](#ep-logout).
 
 **After Stripe:** keep the payment's `Idempotency-Key`, and read the payment and the order again.
 
@@ -518,7 +520,7 @@ It checks `Origin` and CSRF and keeps the `XSRF-TOKEN` cookie (or sends its repl
 |---|---|
 | 200, same session | Reads the CSRF cookie again. During a sign-out: tries logout once more and keeps protected data hidden. |
 | 401, or the session changed | Stops. Never sends an old request under another session. |
-| 429 `AUTH_RATE_LIMITED` | The cookie wasn't used and the session is unchanged. Waits `Retry-After`, then tries again. |
+| 429 `AUTH_RATE_LIMITED` | The cookie wasn't used, so the session is kept. Never tries again by itself; the customer may, after `Retry-After`. |
 | 503 `AUTH_DEPENDENCY_UNAVAILABLE` | Nothing was saved and the session is unchanged. The customer may try again by hand. |
 | 503 `REFRESH_OUTCOME_UNKNOWN`, another 503, or no answer | Unclear. Stops and asks for a fresh sign-in, with protected data hidden. |
 
@@ -536,7 +538,7 @@ before it offers a new sign-in, because a late answer could still set a cookie. 
 //                token also ends its login session — log in again)
 // Response 400 → Error "MALFORMED_REQUEST" (a request body was sent: refresh uses the cookie only)
 // Response 403 → Error "CSRF_INVALID" (no valid CSRF token, or a missing or wrong Origin)
-// Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (session unchanged; retry after the wait)
+// Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (session unchanged; the customer may try again after the wait)
 // Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (nothing changed; retry by hand) or "REFRESH_OUTCOME_UNKNOWN"
 //                (the outcome is unknown; sign in again, never resend the old cookie)
 ```
