@@ -73,8 +73,10 @@ class BrowserSecurity {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/db", "/auth/csrf", "/auth/activate",
+                                "/auth/sso/google", "/auth/sso/google/callback",
                                 "/countries", "/cities", "/search", "/providers/*/rooms").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh",
+                                "/auth/sso/register", "/auth/sso/session").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
                         .requestMatchers("/admin/events", "/admin/events/*").hasRole("ADMIN")
                         .requestMatchers("/customers/me", "/customers/me/avatar", "/providers/*/rating-stats",

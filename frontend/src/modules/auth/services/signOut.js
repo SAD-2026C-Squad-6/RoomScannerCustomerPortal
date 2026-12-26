@@ -11,7 +11,10 @@ export async function signOut() {
   setSignOut('working') // the layout hides the customer's data from here on
   const outcome = await inSessionQueue(async () => {
     if (before === 'retry') await loadCsrf().catch(() => {}) // the failed try may have used up the CSRF cookie
-    return tryLogout(generation)
+    const result = await tryLogout(generation)
+    // Finish this cookie write before the Google result page can start its own CSRF bootstrap.
+    if (result === 'done') await loadCsrf().catch(() => {})
+    return result
   })
   if (useAuthStore.getState().generation !== generation) return false // another session started meanwhile
   if (outcome !== 'done') {
@@ -19,7 +22,6 @@ export async function signOut() {
     return false
   }
   useAuthStore.getState().clearSession()
-  loadCsrf().catch(() => {})
   return true
 }
 

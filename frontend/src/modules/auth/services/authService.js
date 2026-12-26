@@ -27,9 +27,9 @@ export const authService = {
   // POST /auth/logout → 204. signOut() calls it inside the session queue.
   logout: () => httpClient.post(API_PATHS.auth.logout),
 
-  // Google sign-in (#41): a ticket works once, for one of these two calls.
-  ssoSession: (ticket) => signInCall(API_PATHS.auth.ssoSession, { ticket }),
-  ssoRegister: (form) => signInCall(API_PATHS.auth.ssoRegister, form),
+  // exchangeSso queues these one-use calls and handles CSRF and session changes.
+  ssoSession: (ticket) => httpClient.post(API_PATHS.auth.ssoSession, { ticket }),
+  ssoRegister: (form) => httpClient.post(API_PATHS.auth.ssoRegister, form),
 
   // A page change, not an API call: the backend sends the browser on to Google.
   googleUrl: `${API_BASE_URL}${API_PATHS.auth.ssoGoogle}`,
