@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ROUTES } from '../../../../shared/config/routes'
 import { ArchFrame, RatingLabel } from '../../../../shared/ui'
 
@@ -11,6 +11,8 @@ import { ArchFrame, RatingLabel } from '../../../../shared/ui'
 const reviewCount = (total) => `(${total} ${total === 1 ? 'review' : 'reviews'})`
 
 export function ProviderHeader({ name = 'Accommodation provider', logoUrl, subtitle, ratings, searchQuery }) {
+  const { search, state } = useLocation()
+
   return (
     <header className="flex flex-col gap-5 border-b border-slate-200 pb-8">
       <Link to={`${ROUTES.search}?${searchQuery}`} className="text-sm font-semibold text-primary">← Back to Search</Link>
@@ -27,9 +29,14 @@ export function ProviderHeader({ name = 'Accommodation provider', logoUrl, subti
             <div className="flex items-center gap-2 text-sm">
               <RatingLabel rating={ratings.overall.average} />
               {ratings.totalReviews > 0 && (
-                <a href="#reviews" className="font-semibold text-gray-600 underline-offset-4 hover:underline">
+                // A plain <a> would drop the router state, which holds the provider's name and logo.
+                <Link
+                  to={{ search, hash: '#reviews' }}
+                  state={state}
+                  className="font-semibold text-gray-600 underline-offset-4 hover:underline"
+                >
                   {reviewCount(ratings.totalReviews)}
-                </a>
+                </Link>
               )}
             </div>
           )}

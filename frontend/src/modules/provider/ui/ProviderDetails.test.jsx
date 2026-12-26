@@ -119,9 +119,13 @@ describe('ProviderDetails', () => {
     expect(service.getAllByRole('listitem')).toHaveLength(3)
   })
 
-  it('links the review count in the header down to the reviews', async () => {
-    renderProvider('mock-harborview-hostel')
-    expect((await screen.findByRole('link', { name: '(128 reviews)' })).getAttribute('href')).toBe('#reviews')
+  it('links the review count in the header down to the reviews, and keeps the name and the search', async () => {
+    renderProvider('mock-harborview-hostel', { state: { name: 'Harborview Hostel' } })
+    const link = await screen.findByRole('link', { name: '(128 reviews)' })
+    expect(link.getAttribute('href')).toBe(`${toProvider('mock-harborview-hostel')}?${SEARCH}#reviews`)
+
+    fireEvent.click(link)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Harborview Hostel' })).toBeTruthy()
     expect((await screen.findByRole('region', { name: 'Reviews' })).id).toBe('reviews')
   })
 
