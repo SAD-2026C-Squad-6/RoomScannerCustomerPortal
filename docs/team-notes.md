@@ -145,7 +145,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
 - [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points are in `docs/team11-payment-replies.md` (Tài sends).
   What it means for us:
   - **Tài (#150):** the labels on our Stripe payments: `system=cp`, `cpOrderId` (today `orderId`), `customerId` and `quoteId` on a booking,
-    `system=cp` on Premium, and a test that an event with `system=pp` changes nothing. Then the same in 7i of the contract (#116).
+    `system=cp` on Premium, and a test that an event with `system=pp` changes nothing. The contract already says so (7i, #116, 26 Dec), so **the code is behind the contract** until this is done.
   - **Tài, when Team 11 sends them:** their Stripe test key goes only into `infra/.env`; finish the setup of the returns account
     through their link, and tell them when it can receive transfers.
   - **Joint test (#139):** pay with `4000 0000 0000 0077`, because only then is the money available for the return at once. Their document
@@ -163,14 +163,20 @@ anything written for Team 11 uses plain words. **Lock 1** is PR #70: consistency
 (29 places in the External contract) replaced by the rule in words, open items marked, and the Agreement's "Updated"
 line extended (13 Dec paging, the open list).
 
-- [ ] **Tài:** answer Minh's four PR #70 points from 16 Dec (his 19 Dec recheck confirmed only the Kafka wording): (1) Premium
+- [ ] **Contract clean-up: PR #163 (Tài, 26 Dec), on top of #116.** One overview page (`README.md`), the shared rules written once, shorter
+  External and Internal; the Endpoints file and four old notes move to `docs/archive/api-contract/`. No rule changes. **Merge order: #70 →
+  #116 → #163, before Fri 1 Jan, 18:00.** Minh reviews. When it moves onto `dev`: update the old path of the account addendum in
+  `docs/frontend/account-pages-layout.md` and in `frontend/src/mocks/handlers/auth.js` and `profile.js`, and look for other links to the moved files.
+- [ ] **Tài, ask Team 11:** do they send every field of the review check (`providerId`, `eligibleFrom`, `timeZone`, `checkedAt`) also when the
+  answer is "not eligible"? #99 answers `502` when one is missing. In External's open list (#163), not yet in `docs/team11-agreements.md`.
+- [x] **Tài (done in #70; the Premium wording again on 26 Dec):** answer Minh's four PR #70 points from 16 Dec (his 19 Dec recheck confirmed only the Kafka wording): (1) Premium
   checkout wording to match #112 (blocked until Stripe confirms unpaid; 35 minutes only without an opened page); (2) a
   distinct cancellation-refused notice keyed by the cancel command, and how the latest CANCEL maps to
   `cancellationStatus` (seed B11 vs B12); (3) mark C5 (room `nextCursor`) and C8 (REST outcome errors) as proposals;
   (4) the event example is a day late: 11 Feb 00:00 in Vietnam is `2027-02-10T17:00:00Z` (and the related Kafka and
   notification examples). Then Minh approves.
-- [ ] **Tài:** after #70 merges, copy `Team12_API_Contract_External.md`, `…_Internal.md`, `…_Endpoints.md`,
-  `CP-PP-Agreement.md` and `PP-agreement-notes.md` into `SharedDocumentation/API Contract/Team12/`.
+- [ ] **Tài:** after #163 merges, copy `README.md`, `Team12_API_Shared_Rules.md`, `Team12_API_Contract_External.md`, `…_Internal.md` and
+  `CP-PP-Agreement.md` into `SharedDocumentation/API Contract/Team12/`, and take the old Endpoints copy and agreement notes out there.
 - [ ] **Full checklist for lock 1 and lock 2 (recheck of 22 Dec):** `docs/api-contract/contract-lock-checklist.md`.
   Every gap found there (Minh's #70 points, Team 11's answers, built code the contract doesn't describe, open
   markers) is ticked off in that file.
@@ -233,9 +239,10 @@ line extended (13 Dec paging, the open list).
     customer's cancellation notice. Add a test for both orders of arrival.
   - **#154:** `eligible` sent as text or a number is accepted; count the 64 characters of `bookingRef` as the database does. With #99
     merged, `PartnerClient` has `Eligibility` and `reviewEligibility` twice without a Git conflict: keep one.
-  - **#116:** the Kafka message keys next to the examples; the WebSocket close code 4410 for a missed pong; the rating batch rule marked as
-    waiting for Team 11; full evidence also when the answer is "may not review".
-  - **#70:** a Premium purchase stays blocked while CP has recorded a checkout link (`checkout_opened_at`).
+  - **#116:** done 26 Dec (`071d442`): the Kafka message keys next to the examples; the WebSocket close code 4410 for a missed pong; the
+    rating batch rule marked as waiting for Team 11; full evidence also when the answer is "may not review". Waits for Minh's second look.
+  - **#70:** done 26 Dec (`2cb8032`): a Premium purchase stays blocked while CP has recorded a checkout link (`checkout_opened_at`). Waits for
+    Minh's second look.
 - [ ] **Minh's reviews of 25 Dec (evening). #110 (merged) and #140 are approved; on the others Minh holds the approval.** GitHub still shows
   "approved" on #111 and #142 because of an older approval: **don't merge them before Minh approves.** (#114 and #140 lost theirs
   with the pushes of 26 Dec.)
@@ -260,7 +267,7 @@ line extended (13 Dec paging, the open list).
     real Stripe page expired. Waits for Minh's second look. What follows from it:
     - **Merge #140 before #150** (or right after it): until #140 the partner stub still gives AUD and VND prices, and #150 refuses to
       take a payment for them.
-    - **#116:** add to 7i that the webhook takes the time paid from the charge, and to 7b that an order not in USD gets `ORDER_EXPIRED`.
+    - **#116:** done 26 Dec: 7i says that the webhook takes the time paid from the charge, and 7b that an order not in USD gets `ORDER_EXPIRED`.
     - **#151, #152 and #154:** small conflicts when they take in this and #140 (`application.yml`, `StripeWebhookFlowTest`, the backend
       README, `StubPartnerClientTest`), and `StubBookingTest` there still uses the old room names.
   - **#151 (Tài):** the first answer to a booking must have version 1 and the ordered number of rooms; a send that fails must not use
