@@ -154,7 +154,7 @@ class StubPartnerClient implements PartnerClient {
         List<Room> rooms = provider.rooms().stream()
                 .filter(r -> !wanted.hasRoomFilters() || wanted.score(r) > 0)
                 .map(r -> new Room(r.roomId(), "br_" + provider.providerId().substring(34), r.name(), r.stock(),
-                        r.pricePerNight(), List.of("https://cdn.roomscanner.example/rooms/" + r.roomId() + ".jpg"),
+                        r.pricePerNight(), List.of(imageOf(r)),
                         r.amenities(), r.discounted()
                                 ? new PremiumDiscount(PACKAGE_ID, "Premium 10%", "PERCENT", PACKAGE_PERCENT, null, null)
                                 : null))
@@ -194,7 +194,8 @@ class StubPartnerClient implements PartnerClient {
         long discount = discounted ? percentOf(subtotal, PACKAGE_PERCENT, currency) : 0;
 
         Quote quote = new Quote("qte_dev_" + UUID.randomUUID().toString().substring(0, 8), room.roomId(),
-                provider.providerId(), city.timeZone(), nights, room.stock(),
+                provider.providerId(), provider.name(), room.name(), room.roomType(), List.of(imageOf(room)),
+                city.timeZone(), nights, room.stock(),
                 new Price(new Money(subtotal, currency), new Money(discount, currency),
                         new Money(subtotal - discount, currency)),
                 discounted ? new DiscountPolicy(PACKAGE_ID, 1) : null,
@@ -286,6 +287,10 @@ class StubPartnerClient implements PartnerClient {
                 shown.stream()
                         .map(r -> new RoomSummary(r.roomId(), r.roomType(), r.stock(), r.pricePerNight()))
                         .toList());
+    }
+
+    private static String imageOf(StubRoom room) {
+        return "https://cdn.roomscanner.example/rooms/" + room.roomId() + ".jpg";
     }
 
     private static StubRoom room(String id, String name, String type, int stock, long price, String currency,
