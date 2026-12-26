@@ -10,6 +10,10 @@ spring:
 
   # Core database (infra: core-db). The review shards are opened by the review module from the
   # review_shard table (BE-M07), not here.
+  servlet:
+    multipart:
+      max-file-size: 5242880B
+      max-request-size: 6291456B
   datasource:
     url: jdbc:postgresql://${CORE_DB_HOST:localhost}:${CORE_DB_PORT:5432}/${CORE_DB_NAME:cp_core}
     username: ${CORE_DB_USER:cp}
@@ -35,6 +39,8 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  tomcat:
+    max-swallow-size: 6MB
   error:
     whitelabel:
       enabled: false
@@ -56,6 +62,8 @@ cp:
     username: ${KAFKA_USERNAME:}
     password: ${KAFKA_PASSWORD:}
     ca-file: ${KAFKA_CA_FILE:}                              # Team 11's certificate (PEM), for SASL_SSL
+  search:                         # guests may search (contract §4), with a speed limit per visitor address
+    guest-limit-per-minute: ${CP_SEARCH_GUEST_LIMIT:60}     # calls to /cities, /search, /providers/{id}/rooms
   redis:
     auth:                         # infra: auth-redis (revoked tokens, lockout, Google sign-in tickets)
       host: ${AUTH_REDIS_HOST:localhost}
@@ -67,6 +75,7 @@ cp:
       password: ${CACHE_REDIS_PASSWORD:cache_dev_password}
   object-store:                   # infra: object-store (RustFS, S3-compatible)
     endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${S3_PUBLIC_ENDPOINT:${S3_ENDPOINT:http://localhost:9000}}
     access-key: ${S3_ACCESS_KEY:cp_s3}
     secret-key: ${S3_SECRET_KEY:cp_s3_dev_password}
     avatar-bucket: ${S3_AVATAR_BUCKET:avatars}

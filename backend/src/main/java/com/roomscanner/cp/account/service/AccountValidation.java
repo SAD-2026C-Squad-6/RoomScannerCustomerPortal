@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 
 final class AccountValidation {
+    private static final int MAX_PASSPORT_CHARACTERS = 32;
     private static final Pattern EMAIL = Pattern.compile("[a-z0-9_-]+@[a-z0-9_-]+(?:[.][a-z0-9_-]+)+");
     private AccountValidation() {}
 
@@ -20,6 +21,11 @@ final class AccountValidation {
         phone(r.phone());
         if (r.birthday() == null) throw invalid("birthday", "required");
         country(r.countryOfResidence());
+        // Count the same way as PassportCipher.masked, before hashing the password or writing a row.
+        String passport = r.passportNumber();
+        if (passport != null && passport.codePointCount(0, passport.length()) > MAX_PASSPORT_CHARACTERS) {
+            throw invalid("passportNumber", "too_long");
+        }
         String p = r.password();
         if (p == null || p.length() > 1024 || p.codePointCount(0, p.length()) < 8
                 || p.codePoints().noneMatch(Character::isUpperCase) || p.codePoints().noneMatch(Character::isDigit)

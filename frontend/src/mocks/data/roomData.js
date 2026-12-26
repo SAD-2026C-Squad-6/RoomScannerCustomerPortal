@@ -21,13 +21,13 @@ const PHOTO_COUNT = { 'mock-mai-house-1': 1, 'mock-mai-house-2': 0 }
 
 export const roomPhotos = (roomId) => SCENES.slice(0, PHOTO_COUNT[roomId] ?? SCENES.length).map(photo)
 
-// value: percent when PERCENT; money in the smallest unit (4000 = A$40) when FIXED. Every other room has no discount.
+// value: percent when PERCENT; money in the smallest unit (4000 = $40) when FIXED. Every other room has no discount.
 export const PREMIUM_DISCOUNTS = {
   'mock-hv-twin': {
     packageId: 'mock-disc-10', name: 'Premium 10%', type: 'PERCENT', value: 10, currency: null, effectiveUntil: null,
   },
   'mock-circular-quay-hotel-2': {
-    packageId: 'mock-disc-40', name: 'Premium A$40', type: 'FIXED', value: 4000, currency: 'AUD', effectiveUntil: null,
+    packageId: 'mock-disc-40', name: 'Premium $40', type: 'FIXED', value: 4000, currency: 'USD', effectiveUntil: null,
   },
 }
 

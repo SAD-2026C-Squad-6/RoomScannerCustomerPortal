@@ -172,8 +172,7 @@ desktop (a UX/UI rubric point).
 
 **Codes, not display text (12 Dec).** The frontend shows its own labels.
 - Room types: `BUNK`, `SINGLE_TWIN`, `DOUBLE`.
-- Amenities (7): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`,
-  `DISABLED_FACILITIES`.
+- Amenities (4): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`.
 - Provider types: `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY` (not "Hotel" or "Motel/Hostel").
 
 **Pages.**
