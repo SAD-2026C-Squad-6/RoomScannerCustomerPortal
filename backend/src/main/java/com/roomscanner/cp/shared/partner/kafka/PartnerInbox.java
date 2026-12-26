@@ -16,7 +16,8 @@ import tools.jackson.databind.cfg.JsonNodeFeature;
 /**
  * What PP sends us by itself, saved once in {@code inbox_message}, so a repeat changes nothing (#37 §7). A message we
  * used is saved under the id of what it says ({@code outcomeId}); one that is set aside for a person under its
- * envelope's {@code messageId}, so the same id can still arrive with correct data.
+ * envelope's {@code messageId}, so the same id can still arrive with correct data. The booking module may put a payout
+ * that came too early back to {@code RECEIVED} until its booking is known.
  */
 @Repository
 @ConditionalOnProperty(name = "cp.kafka.enabled", havingValue = "true")

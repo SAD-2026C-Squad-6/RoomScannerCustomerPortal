@@ -4,6 +4,7 @@
 export { ActivatePage } from './ActivatePage'
 export { AdminPage } from './AdminPage'
 export { EventsPage } from './EventsPage'
+export { HomePage } from './HomePage'
 export { LoginPage } from './LoginPage'
 export { MyBookingsPage } from './MyBookingsPage'
 export { NotificationsPage } from './NotificationsPage'

@@ -42,13 +42,13 @@ class SavedRequestsTest {
         assertThat(requests.takeDue()).as("not due yet").isEmpty();
 
         makeDue(id);
-        assertThat(requests.takeDue()).isPresent();
+        resend(id);
         assertThat(secondsToNextStep(id)).isEqualTo(3);
         makeDue(id);
-        assertThat(requests.takeDue()).isPresent();
+        resend(id);
         assertThat(secondsToNextStep(id)).isEqualTo(9);
         makeDue(id);
-        assertThat(requests.takeDue()).isPresent();
+        resend(id);
         assertThat(secondsToNextStep(id)).as("the last one gets the 5 s wait too").isEqualTo(5);
 
         assertThat(requests.giveUp()).as("still waiting for the last one").isEmpty();
@@ -107,6 +107,7 @@ class SavedRequestsTest {
         UUID id = saveBooking("order-1");
         for (int seconds : new int[] {6, 3, 9, 60, 60}) {
             assertThat(requests.takeDue()).hasValueSatisfying(sent -> assertThat(sent.key()).isEqualTo("order-1"));
+            requests.sent(id);
             assertThat(secondsToNextStep(id)).isEqualTo(seconds);
             assertThat(requests.takeDue()).as("not due yet").isEmpty();
             makeDue(id);
@@ -115,6 +116,7 @@ class SavedRequestsTest {
 
         sentTimes(id, 63);
         assertThat(requests.takeDue()).as("send 64").isPresent();
+        requests.sent(id);
         assertThat(requests.giveUpKept()).as("the last send waits a minute too").isEmpty();
         makeDue(id);
         assertThat(requests.takeDue()).as("no send 65").isEmpty();
@@ -122,6 +124,55 @@ class SavedRequestsTest {
         assertThat(requests.giveUpKept()).hasValueSatisfying(it -> assertThat(it.key()).isEqualTo("order-1"));
         assertThat(status(id)).isEqualTo("FAILED");
         assertThat(requests.giveUpKept()).isEmpty();
+    }
+
+    /** The backend stopped between taking the last send and doing it: after the restart it is still to be sent. */
+    @Test
+    void aSendWeTookButNeverMadeCostsNoTry() {
+        UUID id = saveBooking("order-1");
+        sentTimes(id, 63);
+        SavedRequest taken = requests.takeDue().orElseThrow();
+        assertThat(requests.takeDue()).as("nobody else sends it meanwhile").isEmpty();
+        assertThat(secondsToNextStep(id)).isEqualTo(30);
+
+        makeDue(id);
+
+        assertThat(requests.giveUpKept()).as("send 64 was never made").isEmpty();
+        assertThat(requests.takeDue()).as("the same message, with the same ids").contains(taken);
+        requests.sent(id);
+        makeDue(id);
+        assertThat(requests.takeDue()).isEmpty();
+        assertThat(requests.giveUpKept()).isPresent();
+    }
+
+    @Test
+    void aFailedSendCostsAQuestionATryButNotABooking() {
+        UUID booking = saveBooking("order-1");
+        UUID question = save();
+
+        requests.notSent(booking);
+        requests.notSent(question);
+
+        assertThat(attempts(booking)).isZero();
+        assertThat(attempts(question)).as("the first send, and this one").isEqualTo(2);
+        assertThat(status(booking)).isEqualTo("PENDING");
+        assertThat(requests.takeDue()).as("not at once: Kafka is still down").isEmpty();
+        makeDue(booking);
+        assertThat(requests.takeDue()).isPresent();
+    }
+
+    @Test
+    void anAnswerThatWasFasterThanOurNoteOfTheSendStays() {
+        UUID id = saveBooking("order-1");
+        requests.takeDue();
+        requests.answerKept(id, "booking.create");
+
+        requests.sent(id);
+        requests.notSent(id);
+
+        assertThat(status(id)).isEqualTo("REPLIED");
+        makeDue(id);
+        assertThat(requests.takeDue()).isEmpty();
     }
 
     @Test
@@ -161,6 +212,7 @@ class SavedRequestsTest {
         assertThat(requests.giveUp()).as("questions only").isEmpty();
         assertThat(requests.takeDue()).hasValueSatisfying(it ->
                 assertThat(it.operation()).isEqualTo("booking.cancel"));
+        requests.sent(id);
         assertThat(secondsToNextStep(id)).isEqualTo(60);
 
         sentTimes(id, 64);
@@ -212,6 +264,16 @@ class SavedRequestsTest {
         new TransactionTemplate(transactions).executeWithoutResult(open ->
                 requests.saveKept(id, operation, "BOOKING_ORDER", key, "{\"b\":1,  \"a\":2}"));
         return id;
+    }
+
+    private void resend(UUID id) {
+        assertThat(requests.takeDue()).isPresent();
+        requests.sent(id);
+    }
+
+    private int attempts(UUID id) {
+        return jdbc.sql("SELECT attempt_count FROM kafka_request WHERE request_id = ?").param(id).query(Integer.class)
+                .single();
     }
 
     private void sentTimes(UUID id, int times) {

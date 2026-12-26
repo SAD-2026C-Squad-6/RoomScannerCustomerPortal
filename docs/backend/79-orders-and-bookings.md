@@ -115,7 +115,8 @@ Only `shared` (partner client, errors, money) and other modules' `api` packages 
   expected group (B1, a draft, is left out); `GET /orders/{id}` for B1 shows `FAILED` and
   `card_declined: insufficient_funds`; someone else's order → 404.
 - **End to end with the stub:** `POST /orders` for a seeded room → 201 and a `DRAFT` row; a Premium customer on
-  `room-bondi-double` gets the 10 % package; `room-last-one` with quantity 2 → 409.
+  the Bondi room (`b0000000-0000-4000-8000-000000000004`) gets the 10 % package; two of the room with one left
+  (`b0000000-0000-4000-8000-000000000099`) → 409.
 
 ## 8. Left to the builder
 

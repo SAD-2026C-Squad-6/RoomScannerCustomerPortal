@@ -17,7 +17,11 @@ public interface BookingOutcomes {
     /** @return false when we don't have this order */
     boolean booking(BookingOutcome news);
 
-    /** @return false when we don't have this order */
+    /**
+     * News that comes before we know the booking or the refusal it belongs to is kept, and counts once we do.
+     *
+     * @return false when we don't have this order
+     */
     boolean payout(PayoutOutcome news);
 
     /** {@code bookingRef} is null when PP refused the paid order. {@code version} counts per order. */

@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ROUTES } from '../../../../shared/config/routes'
-import { ErrorBox } from '../../../../shared/ui'
+import { ErrorBox, RatingStars } from '../../../../shared/ui'
 import { RatingGroup } from './RatingGroup'
 
 // Presentation only: the "Rating statistics" box. The overall average, then the three groups side by side.
@@ -22,10 +22,11 @@ export function RatingGrid({ ratings, status, errorMessage, onRetry }) {
       {status === 'success' && ratings.totalReviews === 0 && <p className="m-0 text-gray-600">No ratings yet</p>}
       {status === 'success' && ratings.totalReviews > 0 && (
         <>
-          <p className="mt-0 mb-4">
-            {'Overall '}
-            <strong>{`${ratings.overall.average.toFixed(1)} / 5`}</strong>
-          </p>
+          <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="text-xs font-semibold tracking-[0.16em] text-gray-600 uppercase">Overall</span>
+            <RatingStars value={ratings.overall.average} size={24} />
+            <strong className="font-heading text-2xl">{`${ratings.overall.average.toFixed(1)} / 5`}</strong>
+          </div>
           <div className="grid gap-4 md:grid-cols-3">
             <RatingGroup title="Service" group={ratings.subcategories.service} />
             <RatingGroup title="Friendliness" group={ratings.subcategories.friendliness} />

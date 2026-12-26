@@ -99,6 +99,11 @@ public class BookingCommandRepository {
                 .param("id", orderId).param("ref", paymentRef).query(Boolean.class).single();
     }
 
+    public boolean isForRooms(UUID orderId, int quantity) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM booking_order WHERE order_id = :id AND quantity = :quantity)")
+                .param("id", orderId).param("quantity", quantity).query(Boolean.class).single();
+    }
+
     public boolean isBookedAs(UUID orderId, String bookingRef) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM booking_mirror WHERE order_id = :id AND booking_ref = :ref)")
                 .param("id", orderId).param("ref", bookingRef).query(Boolean.class).single();

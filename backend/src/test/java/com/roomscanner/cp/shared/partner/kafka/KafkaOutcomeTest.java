@@ -73,7 +73,8 @@ class KafkaOutcomeTest {
 
     @Container
     static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
-            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+            .withStartupAttempts(2);   // Testcontainers can start its script too early ("Text file busy")
 
     @DynamicPropertySource
     static void servers(DynamicPropertyRegistry registry) {
@@ -170,6 +171,36 @@ class KafkaOutcomeTest {
         assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE order_id = ?::uuid AND dedupe_key LIKE '%:2'")
                 .param(b6).query(Integer.class).single()).as("in-app and email, once").isEqualTo(2);
         verify(outcomes).booking(any());
+    }
+
+    /** B3 of the seed is paid but has no answer yet. Its payout is faster than the booking it belongs to. */
+    @Test
+    void aPayoutThatIsTooEarlyIsRecordedAndCountsOnceItsBookingIsKnown() {
+        String b3 = "40000000-0000-4000-8000-000000000003";
+        String paidWith = jdbc.sql("SELECT gateway_payment_ref FROM payment_attempt WHERE order_id = ?::uuid "
+                + "AND status = 'SUCCEEDED'").param(b3).query(String.class).single();
+        String money = """
+                {"outcomeId":"%s","bookingRef":"17-b3","cpOrderId":"%s","version":3,"originalPaymentRef":"%s",
+                 "returnPayout":{"payoutRef":"tr_b3","status":"SUCCEEDED","amount":{"amount":12600,"currency":"USD"},
+                                 "failureReason":null},"occurredAt":"2027-03-21T09:00:00Z","new":"field"}"""
+                .formatted(outcomeId, b3.toUpperCase(), paidWith);
+
+        assertThat(dataOf(payout(money))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertThat(dataOf(payout(money))).isEqualTo("{\"recorded\":true,\"duplicate\":true}");
+        assertThat(saved(outcomeId)).isEqualTo("RECEIVED v3");
+        assertThat(pages.order(LIV, b3).returnPayoutStatus()).isNull();
+
+        String cancelled = booking("""
+                {"outcomeId":"%s-2","bookingRef":"17-b3","cpOrderId":"%s","version":2,"bookingStatus":"CANCELLED",
+                 "cancelledBy":"RECEPTIONIST","rejectionReason":null,"originalPaymentRef":"%s",
+                 "occurredAt":"2027-03-21T08:00:00Z"}""".formatted(outcomeId, b3, paidWith));
+
+        assertThat(dataOf(cancelled)).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertThat(saved(outcomeId)).isEqualTo("PROCESSED v3");
+        assertThat(pages.order(LIV, b3).status()).isEqualTo("CANCELLED");
+        assertThat(pages.order(LIV, b3).returnPayoutStatus()).hasToString("SUCCEEDED");
+        assertThat(jdbc.sql("SELECT booking_ref FROM return_payout WHERE payout_ref = 'tr_b3'").query(String.class)
+                .single()).isEqualTo("17-b3");
     }
 
     @Test

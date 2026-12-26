@@ -1,7 +1,10 @@
 # Questions for Team 11 (Provider Portal) from Team 12 (Customer Portal)
 
+> **Archived 26 Dec 2026.** Kept as the record of what each team wrote. The result is in
+> [`team11-agreements.md`](../../team11-agreements.md): use that one.
+
 **Sent:** 16 Dec 2026 · **Answered by Team 11:** 21 Dec 2026 (their answers are under each question) · **Changed in chat:**
-22 Dec 2026 (A8: four amenities; B1: Hùng asked again whether USD is OK)
+22 Dec 2026 (A8: four amenities; B1: they asked again whether USD is OK)
 
 **Need a change or a reply from us:** A5 (we create `cp.events`), A8 (four amenities), A9 (accept a late
 notification), A11 (resent reads are run again, not saved), B1 (room prices in USD; UUID room and package IDs), B2
@@ -139,7 +142,7 @@ The rules we check (anything else gets `INVALID_REQUEST`):
 
 Our replies carry codes too, so a provider's `type` is `HOTEL`, not `Hotel` as section 2.1 says now.
 
-**Change from Hùng (squad chat, 22 Dec):** amenities are down to four: `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE` and
+**Change from Team 11 (squad chat, 22 Dec):** amenities are down to four: `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE` and
 `PETS_ALLOWED`. `PRIVATE_BATHROOM`, `AIR_CONDITIONING` and `DISABLED_FACILITIES` are dropped. This replaces the seven
 agreed on 11 Dec.
 

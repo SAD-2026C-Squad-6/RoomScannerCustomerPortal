@@ -28,6 +28,7 @@ class BookingMessages {
     static final String CREATE = "booking.create";
     static final String CANCEL = "booking.cancel";
     static final Set<String> OPERATIONS = Set.of(CREATE, CANCEL);
+    private static final String UNUSABLE = "PP's answer does not fit the contract";
 
     private final SavedRequests requests;
     private final PartnerMessages messages;
@@ -79,11 +80,28 @@ class BookingMessages {
             replies.refused(order.get(), reply.error().code());
             return;
         }
-        BookingConfirmation booking = read(reply.data(), BookingConfirmation.class);
-        if (booking == null) {
-            replies.unclear(order.get(), "PP's answer does not fit the contract");
+        BookingConfirmation booking;
+        try {
+            AnswerCheck.booking(reply.data()); // before Jackson turns 1.9 rooms into 1
+            booking = read(reply.data(), BookingConfirmation.class);
+        } catch (BadPartnerMessageException e) {
+            replies.unclear(order.get(), UNUSABLE + ": " + e.getMessage());
+            return;
+        }
+        replies.accepted(order.get(), booking);
+    }
+
+    /** PP answered, but outside the contract, so we can't know what it did. A person asks PP (backend/README.md). */
+    @Transactional
+    public void onUnusable(UUID requestId, String operation) {
+        if (CANCEL.equals(operation)) {
+            requests.firstAnswerKept(requestId, CANCEL).map(UUID::fromString).ifPresent(order -> {
+                replies.cancelUnclear(order, UNUSABLE);
+                requests.markUnusable(requestId);
+            });
         } else {
-            replies.accepted(order.get(), booking);
+            requests.answerKept(requestId, CREATE).map(UUID::fromString)
+                    .ifPresent(order -> replies.unclear(order, UNUSABLE));
         }
     }
 
@@ -105,9 +123,12 @@ class BookingMessages {
         if (reply.isFailure()) {
             return replies.cancelRefused(order, reply.error().code());
         }
-        CancelConfirmation answer = read(reply.data(), CancelConfirmation.class);
-        if (answer == null) {
-            replies.cancelUnclear(order, "PP's answer does not fit the contract");
+        CancelConfirmation answer;
+        try {
+            AnswerCheck.cancellation(reply.data());
+            answer = read(reply.data(), CancelConfirmation.class);
+        } catch (BadPartnerMessageException e) {
+            replies.cancelUnclear(order, UNUSABLE + ": " + e.getMessage());
             return false;
         }
         return replies.cancelled(order, answer);
@@ -132,7 +153,8 @@ class BookingMessages {
         try {
             return json.treeToValue(data, type);
         } catch (JacksonException e) {
-            return null; // not logged: Jackson's text can quote the message
+            // Not passed on as the cause: its text can quote the message.
+            throw new BadPartnerMessageException("a field can't be read");
         }
     }
 }

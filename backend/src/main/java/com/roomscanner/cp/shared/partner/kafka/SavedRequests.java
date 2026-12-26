@@ -123,19 +123,12 @@ class SavedRequests {
     }
 
     /**
-     * Takes one request that is due and plans the next step: 6 s after the first send (the 5 s wait, then 1 s), 3 s, 9 s,
-     * then the 5 s wait for a question's last send, or a minute between the sends of a kept one. A row another backend is
-     * taking right now is skipped, so it is never sent twice at once.
+     * Takes one request that is due, for 30 s: nobody else sends it meanwhile, and if we stop before {@link #sent} or
+     * {@link #notSent}, it is due again. Taking it is not a send yet, so it costs no try.
      */
     public Optional<SavedRequest> takeDue() {
         return jdbc.sql("""
-                UPDATE kafka_request
-                SET attempt_count = attempt_count + 1, last_sent_at = now(),
-                    next_retry_at = now() + CASE WHEN attempt_count = 0 THEN interval '6 seconds'
-                                                 WHEN attempt_count = 1 THEN interval '3 seconds'
-                                                 WHEN attempt_count = 2 THEN interval '9 seconds'
-                                                 WHEN operation IN (:kept) THEN interval '1 minute'
-                                                 ELSE interval '5 seconds' END
+                UPDATE kafka_request SET next_retry_at = now() + interval '30 seconds'
                 WHERE request_id = (SELECT request_id FROM kafka_request
                                     WHERE status = 'PENDING' AND next_retry_at <= now()
                                       AND attempt_count < CASE WHEN operation IN (:kept) THEN :maxKept ELSE :max END
@@ -143,6 +136,37 @@ class SavedRequests {
                 RETURNING request_id, operation, aggregate_key AS key, payload::text AS message""")
                 .param("kept", KEPT).param("maxKept", MAX_SENDS_KEPT).param("max", MAX_SENDS)
                 .query(SavedRequest.class).optional();
+    }
+
+    /**
+     * Kafka has the message: counts the try and plans the next one. 6 s after the first send (the 5 s wait, then 1 s),
+     * 3 s, 9 s, then the 5 s wait for a question's last send, or a minute between the sends of a kept one. Changes
+     * nothing when PP's answer was faster.
+     */
+    public void sent(UUID requestId) {
+        jdbc.sql("""
+                UPDATE kafka_request
+                SET attempt_count = attempt_count + 1, last_sent_at = now(), last_error = NULL,
+                    next_retry_at = now() + CASE WHEN attempt_count = 0 THEN interval '6 seconds'
+                                                 WHEN attempt_count = 1 THEN interval '3 seconds'
+                                                 WHEN attempt_count = 2 THEN interval '9 seconds'
+                                                 WHEN operation IN (:kept) THEN interval '1 minute'
+                                                 ELSE interval '5 seconds' END
+                WHERE request_id = :id AND status = 'PENDING'""")
+                .param("kept", KEPT).param("id", requestId).update();
+    }
+
+    /**
+     * Kafka didn't take the message: it is due again in 5 s. A kept request loses no try, so a long outage can't use them
+     * up. A question does: after a while nobody needs its answer any more.
+     */
+    public void notSent(UUID requestId) {
+        jdbc.sql("""
+                UPDATE kafka_request
+                SET attempt_count = attempt_count + CASE WHEN operation IN (:kept) THEN 0 ELSE 1 END,
+                    next_retry_at = now() + interval '5 seconds', last_error = 'Kafka is not reachable'
+                WHERE request_id = :id AND status = 'PENDING'""")
+                .param("kept", KEPT).param("id", requestId).update();
     }
 
     /** Drops the questions whose last resend got no answer either, and returns their IDs. */

@@ -99,7 +99,7 @@ class OrderService implements OrderInternalApi {
                 throw new ApiException(HttpStatus.BAD_REQUEST, CommonErrorCodes.VALIDATION_FAILED,
                         "Some fields are not valid.", e.details());
             }
-            if ("PARTNER_TIMEOUT".equals(e.code())
+            if (CommonErrorCodes.PARTNER_TIMEOUT.equals(e.code())
                     || e.status() != HttpStatus.UNAUTHORIZED && !e.status().is5xxServerError()) {
                 throw e;
             }

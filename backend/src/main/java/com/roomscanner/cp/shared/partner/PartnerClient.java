@@ -2,6 +2,7 @@ package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -69,7 +70,8 @@ public interface PartnerClient {
             List<String> images, List<String> amenities, PremiumDiscount premiumDiscount) {
     }
 
-    record PremiumDiscount(String packageId, String name, String type, long value, String currency,
+    /** {@code value} is a percentage, which may have decimals, or whole minor units when the type is FIXED. */
+    record PremiumDiscount(String packageId, String name, String type, BigDecimal value, String currency,
             LocalDate effectiveUntil) {
     }
 
@@ -107,7 +109,11 @@ public interface PartnerClient {
     }
 
     record BookingConfirmation(String bookingRef, UUID cpOrderId, String bookingStatus, String paymentRef,
-            long version) {
+            long version, Inventory inventory) {
+    }
+
+    /** The rooms PP holds for the booking. */
+    record Inventory(int reserved) {
     }
 
     /** {@code reason} is what the customer typed, or null. It goes to PP only, never into our log. */

@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Cards:** #117 and #79, last part · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Due:** Mon 28 Dec
-**Status:** D1 – D6 approved by Tài and built on 25 Dec. Waiting for Minh's review.
+**Status:** D1 – D6 approved by Tài and built on 25 Dec. Minh's review of 25 Dec is worked in (26 Dec); waiting for a second look.
 
 **Goal:** a paid booking always reaches Team 11 exactly once, also after a lost message or a restart, and the order shows their answer.
 
@@ -32,7 +32,7 @@
 |---|---|---|
 | **D1** | **This PR only creates bookings. Cancelling moves to #120.** | Both cards list "cancel". It belongs with outcomes and money back, and the sending part built here is reused for it. This PR stays small enough for Minh by 28 Dec. |
 | **D2** | **The message is stored in one table, `kafka_request`.** | The design also puts its id in `core_outbox`. The saved message already contains both ids, so a second row adds nothing and could disagree with the first. The data dictionary and #37 need one changed sentence each. |
-| **D3** | **"One hour" is counted in tries: 64 sends, about one hour of running.** | With a clock, a laptop that slept for two hours would give up on a paid booking the moment it wakes. Counting pauses while our backend is off. Team 11 recognises the order number, so a late message can't book twice. |
+| **D3** | **"One hour" is counted in tries: 64 sends, about one hour of running.** | With a clock, a laptop that slept for two hours would give up on a paid booking the moment it wakes. Counting pauses while our backend is off, and while Kafka is down: only a message that Kafka has stored counts as a try. Team 11 recognises the order number, so a late message can't book twice. |
 | **D4** | **After the hour, the order becomes `UNKNOWN` and an error is logged, but a late answer still counts.** | The customer has paid, so the real answer must win whenever it comes. Until then they keep seeing `AWAITING_PP`, and a person asks Team 11. |
 | **D5** | **A refusal shows as `REJECTED` at once. The notice and the money back come with #120.** | Team 11 sends those separately, as an outcome and a payout. Telling the customer here too would give two notices for one event. |
 | **D6** | **The stub answers bookings too.** | Without Kafka, the whole flow from search to `PENDING_APPROVAL` still works for everyone, with the same saving code. After a restart the stub has forgotten its quotes, so it refuses a booking whose quote is older than that. |
@@ -47,7 +47,7 @@
 
 ## 3. Rules
 
-**When it is sent:** at once, then 6, 3 and 9 seconds after the previous send (the first gap is the 5 s wait plus 1 s), then every 60 seconds. After send 64 and one more minute without an answer, it stops. Questions (search, rooms, cities, quote) keep their rule: 4 sends, then dropped.
+**When it is sent:** at once, then 6, 3 and 9 seconds after the previous send (the first gap is the 5 s wait plus 1 s), then every 60 seconds. After send 64 and one more minute without an answer, it stops. The job first takes a message for 30 seconds, then sends it, and counts the try only when Kafka has stored it. If the send fails, it tries again after 5 seconds; if the backend stops in between, the message is due again after those 30 seconds. Both cost a booking no try, and the ids stay the same. Questions (search, rooms, cities, quote) keep their rule: 4 sends, then dropped.
 
 **What the order becomes**
 
@@ -60,11 +60,34 @@
 | No answer after the last send | `UNKNOWN` | `UNKNOWN`, error logged | `AWAITING_PP` |
 | Unknown error code, or an answer that doesn't fit | `UNKNOWN` | `UNKNOWN`, error logged | `AWAITING_PP` |
 
-- An answer fits when `cpOrderId` and `paymentRef` are ours, `bookingRef` has 1 – 64 characters, `version` is at least 1 and `bookingStatus` is `PENDING_APPROVAL`.
+- An answer fits when `cpOrderId` and `paymentRef` are ours, `bookingRef` has 1 – 64 characters, `bookingStatus` is `PENDING_APPROVAL`, `version` is exactly 1 (with a higher number we would later ignore the real outcome) and `inventory.reserved` is the number of rooms the customer paid for. Both numbers are checked in the JSON itself (`AnswerCheck.booking`), before Jackson can turn `1.9` or `"1"` into 1.
+- An answer that breaks the envelope or doesn't fit closes the request (`REPLIED`), and the order becomes `UNKNOWN`: asking again by itself would bring the same answer. A person asks Team 11, then sends the same message once more with the step in `backend/README.md`; a test runs that step as written there.
 - A repeated answer changes nothing. An order that is already `ACCEPTED` or `REJECTED` keeps that. If a later answer says something else (another booking number, or refused after booked), an error is logged: Team 11 may hold a room we don't know about.
 - The answer and the closed request are saved together. If saving fails, Kafka gives us the message again; if it still fails, our next resend makes Team 11 repeat its answer.
 - **Known limit:** after the last send nobody asks again. If a late answer arrives while our database is down for more than a few seconds, it is lost. The order is already `UNKNOWN` with an error in the log, so a person is asking Team 11; `backend/README.md` shows how to send the message once more.
+- **Known limit of the stub (without Kafka only):** it answers after the payment is saved and saves no message of its own. If the backend stops exactly in between, the order stays `SENT` for good and there is no request to send again. With Kafka the message is saved together with the payment, so the joint test and the demo use Kafka.
 - The job reads only `kafka_request`. The unfinished seed orders have no row there, so they are never sent.
+
+**Before you update a database that already has paid orders.** Since PR #150 a paid order waits as `PAID`, and nothing sends it.
+This version sends only orders that are paid from now on, so look for older ones first (the seed has one on purpose):
+
+```sql
+SELECT o.order_id, a.gateway_payment_ref, a.amount_minor, o.created_at
+  FROM booking_order o JOIN payment_attempt a ON a.order_id = o.order_id AND a.status = 'SUCCEEDED'
+ WHERE o.status = 'PAID' AND o.quote_id NOT LIKE 'qte\_seed\_%';
+```
+
+No rows: nothing to do. Every row is a customer who paid and has no booking at Team 11. Never reset the database for it: give the
+money back in the Stripe dashboard (search for `gateway_payment_ref`), then close the order, so that My Bookings shows it as
+rejected. `INVALID_REQUEST` is the contract's code for "the money is returned by hand".
+
+```sql
+BEGIN;
+UPDATE booking_command SET status = 'REJECTED', failure_code = 'INVALID_REQUEST', resolved_at = now()
+ WHERE order_id = '<order id>' AND kind = 'CREATE' AND status = 'QUEUED' AND request_id IS NULL;
+UPDATE booking_order SET status = 'REJECTED', updated_at = now() WHERE order_id = '<order id>' AND status = 'PAID';
+COMMIT;
+```
 
 ## Global Constraints
 

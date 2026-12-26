@@ -51,13 +51,22 @@ class DevGateway implements PaymentGateway {
 
     @Override
     public PageState read(String sessionId) {
+        checkOurs(sessionId);
         return pages.getOrDefault(sessionId, PageState.expired());
     }
 
     @Override
     public PageState close(String sessionId) {
+        checkOurs(sessionId);
         return pages.compute(sessionId, (id, page) ->
                 page == null || page.status() == Status.OPEN ? PageState.expired() : page);
+    }
+
+    /** A page the real Stripe opened before the developer switched to this one: only Stripe knows whether it was paid. */
+    private static void checkOurs(String sessionId) {
+        if (!sessionId.startsWith(SESSION_PREFIX)) {
+            throw new GatewayUnavailable("The pretend Stripe can't tell about a page of the real one", null);
+        }
     }
 
     private void finish(String sessionId, PageRequest request) {
