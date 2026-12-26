@@ -30,3 +30,9 @@ target/
 
 # Logs
 *.log
+/.superpowers
+
+# Tài's personal study files (annotated code copies, learning notes). Not part of the project: please ignore them.
+/docs/learning/
+/docs/setup/spring-boot-primer.md
+/docs/setup/kafka-connect-guide.md

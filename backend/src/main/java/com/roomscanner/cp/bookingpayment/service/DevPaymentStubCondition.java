@@ -6,9 +6,9 @@ import org.springframework.context.annotation.ConditionContext;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
 /**
- * True when the development payment stub should run: {@code dev} is the only active profile (the same rule as the dev
- * customer and the #73 stubs, so {@code dev,prod} or a default profile never matches) and {@code cp.payment.stub} is
- * not {@code false}. {@link Off} is the exact opposite, so exactly one {@code BookingPaymentApi} is registered.
+ * True when the pretend Stripe ({@link DevGateway}) should run: {@code dev} is the only active profile (the same rule
+ * as the dev customer and the #73 stubs, so {@code dev,prod} or a default profile never matches) and
+ * {@code cp.payment.stub} is not {@code false}. {@link Off} is the exact opposite, so exactly one {@link PaymentGateway} is registered.
  */
 class DevPaymentStubCondition implements Condition {
 
@@ -20,7 +20,7 @@ class DevPaymentStubCondition implements Condition {
                 && context.getEnvironment().getProperty("cp.payment.stub", Boolean.class, true);
     }
 
-    /** Every other case: no stub, so the fallback answers instead. */
+    /** Every other case: the real Stripe, or a refusal when no key is set. */
     static final class Off implements Condition {
 
         private final Condition on = new DevPaymentStubCondition();

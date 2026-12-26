@@ -3,6 +3,10 @@ import { defaultStayDates, formatDateRange, nightsBetween, stayDatesError } from
 import { formatMoney } from './formatMoney'
 
 describe('formatMoney', () => {
+  it('formats USD cents, with the cents only when there are any', () => {
+    expect(formatMoney({ amount: 12000, currency: 'USD' })).toBe('$120')
+    expect(formatMoney({ amount: 8250, currency: 'USD' })).toBe('$82.50')
+  })
   it('formats AUD minor units (cents)', () => {
     expect(formatMoney({ amount: 12000, currency: 'AUD' })).toBe('A$120')
     expect(formatMoney({ amount: 12050, currency: 'AUD' })).toBe('A$120.50')

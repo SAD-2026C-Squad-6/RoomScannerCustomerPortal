@@ -62,6 +62,9 @@ class KafkaLinkConfig {
         properties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         // A first start reads what is already there: a booking outcome must not be skipped.
         properties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        // Keep looking for a broker whose name isn't known yet (Compose without it). By default the first failed look-up
+        // stops the listener, and with it the whole backend at start-up.
+        properties.put(CommonClientConfigs.BOOTSTRAP_RESOLVE_TIMEOUT_MS_CONFIG, Duration.ofDays(365).toMillis());
         return new DefaultKafkaConsumerFactory<>(properties);
     }
 
@@ -69,15 +72,22 @@ class KafkaLinkConfig {
     KafkaAdmin partnerAdmin(KafkaSettings settings) {
         KafkaAdmin admin = new KafkaAdmin(settings.clientProperties());
         admin.setOperationTimeout(10);
+        admin.setAutoCreate(false);                 // it tries only once, at start-up: CpEventsTopicSetup keeps trying
+        admin.setFatalIfBrokerNotAvailable(true);   // every failed try is an exception, so that class can report it
         return admin;
     }
 
-    /** Team 11 creates the other six (their answer A5); KafkaAdmin creates this one at start-up if it is missing. */
+    /** Team 11 creates the other six (their answer A5); {@link CpEventsTopicSetup} creates this one if it is missing. */
     @Bean
     NewTopic cpEventsTopic() {
         return TopicBuilder.name(PartnerTopics.CP_EVENTS).partitions(1).replicas(1)
                 .config(TopicConfig.RETENTION_MS_CONFIG, String.valueOf(Duration.ofDays(7).toMillis()))
                 .build();
+    }
+
+    @Bean
+    CpEventsTopicSetup cpEventsTopicSetup(KafkaAdmin partnerAdmin) {
+        return new CpEventsTopicSetup(partnerAdmin);
     }
 
     /** Logs a failed send without the message itself, which can hold customer data. */

@@ -157,7 +157,14 @@ class SeedDataTest {
         assertThat(jdbc.queryForList("""
                 SELECT concat_ws(' ', subtotal_minor, discount_minor, total_minor, currency) FROM booking_order
                 WHERE membership_at_quote = 'PREMIUM'
-                """, String.class)).containsExactly("49000 4900 44100 AUD");
+                """, String.class)).containsExactly("32000 3200 28800 USD");
+    }
+
+    @Test
+    void everyRoomPriceIsInUsd() {
+        assertThat(jdbc.queryForList("""
+                SELECT currency FROM booking_order UNION SELECT currency FROM notification_suggestion
+                """, String.class)).containsExactly("USD");
     }
 
     @Test

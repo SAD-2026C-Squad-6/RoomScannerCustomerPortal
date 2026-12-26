@@ -16,11 +16,11 @@ export function AvatarUpload() {
   }
 
   return (
-    <section aria-label="Profile photo" className="flex flex-col items-center gap-3 rounded-lg border border-slate-300 bg-white p-5">
+    <section aria-label="Profile photo" className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_1px_3px_rgb(0_0_0/0.05)]">
       {avatarUrl && !avatarFailed ? (
-        <img src={avatarUrl} alt="Your profile" className="size-24 rounded-full object-cover" onError={reportAvatarFailed} />
+        <img src={avatarUrl} alt="Your profile" className="size-28 rounded-full object-cover ring-2 ring-gold/70 ring-offset-4 ring-offset-white" onError={reportAvatarFailed} />
       ) : (
-        <span aria-hidden="true" className="flex size-24 items-center justify-center rounded-full bg-gray-200 text-3xl font-semibold">
+        <span aria-hidden="true" className="flex size-28 items-center justify-center rounded-full bg-premium font-heading text-5xl font-semibold text-gold ring-2 ring-gold/70 ring-offset-4 ring-offset-white">
           {(email ?? '?')[0].toUpperCase()}
         </span>
       )}

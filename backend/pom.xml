@@ -53,6 +53,11 @@
             <artifactId>libphonenumber</artifactId>
             <version>9.0.46</version>
         </dependency>
+        <dependency>
+            <groupId>com.drewnoakes</groupId>
+            <artifactId>metadata-extractor</artifactId>
+            <version>2.22.0</version>
+        </dependency>
         <!-- Web layer: REST controllers, validation of request bodies -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -98,6 +103,13 @@
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
+        </dependency>
+
+        <!-- Stripe's hosted payment page, test mode only (#79). Not managed by Spring Boot, so it has a version. -->
+        <dependency>
+            <groupId>com.stripe</groupId>
+            <artifactId>stripe-java</artifactId>
+            <version>35.0.0</version>
         </dependency>
 
         <!-- /actuator/health -->

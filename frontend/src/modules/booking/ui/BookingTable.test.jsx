@@ -78,7 +78,7 @@ describe('BookingTable', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Booking details' })
     expect(await within(dialog).findByText('Single/Twin Bed')).toBeTruthy()
     expect(within(dialog).getByText('Total paid')).toBeTruthy()
-    expect(within(dialog).getByText('A$360')).toBeTruthy()
+    expect(within(dialog).getByText('$234')).toBeTruthy()
     expect(within(dialog).getByText('Paid')).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()

@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -42,6 +46,17 @@ class KafkaSettingsTest {
         assertThat(settings.clientProperties()).containsEntry("ssl.truststore.type", "PEM")
                 .containsEntry("ssl.truststore.location", "C:/keys/ca.pem")
                 .doesNotContainKey("ssl.endpoint.identification.algorithm");
+    }
+
+    @Test
+    void tlsNeedsTeam11sCertificateInAFileWeCanRead(@TempDir Path folder) throws IOException {
+        Path certificate = Files.writeString(folder.resolve("team11-ca.pem"), "-----BEGIN CERTIFICATE-----");
+        assertThatCode(() -> shared("broker:9092", "sea-cp", "SASL_SSL", "cp", "secret", certificate.toString())
+                .check(false)).doesNotThrowAnyException();
+
+        for (String wrong : new String[] {"", folder.resolve("missing.pem").toString(), folder.toString()}) {
+            assertRefused(shared("broker:9092", "sea-cp", "SASL_SSL", "cp", "secret", wrong), false, "KAFKA_CA_FILE");
+        }
     }
 
     @Test

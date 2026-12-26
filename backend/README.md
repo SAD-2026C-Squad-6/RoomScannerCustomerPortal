@@ -63,6 +63,64 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 
+## Try search
+
+Guests may call these three, so no sign-in is needed (#80). Search and room lists come from the partner (PP) stub
+until the Kafka link in Sprint 4. The stub holds the seed providers, and it refuses a check-in in the past, so pick
+dates after today:
+
+```bash
+curl http://localhost:8080/cities
+curl "http://localhost:8080/search?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12&amenities=FREE_WIFI,KITCHEN"
+curl "http://localhost:8080/providers/a0000000-0000-4000-8000-000000000004/rooms?cityId=AU-SYD&checkIn=2027-03-10&checkOut=2027-03-12"
+```
+
+- **The answer is PP's, unchanged:** same order, same fields, `nextCursor` for the next page (`pageSize` always 20,
+  contract §4, may be left out). CP checks only the shape: `cityId`, `checkIn` and `checkOut` are required. The date
+  rules are PP's.
+- **When PP fails:** no answer within 5 s gives `504 PARTNER_TIMEOUT`; PP's 401 or 5xx gives `502 PARTNER_UNAVAILABLE`;
+  the stub never fails like this, so `SearchServiceTest` covers these cases. PP's `INVALID_REQUEST` (e.g. a check-in in
+  the past) becomes `400 VALIDATION_FAILED` with PP's message and details; PP's 404 passes through unchanged.
+- **Speed limit:** 60 calls a minute per address to these three paths, then `429 SEARCH_RATE_LIMITED` with
+  `Retry-After`. To see it, start with a limit of 3 (`CP_SEARCH_GUEST_LIMIT=3 ./mvnw spring-boot:run`, PowerShell:
+  `$env:CP_SEARCH_GUEST_LIMIT = "3"`) and call `/cities` four times. Behind nginx (the Docker stack) the
+  visitor's own address is counted; an `X-Forwarded-For` header sent straight to the backend is ignored.
+
+## Try a payment
+
+**Without Stripe (the `dev` profile).** Nothing to set up. Payments for bookings and Premium go straight to the result page
+and succeed after 3 seconds. Set `CP_PAYMENT_STUB_OUTCOME=FAILED` to see a declined card instead.
+
+**With Stripe's real test page.** Test mode only: no money moves, and the backend refuses to start with a live key.
+
+1. Install the Stripe CLI once: `winget install Stripe.StripeCli`, open a new terminal, then `stripe login`.
+2. Leave this running. It passes Stripe's messages to your PC and prints a secret that starts with `whsec_`:
+   ```bash
+   stripe listen --events checkout.session.completed,checkout.session.expired,payment_intent.payment_failed --forward-to localhost:8080/webhooks/stripe
+   ```
+3. Start the backend with your own keys (ask Tài for a test key; never commit one):
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE = "dev"
+   $env:CP_PAYMENT_STUB = "false"
+   $env:STRIPE_SECRET_KEY = "sk_test_..."
+   $env:STRIPE_WEBHOOK_SECRET = "whsec_..."
+   .\mvnw.cmd spring-boot:run
+   ```
+
+In the Docker stack, put `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `infra/.env` instead. Without them, payments
+answer `502 PAYMENT_GATEWAY_UNAVAILABLE`.
+
+| Test card (any future date, any CVC) | Result |
+|---|---|
+| `4242 4242 4242 4242` | paid |
+| `4000 0000 0000 9995` | declined: insufficient funds |
+| `4000 0000 0000 0069` | declined: expired card |
+| `4000 0000 0000 0127` | declined: wrong CVC |
+
+A page closes when the 15-minute price hold ends (Premium: 30 minutes). If `stripe listen` was off, the backend asks Stripe
+itself at that moment, so a paid booking is still recorded. How it works:
+[79-pr2-stripe-plan.md](../docs/backend/79-pr2-stripe-plan.md) §3.
+
 ## Build and test
 
 ```bash
@@ -135,6 +193,8 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
 - Codes the handler uses on its own: `VALIDATION_FAILED` (400), `MALFORMED_REQUEST` (400), `NOT_FOUND` (404),
   `METHOD_NOT_ALLOWED` (405, with the `Allow` header), `INTERNAL_ERROR` (500; the cause goes to the log, never to
   the response).
+- Codes for a failing partner, in `CommonErrorCodes`: `PARTNER_TIMEOUT` (504) and `PARTNER_UNAVAILABLE` (502). Search
+  uses them; quotes can too.
 - **When the client must wait** (423 `ACCOUNT_LOCKED`, throttling): `throw new ApiException(...).retryAfter(duration);`
   adds `Retry-After` in seconds.
 

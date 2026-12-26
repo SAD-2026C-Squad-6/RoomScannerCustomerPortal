@@ -127,7 +127,7 @@ describe('ProviderDetails', () => {
   it('lists all rooms with rooms left and price, and opens one with the same search', async () => {
     renderProvider('mock-harborview-hostel')
     const rows = (await roomList().findAllByRole('listitem')).map((row) => row.textContent)
-    expect(rows).toEqual(['Single/Twin Bed5 rooms leftA$120 / nightView details', 'Double Bed2 rooms leftA$189 / nightView details'])
+    expect(rows).toEqual(['Single/Twin Bed5 rooms left$78 / nightView details', 'Double Bed2 rooms left$123 / nightView details'])
     expect(roomList().getByText('Jan 15 – Jan 18, 2099')).toBeTruthy()
     expect(roomList().queryByRole('button', { name: 'Show all rooms' })).toBeNull() // nothing was filtered
 

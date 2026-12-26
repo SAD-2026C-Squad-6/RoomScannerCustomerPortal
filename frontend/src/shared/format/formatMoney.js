@@ -1,4 +1,5 @@
-// Money from the API is { amount, currency } in minor units: AUD 18900 = A$189.00, VND 1800000 = 1,800,000 ₫.
+// Money from the API is { amount, currency } in minor units. Prices are in USD (decided 22 Dec): USD 18900 = $189.
+// Other currencies still format correctly: AUD 12050 = A$120.50, VND 1800000 = 1,800,000 ₫.
 
 const fractionDigits = (currency) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits
