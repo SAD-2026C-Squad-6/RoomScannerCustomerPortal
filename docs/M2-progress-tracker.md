@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sat 26 Dec 2026 (#137 reviews, events and notifications pages, PR #162; #144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sun 27 Dec 2026 (27 Dec: #102 module rules test, PR #142; #145 provider page and page effects, PRs #165 and #166; contract lock 1, PR #70; 26 Dec: #137 reviews, events and notifications pages, PR #162; #144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -58,7 +58,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 
 | Module | Plan | Mocks | Pages | Real backend | Mobile + desktop | Docker | Cards |
 |---|---|---|---|---|---|---|---|
-| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 · S4 theme #145 (PR #146 ✓; PRs #165, #166), homepage #144 ✓ (PR #147) |
+| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 · S4 theme and polish #145 (PRs #146, #165, #166 ✓; one more to come), homepage #144 ✓ (PR #147) |
 | `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | ✓ #87 (cookie + CSRF sessions) | — #87 (#82 merged 23 Dec; `429 AUTH_RATE_LIMITED` handled in #115) | — #87 | — #87 | S3 #87 · S4 Google sign-in #128 (draft PR #100) |
 | `profile` | ✓ #44 | ✓ #44 | ✓ #87 | — #87 (#83 merged 24 Dec) | — #87 | — #87 | S3 #87 |
 | `search` | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (#80 merged 25 Dec) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
@@ -85,7 +85,8 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Dev profile with a fake signed-in user | ✓ | #29 | [Default Docker returned 401 without a session](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921). A separate loopback dev JAR verified the seeded A1 fixture. |
 | Seed-data plan | ✓ | #32 | |
 | Contracts synced (Internal, External, dictionary) | ✓ | PR #59 | |
-| Contract lock 1 (consistency, plain words for Team 11) | … | PR #70 | Minh approved 26 Dec; then copy to `SharedDocumentation` |
+| Contract lock 1 (consistency, plain words for Team 11) | ✓ | PR #70 | merged 27 Dec; copy to `SharedDocumentation` together with #116 and #163 |
+| Module rules checked by a test in every build | ✓ | #102 (PR #142) | five rules of `docs/team-rules.md` §2, seven tests; Docker check to add |
 | Kafka topics and message rules with Team 11 | … | #37 (PR #66) | waits for Minh's approval and Team 11's answers |
 | Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139 | Team 11's broker for the joint test and demo, over LAN; waits for their address, logins and test slot |
 | Seed-data loader | ✓ | #30 (PR #107), #122 (PR #143) | USD prices, Team 11's room and package IDs; test data only in `dev`; countries, currencies and cities are a migration, so every profile has them |
@@ -119,9 +120,8 @@ is still open, with its card.
 
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
-- **Minh (26 Dec):** #114, #140, #141 and #150 merged. Approved #70 and reapproved #142. Left comments on #116 and #163. Recheck #149, #151, #152, #154 and #111 after fixes.
-- **Tài's lead check (26 Dec):** #146, #147, #153, #157, #158, #162 and #164 are merged.
-  #165 waits for Edward's small fix and Nhật Anh's approval, #166 for a review, #160 for lead review after the tracker sync.
+- **Minh (26 Dec):** #114, #140, #141 and #150 merged. #70 and #142 are merged (27 Dec). Left comments on #116, #163 and #149 (two new points). Recheck #116, #149, #151, #152, #154 and #111 after fixes.
+- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too. Approved: #99 (Nhật Anh looks at its JSON before it merges), then #156. Next: #167, #168 and #155.
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".

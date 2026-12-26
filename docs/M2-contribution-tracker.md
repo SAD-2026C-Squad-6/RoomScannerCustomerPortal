@@ -188,7 +188,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: §8 filled with Team 11's answers (PR #98); the joint test is card #139 | Mon 21 Dec | Review ✓ 24 Dec (checked against contract lock 2, #66 and Team 11's answers) | **Do** ✓ 24 Dec | | |
 | #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
-| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/archive/team11/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review ✓ 26 Dec (approved [#70](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/70#pullrequestreview-6515741455)) | | |
+| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11), merged 27 Dec: Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/archive/team11/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review ✓ 26 Dec (approved [#70](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/70#pullrequestreview-6515741455)) | | |
 
 #### New build cards (#71 – #89)
 
@@ -266,11 +266,12 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #134 | Admin events page (1) | Mon 28 Dec | | | **Do** | Review |
 | #135 | Stretch: two headless components (Product Backlog, only if time) | — | | | **Do** | Review |
 | #144 | Homepage (1), added 24 Dec at Edward's request (PR #147, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 26 Dec | Review ✓ 26 Dec (approved) |
-| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, in review) | Wed 30 Dec | | | **Do** (part 1 ✓ 26 Dec) | Review (part 1 ✓ 26 Dec, approved) |
+| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, merged 27 Dec; one more PR to come) | Wed 30 Dec | Review ✓ 27 Dec (PR #166, approved) | | **Do** (parts 1 and 2 ✓ 27 Dec) | Review (PRs #146 and #165 ✓ 26 Dec, approved) |
 | #136 | 2-month reminder scheduler (2) | Mon 28 Dec | | | Review | **Do** |
 | #137 | Reviews, events and notifications pages (3) (PR #162, merged 26 Dec) | Mon 28 Dec | | | Review ✓ 26 Dec (approved) | **Do** ✓ 26 Dec |
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) | Mon 28 Dec | Review | | | **Do** |
-| #102 | Automatic check of the module rules (ArchUnit) (2) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** |
+| #102 | Automatic check of the module rules (ArchUnit) (2) (PR #142, merged 27 Dec) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** ✓ 27 Dec |
+| #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec | Mon 28 Dec | **Do** | Review | | |
 | #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** | **Do** | | |
 
 **Load:** Tài 10 + lead work, Minh 9, Edward 13 (+ the stretch; 10 before #144 and #145), Nhật Anh 10: 42 points. M1 diagram updates moved to
