@@ -31,8 +31,6 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -118,7 +116,7 @@ class OrderServiceTest {
     void theExpiryIsAnsweredAsItIsSaved() {
         Quote q = standardQuote();
         given(partner.quote(any())).willReturn(new Quote(q.quoteId(), q.roomId(), q.providerId(), q.providerName(),
-                q.roomName(), q.roomType(), q.images(), q.timeZone(), q.nights(), q.availableQuantity(), q.price(),
+                q.roomName(), q.roomType(), q.images(), q.timeZone(), q.nights(), q.quantityAvailable(), q.price(),
                 q.discountPolicy(), EXPIRES.plusNanos(1_234)));
 
         OrderResponse response = service.create(CUSTOMER, request(1, 2, 0));
@@ -227,29 +225,14 @@ class OrderServiceTest {
                 new IllegalStateException("the client broke"));
     }
 
+    /** The 5 s wait itself is in the Kafka client. Its 504 must reach the customer, not turn into a 502. */
     @Test
-    void aPartnerThatIsTooSlowGivesPartnerTimeoutAndItsCallIsStopped() throws Exception {
-        var stopped = new CountDownLatch(1);
-        given(partner.quote(any())).willAnswer(call -> {
-            try {
-                Thread.sleep(10_000); // far longer than the wait below
-            } catch (InterruptedException e) {
-                stopped.countDown(); // the call was cancelled, not left running
-            }
-            return standardQuote();
-        });
-        var quick = new OrderService(partner, premiumProvider, orders, json, CLOCK, Duration.ofMillis(100));
+    void aPartnerThatDidNotAnswerInTimeStaysATimeout() {
+        var tooSlow = new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT", "Too slow.");
+        given(partner.quote(any())).willThrow(tooSlow);
 
-        long start = System.nanoTime();
-        assertThatThrownBy(() -> quick.create(CUSTOMER, request(1, 2, 0)))
-                .isInstanceOfSatisfying(ApiException.class, e -> {
-                    assertThat(e.status()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
-                    assertThat(e.code()).isEqualTo("PARTNER_TIMEOUT");
-                });
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
-        assertThat(stopped.await(2, TimeUnit.SECONDS)).isTrue();
+        assertThatThrownBy(() -> service.create(CUSTOMER, request(1, 2, 0))).isSameAs(tooSlow);
         verify(orders, never()).save(any());
-        quick.close();
     }
 
     @Test
@@ -320,9 +303,9 @@ class OrderServiceTest {
     }
 
     /** The standard quote with other nights, rooms left or expiry. The request is for 15 – 17 Jan (2 nights), 1 room. */
-    private static Quote stay(int nights, int availableQuantity, Instant expiresAt) {
+    private static Quote stay(int nights, int quantityAvailable, Instant expiresAt) {
         return new Quote("qte_1", ROOM, PROVIDER, "Bondi", "Double Bed", "DOUBLE", List.of(), "Australia/Sydney",
-                nights, availableQuantity, standardPrice(), null, expiresAt);
+                nights, quantityAvailable, standardPrice(), null, expiresAt);
     }
 
     @Test

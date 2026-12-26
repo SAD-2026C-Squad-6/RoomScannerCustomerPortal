@@ -1,6 +1,7 @@
 package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.money.Money;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -56,7 +57,8 @@ public interface PartnerClient {
             List<String> images, List<String> amenities, PremiumDiscount premiumDiscount) {
     }
 
-    record PremiumDiscount(String packageId, String name, String type, long value, String currency,
+    /** {@code value} is a percentage, which may have decimals, or whole minor units when the type is FIXED. */
+    record PremiumDiscount(String packageId, String name, String type, BigDecimal value, String currency,
             LocalDate effectiveUntil) {
     }
 
@@ -71,7 +73,7 @@ public interface PartnerClient {
      * (asked of Team 11 at contract lock 2): the order keeps a copy of them, and nothing else in the quote has them.
      */
     record Quote(String quoteId, String roomId, String providerId, String providerName, String roomName,
-            String roomType, List<String> images, String timeZone, int nights, int availableQuantity, Price price,
+            String roomType, List<String> images, String timeZone, int nights, int quantityAvailable, Price price,
             DiscountPolicy discountPolicy, Instant expiresAt) {
     }
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.search.service.SearchService;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.error.ErrorResponse.FieldIssue;
 import com.roomscanner.cp.shared.money.Money;
@@ -57,7 +58,8 @@ class KafkaPartnerClientTest {
 
     @Container
     static final ConfluentKafkaContainer BROKER = new ConfluentKafkaContainer("confluentinc/cp-kafka:8.3.3")
-            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+            .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+            .withStartupAttempts(2);   // Testcontainers can start its script too early ("Text file busy")
 
     @DynamicPropertySource
     static void broker(DynamicPropertyRegistry registry) {
@@ -102,6 +104,7 @@ class KafkaPartnerClientTest {
     }
 
     @Autowired PartnerClient partner;
+    @Autowired SearchService search;
     @Autowired PretendPp pp;
     @Autowired JdbcClient jdbc;
     @Autowired ObjectMapper json;
@@ -171,7 +174,8 @@ class KafkaPartnerClientTest {
         UUID customer = UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99");
         pp.answer = request -> ok("""
                 {"quoteId":"q1","roomId":"r1","providerId":"p1","providerName":"Saigon Garden","roomName":"Twin",
-                 "roomType":"SINGLE_TWIN","images":[],"timeZone":"Asia/Ho_Chi_Minh","nights":2,"quantityAvailable":3,
+                 "roomType":"SINGLE_TWIN","images":["https://x/r.jpg"],"timeZone":"Asia/Ho_Chi_Minh",
+                 "nights":2,"quantityAvailable":3,
                  "price":{"subtotal":{"amount":14000,"currency":"USD"},"discount":{"amount":1400,"currency":"USD"},
                           "total":{"amount":12600,"currency":"USD"}},
                  "discountPolicy":{"packageId":"d1","version":1},"expiresAt":"2027-03-05T04:05:00Z"}""");
@@ -182,7 +186,11 @@ class KafkaPartnerClientTest {
         assertThat(sentData()).isEqualTo(json.readTree("""
                 {"customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99","membershipTier":"PREMIUM","providerId":"p1",
                  "roomId":"r1","quantity":1,"adults":2,"children":0,"checkIn":"2027-04-12","checkOut":"2027-04-14"}"""));
-        assertThat(quote.availableQuantity()).isEqualTo(3);
+        assertThat(quote.quantityAvailable()).isEqualTo(3);
+        assertThat(quote.providerName()).isEqualTo("Saigon Garden");
+        assertThat(quote.roomName()).isEqualTo("Twin");
+        assertThat(quote.roomType()).isEqualTo("SINGLE_TWIN");
+        assertThat(quote.images()).containsExactly("https://x/r.jpg");
         assertThat(quote.price().total()).isEqualTo(new Money(12_600, "USD"));
         assertThat(quote.discountPolicy()).isEqualTo(new DiscountPolicy("d1", 1));
         assertThat(quote.expiresAt()).isEqualTo(Instant.parse("2027-03-05T04:05:00Z"));
@@ -208,6 +216,39 @@ class KafkaPartnerClientTest {
         assertError(502, "PARTNER_UNAVAILABLE");
         pp.answer = request -> ok("{\"cities\":\"none\"}");
         assertError(502, "PARTNER_UNAVAILABLE");
+    }
+
+    @Test
+    void aPriceInAnotherCurrencyIsNotPassedOn() {
+        pp.answer = request -> ok("""
+                {"rooms":[{"roomId":"r1","branchId":"b1","name":"Deluxe Twin","quantityAvailable":3,
+                  "pricePerNight":{"amount":7000,"currency":"VND"},"images":[],"amenities":[],
+                  "premiumDiscount":null}],"nextCursor":null}""");
+
+        ApiException error = catchThrowableOfType(ApiException.class, () -> partner.providerRooms("p1", QUERY));
+
+        assertThat(error.code()).isEqualTo("PARTNER_UNAVAILABLE");
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status()));
+    }
+
+    /** An answer that breaks the envelope is still an answer: nobody waits longer, and we don't ask again. */
+    @Test
+    void anUnusableAnswerEndsTheWaitAtOnceAndIsNotAskedAgain() {
+        pp.answer = request -> "\"ok\":true,\"data\":null,\"error\":null";
+        long start = System.nanoTime();
+
+        assertError(502, "PARTNER_UNAVAILABLE");
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status()));
+    }
+
+    @Test
+    void aSearchWithoutAnAnswerStaysATimeoutForTheCustomer() {
+        ApiException error = catchThrowableOfType(ApiException.class, () -> search.search(QUERY));
+
+        assertThat(error.status().value()).isEqualTo(504);
+        assertThat(error.code()).isEqualTo("PARTNER_TIMEOUT");
     }
 
     @Test

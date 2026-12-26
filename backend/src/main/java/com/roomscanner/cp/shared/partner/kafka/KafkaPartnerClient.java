@@ -1,10 +1,9 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
 import com.roomscanner.cp.shared.partner.PartnerClient;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -39,11 +38,6 @@ class KafkaPartnerClient implements PartnerClient {
             int pageSize) {
     }
 
-    /** The contract's names; ours has {@code availableQuantity}. */
-    private record QuoteReply(String quoteId, String roomId, String providerId, String timeZone, int nights,
-            int quantityAvailable, Price price, DiscountPolicy discountPolicy, Instant expiresAt) {
-    }
-
     private final PartnerCalls partner;
     private final ObjectMapper json;
 
@@ -57,26 +51,24 @@ class KafkaPartnerClient implements PartnerClient {
 
     @Override
     public List<City> cities() {
-        return ask("catalogue.cities.list", CATALOGUE, new NoFields(), CityList.class, CityList::cities).cities();
+        return ask("catalogue.cities.list", CATALOGUE, new NoFields(), CityList.class, AnswerCheck::cities).cities();
     }
 
     @Override
     public SearchResult search(SearchQuery query) {
-        return ask("catalogue.search", CATALOGUE, query, SearchResult.class, SearchResult::providers);
+        return ask("catalogue.search", CATALOGUE, query, SearchResult.class, AnswerCheck::search);
     }
 
     @Override
     public RoomList providerRooms(String providerId, SearchQuery query) {
         return ask("catalogue.provider.get", CATALOGUE, new RoomsRequest(providerId, query.cityId(), query.keyword(),
                 query.providerTypes(), query.roomTypes(), query.amenities(), query.checkIn(), query.checkOut(),
-                query.cursor(), query.pageSize()), RoomList.class, RoomList::rooms);
+                query.cursor(), query.pageSize()), RoomList.class, AnswerCheck::rooms);
     }
 
     @Override
     public Quote quote(QuoteRequest request) {
-        QuoteReply quote = ask("booking.quote.create", QUOTE, request, QuoteReply.class, QuoteReply::quoteId);
-        return new Quote(quote.quoteId(), quote.roomId(), quote.providerId(), quote.timeZone(), quote.nights(),
-                quote.quantityAvailable(), quote.price(), quote.discountPolicy(), quote.expiresAt());
+        return ask("booking.quote.create", QUOTE, request, Quote.class, AnswerCheck::quote);
     }
 
     /** A paid booking must never depend on someone waiting: it is saved with the payment and sent from there. */
@@ -85,16 +77,14 @@ class KafkaPartnerClient implements PartnerClient {
         throw new UnsupportedOperationException("Bookings over Kafka come with #117 part 3.");
     }
 
-    /** @param required the field without which the reply is useless; a reply without it counts as "PP is broken" */
-    private <T> T ask(String operation, String aggregateType, Object data, Class<T> type,
-            Function<T, Object> required) {
+    /** @param check refuses an answer that breaks the contract; the customer then gets "PP is broken" (502) */
+    private <T> T ask(String operation, String aggregateType, Object data, Class<T> type, Consumer<JsonNode> check) {
         JsonNode reply = partner.ask(operation, aggregateType, data);
         try {
-            T answer = json.treeToValue(reply, type);
-            if (answer != null && required.apply(answer) != null) {
-                return answer;
-            }
-            log.warn("PP's reply to {} misses its main field", operation);
+            check.accept(reply);
+            return json.treeToValue(reply, type);
+        } catch (BadPartnerMessageException e) {
+            log.warn("PP's reply to {} doesn't fit the contract: {}", operation, e.getMessage());
         } catch (JacksonException e) {
             // Without the cause: Jackson's text can quote the message.
             log.warn("PP's reply to {} doesn't fit the contract: {}", operation, e.getClass().getSimpleName());

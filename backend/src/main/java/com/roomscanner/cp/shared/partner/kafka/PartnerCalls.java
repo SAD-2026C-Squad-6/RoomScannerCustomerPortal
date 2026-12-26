@@ -53,7 +53,7 @@ class PartnerCalls {
 
     /**
      * The {@code data} of PP's reply, or an {@code ApiException}: 504 PARTNER_TIMEOUT after 5 s, 502
-     * PARTNER_UNAVAILABLE when Kafka is down, or PP's own refusal. After a 504 or 502 the resend job still tries again.
+     * PARTNER_UNAVAILABLE when Kafka is down or the reply can't be used, or PP's own refusal. After a 504 or 502 the resend job still tries again.
      */
     JsonNode ask(String operation, String aggregateType, Object data) {
         UUID id = UUID.randomUUID();
@@ -79,7 +79,7 @@ class PartnerCalls {
             throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT",
                     "The accommodation partner did not answer in time. Please try again.");
         } catch (ExecutionException e) {
-            log.warn("{} {} could not be sent", operation, id, e.getCause());
+            log.warn("{} {} could not be sent, or its answer can't be used", operation, id, e.getCause());
             throw unavailable();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -97,7 +97,8 @@ class PartnerCalls {
             reply = messages.read(text);
             id = UUID.fromString(reply.correlationId());
         } catch (BadPartnerMessageException e) {
-            log.warn("Ignored a message on {}: {}", PartnerTopics.PP_RESPONSES, e.getMessage());
+            log.warn("Can't use a message on {}: {}", PartnerTopics.PP_RESPONSES, e.getMessage());
+            onUnusable(e);
             return;
         } catch (IllegalArgumentException e) {
             log.warn("Ignored a reply whose correlationId isn't ours");
@@ -115,6 +116,21 @@ class PartnerCalls {
         if (!requests.markReplied(id, reply.operation())) {
             log.debug("Reply {} ({}) was repeated, late or not ours", id, reply.operation());
         }
+    }
+
+    /** An answer that breaks the contract is still an answer: nobody waits longer, and we don't ask again. */
+    private void onUnusable(BadPartnerMessageException e) {
+        UUID id;
+        try {
+            id = UUID.fromString(String.valueOf(e.correlationId()));
+        } catch (IllegalArgumentException notOurs) {
+            return;
+        }
+        Waiting customer = waiting.get(id);
+        if (customer != null && customer.operation().equals(e.operation())) {
+            customer.reply().completeExceptionally(e);
+        }
+        requests.markReplied(id, e.operation());
     }
 
     static ApiException unavailable() {
