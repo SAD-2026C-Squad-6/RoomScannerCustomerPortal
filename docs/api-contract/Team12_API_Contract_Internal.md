@@ -2,7 +2,7 @@
 
 **Status:** Milestone 2. Everything is agreed except items marked **proposed** or **open**, which still need Group 11's confirmation. The rules agreed with Group 11 are listed in the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh (TW-M02)
-**Last updated:** 2026-12-22 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
+**Last updated:** 2026-12-25 · **Milestone 2 API-contract deadline:** Fri 1 Jan 2027, 18:00, in the squad repo (Common Req §4 / TW-S06).
 **Scope:** CP-only endpoints (CP frontend ↔ CP backend). **Supplementary reference** — the graded squad contract (services supplied to the partner, TW-S06) is **`Team12_API_Contract_External.md`**.
 **Contract depth:** Ultimo — every endpoint has a **typed schema** (TW-M01) **and an example JSON object** (TW-U04); Kafka exchanges document send/receive channels, correlation and resend (INT-U02/U03).
 
@@ -16,6 +16,7 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 |---|---------|----------------------|-----|--------------------------|----------------------|---------------|
 | 1 | Registration | [`POST /auth/register`](#ep-register) | [I] | email, phone, country, birthday, password → customer id + PENDING_ACTIVATION; create a local account | REST · POST | CP-REG-S01/S02, M01–M04 |
 | 2 | Registration | [`GET /auth/activate`](#ep-activate) | [I] | activation token → ACTIVE status; enable login after email activation | REST · GET | CP-REG-S03 |
+| 2a | Registration | [`POST /auth/activation/resend`](#ep-activation-resend) | [I] | email → always 202; a pending local account gets a new activation email | REST · POST | CP-REG-S03 |
 | 3 | Registration | [`GET /countries`](#ep-countries) | [I] | — → country code/name list; populate the country-of-residence selector | REST · GET | CP-REG-S04 |
 | 4 | Registration | [`GET /auth/sso/google`](#ep-sso-google) | [I] | — → redirect to Google's sign-in page; start a Google registration or login | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
 | 5 | Registration | [`GET /auth/sso/google/callback`](#ep-sso-google) | [I] Google→CP | code + state → ID token verified; redirect to the frontend with a one-time ticket + next step (LOGIN / REGISTER) | REST · GET (redirect) | CP-REG-U01, CP-LOGIN-U01 |
@@ -43,13 +44,13 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 | 23 | Reviews | [`GET /reviews/me`](#ep-reviews) | [I] | bearer token → own reviews; list/view own reviews | REST · GET | CP-RATING-S02 |
 | 24 | Reviews | [`PUT /reviews/{id}`](#ep-reviews) | [I] | review id + version + changed fields → updated review (409 on a stale version); edit own review | REST · PUT | CP-RATING-S02 |
 | 25 | Reviews | [`DELETE /reviews/{id}`](#ep-reviews) | [I] | review id → 204; move to the archive, keep references | REST · DELETE | CP-RATING-S04 |
-| 25a | Reviews | [`GET /providers/{id}/rating-stats`](#ep-provider-rating) | [I] | provider id → the provider's rating statistics + newest comments (the same endpoint and response PP uses, External §6b); show ratings on the provider page | REST · GET | CP-RATING-M03, U02 |
+| 25a | Reviews | [`GET /providers/{id}/rating-stats`](#ep-provider-rating) | [I] | provider id → the provider's rating statistics + newest comments (the same response as for one provider on Kafka, External §6b); show ratings on the provider page | REST · GET | CP-RATING-M03, U02 |
 | 26 | Booking | [`GET /bookings/me`](#ep-bookings-me) | [I] | bearer token → bookings grouped Pending/Not-reviewed/Past; show booking history | REST · GET | CP-BOOK-S02 |
 | 27 | Booking | [`POST /orders`](#ep-orders) | [I] | provider, room, dates, qty, tourist counts → order id + DRAFT + quoted price (subtotal/discount/total) + expiry; CP gets the quote from PP (7a) and keeps it in its own order | REST · POST | CP-BOOK-S01/S02, CP-MONEY-M01 |
 | 28 | Booking | [`POST /orders/{id}/cancel`](#ep-order-cancel) | [I] | order id (+ reason) → 202 REQUESTED; CP checks the cancellation window, then cancels at PP (7d); the result arrives via 7d / 7e | REST · POST | CP-MONEY-M02/M03 |
 | 29 | Booking | [`GET /orders/{id}`](#ep-order-get) | [I] | order id → one order: booking fields + payment status, exact failure cause, expiry; payment result page and booking details | REST · GET | CP-BOOK-S02, CP-MONEY-M01 |
 | 29a | Payment | [`POST /payments`](Team12_API_Contract_External.md#ep-payments) | [I] | CP order id → PENDING + Stripe checkout page; written up once, in the External contract (7b) | REST · POST | CP-MONEY-S01/M01 |
-| 30 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe checkout / payment event → 200; the only source of a payment's final result (booking and Premium) | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
+| 30 | Payment | [`POST /webhooks/stripe`](#ep-stripe-webhook) | [I] Stripe→CP | signed Stripe checkout / payment event → 200; brings a payment's final result (booking and Premium); if it is lost, CP asks Stripe itself | REST · POST (webhook) | CP-MONEY-M01, CP-SUB-S01 |
 | 31 | Notifications | [`GET /notifications`](#ep-notifications) | [I] | bearer token (+ unread filter, cursor) → page of notifications; the customer's inbox of event suggestions, booking outcomes and membership notices | REST · GET | CP-EVENT-M03, CP-MONEY-M02, CP-SUB-S02 |
 | 32 | Notifications | [`POST /notifications/{id}/read`](#ep-notifications) | [I] | notification id → 204; mark a notification as read | REST · POST | CP-EVENT-M03 |
 | 33 | Notifications | [`WS /ws/notifications`](#ep-notifications) | [I] | access token → best-effort push after committed publication; real-time in-app notification | WebSocket · push | CP-EVENT-M03, U02/U03, CP-MONEY-M02 |
@@ -69,8 +70,8 @@ Legend for Tag: `[I]` Internal (CP only). The CP frontend calls the CP backend o
 | `S` / `M` / `U` | Feature tier: Simplex / Medium / Ultimo. |
 
 **Level strategy (this team — locked):** **Backend = Medium architecture + Ultimo Kafka integration.**
-Every CP↔PP exchange (search, event suggestions, rating-stats, booking, cancellation) is **planned over
-Kafka** (INT-U01/U02/U03); the Premium discount comes inside the room details (§4). Also **in scope:**
+Every CP↔PP exchange (search, event suggestions, rating-stats, booking, cancellation) **goes over
+Kafka** (INT-U01/U02/U03), in both directions; the Premium discount comes inside the room details (§4). Also **in scope:**
 **SSO (Google)** (REG/LOGIN-U01/U02), the **event 2-month timing** (CP-EVENT-U03), and **shard-scoped
 rating reads** (CP-RATING-U02 — reviews sharded by `providerId` per BE-M07).
 **Out of scope** (deliberately not implemented): escrow (CP-MONEY-U04), account sharding (CP-REG-U03,
@@ -79,11 +80,14 @@ PMS (BE-U09). Frontend is built at **Medium** (no headless/FE-U).
 
 **Transport rules**
 
-- **Mock (Simplex)** — until PP's system is reachable, CP develops and tests against a standalone mock of the PP
-  endpoints below (CommonRequirements §7.1; INT-S01/S02). The mock is replaced by the real PP, not kept.
-- **REST** — Medium integration (CommonRequirements §7.2; INT-M01/M02/M03). Actual partner APIs, authenticated.
-- **Kafka** — Ultimo integration (CommonRequirements §7.3; INT-U01/U02/U03). Every request has a
-  send channel + a receive channel; responses correlate to their request; failed requests are resent.
+- **Mock (Simplex)** — until PP's system is reachable, CP develops and tests against a standalone mock of PP's
+  operations below (CommonRequirements §7.1; INT-S01/S02): first a stub inside CP's backend, then a fake PP that
+  answers on a local broker. The mock is replaced by the real PP, not kept.
+- **Kafka** — the only way the two portals talk (CommonRequirements §7.3; INT-U01/U02/U03). Every request has a send
+  channel and a receive channel; responses correlate to their request; failed requests are resent. Access is the
+  Kafka login and the topic permissions below (INT-M03).
+- **REST** — not used between CP and PP (agreed with Group 11 on 22 Dec). CP's own frontend calls (the Internal file)
+  and the Stripe payment gateway (7b) stay REST.
 - **Socket** — only CP frontend ↔ CP backend live push (`WS /ws/notifications`). Event suggestions from PP use
   Kafka instead of PP's Medium socket (PP-EVENT-M01).
 
@@ -105,14 +109,16 @@ return-payout updates) each have one too. The `operation` field says what is ask
 PP named `pp.requests`, `pp.responses`, `booking.outcome` and `payout.status`. `cp.requests`, `cp.responses` and `cp.events`
 follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` prefix: every message carries `schemaVersion` instead.
 
-**Who creates the channels:** PP creates the four it sends on or serves (`pp.requests`, `pp.responses`, `booking.outcome`,
-`payout.status`); CP creates `cp.requests`, `cp.responses` and the event channel `cp.events`.
+**Who creates the channels** _(Group 11's answer, 21 Dec)_: PP creates six (`pp.requests`, `pp.responses`,
+`booking.outcome`, `payout.status`, `cp.requests` and `cp.responses`); **CP creates `cp.events`** itself, explicitly,
+when its backend starts (PP-EVENT-U01). Automatic topic creation is off on PP's broker. Every topic has **one
+partition** until the interview.
 
 ```jsonc
 // Request envelope (sender → the target portal's requests topic)
 {
   "schemaVersion": "1.0",
-  "messageId": "string",       // unique per message; a repeated messageId is not processed twice — the same reply is sent again
+  "messageId": "string",       // unique per message; a repeat follows its operation's rule (see "Repeats"): a change and a rating request get the saved reply, PP runs a read again
   "correlationId": "string",   // chosen by the requester; the response echoes it (INT-U02)
   "operation": "string",       // e.g. "catalogue.search" — an operation name, not a topic
   "source": "sea:cp|sea:pp",  // Group 11's system names
@@ -135,23 +141,55 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 }
 ```
 
-**Resend and repeats** _(agreed with Team 11 at Squad Meeting 2, 11 Dec; both directions, Kafka and REST alike)_
+**Resend and repeats** _(agreed with Group 11 at Squad Meeting 2, 11 Dec, and in their answers of 21 Dec; both directions)_
 
 - The requester waits **5 s** for a reply. With no reply it resends up to **3 times**, waiting **1 s, 3 s and 9 s**
   between tries, and every resend keeps the same `messageId` and `correlationId`.
-- The receiver never does the work twice: for a repeated `messageId` it sends the stored reply again.
-- After the last resend the requester reports the partner as unavailable and ignores any late reply. Event requests
-  (`event.favorited`) are kept and retried later, so no notification is lost.
-- When a customer is waiting on the screen (search, room list), CP stops waiting after the first 5 s and answers
-  `504 PARTNER_TIMEOUT` (§4).
+- After the last resend:
+  - a **read** (city list, search, room list, review check, rating statistics) or a **quote** is dropped: the
+    requester reports the partner as unavailable and ignores a late reply. For a quote, the customer has already been
+    told to try again, which asks for a new quote with new ids, and an unused quote simply expires after 15 minutes;
+  - a **booking, cancel, booking outcome, payout status or event request** is kept and retried **every 60 seconds for
+    up to one hour**; after that a person from each team settles it. For a booking or a cancellation, CP counts this
+    hour in sends (64 in all), so it pauses while CP's backend is off: the same message can still arrive later than an
+    hour after the first send. PP recognises it by its `messageId` and `cpOrderId`, so nothing is booked or cancelled
+    twice.
+- **Event requests are the exception** (`event.favorited`): the only answer is `event.notification` on `cp.events`,
+  and it can come later than the hour, because PP waits for CP's rating statistics to rank the providers (it retries
+  those every 5 minutes, then every hour). CP accepts a late notification and uses it.
+- **Repeats — changes** (quote, booking, cancel, event request): the receiver saves the `messageId`, a hash of the body
+  and the reply it sent, for at least **7 days**. The same `messageId` again gets the saved reply. The same `messageId`
+  with a **different body** is a conflict: the first one is kept and the repeat gets `INVALID_REQUEST`.
+- **Repeats — reads** (city list, search, room list, review check): PP doesn't save these. A resend is run again and
+  answered with the same `correlationId`; it changes nothing, and the reply carries current prices and availability.
+- **CP's side:** a resent `rating.stats.get` gets the saved first reply, so PP resends the same ids only when a
+  reply was lost. After a `REVIEW_READ_UNAVAILABLE` reply, a later fresh read needs a new `messageId` and `correlationId`. A `booking.outcome` or `payout.status`
+  message is acknowledged with `recorded: true, duplicate: false` the first time and `recorded: true, duplicate: true`
+  for a repeat with the same outcome ID and the same data; both mean "stop resending". The same outcome ID with
+  **different data** is set aside for a person to check and answered with `INVALID_REQUEST` (the first one is kept).
+- When a customer is waiting on the screen (search, room list, quote), CP stops waiting after the first 5 s and answers
+  the browser `504 PARTNER_TIMEOUT` (CP's own choice; it does not change what PP does).
 
-**Kafka access** _(agreed at Squad Meeting 2, 11 Dec)_
+**Kafka access** _(agreed at Squad Meeting 2, 11 Dec; details from Group 11's answers, 21 Dec)_
 
-- PP creates CP's Kafka username and password and sends them to CP (a SASL login). **Open with Group 11:** which SCRAM
-  variant, and whether TLS is used on the local network. During development each team runs its own broker; the two
-  portals connect to Group 11's broker over the local network at the demo.
-- Topic permissions: each team writes only to its own request topics and reads only its own reply topics. **Open correction.** The 11 Dec shorthand only covers the caller. Responders also need permission to consume requests and publish replies. For example, CP reads `cp.requests` and writes `cp.responses` for rating statistics. Before deployment, both teams must confirm the topics, permitted operations and consumer groups for each Kafka principal.
-- REST partner calls keep the `X-Service-Auth` header until the squad agrees the REST credential (token or API key).
+- **Broker:** Group 11 runs `confluentinc/cp-kafka:8.3.3` in KRaft mode. During development each team runs its own
+  broker; at the demo CP connects to Group 11's broker over the local network, at the address they send before the
+  joint test.
+- **Login:** PP creates CP's username and password and sends them privately. The login is **SASL/SCRAM-SHA-512**. Today
+  the connection is `SASL_PLAINTEXT`; it moves to `SASL_SSL` with Group 11's CA certificate. CP keeps the protocol and
+  the certificate in configuration, so the switch needs no code change.
+- **On Kafka, the login and the topic permissions replace the shared header** (`X-Service-Auth`). Nothing else proves
+  who is calling, and there are no partner REST calls.
+- **Topic permissions:**
+
+  | | Writes | Reads | Consumer groups |
+  |---|---|---|---|
+  | CP | `pp.requests`, `cp.responses` (and creates `cp.events`) | `pp.responses`, `booking.outcome`, `payout.status`, `cp.requests`, `cp.events` | `sea-cp`, or any group starting with `sea-cp.` |
+  | PP | `pp.responses`, `booking.outcome`, `payout.status`, `cp.requests`, `cp.events` | `pp.requests`, `cp.responses` | `sea-pp.catalogue` and `sea-pp.booking` (two services read `pp.requests` and `cp.responses`) |
+
+- **Joint test:** a temporary topic `test.cp-pp` that both logins can write and read, removed after the test. The test
+  is done in two steps: the connection first (log in, send and read on `test.cp-pp`), then one full booking round trip
+  (quote, booking, approval, outcome).
 
 **Conventions** _(agreed with Group 11 — see the [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md))_
 
@@ -159,23 +197,21 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
   stay `UPPER_SNAKE`; CP's database columns stay `snake_case`.
 - IDs are plain strings minted by their owner, with no `sea:…` prefix: PP mints `providerId`, `roomId`, `quoteId`,
   `bookingRef`; CP mints `customerId`, `cpOrderId`, `reviewId`. An ID never changes once issued.
-  CP's ids (`customerId`, `cpOrderId`, `reviewId`, `eventId`) and PP's `providerId` are UUIDs, sent as lower-case
-  text with hyphens (agreed 3 Dec).
+  CP's ids (`customerId`, `cpOrderId`, `reviewId`, `eventId`) and PP's `providerId`, `roomId` and discount `packageId`
+  are UUIDs, sent as lower-case text with hyphens (agreed 3 Dec; room and package ids since 21 Dec).
 - Timestamps in ISO-8601, UTC (e.g. `2027-04-12T00:00:00Z`).
-- Money as integer **minor units** + ISO-4217 currency code. Our two countries are **Australia and
-  Vietnam**: rooms are priced and charged in the **property's local currency** — `AUD` (2 decimals, so
-  `18900` = A$189.00) or `VND` (zero-decimal, so `1800000` = 1,800,000 ₫). **Premium** is fixed by the SRS at
-  **USD 100/year** = `{ "amount": 10000, "currency": "USD" }`. No conversion rates are stored; any
-  card-side conversion is handled by the payment gateway.
-- **Rounding:** PP rounds computed prices (discounts, totals) half-up — `AUD`/`USD` to the cent,
-  `VND` to the nearest **1,000 ₫** (still sent in whole đồng, e.g. `3240000`).
-- Auth: application JWT/JWE in `Authorization: Bearer <token>` for protected internal calls. Public/bootstrap and cookie-refresh operations follow their endpoint rules. Partner REST calls carry the
-  shared squad secret in `X-Service-Auth`; Kafka uses the per-team username and password PP issues
-  (see *Kafka access*).
+- Money as integer **minor units** + ISO-4217 currency code. **Every price is in `USD`**, in cents (`7000` = US$70.00),
+  in both countries (Australia and Vietnam), with no conversion: search, quotes, payments and return payouts (agreed
+  with Group 11, 21–22 Dec). **Premium** is fixed by the SRS at **USD 100/year** = `{ "amount": 10000, "currency":
+  "USD" }`. Any card-side conversion is handled by the payment gateway.
+- **Rounding:** PP rounds computed prices (discounts, totals) half-up to the cent.
+- Auth: application JWT/JWE in `Authorization: Bearer <token>` for protected internal calls. Public/bootstrap and
+  cookie-refresh operations follow their endpoint rules. Between the portals only the Kafka login and the topic
+  permissions count (see *Kafka access*).
 - **Fixed codes (Squad Meeting 2):** the frontend sends and receives codes and shows its own labels. New codes may
   be added later; existing codes are never renamed or removed. Room types `BUNK`, `SINGLE_TWIN`, `DOUBLE`; amenities
-  `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`, `PRIVATE_BATHROOM`, `AIR_CONDITIONING`,
-  `DISABLED_FACILITIES`; provider types `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY`.
+  `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED` (four since 22 Dec); provider types `RESORT`, `HOTEL`,
+  `MOTEL_HOSTEL`, `HOMESTAY`.
 
 **Shared common types** _(agreed with Group 11, 3 Dec)_
 
@@ -184,13 +220,21 @@ follow the same style; Group 11 confirmed them on 3 Dec. No `rs.{squad}.v1.` pre
 | Status and code | Meaning |
 |---|---|
 | 400 `VALIDATION_FAILED` | Invalid fields. Each detail identifies a field and issue. |
-| 400 `MALFORMED_REQUEST` | The request could not be parsed. |
+| 400 `MALFORMED_REQUEST` | The request could not be parsed (e.g. a path id or query value of the wrong type, a date that isn't a date). |
+| 401 `ACCESS_TOKEN_INVALID` | No valid access token on a call that needs one, or a token CP can't verify. Sign in again. |
+| 401 `ACCESS_TOKEN_EXPIRED` | The access token has expired. Refresh the session (`POST /auth/refresh`), then retry once. |
+| 403 `CSRF_INVALID` | A write without a valid CSRF token, or with a missing or wrong `Origin` (sign-in and registration included). Load a fresh CSRF cookie (`GET /auth/csrf`) and retry once. |
 | 403 `FORBIDDEN` | Signed in, but this role can't use the call (e.g. a CUSTOMER on an admin call). |
 | 404 `NOT_FOUND` | No matching route or resource. |
 | 405 `METHOD_NOT_ALLOWED` | Unsupported HTTP method. Include the `Allow` header. |
 | 500 `INTERNAL_ERROR` | Unexpected server error. Omit internal exception details. |
-| 502 `PARTNER_UNAVAILABLE` | Provider Portal is down, answered with a 5xx, or refused CP's own partner credentials. Never makes the customer sign in again. |
+| 429 `SEARCH_RATE_LIMITED` | More than 60 calls a minute from one address on `GET /cities`, `GET /search` and the room list together. `Retry-After` gives the seconds to wait. |
+| 502 `PARTNER_UNAVAILABLE` | Provider Portal is unavailable, refused CP's own partner login, or sent an answer CP can't safely use (e.g. a quote that breaks the price rules in 7g). Never makes the customer sign in again. |
 | 504 `PARTNER_TIMEOUT` | Provider Portal didn't answer within 5 s while the customer waits (search, room list, quote, review check). |
+
+In local `dev` runs only, a call can also answer `503 DEV_CUSTOMER_UNAVAILABLE` when the fake signed-in customer can't be
+loaded. It never appears in a deployed build, so it is not in this table. Every response carries
+`Cache-Control: no-store` (the security defaults), so browsers and proxies never keep account or booking data.
 
 Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as 415 for unsupported media. A handler must preserve any required protocol headers. A browser client should tolerate an empty or non-JSON response from a proxy or failed content negotiation. Never infer that a mutation failed solely because the response could not be parsed.
 
@@ -206,8 +250,8 @@ Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as
 
 // Money
 {
-  "amount": "integer",         // minor units: AUD/USD in cents (×100), VND in whole đồng (×1)
-  "currency": "string"         // ISO-4217: "AUD" | "VND" | "USD" (USD for Premium only)
+  "amount": "integer",         // minor units: cents (×100)
+  "currency": "string"         // ISO-4217: "USD" for every price (rooms and Premium)
 }
 
 // Page — wraps list responses
@@ -220,16 +264,16 @@ Spring can also return `MALFORMED_REQUEST` with the original 4xx status, such as
 
 **Money examples**
 
-A Sydney room at A$189.00 per night
+A Sydney room at US$78.00 per night
 
 ```json
-{ "amount": 18900, "currency": "AUD" }
+{ "amount": 7800, "currency": "USD" }
 ```
 
-A Ho Chi Minh City room at 1,800,000 ₫ per night
+A Ho Chi Minh City room at US$70.00 per night
 
 ```json
-{ "amount": 1800000, "currency": "VND" }
+{ "amount": 7000, "currency": "USD" }
 ```
 
 Annual Premium membership at US$100.00
@@ -271,13 +315,20 @@ passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status
     "callingCode": "string",        // required · e.g. "+84"
     "number": "string"               // required · digits only, < 13 after code (CP-REG-M03)
   },
-  "countryOfResidence": "string",  // required · a code from GET /countries (CP-REG-S04)
+  "countryOfResidence": "string",  // required · a two-letter code from GET /countries; anything else → 400 VALIDATION_FAILED, issue "invalid" (CP-REG-S04)
   "birthday": "date",                // required · ISO-8601; no age constraint (CP-REG-M04)
-  "passportNumber": "string|null",  // optional
+  "passportNumber": "string|null",  // optional · at most 32 characters (else 400, issue "too_long")
   "password": "string",              // required · >=8, 1 number + 1 special + 1 upper (CP-REG-M01)
   "repeatPassword": "string"        // required · must equal password
 }
 // Response 201 → { customerId, status } · Response 409 → Error "DUPLICATE_EMAIL" or "DUPLICATE_PHONE"; database uniqueness is authoritative (CP-REG-S02).
+// Response 400 → "VALIDATION_FAILED" (details name each field) or "MALFORMED_REQUEST" (e.g. a birthday that isn't a date)
+// Response 403 → "CSRF_INVALID" (no valid CSRF token, or a missing or wrong Origin)
+// Response 429 → "AUTH_RATE_LIMITED" with Retry-After: more than 20 registrations a minute from one source. Nothing was
+//   saved: keep the form, show the wait, and let the customer try again after it (never automatically).
+// Response 503 → "AUTH_DEPENDENCY_UNAVAILABLE": a service CP needs is down and nothing was saved, or the account was
+//   saved but the activation email could not be sent. A new try may then get 409 DUPLICATE_EMAIL; the customer asks
+//   for a new activation email instead ([resend activation](#ep-activation-resend)).
 ```
 
 **Example**
@@ -303,7 +354,7 @@ passport, password + repeat → new `customerId` and `PENDING_ACTIVATION` status
 ### <a id="ep-activate"></a>`GET /auth/activate?token=…`  · S
 Activate via the emailed link; login is denied until activated (CP-REG-S03).
 
-Email links target the configured FE `/activate?token=...` page. The page waits for an explicit Activate action before calling this GET through `/api`; route prefetch/render must not consume it. Token lifetime is 24 hours, one use; expiry at exactly the deadline is invalid. Atomically activate the account and invalidate its outstanding activation tokens before returning success; do not create a session automatically. Clear the FE token URL after a terminal result. Missing/malformed, unknown, expired, consumed or otherwise unusable token returns `400 ACTIVATION_TOKEN_INVALID`. The proposed response to an infrastructure failure is `503 AUTH_DEPENDENCY_UNAVAILABLE`. On an ambiguous result, offer sign-in/checking the original link rather than declaring activation failed. Never log the token; use no-store/no-referrer and redact URL queries. The GET mutation is retained for compatibility and is not a guarantee against all link scanners. Resend/recovery is a separate unresolved flow.
+Email links target the configured FE `/activate?token=...` page. The page waits for an explicit Activate action before calling this GET through `/api`; route prefetch/render must not consume it. Token lifetime is 24 hours, one use; expiry at exactly the deadline is invalid. Atomically activate the account and invalidate its outstanding activation tokens before returning success; do not create a session automatically. Clear the FE token URL after a terminal result. Missing/malformed, unknown, expired, consumed or otherwise unusable token returns `400 ACTIVATION_TOKEN_INVALID`. An infrastructure failure answers `503 AUTH_DEPENDENCY_UNAVAILABLE`. More than 20 activation calls a minute from one source get `429 AUTH_RATE_LIMITED` with `Retry-After`, before the token is used: keep the token and let the customer try again after the wait, never automatically. On an ambiguous result, offer sign-in/checking the original link rather than declaring activation failed. Never log the token; use no-store/no-referrer and redact URL queries. The GET mutation is retained for compatibility and is not a guarantee against all link scanners. A new activation email is a separate call ([resend activation](#ep-activation-resend)).
 
 
 
@@ -323,6 +374,52 @@ Email links target the configured FE `/activate?token=...` page. The page waits 
 
 ```json
 { "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99", "status": "ACTIVE" }
+```
+
+### <a id="ep-activation-resend"></a>`POST /auth/activation/resend`  · S
+Send a new activation email when the first one never arrived or its link expired (CP-REG-S03). Without it, a customer
+whose email failed is stuck: a new registration gets `409 DUPLICATE_EMAIL`.
+
+**Protocol · direction:** REST · POST · `[Internal]` (no sign-in; CSRF and exact `Origin` as for registration)
+**Data exchanged:** email → `202 Accepted`, always the same answer.
+**Purpose:** Let a customer with a pending local account get a working activation link.
+**SRS:** CP-REG-S03.
+
+**Rules**
+- **Always `202`, with no body**, whether the email belongs to a pending account, an active one, a Google-only one or
+  none. The answer never tells who has an account.
+- Only a **pending local** account (`PENDING_ACTIVATION`) gets an email. Its unused activation tokens stop working and a
+  new one-use token is made, valid 24 hours as at registration; the `ACCOUNT_ACTIVATION` email is sent after the change
+  is saved. Every other case sends nothing.
+- **Order of work:** the call takes the account's lock (the same one activation and the cleanup use), checks the
+  one-email-a-minute limit **before** invalidating anything, then replaces the token and saves the email request in the
+  same transaction.
+- **If the email fails after that:** the answer is still `202` (every accepted call looks the same). Notifications
+  retries the email from its outbox; if it fails for good, the old link is already invalid and the customer simply asks
+  again after a minute.
+- **Limits:** 20 calls a minute per source in their own window (`429 AUTH_RATE_LIMITED` with `Retry-After`, refused
+  before anything is looked up); and at most one email a minute per account: a call inside that minute still answers
+  `202` and sends nothing.
+- A pending account removed by the cleanup of never-activated registrations gets nothing either; the customer registers
+  again.
+
+**Schema**
+
+```jsonc
+// Request
+{ "email": "string" }                // required · the email used at registration
+// Response 202 — no body
+// Response 400 → Error "VALIDATION_FAILED" (a missing or malformed email)
+// Response 403 → Error "CSRF_INVALID" (no valid CSRF token, or a missing or wrong Origin)
+// Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (nothing was looked up or sent)
+// Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (only when a service CP needs is down before anything was changed — try again)
+```
+
+**Example**
+
+```json
+// Request
+{ "email": "liv.parker@example.com" }
 ```
 
 ### <a id="ep-countries"></a>`GET /countries`  · S
@@ -472,7 +569,7 @@ SRS: CP-LOGIN-S01–S02, M01–M04, U01–U06. Purpose: authenticate and manage 
 
 Browser writes use the CSRF bootstrap/header above and exact trusted Origin. Serialize session-changing operations in one active tab; generation guards prevent stale response application and replay of another account's request but do not undo cookie writes. Unknown refresh outcome requires fresh sign-in, not automatic retry; only guaranteed pre-commit failures are explicitly retryable. A refresh 401 during restoration leaves a guest anonymous on public routes, prompting login only for protected routes. Preserve payment idempotency keys and re-read authoritative payment/order state after Stripe. Multi-tab coordination remains later work.
 
-**Authentication failure/replay contract:** an authentication-layer `401 ACCESS_TOKEN_EXPIRED` permits at most one shared refresh and at most one replay of the original business request, only if rejected before its handler ran and its original session generation is still current. Preserve body and Idempotency-Key. `401 ACCESS_TOKEN_INVALID` is not refreshable. The only auth-endpoint exception is the bounded logout flow below. Never refresh or replay an SSO exchange, 403, 423 or 429 automatically. Never replay a business request after an ambiguous network outcome merely because auth recovered.
+**Authentication failure/replay contract:** an authentication-layer `401 ACCESS_TOKEN_EXPIRED` permits at most one shared refresh and at most one replay of the original business request, only if rejected before its handler ran and its original session generation is still current. Preserve body and Idempotency-Key. `401 ACCESS_TOKEN_INVALID` is not refreshable. The only auth-endpoint exception is the bounded logout flow below. Never refresh or replay an SSO exchange, 403, 423 or 429 automatically. **One exception:** `403 CSRF_INVALID` is refused before the handler runs, so FE loads a new CSRF cookie and sends that request once more. This does not apply to an SSO exchange: its ticket works only once, so it is never sent again automatically. Never replay a business request after an ambiguous network outcome merely because auth recovered.
 
 Startup sequence is GET `/auth/csrf`, then one POST `/auth/refresh`. A **refresh** 401 sets anonymous state; it is not an expected CSRF-bootstrap result. Public routes remain usable. Dependency failure leaves protected identity unresolved; unknown refresh commit/cookie outcome ends automatic restoration and requires explicit fresh sign-in. Client CSRF bootstrap and subsequent session writes use one coordinator.
 
@@ -491,7 +588,7 @@ See the [#40 security plan](https://github.com/SAD-2026C-Squad-6/RoomScannerCust
 { "headerName": "X-XSRF-TOKEN", "cookieName": "XSRF-TOKEN" }
 ```
 
-The backend uses Spring's CookieCsrfTokenRepository with the compatible SPA handler, forces deferred token issuance, and sets a host-only readable `XSRF-TOKEN` cookie (Secure in deployment, Path=/). FE copies the **plain cookie value**, not a masked request-attribute token, into `X-XSRF-TOKEN`. Login, successful SSO exchange and logout invalidate the previous CSRF state. Await a new bootstrap before the next browser write. This cookie is not the HttpOnly refresh credential. Missing/mismatched CSRF or untrusted Origin on browser writes returns `403 CSRF_INVALID` before business work. Separately matched service-only partner callbacks (including `POST /booking-outcomes`) require service credentials rather than browser cookies/CSRF; Stripe's exact webhook uses its signature.
+The backend uses Spring's CookieCsrfTokenRepository with the compatible SPA handler, forces deferred token issuance, and sets a host-only readable `XSRF-TOKEN` cookie (Secure in deployment, Path=/). FE copies the **plain cookie value**, not a masked request-attribute token, into `X-XSRF-TOKEN`. Login, successful SSO exchange and logout invalidate the previous CSRF state. Await a new bootstrap before the next browser write. This cookie is not the HttpOnly refresh credential. Missing/mismatched CSRF or untrusted Origin on browser writes returns `403 CSRF_INVALID` before business work. There are no partner REST callbacks: PP's messages, booking outcomes included, arrive over Kafka. The only write without CSRF is Stripe's exact webhook (`POST /webhooks/stripe`), which is checked by its signature.
 
 ### <a id="ep-login"></a>`POST /auth/login`  · S→M
 Authenticate an activated local account by **email or phone** + password (CP-LOGIN-S01).
@@ -519,11 +616,12 @@ Authenticate an activated local account by **email or phone** + password (CP-LOG
 
 | HTTP / code | Meaning |
 |---|---|
+| 400 `VALIDATION_FAILED` | A missing or malformed `identifier` or `password`; a phone number without `callingCode` is reported on field `phone`. |
 | 401 `INVALID_CREDENTIALS` | Unknown account, wrong password, disabled account, or password login against SSO-only account; generic message. |
 | 403 `ACCOUNT_NOT_ACTIVATED` | Correct LOCAL password for PENDING_ACTIVATION, no active lock; no session and no password-failure increment. |
 | 423 `ACCOUNT_LOCKED` | Fifth failed password in rolling `(now-60s, now]`, or active lock. `Retry-After` is integer remaining seconds; lock lasts 900 seconds from failure five and blocked requests never extend it. Email/phone attempts share the account counter. |
-| 429 `LOGIN_RATE_LIMITED` | Before account lookup, admit up to 20 attempts per trusted source in a rolling 60 seconds (proposed staging limit). Reject excess with integer `Retry-After` seconds. Rejects do not change account counters. |
-| 503 `AUTH_DEPENDENCY_UNAVAILABLE` (proposed) | Required dependency unavailable; no credentials issued and no password failure counted. |
+| 429 `LOGIN_RATE_LIMITED` | Before account lookup, admit up to 20 attempts per trusted source in a rolling 60 seconds. Reject excess with integer `Retry-After` seconds. Rejects do not change account counters. Register, activate and refresh each have their own window of the same size (`429 AUTH_RATE_LIMITED`), so a burst on one never uses up another. |
+| 503 `AUTH_DEPENDENCY_UNAVAILABLE` | Required dependency unavailable; no credentials issued and no password failure counted. |
 
 Example lock response: `Retry-After: 900` with `{ "code": "ACCOUNT_LOCKED", "message": "Try again later", "details": [] }`. FE uses the header countdown, not a fixed 04:59. After automatic expiry a fresh failure window begins.
 
@@ -622,11 +720,12 @@ refresh response. Reusing the old cookie after rotation can revoke the entire se
 |---|---|
 | 200 in the original session generation | Read the current CSRF cookie. During sign-out, retry logout once and keep protected data hidden. |
 | 401 or a changed session generation | Stop recovery. Never send an old request under another session. |
-| 503 with the CP error `AUTH_DEPENDENCY_UNAVAILABLE` (proposed for refresh) | Allow manual retry only if CP guarantees that rotation did not commit and the session is unchanged. |
-| Timeout, lost reply, generic 503 or uncertain commit | Stop refresh and request a fresh sign-in. Keep protected data hidden. |
+| 429 `AUTH_RATE_LIMITED` | Refused before the cookie was used, so keep the session. FE never retries by itself; the customer may try again after `Retry-After`. Never treat it as an uncertain outcome. |
+| 503 `AUTH_DEPENDENCY_UNAVAILABLE` | CP sends it only when the rotation did not commit and the session is unchanged. The customer may retry by hand. |
+| Timeout, lost reply, `503 REFRESH_OUTCOME_UNKNOWN` or another 503 (uncertain commit) | Stop refresh and request a fresh sign-in. Keep protected data hidden. |
 
-Reserve the proposed refresh error for a verified failure before commit. If CP cannot make that guarantee, the client
-must follow the uncertain-outcome row. On that path, stop background restoration and abort or settle the outstanding
+CP sends `AUTH_DEPENDENCY_UNAVAILABLE` only for a verified failure before commit; when the commit is uncertain it answers
+`503 REFRESH_OUTCOME_UNKNOWN`, and the client follows the uncertain-outcome row. On that path, stop background restoration and abort or settle the outstanding
 refresh request before enabling a replacement sign-in. Ignoring stale JSON cannot prevent a late cookie write.
 A failed logout itself still follows **Unconfirmed sign-out** above.
 
@@ -641,6 +740,11 @@ strategy.)_
 // Response 200 → { accessToken, tokenType, expiresIn, role }   // Set-Cookie rotates the refresh credential; JSON contains no refresh token
 // Response 401 → Error "REFRESH_TOKEN_INVALID" (unknown, expired, revoked or already used; an already-used
 //                token also ends its login session — log in again)
+// Response 400 → Error "MALFORMED_REQUEST" (a request body was sent: refresh uses the cookie only)
+// Response 403 → Error "CSRF_INVALID" (no valid CSRF token, or a missing or wrong Origin)
+// Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (session unchanged; the customer may try again after the wait)
+// Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (nothing changed; retry by hand) or "REFRESH_OUTCOME_UNKNOWN"
+//                (the outcome is unknown; sign in again, never resend the old cookie)
 ```
 
 **Example**
@@ -712,6 +816,8 @@ Phone uniqueness is enforced after the same validation/canonical representation 
 
 Birthday and passport are read-only. `passportNumberMasked` is explicit null when absent; otherwise return only the last four characters with preceding characters replaced by `•` (e.g. `•••••1234`), never ciphertext/full passport. Profile data is no-store and is not copied into token claims, partner data, header view models or persistent browser storage.
 
+A signed-in account without a customer record gets `404 NOT_FOUND` from `GET` and `PUT /customers/me`.
+
 ### <a id="ep-profile-put"></a>`PUT /customers/me`  · S
 Edit permitted fields incl. country of residence; respects identity rules + the SSO no-local-password
 restriction (CP-PROFILE-S01).
@@ -724,7 +830,7 @@ restriction (CP-PROFILE-S01).
 **Schema**
 
 ```jsonc
-// Request — partial update: only phone and countryOfResidence are editable. Empty object is a no-op. Reject null/unknown/non-editable fields with 400 VALIDATION_FAILED (a non-editable field gives issue "not_editable"); duplicate phone is 409 DUPLICATE_PHONE. Commit all changes atomically.
+// Request — partial update: only phone and countryOfResidence are editable. Empty object is a no-op. Reject null/unknown/non-editable fields with 400 VALIDATION_FAILED (a non-editable field gives issue "not_editable", also a sub-field of phone other than callingCode and number, reported as phone.<name>); duplicate phone is 409 DUPLICATE_PHONE. Commit all changes atomically.
 {
   "phone": { "callingCode": "string", "number": "string" }, // optional
   "countryOfResidence": "string"                           // optional
@@ -743,9 +849,9 @@ restriction (CP-PROFILE-S01).
 Upload avatar as `multipart/form-data` (field `file`); backend auto-resizes/compresses to the team
 display size (CP-PROFILE-M01).
 
-**Upload rules (#58):** one multipart `file`, JPEG/PNG only in Sprint 3 (no WebP/GIF/SVG/animation); max 5,242,880 file bytes and 6,291,456 total request bytes. Decode/verify content, MIME/extension consistency, positive dimensions no larger than 8,192 each and 16,000,000 total pixels. Apply orientation, centre-crop and resize to 256×256 JPEG; strip metadata. FE sends native FormData without forcing a JSON or multipart boundary header.
+**Upload rules (#58):** exactly one multipart part named `file`, with a file name, and no query string (otherwise `400 VALIDATION_FAILED`, issue `one_file_required`); JPEG/PNG only (no WebP/GIF/SVG/animation); the file name must end in `.png`, `.jpg` or `.jpeg` and agree with the bytes, else `415 UNSUPPORTED_FILE_TYPE` (send a real name, e.g. `avatar.jpg`, also for a cropped canvas image); max 5,242,880 file bytes and 6,291,456 total request bytes. Decode/verify content, MIME/extension consistency, positive dimensions no larger than 8,192 each and 16,000,000 total pixels. Apply orientation, centre-crop and resize to 256×256 JPEG; strip metadata. FE sends native FormData without forcing a JSON or multipart boundary header.
 
-Errors: `400 VALIDATION_FAILED` for wrong shape; `413 FILE_TOO_LARGE`; `415 UNSUPPORTED_FILE_TYPE`; `422 INVALID_IMAGE` for corrupt/animated/oversized decoded image; `503 PROFILE_DEPENDENCY_UNAVAILABLE`. Missing/generic MIME is accepted only after signature and decoding confirm JPEG/PNG. The signed-in CUSTOMER is the sole owner; reject customer/object-key overrides.
+Errors: `400 VALIDATION_FAILED` for wrong shape; `413 FILE_TOO_LARGE`; `415 UNSUPPORTED_FILE_TYPE`; `422 INVALID_IMAGE` for corrupt/animated/oversized decoded image; `503 PROFILE_DEPENDENCY_UNAVAILABLE` when storage is unavailable, and also when two avatar uploads are already being processed (with `Retry-After: 1`: try again after a second). Missing/generic MIME is accepted only after signature and decoding confirm JPEG/PNG. The signed-in CUSTOMER is the sole owner; reject customer/object-key overrides.
 
 Store a generated object key in SQL and the processed image in private RustFS. Return a browser-reachable signed GET URL valid 15 minutes, never internal Docker addresses or storage credentials. Upload object before atomically changing the profile pointer; failure keeps the previous pointer, and cleanup must not delete a concurrently referenced object. Signed URLs are not logged. Reconcile ambiguous upload results with GET profile. On image failure, FE may refresh the profile once per failure episode, then use fallback; reset only after successful image load or explicit retry.
 
@@ -783,15 +889,27 @@ Store a generated object key in SQL and the processed image in private RustFS. R
 SRS: CP-SEARCH-S01–S03, M01–M03. Added 2026-12-11: the frontend needs these two calls, which were only written up as CP → PP calls.
 
 ### <a id="ep-search-rooms"></a>`GET /search` and `GET /providers/{providerId}/rooms`  · S→M
-The CP frontend calls the CP backend on **the same path, with the same query parameters and the same response** as the CP → PP call. The CP backend adds nothing of its own: it checks the request, passes it to PP (REST at Medium, Kafka `catalogue.search` / `catalogue.provider.get` at Ultimo) and returns PP's answer.
+The CP frontend calls the CP backend with **the same fields as query parameters, and gets the same response** as PP's reply to the Kafka operation. The CP backend adds nothing of its own: it checks the request, asks PP over Kafka (`catalogue.search` / `catalogue.provider.get`) and returns PP's answer.
 
-- **Schemas and examples:** [`Team12_API_Contract_External.md` §4](Team12_API_Contract_External.md#ep-search) (`GET /search`) and [§4 room list](Team12_API_Contract_External.md#ep-provider-rooms) (`GET /providers/{providerId}/rooms`). They are not copied here, so there is only one version to keep up to date.
-- **Errors:** PP's `400` and `404` errors are passed on in the same `{ code, message, details }` shape. PP's `401`
-  (a problem with CP's own partner credentials) and PP's `5xx` become `502 PARTNER_UNAVAILABLE`, so the customer is
-  never asked to sign in again. If PP doesn't answer within **5 s**, CP answers `504 PARTNER_TIMEOUT` straight away (the customer is waiting on the screen), the same code as for quotes ([7g](#ep-orders)).
+- **Schemas and examples:** [`Team12_API_Contract_External.md` §4](Team12_API_Contract_External.md#ep-search) (`catalogue.search`) and [§4 room list](Team12_API_Contract_External.md#ep-provider-rooms) (`catalogue.provider.get`). They are not copied here, so there is only one version to keep up to date.
+- **Query parameters:** list filters (`providerTypes`, `roomTypes`, `amenities`) may be sent comma-joined
+  (`roomTypes=BUNK,DOUBLE`) or repeated (`roomTypes=BUNK&roomTypes=DOUBLE`); empty entries are ignored, so
+  `providerTypes=,` means no filter.
+- **Errors:**
+  - CP checks first: a blank `cityId`, a missing `checkIn` or `checkOut`, or a `pageSize` other than 20 →
+    `400 VALIDATION_FAILED`, naming the field.
+  - **One code for "fix your input" (decided 23 Dec):** when PP answers `INVALID_REQUEST` (a past check-in, more than
+    30 nights, a bad cursor), CP answers `400 VALIDATION_FAILED` too, keeping PP's field details.
+  - PP's `NOT_FOUND` (an unknown provider on the room list) → `404 NOT_FOUND`.
+  - PP unavailable, or refusing CP's partner login → `502 PARTNER_UNAVAILABLE`, so the customer is never asked to sign
+    in again. If PP doesn't answer within **5 s**, CP answers `504 PARTNER_TIMEOUT` straight away (the customer is
+    waiting on the screen), the same code as for quotes ([7g](#ep-orders)).
 - **Order:** the frontend shows the providers in the order PP returns them and never re-sorts them, so pages never repeat or skip a provider.
 - **No room count:** search and room lists carry no room count or guest count. The customer picks a room, then enters the number of rooms, adults and children, which go into the quote ([7g](#ep-orders)).
-- **Guest access.** Allow `GET /cities`, `GET /search` and `GET /providers/{providerId}/rooms` with throttling. CP supplies the partner credentials on the server. Require CUSTOMER sign-in to fetch rating statistics or start checkout.
+- **Guest access.** Allow `GET /cities`, `GET /search` and `GET /providers/{providerId}/rooms` without signing in, limited to
+  **60 calls a minute per address** across the three (every caller counts, signed in or not); more →
+  `429 SEARCH_RATE_LIMITED` with `Retry-After`. CP supplies the partner login on the server. Require CUSTOMER sign-in to
+  fetch rating statistics or start checkout.
 
 ---
 
@@ -803,7 +921,7 @@ SRS: CP-SUB-S01/S02, CP-EVENT-S01/M01. Internal purchase + event admin/favorites
 ### <a id="ep-subscriptions"></a>5a. Premium subscription  `[Internal]`  · S
 `POST /subscriptions` — buy the $100/yr Premium via a third-party payment sandbox; activate only on
 success; persist period and expire at annual end (CP-SUB-S01/S02). The customer pays on **Stripe's hosted checkout
-page**, as for a booking (7b). Premium is activated only when Stripe's signed webhook (7i) confirms the payment.
+page**, as for a booking (7b). Premium is activated only when Stripe confirms the payment to CP's server (7i).
 
 **Protocol · direction:** REST · POST · `[Internal]` (+ `GET /subscriptions/me`)
 **Data exchanged:** no body (Idempotency-Key header) → `PENDING_PAYMENT` purchase + Stripe `checkoutUrl`. After the
@@ -818,14 +936,19 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 // Header: Idempotency-Key: <uuid> — required. The browser preserves this purchase key on retry.
 //         CP derives a stable Premium payment-attempt key from it and forwards the derived key to Stripe.
 //         Reuse the existing purchase and Checkout Session when available.
+//         Missing → 400 VALIDATION_FAILED (field Idempotency-Key, issue "required"); not a UUID → issue
+//         "invalid_format"; a key another customer already used → issue "already_used" (use a new key).
 // Request — no body (the price is fixed: USD 100/year)
 // Response 201
 {
   "subscriptionId": "string",
-  "purchaseStatus": "PENDING_PAYMENT",
-  "checkoutUrl": "string",          // Stripe's hosted checkout page — send the browser here
-  "checkoutExpiresAt": "date-time"  // planned closure after 30 minutes. Wait for a confirmed unpaid expiry before reporting FAILED
+  "purchaseStatus": "PENDING_PAYMENT|PAID|FAILED", // PAID or FAILED only when this key's purchase has already finished
+  "checkoutUrl": "string|null",          // Stripe's hosted checkout page — send the browser here; null for a finished purchase
+  "checkoutExpiresAt": "date-time|null"  // planned closure after 30 minutes. Wait for a confirmed unpaid expiry before reporting FAILED; null for a finished purchase
 }
+// The same key again on a purchase that has already finished (decided 22 Dec) answers 201 with its real status and
+// no checkout page: there is nothing to pay. Go to the result page (or read GET /subscriptions/me).
+// A customer who is already Premium may buy again: the new year starts when the current one ends.
 // Response 409 → Error "PAYMENT_IN_PROGRESS": another purchase of this customer is still PENDING_PAYMENT.
 //   - CP has recorded its checkout link: it blocks until the payment result is known (paid, or Stripe confirms the
 //     page expired unpaid). A past checkoutExpiresAt alone proves nothing: a late webhook can still report a payment.
@@ -841,15 +964,15 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 // Reconcile any uncertain Session before another purchase. A 502 does not establish payment failure.
 // Stripe sends the browser back to {frontend}/premium/result, or to {frontend}/premium/result?cancelled=true when the
 // customer leaves Stripe's page. Match lastPurchase.subscriptionId to this account's saved subscriptionId before
-// using the result. Missing or mismatched IDs leave this purchase unresolved. See 7b for proposed recovery.
+// using the result. Missing or mismatched IDs leave this purchase unresolved. See 7b for recovery.
 // For a matching PENDING_PAYMENT, use the bounded checks in 7b. The browser returning from Stripe is
 // never taken as proof of payment.
 
 // GET /subscriptions/me — Response 200
 {
   "membershipTier": "STANDARD|PREMIUM",
-  "activeFrom": "date|null",       // last paid period start; null only when never Premium
-  "activeTo": "date|null",         // last paid period end, retained with STANDARD after expiry
+  "activeFrom": "date|null",       // last paid period start (UTC date); null only when never Premium
+  "activeTo": "date|null",         // last paid period end (UTC date), retained with STANDARD after expiry; after a renewal, the end of the latest paid year
   "pricePaid": {},                  // Money — always { 10000, "USD" } (USD 100/year, CP-SUB-S01); null when not Premium
   "paymentRef": "string|null",       // current paid period only, null when STANDARD
   "lastPurchase": {                 // latest purchase for this customer, null if none
@@ -874,7 +997,7 @@ webhook: `PREMIUM` tier + `activeFrom`/`activeTo`, read with `GET /subscriptions
 // GET /subscriptions/me — Response 200, after Stripe's webhook confirmed the payment
 {
   "membershipTier": "PREMIUM", "activeFrom": "2026-11-21", "activeTo": "2027-11-21",
-  "pricePaid": { "amount": 10000, "currency": "USD" }, "paymentRef": "pay_01HQsub01",
+  "pricePaid": { "amount": 10000, "currency": "USD" }, "paymentRef": "pi_01HQsub01",
   "lastPurchase": { "subscriptionId": "759f8c90-9a4f-5097-8b93-3f89ae106353", "purchaseStatus": "PAID", "failureReason": null }
 }
 ```
@@ -903,17 +1026,23 @@ The server checks current paid-period entitlement on every Premium-only request.
   cancelled, never hard-deleted, so favorites and sent notifications keep their reference. A changed `startsAt`
   re-schedules the favorites' 2-month notification (CP-EVENT-U03).
 - `GET /events/favorites` — same Page<Event> shape and pagination as `GET /events`, restricted to this customer's favourites; **active Premium only**.
+  It lists **every** favourite in every city, including cancelled and ended events, each with its `status`, ordered by
+  `startsAt` (decided 23 Dec), so the customer sees what happened to an event they saved.
 - `GET /events` — list published events. **Active Premium only** (`403 PREMIUM_REQUIRED` otherwise).
   Include ongoing and upcoming events and order them by `startsAt` ascending. The optional `from` is an instant.
   Include an event when `endsAt > from`, using the server's current instant if `from` is absent. An event ending
   exactly at the cutoff is excluded. For example, an event from 09:00 to 11:00 UTC is visible at 10:00 UTC
-  and drops out at 11:00 UTC. Favouriting an ongoing event sets `notifyAt` to now (CP-EVENT-U03).
-- `GET /cities` — CP's copy of **PP's city list** (id, name, country, time zone; synced from PP's `GET /cities`), used to pick an event's city
+  and drops out at 11:00 UTC. Favouriting an ongoing event sets `notifyAt` to now (CP-EVENT-U03). Pages hold 20
+  events; `total` is always `null` (the pages load more by cursor and never show a count). A `cursor` CP didn't issue →
+  `400 VALIDATION_FAILED`; a `from` that isn't an instant → `400 MALFORMED_REQUEST`.
+- `GET /cities` — CP's own copy of **PP's city list** (id, name, country, time zone), seeded with the agreed cities and synced from PP over Kafka (`catalogue.cities.list`, decided 23 Dec); used to pick an event's city
   and by the search UI; the same `cityId`s are used with PP.
 
 - `POST /events/{eventId}/favorite` — active-Premium only; favorites are **events**, not cities
   (CP-EVENT-M01). Favoriting an event twice returns the existing favorite.
-  An unknown or cancelled event returns `404 EVENT_NOT_FOUND`. Do not create a favourite in either case.
+  An unknown or cancelled event returns `404 EVENT_NOT_FOUND`. Do not create a favourite in either case. An event that
+  has already ended but is still published can be favourited: `notifyAt` is then now, and no suggestion is sent
+  because the event is over.
 - `DELETE /events/{eventId}/favorite` — remove the favorite. Notifications already sent stay in the
   customer's history. **204**.
 
@@ -929,14 +1058,16 @@ notification is due; (unfavorite) `eventId` → 204.
 ```jsonc
 // POST /admin/events — Request
 {
-  "name": "string",
-  "cityId": "string",               // from GET /cities; same id PP uses, e.g. "VN-VTR"
-  "location": "string",              // venue / address within the city
-  "startsAt": "date-time",          // ISO-8601 UTC
-  "endsAt": "date-time",            // ISO-8601 UTC, after startsAt — tells CP when an event is ongoing (CP-EVENT-U03)
-  "description": "string"
+  "name": "string",                 // required · at most 200 characters
+  "cityId": "string",               // required · from GET /cities; same id PP uses, e.g. "VN-VTR"
+  "location": "string",              // required · venue / address within the city, at most 300 characters
+  "startsAt": "date-time",          // required · ISO-8601 UTC
+  "endsAt": "date-time",            // required · ISO-8601 UTC, after startsAt — tells CP when an event is ongoing (CP-EVENT-U03)
+  "description": "string|null"       // optional · at most 4000 characters; left out = saved as empty text
 }
 // Response 201 → Event (status "PUBLISHED", version 1)
+// Response 400 → Error "VALIDATION_FAILED", naming the field: issue "required" (missing or blank), "too_long",
+//   "unknown_city" (a cityId CP doesn't know), "must_be_after_startsAt" (endsAt not after startsAt)
 
 // PUT /admin/events/{eventId} — Request · send only the fields being changed, plus version
 {
@@ -950,6 +1081,7 @@ notification is due; (unfavorite) `eventId` → 204.
   "status": "PUBLISHED|CANCELLED"    // CANCELLED = cancel the event
 }
 // Response 200 → Event (version + 1) · Response 409 → Error "VERSION_CONFLICT"
+// Response 400 → Error "VALIDATION_FAILED" as for POST, plus a missing version (issue "required")
 // Response 403 → Error "FORBIDDEN" (not an admin) · Response 404 → Error "EVENT_NOT_FOUND" (no such event)
 
 // Event — returned by the admin calls and listed by GET /events
@@ -964,7 +1096,7 @@ notification is due; (unfavorite) `eventId` → 204.
   "endsAt": "date-time",
   "description": "string",
   "status": "PUBLISHED|CANCELLED",
-  "isFavorite": "boolean"           // GET /events and GET /events/favorites (true there) — has the caller favorited it
+  "isFavorite": "boolean"           // only in GET /events and GET /events/favorites (true there) — has the caller favorited it; left out of the admin responses
 }
 
 // GET /events — Response 200 → Page of Event (published only)
@@ -1027,7 +1159,7 @@ _(`startsAt` 2027-04-11T17:00Z = 12 April 00:00 in Vietnam, matching the SRS exa
       "startsAt": "2027-04-11T17:00:00Z", "endsAt": "2027-04-14T17:00:00Z",
       "description": "Annual commemoration of the Hùng Kings.", "status": "PUBLISHED", "isFavorite": false }
   ],
-  "nextCursor": null, "total": 1
+  "nextCursor": null, "total": null
 }
 ```
 
@@ -1063,20 +1195,20 @@ SRS: CP-RATING-S01–S04, M01/M02. CP owns reviews (Primary Resource); customers
 Create from the **first day** of the booked stay; eligibility uses PP booking info (CP-RATING-S01).
 Validate the client fields, then ask PP to check the requested `bookingRef` against the **signed-in customer's ID** (`Team12_API_Contract_External.md` §6c). Ignore unrelated replies and keep the original deadline.
 
-**Proposed CP handling for POST /reviews**
+**CP handling for POST /reviews**
 
 | Result | CP response |
 |---|---|
 | Missing or invalid input | `400 VALIDATION_FAILED` before calling PP |
 | PP times out | `504 PARTNER_TIMEOUT` |
 | PP returns `NOT_FOUND` for this booking | Generic `404 NOT_FOUND` |
-| PP is unreachable, returns another error or supplies malformed or inconsistent evidence | Proposed `502 REVIEW_ELIGIBILITY_UNAVAILABLE`. Never expose the raw reply or trigger customer login or refresh for a PP credential failure. |
+| PP is unreachable, returns another error or supplies malformed or inconsistent evidence | `502 REVIEW_ELIGIBILITY_UNAVAILABLE`. Never expose the raw reply or trigger customer login or refresh for a PP credential failure. |
 | Valid `eligible: false` decision | `403 REVIEW_NOT_ELIGIBLE`. Use `field: "bookingRef"` with issue `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER`. Keep the message generic. |
 | Valid `eligible: true` decision for a different provider than the client submitted | `400 VALIDATION_FAILED` with `field: "providerId"` and `issue: "booking_provider_mismatch"`. Do not disclose the expected ID. |
 
-For `eligible: true`, verify that PP's `bookingRef` matches the requested booking, `customerId` matches the signed-in customer and `providerId` identifies a valid PP provider. A missing or mismatched booking or customer is inconsistent evidence. Only after these checks, use **PP's verified provider ID** to select the shard and store the review with its eligibility evidence. No rejected request may create a review or update rating statistics.
+For `eligible: true`, verify that PP's `bookingRef` matches the requested booking, `customerId` matches the signed-in customer and `providerId` identifies a valid PP provider. A missing or mismatched booking or customer is inconsistent evidence. An "eligible" answer must also match CP's own confirmed booking (owner, provider, check-in date and property time zone), and both `checkedAt` and CP's own clock must have reached the first stay day. A "not eligible" answer needs all the §6c fields too, with one of the four reasons, and `STAY_NOT_STARTED` must fit the dates: a complete refusal is a `403`, an incomplete one a `502`. Only after these checks, use **PP's verified provider ID** to select the shard and store the review with its eligibility evidence. No rejected request may create a review or update rating statistics.
 
-For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. The proposed `404 REVIEW_NOT_FOUND` response covers an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
+For PUT and DELETE, look up the active review for the signed-in customer before checking the version or changing data. `404 REVIEW_NOT_FOUND` covers an unknown, archived or other customer's review. Only a stale edit of an owned active review returns `409 VERSION_CONFLICT`.
 
 **Example of an ineligible stay**
 
@@ -1115,9 +1247,9 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 // Response 201 → Review (version 1)
 // Response 400 → Error "VALIDATION_FAILED" if providerId differs from the eligible booking's provider
 // Response 403 → Error "REVIEW_NOT_ELIGIBLE" with the bookingRef issue shown above
-// Proposed response 404 → Error "NOT_FOUND" for an unknown booking
+// Response 404 → Error "NOT_FOUND" for an unknown booking
 // Response 409 → Error "REVIEW_EXISTS" (one active review per booking)
-// Proposed CP errors for a failed check → 502 REVIEW_ELIGIBILITY_UNAVAILABLE or 504 PARTNER_TIMEOUT
+// Response 502 → Error "REVIEW_ELIGIBILITY_UNAVAILABLE" · 504 → "PARTNER_TIMEOUT" when PP's check fails or doesn't answer in 5 s
 
 // PUT /reviews/{reviewId} — Request · own review only; send the fields being changed, plus version
 {
@@ -1128,7 +1260,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 }
 // Response 200 → Review (version + 1) · 409 → Error "VERSION_CONFLICT" (edited elsewhere — reload and retry)
 
-// Proposed for PUT and DELETE → 404 REVIEW_NOT_FOUND when the caller has no active review with this ID
+// PUT and DELETE → 404 REVIEW_NOT_FOUND when the caller has no active review with this ID
 // DELETE /reviews/{reviewId} — own review only · Response 204
 // The review moves to the archive: it leaves GET /reviews/me and the rating statistics (CP-RATING-S04)
 
@@ -1157,7 +1289,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 ```json
 // POST /reviews — Request
 {
-  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "bkg_20270412_0007",
+  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "17-3f9a0b27c4e1",
   "overall": 4, "comment": "Great stay, clean rooms by the river.",
   "subcategories": {
     "service":      { "stars": 4, "feedbackOptions": ["SERVICE_HIGH_2"] },
@@ -1170,7 +1302,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 ```json
 // Response 201
 {
-  "reviewId": "be5befb8-9cda-5131-8b0a-3a8dbce296bd", "version": 1, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "bkg_20270412_0007",
+  "reviewId": "be5befb8-9cda-5131-8b0a-3a8dbce296bd", "version": 1, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "17-3f9a0b27c4e1",
   "overall": 4, "comment": "Great stay, clean rooms by the river.",
   "subcategories": {
     "service":      { "stars": 4, "feedbackOptions": ["SERVICE_HIGH_2"] },
@@ -1195,7 +1327,7 @@ stars/feedback → `reviewId`; list/edit/archive own reviews.
 // GET /reviews/me — Response 200
 {
   "items": [
-    { "reviewId": "be5befb8-9cda-5131-8b0a-3a8dbce296bd", "version": 2, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "bkg_20270412_0007",
+    { "reviewId": "be5befb8-9cda-5131-8b0a-3a8dbce296bd", "version": 2, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "bookingRef": "17-3f9a0b27c4e1",
       "overall": 5, "comment": "Great stay, clean rooms by the river. Lovely breakfast too.",
       "subcategories": {
         "service":      { "stars": 4, "feedbackOptions": ["SERVICE_HIGH_2"] },
@@ -1218,14 +1350,14 @@ endpoint and response** as the rating-statistics service CP supplies to PP (`Tea
 **Data exchanged:** `providerId` → Overall + Service/Friendliness/Room averages and counts, the percentage per
 preset feedback option, `totalReviews`, and up to commentsLimit newest comments with `commentsCursor`.
 **Purpose:** Show a provider's ratings and recent comments on the provider page (frontend Provider and Rating modules).
-**Auth:** CUSTOMER JWE (`Authorization: Bearer …`) for the frontend. Guests can search and browse rooms and see a sign-in prompt for ratings. Skip the ratings request until signed in. PP calls the same
-path with `X-Service-Auth`, or uses the Kafka operation `rating.stats.get`.
+**Auth:** CUSTOMER JWE (`Authorization: Bearer …`) for the frontend. Guests can search and browse rooms and see a sign-in prompt for ratings. Skip the ratings request until signed in. PP doesn't
+use this path: it asks over Kafka with `rating.stats.get` (External §6b).
 **SRS:** CP-RATING-M03, U02.
 
 - For a fresh read, Review opens a read-only snapshot on the provider's shard and reads `statistics_version`
   before looking up aggregates in Cache Redis (`rating:{provider_id}:{statistics_version}`, 60 s TTL).
   Read requested comments and compute any missing aggregates on that same snapshot. Exclude archived reviews.
-- If Redis is unavailable, compute on the shard. If the shard is unavailable, the proposed response is `503 REVIEW_READ_UNAVAILABLE`
+- If Redis is unavailable, compute on the shard. If the shard is unavailable, or the stored data can't be trusted, the response is `503 REVIEW_READ_UNAVAILABLE`
   even if an earlier result is cached. See [the rating read plan](../review/36-rating-read-plan.md) for CP-RATING-U02 and CP-RATING-S04.
 - The response shape is the one agreed with PP and does not change for this caller. If the provider page ever needs
   more per review (for example each review's subcategory stars), that goes in a separate internal endpoint, not here.
@@ -1391,7 +1523,9 @@ the booking list, one order) and the Stripe webhook.
 `GET /bookings/me` groups bookings as **Pending & Active**, **Not Reviewed**, **Past** (CP-BOOK-S02).
 
 **Protocol · direction:** REST · GET · `[Internal]`
-**Data exchanged:** bearer token → bookings split into `pendingActive` / `notReviewed` / `past`.
+**Data exchanged:** bearer token → bookings split into `pendingActive` / `notReviewed` / `past`. Draft orders (no
+confirmed payment yet) are never listed. Inside each group: Pending & Active by check-in, soonest first; Not Reviewed
+and Past by check-out, latest first.
 **Purpose:** Show the customer their bookings in the three required UI groups.
 **SRS:** CP-BOOK-S02.
 
@@ -1406,6 +1540,8 @@ the booking list, one order) and the Stripe webhook.
 }
 // A booking can appear in both pendingActive and notReviewed (during the stay, before a review is written).
 // reviewId=null alone never proves review eligibility; a missing bookingRef cannot be used to create a review.
+// Response 503 → Error "REVIEW_READ_UNAVAILABLE": the customer has a stay that already started, and CP can't read its
+// review data. It is never shown as "not reviewed"
 
 // BookingSummary
 {
@@ -1431,21 +1567,21 @@ the booking list, one order) and the Stripe webhook.
 // Response 200
 {
   "pendingActive": [
-    { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
-      "providerName": "Sheraton Hotel", "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14",
-      "quantity": 1, "total": { "amount": 3240000, "currency": "VND" }, "status": "CONFIRMED",
+    { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "17-3f9a0b27c4e1", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
+      "providerName": "Saigon Garden Homestay", "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14",
+      "quantity": 1, "total": { "amount": 12600, "currency": "USD" }, "status": "CONFIRMED",
       "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": null }
   ],
   "notReviewed": [
-    { "orderId": "8bb8dc82-b28e-57f5-a404-5649c49e05d2", "bookingRef": "bkg_20270101_0003", "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428",
+    { "orderId": "8bb8dc82-b28e-57f5-a404-5649c49e05d2", "bookingRef": "05-2b7e6a1c3d03", "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428",
       "providerName": "Muong Thanh Hotel", "roomName": "Superior Double", "checkIn": "2027-01-01", "checkOut": "2027-01-03",
-      "quantity": 1, "total": { "amount": 2400000, "currency": "VND" }, "status": "CONFIRMED",
+      "quantity": 1, "total": { "amount": 9200, "currency": "USD" }, "status": "CONFIRMED",
       "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": null }
   ],
   "past": [
-    { "orderId": "c221b465-43c1-5abc-b51b-a3ea34a880e4", "bookingRef": "bkg_20260901_0001", "providerId": "09276ace-c4b5-50f0-8028-9d84632def01",
+    { "orderId": "c221b465-43c1-5abc-b51b-a3ea34a880e4", "bookingRef": "12-8c1d4e2f9a01", "providerId": "09276ace-c4b5-50f0-8028-9d84632def01",
       "providerName": "Bondi Beach House", "roomName": "Ocean Double", "checkIn": "2026-09-01", "checkOut": "2026-09-04",
-      "quantity": 1, "total": { "amount": 56700, "currency": "AUD" }, "status": "CONFIRMED",
+      "quantity": 1, "total": { "amount": 36900, "currency": "USD" }, "status": "CONFIRMED",
       "returnPayoutStatus": null, "cancellationStatus": null, "reviewId": "c6aca201-f062-5112-9449-25527205f296" }
   ]
 }
@@ -1462,8 +1598,8 @@ An expired `DRAFT` can still have a pending payment. A successful payment follow
 **Frontend terms:** the frontend's "booking draft" is this draft order (`orderId`, total, `expiresAt`). Its
 "booking order" is the booking CP sends to PP after the payment (7c, `booking.create`).
 
-**Protocol · direction:** REST · POST · `[Internal]` CP frontend → CP backend (CP then sends 7a to PP; Ultimo:
-Kafka `booking.quote.create`, waiting for the correlated reply)
+**Protocol · direction:** REST · POST · `[Internal]` CP frontend → CP backend (CP then asks PP for the quote over Kafka,
+`booking.quote.create` (7a), waiting up to 5 s for the correlated reply)
 **Data exchanged:** provider id, room id, dates, quantity, adult/child counts → `orderId` + `DRAFT` + price (subtotal,
 discount, total) + property time zone + `expiresAt`. The customer and the membership tier come from the access
 token and the Premium module, never from the request.
@@ -1473,15 +1609,15 @@ token and the Premium module, never from the request.
 **Schema**
 
 ```jsonc
-// POST /orders — Request
+// POST /orders — Request · every field is required
 {
-  "providerId": "string",              // from the search result; CP passes it to PP in the quote (7a)
-  "roomId": "string",
+  "providerId": "string",              // not blank; from the search result; CP passes it to PP in the quote (7a)
+  "roomId": "string",                  // not blank
   "checkIn": "date",
   "checkOut": "date",                  // after checkIn
-  "quantity": "integer",               // quantity <= adults + children (CP-BOOK-S02)
-  "adults": "integer",
-  "children": "integer"
+  "quantity": "integer",               // >= 1, and quantity <= adults + children (CP-BOOK-S02)
+  "adults": "integer",                 // >= 1
+  "children": "integer"                // >= 0
 }
 // Response 201 — Order
 {
@@ -1507,7 +1643,13 @@ token and the Premium module, never from the request.
   "expiresAt": "date-time"             // pay before this time (a quote is valid 15 minutes)
 }
 // Response 400 → Error "VALIDATION_FAILED" (e.g. quantity > adults + children, checkOut not after checkIn)
+// Response 400 → Error "VALIDATION_FAILED" when a rule above is broken (details name the field: checkOut, quantity, …),
+//   and also when PP answers INVALID_REQUEST (one code for "fix your input", as in §4)
+// Response 404 → Error "NOT_FOUND" (PP doesn't know the provider or room)
 // Response 409 → Error "INSUFFICIENT_AVAILABILITY" (from PP's quote)
+// Response 502 → Error "PARTNER_UNAVAILABLE" (PP unavailable, or a quote CP can't safely save: for another provider or
+//   room, missing or mixed amounts, a total that isn't subtotal − discount, an unknown currency or time zone, a quote id
+//   already used, a discount for a Standard customer, missing room names). Nothing is saved; try again.
 // Response 504 → Error "PARTNER_TIMEOUT" (PP did not answer in time; no order was created — try again)
 ```
 
@@ -1515,22 +1657,22 @@ token and the Premium module, never from the request.
 
 ```json
 // Request
-{ "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "roomId": "room_twin_01", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1, "adults": 2, "children": 0 }
+{ "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1, "adults": 2, "children": 0 }
 ```
 
 ```json
 // Response 201 (Premium customer; PP applied the 10% package — same quote as the 7a example)
 {
   "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "status": "DRAFT",
-  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Sheraton Hotel",
-  "roomId": "room_twin_01", "roomName": "Deluxe Twin",
+  "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Saigon Garden Homestay",
+  "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "roomName": "Deluxe Twin",
   "checkIn": "2027-04-12", "checkOut": "2027-04-14", "nights": 2,
   "quantity": 1, "adults": 2, "children": 0,
   "timeZone": "Asia/Ho_Chi_Minh", "membershipAtQuote": "PREMIUM",
   "price": {
-    "subtotal": { "amount": 3600000, "currency": "VND" },
-    "discount": { "amount": 360000, "currency": "VND" },
-    "total":    { "amount": 3240000, "currency": "VND" }
+    "subtotal": { "amount": 14000, "currency": "USD" },
+    "discount": { "amount": 1400, "currency": "USD" },
+    "total":    { "amount": 12600, "currency": "USD" }
   },
   "expiresAt": "2027-03-05T04:05:00Z"
 }
@@ -1576,13 +1718,14 @@ command); both show `CANCELLED` with `cancellationStatus: null`.
 
 ```jsonc
 // POST /orders/{orderId}/cancel — Request  ·  orderId is in the path
-{ "reason": "string|null" }            // optional note, passed to PP
+{ "reason": "string|null" }            // optional note, at most 500 characters, passed to PP
 // Response 202
 {
   "orderId": "string",
   "bookingRef": "string",
   "cancellationStatus": "REQUESTED"    // the booking keeps its status until PP replies; the result shows in 7f and §9
 }
+// Response 400 → Error "VALIDATION_FAILED" (the reason is longer than 500 characters)
 // Response 404 → Error "ORDER_NOT_FOUND" (no such order for this customer)
 // Response 409 → Error "NOT_CANCELLABLE" (not accepted by PP yet, already cancelled or rejected, or a cancellation is already open)
 // Response 409 → Error "CANCELLATION_WINDOW_CLOSED" (the first stay day has started in the property's time zone)
@@ -1597,13 +1740,17 @@ command); both show `CANCELLED` with `cancellationStatus: null`.
 
 ```json
 // Response 202
-{ "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007", "cancellationStatus": "REQUESTED" }
+{ "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "17-3f9a0b27c4e1", "cancellationStatus": "REQUESTED" }
 ```
 
 ### <a id="ep-stripe-webhook"></a>7i. Stripe webhook  `[Internal]`  · M
 `POST /webhooks/stripe` — Stripe tells CP the result of a checkout page opened by `POST /payments` (7b) or
-`POST /subscriptions` (5a). It is the **only** source of a payment's final result: the browser coming back from
+`POST /subscriptions` (5a). A payment's final result comes **only from Stripe**: the browser coming back from
 Stripe is never taken as proof. CP applies each event only once, by Stripe's event id, and never charges again.
+
+**When the webhook doesn't come:** CP asks Stripe's server for the state of the checkout page, and applies the answer by
+the same rules as the webhook. It asks when the page's time is up (`checkoutExpiresAt`, checked every minute) and
+when the customer sends the same Idempotency-Key again. A webhook that arrives after that changes nothing.
 
 **Protocol · direction:** REST · POST · `[Internal]` Stripe (payment sandbox) → CP backend. No bearer token:
 the request is accepted only if its `Stripe-Signature` header verifies against CP's webhook signing secret.
@@ -1611,11 +1758,16 @@ the request is accepted only if its `Stripe-Signature` header verifies against C
 `payment_intent.payment_failed` → `200` (acknowledged).
 **What CP does with each event:**
 - `checkout.session.completed` with `payment_status = "paid"` → the attempt is `SUCCEEDED` and `paymentRef` is the
-  PaymentIntent id. A booking is then sent to PP (7c); a Premium purchase becomes `PAID` and the membership starts.
+  PaymentIntent id. The time paid (`paidAt` in 7c) is the time of the charge, not the time the event arrived. A booking is then sent to PP (7c); a Premium purchase becomes `PAID` and the membership starts.
 - `payment_intent.payment_failed` → CP keeps the decline cause as `failureReason`. The attempt stays `PENDING`,
-  because the customer can try another card on Stripe's page.
+  because the customer can try another card on Stripe's page. For a lost, stolen or fraud decline CP keeps only
+  `card_declined`, as Stripe advises.
 - `checkout.session.expired` → the attempt is `FAILED`, with the last decline cause or `checkout_expired`; a Premium
   purchase becomes `FAILED`. No booking is sent.
+- An event whose `metadata.system` is `pp` (Team 11's own payments: both teams use one Stripe account), a payment CP
+  doesn't know, or any other event type → `200`, nothing changes.
+- A missing, wrong or too old signature → `400`, nothing changes. If CP can't save the result → `5xx`, nothing is saved,
+  and Stripe sends the event again.
 
 **Purpose:** Keep the payment status right on the server, so a booking order (7c) or a Premium activation
 follows only a confirmed success.
@@ -1637,10 +1789,13 @@ follows only a confirmed success.
       "payment_intent": "string|null", // session only — the PaymentIntent id = the paymentRef CP stores and passes to PP (7c)
       "payment_status": "paid|unpaid", // session only — CP records SUCCEEDED only on "paid"
       "amount_total": "integer",       // session only, minor units — must equal the stored attempt's amount
-      "currency": "string",            // lower-case in Stripe, e.g. "vnd"
+      "currency": "string",            // lower-case in Stripe, e.g. "usd"
       "metadata": {                    // set by CP on the checkout session and on its PaymentIntent
+        "system": "cp",                // each team labels its own Stripe objects: cp or pp
         "purpose": "BOOKING|PREMIUM",
-        "orderId": "string|null",      // BOOKING only
+        "cpOrderId": "string|null",    // BOOKING only
+        "customerId": "string|null",   // BOOKING only
+        "quoteId": "string|null",      // BOOKING only
         "subscriptionId": "string|null", // PREMIUM only
         "idempotencyKey": "string"     // payment-attempt key (7b direct, 5a derived from the purchase key)
       },
@@ -1661,15 +1816,16 @@ follows only a confirmed success.
 
 ```json
 // Request — the customer paid on Stripe's checkout page
-// (real Stripe ids start with "evt_" / "cs_" / "pi_"; the PaymentIntent id reuses the 7c placeholder)
+// (example ids; the PaymentIntent id is the paymentRef of 7c, and the amount is the order's in 7g / 7j, USD 126.00)
 {
   "id": "2f8a58b9-8d6c-5b16-93d8-6c793acf4754",
   "type": "checkout.session.completed",
   "data": { "object": {
-    "id": "cs_test_a1B2c3D4", "payment_intent": "pay_01HQd90X", "payment_status": "paid",
-    "amount_total": 3240000, "currency": "vnd",
-    "metadata": { "purpose": "BOOKING", "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "subscriptionId": null,
-                  "idempotencyKey": "0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e" }
+    "id": "cs_test_a1B2c3D4", "payment_intent": "pi_01HQd90X", "payment_status": "paid",
+    "amount_total": 12600, "currency": "usd",
+    "metadata": { "system": "cp", "purpose": "BOOKING", "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
+                  "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99", "quoteId": "e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c",
+                  "subscriptionId": null, "idempotencyKey": "0b9e7d4c-58a2-4f61-8d3e-7c1a2b3c4d5e" }
   } }
 }
 ```
@@ -1686,7 +1842,7 @@ order and its copy of PP's booking)
 **Purpose:** Show the payment result without trusting the browser's return from Stripe, and show one booking's details.
 **SRS:** CP-BOOK-S02, CP-MONEY-M01.
 
-**Proposed CP status mapping for review.** With no payment attempt return `NOT_STARTED`. Expose internal
+**CP status mapping.** With no payment attempt return `NOT_STARTED`. Expose internal
 `CREATED`, `PENDING` and `UNKNOWN` as `PENDING` until the outcome is resolved. Preserve `SUCCEEDED` and `FAILED`.
 A decline on a still-open page, an expired quote or a lost response cannot by itself establish `FAILED`.
 The read shows the latest persisted attempt. For example, if attempt A failed and the request for B lost its reply,
@@ -1716,7 +1872,8 @@ the existing order and seek reconciliation before issuing a new key.
   "failureReason": "string|null",       // exact gateway cause when FAILED (CP-MONEY-M01)
   "expiresAt": "date-time"              // quote deadline. Check paymentStatus before offering a replacement (7g)
 }
-// Response 404 → Error "ORDER_NOT_FOUND" (no such order, or it belongs to another customer)
+// Response 404 → Error "ORDER_NOT_FOUND" (no such order, it belongs to another customer, or the id isn't a valid order id)
+// Response 503 → Error "REVIEW_READ_UNAVAILABLE", as in 7f: only for a booking whose stay has started
 ```
 
 **Example**
@@ -1724,9 +1881,9 @@ the existing order and seek reconciliation before issuing a new key.
 ```json
 // Response 200 — paid; CP has sent the booking to PP and waits for its answer
 {
-  "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Sheraton Hotel",
+  "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Saigon Garden Homestay",
   "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1,
-  "total": { "amount": 3240000, "currency": "VND" }, "status": "AWAITING_PP", "returnPayoutStatus": null,
+  "total": { "amount": 12600, "currency": "USD" }, "status": "AWAITING_PP", "returnPayoutStatus": null,
   "cancellationStatus": null, "reviewId": null, "paymentStatus": "SUCCEEDED", "failureReason": null, "expiresAt": "2027-03-05T04:05:00Z"
 }
 ```
@@ -1734,10 +1891,10 @@ the existing order and seek reconciliation before issuing a new key.
 ```json
 // Response 200 — the checkout page expired after a declined card; no booking was sent
 {
-  "orderId": "d32c801f-9b42-5c13-911a-ad69d321b1aa", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Sheraton Hotel",
+  "orderId": "d32c801f-9b42-5c13-911a-ad69d321b1aa", "bookingRef": null, "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "providerName": "Saigon Garden Homestay",
   "roomName": "Deluxe Twin", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1,
-  "total": { "amount": 3240000, "currency": "VND" }, "status": "DRAFT", "returnPayoutStatus": null,
-  "reviewId": null, "paymentStatus": "FAILED", "failureReason": "card_declined: insufficient_funds",
+  "total": { "amount": 12600, "currency": "USD" }, "status": "DRAFT", "returnPayoutStatus": null,
+  "cancellationStatus": null, "reviewId": null, "paymentStatus": "FAILED", "failureReason": "card_declined: insufficient_funds",
   "expiresAt": "2027-03-05T04:20:00Z"
 }
 ```
@@ -1751,7 +1908,7 @@ real time. No partner: PP's messages arrive through §5c and §7e, and CP turns 
 
 ### <a id="ep-ws-protocol"></a>9a.1 Live connection control and recovery
 
-**Proposed WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are pending review.
+**WebSocket protocol.** The frame formats and close codes below, including `notification.created` in §9a, are the **Sprint 4 contract** for #42 (built in #129 and #130). They can still change until the #88 sending worker, the client reconnect and WSS are tested end to end; any change is written here first. A missed heartbeat (for example a suspended tab) is not a protocol error: CP closes it with **4410**, never with 1008, and the client reconnects with backoff and jitter, without refreshing the session only for that.
 
 External and backend socket path: `/ws/notifications` (separate Upgrade proxy; REST uses `/api`). WSS in deployment, exact allowed browser Origin. Open initially unauthenticated: no data or recipient registration before one valid CUSTOMER JWE in the first text frame within 5 seconds. Never put tokens in URL/subprotocol/cookie authentication or accept a client customer ID. Server derives the destination from validated account/session state. Auth Redis/DB unavailability fails closed.
 
@@ -1765,7 +1922,7 @@ External and backend socket path: `/ws/notifications` (separate Upgrade proxy; R
 { "type": "pong" }
 ```
 
-`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Proposed close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
+`notification.created` contains the complete Notification DTO below, including every required field shown in the complete example. No browser ACK or socket mark-read command; mark-read stays REST. Close codes: 4401 invalid/expired/revoked auth; 4403 wrong role; 4408 auth timeout; 4410 missed pong (reconnect); standard 1009 oversized message, 1008 protocol violation, 1011 internal/dependency failure, 1000/1001 normal close/shutdown. **4429 is reserved for later rate-limit hardening**, with defensive client backoff. Close reasons contain no credentials. Handshake rejection can appear as an opaque browser network failure.
 
 Recheck current account/family/revocation state before sends and during heartbeat; close at expiry/logout. Refresh only through the shared Auth coordinator, then reconnect; no in-band account switching. One consecutive 4401 recovery budget avoids refresh loops; reset only after stable authenticated operation/new explicit login. Use bounded exponential reconnect backoff/jitter; stop on logout/protocol/role rejection. Enforce bounded message/queue sizes and serialized sends; initial topology is one backend process.
 
@@ -1773,17 +1930,17 @@ On every `auth.ok`, buffer frames while fetching the newest inbox page and merge
 
 Refresh membership on reconciliation. Until an authoritative expiry boundary is available, check only membership every 60 seconds while Premium content is visible. Hide that content and invalidate stale counts on a failed check. On expiry, purge EVENT payloads, including toasts and cached pages, and reload visible counts. Guard frames and REST responses by account, session and entitlement generation so stale responses cannot restore hidden data.
 
-**Proposed visibility (#35 and #42).** Save an authorized IN_APP notice with immutable `published_at` in the caller's core transaction. It becomes visible on commit, regardless of socket success. EMAIL has no publication time. GET and workers never publish. For EVENT, bind the original favorite instance and expected event version to the outgoing request in CP. Verify that context and current Premium, status and timing through commit. Definitive ineligibility creates no notice. Unknown eligibility before publication or queue acceptance remains retryable. If the worker finds definitive ineligibility after publication but before queue acceptance, suppress the push and preserve the published row and read state.
+**Visibility (#35; built in #88).** Save an authorized IN_APP notice with immutable `published_at` in the caller's core transaction. It becomes visible on commit, regardless of socket success. EMAIL has no publication time. GET and workers never publish. For EVENT, bind the original favorite instance and expected event version to the outgoing request in CP. Verify that context and current Premium, status and timing through commit. Definitive ineligibility creates no notice. Unknown eligibility before publication or queue acceptance remains retryable. If the worker finds definitive ineligibility after publication but before queue acceptance, suppress the push and preserve the published row and read state.
 
-**Queued EVENT delivery.** The worker calls `NotificationPushEligibility.mayPush(customerId, notificationId)` before queueing. A negative result suppresses the push. An unavailable check is retryable. After acceptance, the socket adapter checks again immediately before sending. A negative result drops the frame. If the check fails, send no payload and close only that socket with the proposed code 1011 for REST recovery. Neither outcome after acceptance changes the worker result, publication time or read state.
+**Queued EVENT delivery.** The worker calls `NotificationPushEligibility.mayPush(customerId, notificationId)` before queueing. A negative result suppresses the push. An unavailable check is retryable. After acceptance, the socket adapter checks again immediately before sending. A negative result drops the frame. If the check fails, send no payload and close only that socket with code 1011, so the browser recovers through REST. Neither outcome after acceptance changes the worker result, publication time or read state.
 
 List only the customer's published IN_APP notices. Published EVENT history survives unfavorite, is hidden while Premium is inactive and can reappear after confirmed renewal. Apply the same visibility to pages, totals, counts and mark-read. BOOKING and SUBSCRIPTION remain available to standard customers. Keep routing, publication and eligibility metadata private.
 
 For an EVENT notice, resolve `event.cityId` against `GET /cities` and format `event.startsAt` with the matching IANA `timeZone`. The full Event returned by `GET /events` already includes its zone. If the city cannot be resolved, show a clearly labelled UTC time until the lookup succeeds. The browser's local zone may differ from the event's.
 
 ### <a id="ep-notifications"></a>9a. Notification inbox & real-time push  `[Internal]`  · M
-- `GET /notifications` — 20 newest visible rows per page ordered by `(created_at DESC, notification_id DESC)`. Bind the opaque cursor to the customer and filter. `unreadOnly` defaults to false. Return integer `total` over all visible matching rows before pagination. Use `unreadOnly=true` for the unread count.
-- `POST /notifications/{notificationId}/read` — **204** on first and repeat reads, preserving the first `readAt`. The proposed response for missing, foreign, EMAIL and currently hidden rows is `404 NOTIFICATION_NOT_FOUND`.
+- `GET /notifications` — 20 newest visible rows per page ordered by `(created_at DESC, notification_id DESC)`. Bind the opaque cursor to the customer and filter. `unreadOnly` defaults to false. Return integer `total` over all visible matching rows before pagination (always a number, never null). Use `unreadOnly=true` for the unread count. `createdAt` is when an in-app notice was published. A cursor that is malformed, belongs to another customer or was issued for the other `unreadOnly` value → `400 VALIDATION_FAILED` (field `cursor`, issue `invalid`); an `unreadOnly` that isn't `true` or `false` → `400 MALFORMED_REQUEST`.
+- `POST /notifications/{notificationId}/read` — **204** on first and repeat reads, preserving the first `readAt`. Missing, foreign, EMAIL and currently hidden rows answer `404 NOTIFICATION_NOT_FOUND`; a `notificationId` that isn't a UUID → `400 MALFORMED_REQUEST`.
 - `WS /ws/notifications` — WebSocket; CP attempts to push each newly published notification
   (the "real-time in-app notification" of CP-EVENT-M03 and CP-MONEY-M02), after committed publication. Push is best effort; published history remains retrievable via the paged inbox after reconnect, not a guarantee of every toast.
 - **Emails** (booking confirmed — CP-MONEY-S01; Premium expiry — CP-SUB-S02) are sent by the CP backend and
@@ -1799,8 +1956,8 @@ socket → best-effort notification after committed publication.
 
 ```jsonc
 // GET /notifications?unreadOnly=false&cursor=… — Response 200 → Page of Notification
-// POST /notifications/{notificationId}/read — no body · 204 for a visible notice, otherwise 404 NOTIFICATION_NOT_FOUND (proposed)
-// Proposed WS /ws/notifications frame — authenticate in the first frame. Server → client after auth.ok
+// POST /notifications/{notificationId}/read — no body · 204 for a visible notice, otherwise 404 NOTIFICATION_NOT_FOUND
+// WS /ws/notifications frame — authenticate in the first frame. Server → client after auth.ok
 {
   "type": "notification.created",
   "notification": {
@@ -1812,7 +1969,7 @@ socket → best-effort notification after committed publication.
     "readAt": null,
     "booking": {
       "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
-      "bookingRef": "bkg_20270412_0007",
+      "bookingRef": "17-3f9a0b27c4e1",
       "bookingStatus": "CANCELLED",
       "returnPayoutStatus": "PENDING",
       "cancellationStatus": null
@@ -1864,7 +2021,7 @@ socket → best-effort notification after committed publication.
       "notificationId": "677a8695-ede1-594d-bc08-3490246d3eca", "kind": "BOOKING",
       "title": "Booking cancelled", "body": "Your booking was cancelled. Return payout is pending.",
       "createdAt": "2027-03-20T02:10:05Z", "readAt": null,
-      "booking": { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "bkg_20270412_0007",
+      "booking": { "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "bookingRef": "17-3f9a0b27c4e1",
                    "bookingStatus": "CANCELLED", "returnPayoutStatus": "PENDING",
                    "cancellationStatus": null }
     },
@@ -1876,10 +2033,10 @@ socket → best-effort notification after committed publication.
                  "location": "Hùng Temple, Phú Thọ", "startsAt": "2027-04-11T17:00:00Z" },
       "suggestions": [
         { "providerId": "85ee2be6-6f09-5676-ad45-b7e7c1f85428", "name": "Muong Thanh Hotel", "logoUrl": "https://cdn.roomscanner.example/logos/muong.png",
-          "type": "HOTEL", "overallRating": 4.7, "pricePerNight": { "amount": 1200000, "currency": "VND" },
+          "type": "HOTEL", "overallRating": 4.7, "pricePerNight": { "amount": 4600, "currency": "USD" },
           "roomName": "Deluxe Twin", "roomType": "SINGLE_TWIN" },
         { "providerId": "0ee03124-f0c4-5858-a254-775885da0d66", "name": "Viet Tri Riverside Hotel", "logoUrl": "https://cdn.roomscanner.example/logos/vtr_riverside.png",
-          "type": "HOTEL", "overallRating": 4.6, "pricePerNight": { "amount": 950000, "currency": "VND" },
+          "type": "HOTEL", "overallRating": 4.6, "pricePerNight": { "amount": 3700, "currency": "USD" },
           "roomName": "Standard Double", "roomType": "DOUBLE" }
       ],
       "searchLink": "/search?cityId=VN-VTR"
@@ -1890,7 +2047,7 @@ socket → best-effort notification after committed publication.
 ```
 
 ```json
-// Proposed WS /ws/notifications frame — server → client
+// WS /ws/notifications frame — server → client
 {
   "type": "notification.created",
   "notification": {
@@ -1902,7 +2059,7 @@ socket → best-effort notification after committed publication.
     "readAt": null,
     "booking": {
       "orderId": "89105267-fc78-5eed-98e4-85e09ed719ae",
-      "bookingRef": "bkg_20270412_0007",
+      "bookingRef": "17-3f9a0b27c4e1",
       "bookingStatus": "CANCELLED",
       "returnPayoutStatus": "PENDING",
       "cancellationStatus": null
