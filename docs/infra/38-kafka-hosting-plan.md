@@ -2,7 +2,7 @@
 
 **23 December 2026 · Hosting decision.** Team 11 runs the shared Kafka container for the joint test and demo. CP connects to the address Team 11 advertises on TCP 9092. Use the LAN for the demo. Each team develops on a separate local broker. No joint connection has been verified.
 
-[Card #38](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/38) · Minh records the CP setup, Tài reviews. See [Team 11's answers and redacted Compose example, 21 Dec](../team11-qna-questions-note.md), [CP's replies, 22 Dec](../team11-qna-replies.md) and [Sprint 4 planning, 23 Dec](../meeting-minutes/sprint%20planning%20%234%20%2823-12%29.md). Section 8 separates those decisions from the details still needed on test day.
+[Card #38](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/38) · Minh records the CP setup, Tài reviews. See [Team 11's answers and redacted Compose example, 21 Dec](../archive/team11/team11-qna-questions-note.md), [CP's replies, 22 Dec](../archive/team11/team11-qna-replies.md) and [Sprint 4 planning, 23 Dec](../meeting-minutes/sprint%20planning%20%234%20%2823-12%29.md). Section 8 separates those decisions from the details still needed on test day.
 
 ## 1. Which environment to use
 

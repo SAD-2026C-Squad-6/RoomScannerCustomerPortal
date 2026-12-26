@@ -161,6 +161,22 @@ class AuthFlowTest {
     }
 
     @Test
+    void noPartnerRestBypassAndOnlyExactStripePostSkipsBrowserChecks() throws Exception {
+        for (String path : java.util.List.of("/booking-outcomes", "/webhooks/stripe/")) {
+            mvc.perform(post(path).secure(true).header("Origin", ORIGIN))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+            mvc.perform(post(path).secure(true).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        }
+        mvc.perform(put("/webhooks/stripe").secure(true).header("Origin", ORIGIN))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+        // Before the webhook lands this is denied by default. Afterwards Stripe must reject the missing signature.
+        mvc.perform(post("/webhooks/stripe").secure(true).contentType("application/json").content("{}"))
+                .andExpect(status().is4xxClientError())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()).doesNotContain("CSRF_INVALID"));
+    }
+
+    @Test
     void onlyThePreviousTwentyRequestsToTheSameRouteAndSourceCount() throws Exception {
         for (int i = 0; i < 20; i++) {
             mvc.perform(write("/auth/register").content("{}")).andExpect(status().isBadRequest());
@@ -570,6 +586,8 @@ class AuthFlowTest {
         var delete = ArgumentCaptor.forClass(DeleteObjectRequest.class);
         verify(storage).putObject(put.capture(), any(RequestBody.class));
         verify(storage).deleteObject(delete.capture());
+        assertThat(put.getValue().overrideConfiguration().orElseThrow().apiCallTimeout())
+                .contains(java.time.Duration.ofSeconds(5));
         assertThat(delete.getValue().key()).isEqualTo(put.getValue().key()).isNotEqualTo(key);
         assertThat(delete.getValue().bucket()).isEqualTo(put.getValue().bucket());
     }

@@ -1,9 +1,6 @@
-import { PROVIDER_TYPE_OPTIONS } from '../constants/searchOptions'
+import { providerTypeLabel } from '../../../shared/config/providerTypes'
 
 // Small pure helpers that read a provider from GET /search. No React, easy to unit test.
-
-// 'MOTEL_HOSTEL' → "Motel/Hostel". Team 11 may add codes later, so an unknown one is shown as it is.
-export const providerTypeLabel = (type) => PROVIDER_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type
 
 // "Hotel · Ho Chi Minh City, Vietnam": the line under the provider's name.
 export const providerSubtitle = (provider, locationLabel) =>
