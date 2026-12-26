@@ -28,13 +28,13 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165 and #160 on 27 Dec. Next: #167 and #168 (small, Minh; also Edward), merge #99 and then #156, review #155 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
-| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149 has Minh's two new points in and waits for Minh. Next: Minh's point on #151, then #152 and #154 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149 and #151 have Minh's points in and wait for Minh. Next: #152, then #154 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 and #153 merged. Docker evidence is on #83. Follow up on Edward’s two non-blocking points below. | [Code notes](#code-notes) |
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
-| | **Look again at #116 and #149:** your points are in (27 Dec). #151 follows, and merges after #149. #99 and #156 are approved and out of draft; they merge after Nhật Anh's look at the JSON of #99 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Look again at #116, #149 and #151:** your points are in (27 Dec). #151 merges after #149. #99 and #156 are approved and out of draft; they merge after Nhật Anh's look at the JSON of #99 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | #165 and #166 are merged (27 Dec). Next #145 PR: `Panel` and `PageHeader` on the events, notifications and reviews pages, and a theme colour for `slate-100`. #111 goes ahead with the fix Nhật Anh proposed for the favourite race (in your `EventService`): say so on the PR if you object. #133 can start: Stripe payments (PR #150) are on `dev`. Review #167 and #168 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
@@ -248,9 +248,9 @@ line extended (13 Dec paging, the open list).
      request stays open. It must count as an unusable answer: 502 at once, the request closed and not sent again. Messages that aren't ours are still ignored.
   2. Saving the request and sending it happen **before** the 5-second wait starts: with the table locked, a search still waited after 6.3 s. The whole
      wait (save, send, answer) gets one limit of 5 s; the saved resends stay. Tests: a blocked save, and a normal late answer.
-- [ ] **Tài, #151, Minh's recheck (26 Dec, 17:03 UTC; the earlier points are fixed):**
+- [x] **Tài, #151, Minh's recheck (26 Dec, 17:03 UTC), done 27 Dec (`f45a3bd`; 713 backend tests with `dev`, 0 failures). Waits for Minh:**
   - **Blocker:** a booking answer with `1.9` or `"1"` for the version or the rooms was read as 1 and booked. The numbers must be checked in the JSON itself;
-    otherwise the order becomes `UNKNOWN` and no booking is saved. The fix is built and goes on the PR next, together with the new #149.
+    otherwise the order becomes `UNKNOWN` and no booking is saved. The fix is on the PR, together with the new #149.
   - **To document:** without Kafka, a stop between saving the payment and the stub's answer leaves the order waiting for good. The joint test and the demo use Kafka.
 - [ ] **Tài, #152 and #154:** both conflict with `dev`. Bring them up to date in this order, on top of the new #151, together with Minh's points below. In #152 also:
   - use the new two steps of the resend job (`takeDue`, then `sent` or `notSent`) and the new field `BookingConfirmation.inventory`;
