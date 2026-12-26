@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultStayDates, formatDateRange, formatEventDates, nightsBetween, stayDatesError } from './formatDate'
+import { defaultStayDates, eventStayDates, formatDateRange, formatEventDates, nightsBetween, stayDatesError } from './formatDate'
 import { formatMoney } from './formatMoney'
 
 describe('formatMoney', () => {
@@ -48,6 +48,24 @@ describe('defaultStayDates', () => {
   it('is 3 nights from tomorrow, also across a new year', () => {
     expect(defaultStayDates(new Date(2026, 11, 13))).toEqual({ checkIn: '2026-12-14', checkOut: '2026-12-17' })
     expect(defaultStayDates(new Date(2026, 11, 30))).toEqual({ checkIn: '2026-12-31', checkOut: '2027-01-03' })
+  })
+})
+
+describe('eventStayDates', () => {
+  // Dec 4 – Dec 6 in Sydney
+  const JAZZ = { startsAt: '2026-12-03T20:00:00Z', endsAt: '2026-12-06T08:00:00Z', timeZone: 'Australia/Sydney' }
+  it('is from the first day to the day after the last day, in the city', () => {
+    expect(eventStayDates(JAZZ, '2026-11-01')).toEqual({ checkIn: '2026-12-04', checkOut: '2026-12-07' })
+  })
+  it('starts today when the event is already on, and is null when it is over', () => {
+    expect(eventStayDates(JAZZ, '2026-12-06')).toEqual({ checkIn: '2026-12-06', checkOut: '2026-12-07' })
+    expect(eventStayDates(JAZZ, '2026-12-07')).toBeNull()
+  })
+  it('is at most 30 nights', () => {
+    expect(eventStayDates({ ...JAZZ, endsAt: '2027-02-28T08:00:00Z' }, '2026-11-01')).toEqual({
+      checkIn: '2026-12-04',
+      checkOut: '2027-01-03',
+    })
   })
 })
 

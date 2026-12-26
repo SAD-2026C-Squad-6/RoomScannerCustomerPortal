@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import {
   ActivatePage,
   AdminPage,
+  EventDetailPage,
   EventsPage,
   LoginPage,
   MyBookingsPage,
@@ -41,7 +42,6 @@ export const router = createBrowserRouter([
       { path: ROUTES.search, element: <SearchPage /> },
       { path: ROUTES.provider, element: <ProviderPage /> },
       { path: ROUTES.room, element: <RoomDetailPage />, handle: task(ROUTES.search, 'Back to Search') },
-      { path: ROUTES.events, element: <EventsPage /> },
       { path: ROUTES.premium, element: <PremiumPage /> },
       {
         element: <RequireSignedIn />,
@@ -52,6 +52,8 @@ export const router = createBrowserRouter([
             element: <PremiumCheckoutPage />,
             handle: { layout: 'task', back: { to: ROUTES.premium, label: 'Back to Premium' } },
           },
+          { path: ROUTES.events, element: <EventsPage /> },
+          { path: ROUTES.event, element: <EventDetailPage /> },
           { path: ROUTES.myBookings, element: <MyBookingsPage /> },
           { path: ROUTES.payment, element: <PaymentPage />, handle: task(ROUTES.search, 'Back to Search') },
           { path: ROUTES.paymentResult, element: <PaymentResultPage />, handle: task(ROUTES.myBookings, 'Back to My bookings') },

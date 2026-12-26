@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Button, ErrorBox } from '../../../shared/ui'
 import { useEventCities } from '../hooks/useEventCities'
 import { useEventFilters } from '../hooks/useEventFilters'
@@ -17,6 +18,7 @@ const EMPTY = {
 
 export function EventList() {
   const { view, cityId, from, fromDate, today, setFilter } = useEventFilters()
+  const { search: listQuery } = useLocation() // "?cityId=AU-SYD": the details page needs it for the way back
   const { cities, cityNameOf } = useEventCities()
   const list = useEvents({ view, cityId, fromDate })
   const [isEventGone, setIsEventGone] = useState(false) // a favourite was refused: the event was cancelled meanwhile
@@ -62,7 +64,12 @@ export function EventList() {
               <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
                 {list.events.map((event) => (
                   <li key={event.eventId} className="flex">
-                    <EventCard event={event} cityName={cityNameOf(event.cityId)} favoriteActions={favoriteActions} />
+                    <EventCard
+                      event={event}
+                      cityName={cityNameOf(event.cityId)}
+                      listQuery={listQuery}
+                      favoriteActions={favoriteActions}
+                    />
                   </li>
                 ))}
               </ul>

@@ -20,6 +20,7 @@ export const ROUTES = {
   premiumCheckout: '/premium/checkout',
   premiumResult: '/premium/result',
   events: '/events',
+  event: '/events/:eventId',
   notifications: '/notifications',
   reviews: '/reviews',
   admin: '/admin',
@@ -28,4 +29,5 @@ export const ROUTES = {
 // Link builders: use these in <Link to={…}> and navigate(…), never a pattern such as ':providerId'.
 export const toProvider = (providerId) => generatePath(ROUTES.provider, { providerId })
 export const toRoom = (providerId, roomId) => generatePath(ROUTES.room, { providerId, roomId })
+export const toEvent = (eventId) => generatePath(ROUTES.event, { eventId })
 export const toPaymentResult = (orderId) => `${ROUTES.paymentResult}?${new URLSearchParams({ orderId })}`

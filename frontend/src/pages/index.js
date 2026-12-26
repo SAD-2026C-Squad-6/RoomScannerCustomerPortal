@@ -3,6 +3,7 @@
 // Pages may import modules; modules never import pages or each other.
 export { ActivatePage } from './ActivatePage'
 export { AdminPage } from './AdminPage'
+export { EventDetailPage } from './EventDetailPage'
 export { EventsPage } from './EventsPage'
 export { LoginPage } from './LoginPage'
 export { MyBookingsPage } from './MyBookingsPage'

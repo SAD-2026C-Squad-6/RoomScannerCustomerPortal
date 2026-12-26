@@ -56,6 +56,20 @@ export function defaultStayDates(today = new Date()) {
   return { checkIn: toIsoDate(addDays(today, 1)), checkOut: toIsoDate(addDays(today, 4)) }
 }
 
+const daysAfter = (isoDate, days) => new Date(toUtc(isoDate) + days * 86_400_000).toISOString().slice(0, 10)
+
+// The stay for an event: from its first day (or today, when it has started) to the day after its last day, in the
+// event's city. A search takes at most 30 nights. null when the event is over.
+export function eventStayDates({ startsAt, endsAt, timeZone }, today = toIsoDate(new Date())) {
+  const firstDay = dayInZone(new Date(startsAt), timeZone)
+  const lastDay = dayInZone(new Date(Date.parse(endsAt) - 1), timeZone)
+  if (lastDay < today) return null
+  const checkIn = firstDay > today ? firstDay : today
+  const checkOut = daysAfter(lastDay, 1)
+  const latest = daysAfter(checkIn, 30)
+  return { checkIn, checkOut: checkOut < latest ? checkOut : latest }
+}
+
 // What is wrong with a stay's dates, as a message for the customer; null when they are fine.
 // Search passes maxNights (30 in the contract); the booking panel has no such limit.
 export function stayDatesError({ checkIn, checkOut }, { today, maxNights = Infinity }) {
