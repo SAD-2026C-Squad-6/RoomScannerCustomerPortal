@@ -8,7 +8,7 @@ import { EVENTS, isMockPremium } from './events'
 // Starts with one notice of each kind; the booking and the event notice are unread.
 // The socket answers the first message { type: 'auth', accessToken } with 'auth.ok' and, the first time,
 // sends one live notice: the hotel confirmed a booking. A wrong first message closes it with 4401.
-// Without Premium (setMockPremium(false) in events.js) the event notices are hidden.
+// Without Premium (see events.js) the event notice is hidden.
 // Kept in memory: a page reload starts again.
 
 const url = (path) => `${API_BASE_URL}${path}`

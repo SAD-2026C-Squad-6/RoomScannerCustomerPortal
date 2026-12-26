@@ -31,6 +31,12 @@ export function resetMembershipMocks() {
   premiumCase = 'success'
 }
 
+// Has the mock customer bought Premium? The event mocks ask this, so /events and the header always agree.
+export function hasMockMembership() {
+  const { purchase } = readMockState(STATE, { purchase: null })
+  return premiumCase === 'success' && purchase !== null && purchase.polls > PENDING_POLLS
+}
+
 const today = () => new Date().toISOString().slice(0, 10)
 const inOneYear = () => {
   const d = new Date()

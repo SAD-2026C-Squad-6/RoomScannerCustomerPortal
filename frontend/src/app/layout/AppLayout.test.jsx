@@ -47,7 +47,7 @@ describe('header', () => {
     signIn()
     renderApp('/search')
     expect(await screen.findByRole('link', { name: 'Membership: Standard' })).toBeTruthy()
-    expect(await screen.findByRole('link', { name: 'Notifications, 2 unread' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Notifications, 1 unread' })).toBeTruthy() // the event notice needs Premium
     await waitFor(() => expect(screen.getByRole('button', { name: 'Account menu' }).textContent).toBe('L'))
   })
 
