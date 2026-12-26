@@ -326,9 +326,13 @@ object-store-init:
   the same setting (`forcePathStyle(true)`).
 - **`restart: "no"`:** it's a one-time job, so don't restart it after it exits.
 
-### What isn't here: Kafka
+### Kafka: only when you ask for it
 
-Kafka runs separately. Sprint 3 uses a partner stub. See #38 for joint testing on the Team 11 network.
+The backend uses a partner stub, so the normal `docker compose up` starts no Kafka. For work on the link to the
+Provider Portal, set `CP_KAFKA_ENABLED=true` in `infra/.env` and start the local broker with
+`docker compose --profile kafka up -d`. The joint test uses Team 11's broker instead (#38); its settings are in
+[.env.example](../../infra/.env.example), and a certificate for `SASL_SSL` goes into
+[infra/certs](../../infra/certs/README.md).
 
 ---
 

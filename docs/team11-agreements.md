@@ -1,0 +1,219 @@
+# What Team 11 and Team 12 agreed
+
+**Updated:** 26 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+
+This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec and our replies of 24 Dec, in one
+place. You don't need those files any more.
+
+It adds to the agreement of 27 Nov between our teams. Where the two differ, this note is the newer one: room prices in USD,
+four amenities, and Kafka instead of REST.
+
+**Not in here:** your payment document of 26 Dec. We answer that in a separate file.
+
+| Part | What it covers |
+|---|---|
+| [1. Connection](#1-connection) | Broker, login, joint test |
+| [2. Topics](#2-topics) | Who creates, writes and reads each one, message keys |
+| [3. Resends and repeats](#3-resends-and-repeats) | What happens when no answer comes, or the same message comes twice |
+| [4. Search, rooms and quotes](#4-search-rooms-and-quotes) | Fields and rules |
+| [5. Bookings and returns](#5-bookings-and-returns) | Outcomes and their order |
+| [6. Events](#6-events) | The answer to an event request |
+| [7. Ratings](#7-ratings) | Statistics, comments, errors |
+| [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
+| [9. Contracts](#9-contracts) | Deadline and what you update |
+| [10. Still open](#10-still-open) | What each team still has to answer or send |
+
+---
+
+## 1. Connection
+
+- **Every call between our portals goes over Kafka**, in both directions. Neither team needs the other's REST address. (This was
+  our reply of 24 Dec, and you haven't confirmed it yet: see [part 10](#10-still-open).)
+- **Development:** each team runs its own Kafka. **Joint test and demo:** we connect to your broker.
+
+| Setting | Agreed |
+|---|---|
+| Image | `confluentinc/cp-kafka:8.3.3`, KRaft mode |
+| Address | The broker machine's address on port `9092`. You send it before the joint test, and again if it changes for the demo |
+| Login | SASL/SCRAM-SHA-512, with a username and password you create and send privately |
+| Encryption | `SASL_PLAINTEXT` today, `SASL_SSL` later with your CA certificate. We keep both in configuration, so the switch needs no code change |
+
+**Joint test:** one session by **Thu 31 Dec**, as soon as both sides are ready.
+
+1. Connection only: log in, then send and read on `test.cp-pp`. This can happen earlier.
+2. One full booking round trip:
+   1. We ask for a quote and you answer.
+   2. We send the paid booking and you accept it as pending.
+   3. Your receptionist approves it.
+   4. You send the outcome, we record it and acknowledge it.
+
+## 2. Topics
+
+One partition each until the interview. Automatic topic creation is off on your broker, so every topic is created explicitly.
+
+| Topic | Created by | Written by | Read by |
+|---|---|---|---|
+| `pp.requests` | You | Us | You |
+| `pp.responses` | You | You | Us |
+| `booking.outcome` | You | You | Us |
+| `payout.status` | You | You | Us |
+| `cp.requests` | You | You | Us |
+| `cp.responses` | You | Us | You |
+| `cp.events` | **Us**, when our backend starts (you give our login permission) | You | Us |
+| `test.cp-pp` | You, only for the joint test | Both | Both |
+
+- The broker's permissions follow this table. The login and these permissions replace the shared header.
+- **Consumer groups:** ours is `sea-cp`, or any name starting with `sea-cp.` Yours are `sea-pp.catalogue` and `sea-pp.booking`.
+
+| Message | Key |
+|---|---|
+| Booking, cancel, outcome, payout | `cpOrderId` |
+| Quote | `correlationId` (there is no order yet) |
+| Review check | `bookingRef` |
+| Events | `eventId` |
+| Ratings of one provider | `providerId` |
+| Everything else | `correlationId` |
+
+## 3. Resends and repeats
+
+**No answer.** The sender waits 5 seconds, then resends up to 3 times, after 1, 3 and 9 seconds, with the same `messageId`.
+
+- **Reads** stop there, and so do our quote requests.
+- **Booking, cancel, outcome, payout and event messages** are kept and resent every 60 seconds for up to an hour. After that, a
+  person from each team settles it.
+
+**The same message again.** Saved answers are kept for at least 7 days.
+
+| What is repeated | What the receiver does |
+|---|---|
+| A quote, booking, cancel or event request | You send the saved answer |
+| A read (city list, search, rooms, review check) | You run it again, with current prices and availability and the same `correlationId` |
+| A rating request | We send the saved first answer |
+| A booking outcome or payout status | We answer `recorded: true, duplicate: true`. The first time it is `duplicate: false`. Both mean you can stop resending |
+| The same `messageId` with a different body | `INVALID_REQUEST`. The first one stays |
+| The same outcome ID with different data | `INVALID_REQUEST`. We keep the first one, and a person checks the new one |
+
+**Errors** always look like `{ code, message, details }`. `retryable` and `recoveryCpOrderId` are dropped.
+
+## 4. Search, rooms and quotes
+
+IDs go inside `data`. Search (`catalogue.search`) and a provider's rooms (`catalogue.provider.get`) take the same fields; the
+second one also takes `providerId`:
+
+```json
+{"cityId":"VN-HCM","keyword":"wifi","providerTypes":["HOTEL"],"roomTypes":["DOUBLE"],"amenities":["FREE_WIFI"],"checkIn":"2027-01-15","checkOut":"2027-01-18","cursor":null,"pageSize":20}
+```
+
+| Field | Rule (anything else gets `INVALID_REQUEST`) |
+|---|---|
+| `cityId`, `checkIn`, `checkOut` | Required |
+| `keyword` | Optional, 1 to 100 characters |
+| `providerTypes` | `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY` |
+| `roomTypes` | `BUNK`, `SINGLE_TWIN`, `DOUBLE` |
+| `amenities` | Four: `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`. The other three from 11 Dec are dropped |
+| Dates | `checkIn` not before today in the city's time zone, `checkOut` after `checkIn`, at most 30 nights |
+| `pageSize` | 1 to 50, default 20 |
+
+- **Answers use the same codes**, so a provider's `type` is `HOTEL`, not `Hotel`.
+- **Room list:** you send all matching rooms in one answer, with `nextCursor: null`. `cursor` and `pageSize` are ignored there.
+- **Number of free rooms:** `quantityAvailable`, in the room list and in the quote.
+- **Prices:** every room is priced in **USD**, in both countries, with no conversion. This covers search, quotes, payments and
+  returns. Amounts are sent in cents, so 70.00 USD is `7000`. Our Premium membership stays USD 100.
+
+## 5. Bookings and returns
+
+- You send booking outcomes on `booking.outcome` and return payouts on `payout.status`, and nowhere else.
+- They can arrive in either order. Each order has one version counter, and we keep the last number of the booking part and
+  of the payout part separately.
+- `bookingRef` and `quoteId` are in your format: a `bookingRef` starts with the number of your database (for example `17-…`), and a
+  `quoteId` is a UUID that carries the same number.
+
+## 6. Events
+
+Your `event.notification` on `cp.events` is the only answer to our `event.favorited`, for success and for failure. It carries our
+`correlationId`.
+
+| Case | What you send |
+|---|---|
+| Providers found | `ok: true` with up to two providers |
+| Fewer than two have ratings | Unrated providers fill the places, with `overallRating: null` |
+| No providers in the city | `ok: true` with an empty `providers` list |
+| The city isn't in your list | `ok: false` with `INVALID_REQUEST` |
+| The same request again | The same notification again. While the first is still being worked on, you ignore the copy |
+
+**A late notification is fine.** You need our ratings to rank the providers. If our rating service doesn't answer, you try again
+every 5 minutes, then every hour, and we use the notification whenever it arrives.
+
+## 7. Ratings
+
+You ask with `rating.stats.get`.
+
+- **`scope`:** leaving it out means all categories.
+- **No reviews yet:** `count: 0` and `average: null`, never 0.
+- **Rounding:** we round half up to one decimal (4.25 → 4.3). You show our numbers exactly as we send them.
+- **Comments:** `commentsLimit` is 1 to 20, default 20. A `commentsCursor` is valid for 15 minutes.
+- **Several providers at once:** send `providerIds` (a list) with `scope: ["OVERALL"]`. You get one short entry per provider, with the
+  overall rating and the review count. We build this with our review service and put the exact shape in our contract.
+
+| Error | When | What you do |
+|---|---|---|
+| `INVALID_PROVIDER_ID` | The ID isn't a valid UUID | Fix the request |
+| `INVALID_SCOPE` | `scope` is an empty list or has an unknown value | Fix the request |
+| `INVALID_COMMENTS_LIMIT` | The limit isn't 1 to 20 | Fix the request |
+| `INVALID_CURSOR` | The cursor is broken, too old or from another query | Start again from page one |
+| `COMMENTS_CHANGED` | A review changed between two pages | Start again from page one |
+| `REVIEW_READ_UNAVAILABLE` | Our review database is down | Show "Ratings are unavailable right now" |
+
+## 8. Test data
+
+| Provider | Type | City | Provider ID | Room ID | Price per night |
+|---|---|---|---|---|---|
+| Saigon River Boutique | `HOTEL` | `VN-HCM` | `a0000000-0000-4000-8000-000000000001` | `b0000000-0000-4000-8000-000000000001` | 70.00 USD |
+| Ben Thanh Guesthouse | `HOMESTAY` | `VN-HCM` | `a0000000-0000-4000-8000-000000000002` | `b0000000-0000-4000-8000-000000000002` | 37.00 USD |
+| Harborview Hostel | `MOTEL_HOSTEL` | `AU-SYD` | `a0000000-0000-4000-8000-000000000003` | `b0000000-0000-4000-8000-000000000003` | 78.00 USD |
+| Bondi Coast Suites | `RESORT` | `AU-SYD` | `a0000000-0000-4000-8000-000000000004` | `b0000000-0000-4000-8000-000000000004` | 160.00 USD |
+| Yarra Laneway Inn | `HOTEL` | `AU-MEL` | `a0000000-0000-4000-8000-000000000005` | `b0000000-0000-4000-8000-000000000005` | 123.00 USD |
+| Hung Temple Hotel | `HOTEL` | `VN-VTR` | `a0000000-0000-4000-8000-000000000012` | `b0000000-0000-4000-8000-000000000012` | 29.00 USD |
+
+**Discount package:** `c0000000-0000-4000-8000-000000000004`, 10% off the Bondi Coast Suites room for Premium customers.
+
+**Test bookings:** we send you a list. You load the bookings with your own `bookingRef` and `quoteId` and send back a table: our
+reference → your two values. We then use your values in our test data.
+
+## 9. Contracts
+
+- Both contracts must say the same by **Fri 1 Jan 2027, 18:00**. You send us your draft first, so we can compare them.
+- You add to yours: the search fields and four amenities, the answer to an event request, resends and repeats, the Kafka login,
+  the rating rules, `nextCursor`, `quantityAvailable`, and room prices in USD.
+- **Shared ERD:** your team approved the 23 fixes on 30 Nov, and they are in version 2. You later moved prices, quantity,
+  discount packages and nightly availability to your Booking service. The IDs we store don't change.
+
+## 10. Still open
+
+**Please answer these.** They were in our replies of 24 Dec. If possible, answer with your contract draft.
+
+1. **Names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`, `roomType` and
+   `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My Bookings still
+   shows it if the room changes later. **This one is urgent:** without the names, we can't place an order in the joint test.
+2. **Room list for another city or type.** When we ask for a provider's rooms with a `cityId` or a provider type that doesn't match
+   that provider, could you answer with an empty list (`ok: true`, no rooms) instead of an error? An unknown `providerId` would
+   still be `NOT_FOUND`.
+3. **Ratings of several providers.** Is this OK?
+   - At most 50 providers per request.
+   - The message key is the `correlationId`, because there is no single `providerId`.
+   - All or nothing: if we can't read the ratings of one provider, the whole request gets `REVIEW_READ_UNAVAILABLE`, and you send it
+     again later. A provider with no reviews isn't a failure.
+4. **No REST at all.** We build it this way now. It changes three things you had said yes to or written in your contract. Is that OK?
+   - The `X-Service-Auth` header is no longer needed.
+   - Booking outcomes no longer come by REST.
+   - The REST fallback for rating statistics (section 2.9 of your contract) is no longer needed.
+
+**Please send us:**
+
+- the broker address, and our username and password (privately). We need both to connect;
+- the CA certificate, when your broker moves to TLS;
+- a message when your side is ready for the joint test;
+- the table of your `bookingRef` and `quoteId` values, after you get our booking list;
+- your contract draft, before Fri 1 Jan, 18:00.
+
+**We send you:** the list of test bookings.
