@@ -6,7 +6,7 @@ contract (Internal §1 registration, §2 login, §3 profile), wireframes §01 Si
 §04 Profile, and the headers on §03, §05, §06, §09, §11 (`docs/ui-ux/sections/`).
 **Mocks:** `frontend/src/mocks/handlers/auth.js`, `frontend/src/mocks/handlers/profile.js`.
 **Decisions:** the seven open questions were answered by the account/profile addendum, accepted by Tài on 13 Dec
-(`docs/api-contract/Account-Profile-Addendum-Proposed.md`, PR #58; team notes 13 Dec). It goes into the Internal
+(`docs/archive/api-contract/Account-Profile-Addendum-Proposed.md`, PR #58; team notes 13 Dec). It went into the Internal
 contract through the contract sync (PR #59), with the #40 security plan. The mocks already follow it, **except the
 refresh cookie**: they still send the refresh token as JSON until the cookie lands with the account backend (#82) and
 the account pages (#87).
