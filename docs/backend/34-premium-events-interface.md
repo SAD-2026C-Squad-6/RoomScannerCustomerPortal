@@ -216,6 +216,15 @@ configured emails**", so the expiry email is required. Ngọc Tài's daily backg
 `premium_subscription.expiry_notified_at timestamptz null` (data dictionary §6 and the ERD, so a restart never sends
 the email twice).
 
+**Built (#124):** `PremiumExpiryJob` in the Premium module, run by `PremiumExpiryTimer` every day at 00:05 UTC
+(`cp.premium.expiry-cron`; `cp.premium.expiry-job=false` switches it off). One period per transaction:
+- `claimExpiredPeriods` must run inside the caller's transaction (`Propagation.MANDATORY`). It locks the periods with
+  `FOR UPDATE OF p SKIP LOCKED`, so a second instance of the job skips them instead of sending the notice again.
+- The notice is saved and `markExpiryNotified` is called in that same transaction: a crash before the commit leaves
+  neither, and the next run sends it. Notifications also make the notice unique per subscription (above).
+- A notice that fails is left for the next run; the job goes on with the other periods. A day the app was down is
+  caught up the next day, because the job takes every period that has ended.
+
 **Where `paymentRef` and `failureReason` are kept:** in two new nullable columns, `premium_subscription.payment_ref`
 and `failure_reason` (#33 §10). Premium copies them from `activate` and `recordFailure`; it never reads
 `payment_attempt`, which belongs to Booking & payment.
