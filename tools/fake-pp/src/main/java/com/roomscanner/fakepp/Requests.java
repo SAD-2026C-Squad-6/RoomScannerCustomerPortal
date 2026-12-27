@@ -3,6 +3,7 @@ package com.roomscanner.fakepp;
 import com.roomscanner.fakepp.Envelope.Request;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +25,14 @@ class Requests {
     static final String EVENT_FAVORITED = "event.favorited";
 
     /**
+     * Changes, whose reply is saved before it is sent: the same messageId again gets the same reply (a resent quote
+     * keeps its quoteId, a resent event.favorited its notification). Reads (cities, search, rooms, the review check)
+     * are answered again from the current state.
+     */
+    static final Set<String> SAVED = Set.of("booking.quote.create", "booking.create", "booking.cancel",
+            EVENT_FAVORITED);
+
+    /**
      * What a request got: the reply and where it goes. {@code reply} is empty when the fake doesn't answer. {@code topic}
      * is {@code pp.responses}, or {@code cp.events} for {@code event.favorited} (5c). {@code key} is null when the reply
      * keeps the request's own key, or the {@code eventId} of an event notification.
@@ -39,6 +48,8 @@ class Requests {
     private final Bookings bookings;
     private final EventSuggestions events;
     private final Map<String, Saved> replies = new ConcurrentHashMap<>();
+    // Every messageId seen, so a resent read still counts as a repeat (for the reply modes).
+    private final Set<String> seen = ConcurrentHashMap.newKeySet();
 
     Requests(Envelope envelope, Catalogue catalogue, Bookings bookings, EventSuggestions events) {
         this.envelope = envelope;
@@ -59,10 +70,13 @@ class Requests {
             return new Handled(request, Optional.of(envelope.failure(request, "INVALID_REQUEST",
                     "messageId reused with a different body")), true, saved.topic(), saved.key());
         }
+        boolean repeat = !seen.add(request.messageId());
         Saved answered = EVENT_FAVORITED.equals(request.operation()) ? notify(request)
                 : new Saved(request.operation(), request.data(), answer(request), RequestListener.RESPONSES, null);
-        replies.put(request.messageId(), answered);
-        return new Handled(request, Optional.of(answered.reply()), false, answered.topic(), answered.key());
+        if (SAVED.contains(request.operation())) {
+            replies.put(request.messageId(), answered);
+        }
+        return new Handled(request, Optional.of(answered.reply()), repeat, answered.topic(), answered.key());
     }
 
     /** @throws IllegalArgumentException when the text isn't a request from CP */
@@ -71,7 +85,7 @@ class Requests {
     }
 
     boolean answered(String messageId) {
-        return replies.containsKey(messageId);
+        return seen.contains(messageId);
     }
 
     int savedCount() {
@@ -104,11 +118,11 @@ class Requests {
                 case "booking.cancel" -> bookings.cancel(envelope.body(request, Bookings.CancelRequest.class));
                 case "booking.eligibility.get" ->
                         bookings.eligibility(envelope.body(request, Bookings.EligibilityRequest.class));
-                default -> throw PartnerFailure.invalid("Unknown operation.");
+                default -> throw PartnerFailure.invalid("operation", "unknown", "Unknown operation.");
             };
             return envelope.reply(request, data);
         } catch (PartnerFailure e) {
-            return envelope.failure(request, e.code(), e.getMessage());
+            return envelope.failure(request, e);
         }
     }
 }

@@ -89,7 +89,7 @@ class FakePpKafkaTest {
     }
 
     @Test
-    void aRequestIsAnsweredOnPpResponsesKeyedByItsCorrelationIdAndAResendGetsTheSameReply() throws Exception {
+    void aRequestIsAnsweredOnPpResponsesKeyedByItsCorrelationIdAndAResentReadIsAnsweredAgain() throws Exception {
         listen();
         String correlationId = UUID.randomUUID().toString();
         String request = RequestsTest.request(UUID.randomUUID().toString(), correlationId, "catalogue.cities.list",
@@ -104,7 +104,11 @@ class FakePpKafkaTest {
         JsonNode body = TestData.JSON.readTree(reply.value());
         assertThat(body.path("correlationId").asString()).isEqualTo(correlationId);
         assertThat(body.path("data").path("cities")).hasSize(4);
-        assertThat(again.value()).isEqualTo(reply.value());   // the saved reply, the same messageId too
+        // A read is not saved: the resend gets a new reply (new messageId) with the same data.
+        JsonNode second = TestData.JSON.readTree(again.value());
+        assertThat(again.key()).isEqualTo(correlationId);
+        assertThat(second.path("messageId").asString()).isNotEqualTo(body.path("messageId").asString());
+        assertThat(second.path("data")).isEqualTo(body.path("data"));
     }
 
     @Test

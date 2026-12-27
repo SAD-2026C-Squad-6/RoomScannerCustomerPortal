@@ -90,7 +90,7 @@ class BookingsTest {
         Confirmation first = bookings.create(request);
         Confirmation again = bookings.create(request);
 
-        assertThat(first.bookingRef()).matches("bkg_20270201_\\d{4}");
+        assertThat(first.bookingRef()).matches("bkg_20270201_[0-9a-f]{8}");
         assertThat(first.bookingStatus()).isEqualTo("PENDING_APPROVAL");
         assertThat(first.version()).isEqualTo(1);
         assertThat(first.inventory().reserved()).isEqualTo(1);
@@ -123,7 +123,13 @@ class BookingsTest {
         assertCode(() -> bookings.create(new CreateRequest("wrong-amount", quote.quoteId(), LIV, "STANDARD",
                 YARRA_DOUBLE, 1, 2, 0, quote.request().checkIn(), quote.request().checkOut(),
                 new Payment("pi_x", new Money(1, "USD"), TestData.NOW))), "AMOUNT_MISMATCH");
-        assertCode(() -> bookings.create(create("other-quantity", quote, 2, TestData.NOW)), "INVALID_REQUEST");
+        assertThatThrownBy(() -> bookings.create(create("other-quantity", quote, 2, TestData.NOW)))
+                .isInstanceOfSatisfying(PartnerFailure.class, e -> assertThat(e.details())
+                        .containsExactly(new PartnerFailure.Detail("quantity", "does_not_match_quote")));
+        assertThatThrownBy(() -> bookings.create(new CreateRequest("no-payment", quote.quoteId(), LIV, "STANDARD",
+                YARRA_DOUBLE, 1, 2, 0, quote.request().checkIn(), quote.request().checkOut(), null)))
+                .isInstanceOfSatisfying(PartnerFailure.class, e -> assertThat(e.details())
+                        .containsExactly(new PartnerFailure.Detail("payment", "required")));
         assertCode(() -> bookings.create(new CreateRequest("no-quote", "qte_nope", LIV, "STANDARD", YARRA_DOUBLE, 1,
                 2, 0, D, D.plusDays(1), new Payment("pi_x", new Money(1, "USD"), TestData.NOW))), "NOT_FOUND");
         // B5 was refused before; its resend is refused the same way.

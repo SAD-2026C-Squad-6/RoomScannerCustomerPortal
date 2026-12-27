@@ -161,15 +161,17 @@ the active bookings (not cancelled or rejected) that include that night. **Rooms
 Example: stock 2, one booking on night 1 and another on night 2 → a two-night search still shows 1 left. The same
 number is used everywhere: search, a provider's rooms, the quote check and the booking check.
 
-**Same request again (#37 §7 point 5):** for every request, the fake saves the `messageId`, a hash of the body and the
-reply it sent, **before** sending the reply.
+**Same request again (#37 §7 point 5):** for every change (`booking.quote.create`, `booking.create`, `booking.cancel`),
+the fake saves the `messageId`, the body and the reply it sent, **before** sending the reply.
 - The same `messageId` and body again gets the **saved reply** and nothing is done twice (no second quote, booking,
   outcome or payout).
 - The same `messageId` with a different body is refused with `INVALID_REQUEST`, "messageId reused with a different
   body", and logged.
 - A `booking.create` with a `cpOrderId` it already booked returns that booking, even under a new `messageId` (External
   7c: a repeated `cpOrderId` is the same booking).
-- Read requests are replayed too: a resent `booking.quote.create` gets the same `quoteId`, not a new quote.
+- A resent `booking.quote.create` gets the same `quoteId`, not a new quote.
+- Reads (`catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get`, `booking.eligibility.get`) are not saved:
+  a resend is answered again from the current state.
 
 ---
 
