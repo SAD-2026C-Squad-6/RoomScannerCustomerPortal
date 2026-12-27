@@ -25,10 +25,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -487,13 +490,13 @@ class AuthFlowTest {
             assertThat(jobsDb.claim()).isEmpty();
             due();
             var next = jobsDb.claim().orElseThrow();
-            jobsDb.finish(first, null);
+            assertThat(jobsDb.finish(first, null)).isFalse();
             jobsDb.retry(first, 0);
             assertThat(db.queryForObject("""
                     SELECT count(*) FROM core_outbox WHERE delivered_at IS NULL AND available_at>now()
                         AND last_error IS NULL AND attempt_count=2
                     """, Integer.class)).isOne();
-            jobsDb.finish(next, null);
+            assertThat(jobsDb.finish(next, null)).isTrue();
             assertThat(jobsDb.claim()).isEmpty();
         }
 
@@ -523,22 +526,73 @@ class AuthFlowTest {
         }
 
         @Test
-        void failedFirstDeliveryCanBeRecoveredAndRetriesStopAfterFiveAttempts() throws Exception {
+        @ExtendWith(OutputCaptureExtension.class)
+        void failedFirstDeliveryCanBeRecoveredAndRetriesStopAfterFiveAttempts(CapturedOutput output) throws Exception {
             doThrow(new IllegalStateException("offline")).when(sender).send(anyString(), any(), anyMap());
             mvc.perform(write("/auth/register").content(REGISTER)).andExpect(status().isServiceUnavailable());
             ageLink();
             accepted();
+            var messageId = db.queryForObject("SELECT message_id FROM core_outbox", UUID.class);
+            var activationId = db.queryForObject("SELECT aggregate_key FROM core_outbox", String.class);
             clearInvocations(sender);
-            for (int i = 0; i < 6; i++) {
+            doThrow(new IllegalStateException("private@example.invalid /activate?token=private-marker",
+                    new IllegalArgumentException("provider-detail"))).when(sender).send(anyString(), any(), anyMap());
+            for (int i = 1; i <= 6; i++) {
                 due();
                 queue.deliverPending(1);
+                if (i < 5) assertThat(output).doesNotContain(messageId.toString());
             }
+            assertThat(output.getAll())
+                    .containsOnlyOnce("Activation email delivery unconfirmed for job " + messageId
+                            + " after 5 attempts (IllegalStateException)")
+                    .doesNotContain(activationId, "private@example.invalid", "private-marker", "provider-detail");
             verify(sender, times(5)).send(eq("case@example.org"), eq(EmailTemplate.ACCOUNT_ACTIVATION), anyMap());
             assertThat(db.queryForObject("SELECT attempt_count FROM core_outbox WHERE delivered_at IS NOT NULL",
                     Integer.class)).isEqualTo(5);
             ageLink();
             accepted();
             assertThat(jobs()).isEqualTo(2);
+        }
+
+        @Test
+        @ExtendWith(OutputCaptureExtension.class)
+        void lastExpiredLeaseWarnsWithoutSendingAgain(CapturedOutput output) throws Exception {
+            register();
+            ageLink();
+            accepted();
+            clearInvocations(sender);
+            db.update("UPDATE core_outbox SET attempt_count=4");
+            due();
+            var last = jobsDb.claim().orElseThrow();
+            due();
+            queue.deliverPending(2);
+            verifyNoInteractions(sender);
+            assertThat(db.queryForObject("SELECT last_error FROM core_outbox WHERE delivered_at IS NOT NULL",
+                    String.class)).isEqualTo("DELIVERY_UNCONFIRMED");
+            assertThat(output.getAll()).containsOnlyOnce("Activation email delivery unconfirmed for job "
+                    + last.messageId() + " after 5 attempts (last lease expired)");
+        }
+
+        @Test
+        @ExtendWith(OutputCaptureExtension.class)
+        void lateFifthFailureDoesNotReportAnotherWorkersOutcome(CapturedOutput output) throws Exception {
+            register();
+            ageLink();
+            accepted();
+            clearInvocations(sender);
+            db.update("UPDATE core_outbox SET attempt_count=4");
+            due();
+            doAnswer(call -> {
+                // A second worker closes the expired lease while the original send is still in flight.
+                due();
+                queue.deliverPending(1);
+                throw new IllegalStateException("late SMTP reply");
+            }).when(sender).send(anyString(), any(), anyMap());
+            queue.deliverPending(1);
+            verify(sender, times(1)).send(anyString(), any(), anyMap());
+            assertThat(output.getAll()).containsOnlyOnce("Activation email delivery unconfirmed for job")
+                    .contains("after 5 attempts (last lease expired)")
+                    .doesNotContain("after 5 attempts (IllegalStateException)", "late SMTP reply");
         }
     }
 

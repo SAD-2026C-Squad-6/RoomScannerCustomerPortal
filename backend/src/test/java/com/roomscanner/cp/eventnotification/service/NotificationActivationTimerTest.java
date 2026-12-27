@@ -9,8 +9,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 class NotificationActivationTimerTest {
     private final ActivationQueueApi queue = mock(ActivationQueueApi.class);
     private final EmailSender sender = mock(EmailSender.class);
@@ -20,22 +24,25 @@ class NotificationActivationTimerTest {
             .withUserConfiguration(NotificationActivationTimer.class);
 
     @Test
-    void staysOffUnlessEnabled() {
+    void staysOffUnlessEnabled(CapturedOutput output) {
         runner.run(context -> assertThat(context).doesNotHaveBean(NotificationActivationTimer.class));
+        assertThat(output).doesNotContain("Activation email worker");
+        verifyNoInteractions(sender, queue);
     }
 
     @Test
-    void missingMailSettingsDoNotStartAWorker() {
+    void missingMailSettingsDoNotStartAWorker(CapturedOutput output) {
         when(sender.deliveryUnconfigured()).thenReturn(true);
         runner.withPropertyValues("cp.notifications.activation-enabled=true").run(context -> {
             assertThat(context).hasSingleBean(NotificationActivationTimer.class);
             verify(sender).deliveryUnconfigured();
             verifyNoInteractions(queue);
         });
+        assertThat(output.getAll()).containsOnlyOnce("Activation email worker disabled because required SMTP settings are missing");
     }
 
     @Test
-    void slowDeliveryHasItsOwnThread() {
+    void slowDeliveryHasItsOwnThread(CapturedOutput output) {
         var deliveryThread = new CompletableFuture<String>();
         var release = new CountDownLatch(1);
         doAnswer(call -> {
@@ -50,5 +57,6 @@ class NotificationActivationTimerTest {
                 release.countDown();
             }
         });
+        assertThat(output).doesNotContain("Activation email worker disabled");
     }
 }

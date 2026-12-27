@@ -38,12 +38,12 @@ public class NotificationActivationRepository {
                 .stream().findFirst();
     }
 
-    /** A late worker cannot overwrite a newer claim. No provider exception text is persisted. */
-    public void finish(Job job, String result) {
-        db.update("""
+    /** Only the current claimant can close the job and report its terminal outcome. */
+    public boolean finish(Job job, String result) {
+        return db.update("""
                 UPDATE core_outbox SET delivered_at=now(), last_error=?
                 WHERE message_id=? AND attempt_count=? AND delivered_at IS NULL
-                """, result, job.messageId(), job.attempt());
+                """, result, job.messageId(), job.attempt()) == 1;
     }
 
     public void retry(Job job, int delaySeconds) {

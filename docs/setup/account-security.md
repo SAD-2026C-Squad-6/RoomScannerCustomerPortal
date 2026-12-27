@@ -81,8 +81,18 @@ round, up to ten jobs per round. Slow SMTP does not occupy the scheduler used by
 A claim lasts two minutes. Failures retry after 1, 5, 15 and 60 seconds, up to five delivery attempts.
 A terminal row has delivered_at set. Check last_error for LINK_INACTIVE or DELIVERY_UNCONFIRMED.
 An in-flight email may contain an already superseded link. A lost SMTP acknowledgement can cause duplicate
-copies of one link. Only one link can activate the account. Never log email addresses, links or provider errors.
-When combining with #111 keep its removal of LoggingEmailSender. Verify delivery against local SMTP before enabling it elsewhere.
+copies of one link. Only one link can activate the account.
+
+Verify delivery against local SMTP before enabling it elsewhere. Watch for two warnings during setup.
+
+- If activation is enabled but required SMTP settings are missing, the worker warns once at startup and
+  leaves queued jobs untouched. Check the sender, host and required login settings, then restart the backend.
+- If the fifth attempt fails or the final lease expires, only the worker that closes the row can warn.
+  The warning identifies the outbox `message_id`, attempt limit and exception type or `last lease expired`.
+  A crash after the database update can prevent the warning. Check `delivered_at` and `last_error` for
+  the job's final state, then check the sandbox inbox before requesting another link.
+
+Keep addresses, links, activation IDs, credentials and provider exception messages out of logs.
 
 ## Verification and handoff
 

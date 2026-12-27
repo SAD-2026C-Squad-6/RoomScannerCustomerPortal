@@ -6,6 +6,8 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.time.Instant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.stereotype.Component;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "cp.notifications.activation-enabled", havingValue = "true")
 class NotificationActivationTimer {
+    private static final Logger log = LoggerFactory.getLogger(NotificationActivationTimer.class);
     private final ActivationQueueApi queue;
     private final EmailSender sender;
     private final ThreadPoolTaskScheduler worker = new ThreadPoolTaskScheduler();
@@ -26,7 +29,10 @@ class NotificationActivationTimer {
     @PostConstruct
     void start() {
         // Keep existing outbox rows untouched when SMTP settings are missing.
-        if (sender.deliveryUnconfigured()) return;
+        if (sender.deliveryUnconfigured()) {
+            log.warn("Activation email worker disabled because required SMTP settings are missing");
+            return;
+        }
         worker.setThreadNamePrefix("activation-mail-");
         worker.initialize();
         worker.scheduleWithFixedDelay(() -> queue.deliverPending(10),
