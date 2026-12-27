@@ -6,6 +6,7 @@ import { resetNotificationMocks } from '../../../mocks/handlers/notifications'
 import { server } from '../../../mocks/server'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
+import { refreshUnreadCount } from './refreshUnreadCount'
 import { useMarkAsRead } from './useMarkAsRead'
 import { useNotifications } from './useNotifications'
 import { useUnreadCount } from './useUnreadCount'
@@ -90,6 +91,22 @@ describe('useNotifications', () => {
     act(() => hook.result.current.reload())
     await waitFor(() => expect(ids(hook)).toHaveLength(3))
     expect(hook.result.current).toMatchObject({ status: 'success', errorMessage: null })
+  })
+
+  it('keeps a live notice that arrives while the list is loading, but not a notice from before', async () => {
+    const answer = gate()
+    server.use(
+      http.get('*/api/notifications', async () => {
+        await answer.opened
+        return HttpResponse.json({ items: [{ notificationId: 'n1', readAt: null }], nextCursor: null, total: 1 })
+      }),
+    )
+    useNotificationStore.getState().replaceAll([{ notificationId: 'gone', readAt: null }], 1)
+    const hook = renderHook(() => useNotifications({ view: 'all' }))
+    act(() => useNotificationStore.getState().addPushed({ notificationId: 'live', readAt: null }))
+    answer.open()
+    await waitFor(() => expect(hook.result.current.status).toBe('success'))
+    expect(ids(hook).toSorted()).toEqual(['live', 'n1'])
   })
 
   it('drops a late answer for the other view', async () => {
@@ -206,6 +223,26 @@ describe('useUnreadCount', () => {
     await waitFor(() => expect(asked).toBe(true))
     await act(wait)
     expect(bell.result.current.unreadCount).toBe(5)
+  })
+
+  it('drops a slow answer when the number was asked again after it', async () => {
+    const slow = gate()
+    let calls = 0
+    server.use(
+      http.get('*/api/notifications', async () => {
+        calls += 1
+        const total = calls === 1 ? 1 : 2
+        if (total === 1) await slow.opened
+        return HttpResponse.json({ items: [], nextCursor: null, total })
+      }),
+    )
+    const first = refreshUnreadCount()
+    await vi.waitFor(() => expect(calls).toBe(1))
+    await refreshUnreadCount()
+    expect(bellNumber()).toBe(2)
+    slow.open()
+    await first
+    expect(bellNumber()).toBe(2)
   })
 
   it('drops an answer for the customer who was signed in before', async () => {

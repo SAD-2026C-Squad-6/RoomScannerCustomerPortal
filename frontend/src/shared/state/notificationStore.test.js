@@ -37,4 +37,30 @@ describe('notificationStore', () => {
     useNotificationStore.getState().addPushed({ notificationId: 'n4', readAt: '2026-12-12T09:00:00Z' })
     expect(useNotificationStore.getState().unreadCount).toBe(2)
   })
+
+  it('merges a page: no notice twice, newest first, and the number on the bell stays', () => {
+    const at = (day) => `2026-12-${day}T08:00:00Z`
+    const notice = (notificationId, day) => ({ notificationId, readAt: null, createdAt: at(day) })
+    useNotificationStore.getState().replaceAll([notice('new', 12), notice('old', 10)], 2)
+    useNotificationStore.getState().merge([notice('newest', 13), { ...notice('new', 12), title: 'Changed' }, notice('middle', 11)])
+    const { items, unreadCount } = useNotificationStore.getState()
+    expect(items.map((n) => n.notificationId)).toEqual(['newest', 'new', 'middle', 'old'])
+    expect(items[1].title).toBe('Changed')
+    expect(unreadCount).toBe(2)
+  })
+
+  it('merges the read time: a read notice stays read, and one read in another tab becomes read', () => {
+    useNotificationStore.getState().merge([
+      { notificationId: 'n1', readAt: '2026-12-12T09:00:00Z' },
+      { notificationId: 'n2', readAt: null },
+    ])
+    const readAt = Object.fromEntries(useNotificationStore.getState().items.map((n) => [n.notificationId, n.readAt]))
+    expect(readAt).toEqual({ n1: '2026-12-12T09:00:00Z', n2: alreadyRead.readAt })
+  })
+
+  it('removes only the event notices', () => {
+    useNotificationStore.getState().replaceAll([{ notificationId: 'e', kind: 'EVENT' }, { notificationId: 'b', kind: 'BOOKING' }], 1)
+    useNotificationStore.getState().removeEvents()
+    expect(useNotificationStore.getState().items.map((n) => n.notificationId)).toEqual(['b'])
+  })
 })

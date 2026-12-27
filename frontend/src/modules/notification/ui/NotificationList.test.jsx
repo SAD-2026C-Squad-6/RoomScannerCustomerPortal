@@ -170,10 +170,11 @@ describe('the list', () => {
   })
 
   it('adds the next page', async () => {
+    const older = notice({ notificationId: 'n2', title: 'Second', createdAt: '2026-12-01T08:00:00Z' })
     server.use(
       http.get('*/api/notifications', ({ request }) =>
         new URL(request.url).searchParams.has('cursor')
-          ? HttpResponse.json({ items: [notice({ notificationId: 'n2', title: 'Second' })], nextCursor: null, total: 2 })
+          ? HttpResponse.json({ items: [older], nextCursor: null, total: 2 })
           : HttpResponse.json({ items: [notice({ title: 'First' })], nextCursor: 'page-2', total: 2 }),
       ),
     )

@@ -10,10 +10,13 @@ import { refreshUnreadCount } from './refreshUnreadCount'
 
 const INITIAL = { nextCursor: null, status: 'loading', errorMessage: null }
 
-// Puts a list in the store and leaves the number on the bell as it is.
-const showNotices = (items) => {
-  const { replaceAll, unreadCount } = useNotificationStore.getState()
+// Puts a new list in the store and leaves the number on the bell as it is. `before` are the notices from when the list
+// was asked for: a live notice that came in since then may be missing in the answer, so it is kept.
+const showNewList = (items, before) => {
+  const { items: now, replaceAll, merge, unreadCount } = useNotificationStore.getState()
+  const known = new Set(before.map((notice) => notice.notificationId))
   replaceAll(items, unreadCount)
+  merge(now.filter((notice) => !known.has(notice.notificationId)))
 }
 
 export function useNotifications({ view }) {
@@ -34,10 +37,11 @@ export function useNotifications({ view }) {
     setState(INITIAL)
     setIsLoadingMore(false)
     refreshUnreadCount()
+    const before = useNotificationStore.getState().items
     getPage(null)
       .then((page) => {
         if (mine !== listId.current) return
-        showNotices(page.items)
+        showNewList(page.items, before)
         setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
       })
       .catch((error) => mine === listId.current && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
@@ -56,7 +60,7 @@ export function useNotifications({ view }) {
     try {
       const page = await getPage(state.nextCursor)
       if (mine !== listId.current) return
-      showNotices([...useNotificationStore.getState().items, ...page.items])
+      useNotificationStore.getState().merge(page.items)
       setState((current) => ({ ...current, nextCursor: page.nextCursor ?? null }))
     } catch (error) {
       // The notices already on screen stay.
