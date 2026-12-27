@@ -27,14 +27,14 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99 and #156 on 27 Dec. #155 is reviewed (27 Dec): look again after Minh's fixes | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
-| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149, #151, #152 and #154 have Minh's points in and wait for Minh, and so does #161, the full Docker setup with test data (PR #169) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99 and #156 on 27 Dec. **To review now (27 Dec):** #155 again (Minh's fixes are in, `d6c7c62`), #171 and #173 (Nhật Anh), #172 and #174 (Edward), #175 (Minh) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). **Approved on 27 Dec, can merge:** #111, #116 → #163, #149 → #151, #169 and #170. #152 is approved too, but first takes in the new #111. #154 has one more point from Minh. #176 (orders without names in the quote) waits for Minh | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 and #153 merged. Docker evidence is on #83. Follow up on Edward’s two non-blocking points below. | [Code notes](#code-notes) |
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
-| | **Look again at #116, #163, #149, #151, #152 and #154:** your points are in (27 Dec). #163 merges after #116. #151 merges after #149, #152 after #111 and #151. **Also #111:** Nhật Anh's fix for the favourite race is in (`189266e`). **#155:** Tài's review is on the PR: two fixes, take `dev` in, then mark it Ready. **New: #169** (#161, the full Docker setup) and #170 (a small fix in the Kafka reader): please review | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #111, #116, #163, #149, #151, #169 and #170 are approved (27 Dec). **Please review #176** (orders without names in the quote; merges after #149), then #154 again after Tài's fix. #155 has your fixes in and waits for Tài | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | #165 and #166 are merged (27 Dec). Next #145 PR: `Panel` and `PageHeader` on the events, notifications and reviews pages, and a theme colour for `slate-100`. #111 goes ahead with the fix Nhật Anh proposed for the favourite race (in your `EventService`): say so on the PR if you object. #133 can start: Stripe payments (PR #150) are on `dev`. Answer Nhật Anh's two questions on card #136 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
@@ -90,8 +90,8 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
     (F1: `providerName`, `roomName`, `roomType`, `images`, needed by #114), "an empty room list, not an error" for a city
     or type mismatch (F2), and the key and failure rule for ratings of several providers (F3).
   - **F1 matters for the joint test (found 26 Dec):** #114 refuses a quote without the provider and room names, so if Team 11
-    doesn't send them, every order fails. Ask Team 11 again on Mon 28 Dec; if the answer is no, CP needs
-    another source for the names (to decide, for example its own answer to the room list).
+    doesn't send them, every order fails. **Solved in PR #176 (27 Dec, in review):** CP then reads the names from Team 11's search and
+    room list. We still ask for them, because it saves two or three messages for each order.
   - **Team 11 still owes:** the broker address (A1), our login (A3), the CA certificate (A2), a message when they are ready
     for the joint test (A4) and their contract draft before Fri 1 Jan (D3).
 - [ ] **Tài:** finish PR #66 (#37 §12) with Team 11's answers (recorded in the questions file; the hosting record,
@@ -150,13 +150,13 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
     has ten test cases; use them next to §6 of the hosting plan. First check that one payment and its return both show USD.
   - Already built: a payout tried again after `FAILED` (#152), the PaymentIntent as `paymentRef` and USD only (#150).
   - **What the full payment test still needs (27 Dec):**
-    - From Team 11: the broker address and login, the names in the quote, the Stripe test key, the setup link for the returns account, and "we're ready".
-    - From us: #149, #151, #152 and #111 on `dev` (Minh), test customers without the `dev` profile (#161, Tài), and `STRIPE_WEBHOOK_SECRET` in `infra/.env` (Tài; a new one
+    - From Team 11: the broker address and login, the Stripe test key, the setup link for the returns account, and "we're ready".
+    - From us: #149, #151, #152, #111 and #176 on `dev`, test customers without the `dev` profile (#161, PR #169, approved), and `STRIPE_WEBHOOK_SECRET` in `infra/.env` (Tài; a new one
       when Team 11's key arrives).
     - The Stripe part (pay, a declined card, ignoring their events, one payment and return in USD) can be tested as soon as their key and link are here.
-    - If Team 11 can't send the names in the quote, take them from their search and room list answers (small change in `OrderService`).
+    - The names in the quote don't block it any more: without them CP reads them from Team 11's search and room list (PR #176, in review).
 - [ ] **Tài:** send Team 11 the agreements note, the payment replies and the booking list (use the note from `dev` of 27 Dec: it now says that a rating request
-  needs new IDs after `REVIEW_READ_UNAVAILABLE`). Once they answer, write the result into
+  needs new IDs after `REVIEW_READ_UNAVAILABLE`, and that the names in the quote are a wish, not a blocker). Once they answer, write the result into
   `docs/team11-agreements.md` (their six payment points too) and move the payment replies to `docs/archive/team11/`.
 - [ ] **Tài (PR #66):** `37-kafka-topics-freeze.md` still links the old questions file in three places. Link the agreements note
   instead when finishing that PR.
@@ -265,22 +265,29 @@ line extended (13 Dec paging, the open list).
   - The new #151 is in: the resend job in two steps, `BookingConfirmation.inventory`, and the test with a bad first answer and then version 2.
   - A broken answer to a cancellation, also without `ok`, is "unclear" now; before, nobody was told. The README step to send a cancellation again was wrong and is tested now.
   - It no longer conflicts with `dev`. The version of #111 in it is the old one: take in Nhật Anh's fix when #111 is ready.
-- [x] **Tài, #154:** Minh's points are in (27 Dec, `707bcd8`), waits for Minh's next look. It merges after #99 and #152.
+- [ ] **Tài, #154:** Minh's points are in (27 Dec, `707bcd8`). **One left (Minh, 27 Dec):** refuse a booking number with a line break or another control character
+  before we ask Team 11, as the old code did, with its test; keep the limit of 64 characters. It merges after #99 and #152.
   - `eligible` counts only as a JSON `true` or `false`; the text `"true"` and the number `1` are refused.
   - The new #152 and #99 (`81f5449`) are merged into it, with one `Eligibility` and one `reviewEligibility`. If #99 still changes, take it in again.
   - `ReviewFlowTest` checks My Bookings with two real review databases, before and after a review and after archiving it.
-  - Without Kafka a review can be written with the stub's answer. The sentence in `docs/setup/reviews.md` changed; Minh was asked to confirm.
+  - Without Kafka a review can be written with the stub's answer. The sentence in `docs/setup/reviews.md` changed; Minh confirmed it (27 Dec).
 - [ ] **Everyone with a local database, before updating to #151:** look for paid orders that were never sent. The query and what to do with each one are in
   `docs/backend/117-pr3-booking-command-plan.md` ("Before you update"). Never reset the database to get rid of a paid order.
 - [x] **#142:** Nhật Anh kept both dependencies, Minh approved `7a73412` again after all seven module tests passed with `dev`. Merged 27 Dec (`cd5fc43`).
-- [ ] **Minh, #111:** check Nhật Anh's fix. The fix for the favourite race is pushed (27 Dec, `189266e`) with two tests, one for each order, and `dev` is merged in (601 backend tests). Edward hasn't answered and can still object on the PR.
-  **Tài:** take the new #111 into #152 and #154. **Don't merge #111 before Minh approves.** #159 (resend activation email) merges after #111 (answered on #159, 27 Dec).
-- [ ] **Minh, #155 (rating requests):** [Tài's review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/155#pullrequestreview-6518851270) of 27 Dec. Together with `dev` all 587 backend tests pass, and it works with real messages in the full
-  Docker stack. To fix before Ready: a field sent as `null` must count as left out, and a request with `"error": null` gets no answer. Smaller: log a dropped message,
+- [x] **Minh, #111:** checked and approved (27 Dec, `d2931a0`). The fix for the favourite race is pushed (27 Dec, `189266e`) with two tests, one for each order, and `dev` is merged in (601 backend tests). Edward hasn't answered and can still object on the PR.
+  **Tài:** merge #111, then take it into #152 and #154. Both sides change `CP_FRONTEND_URL` in `infra/docker-compose.yml`: keep our own value for it, with
+  `CP_BROWSER_ORIGIN` as the fallback (Minh). #159 (resend activation email) merges after #111 (answered on #159, 27 Dec).
+- [ ] **Tài, #155 (rating requests), look again:** Minh's fixes are in (27 Dec, `d6c7c62`) and it is Ready. [Tài's review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/155#pullrequestreview-6518851270) of 27 Dec. Together with `dev` all 587 backend tests pass, and it works with real messages in the full
+  Docker stack. The review asked for two fixes: a field sent as `null` must count as left out, and a request with `"error": null` must get an answer. Smaller: log a dropped message,
   update `docs/setup/kafka-ratings.md`. It doesn't have to wait for Team 11's answer on ratings of several providers.
 - [ ] **Tài, after #155:** if Minh keeps `INVALID_REQUEST` for a wrong message key, add that rule to the contract (External, `rating.stats.get`).
-- [ ] **Minh, PR #170 (Tài, 27 Dec, small fix in the shared Kafka code):** a request from Team 11 with `"ok": null` was refused without an answer, also a booking outcome. Now `null` counts
+- [x] **PR #170 (Tài, small fix in the shared Kafka code), approved by Minh 27 Dec, not merged yet:** a request from Team 11 with `"ok": null` was refused without an answer, also a booking outcome. Now `null` counts
   as left out. Answers stay strict: `PartnerCalls` (#149) refuses one without `ok`. 579 backend tests pass, and 287 Kafka tests together with #154 and #155. It can merge in any order.
+- [ ] **Minh, PR #176 (Tài, 27 Dec): an order works when Team 11's quote has no names.** CP reads the provider name and room type from their search, and the room
+  name and images from their room list (rules: `docs/backend/79-orders-and-bookings.md` §4, step 5). No change to the contract, the database or the frontend.
+  634 backend tests pass, and 1002 together with #151, #152, #154, #170 and `dev`. Not tested with Team 11's broker. **It merges after #149.**
+- [ ] **Tài, small points from the reviews of 27 Dec:** in the guide of #169, write "at least one" instead of a fixed number of orders (Minh); add
+  `PAYOUT:{orderId}:{version}` to `dedupe_key` in `CP-data-dictionary.md` (Nhật Anh, #152).
 - [x] **Two small follow-ups from Minh, merged 27 Dec (approved by Tài):** #167 (`96b3ef5`: `Retry-After` with every 503 of the profile, answers Edward's point on #153; the contract row changed in #163) and #168
   (`2452663`: README, how to update nginx, answers the point on #157; Tài added how to force a new backend IP).
 - [x] **Tài, lead checks, in this order:**
@@ -301,8 +308,8 @@ line extended (13 Dec paging, the open list).
 - [ ] **Full check of 26 Dec (Tài): board, cards, contracts, requirements and all open PRs together.** What it found:
   - **New card #161 (Tài, Minh reviews), needed before the joint test:** the test data loads only with the `dev` profile, but #141 refuses
     `dev` on Team 11's broker, so we would start with an empty database. Also, `compose.reviews.yml` (#99) and
-    `compose.live-notifications.yml` (#101) both set `SPRING_PROFILES_ACTIVE`: used together, only the last one is on. **Built, PR #169
-    open since 27 Dec, waits for Minh.** After #100, #101 and #154: test it again with everything on, and put the Docker evidence on the card.
+    `compose.live-notifications.yml` (#101) both set `SPRING_PROFILES_ACTIVE`: used together, only the last one is on. **Built, PR #169,
+    approved by Minh 27 Dec, not merged yet.** After #100, #101 and #154: test it again with everything on, and put the Docker evidence on the card.
   - **Merge order for the new tables: #150 (merged 26 Dec) → #99 → #156.** Another order gives a migration with an older number than one already
     applied, and Flyway refuses to start.
   - **Edward (#87, on `dev`):** phone login without a country code shows "Can't reach RoomScanner": `useLogin.js` looks for the
