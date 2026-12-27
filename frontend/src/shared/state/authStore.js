@@ -1,38 +1,44 @@
 import { create } from 'zustand'
 
-// Shared state (FE-L05) · Auth: the login session. Writer: Auth module (sign in, sign out) and the
-// HTTP library (token refresh only). Readers: HTTP library (token), Socket client (token), Security config (role).
+// Shared state (FE-L05) · Auth: the login session. Writers: the Auth module (sign in, sign out) and the HTTP
+// library (restore and refresh). Readers: HTTP library (token), Socket client (token), Security config (role).
 //
-// The access token is kept in memory only (report §6.4, Security).
-// Where the refresh token is kept across a page reload is still an open team decision (#40),
-// so for now it is in memory too: a reload means signing in again.
+// The access token is kept in memory only (report §6.4, Security). The refresh token is an HttpOnly cookie (#40):
+// JavaScript never sees it, the browser sends it by itself, and it lets a page reload restore the session.
 //
-// `generation` changes on every sign in and sign out. A token refresh started for one session
-// carries its generation, so its result is dropped if the customer signed out or another account
-// signed in meanwhile: an old refresh can never overwrite a newer session.
+// `generation` changes on every sign in and sign out. A request started for one session carries its generation, so
+// its result is dropped if the customer signed out or another account signed in meanwhile. The customer's other
+// stores also empty themselves when it changes (resetOnSessionChange).
 
-const emptySession = { accessToken: null, refreshToken: null, role: null }
+const emptySession = { accessToken: null, role: null }
 
 export const useAuthStore = create((set, get) => ({
   ...emptySession,
   generation: 0,
+  // Restoring the session after a page load: 'pending' | 'failed' (the service is down, can try again) | 'done'
+  restoring: 'done',
+  // Signing out: null | 'working' | 'retry' (not finished, can try again) | 'signInAgain' (the outcome is unknown)
+  signOut: null,
+
+  setRestoring: (restoring) => set({ restoring }),
+  setSignOut: (signOut) => set({ signOut }),
 
   // Sign in (or switch account): a new session.
-  setSession: ({ accessToken, refreshToken, role }) =>
-    set((state) => ({ accessToken, refreshToken, role, generation: state.generation + 1 })),
+  setSession: ({ accessToken, role }) =>
+    set((state) => ({ accessToken, role, signOut: null, generation: state.generation + 1 })),
 
   // Sign out: no session.
-  clearSession: () => set((state) => ({ ...emptySession, generation: state.generation + 1 })),
+  clearSession: () => set((state) => ({ ...emptySession, signOut: null, generation: state.generation + 1 })),
 
-  // Token refresh: the same session gets a new token pair, only if it is still the current session.
-  // Returns false when the session has changed, so the caller drops the result.
-  applyRefresh: (generation, { accessToken, refreshToken, role }) => {
+  // A new access token for the same session (refresh, or restore after a reload). The generation stays, so the
+  // booking draft survives the trip to Stripe. Returns false when the session has changed: the result is dropped.
+  applyRefresh: (generation, { accessToken, role }) => {
     if (get().generation !== generation) return false
-    set((state) => ({ accessToken, refreshToken, role: role ?? state.role }))
+    set((state) => ({ accessToken, role: role ?? state.role }))
     return true
   },
 
-  // A refresh token was rejected: end that session, but never a newer one.
+  // The session can no longer be used: end it, but never a newer one.
   clearSessionIf: (generation) => {
     if (get().generation === generation) get().clearSession()
   },

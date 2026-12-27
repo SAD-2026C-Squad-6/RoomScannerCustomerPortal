@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { resetOnSessionChange } from './resetOnSessionChange'
 
 // Shared state (FE-L05) · Membership status. Writer: Membership module only.
 // Readers: Event, Profile, Security config. The backend still enforces Premium;
@@ -12,3 +13,5 @@ export const useMembershipStore = create((set) => ({
 }))
 
 export const selectIsPremium = (state) => state.isPremium
+
+resetOnSessionChange(() => useMembershipStore.getState().clearMembership())

@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
 import { router } from './app/routeConfig'
+import { restoreSession } from './shared/http/session'
 import './styles/global.css'
 
 // With VITE_USE_MOCKS=true the app answers API calls from src/mocks (MSW),
@@ -13,6 +14,7 @@ async function startMocks() {
 }
 
 startMocks().then(() => {
+  restoreSession() // in the background: public pages show at once, the guards wait for it
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <RouterProvider router={router} />

@@ -1,40 +1,41 @@
-import { NavLink, Outlet } from 'react-router-dom'
-import { ROUTES } from '../../shared/config/routes'
-import { useSession } from '../../shared/state/authStore'
+import { Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router-dom'
+import { SignOutStatus } from '../../modules/auth'
+import { ProfileSummary } from '../../modules/profile'
+import { useAuthStore } from '../../shared/state/authStore'
+import { BrandMark } from '../../shared/ui'
+import { Header } from './Headers'
 
-// Minimal shell so every page renders. The real shared layout and navigation
-// (header, notification bell, Premium badge) are built in card #44.
-
-// Nav link: grey, or blue and bold on the current page (NavLink passes isActive).
-const navLink = ({ isActive }) => (isActive ? 'font-semibold text-primary' : 'text-gray-700')
-
+// App shell (FE-L01): the header for the kind of page, and the page in <Outlet />.
 export function AppLayout() {
-  const { isSignedIn } = useSession()
+  const handle = useMatches().findLast((match) => match.handle)?.handle
+  const isSigningOut = useAuthStore((state) => state.signOut !== null)
+  const { pathname } = useLocation()
 
   return (
-    <div>
-      <header className="flex items-center gap-8 border-b border-gray-200 px-6 py-3">
-        <NavLink to={ROUTES.home} className="text-xl font-bold text-primary">
-          RoomScanner
-        </NavLink>
-        <nav className="flex gap-4">
-          <NavLink to={ROUTES.search} className={navLink}>Search</NavLink>
-          <NavLink to={ROUTES.events} className={navLink}>Events</NavLink>
-          <NavLink to={ROUTES.premium} className={navLink}>Premium</NavLink>
-          {isSignedIn ? (
-            <>
-              <NavLink to={ROUTES.myBookings} className={navLink}>My bookings</NavLink>
-              <NavLink to={ROUTES.notifications} className={navLink}>Notifications</NavLink>
-              <NavLink to={ROUTES.profile} className={navLink}>Profile</NavLink>
-            </>
-          ) : (
-            <NavLink to={ROUTES.login} className={navLink}>Sign in</NavLink>
-          )}
-        </nav>
-      </header>
-      <main className="p-6">
-        <Outlet />
+    <div className="flex min-h-screen flex-col">
+      <ProfileSummary />
+      {isSigningOut ? <Header layout="account" /> : <Header {...handle} />}
+      <main className="rs-container flex-1 py-8 md:py-12">
+        {isSigningOut && <SignOutStatus />}
+        {/* Hidden, not removed: after "Sign out and continue" the Google page still needs its ticket. */}
+        <div hidden={isSigningOut}>
+          {/* Keyed by the path: each new page fades in, instead of the old one being swapped out in a jump. */}
+          <div key={pathname} className="rs-page-enter">
+            <Outlet />
+          </div>
+        </div>
       </main>
+      <footer className="rs-footer">
+        <div className="rs-container flex flex-wrap items-center justify-between gap-3 py-6">
+          <span className="rs-logo text-sm">
+            <BrandMark size={20} />
+            <span className="rs-logo-text">RoomScanner</span>
+          </span>
+          <span>Find a room, book it, and enjoy your stay.</span>
+        </div>
+      </footer>
+      {/* A new page starts at the top; Back returns to where the customer was. */}
+      <ScrollRestoration />
     </div>
   )
 }

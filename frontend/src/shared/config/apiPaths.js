@@ -6,6 +6,7 @@ export const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL ?? ''
 
 export const API_PATHS = {
   auth: {
+    csrf: '/auth/csrf',
     register: '/auth/register',
     activate: '/auth/activate',
     login: '/auth/login',
@@ -17,6 +18,10 @@ export const API_PATHS = {
   },
   customers: {
     me: '/customers/me',
+    avatar: '/customers/me/avatar',
+  },
+  reference: {
+    countries: '/countries',
   },
   search: {
     cities: '/cities',
@@ -41,8 +46,14 @@ export const API_PATHS = {
     create: '/subscriptions',
     mine: '/subscriptions/me',
   },
+  reviews: {
+    create: '/reviews',
+    mine: '/reviews/me',
+    byId: (reviewId) => `/reviews/${encodeURIComponent(reviewId)}`,
+  },
   events: {
     list: '/events',
+    favorites: '/events/favorites',
     favorite: (eventId) => `/events/${encodeURIComponent(eventId)}/favorite`,
   },
   notifications: {

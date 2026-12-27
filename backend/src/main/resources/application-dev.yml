@@ -1,0 +1,11 @@
+# Extra settings for the dev profile only (SPRING_PROFILES_ACTIVE=dev).
+
+spring:
+  flyway:
+    locations:
+      - classpath:db/migration/core   # the tables, as in application.yml
+      - classpath:db/seed/core        # test data (#30); also in application-test-data.yml
+
+cp:
+  review:
+    seed: true                        # test reviews on both review shards (#138), with the reviews profile
