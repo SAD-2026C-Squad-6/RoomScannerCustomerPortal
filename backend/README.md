@@ -161,8 +161,9 @@ after 45 seconds: Kafka first waits for the old one. While Kafka itself is down,
 
 A cancellation goes the same way, as `booking.cancel`. PP's decisions come on `booking.outcome`, the money on `payout.status`,
 and we answer both on `cp.responses`. A message that doesn't fit our booking changes nothing: it is set aside in the table
-`inbox_message` with status `QUARANTINED` and the reason in `last_error`, and the log has an error. A payout that comes before
-we know its booking waits there with status `RECEIVED`; the customer sees it once the booking is known.
+`inbox_message` under the id `set-aside:<messageId>`, with status `QUARANTINED` and the reason in `last_error`, and the log
+has an error. A payout that comes before we know its booking waits there with status `RECEIVED`; the customer sees it once the
+booking is known.
 
 **When an order becomes `UNKNOWN`,** the customer has paid, but we don't know if PP booked the rooms. The log says so, with the
 reason. `kafka_request` shows which of the two happened:

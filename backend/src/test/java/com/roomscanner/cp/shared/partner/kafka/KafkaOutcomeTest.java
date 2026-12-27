@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -54,6 +55,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.ConfluentKafkaContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Team 11's news over a real broker: read, saved once and answered (#120, contract 7e). */
 @Testcontainers
@@ -150,10 +152,15 @@ class KafkaOutcomeTest {
                  "cancelledBy":null,"rejectionReason":null,"originalPaymentRef":"%s","occurredAt":"%s"}"""
                 .formatted(outcomeId, b6, paidWith, Instant.now());
 
+        // On the wrong topic first, and with one id for both the message and the news (Minh's #152 recheck).
+        team11.tell(PartnerTopics.PAYOUT_STATUS, "booking.outcome.record", news, outcomeId);
+        assertRefused(outcomeId, "INVALID_REQUEST", "operation");
+        assertThat(pages.order(LIV, b6).status()).isEqualTo("PENDING_APPROVAL");
+
         String first = booking(news);
         ConsumerRecord<String, String> answer = answerTo(first);
         assertThat(pages.order(LIV, b6).status()).isEqualTo("CONFIRMED");
-        assertThat(answer.key()).isEqualTo(b6);
+        assertThat(answer.key()).as("the key of our answers on cp.responses (7e)").isEqualTo("c-" + first);
         JsonNode envelope = json.readTree(answer.value());
         assertThat(envelope.path("operation").asString()).isEqualTo("booking.outcome.record");
         assertThat(envelope.path("messageId").asString()).isNotEqualTo(first);
@@ -168,9 +175,11 @@ class KafkaOutcomeTest {
         String shuffled = "{\"version\":2," + news.strip().substring(1).replace("\"version\":2,", "");
         assertThat(dataOf(booking(shuffled))).isEqualTo("{\"recorded\":true,\"duplicate\":true}");
 
-        assertThat(jdbc.sql("SELECT count(*) FROM notification WHERE order_id = ?::uuid AND dedupe_key LIKE '%:2'")
-                .param(b6).query(Integer.class).single()).as("in-app and email, once").isEqualTo(2);
+        assertThat(jdbc.sql("SELECT channel FROM notification WHERE order_id = ?::uuid AND dedupe_key LIKE '%:2'")
+                .param(b6).query(String.class).list()).as("once each").containsExactlyInAnyOrder("IN_APP", "EMAIL");
         verify(outcomes).booking(any());
+        assertThat(saved(outcomeId)).isEqualTo("PROCESSED v2");
+        assertThat(savedAside(outcomeId)).as("still there for a person to look at").isEqualTo("QUARANTINED v2");
     }
 
     /** B3 of the seed is paid but has no answer yet. Its payout is faster than the booking it belongs to. */
@@ -245,7 +254,7 @@ class KafkaOutcomeTest {
         assertRefused(other, "INVALID_REQUEST", "outcomeId");
         verify(outcomes).booking(any());
         assertThat(saved(outcomeId)).isEqualTo("PROCESSED v2");
-        assertThat(saved(other)).isEqualTo("QUARANTINED v3");
+        assertThat(savedAside(other)).isEqualTo("QUARANTINED v3");
         assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(other));
     }
 
@@ -271,23 +280,51 @@ class KafkaOutcomeTest {
     void aWrongFieldIsNamedAndTheMessageIsSetAside(String good, String bad, String field) {
         String message = booking(CONFIRMED.replace(good, bad).formatted(outcomeId));
         assertRefused(message, "INVALID_REQUEST", field);
-        assertThat(saved(message)).startsWith("QUARANTINED");
+        assertThat(savedAside(message)).startsWith("QUARANTINED");
         verify(outcomes, never()).booking(any());
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            "gone"                                                        | returnPayout
-            {"status":"PENDING","amount":126}                             | returnPayout.amount
-            {"status":"PENDING","amount":{"amount":"126","currency":"USD"}} | returnPayout.amount
-            {"status":"PENDING","amount":{"amount":12600}}                | returnPayout.amount
-            {"status":7,"amount":{"amount":12600,"currency":"USD"}}       | returnPayout.status
+            "gone"                                                            | returnPayout
+            {%s,"status":"PENDING","amount":126}                              | returnPayout.amount
+            {%s,"status":"PENDING","amount":{"amount":"126","currency":"USD"}} | returnPayout.amount
+            {%s,"status":"PENDING","amount":{"amount":12600}}                 | returnPayout.amount
+            {%s,"status":7,"amount":{"amount":12600,"currency":"USD"}}        | returnPayout.status
             """)
     void aWrongPayoutFieldIsNamedToo(String returnPayout, String field) {
         String message = payout("""
                 {"outcomeId":"%s","bookingRef":null,"cpOrderId":"%s","version":5,"originalPaymentRef":"p",
-                 "returnPayout":%s,"occurredAt":"2027-03-21T09:00:00Z"}""".formatted(outcomeId, EXAMPLE, returnPayout));
+                 "returnPayout":%s,"occurredAt":"2027-03-21T09:00:00Z"}""".formatted(outcomeId, EXAMPLE,
+                returnPayout.replace("%s", "\"payoutRef\":null,\"failureReason\":null")));
         assertRefused(message, "INVALID_REQUEST", field);
+        verify(outcomes, never()).payout(any());
+    }
+
+    /** Every field of 7e must be there. One that has nothing to say is null, never left out. */
+    @ParameterizedTest
+    @ValueSource(strings = {"outcomeId", "bookingRef", "cpOrderId", "version", "bookingStatus", "cancelledBy",
+            "rejectionReason", "originalPaymentRef", "occurredAt"})
+    void aFieldThatIsLeftOutIsNamed(String field) {
+        ObjectNode news = (ObjectNode) json.readTree(CONFIRMED.formatted(outcomeId));
+        news.remove(field);
+        assertRefused(booking(news.toString()), "INVALID_REQUEST", field);
+        verify(outcomes, never()).booking(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"outcomeId", "bookingRef", "cpOrderId", "version", "originalPaymentRef", "returnPayout",
+            "occurredAt", "returnPayout.payoutRef", "returnPayout.status", "returnPayout.amount",
+            "returnPayout.failureReason"})
+    void aPayoutFieldThatIsLeftOutIsNamedToo(String field) {
+        ObjectNode news = (ObjectNode) json.readTree("""
+                {"outcomeId":"%s","bookingRef":null,"cpOrderId":"%s","version":5,"originalPaymentRef":"p",
+                 "returnPayout":{"payoutRef":null,"status":"PENDING","amount":{"amount":12600,"currency":"USD"},
+                                 "failureReason":null},"occurredAt":"2027-03-21T09:00:00Z"}"""
+                .formatted(outcomeId, EXAMPLE));
+        String name = field.substring(field.indexOf('.') + 1);
+        (field.contains(".") ? (ObjectNode) news.path("returnPayout") : news).remove(name);
+        assertRefused(payout(news.toString()), "INVALID_REQUEST", field);
         verify(outcomes, never()).payout(any());
     }
 
@@ -307,7 +344,7 @@ class KafkaOutcomeTest {
         String message = team11.tell(wrongTopic, operation, news);
 
         assertRefused(message, "INVALID_REQUEST", "operation");
-        assertThat(saved(message)).startsWith("QUARANTINED");
+        assertThat(savedAside(message)).startsWith("QUARANTINED");
         verify(outcomes, never()).booking(any());
         verify(outcomes, never()).payout(any());
 
@@ -387,11 +424,17 @@ class KafkaOutcomeTest {
     }
 
     private void assertRefused(String messageId, String code, String field) {
-        JsonNode answer = json.readTree(answerTo(messageId).value());
+        ConsumerRecord<String, String> sent = answerTo(messageId);
+        assertThat(sent.key()).isEqualTo("c-" + messageId);
+        JsonNode answer = json.readTree(sent.value());
         assertThat(answer.path("ok").asBoolean()).isFalse();
         assertThat(answer.path("data").isNull()).isTrue();
         assertThat(answer.path("error").path("code").asString()).isEqualTo(code);
         assertThat(answer.path("error").path("details").path(0).path("field").asString(null)).isEqualTo(field);
+    }
+
+    private String savedAside(String messageId) {
+        return saved("set-aside:" + messageId);
     }
 
     private String saved(String id) {
