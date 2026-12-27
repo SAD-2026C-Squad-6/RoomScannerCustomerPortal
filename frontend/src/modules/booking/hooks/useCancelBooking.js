@@ -5,16 +5,16 @@ import { bookingCancelService } from '../services/bookingCancelService'
 // and the customer can try again. "Requested" only means PP has been asked: the booking keeps its status
 // until PP answers (the result arrives as a notification and in the next GET /bookings/me).
 // `cancellationStatus` is what GET /bookings/me says (7f): REQUESTED while PP hasn't answered, REJECTED when PP
-// refused, null otherwise. So a requested cancellation still shows after leaving the page or reloading.
+// refused, null otherwise. The row only follows that status, so it is also right after a reload and when PP answers while
+// the customer is on the page. onRequested(): loads the list again after the 202, so it says REQUESTED.
 
 const MESSAGES = {
   CANCELLATION_WINDOW_CLOSED: 'This booking can no longer be cancelled: the stay has started.',
   NOT_CANCELLABLE: 'This booking cannot be cancelled right now.',
 }
 
-export function useCancelBooking(orderId, cancellationStatus = null) {
+export function useCancelBooking(orderId, { cancellationStatus, onRequested }) {
   const [isCancelling, setIsCancelling] = useState(false)
-  const [requestedNow, setRequestedNow] = useState(false)
   const [errorMessage, setErrorMessage] = useState(null)
 
   const cancel = async (reason = null) => {
@@ -22,7 +22,7 @@ export function useCancelBooking(orderId, cancellationStatus = null) {
     setErrorMessage(null)
     try {
       await bookingCancelService.requestCancellation(orderId, reason)
-      setRequestedNow(true)
+      await onRequested()
     } catch (error) {
       setErrorMessage(MESSAGES[error.code] ?? error.message)
     } finally {
@@ -30,7 +30,11 @@ export function useCancelBooking(orderId, cancellationStatus = null) {
     }
   }
 
-  const isRequested = requestedNow || cancellationStatus === 'REQUESTED'
-  const isRefused = !requestedNow && cancellationStatus === 'REJECTED'
-  return { cancel, isCancelling, isRequested, isRefused, errorMessage }
+  return {
+    cancel,
+    isCancelling,
+    isRequested: cancellationStatus === 'REQUESTED',
+    isRefused: cancellationStatus === 'REJECTED',
+    errorMessage,
+  }
 }

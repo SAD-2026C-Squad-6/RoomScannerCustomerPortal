@@ -8,10 +8,14 @@ import { isCancellable, returnPayoutLabel, statusLabel } from '../../constants/B
 // One booking row. Every booking can be viewed; the other button depends on the group the row is in:
 //   pendingActive → Request cancellation    notReviewed → Write review    past → none
 // It owns its cancel request (useCancelBooking) and opens the details modal.
+// onCancelRequested(): loads the list again.
 
-export function BookingCard({ booking, group, onWriteReview }) {
+export function BookingCard({ booking, group, onWriteReview, onCancelRequested }) {
   const [detailOpen, setDetailOpen] = useState(false)
-  const cancellation = useCancelBooking(booking.orderId, booking.cancellationStatus)
+  const cancellation = useCancelBooking(booking.orderId, {
+    cancellationStatus: booking.cancellationStatus,
+    onRequested: onCancelRequested,
+  })
   const { text, tone } = statusLabel(booking.status)
   const payout = returnPayoutLabel(booking.returnPayoutStatus)
   const canCancel = group === 'pendingActive' && isCancellable(booking)

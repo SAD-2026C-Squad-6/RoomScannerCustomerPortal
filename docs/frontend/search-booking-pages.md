@@ -259,8 +259,8 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Not Reviewed | **View** + **Write review** (opens `/reviews/new?bookingRef=…`, #46) |
 | Past | **View**; a reviewed booking also has a "Reviewed" label |
 
-- `202` only means PP has been asked. The row shows "Cancellation requested" and the booking keeps its status until
-  PP answers; the result arrives as a notification, which reloads the list.
+- `202` only means PP has been asked. The page loads the list again: the row shows "Cancellation requested" and the
+  booking keeps its status until PP answers. The result arrives as a notification, which reloads the list once more.
 - **`cancellationStatus`** (7f) keeps the row right after leaving the page or a reload: `REQUESTED` shows "Cancellation
   requested" and the disabled **Pending** button; `REJECTED` (PP refused) adds "The hotel refused the cancellation. The
   booking stays as it is." under the room; `null` shows the booking as usual.
