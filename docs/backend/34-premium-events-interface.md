@@ -361,7 +361,7 @@ interface EventFavoritedSender {
   goes out.
 - Without a sender (before #132) the job claims nothing and the reminders wait.
 - A customer whose Premium has ended gets no reminder. The favourite stays unsent, so it goes out if they buy Premium
-  again before the event is over.
+  again before the event is over. Until then the job claims it again every 5 minutes, on purpose.
 - `cp.events.reminders=false` switches the job off.
 
 **For Notifications (#35, PR #62, open question 3):** PP's event suggestion comes back later, and the notice is pushed
