@@ -2,6 +2,7 @@ package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -156,7 +157,8 @@ class StubPartnerClient implements PartnerClient {
                 .map(r -> new Room(r.roomId(), "br_" + provider.providerId().substring(34), r.name(), r.stock(),
                         r.pricePerNight(), List.of(imageOf(r)),
                         r.amenities(), r.discounted()
-                                ? new PremiumDiscount(PACKAGE_ID, "Premium 10%", "PERCENT", PACKAGE_PERCENT, null, null)
+                                ? new PremiumDiscount(PACKAGE_ID, "Premium 10%", "PERCENT",
+                                        BigDecimal.valueOf(PACKAGE_PERCENT), null, null)
                                 : null))
                 .toList();
 

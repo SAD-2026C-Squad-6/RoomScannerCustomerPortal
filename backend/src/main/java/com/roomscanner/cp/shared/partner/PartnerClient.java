@@ -1,6 +1,7 @@
 package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.money.Money;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -8,7 +9,8 @@ import java.util.UUID;
 
 /**
  * Everything CP asks the Provider Portal (M1 BE design: the "Partner client", the only part that will talk to
- * Kafka). Business modules call this; they never know whether a stub or the real partner answers.
+ * Kafka). Business modules call this; they never know whether a stub or the real partner answers. Call it outside a
+ * transaction: an answer can take 5 s.
  *
  * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a and 7c. Cancel, review eligibility and
  * event suggestions are added with the Kafka link in Sprint 4.
@@ -64,7 +66,8 @@ public interface PartnerClient {
             List<String> images, List<String> amenities, PremiumDiscount premiumDiscount) {
     }
 
-    record PremiumDiscount(String packageId, String name, String type, long value, String currency,
+    /** {@code value} is a percentage, which may have decimals, or whole minor units when the type is FIXED. */
+    record PremiumDiscount(String packageId, String name, String type, BigDecimal value, String currency,
             LocalDate effectiveUntil) {
     }
 
@@ -79,7 +82,7 @@ public interface PartnerClient {
      * (asked of Team 11 at contract lock 2): the order keeps a copy of them, and nothing else in the quote has them.
      */
     record Quote(String quoteId, String roomId, String providerId, String providerName, String roomName,
-            String roomType, List<String> images, String timeZone, int nights, int availableQuantity, Price price,
+            String roomType, List<String> images, String timeZone, int nights, int quantityAvailable, Price price,
             DiscountPolicy discountPolicy, Instant expiresAt) {
     }
 
