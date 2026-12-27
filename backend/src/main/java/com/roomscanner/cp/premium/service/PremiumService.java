@@ -33,6 +33,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -180,7 +181,7 @@ class PremiumService implements PremiumInternalApi, PremiumApi {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.MANDATORY) // the rows stay locked until the caller marks them
     public List<ExpiredPeriod> claimExpiredPeriods(Instant now, int limit) {
         if (limit <= 0) {
             throw new IllegalArgumentException("limit must be positive");
