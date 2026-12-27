@@ -22,7 +22,7 @@ export function StarInput({ label, value, onChange, error }) {
           {STARS.map((star) => (
             <label
               key={star}
-              className="relative cursor-pointer rounded px-1 text-3xl leading-none text-amber-600 has-focus-visible:outline-2 has-focus-visible:outline-primary has-disabled:cursor-not-allowed has-disabled:opacity-60"
+              className="relative cursor-pointer rounded px-1 text-3xl leading-none text-gold-ink has-focus-visible:outline-2 has-focus-visible:outline-primary has-disabled:cursor-not-allowed has-disabled:opacity-60"
             >
               <input
                 type="radio"

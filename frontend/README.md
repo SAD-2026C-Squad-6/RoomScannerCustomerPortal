@@ -69,10 +69,10 @@ homepage scene (3D hotel, slides, light) needs keyframes and layered rules that 
 
 - Colours and fonts come from the tokens in `src/styles/global.css` (`@theme`). The theme is ivory and gold with
   emerald for the header, footer and Premium; the `--rs-*` variables hold the values.
-  - Own names: `primary` (links and accents), `gold` with `on-gold` (main buttons), `premium` with `on-premium`
+  - Own names: `primary` (links and accents), `gold` with `on-gold` (main buttons), `gold-ink` (gold icons and stars on ivory), `premium` with `on-premium`
     (Premium card), `danger`.
   - Tailwind's usual names point at the theme, so older classes still fit: `white` is the card surface (not pure
-    white), `gray-50`/`gray-100` the soft background, `slate-200`/`slate-300` the lines, `gray-600` the muted text,
+    white), `gray-50`/`gray-100`/`slate-100` the soft background (`slate-100`: a notice that is read), `slate-200`/`slate-300` the lines, `gray-600` the muted text,
     `gray-900` the text, and `green`/`amber`/`red` the confirmed, waiting and error states.
   - Fonts: `font-heading` (Cormorant Garamond, titles), `font-display` (Cinzel, the logo and fixed English titles: it has no Vietnamese letters) and `font-sans`
     (Josefin Sans, everything else).

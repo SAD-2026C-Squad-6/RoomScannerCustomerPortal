@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ROUTES, toEditReview } from '../../../shared/config/routes'
-import { Button, ErrorBox } from '../../../shared/ui'
+import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useMyReviews } from '../hooks/useMyReviews'
 import { DeleteReviewDialog } from './my-reviews/DeleteReviewDialog'
 import { ReviewCard } from './my-reviews/ReviewCard'
@@ -21,15 +21,15 @@ export function MyReviews() {
   }
 
   return (
-    <section aria-label="My reviews" className="flex max-w-4xl flex-col gap-5">
-      <h1 className="m-0">My reviews</h1>
+    <section aria-label="My reviews" className="mx-auto flex max-w-4xl flex-col gap-5">
+      <PageHeader eyebrow="Account" title="My reviews" description="What you wrote about your stays. You can edit or delete it." />
 
       {list.status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading your reviews…</p>}
       {list.status === 'error' && <ErrorBox message={list.errorMessage} onRetry={list.reload} />}
       {list.status === 'success' && (
         <>
           {list.reviews.length === 0 && !list.hasMore && (
-            <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center">
+            <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center">
               <p className="m-0 font-semibold">You have no reviews yet</p>
               <p className="m-0 mt-1 text-gray-600">
                 Stays you can review appear in Not Reviewed under{' '}
