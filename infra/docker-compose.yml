@@ -18,6 +18,8 @@ services:
       CP_LOCAL_KEY_DIR: /app/keys
       CP_ACCESS_KEY: ${CP_ACCESS_KEY:-}
       CP_PASSPORT_KEY: ${CP_PASSPORT_KEY:-}
+      CP_ACTIVATION_KEY: ${CP_ACTIVATION_KEY:-}
+      CP_NOTIFICATIONS_ACTIVATION_ENABLED: ${CP_NOTIFICATIONS_ACTIVATION_ENABLED:-false}
       CP_FRONTEND_URL: ${CP_BROWSER_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}   # where Stripe sends the browser back to, and for links in emails
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}           # Stripe test key (#79); empty: payments answer 502
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
