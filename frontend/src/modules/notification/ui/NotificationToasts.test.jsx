@@ -6,6 +6,7 @@ import { EVENTS } from '../../../mocks/handlers/events'
 import { server } from '../../../mocks/server'
 import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore } from '../../../shared/state/authStore'
+import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { NotificationToasts } from './NotificationToasts'
 
@@ -24,8 +25,9 @@ const eventNotice = () =>
   })
 
 let onNotification
+let onReady
 const push = (notification) => act(() => onNotification(notification))
-const onSync = vi.fn()
+const onSync = vi.fn().mockResolvedValue(true)
 
 function renderToasts() {
   const page = <NotificationToasts onSync={onSync} />
@@ -41,6 +43,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', 'http://localhost:3000/')
   connectNotificationSocket.mockReset().mockImplementation((callbacks) => {
     onNotification = callbacks.onNotification
+    onReady = callbacks.onReady
     return () => {}
   })
   useAuthStore.getState().setSession({ accessToken: 'mock-access-token', role: 'CUSTOMER' })
@@ -64,7 +67,10 @@ describe('NotificationToasts', () => {
 
   it('shows an event with its hotel, rating and search link', async () => {
     renderToasts()
+    act(() => useMembershipStore.getState().setMembership({ isPremium: true })) // event notices are only for Premium
+    act(() => onReady())
     push(eventNotice())
+    await screen.findByText('Jazz is coming up') // it waits for the inbox and the membership
     expect(within(toast()).getByText('Harborview Hostel')).toBeTruthy()
     expect(within(toast()).getByText('4.6 / 5')).toBeTruthy()
     fireEvent.click(await screen.findByRole('link', { name: 'Search stays in Sydney' }))

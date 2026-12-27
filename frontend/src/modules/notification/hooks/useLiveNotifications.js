@@ -8,8 +8,8 @@ import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): live notices for a signed-in customer (Internal contract §9a.1). Use it once, in the layout.
 // It keeps the connection open, puts each new notice in the store, and gives back the ones to show as a toast.
-//   onSync()  called when the membership should be read again: after connecting and on return to this browser tab.
-//             Must be the same function on every render: a new one would open a new connection.
+//   onSync()  reads the membership again and gives back whether that worked. Called after connecting and on return to
+//             this browser tab. Must be the same function on every render: a new one would open a new connection.
 
 const MOST_TOASTS = 3
 const MOST_HELD = 100 // the server's queue is as long; anything older is in the inbox
@@ -28,8 +28,20 @@ export function useLiveNotifications({ onSync }) {
     const shown = new Set() // each notice gives one toast, also when it is sent twice
     let held = null // live notices that wait for the inbox, oldest first; null when nothing is loading
     let latestLoad = 0
+    let isMembershipKnown = false // did the last check work?
+
+    // Event notices are only for Premium. Asked at the moment a notice goes into the store, because Premium can end while
+    // the notice is on its way.
+    const maySee = ({ kind }) => kind !== 'EVENT' || (isMembershipKnown && useMembershipStore.getState().isPremium)
+
+    const hideEvents = () => {
+      useNotificationStore.getState().removeEvents()
+      setToasts((current) => current.filter((notice) => notice.kind !== 'EVENT'))
+      refreshUnreadCount()
+    }
 
     const show = (notification) => {
+      if (!maySee(notification)) return
       useNotificationStore.getState().addPushed(notification) // the bell goes up at once
       if (shown.has(notification.notificationId)) return
       shown.add(notification.notificationId)
@@ -52,9 +64,11 @@ export function useLiveNotifications({ onSync }) {
     const loadNewest = async () => {
       const mine = ++latestLoad
       held ??= []
-      const [page] = await Promise.all([loadPage().catch(() => null), onSync()])
+      const [page, isChecked] = await Promise.all([loadPage().catch(() => null), onSync()])
       if (!isCurrent() || mine !== latestLoad) return
-      if (page) useNotificationStore.getState().merge(page.items)
+      isMembershipKnown = isChecked
+      if (!isChecked) hideEvents()
+      if (page) useNotificationStore.getState().merge(page.items.filter(maySee))
       const waiting = held
       held = null
       waiting.forEach(show)
@@ -75,13 +89,10 @@ export function useLiveNotifications({ onSync }) {
     }
     document.addEventListener('visibilitychange', loadWhenVisible)
 
-    // Premium has ended: event notices are hidden. Signing out empties the membership too, but then there is nothing to do.
+    // Premium has ended. Signing out empties the membership too, but then there is nothing to do.
     const stopWatching = useMembershipStore.subscribe((state, previous) => {
       const hasEnded = previous.isPremium && !state.isPremium
-      if (!hasEnded || useAuthStore.getState().generation !== generation) return
-      useNotificationStore.getState().removeEvents()
-      setToasts((current) => current.filter((notice) => notice.kind !== 'EVENT'))
-      refreshUnreadCount()
+      if (hasEnded && isCurrent()) hideEvents()
     })
 
     return () => {

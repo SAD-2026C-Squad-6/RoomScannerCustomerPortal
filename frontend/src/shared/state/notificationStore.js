@@ -42,9 +42,14 @@ export const useNotificationStore = create((set) => ({
       for (const notice of notices) byId.set(notice.notificationId, notice)
       return keepRead([...byId.values()].sort(newestFirst), state.readTimes)
     }),
-  // Premium has ended: the backend hides the event notices too. The bell's number has to be asked again.
+  // Premium has ended or can't be checked. The bell's number counted the event notices too, so it is gone until it has been
+  // asked again.
   removeEvents: () =>
-    set((state) => ({ items: state.items.filter((n) => n.kind !== 'EVENT'), eventsRemoved: state.eventsRemoved + 1 })),
+    set((state) => ({
+      items: state.items.filter((n) => n.kind !== 'EVENT'),
+      unreadCount: 0,
+      eventsRemoved: state.eventsRemoved + 1,
+    })),
   // Lowers unreadCount only when the item exists and was still unread,
   // so marking the same notice twice does not count it twice.
   markRead: (notificationId, readAt = new Date().toISOString()) =>
