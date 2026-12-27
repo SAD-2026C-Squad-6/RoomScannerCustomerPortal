@@ -651,7 +651,7 @@ gets no local password. Phone numbers are checked and compared in the same form 
 | 413 `FILE_TOO_LARGE` | Too many bytes |
 | 415 `UNSUPPORTED_FILE_TYPE` | Wrong type, or name, MIME type and content don't match |
 | 422 `INVALID_IMAGE` | Damaged, animated or too many pixels |
-| 503 `PROFILE_DEPENDENCY_UNAVAILABLE` | Storage is down, or two uploads are already being processed (then with `Retry-After: 1`) |
+| 503 `PROFILE_DEPENDENCY_UNAVAILABLE` | The database or the storage is down, or two uploads are already being processed. Always with `Retry-After: 1`. `GET` and `PUT /customers/me` can answer it too. A change may have been saved, so read the profile before trying again |
 
 **Schema**
 
