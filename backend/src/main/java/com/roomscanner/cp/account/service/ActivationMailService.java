@@ -36,7 +36,7 @@ class ActivationMailService implements ActivationMailApi {
         if (!MessageDigest.isEqual(pending.digest(), AuthService.digest(token))) {
             throw new IllegalStateException("Activation key mismatch");
         }
-        if (sender.simulated()) throw new IllegalStateException("Activation delivery is unavailable");
+        if (sender.deliveryUnconfigured()) throw new IllegalStateException("Activation delivery is unavailable");
         sender.send(pending.email(), EmailTemplate.ACCOUNT_ACTIVATION,
                 Map.of("activationUrl", keys.origin() + "/activate?token=" + token));
         return true;

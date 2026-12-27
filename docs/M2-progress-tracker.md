@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sat 26 Dec 2026 (#137 reviews, events and notifications pages, PR #162; #144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sun 27 Dec 2026 (27 Dec: #125 reviews backend, PR #99; names for the account checks, PR #156; follow-ups #167 and #168; #102 module rules test, PR #142; #145 provider page and page effects, PRs #165 and #166; contract lock 1, PR #70; 26 Dec: #137 reviews, events and notifications pages, PR #162; #144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -14,7 +14,7 @@ gets ✓ when its PR is merged into `dev`; "Docker" only gets ✓ when the card 
 
 | Area | Steps done | In progress | Not started |
 |---|---|---|---|
-| Backend (§2, 9 module rows × 7 steps; 2 not needed) | 44 of 61 | 5 | 12 |
+| Backend (§2, 9 module rows × 7 steps; 2 not needed) | 51 of 61 | 4 | 6 |
 | Frontend (§3, 13 module rows × 6 steps) | 43 of 78 | 0 | 35 |
 | Infrastructure and integration (§4, 14 items) | 10 of 14 | 4 | 0 |
 
@@ -22,9 +22,9 @@ gets ✓ when its PR is merged into `dev`; "Docker" only gets ✓ when the card 
 Fri 1 Jan, 18:00. Who does what: `docs/M2-contribution-tracker.md` §3 "Sprint 4".
 
 **Where we are:** on `dev`, the backend has working endpoints for accounts and sessions (#82), profile and avatar (#83),
-Premium (#84), events and favourites (#85), search (#80), orders and My Bookings (#79 part 1), and Stripe payments (#79 part 2);
-notifications and reviews don't have theirs yet. Booking outcomes (PR #152) and the notifications core (PR #111) are in
-review. The Kafka setup for the link to Team 11 is on `dev` (PR #141, off by default); its messages (PRs #149 and #151) are in review. The frontend has the homepage (#144) and the account, search, booking, payment and Premium pages, all in
+Premium (#84), events and favourites (#85), search (#80), orders and My Bookings (#79 part 1), Stripe payments (#79 part 2),
+notifications and emails (#88) and reviews (#125, only with the `reviews` profile). Booking outcomes, cancelling and money back (PR #152) are in
+review. Search, quotes and paid bookings can go to Team 11 over Kafka (#117, off by default). The frontend has the homepage (#144) and the account, search, booking, payment and Premium pages, all in
 the new ivory and gold theme (#145), and the reviews, events and notifications pages (#137, on mocks until their backends are on `dev`); the admin page is still to come. Prices are in USD in the seed, on every page
 and in the partner stub (#121).
 
@@ -38,15 +38,15 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 
 | Module (package) | Design | Contract | Tables | Interface | Code | Tests | Docker | Cards |
 |---|---|---|---|---|---|---|---|---|
-| `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | ✓ #76 (`country` from #63) | ✓ #71; real `emailOf` in #82 | ✓ #82 (PR #96) | ✓ #82 (199 tests) | — #82 (evidence to add) | S3 #71 #76 #82 · S4 Google sign-in (#41 plan ✓), resend activation |
-| `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | ✓ #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | ✓ #83 (PR #97) | ✓ #83 (234 tests with `dev`) | — #83 (evidence to add) | S3 #83 |
+| `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | ✓ #76 (`country` from #63) | ✓ #71; real `emailOf` in #82 | ✓ #82 (PR #96) | ✓ #82 (199 tests) | ✓ [#82 sessions](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/82#issuecomment-7998383699) | S3 #71 #76 #82 · S4 Google sign-in #128 (draft PR #100), resend activation #82 / #88 (draft PR #159) |
+| `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | ✓ #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | ✓ #83 (PR #97) | ✓ #83 (234 tests with `dev`) | ✓ [#83 profile and avatar](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/83#issuecomment-8068349793) | S3 #83 · PR #153 merged 26 Dec, PR #167 merged 27 Dec |
 | `search`: cities, search, provider rooms | ✓ contract §4 | ✓ #59 (C5, C7 open with Team 11) | ✓ #75 (`city`) | ✓ #72 (`SearchApi`, PP stub); real `timeZoneOf` in #80 | ✓ #80 (PR #110) | ✓ #80 (291 tests with `dev`) | — #80 (evidence to add) | S3 #72 #75 #80 · S4 Kafka client #117 (PR #149) |
 | `bookingpayment`: quote, order, Stripe, booking command, My Bookings | ✓ #33 + contract §7 | ✓ #59 | ✓ #75 | ✓ #72 (`BookingPaymentApi`: dev payment stub, 502 fallback outside `dev`) | … #79 (PRs #114 ✓, #150 ✓), #120 (PR #152), #127 (PR #154) | … (#114 and #150: 541 tests with `dev`) | — #79 | S3 #72 #75 #79 · S4 #79 part 2, #120 outcomes, cancel, payouts, #127 |
 | `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi`; dev stub removed in #84) | ✓ #84 (PR #112) | ✓ #84 (217 tests merged with `dev`) | — #84 (evidence to add) | S3 #73 #77 #84 · S4 expiry daily job |
 | `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`EventApi`; dev stub removed in #85) | ✓ #85 (PR #113) | ✓ #85 (235 tests with `dev`) | — #85 (evidence to add) | S3 #85 · S4 2-month reminder, event notices over Kafka |
-| `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | ✓ #78 | ✓ #74 (logging stubs; #88 and #42 delete them) | … #88 (PR #111) | … #88 (PR #111) | — #88 | S3 #74 #78 #88 · S4 WebSocket (#42 plan ✓) |
-| `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | S4 (not in #76) | S4 | S4 | S4 | S4 | S4 review module, shards + cache |
-| `shared`: errors, Redis, object storage, health, dev user | ✓ #26 | ✓ #59 (shared errors) | ✓ (`country`, #26) | n/a (support code, no `api` package) | ✓ #26 #29 | ✓ #26 | … #81 merged; evidence to post on the card | ✓ #26 #29 #81 |
+| `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | ✓ #78 | ✓ #74 (logging stubs; #88 and #42 delete them) | … #88 (PR #111) | … #88 (PR #111) | — #88 | S3 #74 #78 #88 · S4 WebSocket #129 (draft PR #101) |
+| `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | ✓ #125 (two shards) | ✓ #125 (`BookingReviewReadApi`, `RatingReadApi`) | ✓ #125 (PR #99) | ✓ #125 (578 tests with `dev`) | — #125 (with #154 and #161) | S4 #125 · #126 Kafka ratings (draft PR #155, reviewed 27 Dec) |
+| `shared`: errors, Redis, object storage, health, dev user | ✓ #26 | ✓ #59 (shared errors) | ✓ (`country`, #26) | n/a (support code, no `api` package) | ✓ #26 #29 | ✓ #26 | ✓ [#81 stack](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/81#issuecomment-7901091148) · [#29 default profile](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921) | ✓ #26 #29 #81 |
 
 ---
 
@@ -58,8 +58,8 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 
 | Module | Plan | Mocks | Pages | Real backend | Mobile + desktop | Docker | Cards |
 |---|---|---|---|---|---|---|---|
-| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 · S4 theme #145 (PR #146 ✓; PRs #165, #166), homepage #144 ✓ (PR #147) |
-| `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | ✓ #87 (cookie + CSRF sessions) | — #87 (#82 merged 23 Dec; `429 AUTH_RATE_LIMITED` handled in #115) | — #87 | — #87 | S3 #87 · S4 Google sign-in |
+| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | — #87 | — #87 | — #87 (Dockerfile ✓ #81) | S3 #87 · S4 theme and polish #145 (PRs #146, #165, #166 ✓; one more to come), homepage #144 ✓ (PR #147) |
+| `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | ✓ #87 (cookie + CSRF sessions) | — #87 (#82 merged 23 Dec; `429 AUTH_RATE_LIMITED` handled in #115) | — #87 | — #87 | S3 #87 · S4 Google sign-in #128 (draft PR #100) |
 | `profile` | ✓ #44 | ✓ #44 | ✓ #87 | — #87 (#83 merged 24 Dec) | — #87 | — #87 | S3 #87 |
 | `search` | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (#80 merged 25 Dec) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
 | `provider`: provider page, room list | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (#80 merged 25 Dec) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend, provider name after sign-in |
@@ -82,16 +82,18 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Frontend skeleton (React + Vite, routing, API client, MSW) | ✓ | #27 | |
 | CI (build and test, `CI result` required) | ✓ | #31 | |
 | Docker data stores (core Postgres, 2 review shards, 2 Redis, RustFS) | ✓ | #28 | |
-| Dev profile with a fake signed-in user | ✓ | #29 | the dev user is the seeded A1 (a #107 test checks it); Docker evidence still to add (card in Staging) |
+| Dev profile with a fake signed-in user | ✓ | #29 | [Default Docker returned 401 without a session](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921). A separate loopback dev JAR verified the seeded A1 fixture. |
 | Seed-data plan | ✓ | #32 | |
 | Contracts synced (Internal, External, dictionary) | ✓ | PR #59 | |
-| Contract lock 1 (consistency, plain words for Team 11) | … | PR #70 | Minh reviews; then copy to `SharedDocumentation` |
+| Contract lock 1 (consistency, plain words for Team 11) | ✓ | PR #70 | merged 27 Dec, and so are lock 2 (#116) and the clean-up (#163); copy to `SharedDocumentation` next |
+| Module rules checked by a test in every build | ✓ | #102 (PR #142) | five rules of `docs/team-rules.md` §2, seven tests; Docker check to add |
 | Kafka topics and message rules with Team 11 | … | #37 (PR #66) | waits for Minh's approval and Team 11's answers |
 | Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139 | Team 11's broker for the joint test and demo, over LAN; waits for their address, logins and test slot |
 | Seed-data loader | ✓ | #30 (PR #107), #122 (PR #143) | USD prices, Team 11's room and package IDs; test data only in `dev`; countries, currencies and cities are a migration, so every profile has them |
 | Backend and frontend Dockerfiles | ✓ | #81 (PR #95) | the stack runs the default profile |
+| One command for the full stack, with test data | ✓ | #161 (PR #169) | for the joint test and the demo; merged 27 Dec, evidence after #152, #154, #100 and #101. Guide: `docs/setup/full-stack.md` |
 | Partner (PP) stub inside the backend | ✓ | #72 (PR #93), #121 (PR #140) | search and booking use it in Sprint 3; on in every profile |
-| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151) · fake PP #118, #119 (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #152 cancels and reads the outcomes. The stub stays the default |
+| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151, #170, #176) · fake PP #118, #119 (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #170 is a small fix in the reader (all ✓ on `dev`, 27 Dec). In review: #152 cancels and reads the outcomes, #176 lets an order work when the quote has no names. The stub stays the default |
 
 ---
 
@@ -105,13 +107,13 @@ is still open, with its card.
 | Registration (CP-REG) | ✓ BE #82, FE #87 · open: the activation email (#88) | ✓ validation in #82 / #87 | S4: Google sign-in (U01, U02) |
 | Login and session (CP-LOGIN) | ✓ BE #82, FE #87 | ✓ lockout, logout in #82 | ✓ refresh cookie in #82 · S4: Google sign-in |
 | Profile (CP-PROFILE) | ✓ BE #83, FE #87 | ✓ avatar in #83 / #87 | n/a (U01, U02 left out of our scope in M1) |
-| Search (CP-SEARCH) | ✓ BE #80, FE #89 · open: the pages on the real backend (#89) | ✓ FE #89, filters and paging in #80 | S4: search over Kafka #117 (PR #149) |
+| Search (CP-SEARCH) | ✓ BE #80, FE #89 · open: the pages on the real backend (#89) | ✓ FE #89, filters and paging in #80 | S4: search over Kafka ✓ #117 (PR #149) |
 | Booking (CP-BOOK) | ✓ FE #89, BE #79 (PR #114) · open: the pages on the real backend (#89) | n/a (the SRS has only S01, S02) | n/a |
 | Payment and money (CP-MONEY) | S4: booking confirmed (S01, needs PP outcomes) | ✓ page #86 on mocks · Stripe payment (M01): BE ✓ on `dev` (PR #150), page in #133 · S4: cancel and return payouts (M02, M03) | S4: with the partner link |
 | Premium (CP-SUB) | ✓ BE #84, FE #86 · Stripe: BE ✓ on `dev` (PR #150) · S4: expiry email | n/a (the SRS has only S01, S02) | n/a |
 | Regional events (CP-EVENT) | ✓ admin events API #85 · S4: admin page | ✓ BE list and favourites #85, FE #137 (on mocks) · S4: suggestions (M02, M03, need Kafka) | S4: event notices over Kafka, 2-month reminder |
-| Reviews and ratings (CP-RATING) | FE ✓ #137 (on mocks) · S4: review module (S01 – S04) | S4: subcategories, rating stats (M01 – M03) | S4: shards + rating cache (U01, U02) |
-| Notifications (§9) | FE ✓ #137 (on mocks) · S4: inbox #88 (PR #111) | S4: emails in #88 (PR #111) | S4: live notices over WebSocket |
+| Reviews and ratings (CP-RATING) | ✓ BE #125, FE #137 (on mocks) | ✓ BE #125: subcategories, rating stats (M01 – M03); over Kafka: ✓ #126 (PR #155) | ✓ #125: shards + rating cache (U01, U02) |
+| Notifications (§9) | FE ✓ #137 (on mocks) · inbox ✓ #88 (PR #111) | emails ✓ #88 (PR #111), a real one still to be tried | S4: live notices over WebSocket |
 
 ---
 
@@ -119,9 +121,8 @@ is still open, with its card.
 
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
-- **Minh (26 Dec):** #114, #140, #141 and #150 approved and merged (Edward approved #150 too). Fixes first, then Minh again: #149, #151, #152, #154, #70, #116 and #163 (Tài), #111 and #142 (Nhật Anh).
-- **Tài's lead check (26 Dec):** #146, #147, #153, #157, #158, #162 and #164 are merged.
-  #165 waits for Edward's small fix and Nhật Anh's approval, #166 for a review, #160 for `dev` merged in (Minh).
+- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. Next: #176, then #152 and #154 again.
+- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156 and #155. To review: #171, #172, #173, #174 and #175.
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".

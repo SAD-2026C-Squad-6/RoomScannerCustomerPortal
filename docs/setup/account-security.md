@@ -20,15 +20,16 @@ the notification worker so it can retry. DevCustomerLookup alone is restricted t
    Use the same keys for services sharing the same data.
    A volume reset loses those keys. Never delete the passport key while keeping encrypted data.
 3. For HTTPS set CP_BROWSER_ORIGIN to the exact external origin without a trailing slash and inject
-   distinct Base64-encoded 32-byte CP_ACCESS_KEY, CP_PASSPORT_KEY and CP_ACTIVATION_KEY from outside Git. Back up keys
+   distinct Base64-encoded 32-byte CP_ACCESS_KEY and CP_PASSPORT_KEY from outside Git. When enabling resend,
+   also inject an independent CP_ACTIVATION_KEY of the same length on every replica. Back up keys
    separately. HTTPS uses the `__Host-rs-refresh` cookie with Secure, HttpOnly, SameSite=Lax and Path=/.
    Do not use the loopback defaults in deployment.
 4. The UI integration is #87. To test the API independently use the same browser origin and /api prefix.
    Start with GET /auth/csrf, preserve cookies and copy XSRF-TOKEN to X-XSRF-TOKEN on every write.
    Use a valid country in the core database. Follow the [registration contract](../api-contract/Team12_API_Contract_Internal.md#ep-register).
    Activation is a one-use 24-hour GET after explicit confirmation. Registration commits before calling
-   EmailSender with ACCOUNT_ACTIVATION and activationUrl. #74 only logs the template name. Real delivery
-   needs #88. A delivery error after commit leaves the pending identity reserved.
+   EmailSender with ACCOUNT_ACTIVATION and activationUrl. The #88 SMTP sender delivers the link to the
+   configured sandbox. A delivery error after commit leaves the pending identity reserved.
 5. After login bootstrap CSRF again. Pass the returned access token as Bearer. Refresh has an empty
    body and rotates the cookie. Logout requires the bearer, Origin and CSRF. Bootstrap again afterwards.
    A 503 REFRESH_OUTCOME_UNKNOWN requires a fresh sign-in. Never retry a lost rotation blindly.
@@ -71,9 +72,11 @@ EmailSender. All replicas need the same persistent CP_ACTIVATION_KEY. Changing i
 prevents reconstruction. Drain jobs before rotation. Already delivered links are checked against their hashes.
 
 Activation resend and its worker default to off. Set CP_NOTIFICATIONS_ACTIVATION_ENABLED=true on the backend
-only after #111 provides a working sandbox sender and the team has agreed which runner owns activation jobs.
-A disabled or simulated sender returns 503 before the account lookup for any well-formed address and keeps
-the previous link valid. The private mail worker calls ActivationQueueApi one second after the previous
+only after checking the sandbox sender. Account and Notifications use a dedicated activation timer, separate
+from the #88 inbox worker. With resend disabled or required SMTP settings missing, a well-formed request
+returns 503 before the account lookup, the previous link stays valid and the worker takes no jobs.
+This checks configuration only. Incorrect credentials or a later outage can still delay delivery after a
+replacement commits. A 202 cannot guarantee arrival. The private mail worker calls ActivationQueueApi one second after the previous
 round, up to ten jobs per round. Slow SMTP does not occupy the scheduler used by Stripe sweeps.
 A claim lasts two minutes. Failures retry after 1, 5, 15 and 60 seconds, up to five delivery attempts.
 A terminal row has delivered_at set. Check last_error for LINK_INACTIVE or DELIVERY_UNCONFIRMED.

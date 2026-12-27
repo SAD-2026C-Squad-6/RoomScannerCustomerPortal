@@ -25,11 +25,11 @@ class NotificationActivationTimerTest {
     }
 
     @Test
-    void simulatedDeliveryDoesNotStartAWorker() {
-        when(sender.simulated()).thenReturn(true);
+    void missingMailSettingsDoNotStartAWorker() {
+        when(sender.deliveryUnconfigured()).thenReturn(true);
         runner.withPropertyValues("cp.notifications.activation-enabled=true").run(context -> {
             assertThat(context).hasSingleBean(NotificationActivationTimer.class);
-            verify(sender).simulated();
+            verify(sender).deliveryUnconfigured();
             verifyNoInteractions(queue);
         });
     }

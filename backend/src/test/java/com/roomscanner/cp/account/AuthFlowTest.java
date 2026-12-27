@@ -320,10 +320,10 @@ class AuthFlowTest {
         }
 
         @Test
-        void simulatedSenderCannotReplaceAnExistingLinkOrRevealAnAccount() throws Exception {
+        void unconfiguredSenderCannotReplaceAnExistingLinkOrRevealAnAccount() throws Exception {
             register();
             ageLink();
-            doReturn(true).when(sender).simulated();
+            doReturn(true).when(sender).deliveryUnconfigured();
             for (String email : java.util.List.of(REQUEST, REQUEST.replace("Case", "missing"))) {
                 mvc.perform(write(PATH).content(email)).andExpect(status().isServiceUnavailable())
                         .andExpect(jsonPath("$.code").value("AUTH_DEPENDENCY_UNAVAILABLE"));
@@ -719,6 +719,7 @@ class AuthFlowTest {
         db.update("UPDATE customer SET passport_ciphertext=?", new byte[]{1});
         mvc.perform(get("/customers/me").header("Authorization", bearer))
                 .andExpect(status().isServiceUnavailable())
+                .andExpect(header().stringValues("Retry-After", "1"))
                 .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
     }
 
@@ -733,6 +734,7 @@ class AuthFlowTest {
         change(bearer, """
                 {"phone":{"callingCode":"+84","number":"912345679"}}
                 """).andExpect(status().isServiceUnavailable())
+                .andExpect(header().stringValues("Retry-After", "1"))
                 .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
         assertThat(db.queryForObject("SELECT phone_e164 FROM account", String.class)).isEqualTo("+84912345679");
     }
@@ -801,6 +803,7 @@ class AuthFlowTest {
         when(storage.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
                 .thenThrow(SdkClientException.create("PUT response lost"));
         mvc.perform(upload(bearer, file)).andExpect(status().isServiceUnavailable())
+                .andExpect(header().stringValues("Retry-After", "1"))
                 .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
         assertOnlyAttemptedUploadDiscarded(key);
     }
@@ -843,6 +846,7 @@ class AuthFlowTest {
             throw new DataAccessResourceFailureException("failure after SQL write, before commit");
         }).when(profileRows).avatar(any(), anyString());
         mvc.perform(upload(bearer, pngFile())).andExpect(status().isServiceUnavailable())
+                .andExpect(header().stringValues("Retry-After", "1"))
                 .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"));
         assertOnlyAttemptedUploadDiscarded("previous.jpg");
     }

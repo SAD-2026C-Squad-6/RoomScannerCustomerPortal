@@ -50,6 +50,11 @@ An invalid multipart form gives 400 and oversized requests give 413. A server-si
 while parsing the form gives 503 `PROFILE_DEPENDENCY_UNAVAILABLE`. Check temporary storage and
 permissions before retrying. Never send local file paths back to the browser.
 
+The browser receives one `Retry-After: 1` header on a profile dependency 503, including a busy decoder,
+temporary storage failure or uncertain database commit. Wait at least one second. For an uncertain edit
+or upload, fetch `GET /customers/me` to check what was saved before offering a manual retry. Do not replay
+the write automatically. Fix malformed or oversized uploads before resubmitting.
+
 ## Reproduce
 
 Run `./mvnw -B clean verify` from backend with JDK 25 and Docker. AuthFlowTest covers authorization,

@@ -53,7 +53,7 @@ class ActivationService implements ActivationInternalApi {
             throw AccountValidation.invalid("email", "invalid");
         }
         // Check before the account lookup. Leave the previous link valid even for an old pending account.
-        if (!deliveryEnabled || sender.simulated()) {
+        if (!deliveryEnabled || sender.deliveryUnconfigured()) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AUTH_DEPENDENCY_UNAVAILABLE",
                     "Activation delivery is unavailable.");
         }

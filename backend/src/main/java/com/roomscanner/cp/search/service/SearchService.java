@@ -10,19 +10,10 @@ import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
-import jakarta.annotation.PreDestroy;
-import java.time.Duration;
 import java.time.ZoneId;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,33 +26,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SearchService implements SearchInternalApi, SearchApi {
 
-    /** How long a customer waits for the Provider Portal before seeing PARTNER_TIMEOUT (contract §4). */
-    static final Duration PARTNER_WAIT = Duration.ofSeconds(5);
-
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
     private final CityRepository cities;
     private final PartnerClient partner;
-    private final Duration partnerWait;
-    // Each PP call runs on its own light (virtual) thread, so this thread can stop waiting after partnerWait.
-    private final ExecutorService partnerCalls = Executors.newVirtualThreadPerTaskExecutor();
 
-    @Autowired
     public SearchService(CityRepository cities, PartnerClient partner) {
-        this(cities, partner, PARTNER_WAIT);
-    }
-
-    /** For tests: a shorter wait, so a "too slow" partner doesn't take 5 s. */
-    SearchService(CityRepository cities, PartnerClient partner, Duration partnerWait) {
         this.cities = cities;
         this.partner = partner;
-        this.partnerWait = partnerWait;
-    }
-
-    /** When the app stops: stops the PP calls still running, so no thread is left behind (Minh, PR #110). */
-    @PreDestroy
-    void close() {
-        partnerCalls.shutdownNow();
     }
 
     @Override
@@ -91,35 +63,27 @@ public class SearchService implements SearchInternalApi, SearchApi {
     }
 
     /**
-     * Runs one PP call and waits at most {@code partnerWait}. Too slow: 504 PARTNER_TIMEOUT. PP refused our
-     * credentials (401) or failed (5xx): 502 PARTNER_UNAVAILABLE. PP's INVALID_REQUEST: 400 VALIDATION_FAILED, the
-     * same code as CP's own checks, with PP's message and field details. PP's other errors (404, ...) pass through.
+     * Runs one PP call. The partner client itself waits at most 5 s: its 504 PARTNER_TIMEOUT passes through, as do PP's
+     * other refusals (404, ...). PP refused our credentials (401) or failed (5xx): 502 PARTNER_UNAVAILABLE. PP's
+     * INVALID_REQUEST: 400 VALIDATION_FAILED, the same code as CP's own checks, with PP's message and field details.
      */
     private <T> T askPartner(Supplier<T> call) {
-        Future<T> answer = partnerCalls.submit(call::get);
         try {
-            return answer.get(partnerWait.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            answer.cancel(true);
-            throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, CommonErrorCodes.PARTNER_TIMEOUT,
-                    "The accommodation partner did not answer in time. Please try again.");
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof ApiException partnerError
-                    && partnerError.status() != HttpStatus.UNAUTHORIZED
-                    && !partnerError.status().is5xxServerError()) {
-                if ("INVALID_REQUEST".equals(partnerError.code())) {
-                    throw new ApiException(HttpStatus.BAD_REQUEST, CommonErrorCodes.VALIDATION_FAILED,
-                            partnerError.getMessage(), partnerError.details());
-                }
-                throw partnerError;
+            return call.get();
+        } catch (ApiException e) {
+            if ("INVALID_REQUEST".equals(e.code())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, CommonErrorCodes.VALIDATION_FAILED, e.getMessage(),
+                        e.details());
             }
-            log.warn("The Provider Portal failed", e.getCause());
-            throw unavailable();
-        } catch (InterruptedException e) {
-            answer.cancel(true); // nobody waits for the answer any more, so stop the call too
-            Thread.currentThread().interrupt();
-            throw unavailable();
+            if (CommonErrorCodes.PARTNER_TIMEOUT.equals(e.code())
+                    || e.status() != HttpStatus.UNAUTHORIZED && !e.status().is5xxServerError()) {
+                throw e;
+            }
+            log.warn("The Provider Portal failed", e);
+        } catch (RuntimeException e) {
+            log.warn("The Provider Portal failed", e);
         }
+        throw unavailable();
     }
 
     private static ApiException unavailable() {

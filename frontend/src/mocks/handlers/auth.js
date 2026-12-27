@@ -7,8 +7,8 @@ import { clearMockState, readMockState, writeMockState } from '../mockState'
 // GET /auth/csrf, POST /auth/refresh, POST /auth/logout, POST /auth/sso/session, POST /auth/sso/register.
 //
 // Login errors, the 15-minute lock, duplicate phone and the activation rules follow the
-// account/profile addendum accepted on 13 Dec (docs/api-contract/Account-Profile-Addendum-Proposed.md,
-// PR #58). It goes into the Internal contract with the #40 security plan.
+// account/profile addendum accepted on 13 Dec (docs/archive/api-contract/Account-Profile-Addendum-Proposed.md,
+// PR #58). It is in the Internal contract, §1 and §2.
 //
 // The refresh token is an HttpOnly cookie (#40). A mock cannot set one, so the signed-in account is remembered in the
 // mock state instead: like the cookie, it survives a reload and is never in a response body.

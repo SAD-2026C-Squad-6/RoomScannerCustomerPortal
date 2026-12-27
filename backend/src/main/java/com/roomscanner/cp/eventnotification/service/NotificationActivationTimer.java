@@ -25,8 +25,8 @@ class NotificationActivationTimer {
 
     @PostConstruct
     void start() {
-        // Keep existing outbox rows untouched on a machine with only the logging stub.
-        if (sender.simulated()) return;
+        // Keep existing outbox rows untouched when SMTP settings are missing.
+        if (sender.deliveryUnconfigured()) return;
         worker.setThreadNamePrefix("activation-mail-");
         worker.initialize();
         worker.scheduleWithFixedDelay(() -> queue.deliverPending(10),

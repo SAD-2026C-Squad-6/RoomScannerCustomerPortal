@@ -13,12 +13,8 @@ import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -29,8 +25,7 @@ class SearchServiceTest {
             LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20);
 
     private final PartnerClient partner = mock(PartnerClient.class);
-    // 100 ms instead of 5 s, so the "too slow" test is quick.
-    private final SearchService search = new SearchService(mock(CityRepository.class), partner, Duration.ofMillis(100));
+    private final SearchService search = new SearchService(mock(CityRepository.class), partner);
 
     @Test
     void thePartnersAnswerComesBackUnchanged() {
@@ -48,64 +43,13 @@ class SearchServiceTest {
         assertThat(search.providerRooms("prov-1", QUERY)).isSameAs(answer);
     }
 
+    /** The 5 s wait itself is in the Kafka client. Its 504 must reach the customer, not turn into a 502. */
     @Test
-    void aSlowPartnerIsATimeout() {
-        when(partner.search(any())).thenAnswer(call -> {
-            Thread.sleep(2_000);
-            return new SearchResult(List.of(), null);
-        });
+    void aPartnerThatDidNotAnswerInTimeStaysATimeout() {
+        ApiException tooSlow = new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT", "Too slow.");
+        when(partner.search(any())).thenThrow(tooSlow);
 
-        assertThatThrownBy(() -> search.search(QUERY)).isInstanceOfSatisfying(ApiException.class, e -> {
-            assertThat(e.status()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
-            assertThat(e.code()).isEqualTo("PARTNER_TIMEOUT");
-        });
-    }
-
-    @Test
-    void anInterruptedWaitAlsoStopsThePartnerCall() throws Exception {
-        CountDownLatch started = new CountDownLatch(1);
-        CountDownLatch stopped = new CountDownLatch(1);
-        whenSearchRunsUntilStopped(started, stopped);
-        SearchService patient = new SearchService(mock(CityRepository.class), partner, Duration.ofSeconds(10));
-        AtomicReference<Throwable> thrown = new AtomicReference<>();
-        Thread request = new Thread(() -> {
-            try {
-                patient.search(QUERY);
-            } catch (Throwable e) {
-                thrown.set(e);
-            }
-        });
-
-        request.start();
-        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
-        request.interrupt(); // the request thread stops waiting
-        request.join(2_000);
-
-        assertThat(stopped.await(2, TimeUnit.SECONDS)).as("the partner call was stopped too").isTrue();
-        assertThat(thrown.get()).isInstanceOfSatisfying(ApiException.class,
-                e -> assertThat(e.code()).isEqualTo("PARTNER_UNAVAILABLE"));
-    }
-
-    @Test
-    void closingTheServiceStopsAPartnerCallStillRunning() throws Exception {
-        CountDownLatch started = new CountDownLatch(1);
-        CountDownLatch stopped = new CountDownLatch(1);
-        whenSearchRunsUntilStopped(started, stopped);
-        SearchService patient = new SearchService(mock(CityRepository.class), partner, Duration.ofSeconds(10));
-        Thread request = new Thread(() -> {
-            try {
-                patient.search(QUERY);
-            } catch (RuntimeException ignored) {
-                // only the partner call matters here
-            }
-        });
-
-        request.start();
-        assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
-        patient.close(); // the app stops
-
-        assertThat(stopped.await(2, TimeUnit.SECONDS)).as("the partner call was stopped").isTrue();
-        request.join(2_000);
+        assertThatThrownBy(() -> search.search(QUERY)).isSameAs(tooSlow);
     }
 
     @Test
@@ -149,19 +93,6 @@ class SearchServiceTest {
         when(partner.providerRooms(any(), any())).thenThrow(notFound);
 
         assertThatThrownBy(() -> search.providerRooms("nobody", QUERY)).isSameAs(notFound);
-    }
-
-    /** The partner call says when it starts, then waits until it is interrupted and says so. */
-    private void whenSearchRunsUntilStopped(CountDownLatch started, CountDownLatch stopped) {
-        when(partner.search(any())).thenAnswer(call -> {
-            started.countDown();
-            try {
-                Thread.sleep(10_000);
-            } catch (InterruptedException e) {
-                stopped.countDown();
-            }
-            return new SearchResult(List.of(), null);
-        });
     }
 
     private void assertUnavailable() {
