@@ -301,13 +301,21 @@ Built with card #130. The rules follow `docs/security/42-websocket-plan.md` §5.
 
 1. After sign in, open `/ws/notifications` and send `{ "type": "auth", "accessToken": "…" }` as the first message.
    The token is never in the URL. Guests and admins get no connection.
-2. Wait for `{ "type": "auth.ok" }`. Then load `GET /notifications`, the unread number and the membership.
-3. Each `{ "type": "notification.created", "notification": { … } }` goes into the list and is shown as a toast.
+2. Wait for `{ "type": "auth.ok" }`. Then load `GET /notifications`, the unread number and the membership. Live notices
+   that arrive meanwhile wait (at most the 100 newest).
+3. When the list and the membership are in: add the list first, then the waiting notices. From then on, each
+   `{ "type": "notification.created", "notification": { … } }` goes into the list and is shown as a toast at once.
    Answer `{ "type": "ping" }` with `{ "type": "pong" }`.
 
 **Two sources, one list.** Notices come from the inbox (we ask) and from the socket (the server sends). Both are matched
-by `notificationId`, so their order doesn't matter: no notice shows twice, the newest is on top, and a notice already
-marked as read stays read. A live notice that arrives while the inbox is loading is kept.
+by `notificationId`: no notice shows twice, and the newest is on top.
+- A notice we know as read stays read, also when an older answer or a live notice still says unread.
+- If the list is asked for again before it is in, only the newest answer counts, and the live notices keep waiting for it.
+- If the list can't be loaded, the waiting notices are shown without it, so none is lost.
+
+**Event notices need a confirmed Premium.** They are only added and shown when the last membership check worked and says
+Premium. This is checked when a notice goes into the list, not when it arrives. When several membership answers are on
+their way, an older one never replaces a newer one.
 
 **The toast** shows the label, title, text and link. An event toast also shows the hotels with their rating.
 - It closes after 8 s, with **Close**, or when its link is followed. It stays while the mouse or the keyboard focus is on
@@ -324,8 +332,8 @@ marked as read stays read. A live notice that arrives while the inbox is loading
 | Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
-| Premium ended | Take the event notices and event toasts away, ask for the unread number |
-| Sign out, or another account | Close the socket and the toasts, clear the store, ignore late answers from the old session |
+| Premium ended, or the membership check failed | Take the event notices, the event toasts and the old unread number away, ask for the unread number. After a failed check they come back with the next one that works |
+| Sign out, or another account | Close the socket and the toasts, clear the store, ignore late answers from the old session. An open inbox starts again from the first page of the new customer |
 
 **Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML
 (no `dangerouslySetInnerHTML`). `searchLink` is not followed as received: the page builds `/search?cityId=…` from
