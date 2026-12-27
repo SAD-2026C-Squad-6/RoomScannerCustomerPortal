@@ -96,6 +96,9 @@ class OutcomeService implements BookingOutcomes {
         // Both are null for a refused order: PP returns the money, but there is no booking.
         check(Objects.equals(order.bookingRef(), news.bookingRef()), "bookingRef",
                 "is not the booking number of this order");
+        // A refused order gives back all of it (7c). What a cancelled booking gives back is the provider's own rule.
+        check(order.bookingRef() != null || payout.amount().equals(order.total()), "returnPayout.amount",
+                "must be the amount paid: the order was refused");
 
         Optional<Payout> latest = payouts.findLatest(payment);
         if (latest.isPresent() && news.version() <= latest.get().version()) {
@@ -196,6 +199,7 @@ class OutcomeService implements BookingOutcomes {
         check(byHand || reason != null && BookingAnswers.REFUSALS.contains(reason), "rejectionReason",
                 "is missing or unknown");
         check(!"ACCEPTED".equals(order.status()), "bookingStatus", "can't be REJECTED: the order is booked");
+        check(news.bookingRef() == null, "bookingRef", "must be null: a refused order has no booking");
         if (!orders.recordRejection(order.orderId(), reason, json.writeValueAsString(news))) {
             logOld(order, news.version());
             return;

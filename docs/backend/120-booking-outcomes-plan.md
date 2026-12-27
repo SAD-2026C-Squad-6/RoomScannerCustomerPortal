@@ -68,8 +68,9 @@
 - The booking and the payout each keep their own last `version`. A message whose version isn't higher is recorded and changes nothing. So a payout may arrive before its cancellation.
 - **A payout can even arrive before we know the booking or the refusal it belongs to.** Then it waits in `inbox_message` with status `RECEIVED`, and Team 11 gets "recorded". Nothing is saved in `return_payout` and the customer sees nothing yet. As soon as the booking or the refusal is known, the waiting payouts are checked in the order of their `version`: the same booking number counts, or no number for a refused order. Any other one is set aside.
 - A notice is sent only when the status really changes.
-- Set aside (D5): a missing or wrong field; the same `outcomeId` with other data; another booking number or payment than ours; a payout with a booking number for a refused order, or without one for a booked order; an order nobody paid; `CONFIRMED` after `CANCELLED`; `REJECTED` for an accepted booking, or other booking news for a refused one; a payout without an amount, in another currency, or `SUCCEEDED` without `payoutRef`.
+- Set aside (D5): a missing or wrong field; the same `outcomeId` with other data; another booking number or payment than ours; a payout with a booking number for a refused order, or without one for a booked order; a refusal with a booking number; a message on the topic of the other kind; an order nobody paid; `CONFIRMED` after `CANCELLED`; `REJECTED` for an accepted booking, or other booking news for a refused one; a payout without an amount, in another currency, or `SUCCEEDED` without `payoutRef`.
 - An order we don't have: answered with `NOT_FOUND`, not saved.
+- **How much comes back:** for a refused order exactly the amount paid (contract 7c), otherwise the payout is set aside. For a cancelled booking the provider decides, so any amount above 0 in the same currency counts.
 - A failed payout followed by a new one gets a new row, so the history stays.
 
 **When a customer may cancel:** checked in this order, with the order locked so a double click makes one request.

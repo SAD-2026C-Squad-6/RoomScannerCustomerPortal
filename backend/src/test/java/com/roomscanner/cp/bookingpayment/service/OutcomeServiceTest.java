@@ -349,6 +349,80 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(payouts()).isEmpty();
     }
 
+    /** PP made no booking, so a number can only belong to something else (contract 7e). */
+    @ParameterizedTest
+    @CsvSource({"unrelated, false", "unrelated, true", "'', false"})
+    void aRefusalThatNamesABookingDoesNotFit(String ref, boolean answerFirst) {
+        pay();
+        if (answerFirst) {
+            replies.refused(order, "QUOTE_EXPIRED");
+        }
+        String before = shown() + " " + orderStatus(order) + " " + command();
+
+        assertUnfit("bookingRef", outcome(ref, order, 1, "REJECTED", null, "QUOTE_EXPIRED", PAID_WITH, AT));
+
+        assertThat(shown() + " " + orderStatus(order) + " " + command()).isEqualTo(before);
+        assertThat(notices()).isEmpty();
+
+        give(rejected(1, "QUOTE_EXPIRED"));
+        assertThat(notices()).containsExactly("IN_APP Your booking was not accepted / - REJECTED PENDING");
+    }
+
+    /** The provider never had this customer, so all of the money comes back (contract 7c). */
+    @ParameterizedTest
+    @CsvSource({"1, SUCCEEDED", "12599, PENDING", "12601, FAILED"})
+    void aRefusedOrderGetsBackExactlyWhatWasPaid(long cents, String status) {
+        pay();
+        give(rejected(1, "QUOTE_EXPIRED"));
+
+        assertUnfit("returnPayout.amount", moneyForTheRefusal(2, status, cents));
+
+        assertThat(shown()).isEqualTo("REJECTED -");
+        assertThat(payouts()).isEmpty();
+        assertThat(notices()).containsExactly("IN_APP Your booking was not accepted / - REJECTED PENDING");
+
+        give(moneyForTheRefusal(2, "SUCCEEDED", 12_600));
+        assertThat(shown()).isEqualTo("REJECTED SUCCEEDED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aWrongAmountThatCameBeforeTheRefusalIsSetAside(boolean answerFirst, CapturedOutput log) {
+        pay();
+        PayoutOutcome wrong = moneyForTheRefusal(2, "SUCCEEDED", 1);
+        assertThat(give(wrong)).as("we can't know yet that the order is refused").isTrue();
+
+        if (answerFirst) {
+            replies.refused(order, "QUOTE_EXPIRED");
+        }
+        give(rejected(1, "QUOTE_EXPIRED"));
+
+        assertThat(shown()).isEqualTo("REJECTED -");
+        assertThat(payouts()).isEmpty();
+        assertThat(waiting()).containsExactly("QUARANTINED v2");
+        assertThat(notices()).containsExactly("IN_APP Your booking was not accepted / - REJECTED PENDING");
+        assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(wrong.outcomeId()));
+    }
+
+    /** What a cancelled booking gives back is the provider's own rule, so another amount than the price is fine there. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aCancelledBookingMayGiveBackAnotherAmount(boolean moneyFirst) {
+        booked();
+        PayoutOutcome half = new PayoutOutcome(id(), REF, order, 3, PAID_WITH,
+                new ReturnPayout("tr_t_1", "SUCCEEDED", new Money(6_300, "USD"), null), AT);
+        if (moneyFirst) {
+            give(half);
+            give(cancelled(2));
+        } else {
+            give(cancelled(2));
+            give(half);
+        }
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+        assertThat(jdbc.queryForObject("SELECT amount_minor FROM return_payout WHERE payout_ref = 'tr_t_1'", Long.class))
+                .isEqualTo(6_300);
+    }
+
     @Test
     void theSameStatusAgainWithAHigherVersionIsNotToldTwice() {
         booked();
@@ -556,6 +630,11 @@ class OutcomeServiceTest extends PaymentTestBase {
                 .satisfies(e -> assertThat(e.field()).isEqualTo(field));
     }
 
+    private void assertUnfit(String field, PayoutOutcome news) {
+        assertThatExceptionOfType(UnfitOutcomeException.class).isThrownBy(() -> give(news))
+                .satisfies(e -> assertThat(e.field()).isEqualTo(field));
+    }
+
     private BookingOutcome confirmed(long version) {
         return outcome(REF, order, version, "CONFIRMED", null, null, PAID_WITH, AT);
     }
@@ -576,6 +655,12 @@ class OutcomeServiceTest extends PaymentTestBase {
     private PayoutOutcome payout(long version, String payoutRef, String status, String failure) {
         return new PayoutOutcome(id(), REF, order, version, PAID_WITH,
                 new ReturnPayout(payoutRef, status, TOTAL, failure), AT);
+    }
+
+    /** For a refused order, so without a booking number. */
+    private PayoutOutcome moneyForTheRefusal(long version, String status, long cents) {
+        return new PayoutOutcome(id(), null, order, version, PAID_WITH,
+                new ReturnPayout("SUCCEEDED".equals(status) ? "tr_t_1" : null, status, new Money(cents, "USD"), null), AT);
     }
 
     private static String id() {
