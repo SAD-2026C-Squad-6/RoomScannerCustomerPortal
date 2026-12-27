@@ -43,6 +43,7 @@ export function connectNotificationSocket({ onReady, onNotification }) {
   let isClosedByUs = false
   let retryTimer = null
   let stableTimer = null
+  let stopWaitingForToken = () => {}
 
   const open = () => {
     socket = new WebSocket(socketUrl())
@@ -96,10 +97,19 @@ export function connectNotificationSocket({ onReady, onNotification }) {
       if (!isClosedByUs) open()
     } catch {
       // The session has ended: refreshOnce signed the customer out, and the caller closes this connection.
-      // Or the service is busy: the session is kept and nothing was renewed, so this try doesn't count. Try again later.
-      hasRenewedToken = false
-      if (!isClosedByUs) retryLater()
+      // Or the service is busy (429, 503): the session is kept, but we never ask again by ourselves (contract §2).
+      if (!isClosedByUs) openWithNextToken()
     }
+  }
+
+  // Waits until another request gets a new token for this session, e.g. when the customer opens a page.
+  // subscribe() gives back the function that stops the waiting.
+  const openWithNextToken = () => {
+    stopWaitingForToken = useAuthStore.subscribe((state) => {
+      if (state.generation !== generation || state.signOut !== null || state.accessToken === sentToken) return
+      stopWaitingForToken()
+      open()
+    })
   }
 
   open()
@@ -108,6 +118,7 @@ export function connectNotificationSocket({ onReady, onNotification }) {
     isClosedByUs = true
     clearTimeout(retryTimer)
     clearTimeout(stableTimer)
+    stopWaitingForToken()
     window.removeEventListener('online', open)
     socket.close()
   }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../http/ApiError'
 import { refreshOnce } from '../http/session'
 import { useAuthStore } from '../state/authStore'
 import { connectNotificationSocket } from './socketClient'
@@ -190,26 +191,47 @@ describe('socketClient, token not valid (4401)', () => {
     expect(sockets).toHaveLength(3)
   })
 
-  it('tries again later when the service for a new token is busy', async () => {
-    refreshOnce.mockRejectedValue(new Error('503'))
-    latest().accept()
-    await expire()
-    expect(sockets).toHaveLength(1)
-    await seconds(1)
-    expect(sockets).toHaveLength(2)
-  })
+  describe.each([
+    [429, 'AUTH_RATE_LIMITED'],
+    [503, 'AUTH_DEPENDENCY_UNAVAILABLE'],
+  ])('when the service for a new token is busy (%i)', (status, code) => {
+    beforeEach(async () => {
+      refreshOnce.mockRejectedValue(new ApiError({ status, code, message: 'busy' }))
+      latest().accept()
+      await expire()
+    })
 
-  it('gets a new token when the service is no longer busy', async () => {
-    refreshOnce.mockRejectedValueOnce(new Error('503'))
-    latest().accept()
-    await expire()
-    await seconds(1)
-    latest().onopen()
-    expect(latest().sent[0].accessToken).toBe('token-1') // still the old one, so the server refuses it again
-    await expire()
-    expect(refreshOnce).toHaveBeenCalledTimes(2)
-    latest().onopen()
-    expect(latest().sent[0].accessToken).toBe('token-2')
+    it('waits, and never asks again by itself', async () => {
+      await seconds(300)
+      window.dispatchEvent(new Event('online'))
+      expect(refreshOnce).toHaveBeenCalledTimes(1)
+      expect(sockets).toHaveLength(1)
+    })
+
+    it('connects again once when another request has got a new token', async () => {
+      setToken('token-from-another-request')
+      expect(sockets).toHaveLength(2)
+      latest().accept()
+      expect(latest().sent[0].accessToken).toBe('token-from-another-request')
+      expect(onReady).toHaveBeenCalledTimes(2)
+      setToken('an-even-newer-token')
+      expect(sockets).toHaveLength(2)
+      expect(refreshOnce).toHaveBeenCalledTimes(1)
+    })
+
+    it('does nothing with a new token after it was closed', () => {
+      close()
+      setToken('token-from-another-request')
+      expect(sockets).toHaveLength(1)
+    })
+
+    it('does nothing with the token of another account, or during sign out', () => {
+      useAuthStore.getState().setSignOut('working')
+      setToken('token-from-sign-out')
+      expect(sockets).toHaveLength(1)
+      useAuthStore.getState().setSession({ accessToken: 'another-account', role: 'CUSTOMER' })
+      expect(sockets).toHaveLength(1) // the caller opens a new connection for it
+    })
   })
 
   it('never asks for a new token during sign out', async () => {
