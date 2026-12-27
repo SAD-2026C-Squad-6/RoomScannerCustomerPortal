@@ -88,7 +88,7 @@ One partition each until the interview. Automatic topic creation is off on your 
 |---|---|
 | A quote, booking, cancel or event request | You send the saved answer |
 | A read (city list, search, rooms, review check) | You run it again, with current prices and availability and the same `correlationId` |
-| A rating request | We send the saved first answer |
+| A rating request | We send the saved first answer, also when it was an error |
 | A booking outcome or payout status | We answer `recorded: true, duplicate: true`. The first time it is `duplicate: false`. Both mean you can stop resending |
 | The same `messageId` with a different body | `INVALID_REQUEST`. The first one stays |
 | The same outcome ID with different data | `INVALID_REQUEST`. We keep the first one, and a person checks the new one |
@@ -162,7 +162,7 @@ You ask with `rating.stats.get`.
 | `INVALID_COMMENTS_LIMIT` | The limit isn't 1 to 20 | Fix the request |
 | `INVALID_CURSOR` | The cursor is broken, too old or from another query | Start again from page one |
 | `COMMENTS_CHANGED` | A review changed between two pages | Start again from page one |
-| `REVIEW_READ_UNAVAILABLE` | Our review database is down | Show "Ratings are unavailable right now" |
+| `REVIEW_READ_UNAVAILABLE` | Our review database is down | Show "Ratings are unavailable right now". To ask again, use a new `messageId` and `correlationId`: with the old ones you get the same error again |
 
 ## 8. Test data
 
@@ -201,8 +201,8 @@ reference → your two values. We then use your values in our test data.
 3. **Ratings of several providers.** Is this OK?
    - At most 50 providers per request.
    - The message key is the `correlationId`, because there is no single `providerId`.
-   - All or nothing: if we can't read the ratings of one provider, the whole request gets `REVIEW_READ_UNAVAILABLE`, and you send it
-     again later. A provider with no reviews isn't a failure.
+   - All or nothing: if we can't read the ratings of one provider, the whole request gets `REVIEW_READ_UNAVAILABLE`, and you ask
+     again later with new IDs. A provider with no reviews isn't a failure.
 4. **No REST at all.** We build it this way now. It changes three things you had said yes to or written in your contract. Is that OK?
    - The `X-Service-Auth` header is no longer needed.
    - Booking outcomes no longer come by REST.

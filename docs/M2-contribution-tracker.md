@@ -255,7 +255,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #123 | USD prices: payment and Premium pages (1) (PR #148; follow-up PR #164, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 25 Dec | Review ✓ 25 Dec (approved) |
 | #124 | Premium-expiry daily job (1) | Mon 28 Dec | Review | | **Do** | |
 | #125 | Review module: write, edit, delete, my reviews, rating stats (3) (PR #99) | Mon 28 Dec | Review (BE) ✓ 27 Dec (approved) | **Do** ✓ 27 Dec | | Review (FE) ✓ 27 Dec (approved) |
-| #126 | Rating requests over Kafka (1) | Mon 28 Dec | Review | **Do** … (draft PR #155) | | |
+| #126 | Rating requests over Kafka (1) | Mon 28 Dec | Review ✓ 27 Dec (comments on [#155](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/155#pullrequestreview-6518851270)) | **Do** … (draft PR #155) | | |
 | #127 | Review ↔ My Bookings, backend, and the question "may this customer review?" to Team 11 (2) (PR #154, in review) | Mon 28 Dec | **Do** | Review ✓ 25 Dec (comments on [#154](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/154#pullrequestreview-6508669463)) | | |
 | #128 | Google sign-in, with the Google Cloud setup (3) | Mon 28 Dec | Review (BE) | **Do** … (draft PR #100) | Review (FE) | |
 | #129 | WebSocket live notices, backend (2) | Mon 28 Dec | | **Do** … (draft PR #101) | | Review |
@@ -271,7 +271,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #137 | Reviews, events and notifications pages (3) (PR #162, merged 26 Dec) | Mon 28 Dec | | | Review ✓ 26 Dec (approved) | **Do** ✓ 26 Dec |
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) | Mon 28 Dec | Review | | | **Do** |
 | #102 | Automatic check of the module rules (ArchUnit) (2) (PR #142, merged 27 Dec) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** ✓ 27 Dec |
-| #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec | Mon 28 Dec | **Do** | Review | | |
+| #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, in review) | Mon 28 Dec | **Do** | Review | | |
 | #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** | **Do** | | |
 
 **Load:** Tài 10 + lead work, Minh 9, Edward 13 (+ the stretch; 10 before #144 and #145), Nhật Anh 10: 42 points. M1 diagram updates moved to

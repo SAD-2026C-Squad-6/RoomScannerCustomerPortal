@@ -45,7 +45,7 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 | `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi`; dev stub removed in #84) | ✓ #84 (PR #112) | ✓ #84 (217 tests merged with `dev`) | — #84 (evidence to add) | S3 #73 #77 #84 · S4 expiry daily job |
 | `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`EventApi`; dev stub removed in #85) | ✓ #85 (PR #113) | ✓ #85 (235 tests with `dev`) | — #85 (evidence to add) | S3 #85 · S4 2-month reminder, event notices over Kafka |
 | `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | ✓ #78 | ✓ #74 (logging stubs; #88 and #42 delete them) | … #88 (PR #111) | … #88 (PR #111) | — #88 | S3 #74 #78 #88 · S4 WebSocket #129 (draft PR #101) |
-| `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | ✓ #125 (two shards) | ✓ #125 (`BookingReviewReadApi`, `RatingReadApi`) | ✓ #125 (PR #99) | ✓ #125 (578 tests with `dev`) | — #125 (with #154 and #161) | S4 #125 · #126 Kafka ratings (draft PR #155) |
+| `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | ✓ #125 (two shards) | ✓ #125 (`BookingReviewReadApi`, `RatingReadApi`) | ✓ #125 (PR #99) | ✓ #125 (578 tests with `dev`) | — #125 (with #154 and #161) | S4 #125 · #126 Kafka ratings (draft PR #155, reviewed 27 Dec) |
 | `shared`: errors, Redis, object storage, health, dev user | ✓ #26 | ✓ #59 (shared errors) | ✓ (`country`, #26) | n/a (support code, no `api` package) | ✓ #26 #29 | ✓ #26 | ✓ [#81 stack](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/81#issuecomment-7901091148) · [#29 default profile](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921) | ✓ #26 #29 #81 |
 
 ---
@@ -91,6 +91,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139 | Team 11's broker for the joint test and demo, over LAN; waits for their address, logins and test slot |
 | Seed-data loader | ✓ | #30 (PR #107), #122 (PR #143) | USD prices, Team 11's room and package IDs; test data only in `dev`; countries, currencies and cities are a migration, so every profile has them |
 | Backend and frontend Dockerfiles | ✓ | #81 (PR #95) | the stack runs the default profile |
+| One command for the full stack, with test data | … | #161 (PR #169) | for the joint test and the demo; waits for Minh. Guide: `docs/setup/full-stack.md` |
 | Partner (PP) stub inside the backend | ✓ | #72 (PR #93), #121 (PR #140) | search and booking use it in Sprint 3; on in every profile |
 | Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151) · fake PP #118, #119 (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #152 cancels and reads the outcomes. The stub stays the default |
 
@@ -121,7 +122,7 @@ is still open, with its card.
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
 - **Minh (26 Dec):** #114, #140, #141 and #150 merged. #70 and #142 are merged (27 Dec). Left comments on #116, #163 and #149 (two new points). Recheck #116, #149, #151, #152, #154 and #111 after fixes.
-- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99 and #156. Next: #155.
+- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99 and #156. #155 is reviewed; look again after Minh's fixes.
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".
