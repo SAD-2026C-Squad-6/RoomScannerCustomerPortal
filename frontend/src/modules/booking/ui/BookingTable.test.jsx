@@ -25,7 +25,7 @@ describe('BookingTable', () => {
   afterEach(() => {
     cleanup()
     resetBookingMocks()
-    useNotificationStore.getState().clear()
+    useNotificationStore.setState({ items: [] })
   })
 
   it('shows the three groups, two bookings in each', async () => {
