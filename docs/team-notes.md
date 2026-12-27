@@ -401,7 +401,8 @@ line extended (13 Dec paging, the open list).
   real Stripe payments, Team 11's broker). The room names are updated in #140 (26 Dec), except `StubBookingTest`, which comes with #151.
   - The four new quote fields and the name `quantityAvailable` are in #149 since 26 Dec.
 - [x] **Minh (#99):** ReviewController now uses ReviewWebInternalApi and DTOs. All seven module tests pass with #99, #142 and `dev` together (26 Dec).
-  Merge #99 before #156, because of the order of their migrations.
+  #99 merged before #156 on 27 Dec. [Docker checks for #125](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/125#issuecomment-8115588160) covered both shards on `dev`.
+  Repeat creation and My Bookings on merged `dev` after #154 and #161. So far that round trip used a temporary build with the partner stub.
 - [x] **Tài:** reply to Nhật Anh on his module-boundary findings (posted on card #102, 21 Dec): #74 goes ahead unchanged, option A with card #102
   (can he take it?), repositories stay in `repository/`, no Java Modules.
 - [x] **Account lookup for #88:** #96 provides one `AccountApi.emailOf` in every profile. A1 and A2 use their seeded addresses. The separate favourite race is still open.
