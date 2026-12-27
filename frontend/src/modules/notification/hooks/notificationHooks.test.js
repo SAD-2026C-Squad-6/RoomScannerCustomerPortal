@@ -109,6 +109,22 @@ describe('useNotifications', () => {
     expect(ids(hook).toSorted()).toEqual(['live', 'n1'])
   })
 
+  it('keeps a notice read when it was marked while an older answer was on its way', async () => {
+    const hook = await openInbox()
+    const older = gate()
+    server.use(
+      http.get('*/api/notifications', async () => {
+        await older.opened
+        return HttpResponse.json({ items: [{ notificationId: BOOKING, readAt: null }], nextCursor: null, total: 1 })
+      }),
+    )
+    act(() => hook.result.current.reload())
+    act(() => useNotificationStore.getState().markRead(BOOKING, '2026-12-12T09:00:00Z'))
+    older.open()
+    await waitFor(() => expect(hook.result.current.status).toBe('success'))
+    expect(hook.result.current.notifications).toEqual([{ notificationId: BOOKING, readAt: '2026-12-12T09:00:00Z' }])
+  })
+
   it('drops a late answer for the other view', async () => {
     const all = gate()
     let allAnswered = false

@@ -9,31 +9,38 @@ import { resetOnSessionChange } from './resetOnSessionChange'
 const isUnread = (notification) => notification.readAt == null
 const newestFirst = (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
 
+// Once we know that a notice was read, it stays read: an answer or a live notice from before that moment may still say
+// "unread". The times are kept apart from the list, because a read notice can leave the list (Unread) and come back.
+function keepRead(notices, known) {
+  const readTimes = { ...known }
+  const items = notices.map((notice) => {
+    const readAt = (readTimes[notice.notificationId] ??= notice.readAt ?? null)
+    return { ...notice, readAt }
+  })
+  return { items, readTimes }
+}
+
 export const useNotificationStore = create((set) => ({
   items: [],
+  readTimes: {}, // notificationId → readAt, or null while unread
   unreadCount: 0,
   eventsRemoved: 0, // how often removeEvents() ran: an answer that was asked for before it is out of date
   setUnreadCount: (unreadCount) => set({ unreadCount }), // the bell, before the inbox is opened
-  replaceAll: (items, unreadCount) => set({ items, unreadCount }),
+  clear: () => set({ items: [], readTimes: {}, unreadCount: 0 }),
+  replaceAll: (notices, unreadCount) => set((state) => ({ ...keepRead(notices, state.readTimes), unreadCount })),
   addPushed: (notification) =>
-    set((state) =>
-      state.items.some((n) => n.notificationId === notification.notificationId)
-        ? state
-        : {
-            items: [notification, ...state.items],
-            unreadCount: state.unreadCount + (isUnread(notification) ? 1 : 0),
-          },
-    ),
-  // Adds a page of the inbox to the notices we have: no notice twice, newest first. The page has the newer data, but a
-  // notice we know as read stays read. The bell's number stays: the page doesn't say how many are unread in total.
+    set((state) => {
+      if (state.items.some((n) => n.notificationId === notification.notificationId)) return state
+      const { items, readTimes } = keepRead([notification, ...state.items], state.readTimes)
+      return { items, readTimes, unreadCount: state.unreadCount + (isUnread(items[0]) ? 1 : 0) }
+    }),
+  // Adds a page of the inbox to the notices we have: no notice twice, newest first. The page has the newer data. The
+  // bell's number stays: the page doesn't say how many are unread in total.
   merge: (notices) =>
     set((state) => {
       const byId = new Map(state.items.map((n) => [n.notificationId, n]))
-      for (const notice of notices) {
-        const known = byId.get(notice.notificationId)
-        byId.set(notice.notificationId, { ...notice, readAt: known?.readAt ?? notice.readAt })
-      }
-      return { items: [...byId.values()].sort(newestFirst) }
+      for (const notice of notices) byId.set(notice.notificationId, notice)
+      return keepRead([...byId.values()].sort(newestFirst), state.readTimes)
     }),
   // Premium has ended: the backend hides the event notices too. The bell's number has to be asked again.
   removeEvents: () =>
@@ -43,12 +50,12 @@ export const useNotificationStore = create((set) => ({
   markRead: (notificationId, readAt = new Date().toISOString()) =>
     set((state) => {
       const target = state.items.find((n) => n.notificationId === notificationId)
-      if (!target || !isUnread(target)) return state
+      if (target && !isUnread(target)) return state
       return {
-        items: state.items.map((n) => (n.notificationId === notificationId ? { ...n, readAt } : n)),
-        unreadCount: Math.max(0, state.unreadCount - 1),
+        ...keepRead(state.items, { ...state.readTimes, [notificationId]: state.readTimes[notificationId] ?? readAt }),
+        unreadCount: Math.max(0, state.unreadCount - (target ? 1 : 0)),
       }
     }),
 }))
 
-resetOnSessionChange(() => useNotificationStore.getState().replaceAll([], 0))
+resetOnSessionChange(() => useNotificationStore.getState().clear())

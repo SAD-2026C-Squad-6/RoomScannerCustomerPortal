@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { useAuthStore } from './authStore'
 import { useNotificationStore } from './notificationStore'
 
 // Fixtures use the contract's Notification shape: readAt is a date-time, or null while unread.
@@ -6,7 +7,10 @@ const unread = { notificationId: 'n1', readAt: null }
 const alreadyRead = { notificationId: 'n2', readAt: '2026-12-10T08:00:00Z' }
 
 describe('notificationStore', () => {
-  beforeEach(() => useNotificationStore.getState().replaceAll([unread, alreadyRead], 1))
+  beforeEach(() => {
+    useNotificationStore.getState().clear()
+    useNotificationStore.getState().replaceAll([unread, alreadyRead], 1)
+  })
 
   it('lowers unreadCount once when an unread notice is marked read, and sets readAt', () => {
     useNotificationStore.getState().markRead('n1', '2026-12-12T09:00:00Z')
@@ -56,6 +60,36 @@ describe('notificationStore', () => {
     ])
     const readAt = Object.fromEntries(useNotificationStore.getState().items.map((n) => [n.notificationId, n.readAt]))
     expect(readAt).toEqual({ n1: '2026-12-12T09:00:00Z', n2: alreadyRead.readAt })
+  })
+
+  describe('after a notice was marked as read', () => {
+    const readAt = '2026-12-12T09:00:00Z'
+    const readAtOf = (id) => useNotificationStore.getState().items.find((n) => n.notificationId === id)?.readAt
+    beforeEach(() => useNotificationStore.getState().markRead('n1', readAt))
+
+    it('stays read when an older answer replaces the list', () => {
+      useNotificationStore.getState().replaceAll([unread], 0)
+      expect(readAtOf('n1')).toBe(readAt)
+    })
+
+    it('stays read when it had left the list and comes back with an older page', () => {
+      useNotificationStore.getState().replaceAll([], 0)
+      useNotificationStore.getState().merge([unread])
+      expect(readAtOf('n1')).toBe(readAt)
+    })
+
+    it('stays read, and does not raise the bell, when it had left the list and arrives live', () => {
+      useNotificationStore.getState().replaceAll([], 0)
+      useNotificationStore.getState().addPushed(unread)
+      expect(readAtOf('n1')).toBe(readAt)
+      expect(useNotificationStore.getState().unreadCount).toBe(0)
+    })
+
+    it('is forgotten when another customer signs in', () => {
+      useAuthStore.getState().setSession({ accessToken: 'another-customer', role: 'CUSTOMER' })
+      useNotificationStore.getState().merge([unread])
+      expect(readAtOf('n1')).toBeNull()
+    })
   })
 
   it('removes only the event notices', () => {
