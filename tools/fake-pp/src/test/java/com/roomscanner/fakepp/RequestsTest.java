@@ -45,7 +45,6 @@ class RequestsTest {
         JsonNode data = reply(first).path("data");
         assertThat(data.path("quoteId").asString()).startsWith("qte_fake_");
         assertThat(data.path("price").path("total").path("amount").asLong()).isEqualTo(28_800);
-        assertThat(data.path("availableQuantity").asInt()).isEqualTo(2);
         assertThat(data.path("quantityAvailable").asInt()).isEqualTo(2);
     }
 

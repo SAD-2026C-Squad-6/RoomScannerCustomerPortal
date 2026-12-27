@@ -42,8 +42,7 @@ class Catalogue {
     private static final String CURRENCY = "USD";
 
     private static final Map<String, String> AMENITY_WORDS = Map.of(
-            "wifi", "FREE_WIFI", "kitchen", "KITCHEN", "washing", "WASHING_MACHINE", "pets", "PETS_ALLOWED",
-            "bathroom", "PRIVATE_BATHROOM", "air", "AIR_CONDITIONING", "disabled", "DISABLED_FACILITIES");
+            "wifi", "FREE_WIFI", "kitchen", "KITCHEN", "washing", "WASHING_MACHINE", "pets", "PETS_ALLOWED");
     private static final Map<String, String> ROOM_TYPE_WORDS = Map.of(
             "bunk", "BUNK", "single", "SINGLE_TWIN", "twin", "SINGLE_TWIN", "double", "DOUBLE");
     private static final Map<String, String> PROVIDER_TYPE_WORDS = Map.of(
@@ -88,13 +87,9 @@ class Catalogue {
             Integer adults, Integer children, LocalDate checkIn, LocalDate checkOut) {
     }
 
-    /**
-     * The contract's quote (7a) plus what CP's client also reads: {@code quantityAvailable} next to the contract's
-     * {@code availableQuantity}, and the names and images CP copies into the order (contract change of 21 Dec).
-     */
+    /** The contract's quote (7a), with the names and images CP copies into the order (still open with Team 11). */
     record Quote(String quoteId, String roomId, String providerId, String providerName, String roomName,
-            String roomType, List<String> images, String timeZone, int nights, int availableQuantity,
-            int quantityAvailable, Price price, DiscountPolicy discountPolicy, Instant expiresAt) {
+            String roomType, List<String> images, String timeZone, int nights, int quantityAvailable, Price price, DiscountPolicy discountPolicy, Instant expiresAt) {
     }
 
     record Price(Money subtotal, Money discount, Money total) {
@@ -174,14 +169,13 @@ class Catalogue {
         if (modes.emptyResults() || !provider.cityId().equals(city.cityId()) || !wanted.allowsType(provider.type())) {
             return new RoomList(List.of(), null);
         }
-        List<Room> rooms = freeRooms(provider, wanted, request.checkIn(), request.checkOut());
-        Page page = Page.of(request.cursor(), request.pageSize(), rooms.size());
-        List<RoomListing> shown = rooms.subList(page.from(), page.to()).stream()
+        // cursor and pageSize are accepted but ignored: every matching room comes in one reply (contract §4).
+        List<RoomListing> shown = freeRooms(provider, wanted, request.checkIn(), request.checkOut()).stream()
                 .map(r -> new RoomListing(r.roomId(), branchOf(provider), r.name(),
                         stock.roomsLeft(r, request.checkIn(), request.checkOut()), usd(r.priceCents()),
                         List.of(imageOf(r)), r.amenities(), discountOf(r)))
                 .toList();
-        return new RoomList(shown, page.nextCursor());
+        return new RoomList(shown, null);
     }
 
     // ---- booking.quote.create
@@ -217,7 +211,7 @@ class Catalogue {
         long discount = applied.map(p -> discountOn(p, subtotal)).orElse(0L);
         Quote quote = new Quote("qte_fake_" + UUID.randomUUID().toString().substring(0, 8), room.roomId(),
                 provider.providerId(), provider.name(), room.name(), room.roomType(), List.of(imageOf(room)),
-                city.timeZone(), nights, left, left,
+                city.timeZone(), nights, left,
                 new Price(usd(subtotal), usd(discount), usd(subtotal - discount)),
                 applied.map(p -> new DiscountPolicy(p.packageId(), p.version())).orElse(null),
                 clock.instant().plus(QUOTE_LIFETIME));
@@ -279,8 +273,8 @@ class Catalogue {
 
         static Page of(String cursor, Integer pageSize, int total) {
             int size = pageSize == null ? DEFAULT_PAGE_SIZE : pageSize;
-            if (size < 1 || size > 100) {
-                throw PartnerFailure.invalid("pageSize must be from 1 to 100.");
+            if (size < 1 || size > 50) {
+                throw PartnerFailure.invalid("pageSize must be from 1 to 50.");
             }
             int from = Math.min(offset(cursor), total);
             int to = (int) Math.min(total, (long) from + size);

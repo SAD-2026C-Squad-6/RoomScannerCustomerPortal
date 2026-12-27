@@ -115,7 +115,7 @@ class CatalogueTest {
 
         assertThat(search.providers().getFirst().roomSummaries().getFirst().quantityAvailable()).isEqualTo(1);
         assertThat(rooms.rooms().getFirst().quantityAvailable()).isEqualTo(1);
-        assertThat(quote.availableQuantity()).isEqualTo(1);
+        assertThat(quote.quantityAvailable()).isEqualTo(1);
         assertCode(() -> catalogue.quote(quote(BONDI, BONDI_DOUBLE, "STANDARD", 2)), "INSUFFICIENT_AVAILABILITY");
     }
 
