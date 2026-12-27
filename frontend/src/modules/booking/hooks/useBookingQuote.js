@@ -8,6 +8,7 @@ import { bookingQuoteService } from '../services/bookingQuoteService'
 const MESSAGES = {
   INSUFFICIENT_AVAILABILITY: 'These rooms are no longer available for your dates.',
   PARTNER_TIMEOUT: 'The hotel did not answer in time. Please try again.',
+  PARTNER_UNAVAILABLE: 'The hotel cannot be reached right now. Please try again in a moment.',
 }
 
 const signatureOf = (values) => JSON.stringify(values)

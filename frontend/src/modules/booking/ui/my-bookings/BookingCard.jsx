@@ -8,10 +8,14 @@ import { isCancellable, returnPayoutLabel, statusLabel } from '../../constants/B
 // One booking row. Every booking can be viewed; the other button depends on the group the row is in:
 //   pendingActive → Request cancellation    notReviewed → Write review    past → none
 // It owns its cancel request (useCancelBooking) and opens the details modal.
+// onCancelRequested(): loads the list again.
 
-export function BookingCard({ booking, group, onWriteReview }) {
+export function BookingCard({ booking, group, onWriteReview, onCancelRequested }) {
   const [detailOpen, setDetailOpen] = useState(false)
-  const cancellation = useCancelBooking(booking.orderId)
+  const cancellation = useCancelBooking(booking.orderId, {
+    cancellationStatus: booking.cancellationStatus,
+    onRequested: onCancelRequested,
+  })
   const { text, tone } = statusLabel(booking.status)
   const payout = returnPayoutLabel(booking.returnPayoutStatus)
   const canCancel = group === 'pendingActive' && isCancellable(booking)
@@ -24,6 +28,7 @@ export function BookingCard({ booking, group, onWriteReview }) {
           <p className="m-0 font-heading text-xl leading-tight font-bold text-[var(--rs-heading)]">{booking.providerName}</p>
           <p className="m-0 text-sm text-gray-600">{booking.roomName}</p>
           {payout && <p className="m-0 text-xs text-gray-500">{`Return payout: ${payout}`}</p>}
+          {cancellation.isRefused && <p className="m-0 text-xs text-gray-500">The hotel refused the cancellation. The booking stays as it is.</p>}
         </div>
 
         <p className="m-0 text-sm md:text-center">{formatDateRange(booking.checkIn, booking.checkOut)}</p>
