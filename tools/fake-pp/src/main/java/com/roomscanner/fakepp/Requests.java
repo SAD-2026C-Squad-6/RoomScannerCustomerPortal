@@ -22,9 +22,8 @@ class Requests {
 
     private static final Logger log = LoggerFactory.getLogger(Requests.class);
 
-    /** Booking and event operations: they come with #118 part B. Until then CP waits and times out. */
-    static final Set<String> LATER = Set.of("booking.create", "booking.cancel", "booking.eligibility.get",
-            "event.favorited");
+    /** Its answer is an event.notification on cp.events, which comes with #119. Until then it gets no answer. */
+    static final Set<String> LATER = Set.of("event.favorited");
 
     /** What a request got. {@code reply} is empty when the fake doesn't answer. */
     record Handled(Request request, Optional<String> reply, boolean repeat) {
@@ -35,11 +34,13 @@ class Requests {
 
     private final Envelope envelope;
     private final Catalogue catalogue;
+    private final Bookings bookings;
     private final Map<String, Saved> replies = new ConcurrentHashMap<>();
 
-    Requests(Envelope envelope, Catalogue catalogue) {
+    Requests(Envelope envelope, Catalogue catalogue, Bookings bookings) {
         this.envelope = envelope;
         this.catalogue = catalogue;
+        this.bookings = bookings;
     }
 
     /** @throws IllegalArgumentException when the text isn't a request from CP; it can't be answered */
@@ -55,7 +56,7 @@ class Requests {
                     "messageId reused with a different body")), true);
         }
         if (LATER.contains(request.operation())) {
-            log.warn("FAKE PP: {} is not answered yet (it comes with #118 part B)", request.operation());
+            log.warn("FAKE PP: {} is not answered yet (it comes with #119)", request.operation());
             return new Handled(request, Optional.empty(), false);
         }
         String reply = answer(request);
@@ -84,6 +85,10 @@ class Requests {
                 case "catalogue.provider.get" ->
                         catalogue.providerRooms(envelope.body(request, Catalogue.SearchRequest.class));
                 case "booking.quote.create" -> catalogue.quote(envelope.body(request, Catalogue.QuoteRequest.class));
+                case "booking.create" -> bookings.create(envelope.body(request, Bookings.CreateRequest.class));
+                case "booking.cancel" -> bookings.cancel(envelope.body(request, Bookings.CancelRequest.class));
+                case "booking.eligibility.get" ->
+                        bookings.eligibility(envelope.body(request, Bookings.EligibilityRequest.class));
                 default -> throw PartnerFailure.invalid("Unknown operation.");
             };
             return envelope.reply(request, data);

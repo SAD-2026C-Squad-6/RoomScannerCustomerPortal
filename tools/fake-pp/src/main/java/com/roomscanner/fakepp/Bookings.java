@@ -1,0 +1,329 @@
+package com.roomscanner.fakepp;
+
+import com.roomscanner.fakepp.Catalogue.Money;
+import com.roomscanner.fakepp.Catalogue.Quote;
+import com.roomscanner.fakepp.Catalogue.QuoteRequest;
+import com.roomscanner.fakepp.Catalogue.SavedQuote;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+/**
+ * PP's bookings: {@code booking.create} (7c), {@code booking.cancel} (7d) and {@code booking.eligibility.get} (6c).
+ * Kept in memory, starting from the seeded bookings of {@link SeedBookings}.
+ *
+ * <p>The messages PP sends by itself (the receptionist's outcome, a rejection's outcome, the payout updates) come with
+ * #119. Until then a refused booking only gets its {@code ok: false} reply, and a cancellation's payout stays PENDING.
+ */
+@Component
+class Bookings {
+
+    private static final Logger log = LoggerFactory.getLogger(Bookings.class);
+    private static final DateTimeFormatter REF_DATE = DateTimeFormatter.BASIC_ISO_DATE;
+
+    // ---- Message bodies (the contract's field names)
+
+    record Payment(String paymentRef, Money amount, Instant paidAt) {
+    }
+
+    record CreateRequest(String cpOrderId, String quoteId, String customerId, String membershipTier, String roomId,
+            Integer quantity, Integer adults, Integer children, LocalDate checkIn, LocalDate checkOut,
+            Payment payment) {
+    }
+
+    record Inventory(int reserved) {
+    }
+
+    record Confirmation(String bookingRef, String cpOrderId, String bookingStatus, String paymentRef, long version,
+            Inventory inventory) {
+    }
+
+    record CancelRequest(String bookingRef, String cpOrderId, String customerId, String reason) {
+    }
+
+    record ReturnPayout(String payoutRef, String status, Money amount, String failureReason) {
+    }
+
+    record Cancellation(String bookingRef, String bookingStatus, String cancelledBy, Instant cancelledAt,
+            String originalPaymentRef, long version, ReturnPayout returnPayout) {
+    }
+
+    record EligibilityRequest(String bookingRef, String customerId) {
+    }
+
+    record Eligibility(String bookingRef, String customerId, String providerId, boolean eligible,
+            LocalDate eligibleFrom, String timeZone, String reason, Instant checkedAt) {
+    }
+
+    /** One booking as PP keeps it. Changed only inside {@link Requests#handle}, one request at a time. */
+    static final class Booking {
+        final String bookingRef;
+        final String cpOrderId;
+        final String customerId;
+        final String providerId;
+        final String roomId;
+        final String timeZone;
+        final LocalDate checkIn;
+        final LocalDate checkOut;
+        final int quantity;
+        final String paymentRef;
+        final Money paid;
+        String status;
+        long version;
+        String cancelledBy;
+        Instant cancelledAt;
+        ReturnPayout payout;
+
+        Booking(String bookingRef, String cpOrderId, String customerId, String providerId, String roomId,
+                String timeZone, LocalDate checkIn, LocalDate checkOut, int quantity, String paymentRef, Money paid,
+                String status, long version) {
+            this.bookingRef = bookingRef;
+            this.cpOrderId = cpOrderId;
+            this.customerId = customerId;
+            this.providerId = providerId;
+            this.roomId = roomId;
+            this.timeZone = timeZone;
+            this.checkIn = checkIn;
+            this.checkOut = checkOut;
+            this.quantity = quantity;
+            this.paymentRef = paymentRef;
+            this.paid = paid;
+            this.status = status;
+            this.version = version;
+        }
+
+        boolean active() {
+            return "PENDING_APPROVAL".equals(status) || "CONFIRMED".equals(status);
+        }
+
+        Stock.Held held() {
+            return new Stock.Held(roomId, checkIn, checkOut, quantity);
+        }
+
+        Cancellation cancellation() {
+            return new Cancellation(bookingRef, status, cancelledBy, cancelledAt, paymentRef, version, payout);
+        }
+    }
+
+    private final Catalogue catalogue;
+    private final Stock stock;
+    private final Modes modes;
+    private final Fixtures fixtures;
+    private final Clock clock;
+    private final Map<String, Booking> byRef = new ConcurrentHashMap<>();
+    // What each cpOrderId got, so the same order again is the same booking or the same refusal (7c).
+    private final Map<String, Confirmation> created = new ConcurrentHashMap<>();
+    private final Map<String, PartnerFailure> refused = new ConcurrentHashMap<>();
+    private final Map<String, SavedQuote> seedQuotes = new ConcurrentHashMap<>();
+    private final AtomicInteger number = new AtomicInteger();
+
+    @Autowired
+    Bookings(Catalogue catalogue, Stock stock, Modes modes, Fixtures fixtures, SeedBookings seed) {
+        this(catalogue, stock, modes, fixtures, seed, Clock.systemUTC());
+    }
+
+    Bookings(Catalogue catalogue, Stock stock, Modes modes, Fixtures fixtures, SeedBookings seed, Clock clock) {
+        this.catalogue = catalogue;
+        this.stock = stock;
+        this.modes = modes;
+        this.fixtures = fixtures;
+        this.clock = clock;
+        seed.load(this);
+    }
+
+    // ---- booking.create
+
+    Confirmation create(CreateRequest request) {
+        String orderId = text(request.cpOrderId(), "cpOrderId");
+        Confirmation earlier = created.get(orderId);
+        if (earlier != null) {
+            return earlier;
+        }
+        PartnerFailure earlierRefusal = refused.get(orderId);
+        if (earlierRefusal != null) {
+            throw earlierRefusal;
+        }
+        try {
+            Confirmation confirmation = book(request);
+            created.put(orderId, confirmation);
+            return confirmation;
+        } catch (PartnerFailure e) {
+            refused.put(orderId, e);
+            log.info("FAKE PP: booking for order {} refused with {}; its REJECTED outcome comes with #119", orderId,
+                    e.code());
+            throw e;
+        }
+    }
+
+    private Confirmation book(CreateRequest request) {
+        String forcedError = modes.takeCreateError();
+        if (forcedError != null) {
+            throw new PartnerFailure(forcedError, "Refused on purpose (create-error mode).");
+        }
+        SavedQuote saved = quote(text(request.quoteId(), "quoteId"))
+                .orElseThrow(() -> PartnerFailure.notFound("Unknown quote."));
+        Quote quote = saved.quote();
+        if (!matches(request, saved.request())) {
+            throw PartnerFailure.invalid("The booking does not match its quote.");
+        }
+        Payment payment = request.payment();
+        if (payment == null || payment.paidAt() == null || payment.amount() == null
+                || payment.paymentRef() == null || payment.paymentRef().isBlank()) {
+            throw PartnerFailure.invalid("payment needs paymentRef, amount and paidAt.");
+        }
+        // Paid in time counts, even if the message arrives late (plan §3).
+        if (payment.paidAt().isAfter(quote.expiresAt())) {
+            throw new PartnerFailure("QUOTE_EXPIRED", "The quote expired before the payment was made.");
+        }
+        if (!payment.amount().equals(quote.price().total())) {
+            throw new PartnerFailure("AMOUNT_MISMATCH", "The paid amount is not the quote total.");
+        }
+        Fixtures.Room room = room(quote.providerId(), quote.roomId());
+        if (stock.roomsLeft(room, request.checkIn(), request.checkOut()) < request.quantity()) {
+            throw new PartnerFailure("INSUFFICIENT_AVAILABILITY", "Requested quantity is unavailable.");
+        }
+        String ref = "bkg_%s_%04d".formatted(request.checkIn().format(REF_DATE), number.incrementAndGet());
+        Booking booking = new Booking(ref, request.cpOrderId(), request.customerId(), quote.providerId(),
+                quote.roomId(), quote.timeZone(), request.checkIn(), request.checkOut(), request.quantity(),
+                payment.paymentRef(), payment.amount(), "PENDING_APPROVAL", 1);
+        add(booking);
+        return confirmation(booking);
+    }
+
+    // ---- booking.cancel
+
+    Cancellation cancel(CancelRequest request) {
+        Booking booking = byRef.get(text(request.bookingRef(), "bookingRef"));
+        if (booking == null || !booking.cpOrderId.equals(request.cpOrderId())
+                || !booking.customerId.equals(request.customerId())) {
+            throw PartnerFailure.notFound("No such booking for this customer.");
+        }
+        if (request.reason() != null && request.reason().length() > 500) {
+            throw PartnerFailure.invalid("reason is at most 500 characters.");
+        }
+        if ("CANCELLED".equals(booking.status)) {
+            return booking.cancellation(); // already cancelled: the same answer again, nothing changes
+        }
+        if (!booking.active()) {
+            throw PartnerFailure.invalid("This booking can't be cancelled.");
+        }
+        if (!today(booking).isBefore(booking.checkIn)) {
+            throw new PartnerFailure("CANCELLATION_CLOSED", "The first stay day has started.");
+        }
+        booking.status = "CANCELLED";
+        booking.version++;
+        booking.cancelledBy = "CUSTOMER";
+        booking.cancelledAt = clock.instant();
+        booking.payout = new ReturnPayout(null, "PENDING", booking.paid, null);
+        stock.release(booking.held());
+        return booking.cancellation();
+    }
+
+    // ---- booking.eligibility.get
+
+    Eligibility eligibility(EligibilityRequest request) {
+        Booking booking = byRef.get(text(request.bookingRef(), "bookingRef"));
+        if (booking == null) {
+            throw PartnerFailure.notFound("Unknown bookingRef.");
+        }
+        String customerId = text(request.customerId(), "customerId");
+        String reason;
+        if (!booking.customerId.equals(customerId)) {
+            reason = "NOT_OWNER";
+        } else if ("CANCELLED".equals(booking.status)) {
+            reason = "BOOKING_CANCELLED";
+        } else if (!"CONFIRMED".equals(booking.status)) {
+            reason = "NOT_CONFIRMED";
+        } else if (today(booking).isBefore(booking.checkIn)) {
+            reason = "STAY_NOT_STARTED";
+        } else {
+            reason = null;
+        }
+        return new Eligibility(booking.bookingRef, customerId, booking.providerId, reason == null, booking.checkIn,
+                booking.timeZone, reason, clock.instant());
+    }
+
+    // ---- For the seed, the control page and the tests
+
+    void add(Booking booking) {
+        byRef.put(booking.bookingRef, booking);
+        if (booking.active()) {
+            stock.hold(booking.held());
+        }
+    }
+
+    void addCreated(String cpOrderId, Confirmation confirmation) {
+        created.put(cpOrderId, confirmation);
+    }
+
+    void addRefused(String cpOrderId, PartnerFailure refusal) {
+        refused.put(cpOrderId, refusal);
+    }
+
+    void addSeedQuote(SavedQuote quote) {
+        seedQuotes.put(quote.quote().quoteId(), quote);
+    }
+
+    Optional<Booking> find(String bookingRef) {
+        return Optional.ofNullable(byRef.get(bookingRef));
+    }
+
+    Collection<Booking> all() {
+        return byRef.values();
+    }
+
+    Fixtures.Room room(String providerId, String roomId) {
+        return fixtures.provider(providerId).stream()
+                .flatMap(p -> p.rooms().stream())
+                .filter(r -> r.roomId().equals(roomId))
+                .findFirst()
+                .orElseThrow(() -> PartnerFailure.notFound("Unknown room."));
+    }
+
+    static Confirmation confirmation(Booking booking) {
+        return new Confirmation(booking.bookingRef, booking.cpOrderId, booking.status, booking.paymentRef,
+                booking.version, new Inventory(booking.quantity));
+    }
+
+    // ---- Helpers
+
+    private Optional<SavedQuote> quote(String quoteId) {
+        return Optional.ofNullable(seedQuotes.get(quoteId)).or(() -> catalogue.savedQuote(quoteId));
+    }
+
+    /** The booking repeats what was quoted: customer, tier, room, quantity, guests and dates. */
+    private static boolean matches(CreateRequest booking, QuoteRequest quoted) {
+        return Objects.equals(booking.customerId(), quoted.customerId())
+                && Objects.equals(booking.membershipTier(), quoted.membershipTier())
+                && Objects.equals(booking.roomId(), quoted.roomId())
+                && Objects.equals(booking.quantity(), quoted.quantity())
+                && Objects.equals(booking.adults(), quoted.adults())
+                && Objects.equals(booking.children(), quoted.children())
+                && Objects.equals(booking.checkIn(), quoted.checkIn())
+                && Objects.equals(booking.checkOut(), quoted.checkOut());
+    }
+
+    /** "The first stay day has started" is midnight in the property's time zone (6c, 7d). */
+    private LocalDate today(Booking booking) {
+        return LocalDate.ofInstant(clock.instant(), ZoneId.of(booking.timeZone));
+    }
+
+    private static String text(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw PartnerFailure.invalid(field + " is required.");
+        }
+        return value;
+    }
+}

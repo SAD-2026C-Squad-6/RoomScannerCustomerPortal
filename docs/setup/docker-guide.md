@@ -348,9 +348,18 @@ docker compose logs -f fake-pp                   # one line per request: operati
 curl http://127.0.0.1:8099/fake/state           # the modes and what it has saved
 ```
 
-- **What it answers now (part A):** `catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get` and
-  `booking.quote.create`, with the providers and room ids of the backend stub, prices in US cents. Booking,
-  cancel, eligibility and `event.favorited` come with part B; until then those requests get no reply.
+- **What it answers:** `catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get`,
+  `booking.quote.create`, `booking.create`, `booking.cancel` and `booking.eligibility.get`, with the providers and
+  room ids of the backend stub, prices in US cents. `event.favorited` and the messages PP sends by itself (outcomes,
+  payouts, rating requests) come with #119; until then `event.favorited` gets no reply.
+- **The seeded bookings:** it already has CP's test-data orders (`bkg_seed_b04` … `bkg_seed_b46`, plan §8), dated
+  from the day D that CP's test data was loaded. If you start the fake on a later day, put CP's D in `infra/.env`:
+  `FAKE_PP_SEED_DATE=` the result of
+  `docker compose exec core-db psql -U cp -d cp_core -tAc "SELECT check_in - 45 FROM booking_order WHERE quote_id = 'qte_seed_b07'"`.
+  The control page shows the D in use (`/fake/state`) and one booking (`/fake/bookings/bkg_seed_b07`).
+- **A refused booking:** `POST /fake/mode?createError=not-found` (or `invalid-request`) refuses the next
+  `booking.create` only. `room b0000000-0000-4000-8000-000000000099` has one room, so booking it twice for the same
+  nights gives `INSUFFICIENT_AVAILABILITY`.
 - **Repeats:** the reply to each `messageId` is saved before it is sent. The same request again gets the same reply
   (a resent quote keeps its `quoteId`); the same `messageId` with another body gets `INVALID_REQUEST`.
 - **Misbehaving on purpose:** `curl -X POST "http://127.0.0.1:8099/fake/mode?reply=slow"`. `reply` is `normal`,

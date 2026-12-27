@@ -15,9 +15,13 @@ class RequestsTest {
              "quantity":1,"adults":2,"children":0,"checkIn":"2027-02-01","checkOut":"2027-02-03"}""";
 
     private final Envelope envelope = new Envelope(TestData.JSON, TestData.CLOCK);
-    private final Catalogue catalogue = new Catalogue(TestData.fixtures(), new Stock(),
-            new Modes("normal", false, "off"), TestData.CLOCK);
-    private final Requests requests = new Requests(envelope, catalogue);
+    private final Fixtures fixtures = TestData.fixtures();
+    private final Stock stock = new Stock();
+    private final Modes modes = new Modes("normal", false, "off");
+    private final Catalogue catalogue = new Catalogue(fixtures, stock, modes, TestData.CLOCK);
+    private final Bookings bookings = new Bookings(catalogue, stock, modes, fixtures,
+            new SeedBookings(fixtures, java.util.List.of(), "2027-01-10", TestData.CLOCK), TestData.CLOCK);
+    private final Requests requests = new Requests(envelope, catalogue, bookings);
 
     @Test
     void theReplyEchoesTheCorrelationIdInPpsEnvelope() {
@@ -83,8 +87,8 @@ class RequestsTest {
     }
 
     @Test
-    void bookingAndEventOperationsAreNotAnsweredYet() {
-        Handled handled = requests.handle(request("m7", "c7", "booking.create", "{}"));
+    void eventFavoritedIsNotAnsweredYet() {
+        Handled handled = requests.handle(request("m7", "c7", "event.favorited", "{}"));
 
         assertThat(handled.reply()).isEmpty();
         assertThat(requests.answered("m7")).isFalse();

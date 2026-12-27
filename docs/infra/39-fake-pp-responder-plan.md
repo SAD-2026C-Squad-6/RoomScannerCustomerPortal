@@ -13,10 +13,11 @@ CP side alone.
 **What it is not:** proof of integration with Team 11 (#38 says so too). It replaces PP on Kafka only; the REST
 fallback is not covered. It is used until the Sprint 4 end-to-end test and kept afterwards for local work.
 
-**Status (27 Dec, #118):** built in two parts. **Part A** (this PR): the app in `tools/fake-pp/`, the Compose service
+**Status (27 Dec, #118):** built in two parts. **Part A** (PR #180): the app in `tools/fake-pp/`, the Compose service
 under the `fake-pp` profile, the envelope and the replay rule, the §3 catalogue operations and the quote, the §6 reply
-modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (#118 follow-up and #119): `booking.create`,
-`booking.cancel`, `booking.eligibility.get`, `event.favorited`, the PP → CP messages of §4 and §5 and the #32 bookings.
+modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (the second #118 PR): `booking.create`,
+`booking.cancel`, `booking.eligibility.get`, the §6 `create-error` mode and the §8 bookings, dated from
+`FAKE_PP_SEED_DATE`. **#119:** `event.favorited`, the PP → CP messages of §4 and §5 and the other §6 modes.
 Fixtures follow Team 11's answer B1 (21 Dec) and the backend stub: their room ids and USD prices, not the
 `room-saigon-river-twin` names of §8.
 
