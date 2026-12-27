@@ -11,6 +11,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.eventnotification.api.DueFavorite;
 import com.roomscanner.cp.eventnotification.api.EventStatus;
 import com.roomscanner.cp.eventnotification.dto.CreateEventRequest;
 import com.roomscanner.cp.eventnotification.dto.EventPage;
@@ -189,6 +190,57 @@ class EventServiceTest {
         assertThat(events.findNotifiable(favorite, NOW)).isEmpty();
     }
 
+    @Test
+    void aClaimedReminderIsFreeAgainAfterFiveMinutesUnlessItWasSent() {
+        UUID favorite = events.favorite(PREMIUM, soon("Soon").eventId()).favorite().favoriteId();
+
+        assertThat(events.claimDueFavorites(NOW, 10)).singleElement() // already due, so at once
+                .satisfies(due -> assertThat(due.favoriteId()).isEqualTo(favorite));
+        assertThat(events.claimDueFavorites(NOW.plusSeconds(299), 10)).isEmpty();
+        assertThat(events.claimDueFavorites(NOW.plusSeconds(300), 10)).hasSize(1);
+
+        events.markNotified(favorite, NOW.plusSeconds(301));
+        assertThat(events.claimDueFavorites(NOW.plusSeconds(900), 10)).isEmpty();
+    }
+
+    @Test
+    void anEditEndsTheClaimSoTheReminderForTheNewTimeStillGoesOut() {
+        UUID event = soon("Soon").eventId();
+        UUID favorite = events.favorite(PREMIUM, event).favorite().favoriteId();
+        assertThat(events.claimDueFavorites(NOW, 10)).hasSize(1);
+
+        events.update(event, edit(1, "Main gate", null, null)); // while the first reminder is being sent
+        events.markNotified(favorite, NOW);
+
+        assertThat(events.claimDueFavorites(NOW, 10)).singleElement()
+                .satisfies(due -> assertThat(due.eventVersion()).isEqualTo(due.scheduledEventVersion()).isEqualTo(2));
+    }
+
+    @Test
+    void cancelledAndEndedEventsAreNotClaimed() {
+        EventResponse cancelled = soon("Cancelled");
+        events.favorite(PREMIUM, cancelled.eventId());
+        events.update(cancelled.eventId(), edit(1, null, null, EventStatus.CANCELLED));
+        EventResponse ending = soon("Ending");
+        events.favorite(PREMIUM, ending.eventId());
+
+        assertThat(events.claimDueFavorites(ending.endsAt(), 10)).isEmpty();
+        assertThat(events.claimDueFavorites(ending.endsAt().minusSeconds(1), 10)).singleElement()
+                .satisfies(due -> assertThat(due.eventId()).isEqualTo(ending.eventId()));
+    }
+
+    // A favourite that is never sent (Premium has ended) must not take the place of the others in every round.
+    @Test
+    void neverClaimedRemindersComeBeforeTheOnesThatWereTriedAlready() {
+        UUID tried = events.favorite(PREMIUM, soon("Tried").eventId()).favorite().favoriteId();
+        assertThat(events.claimDueFavorites(NOW, 1)).hasSize(1);
+        UUID fresh = events.favorite(PREMIUM, soon("Fresh").eventId()).favorite().favoriteId();
+
+        Instant later = NOW.plusSeconds(300);
+        assertThat(events.claimDueFavorites(later, 1)).extracting(DueFavorite::favoriteId).containsExactly(fresh);
+        assertThat(events.claimDueFavorites(later, 1)).extracting(DueFavorite::favoriteId).containsExactly(tried);
+    }
+
     // #111: Notifications calls this inside its save transaction, so an admin edit must wait until the notice is saved.
     @Test
     void aNotifiableFavouriteKeepsTheEventLockedAgainstEdits() {
@@ -200,6 +252,11 @@ class EventServiceTest {
         assertThat(checking.findNotifiable(favorite, NOW)).isPresent();
         verify(watched).findForShare(event);
         verify(watched, never()).find(event);
+    }
+
+    // Starts in 10 days, so the reminder of a new favourite is due at once.
+    private EventResponse soon(String name) {
+        return create(name, "VN-HCM", NOW.plus(Duration.ofDays(10)), NOW.plus(Duration.ofDays(11)));
     }
 
     // 12 April 2027, 00:00 in Vietnam.

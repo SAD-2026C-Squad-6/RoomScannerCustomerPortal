@@ -201,7 +201,7 @@ class PaymentServiceTest extends PaymentTestBase {
 
         assertCode(409, "ALREADY_PAID", () -> pay(key));
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
-        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderStatus(order)).isEqualTo("SENT");
     }
 
     @Test
@@ -283,7 +283,7 @@ class PaymentServiceTest extends PaymentTestBase {
         // The booking's page is paid: only the order is settled.
         stripe.pay("cs_test_" + premiumKey(), "pi_t_1", 12_600, Instant.now());
         assertCode(409, "ALREADY_PAID", () -> pay(premiumKey()));
-        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderStatus(order)).isEqualTo("SENT");
         assertAlreadyUsed(() -> payPremium(subscription));
         assertThat(purchase(subscription)).isEqualTo("PENDING_PAYMENT");
         assertThat(stripe.opened).hasSize(1);

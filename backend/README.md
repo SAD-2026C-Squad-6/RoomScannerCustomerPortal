@@ -44,7 +44,8 @@ throwaway PostgreSQL in Docker for you. Redis and the object store will show `DO
 
 In the `dev` profile, Flyway also loads the test data in
 [src/main/resources/db/seed/core/](src/main/resources/db/seed/core/): accounts, bookings, events, notifications.
-Any other profile loads only the tables and the lists that every profile needs: countries, currencies and cities
+The `test-data` profile loads the same data without the rest of `dev`, for the joint test and the demo
+([the full setup](../docs/setup/full-stack.md)). Any other profile loads only the tables and the lists that every profile needs: countries, currencies and cities
 (migration `V202612181500__reference_data.sql`).
 
 ```bash
@@ -58,8 +59,10 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 - **In `dev` you are already signed in as `liv.parker@example.com`.** Real login comes with #82.
 - **Dates count from the day of loading** and get old, and rows that already exist are never updated. To start fresh, run
   `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
+- **Reviews** are loaded too when the `reviews` profile is also on: 34 reviews on the two review shards
+  ([seed/review-shard/](src/main/resources/db/seed/review-shard/)). How to start it: [reviews setup](../docs/setup/reviews.md).
 - **Changing a seed file:** give every row a fixed id and end every `INSERT` with `ON CONFLICT DO NOTHING`. Then change the
-  numbers in `SeedDataTest` too.
+  numbers in `SeedDataTest` too (`ReviewSeedTest` for the reviews).
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 
@@ -120,6 +123,56 @@ answer `502 PAYMENT_GATEWAY_UNAVAILABLE`.
 A page closes when the 15-minute price hold ends (Premium: 30 minutes). If `stripe listen` was off, the backend asks Stripe
 itself at that moment, so a paid booking is still recorded. How it works:
 [79-pr2-stripe-plan.md](../docs/backend/79-pr2-stripe-plan.md) §3.
+
+## Try a booking over Kafka
+
+**Without Kafka.** Nothing to set up: our stub answers for the Provider Portal (PP). Book a room, pay, and the booking waits
+for approval. The stub forgets its quotes when the backend stops, so pay before you restart it. If the backend stops right after
+a payment, before the stub has answered, that order keeps waiting for good: the stub saves no message, so there is nothing to
+send again and the step for `UNKNOWN` below doesn't help. Book again. This can't happen with Kafka (below), where the message is
+saved together with the payment, so the joint test and the demo always run with Kafka.
+
+**With the local broker.** Our messages really go over Kafka, but until the fake PP (#118) is ready nobody answers them, not
+even the question for the price. So for now you can only watch them; `KafkaBookingTest` plays PP and shows the whole way.
+
+1. Start the data stores and the broker, in `infra/`:
+   ```bash
+   docker compose --profile kafka up -d core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init kafka-local-init
+   ```
+2. Start the backend against it:
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE = "dev"
+   $env:CP_KAFKA_ENABLED = "true"
+   $env:CP_PARTNER_CLIENT = "kafka"
+   .\mvnw.cmd spring-boot:run
+   ```
+3. Watch what we send to PP, in `infra/`:
+   ```bash
+   docker compose exec kafka-local kafka-console-consumer --bootstrap-server localhost:9092 --topic pp.requests --from-beginning
+   ```
+
+A paid booking is sent within a second. Without an answer it is sent again after 6, 3 and 9 seconds, then every minute, 64
+times in all, always as the same message. If you killed the backend instead of stopping it with Ctrl+C, it reads answers only
+after 45 seconds: Kafka first waits for the old one. While Kafka itself is down, a booking waits and loses no try.
+
+**When an order becomes `UNKNOWN`,** the customer has paid, but we don't know if PP booked the rooms. The log says so, with the
+reason. `kafka_request` shows which of the two happened:
+
+- `FAILED`: PP never answered.
+- `REPLIED`: PP answered, but we couldn't use the answer (a wrong version, another payment, not the rooms that were paid, a
+  number that isn't a whole number, or no `ok`).
+  When we could read it, it is kept in `booking_command.response_snapshot`.
+
+Never reset the database for this: it would lose a paid order. Ask PP first, so that they can repair their side. Then send the
+same message once more. It has the same ids, so PP can't book twice, and a good answer settles the order as usual:
+
+```sql
+UPDATE kafka_request SET status = 'PENDING', replied_at = NULL, next_retry_at = now(), attempt_count = 63
+WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status IN ('FAILED', 'REPLIED')
+  AND EXISTS (SELECT 1 FROM booking_order WHERE order_id = aggregate_key::uuid AND status = 'UNKNOWN');
+```
+
+How it works: [117-pr3-booking-command-plan.md](../docs/backend/117-pr3-booking-command-plan.md) §3.
 
 ## Build and test
 
@@ -207,9 +260,10 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
   The timestamp keeps versions unique when several people add migrations on different branches.
 - **Never edit a migration after it's merged to `dev`**: Flyway checks each file's checksum and stops if an
   applied one changed. Add a new migration instead.
-- Column names and types follow the data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`).
+- Column names and types follow the data dictionary (`docs/diagram/m2_diagram/ERD docs/CP-data-dictionary.md`).
   For `char(n)` columns add `@JdbcTypeCode(SqlTypes.CHAR)` on the entity field (see `Country`).
-- Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` loads.
+- Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` and
+  `test-data` load.
 - The review shards have their own databases and are opened by the review module (BE-M07), not here.
 
 ## Redis and the object store

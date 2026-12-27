@@ -3,6 +3,8 @@ package com.roomscanner.cp.shared.partner.kafka;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * The real {@link PartnerClient}: asks Team 11's Provider Portal over Kafka ({@code cp.partner.client=kafka}). The
- * bodies are those of {@code Team12_API_Contract_External.md} §4 and 7a.
+ * bodies are those of {@code Team12_API_Contract_External.md} §4, 7a and 7c.
  */
 @Component
 @ConditionalOnProperty(name = "cp.partner.client", havingValue = "kafka")
@@ -39,14 +41,17 @@ class KafkaPartnerClient implements PartnerClient {
     }
 
     private final PartnerCalls partner;
+    private final BookingMessages bookings;
     private final ObjectMapper json;
 
-    KafkaPartnerClient(ObjectProvider<PartnerCalls> partner, ObjectMapper json) {
+    KafkaPartnerClient(ObjectProvider<PartnerCalls> partner, ObjectProvider<BookingMessages> bookings,
+            ObjectMapper json) {
         this.partner = partner.getIfAvailable();
-        this.json = json;
         if (this.partner == null) {
             throw new IllegalStateException("CP_PARTNER_CLIENT=kafka also needs CP_KAFKA_ENABLED=true.");
         }
+        this.bookings = bookings.getObject();
+        this.json = json;
     }
 
     @Override
@@ -71,10 +76,9 @@ class KafkaPartnerClient implements PartnerClient {
         return ask("booking.quote.create", QUOTE, request, Quote.class, AnswerCheck::quote);
     }
 
-    /** A paid booking must never depend on someone waiting: it is saved with the payment and sent from there. */
     @Override
-    public BookingConfirmation createBooking(BookingRequest request) {
-        throw new UnsupportedOperationException("Bookings over Kafka come with #117 part 3.");
+    public Optional<UUID> sendBooking(BookingRequest request) {
+        return Optional.of(bookings.save(request));
     }
 
     /** @param check refuses an answer that breaks the contract; the customer then gets "PP is broken" (502) */

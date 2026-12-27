@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sat 26 Dec 2026 (PRs #114, #140, #141, #146, #147, #150, #153, #157, #158 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sun 27 Dec 2026 (27 Dec: PRs #70, #99, #142, #156, #160, #165, #166, #167 and #168; 26 Dec: PRs #114, #140, #141, #146, #147, #150, #153, #157, #158, #162 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -184,11 +184,11 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #30 | Seed-data loader (Flyway dev location; the plan #32 is merged) (PR #107) | Sat 19 Dec | Review ✓ 21 Dec (1 fix: the lists became a migration; approved) | | | **Do** ✓ 21 Dec |
-| #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** ✓ 21 Dec (they line up; no follow-up needed) | | |
+| #29 | Dev fake user: follow-up **only if** A1 and the seed don't line up (PR #67 merged) | Sat 19 Dec | Review | **Do** ✓ 21 Dec (they line up; no follow-up needed) · [Docker](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921) | | |
 | #37 | Kafka freeze: Team 11's written answer, then merge PR #66 | Wed 16 Dec | **Do** | Review | | |
 | #38 | Kafka hosting: §8 filled with Team 11's answers (PR #98); the joint test is card #139 | Mon 21 Dec | Review ✓ 24 Dec (checked against contract lock 2, #66 and Team 11's answers) | **Do** ✓ 24 Dec | | |
 | #44 | Sprint 2 design PR (#56): merged 19 Dec; its build card is #87 below (#43 merged 16 Dec, #45 merged 18 Dec) | Thu 17 Dec | Review ✓ 18 Dec (lead review; merged `dev` in to fix a conflict) | | **Do** ✓ 19 Dec | Review ✓ 18 Dec |
-| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11): Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/archive/team11/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review | | |
+| PR #70 | Contract lock 1 (consistency fixes, plain words for Team 11), merged 27 Dec: Minh reviews; then copy the contract files to `SharedDocumentation` and send Team 11 the questions file (`docs/archive/team11/team11-qna-questions-note.md`) | Thu 17 Dec | **Do** | Review ✓ 26 Dec (approved [#70](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/70#pullrequestreview-6515741455)) | | |
 
 #### New build cards (#71 – #89)
 
@@ -199,19 +199,19 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #73 | Interface stubs: `PremiumApi`, `EventApi` (Premium & events, part A) (PR #92) | Thu 17 Dec | Review ✓ 18 Dec (approved; 4 small points moved to #84) | | **Do** ✓ 18 Dec | |
 | #74 | Interface stubs: `NotificationApi`, push and email (PR #104) | Thu 17 Dec | Lead check ✓ 20 Dec | Review ✓ 21 Dec (approved) | | **Do** ✓ 21 Dec |
 | #75 | Migrations: bookingpayment and shared tables, plus `kafka_request` and `core_outbox` (shared Flyway order, team rules §2) (PR #103, with #77) | Fri 18 Dec | **Do** ✓ 21 Dec | Review ✓ 21 Dec (approved; quote checks moved to #79) | | |
-| #76 | Migrations: account and customer tables (review shards optional) (PR #91) | Fri 18 Dec | Review ✓ 20 Dec (approved; 5 small points moved to Sprint 4) | **Do** ✓ 20 Dec | | |
+| #76 | Migrations: account and customer tables (review shards optional) (PR #91; follow-up PR #156, names for the checks, approved by Tài, merged 27 Dec) | Fri 18 Dec | Review ✓ 20 Dec (approved; 5 small points moved to Sprint 4) | **Do** ✓ 20 Dec | | |
 | #77 | Migrations: premium and events tables (two slots in the shared Flyway order: `premium_subscription` before `payment_attempt`, events after `city`) (PR #103, with #75) | Fri 18 Dec | **Do** ✓ 21 Dec | | | Review ✓ 21 Dec (comment review, no blockers) |
 | #78 | Migrations: notification tables (the last slot: points at orders, subscriptions and events) (PR #105) | Fri 18 Dec | Lead check ✓ 20 Dec | Review ✓ 21 Dec (approved) | | **Do** ✓ 21 Dec |
-| #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) (PR #95; follow-up PR #157, nginx version, merged 26 Dec) | Sat 19 Dec | Lead check ✓ 20 Dec (ran the stack) | **Do** ✓ 21 Dec | Review ✓ 20 Dec (ran it in Compose; nginx pin suggested) | |
+| #81 | Backend and frontend Dockerfiles in Compose (every card needs them for Deployment; sets up the #38 test) (PR #95; follow-ups PR #157, nginx version, merged 26 Dec, and PR #168, how to update it, approved by Tài, merged 27 Dec) | Sat 19 Dec | Lead check ✓ 20 Dec (ran the stack) | **Do** ✓ 21 Dec · [Docker](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/81#issuecomment-7901091148) | Review ✓ 20 Dec (ran it in Compose; nginx pin suggested) | |
 | #84 | Premium subscriptions (Premium & events, part B) (PR #112) | Sat 19 Dec | Review ✓ 22 Dec (two rounds; 217 tests merged with `dev`); merged 23 Dec | | **Do** ✓ 23 Dec | |
 | #79 | Booking & payment core: quote, order, Stripe payment + webhook, booking command (PP stub), My Bookings (hand-off to the #43 / #45 pages). Split in 3 PRs: part 1 orders + My Bookings (PR #114, opened 22 Dec, merged 26 Dec), part 2 Stripe, part 3 booking command (both in Sprint 4) | Sun 20 Dec | **Do** (part 1 ✓ 26 Dec) | Review (BE) ✓ 26 Dec (approved) | Review (FE) ✓ 26 Dec (approved) | |
 | #80 | Search backend: cities, search, provider rooms (PP stub from #72; real `timeZoneOf`) (PR #110) | Sun 20 Dec | Lead check ✓ 21 Dec; merged 25 Dec | Review ✓ 25 Dec (three rounds; 291 tests with `dev`) | | **Do** ✓ 25 Dec |
-| #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) (PR #96; follow-up PR #158, approved by Tài, merged 26 Dec) | Sun 20 Dec | Review (BE) ✓ 22 Dec (two review rounds; 199 tests merged with `dev`); merged 23 Dec | **Do** ✓ 23 Dec | Review (FE) ✓ 22 Dec (approved; #115 handles `AUTH_RATE_LIMITED`) | |
-| #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) (PR #97; follow-up PR #153, approved by Edward, merged 26 Dec) | Sun 20 Dec | Review (BE) ✓ 24 Dec (approved) | **Do** ✓ 24 Dec | Review (FE) ✓ 24 Dec (approved) | |
+| #82 | Account + security: register, activate, login, logout, refresh cookie, lockout (hand-off to the #44 pages) (PR #96; follow-up PR #158, approved by Tài, merged 26 Dec; resend activation PR #159, approved by Tài, merged 28 Dec) | Sun 20 Dec | Review (BE) ✓ 22 Dec (two review rounds; 199 tests merged with `dev`); merged 23 Dec | **Do** ✓ 23 Dec · [Docker](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/82#issuecomment-7998383699) | Review (FE) ✓ 22 Dec (approved; #115 handles `AUTH_RATE_LIMITED`) | |
+| #83 | Profile backend: view, edit, avatar (gap found 16 Dec; in Minh's account module; hand-off to the #87 pages) (PR #97; follow-ups PR #153, approved by Edward, merged 26 Dec, and PR #167, approved by Tài, merged 27 Dec) | Sun 20 Dec | Review (BE) ✓ 24 Dec (approved) | **Do** ✓ 24 Dec · [Docker](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/83#issuecomment-8068349793) | Review (FE) ✓ 24 Dec (approved) | |
 | #85 | Events, favourites and admin events (Premium & events, part C; admin events moves to Sprint 4 first if late) (PR #113) | Sun 20 Dec | Review (BE) ✓ 22 Dec; synced with `dev` and re-approved ✓ 24 Dec (235 tests) | | **Do** ✓ 24 Dec | Review ✓ 24 Dec (approved) |
 | #86 | Payment and Premium pages (#43 plan): Premium on the real backend, booking payment on MSW mocks (PR #109) | Sun 20 Dec | Lead check ✓ 21 Dec; merger fix ✓ 22 Dec (`dev` merged in, re-approved) | | **Do** ✓ 22 Dec | Review ✓ 21 Dec (changes requested, then approved) |
 | #87 | Account pages and layout (#44 plan) + cookie / CSRF sessions (PR #108); follow-up: `429 AUTH_RATE_LIMITED` from #82 (PR #115) | Sun 20 Dec | Lead check ✓ 21 Dec; #115 lead check ✓ 22 Dec (279 tests with `dev`), merged 23 Dec | | **Do** ✓ 22 Dec; #115 ✓ 23 Dec | Review ✓ 21 Dec (CSRF refresh fix asked, then approved); #115 ✓ 23 Dec (approved) |
-| #88 | Notifications core: inbox, mark as read, Mailtrap emails | Sun 20 Dec | | Review | | **Do** |
+| #88 | Notifications core: inbox, mark as read, Mailtrap emails | Sun 20 Dec | | Review ✓ 27 Dec (approved; comments on [#111](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/111#pullrequestreview-6508302522)) | | **Do** ✓ 27 Dec |
 | #89 | Search, booking and My Bookings pages (#45 plan): the code on the #45 branch plus the §8 changes in `docs/frontend/search-booking-pages.md` (PR #94) | Sun 20 Dec | Lead check ✓ 20 Dec | | Review ✓ 20 Dec | **Do** ✓ 21 Dec (Deployment in Sprint 4, after #80) |
 | #13, #2 | Sprint review / retro minutes, stand-up minutes | each meeting | **Do** | **Do** | | |
 
@@ -246,31 +246,32 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #79 | Booking & payment core, part 2: Stripe payment, webhook, real `paySubscription`, the 5-minute sweep (carried; 2) (PR #150, merged 26 Dec) | Mon 28 Dec | **Do** ✓ 26 Dec | Review (BE) ✓ 26 Dec, approved | Review (FE) ✓ 26 Dec, approved | |
-| #117 | Partner link over Kafka: partner client replacing the PP stub, with the booking command (#79 part 3) (3) (PR #141 setup, merged 26 Dec; PR #149 search, rooms and quotes, and PR #151 paid bookings, in review) | Mon 28 Dec | **Do** (part 1 ✓ 26 Dec) | Review (part 1 ✓ 26 Dec, approved) | | |
-| #118 | Fake PP responder, part 1: answers CP's requests (2) | Mon 28 Dec | Review | | **Do** | |
-| #119 | Fake PP responder, part 2: PP's own messages to CP (2) | Mon 28 Dec | Review | | **Do** | |
-| #120 | Booking outcomes, cancellation and return payouts (2) (PR #152, in review) | Mon 28 Dec | **Do** | Review | | |
+| #117 | Partner link over Kafka: partner client replacing the PP stub, with the booking command (#79 part 3) (3) (PR #141 setup, merged 26 Dec; PR #149 search, rooms and quotes, PR #151 paid bookings and PR #170, a small fix in the reader, merged 27 Dec; PR #176, orders without names in the quote, in review) | Mon 28 Dec | **Do** (#141 ✓ 26 Dec; #149, #151, #170 ✓ 27 Dec) | Review (#141 ✓ 26 Dec; #149, #151, #170 ✓ 27 Dec) · comments on [#149](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/149#pullrequestreview-6508452805) and [#151](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/151#pullrequestreview-6508480368) (25 Dec), [#176](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/176#pullrequestreview-6520768742) (27 Dec, two points) | | |
+| #118 | Fake PP responder, part 1: answers CP's requests (2) (PR #180 merged 27 Dec; PR #181 in review) | Mon 28 Dec | Review (PR #180 ✓ 27 Dec, approved, five small points for #181; [#181](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/181#pullrequestreview-6521092639): six points, 27 Dec) | | **Do** (part A ✓ 27 Dec) | |
+| #119 | Fake PP responder, part 2: PP's own messages to CP (2) (PR #182, in review) | Mon 28 Dec | Review ([#182](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/182#pullrequestreview-6521136929): four points, 27 Dec) | | **Do** … | |
+| #120 | Booking outcomes, cancellation and return payouts (2) (PR #152, in review; the page side in PR #172 by Edward, merged 27 Dec) | Mon 28 Dec | **Do** | Review ✓ 25 Dec (comments on [#152](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/152#pullrequestreview-6508502186)), again [27 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/152#pullrequestreview-6520729664) (three points) | | |
 | #121 | USD prices, Team 11's room and package IDs, four amenities: PP stub and contract (1) (PR #140) | Mon 28 Dec | **Do** ✓ 26 Dec | Review ✓ 26 Dec (approved) | | |
 | #122 | USD prices and four amenities: seed and search pages (1) (PR #143) | Mon 28 Dec | Lead check ✓ 24 Dec | | Review ✓ 24 Dec (approved) | **Do** ✓ 24 Dec |
 | #123 | USD prices: payment and Premium pages (1) (PR #148; follow-up PR #164, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 25 Dec | Review ✓ 25 Dec (approved) |
-| #124 | Premium-expiry daily job (1) | Mon 28 Dec | Review | | **Do** | |
-| #125 | Review module: write, edit, delete, my reviews, rating stats (3) | Mon 28 Dec | Review (BE) | **Do** | | Review (FE) |
-| #126 | Rating requests over Kafka (1) | Mon 28 Dec | Review | **Do** | | |
-| #127 | Review ↔ My Bookings, backend, and the question "may this customer review?" to Team 11 (2) (PR #154, in review) | Mon 28 Dec | **Do** | Review | | |
-| #128 | Google sign-in, with the Google Cloud setup (3) | Mon 28 Dec | Review (BE) | **Do** | Review (FE) | |
-| #129 | WebSocket live notices, backend (2) | Mon 28 Dec | | **Do** | | Review |
-| #130 | WebSocket live notices, frontend (1) | Mon 28 Dec | | Review | | **Do** |
-| #131 | M2 API contract final: contract lock 2 (PR #116) (1) | Thu 31 Dec | **Do** | Review | | |
+| #124 | Premium-expiry job, every hour (1) (PR #179) | Mon 28 Dec | Review ✓ 27 Dec ([approved](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/179#pullrequestreview-6521233287)) | | **Do** ✓ 27 Dec | |
+| #125 | Review module: write, edit, delete, my reviews, rating stats (3) (PR #99) | Mon 28 Dec | Review (BE) ✓ 27 Dec (approved) | **Do** ✓ 27 Dec | | Review (FE) ✓ 27 Dec (approved) |
+| #126 | Rating requests over Kafka (1) | Mon 28 Dec | Review ✓ 27 Dec (approved; comments on [#155](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/155#pullrequestreview-6518851270)) | **Do** ✓ 27 Dec (PR #155) | | |
+| #127 | Review ↔ My Bookings, backend, and the question "may this customer review?" to Team 11 (2) (PR #154, in review) | Mon 28 Dec | **Do** | Review ✓ 25 Dec (comments on [#154](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/154#pullrequestreview-6508669463)), again [27 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/154#pullrequestreview-6520754294) (one point) | | |
+| #128 | Google sign-in, with the Google Cloud setup (3) | Mon 28 Dec | Review (BE) | **Do** … (draft PR #100) | Review (FE) | |
+| #129 | WebSocket live notices, backend (2) | Mon 28 Dec | | **Do** … (draft PR #101) | | Review |
+| #130 | WebSocket live notices, frontend (1) (PR #171, in review; the 60-second Premium check comes in a second PR) | Mon 28 Dec | Lead check ✓ 27 Dec ([comment](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/171#issuecomment-8120626863)) | Review ([three points on #171](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/171), 27 Dec) | | **Do** … |
+| #131 | M2 API contract final: contract lock 2 (PR #116) and clean-up (PR #163), merged 27 Dec; the last answers of Team 11 are open (1) | Thu 31 Dec | **Do** ✓ 27 Dec (both PRs) | Review ✓ 27 Dec (approved; 26 Dec comments on [#116](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/116#pullrequestreview-6515748122) and [#163](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/163#pullrequestreview-6515742382)) | | |
 | #132 | Event notices over Kafka (2) | Mon 28 Dec | Review | | **Do** | |
-| #133 | Booking payment pages on the real backend (1) | Mon 28 Dec | | | **Do** | Review |
+| #133 | Booking payment pages on the real backend (1) (PR #178) | Mon 28 Dec | Fixed the four points and approved the last version ✓ 27 Dec | | **Do** ✓ 27 Dec | Review ✓ 27 Dec (approved, four small points) |
 | #134 | Admin events page (1) | Mon 28 Dec | | | **Do** | Review |
 | #135 | Stretch: two headless components (Product Backlog, only if time) | — | | | **Do** | Review |
 | #144 | Homepage (1), added 24 Dec at Edward's request (PR #147, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 26 Dec | Review ✓ 26 Dec (approved) |
-| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, in review) | Wed 30 Dec | | | **Do** (part 1 ✓ 26 Dec) | Review (part 1 ✓ 26 Dec, approved) |
-| #136 | 2-month reminder scheduler (2) | Mon 28 Dec | | | Review | **Do** |
-| #137 | Reviews, events and notifications pages (3) | Mon 28 Dec | | | Review | **Do** |
-| #138 | Review seed on both shards; seed fixes from Sprint 3 (1) | Mon 28 Dec | Review | | | **Do** |
-| #102 | Automatic check of the module rules (ArchUnit) (2) | Mon 28 Dec | | Review | | **Do** |
+| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, merged 27 Dec; PR #174 events, notifications and reviews pages, merged 27 Dec) | Wed 30 Dec | Review ✓ 27 Dec (PR #166, approved) | | **Do** ✓ 27 Dec | Review ✓ 27 Dec (PRs #146, #165 and #174, approved) |
+| #136 | 2-month reminder scheduler (2) (PR #177) | Mon 28 Dec | | | Review ✓ 27 Dec (approved) | **Do** ✓ 27 Dec |
+| #137 | Reviews, events and notifications pages (3) (PR #162, merged 26 Dec) | Mon 28 Dec | | | Review ✓ 26 Dec (approved) | **Do** ✓ 26 Dec |
+| #138 | Review seed on both shards; seed fixes from Sprint 3 (1) (PR #173) | Mon 28 Dec | Review ✓ 27 Dec (approved) | Second review ✓ 27 Dec (found the reload problem) | | **Do** ✓ 27 Dec |
+| #102 | Automatic check of the module rules (ArchUnit) (2) (PR #142, merged 27 Dec) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** ✓ 27 Dec |
+| #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, merged 27 Dec; Docker evidence to add) | Mon 28 Dec | **Do** ✓ 27 Dec | Review ✓ 27 Dec | | |
 | #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** | **Do** | | |
 
 **Load:** Tài 10 + lead work, Minh 9, Edward 13 (+ the stretch; 10 before #144 and #145), Nhật Anh 10: 42 points. M1 diagram updates moved to

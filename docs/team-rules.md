@@ -72,7 +72,7 @@ and the matching item in `docs/team-notes.md`. If your card moves and a file is 
 - CI runs `./mvnw -B verify` on Java 25 (`actions/setup-java`, `temurin`, `cache: maven`).
 
 **Package rule: follow the M1 design (15 Dec, PR #63, #26).** Our graded M1 backend design
-(`docs/diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events
+(`docs/diagram/m1_diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events
 and notifications as one module, and controllers calling an internal API interface. We follow M1, so the code matches
 the diagrams.
 - **Modules (fixed; don't add or rename without changing card #26 first):** `account`, `search`, `bookingpayment`,
@@ -83,15 +83,17 @@ the diagrams.
 - **Layers:** controller → `XxxInternalApi` (interface in `service/`) → `XxxService` → repository. A service usually
   implements two interfaces: the internal one and the `api/` one. Example: `CountryController` → `CountryInternalApi`
   ← `CountryService`. Call other modules only through their `api` interface, never their services or repositories.
-- **These rules are checked by a test, not only by the reviewer (20 Dec, card #102).** Common Requirements §5.2 asks us
-  to _enforce_ layer access. An ArchUnit test makes `./mvnw verify` and CI fail when:
-  1. a class uses another business module except through its `api` package (`shared` may be used by everyone);
-  2. a controller uses anything but its module's `XxxInternalApi` and `dto/` (no repositories, entities or services);
+- **These rules are checked by a test, not only by the reviewer (20 Dec; card #102, on `dev` since 27 Dec).** Common Requirements
+  §5.2 asks us to _enforce_ layer access. `ModuleRulesTest` (ArchUnit) makes `./mvnw verify` and CI fail when:
+  1. a class uses another business module except through its `api` package. This is also true for classes in `shared`; `shared`
+     itself may be used by everyone;
+  2. a controller uses anything but its module's `XxxInternalApi`, its `dto/` and `shared` (no repositories, entities or service
+     classes, and no `api/`). A record declared inside the `XxxInternalApi` counts as part of it;
   3. a `repository/` class is used by anything but the `service/` and `repository/` classes of the same module;
   4. an `api/` class uses its own module's `repository/`, `dto/`, `service/` or `controller/` (entities and internal DTOs
      never leave the module; `api/` has its own DTOs);
   5. a business module has a package other than the five folders.
-  Until #102 merges, reviewers check these by hand. A failing check is fixed in the code, never by loosening the rule;
+  A failing check is fixed in the code, never by loosening the rule;
   a real need for an exception is raised with Tài first.
 - **Repositories stay in `repository/` (20 Dec).** We don't move them next to the services and make them non-public, as
   the Week 5 example does; rule 3 above gives the same protection without moving files in every open PR.
@@ -208,7 +210,7 @@ Decided in the review of the Premium & events interface (PR #57, #34), 13 Dec.
 - **Premium is checked on the server on every Premium-only call.** The token has no Premium claim. The frontend re-reads
   `GET /subscriptions/me` after Stripe, on reload, and after any `403 PREMIUM_REQUIRED`.
 - Edward builds the admin event endpoints (`POST/PUT /admin/events`) as well.
-- A daily job sends the **Premium expired** email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
+- An hourly job sends the **Premium expired** notice and email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
   → `NotificationApi.notifyPremiumExpired` → `markExpiryNotified`. A renewal is not an expiry. No earlier reminder.
   (Sprint 4.)
 

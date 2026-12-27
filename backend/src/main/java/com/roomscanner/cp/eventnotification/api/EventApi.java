@@ -14,17 +14,25 @@ import java.util.UUID;
  */
 public interface EventApi {
 
-    /** Favourites with {@code notified_at} null and {@code notify_at <= now}, at most {@code limit}. */
+    /**
+     * Claims at most {@code limit} favourites that are due and not sent yet, for 5 minutes: during that time no other
+     * call returns them. A favourite that isn't marked by then (a failed send, a crash) is returned again. An admin
+     * edit ends the claim early. Favourites of cancelled or ended events are left out.
+     */
     List<DueFavorite> claimDueFavorites(Instant now, int limit);
 
-    /** The reminder for this favourite was sent. */
+    /**
+     * The reminder for this claimed favourite was sent. Changes nothing when an admin edit ended the claim meanwhile,
+     * so the reminder for the new time still goes out.
+     */
     void markNotified(UUID favoriteId, Instant notifiedAt);
 
     /**
      * The favourite as it may be notified now, or empty when it must not be: the favourite is gone, the customer is
      * no longer Premium, the event is cancelled or over, or its version changed since {@code notify_at} was worked
-     * out (decision E3). Changes nothing, but holds a share lock on the event until the caller's transaction ends,
-     * so call it inside the transaction that saves the notice. The Premium check goes through {@code PremiumApi}.
+     * out (decision E3). Changes nothing, but locks the event and the favourite until the caller's transaction ends:
+     * call it inside the transaction that saves the notice, so an admin edit or a removal waits until the notice is
+     * committed. The Premium check goes through {@code PremiumApi}.
      */
     Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now);
 }

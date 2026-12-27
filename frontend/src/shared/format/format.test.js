@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { defaultStayDates, formatDateRange, nightsBetween, stayDatesError } from './formatDate'
+import {
+  defaultStayDates,
+  eventStayDates,
+  formatDateRange,
+  formatEventDates,
+  formatEventStart,
+  formatTimeAgo,
+  nightsBetween,
+  stayDatesError,
+} from './formatDate'
 import { formatMoney } from './formatMoney'
 
 describe('formatMoney', () => {
@@ -28,10 +37,75 @@ describe('formatDateRange', () => {
   })
 })
 
+describe('formatEventDates', () => {
+  const VIETNAM = 'Asia/Ho_Chi_Minh'
+  it('uses the day in the city, and an event that ends at 00:00 ends on the day before', () => {
+    expect(formatEventDates('2027-04-11T17:00:00Z', '2027-04-14T17:00:00Z', VIETNAM)).toBe('Apr 12 – Apr 14, 2027')
+  })
+  it('starts on the next day in Sydney when it is still evening in UTC', () => {
+    expect(formatEventDates('2026-12-03T20:00:00Z', '2026-12-06T08:00:00Z', 'Australia/Sydney')).toBe('Dec 4 – Dec 6, 2026')
+  })
+  it('writes a one-day event as one date', () => {
+    expect(formatEventDates('2027-09-15T01:00:00Z', '2027-09-15T14:00:00Z', VIETNAM)).toBe('Sep 15, 2027')
+  })
+  it('writes both years when the event crosses new year', () => {
+    expect(formatEventDates('2026-12-30T01:00:00Z', '2027-01-02T10:00:00Z', VIETNAM)).toBe('Dec 30, 2026 – Jan 2, 2027')
+  })
+})
+
+describe('formatEventStart', () => {
+  const STARTS_AT = '2026-12-03T20:00:00Z' // already Dec 4 in Sydney
+  it('is the day in the city of the event', () => {
+    expect(formatEventStart(STARTS_AT, 'Australia/Sydney')).toBe('Dec 4, 2026')
+  })
+  it('is the moment in UTC, and says so, when the time zone is not known', () => {
+    expect(formatEventStart(STARTS_AT, undefined).replace(/\s/g, ' ')).toBe('Dec 3, 2026, 8:00 PM UTC')
+  })
+})
+
+describe('formatTimeAgo', () => {
+  const now = new Date(2026, 11, 26, 12, 0)
+  const HOUR = 60
+  const DAY = 24 * HOUR
+  it.each([
+    [-1, 'Just now'], // the clock of this computer is a little behind
+    [0, 'Just now'],
+    [1, '1 min ago'],
+    [59, '59 mins ago'],
+    [HOUR, '1 hour ago'],
+    [DAY - 1, '23 hours ago'],
+    [DAY, 'Yesterday'],
+    [2 * DAY - 1, 'Yesterday'],
+    [2 * DAY, '2 days ago'],
+    [7 * DAY - 1, '6 days ago'],
+    [7 * DAY, 'Dec 19, 2026'],
+  ])('%i minutes ago is "%s"', (minutes, text) => {
+    expect(formatTimeAgo(new Date(now - minutes * 60_000).toISOString(), now)).toBe(text)
+  })
+})
+
 describe('defaultStayDates', () => {
   it('is 3 nights from tomorrow, also across a new year', () => {
     expect(defaultStayDates(new Date(2026, 11, 13))).toEqual({ checkIn: '2026-12-14', checkOut: '2026-12-17' })
     expect(defaultStayDates(new Date(2026, 11, 30))).toEqual({ checkIn: '2026-12-31', checkOut: '2027-01-03' })
+  })
+})
+
+describe('eventStayDates', () => {
+  // Dec 4 – Dec 6 in Sydney
+  const JAZZ = { startsAt: '2026-12-03T20:00:00Z', endsAt: '2026-12-06T08:00:00Z', timeZone: 'Australia/Sydney' }
+  it('is from the first day to the day after the last day, in the city', () => {
+    expect(eventStayDates(JAZZ, '2026-11-01')).toEqual({ checkIn: '2026-12-04', checkOut: '2026-12-07' })
+  })
+  it('starts today when the event is already on, and is null when it is over', () => {
+    expect(eventStayDates(JAZZ, '2026-12-06')).toEqual({ checkIn: '2026-12-06', checkOut: '2026-12-07' })
+    expect(eventStayDates(JAZZ, '2026-12-07')).toBeNull()
+  })
+  it('is at most 30 nights', () => {
+    expect(eventStayDates({ ...JAZZ, endsAt: '2027-02-28T08:00:00Z' }, '2026-11-01')).toEqual({
+      checkIn: '2026-12-04',
+      checkOut: '2027-01-03',
+    })
   })
 })
 

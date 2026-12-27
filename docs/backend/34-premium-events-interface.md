@@ -2,7 +2,7 @@
 
 **Card:** #34 · **Owner:** Edward · **Reviewer:** Ngọc Tài
 **Sources:** API contract Internal 5a (Premium) and 5b (events); BE container and component docs
-(`docs/diagram/BE docs/`: Premium module, Events & notifications §4, decisions B10, E2, E3); data dictionary §6
+(`docs/diagram/m1_diagram/BE docs/`: Premium module, Events & notifications §4, decisions B10, E2, E3); data dictionary §6
 `premium_subscription`, §7 `regional_event` and `event_favorite`; sprint planning #2 (who builds what).
 
 This is the shape of the two parts Edward builds, agreed before they are built, so the other modules can be built in
@@ -19,7 +19,7 @@ short PR"). Java is shown as signatures only; the code comes with the backend sk
 | **Events** (in the Events & notifications module): regional event list, favourite / unfavourite, the favourites list | Edward | ✅ all |
 | Admin events: `POST /admin/events`, `PUT /admin/events/{eventId}` | not assigned yet | DTOs only (they share the `Event` shape); open question 1 |
 | Payment: Stripe checkout and webhook, the Booking & payment API (`BookingPaymentApi.paySubscription`) Premium calls | Ngọc Tài | what Premium **needs** from it (§4.4); the interface itself is #33 |
-| The 2-month **Reminder scheduler** (M1 Events component, class `ReminderScheduler`: scan due favourites, send `event.favorited`) | Ngọc Tài | what it **reads** (`notify_at`, §5.5) |
+| The 2-month **Reminder scheduler** (M1 Events component, class `ReminderScheduler`: claim due favourites, send `event.favorited`) | Nhật Anh (#136); the Kafka sender is Edward's (#132) | what it **reads** (`notify_at`) and calls (§5.5) |
 | Notifications (inbox, push, Premium expiry email) | Nhật Anh (#35) | what Premium **needs** from it (§4.5) |
 
 ---
@@ -88,8 +88,8 @@ same files; in the shared `api/` folder each interface is its own file.
 // GET /subscriptions/me → 200
 record SubscriptionStatusResponse(
     MembershipTier membershipTier,   // STANDARD | PREMIUM
-    LocalDate activeFrom,            // null when not Premium
-    LocalDate activeTo,              // null when not Premium
+    LocalDate activeFrom,            // last paid period start; null only when never Premium
+    LocalDate activeTo,              // last paid period end, kept with STANDARD after expiry
     Money pricePaid,                 // { 10000, "USD" }; null when not Premium
     String paymentRef,               // null when not Premium
     LastPurchase lastPurchase        // the latest POST /subscriptions; null if none
@@ -100,9 +100,9 @@ record LastPurchase(UUID subscriptionId, PurchaseStatus purchaseStatus, String f
 // POST /subscriptions → 201 (no request body; the Idempotency-Key header is required)
 record PurchaseResponse(
     UUID subscriptionId,
-    PurchaseStatus purchaseStatus,   // always PENDING_PAYMENT here
-    String checkoutUrl,
-    Instant checkoutExpiresAt        // 30 minutes
+    PurchaseStatus purchaseStatus,   // PENDING_PAYMENT; PAID or FAILED when this key's purchase has already finished
+    String checkoutUrl,              // null for a finished purchase
+    Instant checkoutExpiresAt        // 30 minutes; null for a finished purchase
 ) {}
 
 enum MembershipTier { STANDARD, PREMIUM }
@@ -123,11 +123,18 @@ interface PremiumInternalApi {
 ```
 
 `startPurchase` rules (contract 5a, data dictionary §6):
-1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge).
-2. Another purchase is still `PENDING_PAYMENT` **and can still be paid** → `409 PAYMENT_IN_PROGRESS`. It can still be
-   paid while its `checkoutExpiresAt` is in the future, or, when it has no Stripe page yet (e.g. after a `502`), while
-   it is less than **35 minutes** old (#33 §4.5). An older one is marked `FAILED` (`checkout_not_opened`) and the new
-   purchase goes on to rule 3, so a customer who lost the Idempotency-Key (closed tab) is never stuck.
+1. Same `idempotencyKey` as an existing purchase → return **that** purchase (no new charge):
+   - **still pending** → its checkout page. If Payment has saved no Stripe page and its attempt is more than 3 minutes old,
+     the purchase ends at once as `FAILED` (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5);
+   - **already finished** → `PAID` or `FAILED`, with `checkoutUrl` and `checkoutExpiresAt` both null: there is nothing to pay.
+2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS` (#33 §4.5):
+   - **CP has recorded its checkout link** (`checkout_opened_at` is set): it blocks until the payment result is known (paid,
+     or Stripe confirms the page expired unpaid). A past `checkoutExpiresAt` alone proves nothing, because the webhook
+     can be late;
+   - **CP has recorded no checkout link** (`checkout_opened_at` is empty): it blocks for **35 minutes** from its creation.
+     A `502` alone doesn't tell the customer which of the two it is: CP may have recorded a page earlier. After that it
+     is marked `FAILED` (`checkout_not_opened`) and the new purchase goes on to rule 3, so a customer who lost the
+     Idempotency-Key (closed tab) is never stuck.
 3. Otherwise save a `premium_subscription` row (`PENDING_PAYMENT`, `purchase_key` = the key, USD 100) and **commit
    it**, then ask Payment for a checkout page through `BookingPaymentApi.paySubscription` (§4.4) **with no
    transaction open** (#33 §4.3: the payment attempt's foreign key needs the committed row, and the Stripe call must
@@ -209,6 +216,16 @@ configured emails**", so the expiry email is required. Ngọc Tài's daily backg
 `markExpiryNotified`. It is sent **on the day Premium ends**; there is no earlier reminder. This needs one new column,
 `premium_subscription.expiry_notified_at timestamptz null` (data dictionary §6 and the ERD, so a restart never sends
 the email twice).
+
+**Built (#124):** `PremiumExpiryJob` in the Premium module, run by `PremiumExpiryTimer` every hour, at five past
+(`cp.premium.expiry-cron`; `cp.premium.expiry-job=false` switches it off). A period ends at the
+time of day it was paid, so one run a day could tell the customer a day late. One period per transaction:
+- `claimExpiredPeriods` must run inside the caller's transaction (`Propagation.MANDATORY`). It locks the periods with
+  `FOR UPDATE OF p SKIP LOCKED`, so a second instance of the job skips them instead of sending the notice again.
+- The notice is saved and `markExpiryNotified` is called in that same transaction: a crash before the commit leaves
+  neither, and the next run sends it. Notifications also make the notice unique per subscription (above).
+- A notice that fails is left for the next run; the job goes on with the other periods. Time the app was down is
+  caught up by the next run, because the job takes every period that has ended.
 
 **Where `paymentRef` and `failureReason` are kept:** in two new nullable columns, `premium_subscription.payment_ref`
 and `failure_reason` (#33 §10). Premium copies them from `activate` and `recordFailure`; it never reads
@@ -309,15 +326,16 @@ final class NotifyAtCalculator {
 
 ### 5.5 External API: `EventApi` (what the Reminder scheduler calls)
 
-The **Reminder scheduler** (the M1 Events component; class `ReminderScheduler`, built by Ngọc Tài) reads due
+The **Reminder scheduler** (the M1 Events component; class `ReminderScheduler`, built by Nhật Anh in #136) claims due
 favourites and re-checks them at send time (decision E3). It goes through this API, never through the repositories.
 Three calls go through `EventApi`: `claimDueFavorites` and `markNotified` (the scheduler), and `findNotifiable`
 (Notifications, below).
 
 ```java
 interface EventApi {
-    List<DueFavorite> claimDueFavorites(Instant now, int limit);   // notified_at is null and notify_at <= now
-    void markNotified(UUID favoriteId, Instant notifiedAt);
+    // notified_at is null, notify_at <= now, not claimed, event PUBLISHED and not over; claims them for 5 minutes
+    List<DueFavorite> claimDueFavorites(Instant now, int limit);
+    void markNotified(UUID favoriteId, Instant notifiedAt);        // only while the favourite is still claimed
 }
 
 // External DTO: everything the job needs to decide and to build event.favorited
@@ -328,8 +346,33 @@ record DueFavorite(
 ) {}
 ```
 
-The job checks Premium (`PremiumApi`), `status == PUBLISHED`, `endsAt > now` and `eventVersion ==
-scheduledEventVersion` before it sends.
+**The claim (#136, agreed with Edward on 27 Dec).** `claimDueFavorites` sets `event_favorite.claimed_until` to 5 minutes
+from now, in the same transaction that finds the rows (`FOR UPDATE … SKIP LOCKED`). So two copies of the backend never
+take the same favourite, and a crash after the claim doesn't lose the reminder: it is free again after 5 minutes. An
+admin edit clears the claim.
+
+**One round of the job,** every 10 seconds, at most 50 favourites:
+
+1. `claimDueFavorites`.
+2. For each one, `findNotifiable` (below) checks everything again: Premium, the favourite, `PUBLISHED`, not over. The
+   event's version must be the claimed one; after an edit the favourite waits for a later round.
+3. `EventFavoritedSender.send`, then `markNotified`. If `send` throws, nothing is marked and the favourite is tried
+   again when its claim ends.
+
+```java
+// in eventnotification.api; the Kafka sender is #132
+interface EventFavoritedSender {
+    void send(DueFavorite favorite);   // returns once the broker has stored it; throws when it couldn't
+}
+```
+
+- `notified_at` means: Kafka has stored our request. PP's answer, and with it the notice, comes later.
+- `markNotified` does nothing when an edit cleared the claim during the sending, so the reminder for the new time still
+  goes out.
+- Without a sender (before #132) the job claims nothing and the reminders wait.
+- A customer whose Premium has ended gets no reminder. The favourite stays unsent, so it goes out if they buy Premium
+  again before the event is over.
+- `cp.events.reminders=false` switches the job off.
 
 **For Notifications (#35, PR #62, open question 3):** PP's event suggestion comes back later, and the notice is pushed
 later still. Nhật Anh's module asks again at both moments, through the same API:
@@ -338,8 +381,8 @@ later still. Nhật Anh's module asks again at both moments, through the same AP
 // in EventApi
 // Empty when the favourite is gone, Premium is inactive, the event is cancelled or over,
 // or its version changed since notify_at was worked out (decision E3).
-// Holds a share lock on the event until the caller's transaction ends (#111): call it inside the
-// transaction that saves the notice, so an admin edit waits until the notice is committed.
+// Locks the event and the favourite until the caller's transaction ends (#111): call it inside the
+// transaction that saves the notice, so an admin edit or a removal waits until the notice is committed.
 Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now);
 
 record NotifiableFavorite(
@@ -348,7 +391,7 @@ record NotifiableFavorite(
 ) {}
 ```
 
-- It is read-only, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
+- It changes no data, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
   rules of its own.
 - **Empty** means "do not notify". A failure (for example the database is down) is thrown as an error, never returned
   as empty, so the caller retries instead of dropping the notice.
@@ -360,7 +403,8 @@ record NotifiableFavorite(
 - `NotifyAtCalculator`: the SRS example (12 Apr → 11 Feb), favourite after the mark (→ now), the 30 April month end,
   and an Australian city across a daylight-saving change.
 - `PremiumService`: same key → same purchase; a second key while pending → 409; a second key after a `502`, once the
-  pending purchase is 35 minutes old → it is marked `FAILED` and the new purchase starts; `activate` twice → one PAID
+  pending purchase is 35 minutes old → it is marked `FAILED` and the new purchase starts; a second key while an opened
+  page's result is still unknown (paid at minute 29, webhook at minute 36) → 409; `activate` twice → one PAID
   period; renewal starts at the end of the current period; tier at the exact `ends_at` instant is STANDARD.
 - `EventService` list: an event that has started but not ended is listed; one ending exactly at `from` is not.
 - Controllers (`@WebMvcTest`): JSON field names match the contract; `403 PREMIUM_REQUIRED`; `409 VERSION_CONFLICT`.

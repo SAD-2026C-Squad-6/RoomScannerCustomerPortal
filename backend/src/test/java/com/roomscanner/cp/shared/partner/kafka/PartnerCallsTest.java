@@ -20,7 +20,8 @@ class PartnerCallsTest {
         SavedRequests requests = mock(SavedRequests.class);
         PartnerSender sender = mock(PartnerSender.class);
         when(requests.save(any(), any(), any(), any())).thenThrow(new DataAccessResourceFailureException("down"));
-        PartnerCalls calls = new PartnerCalls(requests, new PartnerMessages(JsonMapper.shared()), sender);
+        PartnerCalls calls = new PartnerCalls(requests, new PartnerMessages(JsonMapper.shared()), sender,
+                mock(BookingMessages.class));
 
         assertThatThrownBy(() -> calls.ask("catalogue.cities.list", "CATALOGUE", Map.of()))
                 .isInstanceOf(DataAccessResourceFailureException.class);

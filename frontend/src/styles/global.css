@@ -18,6 +18,7 @@
   --color-white: var(--rs-surface);
   --color-gray-50: var(--rs-subtle);
   --color-gray-100: var(--rs-subtle);
+  --color-slate-100: var(--rs-subtle); /* a notice that is read */
   --color-gray-200: var(--rs-line-soft);
   --color-slate-200: var(--rs-line-soft);
   --color-slate-300: var(--rs-line);
@@ -38,6 +39,7 @@
   --color-red-100: var(--rs-danger-bg);
   --color-red-800: var(--rs-danger);
   --color-gold: var(--rs-gold);
+  --color-gold-ink: var(--rs-gold-ink);
   --color-on-gold: var(--rs-on-gold);
   --color-premium: var(--rs-premium);
   --color-on-premium: var(--rs-on-premium);
@@ -160,6 +162,11 @@
     --rs-metal-dark: #a88327;
     --rs-metal-mid: #d9b54e;
     color: var(--rs-on-band);
+  }
+  /* The picture beside the sign-in forms is dark emerald: a lighter gold keeps the RoomScanner word bright on it. */
+  .rs-auth-art {
+    --rs-metal-dark: #c79b35;
+    --rs-metal-mid: #efd27a;
   }
   /* A thin gold rule under the header, brightest in the middle. */
   .rs-header::after {
@@ -297,7 +304,7 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    animation: rs-shine 5s ease-in-out infinite;
+    animation: rs-shine 5s ease-in-out 1 forwards;
   }
   @media (prefers-reduced-motion: reduce) {
     .rs-logo-text {
@@ -333,7 +340,7 @@
     color: var(--rs-shine);
     pointer-events: none;
     opacity: 0;
-    animation: rs-twinkle 2.8s ease-in-out infinite;
+    animation: rs-twinkle 2.8s ease-in-out 1 both;
   }
   @media (prefers-reduced-motion: reduce) {
     .rs-star-glint {

@@ -8,7 +8,7 @@ import { EVENTS, isMockPremium } from './events'
 // Starts with one notice of each kind; the booking and the event notice are unread.
 // The socket answers the first message { type: 'auth', accessToken } with 'auth.ok' and, the first time,
 // sends one live notice: the hotel confirmed a booking. A wrong first message closes it with 4401.
-// Without Premium (setMockPremium(false) in events.js) the event notices are hidden.
+// Without Premium (see events.js) the event notice is hidden.
 // Kept in memory: a page reload starts again.
 
 const url = (path) => `${API_BASE_URL}${path}`
@@ -35,6 +35,7 @@ function firstNotices() {
         bookingRef: 'bkg_mock_0005',
         bookingStatus: 'CANCELLED',
         returnPayoutStatus: 'PENDING',
+        cancellationStatus: null,
       },
     },
     {
@@ -77,7 +78,13 @@ const liveNotice = () => ({
   body: 'Harborview Hostel confirmed your booking.',
   createdAt: new Date().toISOString(),
   readAt: null,
-  booking: { orderId: 'mock-bk-pending', bookingRef: 'bkg_mock_0001', bookingStatus: 'CONFIRMED', returnPayoutStatus: null },
+  booking: {
+    orderId: 'mock-bk-pending',
+    bookingRef: 'bkg_mock_0001',
+    bookingStatus: 'CONFIRMED',
+    returnPayoutStatus: null,
+    cancellationStatus: null,
+  },
 })
 
 let notices = firstNotices() // newest first

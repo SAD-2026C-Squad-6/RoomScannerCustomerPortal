@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -15,12 +16,21 @@ import java.util.UUID;
  * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a and 7c. Cancel, review eligibility and
  * event suggestions are added with the Kafka link in Sprint 4.
  *
- * <p>Every method reports a partner error as an {@code ApiException} with the contract's code, for example 404
+ * <p>Every question reports a partner error as an {@code ApiException} with the contract's code, for example 404
  * {@code NOT_FOUND} or 409 {@code INSUFFICIENT_AVAILABILITY}.
  */
 public interface PartnerClient {
 
     List<City> cities();
+
+    /** An in-process booking stub cannot certify a stay. The Kafka adapter implements External §6. */
+    default Eligibility reviewEligibility(UUID customerId, String bookingRef) {
+        throw new com.roomscanner.cp.shared.error.ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,
+                "REVIEW_ELIGIBILITY_UNAVAILABLE", "Cannot confirm eligibility.");
+    }
+
+    record Eligibility(String bookingRef, UUID customerId, UUID providerId, Boolean eligible,
+                       LocalDate eligibleFrom, String timeZone, String reason, Instant checkedAt) {}
 
     SearchResult search(SearchQuery query);
 
@@ -29,8 +39,13 @@ public interface PartnerClient {
 
     Quote quote(QuoteRequest request);
 
-    /** Reserves the paid rooms. The same {@code cpOrderId} again returns the same booking. */
-    BookingConfirmation createBooking(BookingRequest request);
+    /**
+     * Hands a paid booking over, inside the caller's transaction: it is saved with the payment or not at all, and leaves
+     * only after the commit. PP's answer comes later, to {@link BookingReplies}.
+     *
+     * @return the id of the saved message ({@code kafka_request}); empty with the stub, which saves none
+     */
+    Optional<UUID> sendBooking(BookingRequest request);
 
     record City(String cityId, String name, String countryCode, String timeZone) {
     }
@@ -91,6 +106,10 @@ public interface PartnerClient {
     }
 
     record BookingConfirmation(String bookingRef, UUID cpOrderId, String bookingStatus, String paymentRef,
-            long version) {
+            long version, Inventory inventory) {
+    }
+
+    /** The rooms PP holds for the booking. */
+    record Inventory(int reserved) {
     }
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
 import com.roomscanner.cp.shared.partner.PartnerClient.ProviderSummary;
@@ -32,8 +33,7 @@ class StubPartnerClientTest {
     private static final String BONDI_ROOM = "b0000000-0000-4000-8000-000000000004";
     private static final String LAST_ROOM = "b0000000-0000-4000-8000-000000000099";
 
-    private final PartnerClient partner =
-            new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC));
+    private final StubPartnerClient partner = newStub();
 
     @Test
     void searchNarrowsByCityAndByAProviderTypeTypedAsAKeyword() {
@@ -131,7 +131,7 @@ class StubPartnerClientTest {
     void aValidQueryInAnotherCityGivesNoRoomsEvenWhenTheProviderIsAlreadyOnTheNextDay() {
         // 13:30 UTC on 21 Dec: 20:30 on the 21st in Ho Chi Minh City, already 00:30 on the 22nd in Sydney.
         PartnerClient atMidnight =
-                new StubPartnerClient(Clock.fixed(Instant.parse("2026-12-21T13:30:00Z"), ZoneOffset.UTC));
+                new StubPartnerClient(Clock.fixed(Instant.parse("2026-12-21T13:30:00Z"), ZoneOffset.UTC), null, null);
         SearchQuery tonightInHcm = new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
                 LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 22), null, 20);
 
@@ -170,11 +170,17 @@ class StubPartnerClientTest {
         Quote quote = partner.quote(asked);
         BookingRequest request = booking(UUID.randomUUID(), asked, quote, quote.price().total(), quote.expiresAt());
 
-        var first = partner.createBooking(request);
-        var again = partner.createBooking(request);
+        var first = partner.book(request);
+        var again = partner.book(request);
 
         assertThat(first.bookingStatus()).isEqualTo("PENDING_APPROVAL");
         assertThat(again).isEqualTo(first);
+    }
+
+    /** The database keeps old bookings and refuses a number that another order already has. */
+    @Test
+    void aRestartedStubDoesNotUseABookingNumberAgain() {
+        assertThat(bookOnceWith(newStub()).bookingRef()).isNotEqualTo(bookOnceWith(newStub()).bookingRef());
     }
 
     @Test
@@ -182,9 +188,9 @@ class StubPartnerClientTest {
         QuoteRequest asked = quote(Tier.STANDARD, BONDI, BONDI_ROOM, 1);
         Quote quote = partner.quote(asked);
 
-        assertCode("AMOUNT_MISMATCH", () -> partner.createBooking(
+        assertCode("AMOUNT_MISMATCH", () -> partner.book(
                 booking(UUID.randomUUID(), asked, quote, new Money(1, "USD"), quote.expiresAt())));
-        assertCode("QUOTE_EXPIRED", () -> partner.createBooking(
+        assertCode("QUOTE_EXPIRED", () -> partner.book(
                 booking(UUID.randomUUID(), asked, quote, quote.price().total(), quote.expiresAt().plusSeconds(1))));
     }
 
@@ -200,9 +206,19 @@ class StubPartnerClientTest {
                 asked.roomId(), 2, asked.adults(), asked.children(), CHECK_IN, CHECK_OUT);
 
         for (QuoteRequest wrong : List.of(otherDates, otherCustomer, moreRooms)) {
-            assertCode("INVALID_REQUEST", () -> partner.createBooking(
+            assertCode("INVALID_REQUEST", () -> partner.book(
                     booking(UUID.randomUUID(), wrong, quote, quote.price().total(), quote.expiresAt())));
         }
+    }
+
+    private static StubPartnerClient newStub() {
+        return new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC), null, null);
+    }
+
+    private static BookingConfirmation bookOnceWith(StubPartnerClient stub) {
+        QuoteRequest asked = quote(Tier.STANDARD, BONDI, BONDI_ROOM, 1);
+        Quote quote = stub.quote(asked);
+        return stub.book(booking(UUID.randomUUID(), asked, quote, quote.price().total(), quote.expiresAt()));
     }
 
     private static void assertCode(String code, Runnable call) {

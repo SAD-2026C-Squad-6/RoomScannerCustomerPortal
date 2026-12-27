@@ -18,7 +18,7 @@ how a notice reaches the browser and the mailbox. Java is shown as signatures on
 | `NotificationApi`: what other modules call to tell a customer something | Nhật Anh | ✅ |
 | Push to the browser: `/ws/notifications` | Kiếm Minh (#42) | the `NotificationPusher` interface and a version that only logs |
 | Email through Mailtrap | Nhật Anh | the `EmailSender` interface and our two templates |
-| Kafka consumer of `cp.events`, daily Premium job, job runner | Ngọc Tài | what they call |
+| Kafka consumer of `cp.events`, hourly Premium job, job runner | Ngọc Tài | what they call |
 | Events, favourites, Premium status | Edward (#34) | what we need from them (§8) |
 
 ---
@@ -83,7 +83,8 @@ record SuggestedProvider(
 ) {}
 record BookingInfo(
     UUID orderId, String bookingRef,                   // bookingRef is null when a paid order was rejected
-    BookingStatus bookingStatus, PayoutStatus returnPayoutStatus   // null when no money goes back
+    BookingStatus bookingStatus, PayoutStatus returnPayoutStatus,  // null when no money goes back
+    String cancellationStatus                          // REJECTED = PP refused the cancellation, otherwise null (23 Dec)
 ) {}
 record SubscriptionInfo(LocalDate activeTo) {}
 
@@ -116,7 +117,7 @@ interface NotificationApi {
     void notifyBookingOutcome(BookingNotice notice);           // Booking & payment
     void notifyEventSuggestion(EventSuggestionNotice notice);  // the cp.events consumer
     void notifyPremiumActivated(UUID customerId, UUID subscriptionId, LocalDate activeTo);   // Premium
-    void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo);     // the daily job
+    void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo);     // the hourly job
     void deliverPending(int limit);                            // the job runner, every few seconds (decision E4)
 }
 
@@ -233,7 +234,8 @@ enum EmailTemplate { BOOKING_CONFIRMED, PREMIUM_EXPIRED }
 2. **Send, after the commit.** `deliverPending` takes the outbox rows that are due and calls the pusher or the email
    sender. Nothing is sent inside the caller's transaction.
 3. **Retry** as in the WebSocket plan: after 1, 5, 15 and 60 seconds. After the fifth failure the row is `FAILED` and
-   kept. The notice stays in the inbox.
+   kept. The notice stays in the inbox. A failed attempt is saved in a new transaction, after the failed one is undone;
+   saved in the same one, it would be lost and the notice tried forever.
 
 | `delivery_status` | Meaning |
 |---|---|

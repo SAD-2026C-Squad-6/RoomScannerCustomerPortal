@@ -41,6 +41,9 @@ export function resetReviewMocks() {
   nextId = 2
 }
 
+// The booking mock asks this, so My bookings follows the reviews: written → "Reviewed", deleted → "Not Reviewed".
+export const mockReviewIdOf = (bookingRef) => reviews.find((review) => review.bookingRef === bookingRef)?.reviewId ?? null
+
 const isStars = (value) => Number.isInteger(value) && value >= 1 && value <= 5
 const starGroup = (stars) => (stars <= 2 ? 'LOW' : stars === 3 ? 'MID' : 'HIGH')
 const countWords = (text) => text.split(/\s+/).filter(Boolean).length
