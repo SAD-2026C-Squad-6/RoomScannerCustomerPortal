@@ -4,7 +4,7 @@ import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 7a, 7c and 7d, so a customer never sees half
+ * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 6c, 7a, 7c and 7d, so a customer never sees half
  * a room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0 and 70.5 into
  * 70. What only the order can know (does the quote fit what was asked, does the total add up, are these the paid
  * rooms) stays in the booking module.
@@ -95,9 +95,12 @@ final class AnswerCheck {
         }
     }
 
-    /** The answer to {@code booking.eligibility.get}. The review module checks the rest before it saves it. */
+    /** The answer to {@code booking.eligibility.get} (6c). The review module checks what the values say. */
     static void eligibility(JsonNode data) {
+        texts(data, "bookingRef", "customerId", "providerId", "eligibleFrom", "timeZone", "checkedAt");
         require(data.path("eligible").isBoolean(), "eligible");
+        require(data.has("reason"), "reason"); // null for a yes, but never left out
+        optionalText(data, "reason");
     }
 
     private static void premiumDiscount(JsonNode discount) {

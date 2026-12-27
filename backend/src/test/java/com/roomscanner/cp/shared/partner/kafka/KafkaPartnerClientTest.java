@@ -31,6 +31,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.sql.DataSource;
 import org.apache.kafka.clients.admin.Admin;
@@ -58,6 +59,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.ConfluentKafkaContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** The whole app with Kafka switched on, asking a small pretend Provider Portal over a real broker. */
 @Testcontainers
@@ -252,6 +254,23 @@ class KafkaPartnerClientTest {
     @Test
     void anAnswerWithoutEligibleIsUnavailable() {
         pp.answer = request -> ok("{\"bookingRef\":\"bkg_7\"}");
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    /** All eight fields of External 6c are evidence. Left out and null must not look the same to the review. */
+    @ParameterizedTest
+    @ValueSource(strings = {"bookingRef", "customerId", "providerId", "eligible", "eligibleFrom", "timeZone", "reason",
+            "checkedAt"})
+    void anAnswerWithoutOneOfItsFieldsIsUnavailable(String field) {
+        pp.answer = request -> eligibilityWhere(data -> data.remove(field));
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    /** Jackson would turn a number into a text, or into a date. */
+    @ParameterizedTest
+    @ValueSource(strings = {"bookingRef", "customerId", "providerId", "eligibleFrom", "timeZone", "reason", "checkedAt"})
+    void anAnswerWithANumberForATextIsUnavailable(String field) {
+        pp.answer = request -> eligibilityWhere(data -> data.put(field, 7));
         assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
     }
 
@@ -455,6 +474,14 @@ class KafkaPartnerClientTest {
                  "providerId":"9daf4ec4-f022-5c60-857c-7075316d9512","eligible":%s,"eligibleFrom":"2027-04-12",
                  "timeZone":"Asia/Ho_Chi_Minh","reason":%s,"checkedAt":"2027-04-12T03:00:00Z"}"""
                 .formatted(eligible, reason));
+    }
+
+    /** A complete "yes", changed in one place. */
+    private String eligibilityWhere(Consumer<ObjectNode> change) {
+        ObjectNode reply = (ObjectNode) json.readTree("{" + eligibility("true", "null") + "}");
+        change.accept((ObjectNode) reply.path("data"));
+        String text = reply.toString();
+        return text.substring(1, text.length() - 1);
     }
 
     private static String failed(String code, String details) {
