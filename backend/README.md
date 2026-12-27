@@ -59,8 +59,10 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 - **In `dev` you are already signed in as `liv.parker@example.com`.** Real login comes with #82.
 - **Dates count from the day of loading** and get old, and rows that already exist are never updated. To start fresh, run
   `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
+- **Reviews** are loaded too when the `reviews` profile is also on: 34 reviews on the two review shards
+  ([seed/review-shard/](src/main/resources/db/seed/review-shard/)). How to start it: [reviews setup](../docs/setup/reviews.md).
 - **Changing a seed file:** give every row a fixed id and end every `INSERT` with `ON CONFLICT DO NOTHING`. Then change the
-  numbers in `SeedDataTest` too.
+  numbers in `SeedDataTest` too (`ReviewSeedTest` for the reviews).
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 
@@ -260,7 +262,8 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
   applied one changed. Add a new migration instead.
 - Column names and types follow the data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`).
   For `char(n)` columns add `@JdbcTypeCode(SqlTypes.CHAR)` on the entity field (see `Country`).
-- Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` loads.
+- Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` and
+  `test-data` load.
 - The review shards have their own databases and are opened by the review module (BE-M07), not here.
 
 ## Redis and the object store
