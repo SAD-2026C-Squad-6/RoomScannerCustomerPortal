@@ -18,12 +18,12 @@ export function EventSuggestion({ event, suggestions = [], city, isCityLoading, 
   const searchQuery = new URLSearchParams({ cityId: event.cityId })
 
   return (
-    <div className="@container flex flex-col gap-3 rounded-md border border-slate-300 bg-white p-3">
+    <div className="@container flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <p className="m-0 text-sm text-gray-600">{[date, event.location].filter(Boolean).join(' · ')}</p>
       {suggestions.length > 0 && (
         <ul aria-label="Suggested places to stay" className="m-0 grid list-none grid-cols-1 gap-3 p-0 @md:grid-cols-2">
           {suggestions.map((hotel) => (
-            <li key={hotel.providerId} className="flex items-center gap-3 rounded-md border border-slate-300 p-3">
+            <li key={hotel.providerId} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-gray-50 p-3">
               <HotelLogo logoUrl={hotel.logoUrl} />
               <div className="flex min-w-0 flex-col items-start gap-1">
                 <p className="m-0 font-semibold">{hotel.name}</p>

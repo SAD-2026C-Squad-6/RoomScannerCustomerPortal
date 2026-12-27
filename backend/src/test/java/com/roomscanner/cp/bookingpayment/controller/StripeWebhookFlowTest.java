@@ -54,13 +54,13 @@ class StripeWebhookFlowTest extends PaymentTestBase {
     }
 
     @Test
-    void aPaidBookingIsQueuedForThePartner() throws Exception {
+    void aPaidBookingIsHandedToThePartner() throws Exception {
         send(pays("evt_1", 12_600)).andExpect(status().isOk());
 
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
         assertThat(jdbc.queryForObject("SELECT succeeded_at FROM payment_attempt WHERE idempotency_key = ?",
                 OffsetDateTime.class, key).toInstant().getEpochSecond()).isEqualTo(PAID_AT);
-        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderStatus(order)).isEqualTo("SENT");
         assertThat(commands(order)).isEqualTo(1);
     }
 
@@ -114,7 +114,7 @@ class StripeWebhookFlowTest extends PaymentTestBase {
         quoteEnded(order);
         send(pays("evt_1", 12_600)).andExpect(status().isOk());
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
-        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderStatus(order)).isEqualTo("SENT");
     }
 
     @Test
@@ -221,7 +221,7 @@ class StripeWebhookFlowTest extends PaymentTestBase {
     void anOlderPageWithoutTheLabelIsStillFoundByItsId() throws Exception {
         send(pays("evt_1", 12_600).replace("\"system\":\"cp\",", "")).andExpect(status().isOk());
         assertThat(attempt(key)).isEqualTo("SUCCEEDED | pi_t_1");
-        assertThat(orderStatus(order)).isEqualTo("PAID");
+        assertThat(orderStatus(order)).isEqualTo("SENT");
     }
 
     @Test

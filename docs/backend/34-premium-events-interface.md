@@ -19,7 +19,7 @@ short PR"). Java is shown as signatures only; the code comes with the backend sk
 | **Events** (in the Events & notifications module): regional event list, favourite / unfavourite, the favourites list | Edward | ✅ all |
 | Admin events: `POST /admin/events`, `PUT /admin/events/{eventId}` | not assigned yet | DTOs only (they share the `Event` shape); open question 1 |
 | Payment: Stripe checkout and webhook, the Booking & payment API (`BookingPaymentApi.paySubscription`) Premium calls | Ngọc Tài | what Premium **needs** from it (§4.4); the interface itself is #33 |
-| The 2-month **Reminder scheduler** (M1 Events component, class `ReminderScheduler`: scan due favourites, send `event.favorited`) | Ngọc Tài | what it **reads** (`notify_at`, §5.5) |
+| The 2-month **Reminder scheduler** (M1 Events component, class `ReminderScheduler`: claim due favourites, send `event.favorited`) | Nhật Anh (#136); the Kafka sender is Edward's (#132) | what it **reads** (`notify_at`) and calls (§5.5) |
 | Notifications (inbox, push, Premium expiry email) | Nhật Anh (#35) | what Premium **needs** from it (§4.5) |
 
 ---
@@ -100,9 +100,9 @@ record LastPurchase(UUID subscriptionId, PurchaseStatus purchaseStatus, String f
 // POST /subscriptions → 201 (no request body; the Idempotency-Key header is required)
 record PurchaseResponse(
     UUID subscriptionId,
-    PurchaseStatus purchaseStatus,   // always PENDING_PAYMENT here
-    String checkoutUrl,
-    Instant checkoutExpiresAt        // 30 minutes
+    PurchaseStatus purchaseStatus,   // PENDING_PAYMENT; PAID or FAILED when this key's purchase has already finished
+    String checkoutUrl,              // null for a finished purchase
+    Instant checkoutExpiresAt        // 30 minutes; null for a finished purchase
 ) {}
 
 enum MembershipTier { STANDARD, PREMIUM }
@@ -123,9 +123,10 @@ interface PremiumInternalApi {
 ```
 
 `startPurchase` rules (contract 5a, data dictionary §6):
-1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge). If its
-   first try never opened a page and is more than 3 minutes old, the purchase ends at once as `FAILED`
-   (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5).
+1. Same `idempotencyKey` as an existing purchase → return **that** purchase (no new charge):
+   - **still pending** → its checkout page. If Payment has saved no Stripe page and its attempt is more than 3 minutes old,
+     the purchase ends at once as `FAILED` (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5);
+   - **already finished** → `PAID` or `FAILED`, with `checkoutUrl` and `checkoutExpiresAt` both null: there is nothing to pay.
 2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS` (#33 §4.5):
    - **CP has recorded its checkout link** (`checkout_opened_at` is set): it blocks until the payment result is known (paid,
      or Stripe confirms the page expired unpaid). A past `checkoutExpiresAt` alone proves nothing, because the webhook
@@ -315,15 +316,16 @@ final class NotifyAtCalculator {
 
 ### 5.5 External API: `EventApi` (what the Reminder scheduler calls)
 
-The **Reminder scheduler** (the M1 Events component; class `ReminderScheduler`, built by Ngọc Tài) reads due
+The **Reminder scheduler** (the M1 Events component; class `ReminderScheduler`, built by Nhật Anh in #136) claims due
 favourites and re-checks them at send time (decision E3). It goes through this API, never through the repositories.
 Three calls go through `EventApi`: `claimDueFavorites` and `markNotified` (the scheduler), and `findNotifiable`
 (Notifications, below).
 
 ```java
 interface EventApi {
-    List<DueFavorite> claimDueFavorites(Instant now, int limit);   // notified_at is null and notify_at <= now
-    void markNotified(UUID favoriteId, Instant notifiedAt);
+    // notified_at is null, notify_at <= now, not claimed, event PUBLISHED and not over; claims them for 5 minutes
+    List<DueFavorite> claimDueFavorites(Instant now, int limit);
+    void markNotified(UUID favoriteId, Instant notifiedAt);        // only while the favourite is still claimed
 }
 
 // External DTO: everything the job needs to decide and to build event.favorited
@@ -334,8 +336,33 @@ record DueFavorite(
 ) {}
 ```
 
-The job checks Premium (`PremiumApi`), `status == PUBLISHED`, `endsAt > now` and `eventVersion ==
-scheduledEventVersion` before it sends.
+**The claim (#136, agreed with Edward on 27 Dec).** `claimDueFavorites` sets `event_favorite.claimed_until` to 5 minutes
+from now, in the same transaction that finds the rows (`FOR UPDATE … SKIP LOCKED`). So two copies of the backend never
+take the same favourite, and a crash after the claim doesn't lose the reminder: it is free again after 5 minutes. An
+admin edit clears the claim.
+
+**One round of the job,** every 10 seconds, at most 50 favourites:
+
+1. `claimDueFavorites`.
+2. For each one, `findNotifiable` (below) checks everything again: Premium, the favourite, `PUBLISHED`, not over. The
+   event's version must be the claimed one; after an edit the favourite waits for a later round.
+3. `EventFavoritedSender.send`, then `markNotified`. If `send` throws, nothing is marked and the favourite is tried
+   again when its claim ends.
+
+```java
+// in eventnotification.api; the Kafka sender is #132
+interface EventFavoritedSender {
+    void send(DueFavorite favorite);   // returns once the broker has stored it; throws when it couldn't
+}
+```
+
+- `notified_at` means: Kafka has stored our request. PP's answer, and with it the notice, comes later.
+- `markNotified` does nothing when an edit cleared the claim during the sending, so the reminder for the new time still
+  goes out.
+- Without a sender (before #132) the job claims nothing and the reminders wait.
+- A customer whose Premium has ended gets no reminder. The favourite stays unsent, so it goes out if they buy Premium
+  again before the event is over.
+- `cp.events.reminders=false` switches the job off.
 
 **For Notifications (#35, PR #62, open question 3):** PP's event suggestion comes back later, and the notice is pushed
 later still. Nhật Anh's module asks again at both moments, through the same API:
@@ -344,8 +371,8 @@ later still. Nhật Anh's module asks again at both moments, through the same AP
 // in EventApi
 // Empty when the favourite is gone, Premium is inactive, the event is cancelled or over,
 // or its version changed since notify_at was worked out (decision E3).
-// Holds a share lock on the event until the caller's transaction ends (#111): call it inside the
-// transaction that saves the notice, so an admin edit waits until the notice is committed.
+// Locks the event and the favourite until the caller's transaction ends (#111): call it inside the
+// transaction that saves the notice, so an admin edit or a removal waits until the notice is committed.
 Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now);
 
 record NotifiableFavorite(
@@ -354,7 +381,7 @@ record NotifiableFavorite(
 ) {}
 ```
 
-- It is read-only, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
+- It changes no data, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
   rules of its own.
 - **Empty** means "do not notify". A failure (for example the database is down) is thrown as an error, never returned
   as empty, so the caller retries instead of dropping the notice.

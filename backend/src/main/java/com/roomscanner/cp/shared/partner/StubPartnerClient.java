@@ -2,6 +2,7 @@ package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,22 +15,30 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Answers for the Provider Portal from fixed data, so search and booking work before the Kafka link exists
  * (Sprint 4). The providers are the seed plan's (#32). The room ids, the package id and the USD prices are Team 11's
  * (their answer B1 of 21 Dec), and the fake Provider Portal (#118) must use the same ones.
  *
- * <p>It keeps quotes and bookings in memory only, and does not reduce the rooms left when one is booked. A booking
- * must repeat its quote's customer, tier, room, quantity, guests and dates, or it is refused with
+ * <p>It keeps quotes and bookings in memory only (after a restart it refuses a booking for an older quote), and does
+ * not reduce the rooms left when one is booked. A booking must repeat its quote's customer, tier, room, quantity,
+ * guests and dates, or it is refused with
  * {@code 400 INVALID_REQUEST}, so a wrong booking command from #79 fails here and not only at the real Provider Portal.
  */
 @Component
@@ -85,20 +94,25 @@ class StubPartnerClient implements PartnerClient {
             "resort", "RESORT", "hotel", "HOTEL", "motel", "MOTEL_HOSTEL", "hostel", "MOTEL_HOSTEL",
             "homestay", "HOMESTAY");
 
+    private static final Logger log = LoggerFactory.getLogger(StubPartnerClient.class);
+
     private final Clock clock;
+    private final BookingReplies replies;
+    private final PlatformTransactionManager transactions;
     private final Map<String, Quote> quotes = new ConcurrentHashMap<>();
     // What each quote was asked for, so a booking can be checked against it.
     private final Map<String, QuoteRequest> quoteRequests = new ConcurrentHashMap<>();
     private final Map<UUID, BookingConfirmation> bookings = new ConcurrentHashMap<>();
-    private final AtomicInteger bookingNumber = new AtomicInteger();
 
     @Autowired
-    StubPartnerClient() {
-        this(Clock.systemUTC());
+    StubPartnerClient(BookingReplies replies, PlatformTransactionManager transactions) {
+        this(Clock.systemUTC(), replies, transactions);
     }
 
-    StubPartnerClient(Clock clock) {
+    StubPartnerClient(Clock clock, BookingReplies replies, PlatformTransactionManager transactions) {
         this.clock = clock;
+        this.replies = replies;
+        this.transactions = transactions;
     }
 
     @Override
@@ -156,7 +170,8 @@ class StubPartnerClient implements PartnerClient {
                 .map(r -> new Room(r.roomId(), "br_" + provider.providerId().substring(34), r.name(), r.stock(),
                         r.pricePerNight(), List.of(imageOf(r)),
                         r.amenities(), r.discounted()
-                                ? new PremiumDiscount(PACKAGE_ID, "Premium 10%", "PERCENT", PACKAGE_PERCENT, null, null)
+                                ? new PremiumDiscount(PACKAGE_ID, "Premium 10%", "PERCENT",
+                                        BigDecimal.valueOf(PACKAGE_PERCENT), null, null)
                                 : null))
                 .toList();
 
@@ -205,12 +220,48 @@ class StubPartnerClient implements PartnerClient {
         return quote;
     }
 
+    /**
+     * Answers right after the payment is committed, never before. Nothing is saved for it: if the backend stops exactly in
+     * between, the order stays open. With Kafka the message is saved together with the payment, so that can't happen.
+     */
     @Override
-    public BookingConfirmation createBooking(BookingRequest request) {
-        return bookings.computeIfAbsent(request.cpOrderId(), id -> book(request));
+    public Optional<UUID> sendBooking(BookingRequest request) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                answer(request);
+            }
+        });
+        return Optional.empty();
     }
 
-    private BookingConfirmation book(BookingRequest request) {
+    private void answer(BookingRequest request) {
+        // A transaction of its own: the payment's one is already committed here, so joining it would save nothing.
+        TransactionTemplate separate = new TransactionTemplate(transactions);
+        separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            separate.executeWithoutResult(open -> {
+                BookingConfirmation booking;
+                try {
+                    booking = book(request);
+                } catch (ApiException refusal) {
+                    replies.refused(request.cpOrderId(), refusal.code());
+                    return;
+                }
+                replies.accepted(request.cpOrderId(), booking);
+            });
+        } catch (RuntimeException e) {
+            // The payment is saved, so whoever reported it must not get an error.
+            log.error("The stub's answer for order {} could not be saved", request.cpOrderId(), e);
+        }
+    }
+
+    /** The same order again returns the same booking. */
+    BookingConfirmation book(BookingRequest request) {
+        return bookings.computeIfAbsent(request.cpOrderId(), id -> newBooking(request));
+    }
+
+    private BookingConfirmation newBooking(BookingRequest request) {
         Quote quote = quotes.get(request.quoteId());
         if (quote == null) {
             throw notFound("Unknown quote.");
@@ -225,10 +276,11 @@ class StubPartnerClient implements PartnerClient {
         if (!request.payment().amount().equals(quote.price().total())) {
             throw conflict("AMOUNT_MISMATCH", "The paid amount is not the quote total.");
         }
-        String bookingRef = "bkg_%s_%04d".formatted(
-                request.checkIn().format(DateTimeFormatter.BASIC_ISO_DATE), bookingNumber.incrementAndGet());
+        // Not a counter: it would start at 1 again after a restart, and the database keeps the old bookings.
+        String bookingRef = "bkg_%s_%s".formatted(request.checkIn().format(DateTimeFormatter.BASIC_ISO_DATE),
+                UUID.randomUUID().toString().substring(0, 8));
         return new BookingConfirmation(bookingRef, request.cpOrderId(), "PENDING_APPROVAL",
-                request.payment().paymentRef(), 1);
+                request.payment().paymentRef(), 1, new Inventory(request.quantity()));
     }
 
     private static boolean matchesQuote(BookingRequest booking, QuoteRequest quoted) {

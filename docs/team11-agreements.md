@@ -194,7 +194,8 @@ reference → your two values. We then use your values in our test data.
 
 1. **Names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`, `roomType` and
    `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My Bookings still
-   shows it if the room changes later. **This one is urgent:** without the names, we can't place an order in the joint test.
+   shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
+   (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
 2. **Room list for another city or type.** When we ask for a provider's rooms with a `cityId` or a provider type that doesn't match
    that provider, could you answer with an empty list (`ok: true`, no rooms) instead of an error? An unknown `providerId` would
    still be `NOT_FOUND`.

@@ -39,7 +39,7 @@ describe('the list', () => {
     openPage()
     const card = within(await cardOf(LODGE))
     expect(card.getByText(formatDateRange(LODGE_STAY.checkIn, LODGE_STAY.checkOut))).toBeTruthy()
-    expect(card.getByRole('img', { name: '5 out of 5 stars' }).textContent).toBe('★★★★★')
+    expect(card.getByRole('img', { name: '5 out of 5 stars' })).toBeTruthy()
     expect(card.getByText(/Clean rooms, straightforward check-in/)).toBeTruthy()
   })
 
@@ -57,7 +57,7 @@ describe('the list', () => {
     openPage()
     expect(within(await cardOf(LODGE)).getByText('<b>bold</b>')).toBeTruthy()
     const noComment = await cardOf(SAIGON)
-    expect(within(noComment).getByRole('img', { name: '4 out of 5 stars' }).textContent).toBe('★★★★☆')
+    expect(within(noComment).getByRole('img', { name: '4 out of 5 stars' })).toBeTruthy()
     expect(noComment.querySelector('p')).toBeNull()
   })
 

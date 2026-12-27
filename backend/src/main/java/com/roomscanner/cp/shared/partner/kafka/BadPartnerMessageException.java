@@ -1,6 +1,6 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
-/** A message that breaks the agreed envelope. The text names the problem and never quotes the message. */
+/** A message that breaks the contract: its envelope, or the data in it. The text names the problem and never quotes the message. */
 public class BadPartnerMessageException extends RuntimeException {
 
     private final String correlationId;

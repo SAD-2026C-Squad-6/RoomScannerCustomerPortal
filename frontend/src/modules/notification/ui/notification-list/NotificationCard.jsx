@@ -7,6 +7,7 @@ import { NOTICE_KINDS } from '../notification-parts/noticeKinds'
 
 // One notice of the inbox (wireframe §05), with its own "Mark as read" button and error message.
 // `city` and `isCityLoading` are for the date of an event notice. onGone(): the notice is not there any more.
+// The card looks like Panel, but a read notice has the soft ivory background instead of white.
 export function NotificationCard({ notification, city, isCityLoading, onGone }) {
   const { markAsRead, isSaving, errorMessage } = useMarkAsRead({ onGone })
   const { notificationId, kind, title, body, createdAt, readAt, event, suggestions } = notification
@@ -15,7 +16,7 @@ export function NotificationCard({ notification, city, isCityLoading, onGone }) 
 
   return (
     <article
-      className={`flex flex-col gap-2 rounded-lg border border-slate-300 p-4 ${isUnread ? 'bg-white' : 'bg-slate-100 text-gray-600'}`}
+      className={`flex flex-col gap-2 rounded-2xl border border-slate-200 p-5 ${isUnread ? 'bg-white shadow-[0_1px_3px_rgb(0_0_0/0.05)]' : 'bg-slate-100 text-gray-600'}`}
     >
       <div className="flex min-h-8 items-center justify-between gap-3">
         <p className="m-0 flex items-center gap-2 text-sm text-gray-600">
