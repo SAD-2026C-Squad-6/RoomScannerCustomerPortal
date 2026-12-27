@@ -100,9 +100,9 @@ record LastPurchase(UUID subscriptionId, PurchaseStatus purchaseStatus, String f
 // POST /subscriptions → 201 (no request body; the Idempotency-Key header is required)
 record PurchaseResponse(
     UUID subscriptionId,
-    PurchaseStatus purchaseStatus,   // always PENDING_PAYMENT here
-    String checkoutUrl,
-    Instant checkoutExpiresAt        // 30 minutes
+    PurchaseStatus purchaseStatus,   // PENDING_PAYMENT; PAID or FAILED when this key's purchase has already finished
+    String checkoutUrl,              // null for a finished purchase
+    Instant checkoutExpiresAt        // 30 minutes; null for a finished purchase
 ) {}
 
 enum MembershipTier { STANDARD, PREMIUM }
@@ -123,9 +123,10 @@ interface PremiumInternalApi {
 ```
 
 `startPurchase` rules (contract 5a, data dictionary §6):
-1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge). If its
-   first try never opened a page and is more than 3 minutes old, the purchase ends at once as `FAILED`
-   (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5).
+1. Same `idempotencyKey` as an existing purchase → return **that** purchase (no new charge):
+   - **still pending** → its checkout page. If Payment has saved no Stripe page and its attempt is more than 3 minutes old,
+     the purchase ends at once as `FAILED` (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5);
+   - **already finished** → `PAID` or `FAILED`, with `checkoutUrl` and `checkoutExpiresAt` both null: there is nothing to pay.
 2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS` (#33 §4.5):
    - **CP has recorded its checkout link** (`checkout_opened_at` is set): it blocks until the payment result is known (paid,
      or Stripe confirms the page expired unpaid). A past `checkoutExpiresAt` alone proves nothing, because the webhook
@@ -344,8 +345,8 @@ later still. Nhật Anh's module asks again at both moments, through the same AP
 // in EventApi
 // Empty when the favourite is gone, Premium is inactive, the event is cancelled or over,
 // or its version changed since notify_at was worked out (decision E3).
-// Holds a share lock on the event until the caller's transaction ends (#111): call it inside the
-// transaction that saves the notice, so an admin edit waits until the notice is committed.
+// Locks the event and the favourite until the caller's transaction ends (#111): call it inside the
+// transaction that saves the notice, so an admin edit or a removal waits until the notice is committed.
 Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now);
 
 record NotifiableFavorite(
@@ -354,7 +355,7 @@ record NotifiableFavorite(
 ) {}
 ```
 
-- It is read-only, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
+- It changes no data, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
   rules of its own.
 - **Empty** means "do not notify". A failure (for example the database is down) is thrown as an error, never returned
   as empty, so the caller retries instead of dropping the notice.

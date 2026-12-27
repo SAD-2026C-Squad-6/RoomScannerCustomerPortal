@@ -3,7 +3,7 @@ import { API_BASE_URL, API_PATHS } from '../../shared/config/apiPaths'
 import { clearMockState, readMockState, writeMockState } from '../mockState'
 
 // Mocks for the profile page (card #44), from the API contract §3 and the account/profile
-// addendum accepted on 13 Dec (docs/api-contract/Account-Profile-Addendum-Proposed.md §6–§7, PR #58):
+// addendum accepted on 13 Dec (docs/archive/api-contract/Account-Profile-Addendum-Proposed.md §6–§7, PR #58):
 // GET /customers/me, PUT /customers/me, POST /customers/me/avatar.
 // Saved changes (phone, country, avatar) are kept in sessionStorage, so a reload shows them.
 // That is only for the mocks: the real pages keep the profile in memory (addendum §7).
