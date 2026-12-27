@@ -12,11 +12,12 @@ export function NotificationToasts({ onSync }) {
   const { toasts, closeToast } = useLiveNotifications({ onSync })
   return (
     // Always on the page, also when empty: a screen reader only announces what is added to a list it already knows.
+    // On a phone only the newest one shows: more would cover the page. The bell counts them all.
     // The empty space around the toasts lets clicks through to the page. z-20: above the z-10 windows.
     <ul
       aria-live="polite"
       aria-label="New notifications"
-      className="pointer-events-none fixed top-20 right-2 z-20 m-0 flex max-h-[calc(100vh-6rem)] w-[min(24rem,calc(100vw-1rem))] list-none flex-col gap-3 overflow-y-auto p-2"
+      className="pointer-events-none fixed top-20 right-2 z-20 m-0 flex max-h-[calc(100vh-6rem)] w-[min(24rem,calc(100vw-1rem))] list-none flex-col gap-3 overflow-y-auto p-2 max-md:[&>li:not(:first-child)]:hidden"
     >
       {toasts.map((notification) => (
         <Toast key={notification.notificationId} notification={notification} onClose={closeToast} />

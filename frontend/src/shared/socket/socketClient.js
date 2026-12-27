@@ -10,7 +10,7 @@ import { useAuthStore } from '../state/authStore'
 // Gives back a function that closes the connection for good.
 
 const LONGEST_WAIT_MS = 30_000
-const STABLE_AFTER_MS = 30_000 // a connection that lived this long was a good one
+const STABLE_AFTER_MS = 60_000 // a connection that lived this long was a good one
 
 const TOKEN_NOT_VALID = 4401 // also when the token expires, so this is normal after 15 minutes
 const NO_USE_TO_RETRY = [4403, 1008, 1009] // wrong role, message against the rules, message too big
@@ -78,6 +78,10 @@ export function connectNotificationSocket({ onReady, onNotification }) {
   }
 
   const retryLater = () => {
+    if (!navigator.onLine) {
+      window.addEventListener('online', open, { once: true }) // no internet: wait until it is back
+      return
+    }
     retryTimer = setTimeout(open, waitBefore(attempt))
     attempt += 1
   }
@@ -103,6 +107,7 @@ export function connectNotificationSocket({ onReady, onNotification }) {
     isClosedByUs = true
     clearTimeout(retryTimer)
     clearTimeout(stableTimer)
+    window.removeEventListener('online', open)
     socket.close()
   }
 }

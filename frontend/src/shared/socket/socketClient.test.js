@@ -110,7 +110,7 @@ describe('socketClient, connection lost', () => {
     }
   })
 
-  it('starts at 1 second again only after a connection that lived 30 seconds', async () => {
+  it('starts at 1 second again only after a connection that lived 60 seconds', async () => {
     latest().onclose({ code: 1006 })
     await seconds(1)
     latest().accept()
@@ -120,10 +120,22 @@ describe('socketClient, connection lost', () => {
     await seconds(1)
     expect(sockets).toHaveLength(3)
     latest().accept()
-    await seconds(30)
+    await seconds(60)
     latest().onclose({ code: 1006 })
     await seconds(1)
     expect(sockets).toHaveLength(4)
+  })
+
+  it('waits without internet, and connects again as soon as it is back', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    latest().onclose({ code: 1006 })
+    await seconds(120)
+    expect(sockets).toHaveLength(1)
+    onLine.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    expect(sockets).toHaveLength(2)
+    window.dispatchEvent(new Event('online'))
+    expect(sockets).toHaveLength(2)
   })
 
   it.each([4403, 1008, 1009])('stops after code %i', async (code) => {
@@ -168,11 +180,11 @@ describe('socketClient, token not valid (4401)', () => {
     expect(sockets).toHaveLength(2)
   })
 
-  it('may renew the token again after a connection that lived 30 seconds', async () => {
+  it('may renew the token again after a connection that lived 60 seconds', async () => {
     latest().accept()
     await expire()
     latest().accept()
-    await seconds(30)
+    await seconds(60)
     await expire()
     expect(refreshOnce).toHaveBeenCalledTimes(2)
     expect(sockets).toHaveLength(3)
@@ -213,6 +225,7 @@ describe('socketClient, closed by us', () => {
     latest().onclose({ code: 1006 })
     close()
     await seconds(60)
+    window.dispatchEvent(new Event('online'))
     expect(sockets).toHaveLength(1)
 
     let finish

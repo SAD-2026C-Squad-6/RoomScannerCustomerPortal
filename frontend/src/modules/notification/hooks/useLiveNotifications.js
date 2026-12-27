@@ -3,7 +3,7 @@ import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
-import { notificationService } from '../services/notificationService'
+import { loadPage } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): live notices for a signed-in customer (Internal contract §9a.1). Use it once, in the layout.
@@ -28,7 +28,7 @@ export function useLiveNotifications({ onSync }) {
     const loadNewest = async () => {
       onSync()
       try {
-        const page = await notificationService.getNotifications()
+        const page = await loadPage()
         if (!isOver) useNotificationStore.getState().merge(page.items)
       } catch {
         // Nothing to show: the inbox loads the list again and shows its own error.

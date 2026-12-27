@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
-import { notificationService } from '../services/notificationService'
+import { loadPage } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): the inbox, page by page (`nextCursor` → loadMore() adds the next page).
@@ -27,7 +27,7 @@ export function useNotifications({ view }) {
   const listId = useRef(0) // changes with every new list: a late answer for an older one is dropped
 
   const getPage = useCallback(
-    (cursor) => notificationService.getNotifications({ unreadOnly: view === 'unread' }, { cursor }),
+    (cursor) => loadPage({ unreadOnly: view === 'unread' }, { cursor }),
     [view],
   )
 

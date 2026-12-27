@@ -115,6 +115,24 @@ describe('useLiveNotifications', () => {
     await waitFor(() => expect(bellNumber()).toBe(1)) // the mock's own booking notice
   })
 
+  it('does not bring event notices back with an answer from before Premium ended', async () => {
+    let answer
+    server.use(
+      http.get('*/api/notifications', async ({ request }) => {
+        if (new URL(request.url).searchParams.has('unreadOnly')) return HttpResponse.json({ items: [], nextCursor: null, total: 1 })
+        await new Promise((resolve) => (answer = resolve))
+        return HttpResponse.json({ items: [notice('event', 'EVENT'), notice('booking')], nextCursor: null, total: 2 })
+      }),
+    )
+    start()
+    setPremium(true)
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    await vi.waitFor(() => expect(answer).toBeTruthy())
+    setPremium(false)
+    answer()
+    await waitFor(() => expect(storeIds()).toEqual(['booking']))
+  })
+
   it('closes on sign out, empties the toasts, and drops a late answer', async () => {
     let answer
     server.use(

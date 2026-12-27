@@ -12,6 +12,7 @@ const newestFirst = (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
 export const useNotificationStore = create((set) => ({
   items: [],
   unreadCount: 0,
+  eventsRemoved: 0, // how often removeEvents() ran: an answer that was asked for before it is out of date
   setUnreadCount: (unreadCount) => set({ unreadCount }), // the bell, before the inbox is opened
   replaceAll: (items, unreadCount) => set({ items, unreadCount }),
   addPushed: (notification) =>
@@ -35,7 +36,8 @@ export const useNotificationStore = create((set) => ({
       return { items: [...byId.values()].sort(newestFirst) }
     }),
   // Premium has ended: the backend hides the event notices too. The bell's number has to be asked again.
-  removeEvents: () => set((state) => ({ items: state.items.filter((n) => n.kind !== 'EVENT') })),
+  removeEvents: () =>
+    set((state) => ({ items: state.items.filter((n) => n.kind !== 'EVENT'), eventsRemoved: state.eventsRemoved + 1 })),
   // Lowers unreadCount only when the item exists and was still unread,
   // so marking the same notice twice does not count it twice.
   markRead: (notificationId, readAt = new Date().toISOString()) =>

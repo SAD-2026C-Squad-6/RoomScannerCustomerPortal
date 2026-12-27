@@ -4,7 +4,7 @@ import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): the number on the bell. Loaded after sign in, and again when the customer comes back to this
-// browser tab. The inbox lowers it when a notice is read. Live updates come with card #130.
+// browser tab. The inbox lowers it when a notice is read. Live notices raise it (useLiveNotifications).
 export function useUnreadCount() {
   const { isSignedIn, role } = useSession()
   const generation = useAuthStore((state) => state.generation)
