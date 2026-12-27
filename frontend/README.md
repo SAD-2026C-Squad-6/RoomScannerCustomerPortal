@@ -17,6 +17,31 @@ npm run build
 Docker: `docker build -t cp-frontend .` serves the build with nginx and proxies `/api` and `/ws` to the
 `backend` service.
 
+## Refresh the nginx pin (#81)
+
+The Dockerfile pins both the Alpine tag and a multi-platform digest. Rebuilding the same pin keeps
+the same nginx base. Check for security patches before each release and when a fix is announced.
+
+1. Inspect the patch tag or updated stable line with `docker buildx imagetools inspect nginx:1.30-alpine`
+   (use the chosen tag). Copy the top-level **Digest** from the image index. Individual platform digests
+   only cover one architecture. Keep support for the upstream DNS resolver in `nginx.conf`.
+2. Update the tag and digest together in `frontend/Dockerfile` on a branch. From `infra` in an isolated
+   development stack, run `docker compose build --pull frontend` and `docker compose up -d --wait`.
+3. Run `docker compose exec frontend nginx -t`. Check the home page and
+   `http://localhost:5173/api/actuator/health` (adjust the port if configured). Recreate the backend with
+   `docker compose up -d --no-deps --force-recreate --wait backend` and repeat the health check after
+   the five-second DNS cache expires. Keep the frontend running. Verify that the backend IP actually
+   changed before claiming DNS recovery. Record the digest, platform and results in the PR.
+
+   Recreating the backend often gives it the same IP again. To force a new one, let another container take the old address first:
+
+   ```bash
+   docker compose rm -sf backend
+   docker run -d --rm --name hold-ip --network roomscanner-cp_default redis:7-alpine
+   docker compose up -d --no-deps --wait backend
+   docker stop hold-ip
+   ```
+
 ## Layout
 
 ```
