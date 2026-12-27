@@ -22,6 +22,17 @@ To check those branches locally, run `npm test -- src/modules/auth/ui/accountPag
 - The exact callback location suppresses nginx error output because upstream failures can include credential-bearing request URLs. Inspect upstream availability via health checks. Never paste raw callbacks into issue comments.
 - Exercise new registration, existing login, consent refusal, phone correction, email conflict, disabled account, expiry, logout and refresh. Verify HTTPS cookie attributes, query removal, response headers and logs using redacted evidence. No live provider, frontend or deployment evidence is claimed.
 
+### Session recovery on a Google return
+
+If the initial refresh result is unknown, stop both LOGIN and REGISTER. A fresh Google start checks
+the existing session on the server. A one-use marker in this tab skips automatic refresh on the return,
+even after cancellation. The marker stores only `1`. If the tab cannot store it, show recovery guidance.
+
+The original refresh may never have reached CP. A live cookie then blocks Google start with the same
+`SSO_ACCOUNT_CONFLICT` as an email collision. On restart, **Open RoomScanner** opens the home page
+with its normal session check only when selected. The customer can then sign out to change accounts.
+**Sign in** still offers password login. The callback itself neither retries refresh nor clears cookies.
+
 ### Differences from the original plan
 
 The application uses the existing CP_BROWSER_ORIGIN and derives the exact /api callback from that one trusted setting. This avoids a second, inconsistent origin. CP_GOOGLE_CLIENT_ID and CP_GOOGLE_CLIENT_SECRET follow the backend naming convention. Nimbus verifies Google signatures and required JWT claims. The adapter adds Google issuer, single-client audience, time and nonce policy. The JDK client performs the bounded HTTPS exchange. Using the existing Nimbus dependency preserves the existing ticket and session lifecycle. It leaves protocol glue and provider configuration to maintain here.

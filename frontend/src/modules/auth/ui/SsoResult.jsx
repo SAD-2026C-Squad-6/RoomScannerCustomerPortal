@@ -25,6 +25,9 @@ export function SsoResult() {
       {view === 'result' && (
         <>
           <p role="alert" className="m-0">{result.message}</p>
+          {result.action === 'open' && (
+            <Link reloadDocument to={ROUTES.home} className="font-semibold text-primary">Open RoomScanner</Link>
+          )}
           {result.action === 'google' && <GoogleButton />}
           {result.action === 'retry' && (
             <Button onClick={retry} disabled={secondsLeft > 0}>

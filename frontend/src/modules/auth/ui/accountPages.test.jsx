@@ -176,6 +176,37 @@ describe('SsoResult', () => {
     }
   })
 
+  it('offers a clean visit to the existing account when the browser still has a session after restart', async () => {
+    const calls = []
+    server.use(http.post('*', ({ request }) => {
+      calls.push(new URL(request.url).pathname)
+      return HttpResponse.error()
+    }))
+    try {
+      markGoogleRestart(window)
+      const conflict = '?error=SSO_ACCOUNT_CONFLICT'
+      expect(resumeGoogleRestart(window, conflict)).toBe(true)
+      renderAt(<SsoResult />, '/page' + conflict)
+      expect((await screen.findByRole('alert')).textContent).toContain('already be signed in')
+      const current = screen.getByRole('link', { name: 'Open RoomScanner' })
+      expect(current.getAttribute('href')).toBe('/')
+      // A normal document navigation leaves this failed callback, even for a Google-only customer.
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+      let handled
+      current.ownerDocument.addEventListener('click', (event) => {
+        handled = event.defaultPrevented
+        event.preventDefault()
+      }, { once: true })
+      fireEvent(current, click)
+      expect(handled).toBe(false)
+      expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login')
+      expect(calls).toEqual([])
+    } finally {
+      cleanup()
+      useAuthStore.getState().setGoogleRestart(false)
+    }
+  })
+
   it('does not start an uncertain recovery when tab storage is blocked', () => {
     const blocked = { get sessionStorage() { throw new Error('unavailable') } }
     expect(markGoogleRestart(blocked)).toBe(false)

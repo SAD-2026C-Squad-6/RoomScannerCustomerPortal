@@ -13,6 +13,10 @@ import { formErrors, PHONE_TAKEN, serverErrors } from '../utils/accountRules'
 
 // What each answer shows: the message, and which button goes with it.
 const RESULTS = {
+  RESTART_CONFLICT: {
+    message: 'You may already be signed in. Open RoomScanner to check your current account, or sign in with your existing password.',
+    action: 'open',
+  },
   RESTORE_UNKNOWN: { message: 'Your previous session could not be confirmed. Start Google sign-in again.', action: 'google' },
   START_AGAIN: { message: "Google sign-in didn't work. Start Google sign-in again.", action: 'google' },
   SSO_FAILED: { message: "Google sign-in didn't work or was cancelled.", action: 'google' },
@@ -51,8 +55,13 @@ export function useSsoResult() {
   const restoring = useAuthStore((state) => state.restoring)
   const isRestoring = restoring === 'pending'
   const restoreUnknown = useAuthStore((state) => state.restoreUnknown)
+  const restarting = useAuthStore((state) => state.googleRestart)
   const [exchangeResult, setResult] = useState(query.result ?? null)
-  const result = query.ticket && restoreUnknown ? RESULTS.RESTORE_UNKNOWN : exchangeResult
+  // The same conflict can mean a live session blocked Google start, or an email was already taken.
+  // Let the customer leave the callback explicitly. Neither case authorizes another POST here.
+  let result = exchangeResult
+  if (query.ticket && restoreUnknown) result = RESULTS.RESTORE_UNKNOWN
+  else if (restarting && exchangeResult === RESULTS.SSO_ACCOUNT_CONFLICT) result = RESULTS.RESTART_CONFLICT
   const [isDone, setIsDone] = useState(false)
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
