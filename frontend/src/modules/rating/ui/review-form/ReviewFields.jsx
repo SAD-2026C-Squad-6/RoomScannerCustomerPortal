@@ -30,7 +30,7 @@ export function ReviewFields({ review, bookingRef, providerId, onReload }) {
       <fieldset disabled={isSaving} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
         <StarInput label="Overall" value={values.overall} onChange={form.setOverall} error={errors.overall} />
 
-        <div className="flex flex-col gap-4 rounded-lg border border-slate-300 bg-white p-4">
+        <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-gray-50 p-4">
           <p className="m-0 text-sm text-gray-600">Choose 0 to 2 options per group. The options depend on the stars.</p>
           {CATEGORIES.map((category) => (
             <CategoryRating
