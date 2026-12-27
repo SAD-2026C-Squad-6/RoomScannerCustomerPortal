@@ -93,7 +93,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Backend and frontend Dockerfiles | ✓ | #81 (PR #95) | the stack runs the default profile |
 | One command for the full stack, with test data | … | #161 (PR #169) | for the joint test and the demo; waits for Minh. Guide: `docs/setup/full-stack.md` |
 | Partner (PP) stub inside the backend | ✓ | #72 (PR #93), #121 (PR #140) | search and booking use it in Sprint 3; on in every profile |
-| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151) · fake PP #118, #119 (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #152 cancels and reads the outcomes. The stub stays the default |
+| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151, #170) · fake PP #118, #119 (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #152 cancels and reads the outcomes, #170 is a small fix in the reader. The stub stays the default |
 
 ---
 
