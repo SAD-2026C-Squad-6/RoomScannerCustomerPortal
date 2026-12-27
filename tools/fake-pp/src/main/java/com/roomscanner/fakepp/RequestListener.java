@@ -71,14 +71,16 @@ class RequestListener implements DisposableBean {
             log.info("FAKE PP: lose-first-reply mode, the reply was saved but not sent");
             return;
         }
-        String key = record.key() != null ? record.key() : handled.request().correlationId();
+        String key = handled.key() != null ? handled.key()
+                : record.key() != null ? record.key() : handled.request().correlationId();
+        String topic = handled.topic();
         String reply = handled.reply().get();
         int copies = modes.replyTwice() ? 2 : 1;
         for (int i = 0; i < copies; i++) {
             if (mode == Modes.Reply.SLOW) {
-                later.schedule(() -> send(key, reply), SLOW.toMillis(), TimeUnit.MILLISECONDS);
+                later.schedule(() -> send(topic, key, reply), SLOW.toMillis(), TimeUnit.MILLISECONDS);
             } else {
-                send(key, reply);
+                send(topic, key, reply);
             }
         }
     }
@@ -93,8 +95,8 @@ class RequestListener implements DisposableBean {
         return true;
     }
 
-    private void send(String key, String reply) {
-        kafka.send(RESPONSES, key, reply).whenComplete((sent, failure) -> {
+    private void send(String topic, String key, String reply) {
+        kafka.send(topic, key, reply).whenComplete((sent, failure) -> {
             if (failure != null) {
                 log.warn("FAKE PP: a reply could not be sent: {}", failure.getMessage());
             }

@@ -24,8 +24,8 @@ import org.springframework.stereotype.Component;
  * PP's bookings: {@code booking.create} (7c), {@code booking.cancel} (7d) and {@code booking.eligibility.get} (6c).
  * Kept in memory, starting from the seeded bookings of {@link SeedBookings}.
  *
- * <p>The messages PP sends by itself (the receptionist's outcome, a rejection's outcome, the payout updates) come with
- * #119. Until then a refused booking only gets its {@code ok: false} reply, and a cancellation's payout stays PENDING.
+ * <p>What happens next (the receptionist, a rejection's outcome, the payouts) is {@link Outcomes}, told through
+ * {@link BookingNews}.
  */
 @Component
 class Bookings {
@@ -81,7 +81,10 @@ class Bookings {
         final String paymentRef;
         final Money paid;
         String status;
+        /** The version of the booking part: the last booking.create, outcome or cancel reply. */
         long version;
+        /** The last version of any message about this order, payouts included (7e: one counter per cpOrderId). */
+        long counter;
         String cancelledBy;
         Instant cancelledAt;
         ReturnPayout payout;
@@ -102,6 +105,12 @@ class Bookings {
             this.paid = paid;
             this.status = status;
             this.version = version;
+            this.counter = version;
+        }
+
+        /** The next version for this order. */
+        long next() {
+            return ++counter;
         }
 
         boolean active() {
@@ -122,6 +131,7 @@ class Bookings {
     private final Modes modes;
     private final Fixtures fixtures;
     private final Clock clock;
+    private final BookingNews news;
     private final Map<String, Booking> byRef = new ConcurrentHashMap<>();
     // What each cpOrderId got, so the same order again is the same booking or the same refusal (7c).
     private final Map<String, Confirmation> created = new ConcurrentHashMap<>();
@@ -129,11 +139,13 @@ class Bookings {
     private final Map<String, SavedQuote> seedQuotes = new ConcurrentHashMap<>();
 
     @Autowired
-    Bookings(Catalogue catalogue, Stock stock, Modes modes, Fixtures fixtures, SeedBookings seed) {
-        this(catalogue, stock, modes, fixtures, seed, Clock.systemUTC());
+    Bookings(Catalogue catalogue, Stock stock, Modes modes, Fixtures fixtures, BookingNews news, SeedBookings seed) {
+        this(catalogue, stock, modes, fixtures, news, seed, Clock.systemUTC());
     }
 
-    Bookings(Catalogue catalogue, Stock stock, Modes modes, Fixtures fixtures, SeedBookings seed, Clock clock) {
+    Bookings(Catalogue catalogue, Stock stock, Modes modes, Fixtures fixtures, BookingNews news, SeedBookings seed,
+            Clock clock) {
+        this.news = news;
         this.catalogue = catalogue;
         this.stock = stock;
         this.modes = modes;
@@ -157,11 +169,12 @@ class Bookings {
         try {
             Confirmation confirmation = book(request);
             created.put(orderId, confirmation);
+            news.accepted(byRef.get(confirmation.bookingRef()));
             return confirmation;
         } catch (PartnerFailure e) {
             refused.put(orderId, e);
-            log.info("FAKE PP: booking for order {} refused with {}; its REJECTED outcome comes with #119", orderId,
-                    e.code());
+            log.info("FAKE PP: booking for order {} refused with {}", orderId, e.code());
+            news.refused(request, e);
             throw e;
         }
     }
@@ -222,22 +235,29 @@ class Bookings {
         if (request.reason() != null && request.reason().length() > 500) {
             throw PartnerFailure.invalid("reason", "too_long", "reason is at most 500 characters.");
         }
-        if ("CANCELLED".equals(booking.status)) {
-            return booking.cancellation(); // already cancelled: the same answer again, nothing changes
+        Cancellation cancelled;
+        // Checks and change under the booking's lock, the one the receptionist takes too: a booking is cancelled once,
+        // with one payout and its rooms freed once, even if both cancel at the same moment.
+        synchronized (booking) {
+            if ("CANCELLED".equals(booking.status)) {
+                return booking.cancellation(); // already cancelled: the same answer again, nothing changes
+            }
+            if (!booking.active()) {
+                throw PartnerFailure.invalid("bookingRef", "not_cancellable", "This booking can't be cancelled.");
+            }
+            if (!today(booking).isBefore(booking.checkIn)) {
+                throw new PartnerFailure("CANCELLATION_CLOSED", "The first stay day has started.");
+            }
+            booking.status = "CANCELLED";
+            booking.version = booking.next(); // the reply carries the pending payout too (7e)
+            booking.cancelledBy = "CUSTOMER";
+            booking.cancelledAt = clock.instant();
+            booking.payout = new ReturnPayout(null, "PENDING", booking.paid, null);
+            stock.release(booking.held());
+            cancelled = booking.cancellation();
         }
-        if (!booking.active()) {
-            throw PartnerFailure.invalid("bookingRef", "not_cancellable", "This booking can't be cancelled.");
-        }
-        if (!today(booking).isBefore(booking.checkIn)) {
-            throw new PartnerFailure("CANCELLATION_CLOSED", "The first stay day has started.");
-        }
-        booking.status = "CANCELLED";
-        booking.version++;
-        booking.cancelledBy = "CUSTOMER";
-        booking.cancelledAt = clock.instant();
-        booking.payout = new ReturnPayout(null, "PENDING", booking.paid, null);
-        stock.release(booking.held());
-        return booking.cancellation();
+        news.cancelledByCustomer(booking);
+        return cancelled;
     }
 
     // ---- booking.eligibility.get
@@ -283,6 +303,10 @@ class Bookings {
 
     void addSeedQuote(SavedQuote quote) {
         seedQuotes.put(quote.quote().quoteId(), quote);
+    }
+
+    Optional<Booking> findByOrder(String cpOrderId) {
+        return byRef.values().stream().filter(b -> b.cpOrderId.equals(cpOrderId)).findFirst();
     }
 
     Optional<Booking> find(String bookingRef) {

@@ -329,7 +329,8 @@ class Catalogue {
 
     private ProviderSummary summary(Provider provider, List<Room> shown, LocalDate checkIn, LocalDate checkOut) {
         return new ProviderSummary(provider.providerId(), provider.name(),
-                "https://cdn.roomscanner.example/logos/" + provider.providerId() + ".png", provider.type(), null,
+                "https://cdn.roomscanner.example/logos/" + provider.providerId() + ".png", provider.type(),
+                provider.overallRating(),
                 provider.rooms().stream().flatMap(r -> r.amenities().stream()).distinct().toList(),
                 provider.rooms().stream().map(Room::roomType).distinct().toList(),
                 shown.stream()

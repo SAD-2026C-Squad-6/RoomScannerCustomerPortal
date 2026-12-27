@@ -9,6 +9,11 @@ import tools.jackson.databind.JsonNode;
 
 class RequestsTest {
 
+    private static final String FAVORITED = """
+                {"eventId":"evt_1","cityId":"AU-MEL","customerId":"u1",
+                 "event":{"name":"Jazz night","location":"Fed Square","startsAt":"2027-02-01T09:00:00Z",
+                          "endsAt":"2027-02-01T12:00:00Z"}}""";
+
     private static final String QUOTE_DATA = """
             {"customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99","membershipTier":"PREMIUM",
              "providerId":"a0000000-0000-4000-8000-000000000004","roomId":"b0000000-0000-4000-8000-000000000004",
@@ -19,9 +24,9 @@ class RequestsTest {
     private final Stock stock = new Stock();
     private final Modes modes = new Modes("normal", false, "off");
     private final Catalogue catalogue = new Catalogue(fixtures, stock, modes, TestData.CLOCK);
-    private final Bookings bookings = new Bookings(catalogue, stock, modes, fixtures,
+    private final Bookings bookings = new Bookings(catalogue, stock, modes, fixtures, BookingNews.NONE,
             new SeedBookings(fixtures, java.util.List.of(), "2027-01-10", TestData.CLOCK), TestData.CLOCK);
-    private final Requests requests = new Requests(envelope, catalogue, bookings);
+    private final Requests requests = new Requests(envelope, catalogue, bookings, new EventSuggestions(fixtures, modes));
 
     @Test
     void theReplyEchoesTheCorrelationIdInPpsEnvelope() {
@@ -133,11 +138,63 @@ class RequestsTest {
     }
 
     @Test
-    void eventFavoritedIsNotAnsweredYet() {
-        Handled handled = requests.handle(request("m7", "c7", "event.favorited", "{}"));
+    void eventFavoritedIsAnsweredOnCpEventsWithTheTwoBestProviders() {
+        String favorited = FAVORITED;
+        Handled handled = requests.handle(request("m7", "c7", "event.favorited", favorited));
 
-        assertThat(handled.reply()).isEmpty();
-        assertThat(requests.answered("m7")).isFalse();
+        assertThat(handled.topic()).isEqualTo("cp.events");
+        assertThat(handled.key()).isEqualTo("evt_1");
+        JsonNode reply = reply(handled);
+        assertThat(reply.path("operation").asString()).isEqualTo("event.notification");
+        assertThat(reply.path("correlationId").asString()).isEqualTo("c7");
+        JsonNode data = reply.path("data");
+        assertThat(data.path("event").path("name").asString()).isEqualTo("Jazz night");
+        assertThat(data.path("searchPath").asString()).isEqualTo("/search?cityId=AU-MEL");
+        assertThat(data.path("providers").size()).isBetween(0, 2);
+        for (JsonNode provider : data.path("providers")) {
+            assertThat(provider.path("roomName").isString()).isTrue();
+            assertThat(provider.path("pricePerNight").path("currency").asString()).isEqualTo("USD");
+        }
+
+        Handled again = requests.handle(request("m7", "c7", "event.favorited", favorited));
+        assertThat(again.repeat()).isTrue();
+        assertThat(again.reply()).isEqualTo(handled.reply());
+        assertThat(again.topic()).isEqualTo("cp.events");
+    }
+
+    @Test
+    void anEventInACityPpDoesntKnowIsRefusedOnCpEvents() {
+        Handled handled = requests.handle(request("m8", "c8", "event.favorited", FAVORITED.replace("AU-MEL", "XX-NOPE")));
+
+        assertThat(handled.topic()).isEqualTo("cp.events");
+        JsonNode reply = reply(handled);
+        assertThat(reply.path("operation").asString()).isEqualTo("event.notification");
+        assertThat(reply.path("ok").asBoolean()).isFalse();
+        assertThat(reply.path("error").path("code").asString()).isEqualTo("INVALID_REQUEST");
+        assertThat(detail(reply)).isEqualTo("cityId unknown_city");
+    }
+
+    @Test
+    void anEventWithoutItsEventOrIdIsRefusedNamingTheField() {
+        JsonNode noEvent = reply(requests.handle(request("m17", "c17", "event.favorited",
+                "{\"eventId\":\"evt_3\",\"cityId\":\"AU-MEL\",\"customerId\":\"u1\"}")));
+        JsonNode noId = reply(requests.handle(request("m18", "c18", "event.favorited",
+                FAVORITED.replace("\"eventId\":\"evt_1\",", ""))));
+
+        assertThat(detail(noEvent)).isEqualTo("event required");
+        assertThat(detail(noId)).isEqualTo("eventId required");
+    }
+
+    @Test
+    void aReusedEventMessageIdIsRefusedAsAnEventNotification() {
+        requests.handle(request("m19", "c19", "event.favorited", FAVORITED));
+
+        Handled reused = requests.handle(request("m19", "c19", "event.favorited", FAVORITED.replace("AU-MEL", "VN-HCM")));
+
+        assertThat(reused.topic()).isEqualTo("cp.events");
+        JsonNode reply = reply(reused);
+        assertThat(reply.path("operation").asString()).isEqualTo("event.notification");
+        assertThat(detail(reply)).isEqualTo("messageId reused_with_different_body");
     }
 
     @Test

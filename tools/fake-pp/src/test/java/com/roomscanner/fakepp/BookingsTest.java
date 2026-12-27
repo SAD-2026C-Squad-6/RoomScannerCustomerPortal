@@ -32,7 +32,7 @@ class BookingsTest {
     private final Stock stock = new Stock();
     private final Modes modes = new Modes("normal", false, "off");
     private final Catalogue catalogue = new Catalogue(fixtures, stock, modes, TestData.CLOCK);
-    private final Bookings bookings = new Bookings(catalogue, stock, modes, fixtures,
+    private final Bookings bookings = new Bookings(catalogue, stock, modes, fixtures, BookingNews.NONE,
             new SeedBookings(fixtures, SeedBookings.read(TestData.JSON), D.toString(), TestData.CLOCK),
             TestData.CLOCK);
 
@@ -68,7 +68,7 @@ class BookingsTest {
 
         assertThat(told.seedDate()).isEqualTo(D);
         assertThat(notTold.seedDate()).isEqualTo(D.plusDays(1));
-        Bookings fromTold = new Bookings(catalogue, new Stock(), modes, fixtures, told, nextDay);
+        Bookings fromTold = new Bookings(catalogue, new Stock(), modes, fixtures, BookingNews.NONE, told, nextDay);
         assertThat(fromTold.find("bkg_seed_b07").orElseThrow().checkIn).isEqualTo(D.plusDays(45));
     }
 
