@@ -13,6 +13,7 @@ import { formErrors, PHONE_TAKEN, serverErrors } from '../utils/accountRules'
 
 // What each answer shows: the message, and which button goes with it.
 const RESULTS = {
+  RESTORE_UNKNOWN: { message: 'Your previous session could not be confirmed. Start Google sign-in again.', action: 'google' },
   START_AGAIN: { message: "Google sign-in didn't work. Start Google sign-in again.", action: 'google' },
   SSO_FAILED: { message: "Google sign-in didn't work or was cancelled.", action: 'google' },
   SSO_UNAVAILABLE: { message: 'Google sign-in is not available right now. Try again later.', action: null },
@@ -49,7 +50,9 @@ export function useSsoResult() {
   const { isSignedIn } = useSession()
   const restoring = useAuthStore((state) => state.restoring)
   const isRestoring = restoring === 'pending'
-  const [result, setResult] = useState(query.result ?? null)
+  const restoreUnknown = useAuthStore((state) => state.restoreUnknown)
+  const [exchangeResult, setResult] = useState(query.result ?? null)
+  const result = query.ticket && restoreUnknown ? RESULTS.RESTORE_UNKNOWN : exchangeResult
   const [isDone, setIsDone] = useState(false)
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -80,6 +83,7 @@ export function useSsoResult() {
   }, [canSignIn])
 
   const register = async (form) => {
+    if (useAuthStore.getState().restoreUnknown) return
     const problems = formErrors(form, ['phone', 'countryOfResidence', 'birthday'])
     setErrors(problems)
     if (Object.keys(problems).length) return

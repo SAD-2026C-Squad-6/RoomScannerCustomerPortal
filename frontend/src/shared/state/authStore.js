@@ -24,17 +24,22 @@ export const useAuthStore = create((set, get) => ({
   generation: 0,
   // Restoring the session after a page load: 'pending' | 'failed' (the service is down, can try again) | 'done'
   restoring: 'done',
+  // A completed check can still have an unknown rotation outcome. Do not spend a pending Google ticket then.
+  restoreUnknown: false,
+  googleRestart: false,
+  setGoogleRestart: (googleRestart) => set({ googleRestart }),
   // Signing out: null | 'working' | 'retry' (not finished, can try again) | 'signInAgain' (the outcome is unknown)
   ...idleSignOut,
   restoreWait: undefined,
 
-  setRestoring: (restoring, seconds) => set({ restoring, restoreWait: retryWindow(seconds) }),
+  setRestoring: (restoring, seconds) => set({ restoring, restoreWait: retryWindow(seconds), restoreUnknown: false }),
+  finishUnknownRestore: () => set({ restoring: 'done', restoreWait: undefined, restoreUnknown: true }),
   setSignOut: (signOut, signOutTarget = null, seconds) =>
     set({ signOut, signOutTarget, signOutWait: retryWindow(seconds) }),
 
   // Sign in (or switch account): a new session.
   setSession: ({ accessToken, role }) =>
-    set((state) => ({ accessToken, role, ...idleSignOut, generation: state.generation + 1 })),
+    set((state) => ({ accessToken, role, ...idleSignOut, restoreUnknown: false, googleRestart: false, generation: state.generation + 1 })),
 
   // Sign out: no session.
   clearSession: () => set((state) => ({ ...emptySession, ...idleSignOut, generation: state.generation + 1 })),

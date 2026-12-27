@@ -93,7 +93,10 @@ export function restoreSession() {
       setRestoring('done')
     } catch (error) {
       const failure = toApiError(error)
-      if (refreshOutcome(failure) === 'retry') setRestoring('failed', failure.retryAfterSeconds)
+      const outcome = refreshOutcome(failure)
+      if (generation !== useAuthStore.getState().generation) setRestoring('done')
+      else if (outcome === 'retry') setRestoring('failed', failure.retryAfterSeconds)
+      else if (outcome === 'unknown') useAuthStore.getState().finishUnknownRestore()
       else setRestoring('done')
     }
   })

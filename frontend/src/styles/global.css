@@ -161,6 +161,11 @@
     --rs-metal-mid: #d9b54e;
     color: var(--rs-on-band);
   }
+  /* The picture beside the sign-in forms is dark emerald: a lighter gold keeps the RoomScanner word bright on it. */
+  .rs-auth-art {
+    --rs-metal-dark: #c79b35;
+    --rs-metal-mid: #efd27a;
+  }
   /* A thin gold rule under the header, brightest in the middle. */
   .rs-header::after {
     content: '';
@@ -297,7 +302,7 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    animation: rs-shine 5s ease-in-out infinite;
+    animation: rs-shine 5s ease-in-out 1 forwards;
   }
   @media (prefers-reduced-motion: reduce) {
     .rs-logo-text {
@@ -333,7 +338,7 @@
     color: var(--rs-shine);
     pointer-events: none;
     opacity: 0;
-    animation: rs-twinkle 2.8s ease-in-out infinite;
+    animation: rs-twinkle 2.8s ease-in-out 1 both;
   }
   @media (prefers-reduced-motion: reduce) {
     .rs-star-glint {

@@ -1,5 +1,5 @@
 // Strip the Google result query before routeConfig creates the browser router.
-import './shared/http/ssoArrival'
+import { resumeGoogleRestart, initialSsoQuery } from './shared/http/ssoArrival'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
@@ -16,7 +16,8 @@ async function startMocks() {
 }
 
 startMocks().then(() => {
-  restoreSession() // in the background: public pages show at once, the guards wait for it
+  // The restarted ticket exchange bootstraps its own CSRF and refuses a live session on the server.
+  if (!resumeGoogleRestart(window, initialSsoQuery())) restoreSession()
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <RouterProvider router={router} />

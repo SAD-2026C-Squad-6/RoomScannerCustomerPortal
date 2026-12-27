@@ -7,7 +7,7 @@ import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from '../../../mocks/handlers/auth'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { restoreSession } from '../../../shared/http/session'
-import { captureSsoArrival } from '../../../shared/http/ssoArrival'
+import { captureSsoArrival, resumeGoogleRestart, markGoogleRestart } from '../../../shared/http/ssoArrival'
 import { GoogleButton } from './GoogleButton'
 import { readSsoQuery } from '../hooks/useSsoResult'
 import { ActivationStatus, RegisterForm, SsoResult } from '..'
@@ -140,6 +140,74 @@ describe('SsoResult', () => {
       renderAt(<SsoResult />, `/page?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`)
       expect((await screen.findByRole('alert')).textContent).toContain("couldn't check")
       expect(useAuthStore.getState().accessToken).toBeNull()
+    } finally {
+      cleanup()
+      useAuthStore.getState().setRestoring('done')
+    }
+  })
+
+  it('skips restore only on the next Google return in the same tab', () => {
+    const other = { sessionStorage: { getItem: () => null } }
+    expect(markGoogleRestart(window)).toBe(true)
+    expect(resumeGoogleRestart(other, '?ticket=fresh&next=LOGIN')).toBe(false)
+    expect(resumeGoogleRestart(window, '?ticket=fresh&next=LOGIN')).toBe(true)
+    expect(resumeGoogleRestart(window, '?ticket=another&next=LOGIN')).toBe(false)
+    expect(markGoogleRestart(window)).toBe(true)
+    expect(resumeGoogleRestart(window, '')).toBe(false)
+    expect(resumeGoogleRestart(window, '?ticket=later&next=LOGIN')).toBe(false)
+  })
+
+  it('keeps manual restart after cancellation and accepts the next fresh ticket', async () => {
+    try {
+      markGoogleRestart(window)
+      expect(resumeGoogleRestart(window, '?error=SSO_FAILED')).toBe(true)
+      renderAt(<SsoResult />, '/page?error=SSO_FAILED')
+      expect(screen.getByRole('button', { name: 'Restart Google sign-in' })).toBeTruthy()
+      cleanup()
+      markGoogleRestart(window)
+      const next = `?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`
+      expect(resumeGoogleRestart(window, next)).toBe(true)
+      renderAt(<SsoResult />, '/page' + next)
+      expect(await screen.findByText('Home page')).toBeTruthy()
+      expect(useAuthStore.getState().googleRestart).toBe(false)
+    } finally {
+      cleanup()
+      useAuthStore.getState().setGoogleRestart(false)
+    }
+  })
+
+  it('does not start an uncertain recovery when tab storage is blocked', () => {
+    const blocked = { get sessionStorage() { throw new Error('unavailable') } }
+    expect(markGoogleRestart(blocked)).toBe(false)
+    expect(resumeGoogleRestart(blocked, '')).toBe(false)
+  })
+
+  it.each([
+    ['lost response', 'LOGIN', () => HttpResponse.error()],
+    ['unknown rotation', 'LOGIN', () => HttpResponse.json({ code: 'REFRESH_OUTCOME_UNKNOWN' }, { status: 503 })],
+    ['unclassified failure', 'REGISTER', () => new HttpResponse(null, { status: 503 })],
+  ])('requires a new Google sign-in after %s during restore', async (_, purpose, reply) => {
+    let exchanges = 0
+    let refreshes = 0
+    server.use(
+      http.post(API_BASE_URL + API_PATHS.auth.refresh, () => {
+        refreshes += 1
+        return reply()
+      }),
+      http.post(API_BASE_URL + API_PATHS.auth.ssoSession, () => {
+        exchanges += 1
+        return HttpResponse.json({ accessToken: 'unexpected', role: 'CUSTOMER' })
+      }),
+    )
+    try {
+      await restoreSession()
+      renderAt(<SsoResult />, `/page?ticket=unused&next=${purpose}`)
+      expect(await screen.findByText('Your previous session could not be confirmed. Start Google sign-in again.')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Check session again' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Restart Google sign-in' })).toBeTruthy()
+      expect(screen.queryByLabelText('Birthday')).toBeNull()
+      expect(refreshes).toBe(1)
+      expect(exchanges).toBe(0)
     } finally {
       cleanup()
       useAuthStore.getState().setRestoring('done')

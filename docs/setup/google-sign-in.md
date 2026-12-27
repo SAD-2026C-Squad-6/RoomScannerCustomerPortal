@@ -8,6 +8,12 @@ Run `./mvnw -Dtest=Google*Test test` in backend with JDK 25 and Docker, or use `
 
 ## When the team has a sandbox
 
+The callback distinguishes a signed-out browser from an uncertain session. A refresh 401 allows the ordinary guest flow. A retryable dependency error or source limit keeps the unused ticket in memory for a manual retry, subject to Retry-After and ticket expiry. A lost response, REFRESH_OUTCOME_UNKNOWN or another unclassified 503 ends automatic recovery. The result page asks for a fresh Google sign-in, sends no ticket exchange and hides the registration form. The backend still makes the final decision about a live session.
+
+For a deliberate restart after an unknown outcome, store a single flag in sessionStorage on the tab. The next Google return consumes it and skips automatic refresh. An intervening ordinary page discards the flag. No ticket, identity or token goes into storage. The exchange bootstraps CSRF and the backend still checks for a live session. The start endpoint never clears another tab's refresh cookie. If site storage is disabled, the restart button reports the problem. This does not coordinate simultaneous sign-ins across tabs.
+
+To check those branches locally, run `npm test -- src/modules/auth/ui/accountPages.test.jsx` in frontend and `./mvnw -Dtest=GoogleFlowTest test` in backend. The mock refresh endpoint can fail before the page loads. No Google credentials are needed for these tests.
+
 - Agree the application origin and web client with Tài. Configure the exact callback `<CP_BROWSER_ORIGIN>/api/auth/sso/google/callback`. Use HTTPS except the local loopback dev origin. The proxy strips /api. Keep query strings, credentials and HTTP wire logs off at the edge, application and analytics.
 - Supply CP_GOOGLE_CLIENT_ID and CP_GOOGLE_CLIENT_SECRET only to backend via the ignored local environment or deployment secret store. Add `-f compose.google.yml` after `-f docker-compose.yml` in infra. The overlay includes google without replacing active profiles. Do not enable dev identity. Never share expanded Compose output.
 - Start from the signed-out UI with a top-level navigation to `/api/auth/sso/google`. The backend uses the [Google authorization code flow](https://developers.google.com/identity/openid-connect/openid-connect), fixed Google key endpoint, Nimbus RS256 JWT processor and claim checks, PKCE S256, nonce and a short-lived HttpOnly browser binding. A single audience is supported. No Google tokens are stored. Changing a verified email never changes identity ownership.

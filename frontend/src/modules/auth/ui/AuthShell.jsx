@@ -20,7 +20,7 @@ export function AuthShell({ eyebrow, title, children }) {
 // Decoration only: an arch with Art Deco rays, the same shape as the RoomScanner mark.
 function AuthArt() {
   return (
-    <div aria-hidden="true" className="relative hidden flex-col items-center justify-center gap-8 bg-premium p-10 text-gold md:flex">
+    <div aria-hidden="true" className="rs-auth-art relative hidden flex-col items-center justify-center gap-8 bg-premium p-10 text-gold md:flex">
       <svg viewBox="0 0 200 260" className="w-full max-w-[15rem]" fill="none" stroke="currentColor">
         <path d="M14 258V100a86 86 0 0 1 172 0v158" strokeWidth="2" />
         <path d="M26 258V100a74 74 0 0 1 148 0v158" strokeWidth="1" opacity="0.7" />

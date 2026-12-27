@@ -34,7 +34,7 @@ export function AllReviews({ reviews, totalReviews, hasMore, isLoadingMore, erro
 
         {/* Only the list scrolls: the title and Close stay in view. */}
         <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          <ul className="m-0 flex list-none flex-col divide-y divide-slate-200 p-0">
             {reviews.map((review) => (
               <ReviewCard key={review.reviewId} review={review} />
             ))}
