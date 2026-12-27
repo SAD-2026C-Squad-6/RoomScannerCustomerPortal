@@ -359,6 +359,7 @@ class ReviewFlowTest {
         mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
                 .contentType("application/json").content(payload)).andExpect(status().isForbidden());
         for (String bad : List.of(payload.replace("HIGH","LOW"), payload.replace("abc\",\n", "x ".repeat(1001) + "\",\n"),
+                payload.replace("\"bookingRef\":\"abc\"", "\"bookingRef\":\"bkg_7\\n\""),
                 payload.replace("\"overall\":5","\"overall\":\"5\""))) {
             mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
                     .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue()).contentType("application/json").content(bad))
@@ -382,6 +383,29 @@ class ReviewFlowTest {
                 .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue())).andExpect(status().isNoContent());
         mvc.perform(get("/reviews/me").header("Authorization",header)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void rejectsControlsBeforeEligibilityAndPreserves64CodePoints(@Autowired ReviewWebInternalApi web) {
+        String limit = "P/" + "\uD83C\uDFE8".repeat(62);
+        var body = json.createObjectNode().put("providerId", A.toString()).put("overall", 5);
+        body.set("subcategories", json.valueToTree(request(A, limit, 5, null, 4).change().scores()));
+        for (String invalid : List.of("  ", "bkg_7\n", "ab\tcd", "ab\u007f", "ab\u0085", "a\0b", limit + "x")) {
+            assertThatThrownBy(() -> web.create(OWNER, body.put("bookingRef", invalid)))
+                    .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("VALIDATION_FAILED"));
+        }
+        verifyNoInteractions(eligibility);
+        allow(A, limit);
+        var saved = web.create(OWNER, body.put("bookingRef", limit));
+        assertThat(saved.bookingRef()).isEqualTo(limit);
+    }
+
+    @Test
+    void existingOpaqueReferencesDoNotBreakTheMyBookingsBatch() {
+        var existing = add(A, "legacy\n", 5, null, 4);
+        var keys = List.of(new BookingReviewKey(A, "legacy"), new BookingReviewKey(A, "legacy\n"));
+        var result = bookings.findActiveReviews(new BookingReviewQuery(OWNER, keys));
+        assertThat(result).extracting(BookingReviewLookupDto::reviewId).containsExactly(null, existing.reviewId());
     }
 
     @Test

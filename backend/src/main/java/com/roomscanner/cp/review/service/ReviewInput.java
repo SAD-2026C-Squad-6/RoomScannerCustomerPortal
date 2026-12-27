@@ -17,7 +17,10 @@ public final class ReviewInput {
     public static Create create(JsonNode body) {
         shape(body, "providerId", "bookingRef", "overall", "comment", "subcategories");
         String ref = text(body, "bookingRef");
-        if (ref.isBlank() || ref.codePointCount(0, ref.length()) > 64 || ref.contains("\0")) throw invalid("bookingRef");
+        // A new browser submission can become a partner message key. Never rewrite the reference.
+        if (ref.isBlank() || ref.codePointCount(0, ref.length()) > 64 || ref.codePoints().anyMatch(Character::isISOControl)) {
+            throw invalid("bookingRef");
+        }
         UUID provider = uuid(text(body, "providerId"));
         return new Create(provider, ref, new Change(stars(body, "overall"), comment(body), scores(body)));
     }
