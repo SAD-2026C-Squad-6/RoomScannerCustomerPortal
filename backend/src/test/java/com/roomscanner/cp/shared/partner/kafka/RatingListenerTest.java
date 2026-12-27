@@ -177,7 +177,7 @@ class RatingListenerTest {
         when(outgoing.send(eq(PartnerTopics.CP_RESPONSES), eq("c10"), anyString()))
                 .thenReturn(CompletableFuture.failedFuture(new TimeoutException()))
                 .thenReturn(CompletableFuture.completedFuture(null));
-        var listener = new RatingListener(messages, outgoing, calls, replies, json);
+        var listener = new RatingListener(messages, outgoing, calls, replies);
         var record = new ConsumerRecord<>(PartnerTopics.CP_REQUESTS, 0, 1, "c10", request("10", BATCH));
         listener.receive(record);
         listener.receive(record);
@@ -194,7 +194,7 @@ class RatingListenerTest {
                 anyString())).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("offline"));
         var outgoing = mock(PartnerSender.class);
         var calls = mock(RatingReadApi.class);
-        var listener = new RatingListener(messages, outgoing, calls, new RatingReplies(db), json);
+        var listener = new RatingListener(messages, outgoing, calls, new RatingReplies(db));
         var record = new ConsumerRecord<>(PartnerTopics.CP_REQUESTS, 0, 1, "c11", request("11", BATCH));
         assertThatThrownBy(() -> listener.receive(record))
                 .isInstanceOf(org.springframework.dao.DataAccessResourceFailureException.class);
@@ -215,5 +215,69 @@ class RatingListenerTest {
             var b = workers.submit(read);
             assertThat(a.get(10, TimeUnit.SECONDS)).isEqualTo(b.get(10, TimeUnit.SECONDS));
         }
+    }
+
+    @Test
+    void explicitNullsAreOmissionsEvenOnReplay() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String key = provider.toString();
+        var query = new RatingStatsQuery(provider, null, null, null);
+        when(ratings.getRatingStats(query)).thenReturn(new RatingStatsDto(provider,
+                new RatingSummaryDto(null, 0), null, 0, List.of(), null));
+        String single = "{\"providerId\":\"" + key + "\"}";
+        String explicit = single.replace("}", """
+                ,"providerIds":null,"scope":null,"commentsCursor":null,"commentsLimit":null}""");
+        String first = roundTrip(key, "null-fields", explicit);
+        assertThat(first).contains("\"ok\":true", "\"commentsCursor\":null");
+        assertThat(roundTrip(key, "null-fields", single)).isEqualTo(first);
+        verify(ratings).getRatingStats(query);
+    }
+
+    @Test
+    void errorNullGetsAReply() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String batch = BATCH.replace(ID.toString(), provider.toString());
+        when(ratings.getOverallRatings(List.of(provider))).thenReturn(List.of(new ProviderRatingDto(provider,
+                new RatingSummaryDto(null, 0))));
+        String id = "null-error";
+        String wire = request(id, batch).replace("\"data\":", "\"error\":null,\"data\":");
+        sender.send(PartnerTopics.CP_REQUESTS, "c" + id, wire).get(10, TimeUnit.SECONDS);
+        var reply = partner.replies.poll(15, TimeUnit.SECONDS);
+        assertThat(reply).isNotNull();
+        assertThat(reply.key()).isEqualTo("c" + id);
+        assertThat(reply.value()).contains("\"ok\":true");
+    }
+
+    @Test
+    void aDifferentBatchKeyIsAdvisoryButCannotChangeOnReplay() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String batch = BATCH.replace(ID.toString(), provider.toString());
+        when(ratings.getOverallRatings(List.of(provider))).thenReturn(List.of(new ProviderRatingDto(provider,
+                new RatingSummaryDto(null, 0))));
+        String data = batch.replace("}", ",\"providerId\":null,\"commentsLimit\":null,\"commentsCursor\":null}");
+        String original = roundTrip("other-batch-key", "batch", data);
+        assertThat(original).contains("\"ok\":true");
+        assertThat(roundTrip("other-batch-key", "batch", batch)).isEqualTo(original);
+        assertThat(roundTrip("cbatch", "batch", batch)).contains("INVALID_REQUEST");
+        assertThat(roundTrip("cbad", "bad", data.replace("\"commentsLimit\":null", "\"commentsLimit\":1")))
+                .contains("INVALID_REQUEST");
+        assertThat(roundTrip("cno", "no", "{\"providerId\":null,\"providerIds\":null}")).contains("INVALID_REQUEST");
+        assertThat(roundTrip("cempty", "empty", BATCH.replace("[\"OVERALL\"]", "null"))).contains("INVALID_SCOPE");
+    }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void droppedRequestsLogOnlyTheirLocationAndReason(org.springframework.boot.test.system.CapturedOutput output) {
+        var outgoing = mock(PartnerSender.class);
+        var calls = mock(RatingReadApi.class);
+        var listener = new RatingListener(messages, outgoing, calls, replies);
+        for (String wire : List.of("{private-payload", request("private-id", BATCH)
+                .replace("rating.stats.get", "private-operation"), request("private-id", BATCH)
+                .replace("2026-12-25T00:00:00Z", "private-time"))) {
+            listener.receive(new ConsumerRecord<>(PartnerTopics.CP_REQUESTS, 2, 42, "private-key", wire));
+        }
+        verifyNoInteractions(calls, outgoing);
+        assertThat(output.getAll()).contains("partition 2 offset 42", "Expected a rating request", "sentAt")
+                .doesNotContain("private-payload", "private-id", "private-operation", "private-time", "private-key");
     }
 }

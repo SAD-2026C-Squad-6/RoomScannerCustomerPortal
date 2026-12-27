@@ -12,28 +12,30 @@ final class RatingRequests {
 
     static Object answer(RatingReadApi ratings, PartnerMessage request, String key) {
         var data = request.data();
-        if (!data.isObject() || data.has("providerId") == data.has("providerIds")) throw invalid();
-        if (data.has("providerIds")) {
+        if (!data.isObject() || data.hasNonNull("providerId") == data.hasNonNull("providerIds")) throw invalid();
+        if (data.hasNonNull("providerIds")) {
             var ids = data.get("providerIds");
             if (!ids.isArray() || ids.isEmpty() || ids.size() > 50
-                    || data.has("commentsCursor") || data.has("commentsLimit")) throw invalid();
-            if (!Set.of(RatingScope.OVERALL).equals(scope(data.get("scope"))))
+                    || data.hasNonNull("commentsCursor") || data.hasNonNull("commentsLimit")) throw invalid();
+            if (!Set.of(RatingScope.OVERALL).equals(scope(optional(data, "scope"))))
                 throw new ReviewReadException(INVALID_SCOPE);
-            // F3 proposal: a batch has no single provider key.
-            if (!request.correlationId().equals(key)) throw invalid();
             var providers = new ArrayList<UUID>();
             for (var id : ids) providers.add(provider(id));
             return Map.of("providers", ratings.getOverallRatings(providers));
         }
         var id = provider(data.get("providerId"));
         if (!id.toString().equalsIgnoreCase(key)) throw invalid();
-        var limit = data.get("commentsLimit");
+        var limit = optional(data, "commentsLimit");
         if (limit != null && (!limit.isIntegralNumber() || !limit.canConvertToInt()))
             throw new ReviewReadException(INVALID_COMMENTS_LIMIT);
-        var cursor = data.get("commentsCursor");
+        var cursor = optional(data, "commentsCursor");
         if (cursor != null && !cursor.isString()) throw new ReviewReadException(INVALID_CURSOR);
-        return ratings.getRatingStats(new RatingStatsQuery(id, scope(data.get("scope")),
+        return ratings.getRatingStats(new RatingStatsQuery(id, scope(optional(data, "scope")),
                 cursor == null ? null : cursor.asString(), limit == null ? null : limit.intValue()));
+    }
+
+    private static JsonNode optional(JsonNode data, String name) {
+        return data.hasNonNull(name) ? data.get(name) : null;
     }
 
     private static Set<RatingScope> scope(JsonNode value) {

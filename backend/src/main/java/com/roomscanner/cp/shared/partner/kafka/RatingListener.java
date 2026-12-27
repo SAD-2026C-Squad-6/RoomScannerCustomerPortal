@@ -1,17 +1,14 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
 import com.roomscanner.cp.review.api.*;
-import java.time.Instant;
 import java.util.concurrent.CompletionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.time.format.DateTimeParseException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 
 @Component
 @Profile("reviews")
@@ -22,15 +19,13 @@ class RatingListener {
     private final PartnerSender sender;
     private final RatingReadApi ratings;
     private final RatingReplies replies;
-    private final ObjectMapper json;
 
     RatingListener(PartnerMessages messages, PartnerSender sender, RatingReadApi ratings,
-                   RatingReplies replies, ObjectMapper json) {
+                   RatingReplies replies) {
         this.messages = messages;
         this.sender = sender;
         this.ratings = ratings;
         this.replies = replies;
-        this.json = json;
     }
 
     @KafkaListener(topics = PartnerTopics.CP_REQUESTS)
@@ -38,16 +33,26 @@ class RatingListener {
         PartnerMessage request;
         try {
             request = messages.read(record.value());
-            if (!"rating.stats.get".equals(request.operation()) || request.ok() != null
-                    || !valid(request.messageId()) || !valid(request.correlationId())) return;
-            var envelope = json.readTree(record.value());
-            if (!envelope.get("schemaVersion").asString().matches("1[.][0-9]+")
-                    || envelope.has("error") || !envelope.path("sentAt").isString()) return;
-            Instant.parse(envelope.get("sentAt").asString());
-        } catch (BadPartnerMessageException | DateTimeParseException malformed) {
-            return; // No trustworthy request envelope. Never echo or log its contents.
+        } catch (BadPartnerMessageException malformed) {
+            // PartnerMessages supplies fixed validation messages without quoting partner input.
+            dropped(record, malformed.getMessage());
+            return;
         }
+        if (!"rating.stats.get".equals(request.operation()) || request.ok() != null) {
+            dropped(record, "Expected a rating request.");
+            return;
+        }
+        if (!valid(request.messageId()) || !valid(request.correlationId())) {
+            dropped(record, "Invalid message or correlation ID.");
+            return;
+        }
+
         String key = record.key();
+        // F3 is still open. The ordered IDs in the body determine the shards, never the batch key.
+        if (request.data().hasNonNull("providerIds") && valid(key) && !request.correlationId().equals(key)) {
+            LOG.warn("Nonstandard rating batch key at partition {} offset {}. Using the requested providers.",
+                    record.partition(), record.offset());
+        }
         String reply = replies.first(request, key,
                 () -> valid(key) ? calculate(request, key) : invalid(request)).orElseGet(() -> invalid(request));
         // K3 gives PP the retry clock. Avoid blocking the single partition with ten producer timeouts.
@@ -57,6 +62,10 @@ class RatingListener {
             LOG.warn("Rating publish unconfirmed at partition {} offset {}. A PP resend can replay the saved result.",
                     record.partition(), record.offset());
         }
+    }
+
+    private static void dropped(ConsumerRecord<String, String> record, String reason) {
+        LOG.warn("Dropped rating message at partition {} offset {}. {}", record.partition(), record.offset(), reason);
     }
 
     private boolean valid(String value) {

@@ -1,15 +1,28 @@
 # Rating requests from the Provider Portal (#126)
 
-## Before enabling
+## Start the listener
 
-This is a stacked integration draft. Use the Review setup from #125, the partner link from #117 and the shared core inbox migration V202612251200 from #150. With the reviews profile and cp.kafka.enabled=true, startup checks the inbox before consuming. The listener stays off in the normal stub stack. Never create a second inbox migration. RatingListenerTest applies the same shared migration to disposable PostgreSQL. It verifies that a PP retry gets the exact stored reply across repository instances, a changed correlation is rejected and a Stripe event with the same ID remains independent.
+Use the [reviews setup](reviews.md) and set `CP_KAFKA_ENABLED=true` in `infra/.env`. From `infra`, run
 
-Use the local broker first. Create cp.requests and cp.responses from the partner side with one partition each, and enable the reviews overlay and local Kafka settings. Keep broker credentials outside Git. The consumer accepts envelopes from sea:pp addressed to sea:cp. Broker authentication and topic permissions are required for a shared run.
+```sh
+docker compose --profile kafka -f docker-compose.yml -f compose.reviews.yml up -d --build --wait
+```
 
-## Manual checks
+The local init job creates `cp.requests` and `cp.responses`, each with one partition. On branches with [#169](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/169), follow `docs/setup/full-stack.md` instead for the seeded demo. Use only the full overlay in that case. Team 11 provisions both topics on the shared broker. Keep their credentials outside Git.
 
-1. Follow External §6 using rating.stats.get on cp.requests. Key a single provider by providerId. A batch uses correlationId under the pending F3 proposal. A batch contains one to 50 distinct UUIDs in providerIds with scope ["OVERALL"]. All replies on cp.responses use correlationId.
-2. Check the order of providers, an unrated provider (null average and zero count), two shards, and no comments in the batch. A failed shard must return REVIEW_READ_UNAVAILABLE for the whole batch. The ranking query groups by shard and reads each group in its own transaction. It has no cross-shard snapshot or guaranteed five-second latency.
-3. Change a review after receiving a reply and resend with unchanged ids, key and data. Compare the full wire reply. Send fresh ids for a current reading, including after an unavailable reply. Changed data for a saved id returns INVALID_REQUEST.
-4. K3 saves the reply as text inside inbox_message before sending. Two consumers can calculate in parallel, but the primary key selects a single committed reply. A failed publish relies on PP resending. If the core inbox itself is unavailable, the listener fails and PP can time out. No successful reply can be sent without a durable record. Do not log request bodies or comment text. No automated purge runs in this draft. Agree a retention policy before deployment.
-5. Repeat through fake PP #119 and Docker, then with Team 11 on #139. Capture redacted topic, key, correlation, counts, elapsed times and replay evidence on #126. This document records a procedure only.
+The listener requires both the `reviews` Spring profile (#99) and Kafka. It uses the existing core `inbox_message` migration from #150. Startup checks that table before consuming. Leave the listener off on a stack without its review databases.
+
+## Check the wire format
+
+Send `rating.stats.get` from `sea:pp` to `sea:cp` on `cp.requests` using the [external contract](../api-contract/Team12_API_Contract_External.md#ep-rating-stats). Replies on `cp.responses` use the request's `correlationId` as their key.
+
+1. For one provider, key the request by `providerId`. Unused fields such as `providerIds`, `scope`, `commentsCursor` and `commentsLimit` may be omitted or null. A request can carry `"error": null`. Explicit `"ok": null` needs the shared reader change in #170. A real error or a Boolean reply flag does not belong on a rating request.
+2. For a batch, send 1–50 distinct UUIDs in `providerIds`, with `scope: ["OVERALL"]` and no paging. Use `correlationId` as the key. While F3 is open, another valid non-empty batch key produces a warning and the request is answered. The provider IDs in the body determine the shards. A missing or invalid key, or a single-provider key that disagrees with its ID, gives `INVALID_REQUEST`.
+3. Check both shards, input order, an unrated provider (null average, count zero), and no comments in the batch. A failed shard gives `REVIEW_READ_UNAVAILABLE` for the whole batch. Each shard has its own read transaction. There is no shared snapshot across shards or guaranteed five-second latency. Confirm the batch key, limit and failure policy with Team 11.
+4. Resend with the same IDs, key and data, including after a review changes. The exact first reply should come back, even for an error. Optional nulls and omissions are equivalent. Reusing a message ID with a changed key, correlation or different data gives `INVALID_REQUEST`. For a fresh read after recovery, use new IDs.
+
+## Verify recovery
+
+K3 saves the reply text before publishing. The unique inbox key picks a single reply across replicas. If publishing fails, PP resends. If the core inbox is unavailable the listener cannot commit a reply and PP can time out. Log only the partition, offset and a fixed reason for a dropped request. Agree on retention before enabling a purge.
+
+Run `./mvnw -B test "-Dtest=RatingListenerTest,ReviewFlowTest,PartnerMessagesTest"` in `backend`. The listener test uses local Kafka and PostgreSQL with a controlled ratings API. The flow test exercises the real shards separately. Repeat with fake PP #119 and with Team 11 on #139. Record redacted counts, timings, keys and replay outcomes on #126 for deployment evidence.

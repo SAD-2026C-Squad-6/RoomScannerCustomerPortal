@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
@@ -21,6 +22,8 @@ import tools.jackson.databind.JsonNode;
 @Profile("reviews")
 @ConditionalOnProperty(name = "cp.kafka.enabled", havingValue = "true")
 class RatingReplies {
+    private static final Set<String> NULL_AS_ABSENT = Set.of(
+            "providerId", "providerIds", "scope", "commentsCursor", "commentsLimit");
     private final JdbcTemplate db;
 
     RatingReplies(JdbcTemplate db) { this.db = db; }
@@ -78,7 +81,10 @@ class RatingReplies {
     private String canonical(JsonNode data) {
         if (!data.isObject()) return data.toString();
         var sorted = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
-        data.propertyNames().stream().sorted().forEach(name -> sorted.set(name, data.get(name)));
+        // A retry from a serializer that omits unused fields must still find the first reply.
+        data.propertyNames().stream().sorted()
+                .filter(name -> !NULL_AS_ABSENT.contains(name) || data.hasNonNull(name))
+                .forEach(name -> sorted.set(name, data.get(name)));
         return sorted.toString();
     }
 }
