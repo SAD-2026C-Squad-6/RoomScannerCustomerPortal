@@ -10,8 +10,8 @@ import { mockReviewIdOf } from './reviews'
 // Things to try:
 //   POST /orders      → prices come from the search mock's rooms (nights × quantity × price per night).
 //                       Room "mock-bc-double" (Bondi Coast Suites) answers 409 INSUFFICIENT_AVAILABILITY.
-//   cancel            → "mock-bk-pending" works (202). Leave the page, come back and cancel it again: 409 NOT_CANCELLABLE,
-//                       a cancellation is already open (forgotten on reload).
+//   cancel            → "mock-bk-pending" works (202). Leave the page and come back: My bookings still says
+//                       "Cancellation requested" (cancellationStatus REQUESTED), until the page is reloaded.
 //                       "mock-bk-active" fails: its stay has already started (409 CANCELLATION_WINDOW_CLOSED).
 //   GET /bookings/me  → follows the mock reviews: a stay with a review is in Past, without one in Not Reviewed.
 //   GET /orders/{id}  → only for the mock bookings above; any other id falls through to the payment mocks.
@@ -31,7 +31,12 @@ function findRoom(providerId, roomId) {
 
 const nightsBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 
-const withReview = (booking) => ({ ...booking, reviewId: mockReviewIdOf(booking.bookingRef) })
+// Like the backend: the review id, and REQUESTED while a cancellation waits for PP (contract 7f, 7h).
+const withReview = (booking) => ({
+  ...booking,
+  reviewId: mockReviewIdOf(booking.bookingRef),
+  cancellationStatus: openCancellations.has(booking.orderId) ? 'REQUESTED' : booking.cancellationStatus,
+})
 
 // The groups of My bookings, newest stay first. Like the backend: a finished stay is in Not Reviewed until it has a
 // review. A cancelled booking can't be reviewed, so it is always in Past.
