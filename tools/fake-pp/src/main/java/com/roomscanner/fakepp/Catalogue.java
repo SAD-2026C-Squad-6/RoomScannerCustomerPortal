@@ -191,7 +191,8 @@ class Catalogue {
         boolean premium = switch (text(request.membershipTier(), "membershipTier")) {
             case "PREMIUM" -> true;
             case "STANDARD" -> false;
-            default -> throw PartnerFailure.invalid("membershipTier must be STANDARD or PREMIUM.");
+            default -> throw PartnerFailure.invalid("membershipTier", "unknown_code",
+                    "membershipTier must be STANDARD or PREMIUM.");
         };
         City city = requireCity(provider.cityId());
         int nights = checkStay(city, request.checkIn(), request.checkOut());
@@ -199,7 +200,8 @@ class Catalogue {
         int adults = count(request.adults(), "adults");
         int children = count(request.children(), "children");
         if (quantity < 1 || quantity > adults + children) {
-            throw PartnerFailure.invalid("quantity must be at least 1 and at most adults + children.");
+            throw PartnerFailure.invalid("quantity", "out_of_range",
+                    "quantity must be at least 1 and at most adults + children.");
         }
         int left = stock.roomsLeft(room, request.checkIn(), request.checkOut());
         if (quantity > left) {
@@ -233,9 +235,9 @@ class Catalogue {
     private record Wanted(Set<String> providerTypes, Set<String> roomTypes, Set<String> amenities) {
 
         static Wanted from(SearchRequest request) {
-            Set<String> providerTypes = new HashSet<>(orEmpty(request.providerTypes()));
-            Set<String> roomTypes = new HashSet<>(orEmpty(request.roomTypes()));
-            Set<String> amenities = new HashSet<>(orEmpty(request.amenities()));
+            Set<String> providerTypes = known(request.providerTypes(), PROVIDER_TYPE_WORDS, "providerTypes");
+            Set<String> roomTypes = known(request.roomTypes(), ROOM_TYPE_WORDS, "roomTypes");
+            Set<String> amenities = known(request.amenities(), AMENITY_WORDS, "amenities");
             if (request.keyword() != null) {
                 for (String word : request.keyword().toLowerCase(Locale.ROOT).split("\\W+")) {
                     addIfKnown(providerTypes, PROVIDER_TYPE_WORDS, word);
@@ -244,6 +246,17 @@ class Catalogue {
                 }
             }
             return new Wanted(providerTypes, roomTypes, amenities);
+        }
+
+        /** Only the contract's codes (Shared rules): an unknown one is refused, not silently ignored. */
+        private static Set<String> known(List<String> asked, Map<String, String> words, String field) {
+            Set<String> codes = new HashSet<>(orEmpty(asked));
+            for (String code : codes) {
+                if (!words.containsValue(code)) {
+                    throw PartnerFailure.invalid(field, "unknown_code", field + " has a code the contract doesn't know.");
+                }
+            }
+            return codes;
         }
 
         private static void addIfKnown(Set<String> into, Map<String, String> words, String word) {
@@ -274,7 +287,7 @@ class Catalogue {
         static Page of(String cursor, Integer pageSize, int total) {
             int size = pageSize == null ? DEFAULT_PAGE_SIZE : pageSize;
             if (size < 1 || size > 50) {
-                throw PartnerFailure.invalid("pageSize must be from 1 to 50.");
+                throw PartnerFailure.invalid("pageSize", "out_of_range", "pageSize must be from 1 to 50.");
             }
             int from = Math.min(offset(cursor), total);
             int to = (int) Math.min(total, (long) from + size);
@@ -296,7 +309,7 @@ class Catalogue {
                 }
                 return offset;
             } catch (IllegalArgumentException e) {
-                throw PartnerFailure.invalid("Unknown cursor.");
+                throw PartnerFailure.invalid("cursor", "invalid", "Unknown cursor.");
             }
         }
 
@@ -352,39 +365,42 @@ class Catalogue {
 
     /** Checks the stay and returns the number of nights. "Today" is today in the city's time zone. */
     private int checkStay(City city, LocalDate checkIn, LocalDate checkOut) {
-        if (checkIn == null || checkOut == null) {
-            throw PartnerFailure.invalid("checkIn and checkOut are required.");
+        if (checkIn == null) {
+            throw PartnerFailure.invalid("checkIn", "required", "checkIn is required.");
+        }
+        if (checkOut == null) {
+            throw PartnerFailure.invalid("checkOut", "required", "checkOut is required.");
         }
         if (!checkOut.isAfter(checkIn)) {
-            throw PartnerFailure.invalid("checkOut must be after checkIn.");
+            throw PartnerFailure.invalid("checkOut", "before_check_in", "checkOut must be after checkIn.");
         }
         if (checkIn.isBefore(LocalDate.ofInstant(clock.instant(), ZoneId.of(city.timeZone())))) {
-            throw PartnerFailure.invalid("checkIn can't be in the past.");
+            throw PartnerFailure.invalid("checkIn", "in_the_past", "checkIn can't be in the past.");
         }
         long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
         if (nights > MAX_NIGHTS) {
-            throw PartnerFailure.invalid("A stay is at most 30 nights.");
+            throw PartnerFailure.invalid("checkOut", "too_many_nights", "A stay is at most 30 nights.");
         }
         return (int) nights;
     }
 
     private City requireCity(String cityId) {
         if (cityId == null || cityId.isBlank()) {
-            throw PartnerFailure.invalid("cityId is required.");
+            throw PartnerFailure.invalid("cityId", "required", "cityId is required.");
         }
         return fixtures.city(cityId).orElseThrow(() -> PartnerFailure.notFound("Unknown city."));
     }
 
     private static String text(String value, String field) {
         if (value == null || value.isBlank()) {
-            throw PartnerFailure.invalid(field + " is required.");
+            throw PartnerFailure.invalid(field, "required", field + " is required.");
         }
         return value;
     }
 
     private static int count(Integer value, String field) {
         if (value == null || value < 0) {
-            throw PartnerFailure.invalid(field + " must be zero or more.");
+            throw PartnerFailure.invalid(field, "out_of_range", field + " must be zero or more.");
         }
         return value;
     }

@@ -5,8 +5,10 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -67,19 +69,31 @@ class Envelope {
     }
 
     String failure(Request request, String code, String text) {
+        return failure(request, new PartnerFailure(code, text));
+    }
+
+    String failure(Request request, PartnerFailure refusal) {
         ObjectNode message = replyTo(request, false);
         message.putNull("data");
         ObjectNode error = message.putObject("error");
-        error.put("code", code).put("message", text);
-        error.putArray("details");
+        error.put("code", refusal.code()).put("message", refusal.getMessage());
+        ArrayNode details = error.putArray("details");
+        for (PartnerFailure.Detail detail : refusal.details()) {
+            details.addObject().put("field", detail.field()).put("issue", detail.issue());
+        }
         return message.toString();
     }
 
     <T> T body(Request request, Class<T> type) {
         try {
             return json.treeToValue(request.data(), type);
+        } catch (DatabindException e) {
+            // Names the field whose value has the wrong type, for example a date that isn't one.
+            String field = e.getPath().stream().map(JacksonException.Reference::getPropertyName)
+                    .filter(name -> name != null).reduce((a, b) -> a + "." + b).orElse("data");
+            throw PartnerFailure.invalid(field, "invalid", "The request body doesn't fit the contract.");
         } catch (JacksonException e) {
-            throw PartnerFailure.invalid("The request body doesn't fit the contract.");
+            throw PartnerFailure.invalid("data", "invalid", "The request body doesn't fit the contract.");
         }
     }
 

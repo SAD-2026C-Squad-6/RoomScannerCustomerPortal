@@ -40,6 +40,8 @@ class Modes {
     private volatile Reply reply;
     private volatile boolean replyTwice;
     private volatile boolean emptyResults;
+    // The next booking.create only: NOT_FOUND or INVALID_REQUEST after payment, money returned by hand (plan §6).
+    private volatile String createError;
 
     Modes(@Value("${fake-pp.reply:normal}") String reply,
             @Value("${fake-pp.reply-twice:false}") boolean replyTwice,
@@ -59,6 +61,26 @@ class Modes {
 
     boolean emptyResults() {
         return emptyResults;
+    }
+
+    /** The error the next booking.create gets, or null. Taking it switches the mode off. */
+    synchronized String takeCreateError() {
+        String error = createError;
+        createError = null;
+        return error;
+    }
+
+    String createError() {
+        return createError == null ? "none" : createError.toLowerCase(Locale.ROOT).replace('_', '-');
+    }
+
+    synchronized void setCreateError(String value) {
+        createError = switch (value.trim().toLowerCase(Locale.ROOT)) {
+            case "none" -> null;
+            case "not-found" -> "NOT_FOUND";
+            case "invalid-request" -> "INVALID_REQUEST";
+            default -> throw new IllegalArgumentException("createError must be none, not-found or invalid-request");
+        };
     }
 
     void setReply(Reply reply) {

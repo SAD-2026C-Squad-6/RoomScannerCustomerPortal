@@ -342,21 +342,42 @@ Team 11's broker is only reachable at the joint test, so a fake Provider Portal 
 with fixed data: `tools/fake-pp/`, its own small Spring Boot app that never ships in CP's jar. It proves our code follows
 the contract, not that it works with Team 11.
 
+To let the backend use it, put these two lines in `infra/.env` (without them it keeps using its stub and never
+asks the fake):
+
 ```bash
-docker compose --profile fake-pp up -d           # local broker + its topics + the fake
+CP_KAFKA_ENABLED=true
+CP_PARTNER_CLIENT=kafka
+```
+
+```bash
+docker compose --profile fake-pp up -d --build   # local broker + its topics + the fake; --build after each pull
 docker compose logs -f fake-pp                   # one line per request: operation, messageId, new or repeat
 curl http://127.0.0.1:8099/fake/state           # the modes and what it has saved
 ```
 
-- **What it answers now (part A):** `catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get` and
-  `booking.quote.create`, with the providers and room ids of the backend stub, prices in US cents. Booking,
-  cancel, eligibility and `event.favorited` come with part B; until then those requests get no reply.
-- **Repeats:** the reply to each `messageId` is saved before it is sent. The same request again gets the same reply
-  (a resent quote keeps its `quoteId`); the same `messageId` with another body gets `INVALID_REQUEST`.
+- **What it answers:** `catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get`,
+  `booking.quote.create`, `booking.create`, `booking.cancel` and `booking.eligibility.get`, with the providers and
+  room ids of the backend stub, prices in US cents. `event.favorited` and the messages PP sends by itself (outcomes,
+  payouts, rating requests) come with #119; until then `event.favorited` gets no reply.
+- **The seeded bookings:** it already has CP's test-data orders (`bkg_seed_b04` … `bkg_seed_b46`, plan §8), dated
+  from the day D that CP's test data was loaded. If you start the fake on a later day, put CP's D in `infra/.env`:
+  `FAKE_PP_SEED_DATE=` the result of
+  `docker compose exec core-db psql -U cp -d cp_core -tAc "SELECT check_in - 45 FROM booking_order WHERE quote_id = 'qte_seed_b07'"`.
+  The control page shows the D in use (`/fake/state`) and one booking (`/fake/bookings/bkg_seed_b07`).
+- **A refused booking:** `POST /fake/mode?createError=not-found` (or `invalid-request`) refuses the next
+  `booking.create` only. `room b0000000-0000-4000-8000-000000000099` has one room, so booking it twice for the same
+  nights gives `INSUFFICIENT_AVAILABILITY`.
+- **Repeats:** the reply to a change (quote, booking, cancel) is saved before it is sent. The same request again gets
+  the same reply (a resent quote keeps its `quoteId`); the same `messageId` with another body gets `INVALID_REQUEST`.
+  Reads (cities, search, rooms, the review check) are answered again from the current state.
+- **Errors name the field:** every `INVALID_REQUEST` has `details: [{"field": …, "issue": …}]`, and an unknown room
+  type, amenity or provider type is refused.
 - **Misbehaving on purpose:** `curl -X POST "http://127.0.0.1:8099/fake/mode?reply=slow"`. `reply` is `normal`,
   `slow` (7 s, past CP's 5 s wait), `silent`, `drop-first` (answers only the resend) or `lose-first-reply`;
   also `replyTwice=true` and `emptyResults=on`. At start-up: `FAKE_PP_REPLY` and friends in `infra/.env`.
-- **Only the local broker:** it stops at start-up with any other broker address, any Kafka login setting or the
+- **Only the local broker:** it stops at start-up with any other broker address (also one set only for the consumer,
+  the producer or in `spring.kafka.properties`), any Kafka login setting or the
   consumer groups `sea-cp` / `sea-pp`.
 - **Its memory is lost on restart.** Restart the fake only together with a fresh broker (plan
   [39-fake-pp-responder-plan.md](../infra/39-fake-pp-responder-plan.md) §1.2); restarting the CP backend is fine.

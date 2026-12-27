@@ -41,6 +41,7 @@ class FakePpKafkaTest {
     @DynamicPropertySource
     static void broker(DynamicPropertyRegistry registry) {
         registry.add("spring.kafka.bootstrap-servers", BROKER::getBootstrapServers);
+        registry.add("fake-pp.seed-date", () -> "2027-01-10");
     }
 
     @BeforeAll
@@ -69,7 +70,7 @@ class FakePpKafkaTest {
     }
 
     @Test
-    void aRequestIsAnsweredOnPpResponsesKeyedByItsCorrelationIdAndAResendGetsTheSameReply() throws Exception {
+    void aRequestIsAnsweredOnPpResponsesKeyedByItsCorrelationIdAndAResentReadIsAnsweredAgain() throws Exception {
         listen();
         String correlationId = UUID.randomUUID().toString();
         String request = RequestsTest.request(UUID.randomUUID().toString(), correlationId, "catalogue.cities.list",
@@ -84,7 +85,11 @@ class FakePpKafkaTest {
         JsonNode body = TestData.JSON.readTree(reply.value());
         assertThat(body.path("correlationId").asString()).isEqualTo(correlationId);
         assertThat(body.path("data").path("cities")).hasSize(4);
-        assertThat(again.value()).isEqualTo(reply.value());   // the saved reply, the same messageId too
+        // A read is not saved: the resend gets a new reply (new messageId) with the same data.
+        JsonNode second = TestData.JSON.readTree(again.value());
+        assertThat(again.key()).isEqualTo(correlationId);
+        assertThat(second.path("messageId").asString()).isNotEqualTo(body.path("messageId").asString());
+        assertThat(second.path("data")).isEqualTo(body.path("data"));
     }
 
     @Test
@@ -100,6 +105,29 @@ class FakePpKafkaTest {
         kafka.send(RequestListener.REQUESTS, correlationId, request).get(10, TimeUnit.SECONDS);
 
         assertThat(next(Duration.ofSeconds(30)).key()).isEqualTo(correlationId);
+    }
+
+    @Test
+    void aBookingReplyIsKeyedByItsOrderAndB4sLostReplyComesBack() throws Exception {
+        listen();
+        String orderId = "40000000-0000-4000-8000-000000000004";
+        String data = """
+                {"cpOrderId":"%s","quoteId":"qte_seed_b04","customerId":"10000000-0000-4000-8000-000000000001",
+                 "membershipTier":"STANDARD","roomId":"b0000000-0000-4000-8000-000000000001","quantity":1,
+                 "adults":2,"children":0,"checkIn":"2027-02-04","checkOut":"2027-02-06",
+                 "payment":{"paymentRef":"pi_seed_b04","amount":{"amount":14000,"currency":"USD"},
+                            "paidAt":"2027-01-09T00:05:00Z"}}""".formatted(orderId);
+
+        kafka.send(RequestListener.REQUESTS, orderId,
+                RequestsTest.request(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "booking.create",
+                        data)).get(10, TimeUnit.SECONDS);
+        ConsumerRecord<String, String> reply = next(Duration.ofSeconds(30));
+
+        assertThat(reply.key()).isEqualTo(orderId);
+        JsonNode body = TestData.JSON.readTree(reply.value()).path("data");
+        assertThat(body.path("bookingRef").asString()).isEqualTo("bkg_seed_b04");
+        assertThat(body.path("bookingStatus").asString()).isEqualTo("PENDING_APPROVAL");
+        assertThat(body.path("inventory").path("reserved").asInt()).isEqualTo(1);
     }
 
     /** Reads pp.responses from its end, as CP would. */

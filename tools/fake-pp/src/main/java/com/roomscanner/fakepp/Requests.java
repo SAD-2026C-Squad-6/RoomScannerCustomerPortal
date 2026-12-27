@@ -22,9 +22,14 @@ class Requests {
 
     private static final Logger log = LoggerFactory.getLogger(Requests.class);
 
-    /** Booking and event operations: they come with #118 part B. Until then CP waits and times out. */
-    static final Set<String> LATER = Set.of("booking.create", "booking.cancel", "booking.eligibility.get",
-            "event.favorited");
+    /** Its answer is an event.notification on cp.events, which comes with #119. Until then it gets no answer. */
+    static final Set<String> LATER = Set.of("event.favorited");
+
+    /**
+     * Changes, whose reply is saved before it is sent: the same messageId again gets the same reply (a resent quote
+     * keeps its quoteId). Reads (cities, search, rooms, the review check) are answered again from the current state.
+     */
+    static final Set<String> SAVED = Set.of("booking.quote.create", "booking.create", "booking.cancel");
 
     /** What a request got. {@code reply} is empty when the fake doesn't answer. */
     record Handled(Request request, Optional<String> reply, boolean repeat) {
@@ -35,11 +40,15 @@ class Requests {
 
     private final Envelope envelope;
     private final Catalogue catalogue;
+    private final Bookings bookings;
     private final Map<String, Saved> replies = new ConcurrentHashMap<>();
+    // Every messageId seen, so a resent read still counts as a repeat (for the reply modes).
+    private final Set<String> seen = ConcurrentHashMap.newKeySet();
 
-    Requests(Envelope envelope, Catalogue catalogue) {
+    Requests(Envelope envelope, Catalogue catalogue, Bookings bookings) {
         this.envelope = envelope;
         this.catalogue = catalogue;
+        this.bookings = bookings;
     }
 
     /** @throws IllegalArgumentException when the text isn't a request from CP; it can't be answered */
@@ -55,12 +64,15 @@ class Requests {
                     "messageId reused with a different body")), true);
         }
         if (LATER.contains(request.operation())) {
-            log.warn("FAKE PP: {} is not answered yet (it comes with #118 part B)", request.operation());
+            log.warn("FAKE PP: {} is not answered yet (it comes with #119)", request.operation());
             return new Handled(request, Optional.empty(), false);
         }
+        boolean repeat = !seen.add(request.messageId());
         String reply = answer(request);
-        replies.put(request.messageId(), new Saved(request.operation(), request.data(), reply));
-        return new Handled(request, Optional.of(reply), false);
+        if (SAVED.contains(request.operation())) {
+            replies.put(request.messageId(), new Saved(request.operation(), request.data(), reply));
+        }
+        return new Handled(request, Optional.of(reply), repeat);
     }
 
     /** @throws IllegalArgumentException when the text isn't a request from CP */
@@ -69,7 +81,7 @@ class Requests {
     }
 
     boolean answered(String messageId) {
-        return replies.containsKey(messageId);
+        return seen.contains(messageId);
     }
 
     int savedCount() {
@@ -84,11 +96,15 @@ class Requests {
                 case "catalogue.provider.get" ->
                         catalogue.providerRooms(envelope.body(request, Catalogue.SearchRequest.class));
                 case "booking.quote.create" -> catalogue.quote(envelope.body(request, Catalogue.QuoteRequest.class));
-                default -> throw PartnerFailure.invalid("Unknown operation.");
+                case "booking.create" -> bookings.create(envelope.body(request, Bookings.CreateRequest.class));
+                case "booking.cancel" -> bookings.cancel(envelope.body(request, Bookings.CancelRequest.class));
+                case "booking.eligibility.get" ->
+                        bookings.eligibility(envelope.body(request, Bookings.EligibilityRequest.class));
+                default -> throw PartnerFailure.invalid("operation", "unknown", "Unknown operation.");
             };
             return envelope.reply(request, data);
         } catch (PartnerFailure e) {
-            return envelope.failure(request, e.code(), e.getMessage());
+            return envelope.failure(request, e);
         }
     }
 }
