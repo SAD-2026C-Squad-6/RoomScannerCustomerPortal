@@ -17,7 +17,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The daily Premium expiry job (#34 §4.3 and §4.5, card #124): {@code claimExpiredPeriods} →
+ * The Premium expiry job (#34 §4.3 and §4.5, card #124): {@code claimExpiredPeriods} →
  * {@code notifyPremiumExpired} → {@code markExpiryNotified}, one period per transaction.
  * <ul>
  * <li>The claim locks the period until the transaction ends and skips periods another transaction holds, so two
