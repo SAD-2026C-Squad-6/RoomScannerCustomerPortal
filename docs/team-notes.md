@@ -27,19 +27,19 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165 and #160 on 27 Dec. Next: #167 and #168 (small, Minh; also Edward), merge #99 and then #156, review #155 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
-| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149, #151, #152 and #154 have Minh's points in and wait for Minh. Next: review #167 and #168 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99 and #156 on 27 Dec. Next: review #155 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). #149, #151, #152 and #154 have Minh's points in and wait for Minh. In work: #161, the full Docker setup with test data | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 and #153 merged. Docker evidence is on #83. Follow up on Edward’s two non-blocking points below. | [Code notes](#code-notes) |
 | | #110 approved and merged (25 Dec). Next: check PR #111 again after Nhật Anh's fix | [Code notes](#code-notes) |
-| | **Look again at #116, #163, #149, #151, #152 and #154:** your points are in (27 Dec). #163 merges after #116. #151 merges after #149, #152 after #111 and #151. #99 and #156 are approved and out of draft; they merge after Nhật Anh's look at the JSON of #99 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Look again at #116, #163, #149, #151, #152 and #154:** your points are in (27 Dec). #163 merges after #116. #151 merges after #149, #152 after #111 and #151. **Also #111:** Nhật Anh's fix for the favourite race is in (`189266e`). #99 and #156 are merged (27 Dec): #155 can take `dev` in | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | #165 and #166 are merged (27 Dec). Next #145 PR: `Panel` and `PageHeader` on the events, notifications and reviews pages, and a theme colour for `slate-100`. #111 goes ahead with the fix Nhật Anh proposed for the favourite race (in your `EventService`): say so on the PR if you object. #133 can start: Stripe payments (PR #150) are on `dev`. Review #167 and #168 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| **Edward** | #165 and #166 are merged (27 Dec). Next #145 PR: `Panel` and `PageHeader` on the events, notifications and reviews pages, and a theme colour for `slate-100`. #111 goes ahead with the fix Nhật Anh proposed for the favourite race (in your `EventService`): say so on the PR if you object. #133 can start: Stripe payments (PR #150) are on `dev`. Answer Nhật Anh's two questions on card #136 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
-| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: go ahead with the fix on PR #111 (answered 27 Dec), then Minh checks it. #142 (#102) is merged (27 Dec): add a short Docker check on #102. Look once at the JSON of the reviews backend (#99) against your pages | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: the fix on PR #111 is pushed (27 Dec), Minh checks it. #142 (#102) is merged and has its Docker check (27 Dec). The reviews backend (#99) is on `dev`: #138 (review test data) can start, and the reviews pages can use the real backend | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88 can use the real `AccountApi.emailOf` from #96 on `dev`. | [Code notes](#code-notes) |
@@ -149,6 +149,12 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   - **Joint test (#139):** pay with `4000 0000 0000 0077`, because only then is the money available for the return at once. Their document
     has ten test cases; use them next to §6 of the hosting plan. First check that one payment and its return both show USD.
   - Already built: a payout tried again after `FAILED` (#152), the PaymentIntent as `paymentRef` and USD only (#150).
+  - **What the full payment test still needs (27 Dec):**
+    - From Team 11: the broker address and login, the names in the quote, the Stripe test key, the setup link for the returns account, and "we're ready".
+    - From us: #149, #151, #152 and #111 on `dev` (Minh), test customers without the `dev` profile (#161, Tài), and `STRIPE_WEBHOOK_SECRET` in `infra/.env` (Tài; a new one
+      when Team 11's key arrives).
+    - The Stripe part (pay, a declined card, ignoring their events, one payment and return in USD) can be tested as soon as their key and link are here.
+    - If Team 11 can't send the names in the quote, take them from their search and room list answers (small change in `OrderService`).
 - [ ] **Tài:** send Team 11 the agreements note, the payment replies and the booking list. Once they answer, write the result into
   `docs/team11-agreements.md` (their six payment points too) and move the payment replies to `docs/archive/team11/`.
 - [ ] **Tài (PR #66):** `37-kafka-topics-freeze.md` still links the old questions file in three places. Link the agreements note
@@ -266,20 +272,19 @@ line extended (13 Dec paging, the open list).
 - [ ] **Everyone with a local database, before updating to #151:** look for paid orders that were never sent. The query and what to do with each one are in
   `docs/backend/117-pr3-booking-command-plan.md` ("Before you update"). Never reset the database to get rid of a paid order.
 - [x] **#142:** Nhật Anh kept both dependencies, Minh approved `7a73412` again after all seven module tests passed with `dev`. Merged 27 Dec (`cd5fc43`).
-- [ ] **Nhật Anh, #111:** Tài answered 27 Dec: go ahead with the proposed fix for the favourite race; Edward hasn't answered and can still object on the PR. Two tests, one for each order. Then merge
-  `dev` in (conflicts in `pom.xml`, `application.yml` and `infra/docker-compose.yml`: keep the Kafka block and the mail block). **GitHub shows "approved", but Minh's
-  point is open: don't merge before Minh approves.** #159 (resend activation email) merges after #111 (answered on #159, 27 Dec).
-- [ ] **Tài, #99 → #156 → #155:** #99 (reviews backend) and #156 are approved (27 Dec), and both are out of draft. Before #99 merges, Nhật Anh looks once at its JSON
-  against his pages. Then #156 right away, because of the order of the migrations. #155 (rating requests) is not reviewed yet; it waits for #99 and Team 11's answer (F3).
-- [ ] **Tài and Edward, two small follow-ups from Minh:** #167 (`Retry-After` with the 503 of the profile, answers Edward's point on #153) and #168 (README: how to update
-  nginx, answers the point on #157).
+- [ ] **Minh, #111:** check Nhật Anh's fix. The fix for the favourite race is pushed (27 Dec, `189266e`) with two tests, one for each order, and `dev` is merged in (601 backend tests). Edward hasn't answered and can still object on the PR.
+  **Tài:** take the new #111 into #152 and #154. **Don't merge #111 before Minh approves.** #159 (resend activation email) merges after #111 (answered on #159, 27 Dec).
+- [ ] **Tài, #155 (rating requests):** review it next. #99 (`5a3e64a`) and then #156 (`351597c`) are merged (27 Dec; Nhật Anh found no differences in the JSON; 578 backend tests). #155 is still a draft, and one part
+  waits for Team 11's answer (F3).
+- [x] **Two small follow-ups from Minh, merged 27 Dec (approved by Tài):** #167 (`96b3ef5`: `Retry-After` with every 503 of the profile, answers Edward's point on #153; the contract row changed in #163) and #168
+  (`2452663`: README, how to update nginx, answers the point on #157; Tài added how to force a new backend IP).
 - [x] **Tài, lead checks, in this order:**
   1. Done 26 Dec: #153, #157, #164, #158 (approved by Tài), #146 and #147 are merged.
   2. Done 26 Dec: #162 is merged (`8eb8ebe`). Tài solved its small conflict in `BookingTable.jsx` on Nhật Anh's branch (`71d1fd9`).
   3. Done 27 Dec: #165 is merged (`803fd2f`). Tài pushed the fix Nhật Anh had asked for (the review count link keeps the hotel's name and logo; `5c6fe15`) and
      used the admin bypass. #166 is merged too (`383b293`, approved by Tài).
   4. Done 27 Dec: #160 is merged (`a165bf8`). Tài solved five small conflicts in this file on Minh's branch.
-- [ ] **Minh, small points from Edward's approvals, not blocking (PRs #167 and #168 are open for both):** #153: send `Retry-After` with the new 503, as the avatar jobs do, and a comment that the shared handler
+- [x] **Minh, small points from Edward's approvals (done 27 Dec, PRs #167 and #168):** #153: send `Retry-After` with the new 503, as the avatar jobs do, and a comment that the shared handler
   answers with a profile code for every upload. #157: a line in the README (or Dependabot) so that the pinned nginx version gets its security updates.
 - [ ] **Edward:** #162 is merged, so move its pages to `Panel` and `PageHeader` (planned for the next #145 PR), and give `slate-100` a theme colour: a read
   notice looks blue-grey on the ivory page. An admin goes straight to `/admin` once #134 is built.
@@ -529,7 +534,7 @@ Still to do:
 - [ ] **Tài, when you commit the diagram work:** #70 (merged 27 Dec) changed two lines of the data dictionary, and Git puts them in the
   `m1_diagram/` copy (tried 25 Dec: no conflict with any open PR). The Milestone 2 dictionary already has both, so undo
   them in `m1_diagram/` to keep the submitted version.
-- [ ] **Tài, Milestone 2 dictionary, after #99 and #156:** add `created_at` and the index `(customer_id, record_state, created_at DESC, review_id DESC)` to
+- [ ] **Tài, Milestone 2 dictionary (#99 and #156 are merged, so this can be done now):** add `created_at` and the index `(customer_id, record_state, created_at DESC, review_id DESC)` to
   `review_locator` (from #99), and copy the names of the identity checks from #156.
 - [ ] **Whoever merges a card:** links to the dictionary now go to `docs/diagram/m2_diagram/ERD docs/`. Tài changes the
   status label on the sheets (how: `m2_diagram/README.md` §5).
@@ -541,7 +546,7 @@ Still to do:
 - [ ] **Boxes on the Sprint 2 cards in Done (Tài, 26 Dec):** ticked from the PRs, reviews and board history. Eleven are complete. Five still have
   one open point, and a Done card with open boxes counts as invalid (under 10% allowed):
   - **#25:** the README has no steps for adding a page (the backend guide has them for an endpoint).
-  - **#28:** the backend doesn't connect to the two review databases yet; closes when #99 merges.
+  - **#28:** the backend doesn't connect to the two review databases yet; #99 is merged (27 Dec), so it can close with the Docker check of #125.
   - **#31:** Minh's two CI points (see Code notes).
   - **#35:** moved from Staging to Done without the Deployment stage, and without the "not applicable" note.
   - **#36:** moved from In Progress to Staging without a last stop in Review.
