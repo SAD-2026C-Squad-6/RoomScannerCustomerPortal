@@ -8,6 +8,7 @@ import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
 import com.roomscanner.cp.shared.partner.UnfitOutcomeException;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
@@ -32,6 +33,13 @@ class OutcomeMessages {
 
     private static final String BOOKING = "booking.outcome.record";
     private static final String PAYOUT = "payout.status.record";
+
+    // Every field of the contract (7e) must be there. One that has nothing to say is null, never left out.
+    private static final List<String> BOOKING_FIELDS = List.of("bookingRef", "cpOrderId", "version", "bookingStatus",
+            "cancelledBy", "rejectionReason", "originalPaymentRef", "occurredAt");
+    private static final List<String> PAYOUT_FIELDS = List.of("bookingRef", "cpOrderId", "version",
+            "originalPaymentRef", "returnPayout", "occurredAt");
+    private static final List<String> RETURN_PAYOUT_FIELDS = List.of("payoutRef", "status", "amount", "failureReason");
 
     /** Our answer. Both mean "stop sending"; {@code duplicate} says that we had it before. */
     private record Recorded(boolean recorded, boolean duplicate) {
@@ -72,9 +80,7 @@ class OutcomeMessages {
             answer = messages.failure(message, "INVALID_REQUEST", "The message does not fit: " + e.getMessage() + ".",
                     e.field(), e.issue());
         }
-        // The order is the key, as in all messages about it.
-        String key = message.data().path("cpOrderId").asString(message.correlationId());
-        sender.send(PartnerTopics.CP_RESPONSES, key, answer).whenComplete((sent, failure) -> {
+        sender.send(PartnerTopics.CP_RESPONSES, message.correlationId(), answer).whenComplete((sent, failure) -> {
             if (failure != null) {
                 log.warn("The answer to PP's message {} could not be sent; PP will ask again", message.messageId());
             }
@@ -108,19 +114,22 @@ class OutcomeMessages {
         return messages.reply(message, new Recorded(true, false));
     }
 
-    // Only the types are checked here. Which fields must be there, and what they may say, is up to the booking module.
+    // Only the fields and their types are checked here. What they may say, also null, is up to the booking module.
 
     private static BookingOutcome readBooking(String outcomeId, JsonNode data) {
+        checkPresent(data, "", BOOKING_FIELDS);
         return new BookingOutcome(outcomeId, text(data, "bookingRef", ""), order(data), version(data),
                 text(data, "bookingStatus", ""), text(data, "cancelledBy", ""), text(data, "rejectionReason", ""),
                 text(data, "originalPaymentRef", ""), time(data));
     }
 
     private static PayoutOutcome readPayout(String outcomeId, JsonNode data) {
+        checkPresent(data, "", PAYOUT_FIELDS);
         JsonNode payout = data.path("returnPayout");
         if (!payout.isObject()) {
-            throw new UnfitOutcomeException("returnPayout", "is missing or not an object");
+            throw new UnfitOutcomeException("returnPayout", "is not an object");
         }
+        checkPresent(payout, "returnPayout.", RETURN_PAYOUT_FIELDS);
         return new PayoutOutcome(outcomeId, text(data, "bookingRef", ""), order(data), version(data),
                 text(data, "originalPaymentRef", ""),
                 new ReturnPayout(text(payout, "payoutRef", "returnPayout."), text(payout, "status", "returnPayout."),
@@ -128,11 +137,19 @@ class OutcomeMessages {
                 time(data));
     }
 
+    private static void checkPresent(JsonNode parent, String path, List<String> fields) {
+        for (String field : fields) {
+            if (!parent.has(field)) {
+                throw new UnfitOutcomeException(path + field, "is missing");
+            }
+        }
+    }
+
     private static Money amount(JsonNode payout) {
         JsonNode amount = payout.path("amount").path("amount");
         JsonNode currency = payout.path("amount").path("currency");
         if (!amount.isIntegralNumber() || !amount.canConvertToLong() || !currency.isString()) {
-            throw new UnfitOutcomeException("returnPayout.amount", "is missing or not an amount with a currency");
+            throw new UnfitOutcomeException("returnPayout.amount", "is not an amount with a currency");
         }
         return new Money(amount.asLong(), currency.asString());
     }
@@ -147,13 +164,13 @@ class OutcomeMessages {
         } catch (IllegalArgumentException e) {
             // answered below
         }
-        throw new UnfitOutcomeException("cpOrderId", "is missing or not one of our order ids");
+        throw new UnfitOutcomeException("cpOrderId", "is not one of our order ids");
     }
 
     private static long version(JsonNode data) {
         JsonNode version = data.path("version");
         if (!version.isIntegralNumber() || !version.canConvertToLong()) {
-            throw new UnfitOutcomeException("version", "is missing or not a whole number");
+            throw new UnfitOutcomeException("version", "is not a whole number");
         }
         return version.asLong();
     }

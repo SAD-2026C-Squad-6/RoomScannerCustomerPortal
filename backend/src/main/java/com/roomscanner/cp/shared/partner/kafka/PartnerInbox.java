@@ -15,9 +15,10 @@ import tools.jackson.databind.cfg.JsonNodeFeature;
 
 /**
  * What PP sends us by itself, saved once in {@code inbox_message}, so a repeat changes nothing (#37 §7). A message we
- * used is saved under the id of what it says ({@code outcomeId}); one that is set aside for a person under its
- * envelope's {@code messageId}, so the same id can still arrive with correct data. The booking module may put a payout
- * that came too early back to {@code RECEIVED} until its booking is known.
+ * used is saved under the id of what it says ({@code outcomeId}); one that is set aside for a person under
+ * {@code set-aside:} and its envelope's {@code messageId}, so the same id can still arrive with correct data. PP may use
+ * one id for both, and without the prefix the correct message would look like a repeat. The booking module may put a
+ * payout that came too early back to {@code RECEIVED} until its booking is known.
  */
 @Repository
 @ConditionalOnProperty(name = "cp.kafka.enabled", havingValue = "true")
@@ -61,7 +62,7 @@ class PartnerInbox {
         jdbc.sql("""
                 INSERT INTO inbox_message (source_system, source_event_id, payload_hash, payload, status, last_error)
                 VALUES ('PP', :id, :hash, :payload::jsonb, 'QUARANTINED', :reason) ON CONFLICT DO NOTHING""")
-                .param("id", message.messageId()).param("hash", sha256(text)).param("payload", text)
+                .param("id", "set-aside:" + message.messageId()).param("hash", sha256(text)).param("payload", text)
                 .param("reason", reason).update();
     }
 

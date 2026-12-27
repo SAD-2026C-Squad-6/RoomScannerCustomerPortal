@@ -100,7 +100,8 @@ Only the first answer we can use counts for each request. So a repeated "refused
 - **A payout that waited and then doesn't fit** (27 Dec, Minh's review) is set aside under its `outcomeId`, although Team 11 already got "recorded". So a person must tell them: a corrected message needs a new `outcomeId`.
 - **After `SUCCEEDED` no other payout news fits:** it is set aside. A new payout after a failed one is a new row and a new notice.
 - **The payout notice names the amount that came back** and has its own key, `PAYOUT:{orderId}:{version}`: Team 11's answer to a cancellation can carry the cancellation and the payout under one version.
-- **Messages set aside** are saved under their `messageId`, used ones under their `outcomeId`. So Team 11 can send a corrected message with the same `outcomeId`.
+- **Messages set aside** are saved under `set-aside:` and their `messageId`, used ones under their `outcomeId`. So Team 11 can send a corrected message with the same `outcomeId`. The prefix (28 Dec, Minh's review) keeps the two apart when both ids are the same: before, the corrected message got "already recorded" and nothing was changed.
+- **Every field of contract 7e must be there** (28 Dec, Minh's review); one that has nothing to say is `null`. A field that is left out is a wrong message, also when it could be `null`.
 - **Known limit:** text with a zero character (`\u0000`) can't be stored in PostgreSQL. Such news is only logged as an error, and such a cancel reason gets a `500`. Nothing is saved in both cases.
 
 **Checked on 25 Dec:** all 693 backend tests pass, and a real run over the local broker with a script that plays Team 11: confirm; the same news twice; a refused cancellation, then a second one; money back; the provider cancels, the payout fails and a new one works; news that doesn't fit; the backend killed between the cancel request and its answer; a refused order with the money back.
@@ -109,7 +110,7 @@ Only the first answer we can use counts for each request. So a repeated "refused
 
 ## Global Constraints
 
-- Message key = `cpOrderId` for `booking.cancel` and for our answers on `cp.responses`; a resend is the same text.
+- Message key = `cpOrderId` for `booking.cancel`, `correlationId` for our answers on `cp.responses` (contract 7e); a resend is the same text.
 - Our answer is sent after the commit. If that fails we only log it: Team 11 sends the message again.
 - Nothing from the message body goes into the logs, only ids and codes. The customer's reason is never logged.
 - `shared.partner` never imports a business module; the booking module uses only `eventnotification.api`.

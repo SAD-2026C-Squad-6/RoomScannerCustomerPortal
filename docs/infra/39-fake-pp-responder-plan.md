@@ -13,10 +13,12 @@ CP side alone.
 **What it is not:** proof of integration with Team 11 (#38 says so too). It replaces PP on Kafka only; the REST
 fallback is not covered. It is used until the Sprint 4 end-to-end test and kept afterwards for local work.
 
-**Status (27 Dec, #118):** built in two parts. **Part A** (this PR): the app in `tools/fake-pp/`, the Compose service
+**Status (27 Dec, #118):** built in two parts. **Part A** (PR #180): the app in `tools/fake-pp/`, the Compose service
 under the `fake-pp` profile, the envelope and the replay rule, the §3 catalogue operations and the quote, the §6 reply
-modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (#118 follow-up and #119): `booking.create`,
-`booking.cancel`, `booking.eligibility.get`, `event.favorited`, the PP → CP messages of §4 and §5 and the #32 bookings.
+modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (PR #181): `booking.create`,
+`booking.cancel`, `booking.eligibility.get`, the §6 `create-error` mode and the §8 bookings, dated from
+`FAKE_PP_SEED_DATE`. **#119** (the third PR): `event.favorited`, the PP → CP messages of §4 and the §5 control calls, the other §6
+modes (`receptionist`, `payout`, `ack-wait`). CP's acknowledgements are read on `cp.responses`.
 Fixtures follow Team 11's answer B1 (21 Dec) and the backend stub: their room ids and USD prices, not the
 `room-saigon-river-twin` names of §8.
 
@@ -159,15 +161,17 @@ the active bookings (not cancelled or rejected) that include that night. **Rooms
 Example: stock 2, one booking on night 1 and another on night 2 → a two-night search still shows 1 left. The same
 number is used everywhere: search, a provider's rooms, the quote check and the booking check.
 
-**Same request again (#37 §7 point 5):** for every request, the fake saves the `messageId`, a hash of the body and the
-reply it sent, **before** sending the reply.
+**Same request again (#37 §7 point 5):** for every change (`booking.quote.create`, `booking.create`, `booking.cancel`),
+the fake saves the `messageId`, the body and the reply it sent, **before** sending the reply.
 - The same `messageId` and body again gets the **saved reply** and nothing is done twice (no second quote, booking,
   outcome or payout).
 - The same `messageId` with a different body is refused with `INVALID_REQUEST`, "messageId reused with a different
   body", and logged.
 - A `booking.create` with a `cpOrderId` it already booked returns that booking, even under a new `messageId` (External
   7c: a repeated `cpOrderId` is the same booking).
-- Read requests are replayed too: a resent `booking.quote.create` gets the same `quoteId`, not a new quote.
+- A resent `booking.quote.create` gets the same `quoteId`, not a new quote.
+- Reads (`catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get`, `booking.eligibility.get`) are not saved:
+  a resend is answered again from the current state.
 
 ---
 
