@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.account.service.AuthInternalApi;
 import com.roomscanner.cp.eventnotification.api.*;
+import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.security.*;
 import java.net.URI;
 import java.net.http.*;
@@ -21,11 +22,13 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
 import org.springframework.test.context.bean.override.mockito.*;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"cp.auth.origin=http://localhost:5173","cp.socket.heartbeat-ms=700","cp.socket.pong-ms=1500"})
+        properties = {"cp.auth.origin=http://localhost:5173","cp.socket.heartbeat-ms=700","cp.socket.pong-ms=1500",
+                "cp.notifications.delivery-timer=false"})
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles({"test","live-notifications"})
 class NotificationSocketTest {
@@ -150,6 +153,59 @@ class NotificationSocketTest {
                 """.formatted(UUID.randomUUID()), NotificationView.BookingInfo.class);
         return new NotificationView(UUID.randomUUID(),NotificationKind.BOOKING,"Confirmed","Ready",
                 Instant.now(),null,null,null,null,details,null);
+    }
+
+    @Test
+    void onlyCommittedBookingNoticesReachTheOwnerAndTheInbox(
+            @Autowired NotificationApi notifications, @Autowired TransactionTemplate tx) throws Exception {
+        core.update("INSERT INTO customer(customer_id,residence_country_code,birthday) VALUES (?,'AU',DATE '2000-01-01')", USER);
+        UUID order = core.queryForObject("""
+                INSERT INTO booking_order(customer_id,provider_id,room_id,quote_id,quote_expires_at,check_in,check_out,
+                  property_time_zone,quantity,adults,children,membership_at_quote,subtotal_minor,total_minor,currency,room_snapshot)
+                VALUES (?, 'a0000000-0000-4000-8000-000000000004','room-1','qte_socket',now(),DATE '2027-03-01',
+                  DATE '2027-03-03','Australia/Sydney',1,2,0,'STANDARD',12600,12600,'USD','{}')
+                RETURNING order_id
+                """, UUID.class, USER);
+        var notice = new BookingNotice(USER, order, 3, BookingNoticeType.CANCELLED, "bkg_socket",
+                BookingStatus.CANCELLED, PayoutStatus.PENDING, "Harbour Inn", "Double Room",
+                LocalDate.of(2027, 3, 1), LocalDate.of(2027, 3, 3), 1, new Money(12600, "USD"));
+        String bearer = token(USER);
+        var owner = ready(bearer);
+        var other = ready(token(OTHER));
+        UUID rolledBack = tx.execute(status -> {
+            notifications.notifyBookingOutcome(notice);
+            UUID provisional = core.queryForObject("SELECT notification_id FROM notification WHERE order_id=?", UUID.class, order);
+            status.setRollbackOnly();
+            return provisional;
+        });
+        assertThat(rolledBack).isNotNull();
+        assertThat(core.queryForObject("SELECT count(*) FROM core_outbox WHERE aggregate_type='NOTIFICATION' AND aggregate_key=?",
+                Integer.class, rolledBack.toString())).isZero();
+        notifications.deliverPending(10);
+        assertThat(core.queryForObject("SELECT count(*) FROM notification WHERE order_id=?", Integer.class, order)).isZero();
+        assertThat(owner.frames.poll(250, TimeUnit.MILLISECONDS)).isNull();
+
+        notifications.notifyBookingOutcome(notice);
+        notifications.notifyBookingOutcome(notice);
+        notifications.deliverPending(10);
+        UUID id = core.queryForObject("""
+                SELECT n.notification_id FROM notification n JOIN core_outbox o
+                  ON o.aggregate_type='NOTIFICATION' AND o.aggregate_key=n.notification_id::text
+                WHERE n.order_id=? AND n.delivery_status='SENT' AND o.delivered_at IS NOT NULL
+                """, UUID.class, order);
+        var frame = json.readTree(owner.receive());
+        assertThat(frame.path("type").asString()).isEqualTo("notification.created");
+        assertThat(frame.path("notification").path("notificationId").asString()).isEqualTo(id.toString());
+        assertThat(frame.path("notification").path("booking").path("bookingStatus").asString()).isEqualTo("CANCELLED");
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/notifications"))
+                .header("Authorization", "Bearer " + bearer).timeout(Duration.ofSeconds(5)).GET().build();
+        var response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        var items = json.readTree(response.body()).path("items");
+        assertThat(items.size()).isOne();
+        assertThat(items.get(0).path("notificationId").asString()).isEqualTo(id.toString());
+        assertThat(other.frames.poll(250, TimeUnit.MILLISECONDS)).isNull();
+        assertThat(owner.frames.poll(250, TimeUnit.MILLISECONDS)).isNull();
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.springframework.core.MethodParameter;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.annotation.MergedAnnotations;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -66,6 +67,8 @@ public class ApiExceptionHandler {
                 || cause instanceof MultipartStream.MalformedStreamException
                 || cause instanceof MultipartStream.IllegalBoundaryException;
         if (!invalidForm && (cause instanceof IOException || cause instanceof IllegalStateException)) {
+            // The avatar is currently the only upload. Before adding another upload endpoint,
+            // select its own dependency code here instead of returning a profile error for every form.
             log.warn("Multipart processing unavailable ({})", cause.getClass().getSimpleName());
             return status(HttpStatus.SERVICE_UNAVAILABLE,
                     ErrorResponse.of("PROFILE_DEPENDENCY_UNAVAILABLE", "Upload temporarily unavailable."));
@@ -75,7 +78,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorResponse> handleApi(ApiException e) {
-        return ResponseEntity.status(e.status()).headers(e.headers()).body(e.toResponse());
+        return response(e.status(), e.code()).headers(e.headers()).body(e.toResponse());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -161,6 +164,15 @@ public class ApiExceptionHandler {
     }
 
     private static ResponseEntity<ErrorResponse> status(HttpStatus status, ErrorResponse body) {
-        return ResponseEntity.status(status).body(body);
+        return response(status, body.code()).body(body);
+    }
+
+    private static ResponseEntity.BodyBuilder response(HttpStatus status, String code) {
+        var response = ResponseEntity.status(status);
+        // A minimum wait, not permission to replay an upload whose database commit may have succeeded.
+        if (status == HttpStatus.SERVICE_UNAVAILABLE && "PROFILE_DEPENDENCY_UNAVAILABLE".equals(code)) {
+            response.header(HttpHeaders.RETRY_AFTER, "1");
+        }
+        return response;
     }
 }

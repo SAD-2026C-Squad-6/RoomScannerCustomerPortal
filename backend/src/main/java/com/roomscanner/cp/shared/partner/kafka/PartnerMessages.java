@@ -59,7 +59,9 @@ public class PartnerMessages {
 
     /**
      * Reads a message from PP. Unknown extra fields are allowed; a broken envelope is refused, also a reply whose
-     * {@code ok}, {@code data} and {@code error} contradict each other. What {@code data} holds is the caller's check.
+     * {@code ok}, {@code data} and {@code error} contradict each other. Null means the same as left out, so an answer with
+     * {@code "ok": null} looks like a request: a listener for answers must refuse it when {@code ok()} is null. What
+     * {@code data} holds is the caller's check too.
      */
     public PartnerMessage read(String text) {
         JsonNode message = parse(text);
@@ -83,7 +85,7 @@ public class PartnerMessages {
         String messageId = text(message, "messageId");
         checkSentAt(text(message, "sentAt"));
         JsonNode ok = message.path("ok");
-        if (!ok.isMissingNode() && !ok.isBoolean()) {
+        if (!isEmpty(ok) && !ok.isBoolean()) {
             throw new BadPartnerMessageException("ok must be true or false.");
         }
         Boolean succeeded = ok.isBoolean() ? ok.asBoolean() : null;

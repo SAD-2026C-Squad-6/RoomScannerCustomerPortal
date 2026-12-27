@@ -45,6 +45,12 @@ public class EventFavoriteRepository {
                 .param("id", favoriteId).query(EventFavoriteRepository::row).optional();
     }
 
+    /** Keeps the favourite from being removed or rescheduled until the transaction ends; empty when it is gone. */
+    public Optional<EventFavorite> findForUpdate(UUID favoriteId) {
+        return jdbc.sql("SELECT * FROM event_favorite WHERE favorite_id = :id FOR UPDATE")
+                .param("id", favoriteId).query(EventFavoriteRepository::row).optional();
+    }
+
     public Optional<EventFavorite> find(UUID customerId, UUID eventId) {
         return jdbc.sql("SELECT * FROM event_favorite WHERE customer_id = :customerId AND event_id = :eventId")
                 .param("customerId", customerId).param("eventId", eventId)

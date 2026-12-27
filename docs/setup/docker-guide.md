@@ -334,6 +334,8 @@ Provider Portal, set `CP_KAFKA_ENABLED=true` in `infra/.env` and start the local
 [.env.example](../../infra/.env.example), and a certificate for `SASL_SSL` goes into
 [infra/certs](../../infra/certs/README.md).
 
+For the joint test and the demo, one file switches everything on, with test data: see [the full setup](full-stack.md).
+
 ---
 
 ## 6. The `.env` file and why there are two
