@@ -20,6 +20,15 @@ public interface PartnerClient {
 
     List<City> cities();
 
+    /** An in-process booking stub cannot certify a stay. The Kafka adapter implements External §6. */
+    default Eligibility reviewEligibility(UUID customerId, String bookingRef) {
+        throw new com.roomscanner.cp.shared.error.ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,
+                "REVIEW_ELIGIBILITY_UNAVAILABLE", "Cannot confirm eligibility.");
+    }
+
+    record Eligibility(String bookingRef, UUID customerId, UUID providerId, Boolean eligible,
+                       LocalDate eligibleFrom, String timeZone, String reason, Instant checkedAt) {}
+
     SearchResult search(SearchQuery query);
 
     /** The rooms of one provider that fit the same filters as the search. */

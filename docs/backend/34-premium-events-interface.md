@@ -345,8 +345,8 @@ later still. Nhật Anh's module asks again at both moments, through the same AP
 // in EventApi
 // Empty when the favourite is gone, Premium is inactive, the event is cancelled or over,
 // or its version changed since notify_at was worked out (decision E3).
-// Holds a share lock on the event until the caller's transaction ends (#111): call it inside the
-// transaction that saves the notice, so an admin edit waits until the notice is committed.
+// Locks the event and the favourite until the caller's transaction ends (#111): call it inside the
+// transaction that saves the notice, so an admin edit or a removal waits until the notice is committed.
 Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now);
 
 record NotifiableFavorite(
@@ -355,7 +355,7 @@ record NotifiableFavorite(
 ) {}
 ```
 
-- It is read-only, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
+- It changes no data, and the Premium check inside it goes through `PremiumApi`, so Notifications never needs Premium
   rules of its own.
 - **Empty** means "do not notify". A failure (for example the database is down) is thrown as an error, never returned
   as empty, so the caller retries instead of dropping the notice.
