@@ -28,7 +28,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.ConfluentKafkaContainer;
 import tools.jackson.databind.JsonNode;
 
-/** The whole fake on a real broker: CP's request on pp.requests, PP's reply on pp.responses. */
+/**
+ * The whole fake on a real broker: CP's request on pp.requests, PP's reply on pp.responses; and the messages PP starts
+ * itself (#119): outcomes with CP's acknowledgement on cp.responses, event notifications, rating requests.
+ */
 @SpringBootTest
 @Testcontainers
 class FakePpKafkaTest {
@@ -42,14 +45,17 @@ class FakePpKafkaTest {
     static void broker(DynamicPropertyRegistry registry) {
         registry.add("spring.kafka.bootstrap-servers", BROKER::getBootstrapServers);
         registry.add("fake-pp.seed-date", () -> "2027-01-10");
+        registry.add("fake-pp.receptionist-delay", () -> "1s");
+        registry.add("fake-pp.payout-delay", () -> "1s");
     }
 
     @BeforeAll
     static void topics() throws Exception {
         try (Admin admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG,
                 BROKER.getBootstrapServers()))) {
-            admin.createTopics(List.of(new NewTopic(RequestListener.REQUESTS, 1, (short) 1),
-                    new NewTopic(RequestListener.RESPONSES, 1, (short) 1))).all().get(20, TimeUnit.SECONDS);
+            admin.createTopics(List.of(RequestListener.REQUESTS, RequestListener.RESPONSES, Outcomes.BOOKING_TOPIC,
+                    Outcomes.PAYOUT_TOPIC, Outbox.CP_REQUESTS, ResponseListener.TOPIC, EventSuggestions.TOPIC).stream()
+                    .map(name -> new NewTopic(name, 1, (short) 1)).toList()).all().get(20, TimeUnit.SECONDS);
         }
     }
 
@@ -59,11 +65,24 @@ class FakePpKafkaTest {
     @Autowired
     Modes modes;
 
+    @Autowired
+    Bookings bookings;
+
+    @Autowired
+    Outcomes outcomes;
+
+    @Autowired
+    Outbox outbox;
+
+    @Autowired
+    RatingAsks ratings;
+
     private KafkaConsumer<String, String> responses;
 
     @AfterEach
     void close() {
         modes.setReply(Modes.Reply.NORMAL);
+        modes.setReceptionist("confirm");
         if (responses != null) {
             responses.close();
         }
@@ -126,14 +145,101 @@ class FakePpKafkaTest {
         assertThat(body.path("inventory").path("reserved").asInt()).isEqualTo(1);
     }
 
+    // ---- #119: what PP sends by itself
+
+    @Test
+    void anOutcomeIsSentAgainWithTheSameMessageIdUntilCpAcknowledgesIt() throws Exception {
+        listen(Outcomes.BOOKING_TOPIC);
+        modes.setReceptionist("manual");
+        Bookings.Booking b6 = bookings.find("bkg_seed_b06").orElseThrow();
+
+        outcomes.confirm(b6);
+        ConsumerRecord<String, String> first = next(Duration.ofSeconds(30));
+        ConsumerRecord<String, String> again = next(Duration.ofSeconds(15));   // no acknowledgement within 5 s
+
+        JsonNode outcome = TestData.JSON.readTree(first.value());
+        String outcomeId = outcome.path("data").path("outcomeId").asString();
+        assertThat(first.key()).isEqualTo(b6.cpOrderId);
+        assertThat(outcome.path("operation").asString()).isEqualTo("booking.outcome.record");
+        assertThat(outcome.path("correlationId").asString()).isEqualTo(outcomeId);
+        assertThat(outcome.path("data").path("version").asLong()).isEqualTo(2);
+        assertThat(outcome.path("data").path("bookingStatus").asString()).isEqualTo("CONFIRMED");
+        assertThat(again.value()).isEqualTo(first.value());
+        assertThat(outbox.unacknowledged()).anyMatch(row -> outcomeId.equals(row.get("outcomeId")));
+
+        kafka.send(ResponseListener.TOPIC, b6.cpOrderId, cpAnswer(outcomeId, "booking.outcome.record",
+                "{\"recorded\":true,\"duplicate\":false}")).get(10, TimeUnit.SECONDS);
+
+        await(() -> "ACKNOWLEDGED".equals(outbox.find(outcomeId).orElseThrow().state));
+        assertThat(outbox.unacknowledged()).noneMatch(row -> outcomeId.equals(row.get("outcomeId")));
+    }
+
+    @Test
+    void anEventFavoritedIsAnsweredOnCpEventsKeyedByTheEvent() throws Exception {
+        listen(EventSuggestions.TOPIC);
+        String correlationId = UUID.randomUUID().toString();
+
+        kafka.send(RequestListener.REQUESTS, "evt_9", RequestsTest.request(UUID.randomUUID().toString(),
+                correlationId, "event.favorited", "{\"eventId\":\"evt_9\",\"cityId\":\"VN-HCM\"}"))
+                .get(10, TimeUnit.SECONDS);
+        ConsumerRecord<String, String> notification = next(Duration.ofSeconds(30));
+
+        assertThat(notification.key()).isEqualTo("evt_9");
+        JsonNode body = TestData.JSON.readTree(notification.value());
+        assertThat(body.path("operation").asString()).isEqualTo("event.notification");
+        assertThat(body.path("correlationId").asString()).isEqualTo(correlationId);
+        assertThat(body.path("data").path("providers")).hasSize(2);
+    }
+
+    @Test
+    void aRatingRequestForFiftyProvidersGoesOnCpRequestsAndItsReplyIsMatched() throws Exception {
+        listen(Outbox.CP_REQUESTS);
+
+        String correlationId = ratings.many(List.of(), 50);
+        ConsumerRecord<String, String> request = next(Duration.ofSeconds(30));
+
+        JsonNode body = TestData.JSON.readTree(request.value());
+        assertThat(body.path("operation").asString()).isEqualTo("rating.stats.get");
+        assertThat(body.path("source").asString()).isEqualTo("sea:pp");
+        assertThat(body.path("correlationId").asString()).isEqualTo(correlationId);
+        assertThat(body.path("data").path("providerIds")).hasSize(50);
+        assertThat(body.path("data").path("scope").get(0).asString()).isEqualTo("OVERALL");
+
+        kafka.send(ResponseListener.TOPIC, correlationId, cpAnswer(correlationId, "rating.stats.get",
+                "{\"providers\":[]}")).get(10, TimeUnit.SECONDS);
+
+        await(() -> ratings.recent().stream().anyMatch(
+                row -> correlationId.equals(row.get("correlationId")) && "OK".equals(row.get("result"))));
+    }
+
+    private static String cpAnswer(String correlationId, String operation, String data) {
+        return """
+                {"schemaVersion":"1.0","messageId":"%s","correlationId":"%s","operation":"%s",
+                 "source":"sea:cp","target":"sea:pp","sentAt":"2027-01-10T00:00:00Z","ok":true,"data":%s,
+                 "error":null}""".formatted(UUID.randomUUID(), correlationId, operation, data);
+    }
+
+    private static void await(java.util.function.BooleanSupplier done) throws InterruptedException {
+        long until = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (!done.getAsBoolean() && System.nanoTime() < until) {
+            Thread.sleep(100);
+        }
+        assertThat(done.getAsBoolean()).as("done within 30 s").isTrue();
+    }
+
     /** Reads pp.responses from its end, as CP would. */
     private void listen() {
+        listen(RequestListener.RESPONSES);
+    }
+
+    /** Reads these topics from their end, as CP would. */
+    private void listen(String... topics) {
         responses = new KafkaConsumer<>(Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, BROKER.getBootstrapServers(),
                 ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
                 ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest"),
                 new StringDeserializer(), new StringDeserializer());
-        responses.subscribe(List.of(RequestListener.RESPONSES));
+        responses.subscribe(List.of(topics));
         long until = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (responses.assignment().isEmpty() && System.nanoTime() < until) {
             responses.poll(Duration.ofMillis(200));
@@ -144,7 +250,7 @@ class FakePpKafkaTest {
 
     private ConsumerRecord<String, String> next(Duration wait) {
         List<ConsumerRecord<String, String>> got = poll(wait);
-        assertThat(got).as("a reply on pp.responses").isNotEmpty();
+        assertThat(got).as("a message").isNotEmpty();
         return got.getFirst();
     }
 

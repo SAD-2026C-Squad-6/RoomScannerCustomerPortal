@@ -3,7 +3,6 @@ package com.roomscanner.fakepp;
 import com.roomscanner.fakepp.Envelope.Request;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,23 +21,28 @@ class Requests {
 
     private static final Logger log = LoggerFactory.getLogger(Requests.class);
 
-    /** Its answer is an event.notification on cp.events, which comes with #119. Until then it gets no answer. */
-    static final Set<String> LATER = Set.of("event.favorited");
+    static final String EVENT_FAVORITED = "event.favorited";
 
-    /** What a request got. {@code reply} is empty when the fake doesn't answer. */
-    record Handled(Request request, Optional<String> reply, boolean repeat) {
+    /**
+     * What a request got: the reply and where it goes. {@code reply} is empty when the fake doesn't answer. {@code topic}
+     * is {@code pp.responses}, or {@code cp.events} for {@code event.favorited} (5c). {@code key} is null when the reply
+     * keeps the request's own key, or the {@code eventId} of an event notification.
+     */
+    record Handled(Request request, Optional<String> reply, boolean repeat, String topic, String key) {
     }
 
-    private record Saved(String operation, JsonNode data, String reply) {
+    private record Saved(String operation, JsonNode data, String reply, String topic, String key) {
     }
 
     private final Envelope envelope;
     private final Catalogue catalogue;
     private final Bookings bookings;
+    private final EventSuggestions events;
     private final Map<String, Saved> replies = new ConcurrentHashMap<>();
 
-    Requests(Envelope envelope, Catalogue catalogue, Bookings bookings) {
+    Requests(Envelope envelope, Catalogue catalogue, Bookings bookings, EventSuggestions events) {
         this.envelope = envelope;
+        this.events = events;
         this.catalogue = catalogue;
         this.bookings = bookings;
     }
@@ -49,19 +53,16 @@ class Requests {
         Saved saved = replies.get(request.messageId());
         if (saved != null) {
             if (saved.operation().equals(request.operation()) && saved.data().equals(request.data())) {
-                return new Handled(request, Optional.of(saved.reply()), true);
+                return new Handled(request, Optional.of(saved.reply()), true, saved.topic(), saved.key());
             }
             log.warn("FAKE PP: messageId {} reused with a different body", request.messageId());
             return new Handled(request, Optional.of(envelope.failure(request, "INVALID_REQUEST",
-                    "messageId reused with a different body")), true);
+                    "messageId reused with a different body")), true, saved.topic(), saved.key());
         }
-        if (LATER.contains(request.operation())) {
-            log.warn("FAKE PP: {} is not answered yet (it comes with #119)", request.operation());
-            return new Handled(request, Optional.empty(), false);
-        }
-        String reply = answer(request);
-        replies.put(request.messageId(), new Saved(request.operation(), request.data(), reply));
-        return new Handled(request, Optional.of(reply), false);
+        Saved answered = EVENT_FAVORITED.equals(request.operation()) ? notify(request)
+                : new Saved(request.operation(), request.data(), answer(request), RequestListener.RESPONSES, null);
+        replies.put(request.messageId(), answered);
+        return new Handled(request, Optional.of(answered.reply()), false, answered.topic(), answered.key());
     }
 
     /** @throws IllegalArgumentException when the text isn't a request from CP */
@@ -75,6 +76,20 @@ class Requests {
 
     int savedCount() {
         return replies.size();
+    }
+
+    /** {@code event.favorited} is answered by an {@code event.notification} on cp.events, keyed by the event (5c). */
+    private Saved notify(Request request) {
+        String eventId = request.data().path("eventId").asString(null);
+        String reply;
+        try {
+            reply = envelope.reply(request, EventSuggestions.OPERATION,
+                    events.suggest(envelope.body(request, EventSuggestions.Favorited.class)));
+        } catch (PartnerFailure e) {
+            reply = envelope.failure(request, EventSuggestions.OPERATION, e.code(), e.getMessage());
+        }
+        return new Saved(request.operation(), request.data(), reply, EventSuggestions.TOPIC,
+                eventId == null || eventId.isBlank() ? request.correlationId() : eventId);
     }
 
     private String answer(Request request) {

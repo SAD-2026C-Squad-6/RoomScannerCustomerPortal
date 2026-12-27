@@ -25,6 +25,11 @@ fake-pp:
   reply-twice: ${FAKE_PP_REPLY_TWICE:false}
   empty-results: ${FAKE_PP_EMPTY_RESULTS:off}    # on: every search and room list is empty
   seed-date: ${FAKE_PP_SEED_DATE:}               # D, the day CP's test data was loaded (UTC); empty: today
+  receptionist: ${FAKE_PP_RECEPTIONIST:confirm}   # confirm | reject | manual: what happens to a new booking (#119)
+  receptionist-delay: ${FAKE_PP_RECEPTIONIST_DELAY:10s}
+  payout: ${FAKE_PP_PAYOUT:succeed}               # succeed | fail: how a return payout ends
+  payout-delay: ${FAKE_PP_PAYOUT_DELAY:5s}
+  ack-wait: ${FAKE_PP_ACK_WAIT:on}                # on: an outcome CP doesn't acknowledge is sent again
 
 logging:
   pattern:

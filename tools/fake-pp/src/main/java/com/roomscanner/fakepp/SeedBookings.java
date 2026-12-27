@@ -125,7 +125,7 @@ class SeedBookings {
                 + "loaded on another day.", seedDate, booked);
     }
 
-    /** Booking versions as in CP's seed: 1 accepted, 2 confirmed, 3 cancelled (payouts count on, with #119). */
+    /** Booking versions as in CP's seed: 1 accepted, 2 confirmed, 3 cancelled (the counter goes on with the payouts). */
     private void applyState(Booking booking, Row row) {
         switch (row.state()) {
             case "PENDING_APPROVAL" -> {
@@ -149,11 +149,13 @@ class SeedBookings {
     private static void confirm(Booking booking) {
         booking.status = "CONFIRMED";
         booking.version = 2;
+        booking.counter = 2;
     }
 
     private void cancel(Booking booking, String by, int daysAgo) {
         booking.status = "CANCELLED";
         booking.version = 3;
+        booking.counter = 5; // payout pending 4, then succeeded or failed 5 (plan §8)
         booking.cancelledBy = by;
         booking.cancelledAt = seedDate.minusDays(daysAgo).atStartOfDay(ZoneOffset.UTC).toInstant();
     }

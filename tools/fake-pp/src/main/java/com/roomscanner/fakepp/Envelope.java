@@ -59,6 +59,30 @@ class Envelope {
                 required(message, "operation"), data.isObject() ? data : json.createObjectNode());
     }
 
+    /** A message PP starts itself (an outcome, a payout, a request to CP), in PP's envelope. */
+    String request(String messageId, String correlationId, String operation, Object data) {
+        ObjectNode message = envelope(messageId, correlationId, operation);
+        message.set("data", json.valueToTree(data));
+        return message.toString();
+    }
+
+    /** A reply under another operation name: {@code event.favorited} is answered by {@code event.notification}. */
+    String reply(Request request, String operation, Object data) {
+        ObjectNode message = envelope("fake-" + UUID.randomUUID(), request.correlationId(), operation).put("ok", true);
+        message.set("data", json.valueToTree(data));
+        message.putNull("error");
+        return message.toString();
+    }
+
+    String failure(Request request, String operation, String code, String text) {
+        ObjectNode message = envelope("fake-" + UUID.randomUUID(), request.correlationId(), operation).put("ok", false);
+        message.putNull("data");
+        ObjectNode error = message.putObject("error");
+        error.put("code", code).put("message", text);
+        error.putArray("details");
+        return message.toString();
+    }
+
     String reply(Request request, Object data) {
         ObjectNode message = replyTo(request, true);
         message.set("data", json.valueToTree(data));
@@ -84,15 +108,18 @@ class Envelope {
     }
 
     private ObjectNode replyTo(Request request, boolean ok) {
+        return envelope("fake-" + UUID.randomUUID(), request.correlationId(), request.operation()).put("ok", ok);
+    }
+
+    private ObjectNode envelope(String messageId, String correlationId, String operation) {
         return json.createObjectNode()
                 .put("schemaVersion", "1.0")
-                .put("messageId", "fake-" + UUID.randomUUID())
-                .put("correlationId", request.correlationId())
-                .put("operation", request.operation())
+                .put("messageId", messageId)
+                .put("correlationId", correlationId)
+                .put("operation", operation)
                 .put("source", PP)
                 .put("target", CP)
-                .put("sentAt", clock.instant().toString())
-                .put("ok", ok);
+                .put("sentAt", clock.instant().toString());
     }
 
     private static String required(JsonNode message, String field) {

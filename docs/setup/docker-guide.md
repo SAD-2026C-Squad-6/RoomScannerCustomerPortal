@@ -350,8 +350,8 @@ curl http://127.0.0.1:8099/fake/state           # the modes and what it has save
 
 - **What it answers:** `catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get`,
   `booking.quote.create`, `booking.create`, `booking.cancel` and `booking.eligibility.get`, with the providers and
-  room ids of the backend stub, prices in US cents. `event.favorited` and the messages PP sends by itself (outcomes,
-  payouts, rating requests) come with #119; until then `event.favorited` gets no reply.
+  room ids of the backend stub, prices in US cents. `event.favorited` gets its `event.notification` on `cp.events`
+  (keyed by the event: the two best-rated providers of the city, with their cheapest room).
 - **The seeded bookings:** it already has CP's test-data orders (`bkg_seed_b04` … `bkg_seed_b46`, plan §8), dated
   from the day D that CP's test data was loaded. If you start the fake on a later day, put CP's D in `infra/.env`:
   `FAKE_PP_SEED_DATE=` the result of
@@ -365,6 +365,18 @@ curl http://127.0.0.1:8099/fake/state           # the modes and what it has save
 - **Misbehaving on purpose:** `curl -X POST "http://127.0.0.1:8099/fake/mode?reply=slow"`. `reply` is `normal`,
   `slow` (7 s, past CP's 5 s wait), `silent`, `drop-first` (answers only the resend) or `lose-first-reply`;
   also `replyTwice=true` and `emptyResults=on`. At start-up: `FAKE_PP_REPLY` and friends in `infra/.env`.
+- **What it sends by itself (#119):** 10 s after `booking.create` the receptionist confirms (`booking.outcome`,
+  version 2). With `?receptionist=reject` it cancels instead, and the return payout follows on `payout.status`
+  (PENDING, then SUCCEEDED 5 s later; `?payout=fail` makes it FAILED). A customer's cancel and a refused paid order
+  (`createError`, sold out, expired quote) get their outcome and payouts too. Every outcome keyed by `cpOrderId` is
+  sent again with the same `messageId` until CP answers on `cp.responses` (5 s, then 1 / 3 / 9 s, then every 60 s
+  for an hour); `/fake/state` lists the ones still waiting and the last 50 messages.
+- **Tests by hand:** with `?receptionist=manual`, `POST /fake/bookings/{bookingRef}/confirm` or `/reject`.
+  `POST /fake/outcomes/{outcomeId}/resend` (CP must answer `duplicate: true`),
+  `/fake/outcomes/{cpOrderId}/old-version?part=booking` (or `payout`: CP must ignore it) and
+  `/fake/outcomes/{cpOrderId}/out-of-order` (a confirmed booking: payout v4 first, then the cancellation v3).
+- **Rating requests to CP:** `POST "/fake/rating-stats?providerId=a0000000-0000-4000-8000-000000000001&commentsLimit=5&allPages=true"`
+  or `?count=50` for 50 providers at once (overall only). CP's reply shows in `/fake/state` under `ratingRequests`.
 - **Only the local broker:** it stops at start-up with any other broker address, any Kafka login setting or the
   consumer groups `sea-cp` / `sea-pp`.
 - **Its memory is lost on restart.** Restart the fake only together with a fresh broker (plan

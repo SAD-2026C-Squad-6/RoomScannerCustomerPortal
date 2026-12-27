@@ -15,9 +15,10 @@ fallback is not covered. It is used until the Sprint 4 end-to-end test and kept 
 
 **Status (27 Dec, #118):** built in two parts. **Part A** (PR #180): the app in `tools/fake-pp/`, the Compose service
 under the `fake-pp` profile, the envelope and the replay rule, the §3 catalogue operations and the quote, the §6 reply
-modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (the second #118 PR): `booking.create`,
+modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (PR #181): `booking.create`,
 `booking.cancel`, `booking.eligibility.get`, the §6 `create-error` mode and the §8 bookings, dated from
-`FAKE_PP_SEED_DATE`. **#119:** `event.favorited`, the PP → CP messages of §4 and §5 and the other §6 modes.
+`FAKE_PP_SEED_DATE`. **#119** (the third PR): `event.favorited`, the PP → CP messages of §4 and the §5 control calls, the other §6
+modes (`receptionist`, `payout`, `ack-wait`). CP's acknowledgements are read on `cp.responses`.
 Fixtures follow Team 11's answer B1 (21 Dec) and the backend stub: their room ids and USD prices, not the
 `room-saigon-river-twin` names of §8.
 
