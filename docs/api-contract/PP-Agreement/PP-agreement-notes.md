@@ -1,9 +1,10 @@
 # Things to agree with Provider Portal (Group 11)
 
-> **Historical record (16 Dec 2026).** These are the decisions from 27 Nov to 3 Dec. Some have changed since, for
-> example 7 amenity codes instead of 4, Kafka logins (SASL/SCRAM) instead of a header, the search field names and the
-> Kafka channels. The current rules are in [`CP-PP-Agreement.md`](CP-PP-Agreement.md); where the two differ, the
-> Agreement wins.
+> **Historical record (16 Dec 2026, banner updated 23 Dec).** These are the decisions from 27 Nov to 3 Dec. Several have
+> changed since: the search field names and the Kafka channels (11 Dec); and on 22 Dec **every call between the portals
+> goes over Kafka** (no REST versions, no `X-Service-Auth` header: the Kafka login and topic permissions replace it),
+> **every price is in USD** (no AUD or VND rounding), and the amenities are **four** again. The current rules are in
+> [`CP-PP-Agreement.md`](CP-PP-Agreement.md); where the two differ, the Agreement wins.
 
 **For:** Team 12 (CP), to take into the next squad meeting with Group 11 · **Prepared:** 2026-11-27 · **Status:** agreed between Team 12 and Group 11 · **Decided:** 2026-11-27
 

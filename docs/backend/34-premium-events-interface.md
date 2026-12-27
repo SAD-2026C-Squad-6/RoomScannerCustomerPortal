@@ -100,9 +100,9 @@ record LastPurchase(UUID subscriptionId, PurchaseStatus purchaseStatus, String f
 // POST /subscriptions → 201 (no request body; the Idempotency-Key header is required)
 record PurchaseResponse(
     UUID subscriptionId,
-    PurchaseStatus purchaseStatus,   // always PENDING_PAYMENT here
-    String checkoutUrl,
-    Instant checkoutExpiresAt        // 30 minutes
+    PurchaseStatus purchaseStatus,   // PENDING_PAYMENT; PAID or FAILED when this key's purchase has already finished
+    String checkoutUrl,              // null for a finished purchase
+    Instant checkoutExpiresAt        // 30 minutes; null for a finished purchase
 ) {}
 
 enum MembershipTier { STANDARD, PREMIUM }
@@ -123,9 +123,10 @@ interface PremiumInternalApi {
 ```
 
 `startPurchase` rules (contract 5a, data dictionary §6):
-1. Same `idempotencyKey` as an existing purchase → return **that** purchase and checkout page (no new charge). If its
-   first try never opened a page and is more than 3 minutes old, the purchase ends at once as `FAILED`
-   (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5).
+1. Same `idempotencyKey` as an existing purchase → return **that** purchase (no new charge):
+   - **still pending** → its checkout page. If Payment has saved no Stripe page and its attempt is more than 3 minutes old,
+     the purchase ends at once as `FAILED` (`checkout_not_opened`), and a new key can start another one immediately (#33 §4.5);
+   - **already finished** → `PAID` or `FAILED`, with `checkoutUrl` and `checkoutExpiresAt` both null: there is nothing to pay.
 2. Another purchase is still `PENDING_PAYMENT` → `409 PAYMENT_IN_PROGRESS` (#33 §4.5):
    - **CP has recorded its checkout link** (`checkout_opened_at` is set): it blocks until the payment result is known (paid,
      or Stripe confirms the page expired unpaid). A past `checkoutExpiresAt` alone proves nothing, because the webhook
