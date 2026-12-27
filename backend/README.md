@@ -58,8 +58,10 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 - **In `dev` you are already signed in as `liv.parker@example.com`.** Real login comes with #82.
 - **Dates count from the day of loading** and get old, and rows that already exist are never updated. To start fresh, run
   `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
+- **Reviews** are loaded too when the `reviews` profile is also on: 34 reviews on the two review shards
+  ([seed/review-shard/](src/main/resources/db/seed/review-shard/)). How to start it: [reviews setup](../docs/setup/reviews.md).
 - **Changing a seed file:** give every row a fixed id and end every `INSERT` with `ON CONFLICT DO NOTHING`. Then change the
-  numbers in `SeedDataTest` too.
+  numbers in `SeedDataTest` too (`ReviewSeedTest` for the reviews).
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 

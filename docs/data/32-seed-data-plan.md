@@ -1,9 +1,8 @@
 # Seed-data plan (#32)
 
 **Card:** #32 · **Owner:** Ngọc Tài · **Author:** Nhật Anh · **Reviewer:** Ngọc Tài
-**Status:** built in #30: start the backend in the `dev` profile (`backend/README.md`, "Start with test data"). Not loaded yet,
-because their tables come with the reviews in Sprint 4: `review_shard`, `review_bucket_map`, `review_locator`,
-`rating_category`, `feedback_option` and all of §7. What is still open is in §11
+**Status:** built in #30: start the backend in the `dev` profile (`backend/README.md`, "Start with test data"). The reviews (§7) were
+added in #138 and also need the `reviews` profile. What is still open is in §11
 **Sources:** data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`), API contracts, team notes, notifications
 interface (PR #62), Premium and events interface (PR #57), Docker stack (PR #60), security plan (PR #49), payment port
 (PR #65), fake Provider Portal plan (PR #68).
@@ -34,8 +33,7 @@ Password of every local account: `Str0ng!pass`
 | Rating statistics, comment paging | any account | provider P1: 24 reviews, 22 comments, so 2 pages |
 | "No ratings yet" | any account | providers P5 and P6 |
 
-**Until the reviews are loaded (Sprint 4):** My Reviews is empty, there are no rating statistics, and every past confirmed
-stay is under "Not Reviewed", so B9 and B10 too.
+**Reviews need the `reviews` profile** (`docs/setup/reviews.md`). Without it there are no reviews and no rating statistics.
 
 Search results, rooms and prices come from Team 11. On a laptop the fake Provider Portal (card #39) plays their part, with
 the same IDs as this document.
@@ -84,25 +82,29 @@ Two more columns need a unique UUID:
 
 **Loading order** (a row needs its parent first):
 
-1. Core: `country`, `currency`, `city`, `review_shard`, `review_bucket_map`
+1. Core: `country`, `currency`, `city`
 2. Core: `account`, `customer`, `sso_identity`, `activation_token`
 3. Core: `premium_subscription`, `regional_event`, `event_favorite`
 4. Core: `booking_order`, `payment_attempt`, `booking_command`, `booking_mirror`, `return_payout`
-5. Each shard: `rating_category`, `feedback_option`, `provider_review_state`, `review`, `review_score`,
-   `review_feedback`, `review_archive`
-6. Core: `review_locator`, `notification`, `notification_suggestion`
+5. Core: `notification`, `notification_suggestion`
+6. Each shard: `provider_review_state`, `review`, `review_score`, `review_feedback`, `review_archive`, `review_outbox`
+7. Core: `review_locator`, filled by the app from `review_outbox` (§7.4)
 
-**How the rows are loaded** (built in #30, files in `backend/src/main/resources/db/seed/core/`).
+**How the rows are loaded** (built in #30 and #138, files in `backend/src/main/resources/db/seed/`).
 
 - **Flyway loads them**, the tool that also creates the tables. The seed files are in their own folder, not between the
   migrations, and the folder is switched on only for development.
 - **Repeatable files** (`R__…sql`): Flyway runs them after all normal migrations, so the tables already exist, and again
   only when a file changes. `ON CONFLICT DO NOTHING` makes the second run safe.
-- **One set of files per database:** core, shard 0 and shard 1. Today the backend runs Flyway only on core, so #30 and the
-  review module (#36) have to add the shards.
-- **Our own lists (§4.1) are a normal migration, not a seed file.** The app always needs them, also without the test
+- **Two folders:** `core` for the core database, and `review-shard` for both shards. The review module opens the shards and
+  loads their file when `cp.review.seed` is on (in `dev`). The same file runs on each shard and keeps only the providers of
+  that shard.
+- **Load all databases on the same day.** Each one counts its dates from its own loading. If the shards are filled days
+  after core, the dates of the reviews don't fit their bookings.
+- **Our own lists (§4.1) are normal migrations, not seed files.** The app always needs them, also without the test
   accounts: countries, currencies and cities are in `db/migration/core/V202612181500__reference_data.sql`, which runs
-  in every profile, Docker included.
+  in every profile, Docker included. The rating categories and options are in
+  `db/migration/review-shard/V202612220902__review_catalogue.sql`.
 - **After a change to a seed file, start with an empty database.** Rows that already exist are not updated.
 
 ---
@@ -197,7 +199,8 @@ The lock is in the Auth Redis (`login-fail:{account_id}`, `login-lock:{account_i
 | 0 | `review-shard-1` | `localhost`, 5433 | `review-shard-1`, 5432 | `cp_review` | ACTIVE |
 | 1 | `review-shard-2` | `localhost`, 5434 | `review-shard-2`, 5432 | `cp_review` | ACTIVE |
 
-The loader writes the laptop or the Docker values, depending on where the backend runs.
+These rows and `review_bucket_map` are not in a seed file. In Docker the app adds them at the first start
+(`LocalReviewDirectory`, #125). For a backend that runs outside Docker, see `docs/setup/reviews.md`.
 
 ### 4.2 Providers and rooms (shared with Team 11)
 
@@ -433,18 +436,19 @@ To see a live notice, sign in as A2 and favourite E1. This needs the Kafka conne
 
 - `customer_id` = the booking's customer: A1 for R1 and R2, A7 for the others.
 - `created_at` and `updated_at` = the booking's `check_out` + 1 day, `record_version` = 1.
-- `eligibility_snapshot`: `eligible` true, `eligibleFrom` = check-in, the city's `timeZone`, `checkedAt` = `created_at`.
+- `eligibility_snapshot`: the 8 fields the review code saves. `bookingRef`, `customerId` and `providerId` of the booking,
+  `eligible` true, `eligibleFrom` = check-in, the city's `timeZone`, `reason` null, `checkedAt` = `created_at`.
 
 ### 7.2 What the statistics must show
 
-The numbers a tester should see, calculated from 7.1:
+The numbers a tester should see, calculated from 7.1 and rounded to one decimal, as the app does:
 
 | Provider | Shard | Reviews | With a comment | Overall | Service | Friendliness | Room |
 |---|---|---|---|---|---|---|---|
-| P1 | 1 | 24 | 22 | 3.96 | 3.88 | 4.13 | 3.92 |
-| P2 | 0 | 4 | 3 | 4.25 | 4.25 | 4.75 | 3.75 |
-| P3 | 1 | 3 | 3 | 3.67 | 3.67 | 4.00 | 3.00 |
-| P4 | 0 | 3 | 2 | 4.33 | 4.00 | 4.00 | 4.67 |
+| P1 | 1 | 24 | 22 | 4.0 | 3.9 | 4.1 | 3.9 |
+| P2 | 0 | 4 | 3 | 4.3 | 4.3 | 4.8 | 3.8 |
+| P3 | 1 | 3 | 3 | 3.7 | 3.7 | 4.0 | 3.0 |
+| P4 | 0 | 3 | 2 | 4.3 | 4.0 | 4.0 | 4.7 |
 
 Service of P1: `SERVICE_HIGH_1` is ticked in 12 of 24 reviews, so 50%.
 
@@ -457,6 +461,8 @@ because the deleted review was added and then removed). P5 and P6 have no row: "
 |---|---|---|---|---|---|
 | R35 | B46 | P1 | A7 | Overall 1, Service 1, Friendliness 1, Room 1, no ticks, comment "Posted by mistake." | T−30 days |
 
+`review_snapshot` has the shape the review code saves: `{ review, eligibility }`.
+
 It must not count in the statistics or appear in My Reviews. B46 is therefore "Not Reviewed" again, which is allowed
 (team notes, 13 Dec).
 
@@ -464,6 +470,10 @@ It must not count in the statistics or appear in My Reviews. B46 is therefore "N
 
 One row per review, R1 to R35: same `review_id`, provider, customer and booking, `shard_no` from §4.2. `record_state` =
 ACTIVE and `record_version` = 1. R35 is ARCHIVED with `record_version` = 2.
+
+The seed file doesn't write these rows itself: in Docker, core is loaded before `review_shard` has its two rows. It puts one
+message per review in `review_outbox` on the shard, and the app copies them to `review_locator` within about 15 seconds, the
+same way as for a real review.
 
 ---
 
@@ -532,10 +542,12 @@ for EMAIL (agreed in PR #51; the column is added to the data dictionary by PR #5
 | Table | Why |
 |---|---|
 | `refresh_token` | Created by a real login |
-| `core_outbox`, `kafka_request`, `review_outbox` | Rows waiting here would be sent for real when the app starts |
+| `core_outbox`, `kafka_request` | Rows waiting here would be sent for real when the app starts |
 | `inbox_message` | Filled by real messages from Team 11 |
 
-With these 5, all 32 tables of the data dictionary are covered.
+`review_outbox` does get rows (§7.4): they only go to our own `review_locator`, never to Team 11.
+
+With these 4, all 32 tables of the data dictionary are covered.
 
 ---
 
