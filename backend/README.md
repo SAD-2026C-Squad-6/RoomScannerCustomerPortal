@@ -262,7 +262,8 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
   applied one changed. Add a new migration instead.
 - Column names and types follow the data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`).
   For `char(n)` columns add `@JdbcTypeCode(SqlTypes.CHAR)` on the entity field (see `Country`).
-- Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` loads.
+- Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` and
+  `test-data` load.
 - The review shards have their own databases and are opened by the review module (BE-M07), not here.
 
 ## Redis and the object store

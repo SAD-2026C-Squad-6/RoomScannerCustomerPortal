@@ -1,8 +1,8 @@
 # Seed-data plan (#32)
 
 **Card:** #32 · **Owner:** Ngọc Tài · **Author:** Nhật Anh · **Reviewer:** Ngọc Tài
-**Status:** built in #30: start the backend in the `dev` profile (`backend/README.md`, "Start with test data"). The reviews (§7) were
-added in #138 and also need the `reviews` profile. What is still open is in §11
+**Status:** built in #30: start the backend in the `dev` or `test-data` profile (`backend/README.md`, "Start with test data"). The
+reviews (§7) were added in #138 and also need the `reviews` profile. What is still open is in §11
 **Sources:** data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`), API contracts, team notes, notifications
 interface (PR #62), Premium and events interface (PR #57), Docker stack (PR #60), security plan (PR #49), payment port
 (PR #65), fake Provider Portal plan (PR #68).
@@ -93,12 +93,12 @@ Two more columns need a unique UUID:
 **How the rows are loaded** (built in #30 and #138, files in `backend/src/main/resources/db/seed/`).
 
 - **Flyway loads them**, the tool that also creates the tables. The seed files are in their own folder, not between the
-  migrations, and the folder is switched on only for development.
+  migrations, and the folder is switched on only in the `dev` and `test-data` profiles.
 - **Repeatable files** (`R__…sql`): Flyway runs them after all normal migrations, so the tables already exist, and again
   only when a file changes. `ON CONFLICT DO NOTHING` makes the second run safe.
 - **Two folders:** `core` for the core database, and `review-shard` for both shards. The review module opens the shards and
-  loads their file when `cp.review.seed` is on (in `dev`). The same file runs on each shard and keeps only the providers of
-  that shard.
+  loads their file when `cp.review.seed` is on (in `dev` and `test-data`). The same file runs on each shard and keeps only
+  the providers of that shard.
 - **Load all databases on the same day.** Each one counts its dates from its own loading. If the shards are filled days
   after core, the dates of the reviews don't fit their bookings.
 - **Our own lists (§4.1) are normal migrations, not seed files.** The app always needs them, also without the test

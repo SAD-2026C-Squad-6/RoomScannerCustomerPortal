@@ -98,10 +98,14 @@ The test bookings count their dates from **the day the database is filled for th
 
 If the database already had test data, starting again doesn't change its dates.
 
+**Did you fill it before the test reviews (#138) were on `dev`?** Then start once with empty databases. Otherwise the reviews count
+their dates from a later day than the bookings, and the two don't match.
+
 ## 5. Check that it works
 
 1. `docker compose … ps -a`: every service is healthy, and the `-init` services show `Exited (0)`.
-2. Sign in as `liv.parker@example.com`: My Bookings shows 11 bookings, and one of them can be reviewed.
+2. Sign in as `liv.parker@example.com`: My Bookings shows 11 bookings, and one of them can be reviewed. My Reviews shows 2
+   reviews, about 15 seconds after the first start.
 3. Sign in as `premium@example.com`: the account is Premium, and there are 4 events.
 4. Search a room and order it. With the Stripe keys: pay with `4242 4242 4242 4242`.
 
