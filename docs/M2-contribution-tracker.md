@@ -269,7 +269,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, merged 27 Dec; one more PR to come) | Wed 30 Dec | Review ✓ 27 Dec (PR #166, approved) | | **Do** (parts 1 and 2 ✓ 27 Dec) | Review (PRs #146 and #165 ✓ 26 Dec, approved) |
 | #136 | 2-month reminder scheduler (2) | Mon 28 Dec | | | Review | **Do** |
 | #137 | Reviews, events and notifications pages (3) (PR #162, merged 26 Dec) | Mon 28 Dec | | | Review ✓ 26 Dec (approved) | **Do** ✓ 26 Dec |
-| #138 | Review seed on both shards; seed fixes from Sprint 3 (1) | Mon 28 Dec | Review | | | **Do** |
+| #138 | Review seed on both shards; seed fixes from Sprint 3 (1) (PR #173) | Mon 28 Dec | Review ✓ 27 Dec (approved) | Second review ✓ 27 Dec (found the reload problem) | | **Do** ✓ 27 Dec |
 | #102 | Automatic check of the module rules (ArchUnit) (2) (PR #142, merged 27 Dec) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** ✓ 27 Dec |
 | #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, merged 27 Dec; Docker evidence to add) | Mon 28 Dec | **Do** ✓ 27 Dec | Review ✓ 27 Dec | | |
 | #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** | **Do** | | |

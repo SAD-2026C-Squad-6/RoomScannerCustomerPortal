@@ -39,7 +39,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
 | **Edward** | #165 and #166 are merged (27 Dec). Next #145 PR: `Panel` and `PageHeader` on the events, notifications and reviews pages, and a theme colour for `slate-100`. #111 goes ahead with the fix Nhật Anh proposed for the favourite race (in your `EventService`): say so on the PR if you object. #133 can start: Stripe payments (PR #150) are on `dev`. Answer Nhật Anh's two questions on card #136 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
-| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 is merged (27 Dec); add the Docker evidence, with one email that arrives in Mailtrap. #142 (#102) is merged and has its Docker check (27 Dec). The reviews backend (#99) is on `dev`: #138 (review test data) can start, and the reviews pages can use the real backend | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 is merged (27 Dec); add the Docker evidence, with one email that arrives in Mailtrap. #142 (#102) is merged and has its Docker check (27 Dec). #138 (review test data) is merged (PR #173, 27 Dec): put the Docker results on the card. The reviews backend (#99) is on `dev`, so the reviews pages can use the real backend | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88 can use the real `AccountApi.emailOf` from #96 on `dev`. | [Code notes](#code-notes) |
@@ -288,8 +288,7 @@ line extended (13 Dec paging, the open list).
 - [ ] **Minh, PR #176 (Tài, 27 Dec): an order works when Team 11's quote has no names.** CP reads the provider name and room type from their search, and the room
   name and images from their room list (rules: `docs/backend/79-orders-and-bookings.md` §4, step 5). No change to the contract, the database or the frontend.
   634 backend tests pass, and 1002 together with #151, #152, #154, #170 and `dev`. Not tested with Team 11's broker. #149 is in (27 Dec), so it can merge once Minh approves.
-- [ ] **Tài, small points from the reviews of 27 Dec:** the full-stack guide should say "at least one" instead of a fixed number of orders (Minh; after #173, which changes the
-  same sentence). Done after #175: the rows "notifications" (#88 ✓) and "review" (#126 ✓) in the progress tracker. Done with #152:
+- [x] **Tài, small points from the reviews of 27 Dec:** the full-stack guide says "at least" instead of a fixed number of bookings (Minh; done after #173). Done after #175: the rows "notifications" (#88 ✓) and "review" (#126 ✓) in the progress tracker. Done with #152:
   `PAYOUT:{orderId}:{version}` in `dedupe_key` of `CP-data-dictionary.md` (Nhật Anh).
 - [x] **Minh, a test that failed now and then (found 27 Dec, fixed the same day in #175):** `ReviewFlowTest.mineUsesOriginalCreationTimeAndBreaksTiesAcrossThePageBoundary` (on `dev` since #99)
   reads the review index right after each save. If the background job (`LocatorOutbox.relay`, every 500 ms in this test) holds that row at the same moment, the
@@ -297,14 +296,15 @@ line extended (13 Dec paging, the open list).
   for the index, and all 25 pass. **A check that fails only on this test:** take the new `dev` into your branch.
 - [x] **PR #175 (Minh), approved by Tài and merged 27 Dec:** a booking number with a line break, a tab or another control character gets `400` on `bookingRef`, and
   Team 11 isn't asked. Tài changed one test, because it clashed with #154 (an old number is now stored directly in the table).
-- [ ] **When Team 11 sends their booking numbers (Tài, Nhật Anh; card #139):** `bkg_seed_…` is in two seed files, `core/R__seed_4_bookings.sql` and, with #173,
-  `review-shard/R__seed_reviews.sql`. Change both together, before the test data is loaded (Tue 29 Dec, 07:00 to Wed 30 Dec, 07:00). `review_locator.booking_ref`
+- [ ] **When Team 11 sends their booking numbers (Tài, Nhật Anh; card #139):** `bkg_seed_…` is in two seed files, `core/R__seed_4_bookings.sql` and
+  `review-shard/R__seed_reviews.sql` (since #173). Change both together, before the test data is loaded (Tue 29 Dec, 07:00 to Wed 30 Dec, 07:00). `review_locator.booking_ref`
   points at the booking, so with only the first file changed, My Reviews stays empty. If their table comes after we loaded, start again with
   empty databases, still inside that time.
-- [ ] **#173 (test reviews, Nhật Anh), don't merge before Minh's point is solved:** Tài read and approved it (27 Dec), and then saw
-  [Minh's review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/173#pullrequestreview-6520796065). When the seed file is loaded a second time, a
-  test review that the customer deleted comes back. The file must skip archived reviews, and send an index message only for reviews that are really there.
-  Smaller: each shard counts its dates from its own loading day, so load core and both shards on the same day (UTC).
+- [x] **#173 (test reviews, Nhật Anh), merged 27 Dec:** 35 reviews on both shards, one of them deleted. Tài compared all of them with the seed plan and with the booking list for
+  Team 11; 1052 backend tests pass together with #152, #154, #176 and #177. Solved before the merge:
+  [Minh's review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/173#pullrequestreview-6520796065). When the seed file was loaded a second time, a
+  test review that the customer had deleted came back (`ce461e3`), and each shard counted its dates from its own loading day (`fb78558`: now from the day core loaded
+  its bookings). Nhật Anh asked about "fixes from Sprint 3 testing" on #138: there are no others, so that point is done.
 - [ ] **Diagrams (Tài):** #177 adds `claimed_until` to `event_favorite` (data dictionary updated in the PR). Add it to the ERD drawing too.
 - [ ] **#174 and #171 clash** in `frontend/src/modules/notification/ui/notification-parts/EventSuggestion.jsx` (found 27 Dec): whichever merges second takes the new `dev` in.
 - [x] **The field name in the quote (asked 27 Dec):** it is `quantityAvailable`, in the contract (External 7a), in the code and in #180. The fake partner
