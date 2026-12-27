@@ -336,6 +336,31 @@ Provider Portal, set `CP_KAFKA_ENABLED=true` in `infra/.env` and start the local
 
 For the joint test and the demo, one file switches everything on, with test data: see [the full setup](full-stack.md).
 
+### The fake Provider Portal (#118)
+
+Team 11's broker is only reachable at the joint test, so a fake Provider Portal answers CP on the local broker
+with fixed data: `tools/fake-pp/`, its own small Spring Boot app that never ships in CP's jar. It proves our code follows
+the contract, not that it works with Team 11.
+
+```bash
+docker compose --profile fake-pp up -d           # local broker + its topics + the fake
+docker compose logs -f fake-pp                   # one line per request: operation, messageId, new or repeat
+curl http://127.0.0.1:8099/fake/state           # the modes and what it has saved
+```
+
+- **What it answers now (part A):** `catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get` and
+  `booking.quote.create`, with the providers and room ids of the backend stub, prices in US cents. Booking,
+  cancel, eligibility and `event.favorited` come with part B; until then those requests get no reply.
+- **Repeats:** the reply to each `messageId` is saved before it is sent. The same request again gets the same reply
+  (a resent quote keeps its `quoteId`); the same `messageId` with another body gets `INVALID_REQUEST`.
+- **Misbehaving on purpose:** `curl -X POST "http://127.0.0.1:8099/fake/mode?reply=slow"`. `reply` is `normal`,
+  `slow` (7 s, past CP's 5 s wait), `silent`, `drop-first` (answers only the resend) or `lose-first-reply`;
+  also `replyTwice=true` and `emptyResults=on`. At start-up: `FAKE_PP_REPLY` and friends in `infra/.env`.
+- **Only the local broker:** it stops at start-up with any other broker address, any Kafka login setting or the
+  consumer groups `sea-cp` / `sea-pp`.
+- **Its memory is lost on restart.** Restart the fake only together with a fresh broker (plan
+  [39-fake-pp-responder-plan.md](../infra/39-fake-pp-responder-plan.md) §1.2); restarting the CP backend is fine.
+
 ---
 
 ## 6. The `.env` file and why there are two
