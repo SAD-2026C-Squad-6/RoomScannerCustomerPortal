@@ -46,7 +46,7 @@ function Toast({ notification, onClose }) {
 
   return (
     <li
-      className="rs-page-enter pointer-events-auto flex shrink-0 flex-col gap-2 rounded-lg border border-slate-300 bg-white p-4 shadow-lg"
+      className="rs-page-enter pointer-events-auto flex shrink-0 flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onFocus={() => setHasFocus(true)}
