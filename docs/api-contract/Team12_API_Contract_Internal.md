@@ -88,7 +88,7 @@ Creates the account as `PENDING_ACTIVATION` and sends the activation email.
 //   saved: keep the form, show the wait, and let the customer try again after it (never automatically).
 // Response 503 → "AUTH_DEPENDENCY_UNAVAILABLE": a service CP needs is down and nothing was saved, or the account was
 //   saved but the activation email could not be sent. A new try may then get 409 DUPLICATE_EMAIL; the customer asks
-//   for a new activation email instead (POST /auth/activation/resend).
+//   for a new activation email instead (POST /auth/activation/resend), 60 seconds after this answer at the earliest.
 ```
 
 **Example**
@@ -96,7 +96,7 @@ Creates the account as `PENDING_ACTIVATION` and sends the activation email.
 ```json
 // Request
 {
-  "email": "liv.parker@example.com",
+  "email": "liv-parker@example.com",
   "phone": { "callingCode": "+84", "number": "912345678" },
   "countryOfResidence": "VN",
   "birthday": "2001-04-06",
@@ -161,6 +161,8 @@ For a customer whose email never came or whose link expired. Registering again w
 - **Limits:** 20 calls a minute per source, counted apart from the other limits (`429 AUTH_RATE_LIMITED` with
   `Retry-After`, before anything is looked up), and one email a minute per account; a second call in that minute still
   answers `202` and sends nothing.
+- **The first minute counts from the registration,** also when that first email failed. The page offers the button 60
+  seconds after registering, or the customer sees `202` and gets no email.
 
 **Schema**
 
@@ -171,7 +173,8 @@ For a customer whose email never came or whose link expired. Registering again w
 // Response 400 → Error "VALIDATION_FAILED" (a missing or malformed email)
 // Response 403 → Error "CSRF_INVALID" (no valid CSRF token, or a missing or wrong Origin)
 // Response 429 → Error "AUTH_RATE_LIMITED" with Retry-After (nothing was looked up or sent)
-// Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (only when a service CP needs is down before anything was changed — try again)
+// Response 503 → Error "AUTH_DEPENDENCY_UNAVAILABLE" (a service CP needs is down, or sending activation emails is switched
+//   off or has no mail settings. Nothing was changed: the old link still works — try again later)
 ```
 
 **Example**
