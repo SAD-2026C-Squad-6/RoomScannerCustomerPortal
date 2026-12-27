@@ -100,8 +100,8 @@ Two more columns need a unique UUID:
 - **Two folders:** `core` for the core database, and `review-shard` for both shards. The review module opens the shards and
   loads their file when `cp.review.seed` is on (in `dev` and `test-data`). The same file runs on each shard and keeps only
   the providers of that shard.
-- **Load all databases on the same day.** Each one counts its dates from its own loading. If the shards are filled days
-  after core, the dates of the reviews don't fit their bookings.
+- **One loading day for all databases:** the day core loaded its test bookings. The review module looks it up in Flyway's
+  own table in core, so the reviews fit their bookings, also when the shards are filled days later.
 - **Our own lists (§4.1) are normal migrations, not seed files.** The app always needs them, also without the test
   accounts: countries, currencies and cities are in `db/migration/core/V202612181500__reference_data.sql`, which runs
   in every profile, Docker included. The rating categories and options are in

@@ -281,6 +281,22 @@ class ReviewSeedTest {
     }
 
     @Test
+    void aShardFilledLaterCountsFromTheDayOfTheBookings() throws Exception {
+        LocalDate firstDay = firstDayOfR1(shards);
+        String moveLoadingDay = """
+                UPDATE flyway_schema_history SET installed_on = installed_on + ? * interval '1 day'
+                WHERE script = 'R__seed_4_bookings.sql'
+                """;
+        assertThat(core.update(moveLoadingDay, -3)).isOne(); // as if core was filled three days before the shard
+        try {
+            onAnEmptyShard("filled_later", () ->
+                    assertThat(start(true, ReviewSeedTest::firstDayOfR1)).isEqualTo(firstDay.minusDays(3)));
+        } finally {
+            core.update(moveLoadingDay, 3);
+        }
+    }
+
+    @Test
     void aSeededShardStillOpensWithoutTheTestData() {
         var withoutSeed = new ShardDirectory(core, "test", "test", false);
         try {
@@ -310,6 +326,12 @@ class ReviewSeedTest {
         } finally {
             directory.close();
         }
+    }
+
+    /** The first day of the stay that review R1 is about. */
+    private static LocalDate firstDayOfR1(ShardDirectory directory) {
+        return LocalDate.parse(directory.read(0, db -> db.queryForObject(
+                "SELECT eligibility_snapshot->>'eligibleFrom' FROM review WHERE review_id = ?", String.class, reviewId(1))));
     }
 
     private static UUID reviewId(int no) {

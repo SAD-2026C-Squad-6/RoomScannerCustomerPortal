@@ -1,6 +1,6 @@
 -- Test reviews (#138), for both review shards. Plan: docs/data/32-seed-data-plan.md section 7.
 -- The same file runs on each shard. ShardDirectory fills in the shard number, and only that shard's hotels are loaded.
--- now() is T in the plan, the moment of loading. D is its date in UTC, the same as in core/R__seed_4_bookings.sql.
+-- ShardDirectory also fills in seed_day. It is D in the plan: the day core loaded its bookings (core/R__seed_4_bookings.sql).
 -- Review R1 has id 5000...01. The categories and the 18 options come from the migration V202612220902.
 
 -- The hotels with reviews. The helper tables disappear when the file is loaded.
@@ -58,7 +58,7 @@ WITH written (no, booking_no, hotel, overall, service, service_ticks, friendline
 stay AS (
     -- The dates of the bookings in core/R__seed_4_bookings.sql, counted from D
     SELECT w.*, h.provider_id, h.time_zone,
-           (now() AT TIME ZONE 'UTC')::date
+           '${seed_day}'::date
                + CASE booking_no WHEN 9 THEN -60 WHEN 10 THEN -90 ELSE -(3 * booking_no - 19) END AS check_in,
            CASE booking_no WHEN 9 THEN 2 WHEN 10 THEN 3 ELSE 1 END AS nights
     FROM written w

@@ -118,9 +118,18 @@ public class ShardDirectory {
                 .ignoreMigrationPatterns("*:future", "repeatable:missing");
         if (seed) {
             flyway.locations("classpath:db/migration/review-shard", "classpath:db/seed/review-shard")
-                    .placeholders(Map.of("shard", String.valueOf(shard)));
+                    .placeholders(Map.of("shard", String.valueOf(shard), "seed_day", seedDay()));
         }
         flyway.load().migrate();
+    }
+
+    /** The day (UTC) core first loaded its test bookings, so the reviews fit them. Without test bookings: today. */
+    private String seedDay() {
+        return core.queryForObject("""
+                SELECT coalesce((min(installed_on)::timestamptz AT TIME ZONE 'UTC')::date,
+                                (now() AT TIME ZONE 'UTC')::date)::text
+                FROM flyway_schema_history WHERE script = 'R__seed_4_bookings.sql' AND success
+                """, String.class);
     }
 
     private static ReviewReadException unavailable() { return new ReviewReadException(REVIEW_READ_UNAVAILABLE); }
