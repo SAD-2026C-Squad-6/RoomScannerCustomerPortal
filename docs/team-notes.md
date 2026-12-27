@@ -27,7 +27,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178 and #180 on 27 Dec. **Reviewed 27 Dec, Edward has points to fix:** #181 first, then #182. **To review now:** #179, #172 (Edward) and #171 (Nhật Anh; the new `dev` is in since 27 Dec) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178, #179 and #180 on 27 Dec. **Reviewed 27 Dec, Edward has points to fix:** #181 first, then #182. **To review now:** #172 (Edward) and #171 (Nhật Anh; the new `dev` is in since 27 Dec) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). **Merged on 27 Dec:** #111, #116, #163, #149, #151, #169 and #170. #152 has the new `dev` in, and #154 Minh's last point (both pushed 27 Dec). #176 (orders without names in the quote) waits for Minh | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
@@ -37,7 +37,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | **Please review #176** (orders without names in the quote), then #152 and #154 again: they have the new `dev` in. #159 and #101 can take `dev` in now. #155 is merged (27 Dec): add the Docker evidence to #126 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | #165, #166, #174 (#145) and #178 (#133) are merged (27 Dec). **Next: #132**, the sender of `event.favorited`: the reminder job (#136) is on `dev` and waits for it. #133: Docker evidence with the full setup and the Stripe test keys. #145: Docker evidence | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| **Edward** | #165, #166, #174 (#145), #178 (#133) and #179 (#124) are merged (27 Dec). **Next: #132**, the sender of `event.favorited`: the reminder job (#136) is on `dev` and waits for it. #133: Docker evidence with the full setup and the Stripe test keys. #145 and #124: Docker evidence | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 is merged (27 Dec); add the Docker evidence, with one email that arrives in Mailtrap. #142 (#102) is merged and has its Docker check (27 Dec). #138 (review test data) is merged (PR #173, 27 Dec): put the Docker results on the card. The reviews backend (#99) is on `dev`, so the reviews pages can use the real backend | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
@@ -399,8 +399,8 @@ line extended (13 Dec paging, the open list).
 - [x] **PRs #112 and #113 (#84, #85), Edward:** both merged (23 and 24 Dec) with every point from the reviews in.
   **Decided 22 Dec:** a repeated purchase key on a finished purchase answers 201 with its status and no `checkoutUrl`
   (#86 already goes to the result page); it belongs in 5a of contract lock 2 (#116).
-- [ ] **Edward (#124, Sprint 4; moved from Tài 23 Dec):** the daily Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
-  `markExpiryNotified`).
+- [x] **Edward (#124, Sprint 4; moved from Tài 23 Dec), merged 27 Dec (PR #179):** the Premium-expiry job (`claimExpiredPeriods` → `notifyPremiumExpired` →
+  `markExpiryNotified`). It runs every hour, so the notice comes on the day Premium ends. Docker evidence: set `CP_PREMIUM_EXPIRY_CRON` to `*/10 * * * * *`.
 - [x] **Module rules check (#102, Sprint 4 day 1; merged 27 Dec, PR #142):** Nhật Anh's findings (19 Dec) showed the module rules were checked
   only by reviewers. Decided 20 Dec: an ArchUnit test (option A), repositories stay in `repository/`; rules in
   `docs/team-rules.md` §2. Nhật Anh, agreed at Sprint 4 planning (23 Dec), reviewer Minh. PRs #90, #91 and #93 are merged, so it can start.
@@ -619,6 +619,9 @@ Still to do:
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **27 Dec — #124 notice when Premium ends** merged (PR #179, Edward): a job tells each customer once, in the inbox and by email. Tài approved it: 1,057 backend tests, and in Docker two
+  backends shared 300 ended memberships with exactly one notice and one email each, also when one of them was stopped in the middle. Tài changed the time from once a day to every hour
+  (`bfe3dab`): with one run at 00:05 UTC most customers would hear it a day late. Card → Staging (Docker evidence to add).
 - **27 Dec — #118 fake Provider Portal, part A** merged (PR #180, Edward): cities, search, rooms and quotes over a local Kafka, without Team 11. Tài approved it: 28 tests, and
   search, orders, both Premium discounts and every failure mode tried in Docker with our real Kafka client. How to use it: `docs/setup/docker-guide.md`. Card #118 stays in Review for #181.
 - **27 Dec — three PRs, tested together before the merge** (1,052 backend and 471 frontend tests):

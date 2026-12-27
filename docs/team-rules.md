@@ -210,7 +210,7 @@ Decided in the review of the Premium & events interface (PR #57, #34), 13 Dec.
 - **Premium is checked on the server on every Premium-only call.** The token has no Premium claim. The frontend re-reads
   `GET /subscriptions/me` after Stripe, on reload, and after any `403 PREMIUM_REQUIRED`.
 - Edward builds the admin event endpoints (`POST/PUT /admin/events`) as well.
-- A daily job sends the **Premium expired** email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
+- An hourly job sends the **Premium expired** notice and email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
   → `NotificationApi.notifyPremiumExpired` → `markExpiryNotified`. A renewal is not an expiry. No earlier reminder.
   (Sprint 4.)
 

@@ -42,7 +42,7 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 | `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | ✓ #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | ✓ #83 (PR #97) | ✓ #83 (234 tests with `dev`) | ✓ [#83 profile and avatar](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/83#issuecomment-8068349793) | S3 #83 · PR #153 merged 26 Dec, PR #167 merged 27 Dec |
 | `search`: cities, search, provider rooms | ✓ contract §4 | ✓ #59 (C5, C7 open with Team 11) | ✓ #75 (`city`) | ✓ #72 (`SearchApi`, PP stub); real `timeZoneOf` in #80 | ✓ #80 (PR #110) | ✓ #80 (291 tests with `dev`) | — #80 (evidence to add) | S3 #72 #75 #80 · S4 Kafka client #117 (PR #149) |
 | `bookingpayment`: quote, order, Stripe, booking command, My Bookings | ✓ #33 + contract §7 | ✓ #59 | ✓ #75 | ✓ #72 (`BookingPaymentApi`: dev payment stub, 502 fallback outside `dev`) | … #79 (PRs #114 ✓, #150 ✓), #120 (PR #152), #127 (PR #154) | … (#114 and #150: 541 tests with `dev`) | — #79 | S3 #72 #75 #79 · S4 #79 part 2, #120 outcomes, cancel, payouts, #127 |
-| `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi`; dev stub removed in #84) | ✓ #84 (PR #112) | ✓ #84 (217 tests merged with `dev`) | — #84 (evidence to add) | S3 #73 #77 #84 · S4 expiry daily job |
+| `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi`; dev stub removed in #84) | ✓ #84 (PR #112) | ✓ #84 (217 tests merged with `dev`) | — #84 (evidence to add) | S3 #73 #77 #84 · S4 #124 ended-membership notice, every hour ✓ (PR #179) |
 | `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`EventApi`; dev stub removed in #85) | ✓ #85 (PR #113) | ✓ #85 (235 tests with `dev`) | — #85 (evidence to add) | S3 #85 · S4 2-month reminder #136 ✓ (PR #177), event notices over Kafka |
 | `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | ✓ #78 | ✓ #74 (logging stubs; #88 and #42 delete them) | ✓ #88 (PR #111) | ✓ #88 (601 tests with `dev`) | — #88 | S3 #74 #78 #88 · S4 WebSocket #129 (draft PR #101) |
 | `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | ✓ #125 (two shards) | ✓ #125 (`BookingReviewReadApi`, `RatingReadApi`) | ✓ #125 (PR #99) | ✓ #125 (578 tests with `dev`) | … [#125 both shards, cache, edits and archive](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/125#issuecomment-8115588160) · repeat creation and My Bookings after #154 and #161 | S4 #125 (PR #99, follow-up #175) · #126 Kafka ratings ✓ (PR #155) |
@@ -110,7 +110,7 @@ is still open, with its card.
 | Search (CP-SEARCH) | ✓ BE #80, FE #89 · open: the pages on the real backend (#89) | ✓ FE #89, filters and paging in #80 | S4: search over Kafka ✓ #117 (PR #149) |
 | Booking (CP-BOOK) | ✓ FE #89, BE #79 (PR #114) · open: the pages on the real backend (#89) | n/a (the SRS has only S01, S02) | n/a |
 | Payment and money (CP-MONEY) | S4: booking confirmed (S01, needs PP outcomes) | ✓ page #86 on mocks · Stripe payment (M01): BE ✓ on `dev` (PR #150), page ✓ (#133, PR #178) · S4: cancel and return payouts (M02, M03) | S4: with the partner link |
-| Premium (CP-SUB) | ✓ BE #84, FE #86 · Stripe: BE ✓ on `dev` (PR #150) · S4: expiry email | n/a (the SRS has only S01, S02) | n/a |
+| Premium (CP-SUB) | ✓ BE #84, FE #86 · Stripe: BE ✓ on `dev` (PR #150) · S4: notice and email when it ends ✓ #124 (PR #179) | n/a (the SRS has only S01, S02) | n/a |
 | Regional events (CP-EVENT) | ✓ admin events API #85 · S4: admin page | ✓ BE list and favourites #85, FE #137 (on mocks) · S4: suggestions (M02, M03, need Kafka) | 2-month reminder ✓ #136 (PR #177; sends once #132 is there) · S4: event notices over Kafka #132 |
 | Reviews and ratings (CP-RATING) | ✓ BE #125, FE #137 (on mocks) | ✓ BE #125: subcategories, rating stats (M01 – M03); over Kafka: ✓ #126 (PR #155) | ✓ #125: shards + rating cache (U01, U02) |
 | Notifications (§9) | FE ✓ #137 (on mocks) · inbox ✓ #88 (PR #111) | emails ✓ #88 (PR #111), a real one still to be tried | S4: live notices over WebSocket |
@@ -122,7 +122,7 @@ is still open, with its card.
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
 - **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. Next: #176, then #152 and #154 again.
-- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156 and #155. To review: #171, #172, #173, #174 and #175.
+- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156, #155, #173, #174, #175, #177, #178, #179 and #180. To review: #172 and #171. Edward has points to fix in #181 and #182.
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".

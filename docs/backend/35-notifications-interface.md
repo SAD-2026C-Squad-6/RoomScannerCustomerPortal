@@ -18,7 +18,7 @@ how a notice reaches the browser and the mailbox. Java is shown as signatures on
 | `NotificationApi`: what other modules call to tell a customer something | Nhật Anh | ✅ |
 | Push to the browser: `/ws/notifications` | Kiếm Minh (#42) | the `NotificationPusher` interface and a version that only logs |
 | Email through Mailtrap | Nhật Anh | the `EmailSender` interface and our two templates |
-| Kafka consumer of `cp.events`, daily Premium job, job runner | Ngọc Tài | what they call |
+| Kafka consumer of `cp.events`, hourly Premium job, job runner | Ngọc Tài | what they call |
 | Events, favourites, Premium status | Edward (#34) | what we need from them (§8) |
 
 ---
@@ -117,7 +117,7 @@ interface NotificationApi {
     void notifyBookingOutcome(BookingNotice notice);           // Booking & payment
     void notifyEventSuggestion(EventSuggestionNotice notice);  // the cp.events consumer
     void notifyPremiumActivated(UUID customerId, UUID subscriptionId, LocalDate activeTo);   // Premium
-    void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo);     // the daily job
+    void notifyPremiumExpired(UUID customerId, UUID subscriptionId, LocalDate activeTo);     // the hourly job
     void deliverPending(int limit);                            // the job runner, every few seconds (decision E4)
 }
 
