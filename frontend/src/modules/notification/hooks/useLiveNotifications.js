@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
@@ -75,8 +75,9 @@ export function useLiveNotifications({ onSync }) {
     }
   }, [isCustomer, generation, onSync])
 
-  const closeToast = (notificationId) =>
+  const closeToast = useCallback((notificationId) => {
     setToasts((current) => current.filter((notice) => notice.notificationId !== notificationId))
+  }, [])
 
   return { toasts, closeToast }
 }

@@ -1,5 +1,7 @@
 import { Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router-dom'
 import { SignOutStatus } from '../../modules/auth'
+import { useReloadMembership } from '../../modules/membership'
+import { NotificationToasts } from '../../modules/notification'
 import { ProfileSummary } from '../../modules/profile'
 import { useAuthStore } from '../../shared/state/authStore'
 import { BrandMark } from '../../shared/ui'
@@ -10,6 +12,7 @@ export function AppLayout() {
   const handle = useMatches().findLast((match) => match.handle)?.handle
   const isSigningOut = useAuthStore((state) => state.signOut !== null)
   const { pathname } = useLocation()
+  const reloadMembership = useReloadMembership() // a module can't import another one, so the layout connects them
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -34,6 +37,8 @@ export function AppLayout() {
           <span>Find a room, book it, and enjoy your stay.</span>
         </div>
       </footer>
+      {/* Not while signing out: that also closes the live connection. */}
+      {!isSigningOut && <NotificationToasts onSync={reloadMembership} />}
       {/* A new page starts at the top; Back returns to where the customer was. */}
       <ScrollRestoration />
     </div>

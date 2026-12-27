@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { resetNotificationMocks } from '../../mocks/handlers/notifications'
 import { resetProfileMocks } from '../../mocks/handlers/profile'
 import { ProfilePage } from '../../pages/ProfilePage'
 import { useAuthStore } from '../../shared/state/authStore'
@@ -30,6 +31,7 @@ const signIn = (accessToken = 'mock-access-token', role = 'CUSTOMER') => useAuth
 beforeEach(() => {
   window.history.replaceState({}, '', 'http://localhost:3000/')
   resetProfileMocks()
+  resetNotificationMocks()
   useAuthStore.getState().clearSession()
   useAuthStore.getState().setRestoring('done')
 })
@@ -47,8 +49,18 @@ describe('header', () => {
     signIn()
     renderApp('/search')
     expect(await screen.findByRole('link', { name: 'Membership: Standard' })).toBeTruthy()
-    expect(await screen.findByRole('link', { name: 'Notifications, 1 unread' })).toBeTruthy() // the event notice needs Premium
+    // One unread, and the live notice of the mock socket. The event notice needs Premium.
+    expect(await screen.findByRole('link', { name: 'Notifications, 2 unread' })).toBeTruthy()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Account menu' }).textContent).toBe('L'))
+  })
+
+  it('shows a live notice, and takes it away while signing out', async () => {
+    signIn('mock-access-token-logout-down')
+    renderApp('/search')
+    expect(await screen.findByText('Harborview Hostel confirmed your booking.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(screen.queryByText('Harborview Hostel confirmed your booking.')).toBeNull())
   })
 
   it('shows a back link on task pages and only the logo on account pages', () => {

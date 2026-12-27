@@ -6,19 +6,22 @@ import { formatEventStart } from '../../../../shared/format/formatDate'
 import { formatMoney } from '../../../../shared/format/formatMoney'
 import { RatingLabel } from '../../../../shared/ui'
 
-// Presentation only: the event part of a notice (wireframe §05): date and place, up to two hotels and a link to Search.
+// Presentation only: the event part of a notice, in the inbox and in a toast (wireframe §05, §09): date and place, up
+// to two hotels and a link to Search.
 // `city` is the event's city from GET /cities, or null when it is not known: then the time shows in UTC. While the
 // cities load there is no date, so it never changes from one to the other.
 // The link is built from the event's cityId. The notice also has a `searchLink`, but we never follow a link we receive.
-export function EventSuggestion({ event, suggestions = [], city, isCityLoading }) {
+// The hotels are next to each other only when this box is wide enough: a toast is narrow, also on a big screen.
+// onFollow() (optional): the customer followed the link.
+export function EventSuggestion({ event, suggestions = [], city, isCityLoading, onFollow }) {
   const date = isCityLoading ? null : formatEventStart(event.startsAt, city?.timeZone)
   const searchQuery = new URLSearchParams({ cityId: event.cityId })
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-slate-300 bg-white p-3">
+    <div className="@container flex flex-col gap-3 rounded-md border border-slate-300 bg-white p-3">
       <p className="m-0 text-sm text-gray-600">{[date, event.location].filter(Boolean).join(' · ')}</p>
       {suggestions.length > 0 && (
-        <ul aria-label="Suggested places to stay" className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+        <ul aria-label="Suggested places to stay" className="m-0 grid list-none grid-cols-1 gap-3 p-0 @md:grid-cols-2">
           {suggestions.map((hotel) => (
             <li key={hotel.providerId} className="flex items-center gap-3 rounded-md border border-slate-300 p-3">
               <HotelLogo logoUrl={hotel.logoUrl} />
@@ -33,7 +36,7 @@ export function EventSuggestion({ event, suggestions = [], city, isCityLoading }
           ))}
         </ul>
       )}
-      <Link to={`${ROUTES.search}?${searchQuery}`} className="self-start text-sm font-semibold text-primary">
+      <Link to={`${ROUTES.search}?${searchQuery}`} onClick={onFollow} className="self-start text-sm font-semibold text-primary">
         Search stays in {city?.name ?? 'this city'}
       </Link>
     </div>
