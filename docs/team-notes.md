@@ -27,7 +27,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178 and #180 on 27 Dec. **To review now (27 Dec):** #181 and #182 in that order, #179, #172 (Edward) and #171 (Nhật Anh; takes the new `dev` in first) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178 and #180 on 27 Dec. **Reviewed 27 Dec, Edward has points to fix:** #181 first, then #182. **To review now:** #179, #172 (Edward) and #171 (Nhật Anh; the new `dev` is in since 27 Dec) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). **Merged on 27 Dec:** #111, #116, #163, #149, #151, #169 and #170. #152 has the new `dev` in, and #154 Minh's last point (both pushed 27 Dec). #176 (orders without names in the quote) waits for Minh | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
@@ -306,11 +306,17 @@ line extended (13 Dec paging, the open list).
   test review that the customer had deleted came back (`ce461e3`), and each shard counted its dates from its own loading day (`fb78558`: now from the day core loaded
   its bookings). Nhật Anh asked about "fixes from Sprint 3 testing" on #138: there are no others, so that point is done.
 - [ ] **Diagrams (Tài):** #177 adds `claimed_until` to `event_favorite` (data dictionary updated in the PR). Add it to the ERD drawing too.
-- [ ] **#171 (Nhật Anh) takes the new `dev` in:** #174 is merged and changed the same `frontend/src/modules/notification/ui/notification-parts/EventSuggestion.jsx`. Keep the corners, border
+- [ ] **#171 (Nhật Anh) has the new `dev` in** (`bee7a47`, 27 Dec). To check in the review: #174 changed the same `frontend/src/modules/notification/ui/notification-parts/EventSuggestion.jsx`. Keep the corners, border
   and padding from #174, and `@container`, `@md:grid-cols-2` and `onFollow` from #171.
-- [ ] **Fake Provider Portal, Edward in #181** (from Tài's review of #180, 27 Dec): name the wrong field in `details[]`; refuse unknown codes; run a repeated read again
-  instead of answering from memory (also correct §3 of the plan); check every broker address, not only the shared one; two lines in the Docker guide (the two settings that
-  switch the backend to the fake, and `--build`).
+- [ ] **Fake Provider Portal, Edward in #181 first** ([Tài's review, 27 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/181#pullrequestreview-6521092639)). It works: 40 tests, and booking, cancelling and the review check tried in Docker
+  with #152 and #154. Six points:
+  - The booking number starts again at 1 after a restart of the fake, but our database keeps the old bookings: the next paid order then hangs in `AWAITING_PP`. Use a random ending, like our stub.
+    **Until this is fixed:** after a restart of the fake, reset the local database too, or book other dates.
+  - The five points from #180: name the wrong field in `details[]`; refuse unknown codes; run a repeated read again instead of answering from memory (also correct §3 of the plan);
+    check every broker address, not only the shared one; two lines in the Docker guide (the two settings that switch the backend to the fake, and `--build`).
+- [ ] **Fake Provider Portal, Edward in #182 after that** ([Tài's review, 27 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/182#pullrequestreview-6521136929)). It works: 55 tests, and outcomes, return payouts, resends, ratings and events tried
+  in Docker. Merge the fixed #181 into it, then four points: show it when CP refuses an outcome (state page and log); stop the out-of-order test when CP refuses the payout; the right operation
+  name (`event.notification`) on every answer on `cp.events`; do the checks of `cancel` inside the lock.
 - [ ] **#136 event reminders (after PR #177):** no reminder goes out until #132 adds the sender, and none is lost before that. Docker evidence for #136 comes after #132.
   Nhật Anh adds one line to §5.5 of the events design with the next change there: a favourite without Premium is claimed again every 5 minutes, on purpose, so the reminder still goes out after a renewal.
 - [x] **The field name in the quote (asked 27 Dec):** it is `quantityAvailable`, in the contract (External 7a), in the code and in #180. The fake partner
