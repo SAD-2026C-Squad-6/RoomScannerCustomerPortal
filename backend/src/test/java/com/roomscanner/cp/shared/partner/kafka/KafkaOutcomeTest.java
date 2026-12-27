@@ -291,6 +291,30 @@ class KafkaOutcomeTest {
         verify(outcomes, never()).payout(any());
     }
 
+    /** Each kind of news has its own topic. On the wrong one it changes nothing, also when all of it is right (7e). */
+    @ParameterizedTest
+    @CsvSource({"payout.status, booking.outcome.record, booking.outcome",
+            "booking.outcome, payout.status.record, payout.status"})
+    void newsOnTheTopicOfTheOtherKindIsSetAside(String wrongTopic, String operation, String rightTopic) {
+        doReturn(true).when(outcomes).booking(any());
+        doReturn(true).when(outcomes).payout(any());
+        String news = operation.startsWith("booking") ? CONFIRMED.formatted(outcomeId) : """
+                {"outcomeId":"%s","bookingRef":"17-3f9a0b27c4e1","cpOrderId":"%s","version":5,
+                 "originalPaymentRef":"pay_01HQd90X","returnPayout":{"payoutRef":"tr_1","status":"SUCCEEDED",
+                 "amount":{"amount":12600,"currency":"USD"},"failureReason":null},
+                 "occurredAt":"2027-03-21T09:00:00Z"}""".formatted(outcomeId, EXAMPLE);
+
+        String message = team11.tell(wrongTopic, operation, news);
+
+        assertRefused(message, "INVALID_REQUEST", "operation");
+        assertThat(saved(message)).startsWith("QUARANTINED");
+        verify(outcomes, never()).booking(any());
+        verify(outcomes, never()).payout(any());
+
+        // The id isn't used up: the same news counts on its own topic.
+        assertThat(dataOf(team11.tell(rightTopic, operation, news))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+    }
+
     /** What the booking module finds wrong is answered the same way, and a corrected message may use the same id. */
     @Test
     void newsThatDoesNotFitTheOrderIsSetAsideAndCanBeCorrected() {

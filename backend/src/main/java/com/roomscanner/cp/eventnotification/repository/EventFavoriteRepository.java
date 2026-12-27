@@ -78,20 +78,32 @@ public class EventFavoriteRepository {
                 .param("eventId", eventId).query(EventFavoriteRepository::row).list();
     }
 
+    /** Also ends a running claim: it was for the old time. */
     public void reschedule(UUID favoriteId, Instant notifyAt, long eventVersion) {
         jdbc.sql("""
-                UPDATE event_favorite SET notify_at = :notifyAt, scheduled_event_version = :version
+                UPDATE event_favorite SET notify_at = :notifyAt, scheduled_event_version = :version,
+                       claimed_until = NULL
                  WHERE favorite_id = :id
                 """)
                 .param("notifyAt", utc(notifyAt)).param("version", eventVersion).param("id", favoriteId).update();
     }
 
+    /**
+     * Due favourites that nobody has claimed, locked until the transaction ends. {@code SKIP LOCKED}: rows that another
+     * copy of the backend is claiming right now are passed over. Cancelled and ended events need no reminder.
+     *
+     * <p>Never-claimed ones come first, then the ones claimed longest ago, so favourites that can't be sent (Premium
+     * has ended) don't hold up the others.
+     */
     public List<DueFavorite> findDue(Instant now, int limit) {
         return jdbc.sql("""
                 SELECT f.favorite_id, f.customer_id, f.scheduled_event_version, e.*
                   FROM event_favorite f JOIN regional_event e ON e.event_id = f.event_id
                  WHERE f.notified_at IS NULL AND f.notify_at <= :now
-                 ORDER BY f.notify_at, f.favorite_id LIMIT :limit
+                   AND (f.claimed_until IS NULL OR f.claimed_until <= :now)
+                   AND e.status = 'PUBLISHED' AND e.ends_at > :now
+                 ORDER BY f.claimed_until NULLS FIRST, f.notify_at, f.favorite_id LIMIT :limit
+                   FOR UPDATE OF f SKIP LOCKED
                 """)
                 .param("now", utc(now)).param("limit", limit)
                 .query((rs, n) -> new DueFavorite(
@@ -107,8 +119,20 @@ public class EventFavoriteRepository {
                 .list();
     }
 
+    public void claim(Collection<UUID> favoriteIds, Instant until) {
+        if (favoriteIds.isEmpty()) {
+            return;
+        }
+        jdbc.sql("UPDATE event_favorite SET claimed_until = :until WHERE favorite_id IN (:ids)")
+                .param("until", utc(until)).param("ids", favoriteIds).update();
+    }
+
+    /** Does nothing without a claim: an admin edit during the sending ended it, and the new time needs its own notice. */
     public void markNotified(UUID favoriteId, Instant notifiedAt) {
-        jdbc.sql("UPDATE event_favorite SET notified_at = :at WHERE favorite_id = :id AND notified_at IS NULL")
+        jdbc.sql("""
+                UPDATE event_favorite SET notified_at = :at
+                 WHERE favorite_id = :id AND notified_at IS NULL AND claimed_until IS NOT NULL
+                """)
                 .param("at", utc(notifiedAt)).param("id", favoriteId).update();
     }
 

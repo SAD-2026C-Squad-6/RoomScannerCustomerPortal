@@ -59,7 +59,7 @@
 - **"What happens to the form on a page reload?"** The form values are local hook state and are lost. Only the saved draft survives.
 - **"Why do Booking and Payment count as related components?"** Booking writes the draft and Payment reads it, then clears it on success. Both are served by the same backend module, so one purchase can be followed across all four sheets.
 
-Deep dive: [FE component write-up](../diagram/FE%20docs/FE-component-diagrams.md) §3, §5, §7
+Deep dive: [FE component write-up](../../diagram/m1_diagram/FE%20docs/FE-component-diagrams.md) §3, §5, §7
 
 ---
 

@@ -9,6 +9,7 @@ import com.roomscanner.cp.shared.partner.UnfitOutcomeException;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.UUID;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -52,17 +53,17 @@ class OutcomeMessages {
     }
 
     @KafkaListener(topics = {PartnerTopics.BOOKING_OUTCOME, PartnerTopics.PAYOUT_STATUS})
-    void onNews(String text) {
+    void onNews(ConsumerRecord<String, String> news) {
         PartnerMessage message;
         try {
-            message = messages.read(text);
+            message = messages.read(news.value());
         } catch (BadPartnerMessageException e) {
             log.warn("Ignored a message about a booking outcome: {}", e.getMessage()); // no envelope to answer to
             return;
         }
         String answer;
         try {
-            answer = transaction.execute(open -> apply(message, open));
+            answer = transaction.execute(open -> apply(news.topic(), message, open));
         } catch (UnfitOutcomeException e) {
             // The transaction above is rolled back, so nothing of this message was applied.
             inbox.setAside(message, e.getMessage());
@@ -80,10 +81,11 @@ class OutcomeMessages {
         });
     }
 
-    private String apply(PartnerMessage message, TransactionStatus open) {
+    private String apply(String topic, PartnerMessage message, TransactionStatus open) {
         JsonNode data = message.data();
-        if (!BOOKING.equals(message.operation()) && !PAYOUT.equals(message.operation())) {
-            throw new UnfitOutcomeException("operation", "is not one we know on this topic");
+        boolean isBooking = PartnerTopics.BOOKING_OUTCOME.equals(topic);
+        if (!(isBooking ? BOOKING : PAYOUT).equals(message.operation())) {
+            throw new UnfitOutcomeException("operation", "does not belong on this topic");
         }
         String outcomeId = text(data, "outcomeId", "");
         if (outcomeId == null || outcomeId.isBlank()) {
@@ -96,7 +98,7 @@ class OutcomeMessages {
             case OTHER_DATA -> throw new UnfitOutcomeException("outcomeId", "was already used with different data");
             case NEW -> { }
         }
-        boolean ours = BOOKING.equals(message.operation()) ? outcomes.booking(readBooking(outcomeId, data))
+        boolean ours = isBooking ? outcomes.booking(readBooking(outcomeId, data))
                 : outcomes.payout(readPayout(outcomeId, data));
         if (!ours) {
             open.setRollbackOnly();

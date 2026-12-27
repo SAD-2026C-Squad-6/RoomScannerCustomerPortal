@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
-import { Button, ErrorBox } from '../../../shared/ui'
+import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useNotifications } from '../hooks/useNotifications'
 import { NotificationCard } from './notification-list/NotificationCard'
 
@@ -32,27 +32,31 @@ export function NotificationList() {
 
   return (
     <section aria-label="Notifications" className="mx-auto flex max-w-3xl flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="m-0">Notifications</h1>
-        <div role="group" aria-label="Show" className="flex gap-2">
-          <Button variant={view === 'all' ? 'primary' : 'secondary'} aria-pressed={view === 'all'} onClick={() => showView('all')}>
-            All
-          </Button>
-          <Button variant={view === 'unread' ? 'primary' : 'secondary'} aria-pressed={view === 'unread'} onClick={() => showView('unread')}>
-            Unread
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Account"
+        title="Notifications"
+        description="Your bookings, saved events and membership."
+        actions={
+          <div role="group" aria-label="Show" className="flex gap-2">
+            <Button variant={view === 'all' ? 'primary' : 'secondary'} aria-pressed={view === 'all'} onClick={() => showView('all')}>
+              All
+            </Button>
+            <Button variant={view === 'unread' ? 'primary' : 'secondary'} aria-pressed={view === 'unread'} onClick={() => showView('unread')}>
+              Unread
+            </Button>
+          </div>
+        }
+      />
 
       {isNoticeGone && (
-        <p role="alert" className="m-0 rounded-md bg-amber-100 p-3 text-amber-800">This notification is no longer available.</p>
+        <p role="alert" className="m-0 rounded-xl bg-amber-100 p-3 text-amber-800">This notification is no longer available.</p>
       )}
       {inbox.status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading notifications…</p>}
       {inbox.status === 'error' && <ErrorBox message={inbox.errorMessage} onRetry={inbox.reload} />}
       {inbox.status === 'success' && (
         <>
           {inbox.notifications.length === 0 && !inbox.hasMore && (
-            <p className="m-0 rounded-lg border border-dashed border-slate-300 p-6 text-center text-gray-600">{EMPTY[view]}</p>
+            <p className="m-0 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-gray-600">{EMPTY[view]}</p>
           )}
           <ul className="m-0 flex list-none flex-col gap-4 p-0">
             {inbox.notifications.map((notification) => (

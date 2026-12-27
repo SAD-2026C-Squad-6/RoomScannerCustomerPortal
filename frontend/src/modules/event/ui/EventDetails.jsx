@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES, toEvent } from '../../../shared/config/routes'
 import { eventStayDates, formatEventDates } from '../../../shared/format/formatDate'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
-import { Label } from '../../../shared/ui'
+import { BackLink, buttonClass, Label, Panel } from '../../../shared/ui'
 import { FavoriteButton } from './event-parts/FavoriteButton'
 import { UpgradePrompt } from './event-parts/UpgradePrompt'
 
@@ -47,14 +47,14 @@ export function EventDetails({ eventId, onPremiumRequired }) {
 
   return (
     <section aria-label="Event details" className="mx-auto flex max-w-3xl flex-col gap-4">
-      <Link to={`${ROUTES.events}${state.listQuery ?? ''}`} className="text-sm font-semibold text-primary">
-        ← Back to Regional events
-      </Link>
+      <div>
+        <BackLink to={`${ROUTES.events}${state.listQuery ?? ''}`} label="Back to Regional events" />
+      </div>
 
       {problem === 'premiumRequired' ? (
         <UpgradePrompt />
       ) : (
-        <article className="flex flex-col gap-4 rounded-lg border border-slate-300 bg-white p-5">
+        <Panel as="article" className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-gray-600">
             <p className="m-0">{formatEventDates(event.startsAt, event.endsAt, event.timeZone)}</p>
             <div className="flex items-center gap-2">
@@ -63,7 +63,7 @@ export function EventDetails({ eventId, onPremiumRequired }) {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 border-b border-slate-300 pb-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-start sm:justify-between">
             <h1 className="m-0">{event.name}</h1>
             {problem === 'gone' ? (
               <p role="alert" className="m-0 text-danger">This event is no longer available.</p>
@@ -91,12 +91,12 @@ export function EventDetails({ eventId, onPremiumRequired }) {
           {!isCancelled && problem !== 'gone' && (
             <Link
               to={`${ROUTES.search}?${searchQuery}`}
-              className="self-start rounded-md border border-primary px-5 py-2.5 font-semibold text-primary"
+              className={`${buttonClass('secondary')} self-start`}
             >
               Search stays in {cityName ?? 'this city'}
             </Link>
           )}
-        </article>
+        </Panel>
       )}
     </section>
   )

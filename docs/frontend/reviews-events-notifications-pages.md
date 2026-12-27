@@ -1,7 +1,7 @@
 # Reviews, events and notifications pages — components and API calls (#46)
 
 **Card:** #46 · **Owner:** Ngọc Tài · **Assignee:** Nhật Anh · **Reviewer:** Edward (frontend), Ngọc Tài (lead)
-**Sources:** FE container (`docs/diagram/FE docs/CP-frontend-container.md`), API contract with the changes of PR #59
+**Sources:** FE container (`docs/diagram/m1_diagram/FE docs/CP-frontend-container.md`), API contract with the changes of PR #59
 (Internal 5b, 6a, 9a, 9a.1; External 5c, 6), team notes (13 Dec), wireframes §05 Notifications, §08 Reviews and
 §09 Regional events (`docs/ui-ux/sections/`).
 **Mocks:** `reviews.js`, `events.js` and `notifications.js` in `frontend/src/mocks/handlers/`.

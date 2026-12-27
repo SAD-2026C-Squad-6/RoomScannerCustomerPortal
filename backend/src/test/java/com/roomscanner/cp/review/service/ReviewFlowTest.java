@@ -154,6 +154,36 @@ class ReviewFlowTest {
     }
 
     @Test
+    void batchProjectsOnlyOverallInRequestOrderAcrossBothShards() {
+        add(A, "a", 5, "Nice stay", 4, "SERVICE_HIGH_1");
+        add(A, "b", 4, null, 3);
+        add(A, "c", 4, null, 3);
+        add(A, "d", 4, null, 3);
+        add(B, "e", 1, null, 3);
+        var ids = new ArrayList<>(List.of(B, UUID.randomUUID(), A));
+        while (ids.size() < 50) ids.add(UUID.randomUUID());
+        var batch = ratings.getOverallRatings(ids);
+        assertThat(batch).extracting(ProviderRatingDto::providerId).containsExactlyElementsOf(ids);
+        assertThat(batch.getFirst().overall().average()).isEqualByComparingTo("1.0");
+        assertThat(batch.get(1).overall()).isEqualTo(new RatingSummaryDto(null, 0));
+        assertThat(batch.get(2).overall().average()).isEqualByComparingTo("4.3");
+        assertThat(batch.get(2).overall().count()).isEqualTo(4);
+        ids.add(UUID.randomUUID());
+        assertThatThrownBy(() -> ratings.getOverallRatings(ids)).hasMessage("INVALID_REQUEST");
+        assertThatThrownBy(() -> ratings.getOverallRatings(List.of(A, A))).hasMessage("INVALID_REQUEST");
+    }
+
+    @Test
+    void missingRouteForOneProviderInvalidatesWholeBatch() {
+        core.update("DELETE FROM review_bucket_map WHERE bucket=?", ShardDirectory.bucket(A));
+        try {
+            assertThatThrownBy(() -> ratings.getOverallRatings(List.of(B, A))).hasMessage("REVIEW_READ_UNAVAILABLE");
+        } finally {
+            core.update("INSERT INTO review_bucket_map VALUES (?,1,1)", ShardDirectory.bucket(A));
+        }
+    }
+
+    @Test
     void aggregatesUseAllActiveReviewsAndCommentsStayOutOfCache() {
         assertThat(ShardDirectory.bucket(A)).isEqualTo(113);
         assertThat(ShardDirectory.bucket(B)).isEqualTo(57);
@@ -195,9 +225,13 @@ class ReviewFlowTest {
         List<Review> rows = new ArrayList<>();
         for (int i = 0; i < 22; i++) {
             Review saved = add(i % 2 == 0 ? A : B, "page-" + i, 5, "original", 5);
-            assertThat(index.owned(OWNER, saved.reviewId()).orElseThrow().createdAt()).isEqualTo(saved.createdAt());
             rows.add(saved);
         }
+        // The scheduled relay can own an outbox row when the immediate flush uses SKIP LOCKED.
+        // Wait for the projections before changing their timestamps to exercise pagination.
+        org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                rows.forEach(row -> assertThat(index.owned(OWNER, row.reviewId()))
+                        .hasValueSatisfying(entry -> assertThat(entry.createdAt()).isEqualTo(row.createdAt()))));
         // Force opposite UUID/time orders, with a tie at positions 20 and 21.
         rows.sort(Comparator.comparing(r -> r.reviewId().toString()));
         for (int i = 0; i < rows.size(); i++) {
@@ -212,7 +246,9 @@ class ReviewFlowTest {
         var first = reviews.mine(OWNER, null);
         assertThat(first.items()).hasSize(20);
         assertThat(first.nextCursor()).isNotBlank();
-        add(B, "newer", 5, "new", 5);
+        var newer = add(B, "newer", 5, "new", 5);
+        org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertThat(index.owned(OWNER, newer.reviewId())).isPresent());
         var second = reviews.mine(OWNER, first.nextCursor());
         assertThat(second.nextCursor()).isNull();
         var received = new ArrayList<>(first.items());
@@ -364,6 +400,7 @@ class ReviewFlowTest {
         mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
                 .contentType("application/json").content(payload)).andExpect(status().isForbidden());
         for (String bad : List.of(payload.replace("HIGH","LOW"), payload.replace("abc\",\n", "x ".repeat(1001) + "\",\n"),
+                payload.replace("\"bookingRef\":\"abc\"", "\"bookingRef\":\"bkg_7\\n\""),
                 payload.replace("\"overall\":5","\"overall\":\"5\""))) {
             mvc.perform(post("/reviews").header("Origin",origin).header("Authorization",header)
                     .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue()).contentType("application/json").content(bad))
@@ -387,6 +424,32 @@ class ReviewFlowTest {
                 .cookie(cookie).header("X-XSRF-TOKEN",cookie.getValue())).andExpect(status().isNoContent());
         mvc.perform(get("/reviews/me").header("Authorization",header)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void rejectsControlsBeforeEligibilityAndPreserves64CodePoints(@Autowired ReviewWebInternalApi web) {
+        String limit = "P/" + "\uD83C\uDFE8".repeat(62);
+        var body = json.createObjectNode().put("providerId", A.toString()).put("overall", 5);
+        body.set("subcategories", json.valueToTree(request(A, limit, 5, null, 4).change().scores()));
+        for (String invalid : List.of("  ", "bkg_7\n", "ab\tcd", "ab\u007f", "ab\u0085", "a\0b", limit + "x")) {
+            assertThatThrownBy(() -> web.create(OWNER, body.put("bookingRef", invalid)))
+                    .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("VALIDATION_FAILED"));
+        }
+        verifyNoInteractions(eligibility);
+        allow(A, limit);
+        var saved = web.create(OWNER, body.put("bookingRef", limit));
+        assertThat(saved.bookingRef()).isEqualTo(limit);
+    }
+
+    @Test
+    void existingOpaqueReferencesDoNotBreakTheMyBookingsBatch() {
+        var existing = add(A, "legacy-old", 5, null, 4);
+        // Stored directly: a new review with such a number is refused.
+        shards.write(shards.route(A).number(), db -> db.update(
+                "UPDATE review SET booking_ref=? WHERE review_id=?", "legacy\n", existing.reviewId()));
+        var keys = List.of(new BookingReviewKey(A, "legacy"), new BookingReviewKey(A, "legacy\n"));
+        var result = bookings.findActiveReviews(new BookingReviewQuery(OWNER, keys));
+        assertThat(result).extracting(BookingReviewLookupDto::reviewId).containsExactly(null, existing.reviewId());
     }
 
     @Test

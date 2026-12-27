@@ -15,6 +15,22 @@ import org.springframework.stereotype.Repository;
 public class RatingRepository {
     public record Aggregate(UUID provider, long version, RatingSummaryDto overall, SubcategoriesDto categories) {}
 
+    public Map<UUID, RatingSummaryDto> overall(JdbcTemplate db, List<UUID> providers) {
+        var result = new HashMap<UUID, RatingSummaryDto>();
+        var params = String.join(",", Collections.nCopies(providers.size(), "?"));
+        db.query("""
+                SELECT r.provider_id, sum(r.overall_stars), count(*), s.statistics_version
+                FROM review r LEFT JOIN provider_review_state s USING (provider_id)
+                WHERE r.provider_id IN (%s)
+                GROUP BY r.provider_id, s.statistics_version
+                """.formatted(params), rs -> {
+            if (rs.getLong(4) < 1) throw new ReviewReadException(ReviewReadErrorCode.REVIEW_READ_UNAVAILABLE);
+            long count = rs.getLong(3);
+            result.put(UUID.fromString(rs.getString(1)), new RatingSummaryDto(mean(rs.getLong(2), count), count));
+        }, providers.stream().map(UUID::toString).toArray());
+        return result;
+    }
+
     public long version(JdbcTemplate db, UUID provider) {
         return db.queryForObject("""
                 SELECT coalesce((SELECT statistics_version FROM provider_review_state WHERE provider_id=?),0)

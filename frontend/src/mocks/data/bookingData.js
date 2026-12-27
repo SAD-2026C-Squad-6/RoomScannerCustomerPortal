@@ -14,6 +14,7 @@ const booking = (fields) => ({
   bookingRef: null,
   quantity: 1,
   returnPayoutStatus: null,
+  cancellationStatus: null,
   reviewId: null,
   ...fields,
 })

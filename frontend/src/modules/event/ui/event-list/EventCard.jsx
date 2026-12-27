@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { toEvent } from '../../../../shared/config/routes'
 import { formatEventDates } from '../../../../shared/format/formatDate'
-import { Label } from '../../../../shared/ui'
+import { Label, Panel } from '../../../../shared/ui'
 import { FavoriteButton } from '../event-parts/FavoriteButton'
 
 // One event of the list (wireframe §09): dates, name, city and the favourite button. The name opens the details, which
@@ -10,7 +10,7 @@ import { FavoriteButton } from '../event-parts/FavoriteButton'
 // A cancelled event only comes back under Favorites; the customer can still remove it there.
 export function EventCard({ event, cityName, listQuery, favoriteActions }) {
   return (
-    <article className="flex w-full flex-col gap-2 rounded-lg border border-slate-300 bg-white p-4">
+    <Panel as="article" padded="sm" className="flex w-full flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="m-0 text-sm text-gray-600">{formatEventDates(event.startsAt, event.endsAt, event.timeZone)}</p>
         {event.status === 'CANCELLED' && <Label tone="danger">Cancelled</Label>}
@@ -22,6 +22,6 @@ export function EventCard({ event, cityName, listQuery, favoriteActions }) {
       <div className="mt-auto pt-2">
         <FavoriteButton event={event} {...favoriteActions} />
       </div>
-    </article>
+    </Panel>
   )
 }

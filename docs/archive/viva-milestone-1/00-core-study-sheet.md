@@ -86,7 +86,7 @@
 
 ### 3a. The data walkthrough on one page: when does each table get a row?
 
-This follows one customer from sign-up to review, as the [data walkthrough](../diagram/ERD%20docs/CP-walkthrough.md) does. If he points at a table on Figure 1 and asks "when is this written?", find it here. **Bold** = a row is written; plain = only read.
+This follows one customer from sign-up to review, as the [data walkthrough](../../diagram/m1_diagram/ERD%20docs/CP-walkthrough.md) does. If he points at a table on Figure 1 and asks "when is this written?", find it here. **Bold** = a row is written; plain = only read.
 
 | Step | What happens | Tables |
 |---|---|---|
@@ -128,7 +128,7 @@ This follows one customer from sign-up to review, as the [data walkthrough](../d
 
 If he asks about **Supabase** (D1): it was only for development. The M2 deployment runs PostgreSQL in Docker, and the schema is identical.
 
-Deep dive: [data walkthrough](../diagram/ERD%20docs/CP-walkthrough.md) · [data dictionary](../diagram/ERD%20docs/CP-data-dictionary.md) (decisions D1–D14, relationships R01–R69)
+Deep dive: [data walkthrough](../../diagram/m1_diagram/ERD%20docs/CP-walkthrough.md) · [data dictionary](../../diagram/m1_diagram/ERD%20docs/CP-data-dictionary.md) (decisions D1–D14, relationships R01–R69)
 
 ---
 
@@ -170,7 +170,7 @@ Deep dive: [data walkthrough](../diagram/ERD%20docs/CP-walkthrough.md) · [data 
   - SMTP/TLS to Mailtrap;
   - the S3 API to MinIO.
 
-Deep dive: [BE container write-up](../diagram/BE%20docs/CP-backend-container.md) · [BE walkthrough](../diagram/BE%20docs/CP-backend-walkthrough.md) · [BE component decisions B1–B12, E1–E8](../diagram/BE%20docs/BE-component-diagrams.md)
+Deep dive: [BE container write-up](../../diagram/m1_diagram/BE%20docs/CP-backend-container.md) · [BE walkthrough](../../diagram/m1_diagram/BE%20docs/CP-backend-walkthrough.md) · [BE component decisions B1–B12, E1–E8](../../diagram/m1_diagram/BE%20docs/BE-component-diagrams.md)
 
 ---
 
@@ -196,7 +196,7 @@ Deep dive: [BE container write-up](../diagram/BE%20docs/CP-backend-container.md)
   - Live notices come over one WebSocket.
   - If the socket was down, the Notification module reloads `GET /notifications` on reconnect, so nothing is lost.
 
-Deep dive: [FE container write-up](../diagram/FE%20docs/CP-frontend-container.md) · [FE walkthrough](../diagram/FE%20docs/CP-frontend-walkthrough.md) · [FE component decisions FB1–FB7, FP1–FP6](../diagram/FE%20docs/FE-component-diagrams.md)
+Deep dive: [FE container write-up](../../diagram/m1_diagram/FE%20docs/CP-frontend-container.md) · [FE walkthrough](../../diagram/m1_diagram/FE%20docs/CP-frontend-walkthrough.md) · [FE component decisions FB1–FB7, FP1–FP6](../../diagram/m1_diagram/FE%20docs/FE-component-diagrams.md)
 
 ---
 
@@ -228,7 +228,7 @@ Deep dive: [FE container write-up](../diagram/FE%20docs/CP-frontend-container.md
   - **PP** calculates prices, including the Premium discount; a quote is valid **15 minutes**.
   - **We** calculate rating statistics, and PP only displays them.
 
-Deep dive: [CP-PP agreement](../api-contract/PP-Agreement/CP-PP-Agreement.md) · [external contract](../api-contract/Team12_API_Contract_External.md)
+Deep dive: [CP-PP agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md) · [external contract](../../api-contract/Team12_API_Contract_External.md)
 
 ---
 
@@ -366,4 +366,4 @@ Answer honestly: **"Yes, we noticed that. Here is the correct version, and it's 
 - Use the pattern **choice → reason → cost**.
 - "My teammate drew that part, but I reviewed it, and here's how it works…" is fine. "I don't know" is not.
 
-**Read next:** your own sheet in this folder, then the [diagram reading guide](../diagram/README.md) and the three walkthroughs ([data](../diagram/ERD%20docs/CP-walkthrough.md), [backend](../diagram/BE%20docs/CP-backend-walkthrough.md), [frontend](../diagram/FE%20docs/CP-frontend-walkthrough.md)).
+**Read next:** your own sheet in this folder, then the [diagram reading guide](../../diagram/m1_diagram/README.md) and the three walkthroughs ([data](../../diagram/m1_diagram/ERD%20docs/CP-walkthrough.md), [backend](../../diagram/m1_diagram/BE%20docs/CP-backend-walkthrough.md), [frontend](../../diagram/m1_diagram/FE%20docs/CP-frontend-walkthrough.md)).

@@ -59,7 +59,7 @@ The three notes on the sheet:
 - **"The customer closes the tab on Stripe's page."** If they paid, Stripe still sends the webhook, and `GET /orders/{orderId}` shows the real status later (also in "My bookings"). If they didn't pay, the page expires and the order stays unpaid.
 - **"Show me the dashed lines."** Dashed = supporting calls: Common UI, URL configs, "Clears draft on success", and backend ↔ Stripe (which happens outside the frontend). Solid = the main calls and the browser redirect.
 
-Deep dive: [FE component write-up](../diagram/FE%20docs/FE-component-diagrams.md) §4, §5, §7
+Deep dive: [FE component write-up](../../diagram/m1_diagram/FE%20docs/FE-component-diagrams.md) §4, §5, §7
 
 ---
 
@@ -80,7 +80,7 @@ Know these five parts of the sheet:
   3. `REFRESH_TOKEN_INVALID` means the customer signs in again.
 - **"What does red dashed mean?"** Modules that use Shared state. Blue dashed shapes are boundaries; dashed arrows are configuration and route guards.
 
-Deep dive: [FE container write-up](../diagram/FE%20docs/CP-frontend-container.md)
+Deep dive: [FE container write-up](../../diagram/m1_diagram/FE%20docs/CP-frontend-container.md)
 
 ---
 

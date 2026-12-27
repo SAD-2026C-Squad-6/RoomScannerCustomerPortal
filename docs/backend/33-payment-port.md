@@ -1,7 +1,7 @@
 # Premium pays through the Booking & payment API ("Pay subscription") — interface, DTOs and dev stub (#33)
 
 **Card:** #33 ("`BookingPaymentApi.paySubscription` used by Premium"; first titled "payment port") · **Owner:** Ngọc Tài · **Reviewer:** Edward
-**Sources:** BE component diagram "BE - Booking and Payment" (`docs/diagram/BE docs/BE-component-diagrams.md` §3:
+**Sources:** BE component diagram "BE - Booking and Payment" (`docs/diagram/m1_diagram/BE docs/BE-component-diagrams.md` §3:
 lines 4–16, decisions B3–B6, B10); Edward's Premium & events interface (`docs/backend/34-premium-events-interface.md`,
 PR #57: §4.3 `PremiumApi`, §4.4 what Premium needs); API contract Internal 5a (`POST /subscriptions`) and 7i (Stripe
 webhook); data dictionary `payment_attempt`, `premium_subscription`; backend skeleton (#26, PR #63).

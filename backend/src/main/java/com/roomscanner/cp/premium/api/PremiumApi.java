@@ -37,6 +37,8 @@ public interface PremiumApi {
     /**
      * For the daily expiry job: PAID periods that ended at or before {@code now}, whose expiry email was not sent yet,
      * and that have no later PAID period for the same customer (a renewal is not an expiry). At most {@code limit}.
+     * Must run inside the caller's transaction: the periods stay locked until it ends, and periods another transaction
+     * holds are skipped. The caller notifies and calls {@link #markExpiryNotified} in that same transaction.
      */
     List<ExpiredPeriod> claimExpiredPeriods(Instant now, int limit);
 
