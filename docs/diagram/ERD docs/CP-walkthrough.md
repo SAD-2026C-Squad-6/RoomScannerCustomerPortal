@@ -94,13 +94,12 @@ Later, a "Premium is expiring" notice → **notification** with `kind = SUBSCRIP
 - If the admin later moves the date, unsent favourites get a new `notify_at`.
 
 **When notify_at arrives:**
-1. A scheduler finds the favourite (not yet sent, time has come).
+1. A scheduler finds the favourite (not yet sent, time has come) and claims it for 5 minutes (→ **event_favorite** `claimed_until`), so no second scheduler sends it too.
 2. CP checks Liv is still Premium.
-3. CP sends `event.favorited` to PP (→ **kafka_request**, operation `event.favorited`) asking for the two top-rated hotels in Viet Tri.
+3. CP sends `event.favorited` to PP (→ **kafka_request**, operation `event.favorited`) asking for the two top-rated hotels in Viet Tri. Once Kafka has stored it, **event_favorite** gets `notified_at`, so it isn't sent again.
 4. PP publishes `event.notification` on CP's event topic. It first lands in → **inbox_message**, which records each PP message once. A repeated message ID is ignored.
 5. → **notification**, `kind = EVENT`, linked to the **regional_event**, with `favorite_instance_id` pointing to the **event_favorite**.
 6. → **notification_suggestion**: two rows (rank 1 and 2), each with a hotel's `provider_id` (→ *pp_provider*), name, logo, rating, nightly price with its **currency**, and the name and type of the room that price is for (`room_name`, `room_type`).
-7. **event_favorite** gets `notified_at`, so it is never sent twice.
 
 **Liv unfavourites:** the **event_favorite** row is deleted. The notification she already got keeps its `favorite_instance_id`, so her history stays intact.
 

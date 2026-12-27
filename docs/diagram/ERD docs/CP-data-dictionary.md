@@ -357,7 +357,8 @@ Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Paym
 | `event_id` | `uuid` | FK,UQ1 |  | → regional_event |
 | `created_at` | `timestamptz` |  |  | now() |
 | `notify_at` | `timestamptz` |  |  | max(created_at, trigger); trigger = 00:00 city time on start date − 2 months − 1 day — EVENT-U03 |
-| `notified_at` | `timestamptz` |  | yes | set once the suggestion notification is sent |
+| `notified_at` | `timestamptz` |  | yes | set once the broker has stored `event.favorited`; the notice follows with PP's answer |
+| `claimed_until` | `timestamptz` |  | yes | a reminder scheduler is sending it until this time (5 minutes); after that it is free again. NULL when never claimed, or after an admin edit |
 | `scheduled_event_version` | `bigint` |  |  | event version notify_at was computed from |
 
 **Indexes:** `(notify_at) WHERE notified_at IS NULL — scheduler scan`

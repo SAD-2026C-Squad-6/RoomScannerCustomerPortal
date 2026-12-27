@@ -467,9 +467,9 @@ line extended (13 Dec paging, the open list).
   side 24 Dec: 288 backend tests pass on `dev` + #111 + #142 + #143. **Still open:** no real email
   tested yet (needs the Mailtrap login; without it, registering on the Docker stack answers 503). Earlier sync note: after #96, add `ACCOUNT_ACTIVATION` to
   `MailtrapEmailSender`. Minh rechecks his points 2 and 3. Merges after #96.
-- [ ] **Nhật Anh (#88, Sprint 4, from the PR #113 review):** `claimDueFavorites` only reads, with no claim, so two
+- [x] **Nhật Anh (#88, Sprint 4, from the PR #113 review):** `claimDueFavorites` only reads, with no claim, so two
   scheduler copies could send the same reminder. Claim the rows (for example `FOR UPDATE SKIP LOCKED` or a claimed-at
-  column) when the reminder sender is built.
+  column) when the reminder sender is built. Done in #136: a claim of 5 minutes (`claimed_until`).
 - [ ] **Nhật Anh (#88, from Minh's PR #104 and #105 reviews):** use a real lower-case UUID for `providerId` in
   `NotificationViewJsonTest` and check the partner's values before saving suggestions; save the suggestions and the
   outbox row only when the notice was really inserted (not skipped by `dedupe_key`); check in the service that the notice

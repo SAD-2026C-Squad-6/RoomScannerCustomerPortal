@@ -111,17 +111,17 @@ Inside **Events & notifications** (sheet "BE-Noti & Event").
 3. **Event service → Reminder scheduler** "Schedule / reschedule": `notify_at` = 00:00 city time on (12 Apr − 2 months − 1 day) = **11 Feb**. It is saved in `event_favorite` with `scheduled_event_version`.
 
 **On 11 Feb at 00:00 in Việt Trì:**
-1. **Background jobs → Notification API** "Due / retry jobs" **→ Reminder scheduler** "Dispatch due reminders".
+1. **Background jobs → Notification API** "Due / retry jobs" **→ Reminder scheduler** "Dispatch due reminders". It claims the favourite for 5 minutes (`event_favorite.claimed_until`), so no second scheduler sends it too.
+   - Until the Background jobs part exists, the scheduler runs on its own timer, every 10 seconds (#136).
 2. **Reminder scheduler → Event internal API** "Recheck eligibility": still Premium, still favourited, the event still PUBLISHED, and the version unchanged.
-3. **Reminder scheduler → Partner client** "Queue event.favorited" **→ Message broker → Provider Portal**: `event.favorited` · Kafka.
+3. **Reminder scheduler → Partner client** "Queue event.favorited" **→ Message broker → Provider Portal**: `event.favorited` · Kafka. Once the broker has stored it, `event_favorite.notified_at` is set.
 4. PP publishes `event.notification` (the top 2 hotels) on `cp.events`.
    - **Message broker → Partner client**: the dedicated consumer reads it, and the inbox records the `messageId` once.
    - **Partner client → Event suggestion handler → Notification internal API → Notification service**.
 5. **Notification service → Event internal API** "Validate / record delivery", then **→ Notification repository**. In one transaction it saves:
    - `notification` (kind EVENT, IN_APP);
    - 2 × `notification_suggestion`;
-   - the delivery work in `core_outbox`;
-   - and `event_favorite.notified_at`.
+   - and the delivery work in `core_outbox`.
 6. After the commit: **Notification service → Push sender → Request handling → Frontend** "Live notices · WSS".
 
 **Why it's built this way:** [component diagrams E2 – E6](BE-component-diagrams.md#43-design-decisions).

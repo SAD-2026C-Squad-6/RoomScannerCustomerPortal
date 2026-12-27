@@ -14,10 +14,17 @@ import java.util.UUID;
  */
 public interface EventApi {
 
-    /** Favourites with {@code notified_at} null and {@code notify_at <= now}, at most {@code limit}. */
+    /**
+     * Claims at most {@code limit} favourites that are due and not sent yet, for 5 minutes: during that time no other
+     * call returns them. A favourite that isn't marked by then (a failed send, a crash) is returned again. An admin
+     * edit ends the claim early. Favourites of cancelled or ended events are left out.
+     */
     List<DueFavorite> claimDueFavorites(Instant now, int limit);
 
-    /** The reminder for this favourite was sent. */
+    /**
+     * The reminder for this claimed favourite was sent. Changes nothing when an admin edit ended the claim meanwhile,
+     * so the reminder for the new time still goes out.
+     */
     void markNotified(UUID favoriteId, Instant notifiedAt);
 
     /**
