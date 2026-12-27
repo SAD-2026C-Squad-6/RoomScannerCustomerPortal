@@ -279,6 +279,79 @@ describe('useLiveNotifications', () => {
       await act(async () => answerCheck(true))
       expect(toastIds(hook)).toEqual(['event'])
     })
+
+    describe('every 60 seconds', () => {
+      beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })) // answers still come in real time
+      afterEach(() => {
+        vi.restoreAllMocks()
+        vi.useRealTimers()
+      })
+      const pass = async (seconds) => {
+        act(() => vi.advanceTimersByTime(seconds * 1000))
+        await act(wait)
+      }
+
+      it('go away when Premium ends while the page stays open', async () => {
+        const hook = await startWithPremium()
+        onSync.mockImplementation(async () => {
+          setPremium(false)
+          return true
+        })
+        await pass(59)
+        expect(storeIds()).toEqual(['event', 'booking'])
+        await pass(1)
+        expect(storeIds()).toEqual(['booking'])
+        expect(toastIds(hook)).toEqual(['booking'])
+      })
+
+      it('go away when the check fails, and come back with the next one that works', async () => {
+        const hook = await startWithPremium()
+        onSync.mockResolvedValue(false)
+        answerInbox([notice('event', 'EVENT'), notice('booking')], null)
+        await pass(60)
+        expect(storeIds()).toEqual(['booking'])
+        expect(toastIds(hook)).toEqual(['booking'])
+        expect(bellNumber()).toBe(0)
+
+        onSync.mockResolvedValue(true)
+        await pass(60)
+        expect(storeIds().toSorted()).toEqual(['booking', 'event'])
+      })
+
+      it('checks only the membership, not the inbox', async () => {
+        await startWithPremium()
+        await act(wait) // the two live notices still ask for the bell's number
+        const asked = vi.fn()
+        server.use(http.get('*/api/notifications', asked))
+        onSync.mockClear()
+        await pass(120)
+        expect(onSync).toHaveBeenCalledTimes(2)
+        expect(asked).not.toHaveBeenCalled()
+      })
+
+      it('does not check in a hidden tab, or without Premium', async () => {
+        await startWithPremium()
+        onSync.mockClear()
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+        await pass(60)
+        visibility.mockReturnValue('visible')
+        setPremium(false)
+        await pass(60)
+        expect(onSync).not.toHaveBeenCalled()
+        setPremium(true)
+        await pass(60)
+        expect(onSync).toHaveBeenCalledTimes(1)
+      })
+
+      it('stops after signing out', async () => {
+        await startWithPremium()
+        onSync.mockClear()
+        act(() => useAuthStore.getState().clearSession())
+        setPremium(true) // so only the stopped timer can explain that nothing is asked
+        await pass(120)
+        expect(onSync).not.toHaveBeenCalled()
+      })
+    })
   })
 
   it('does not bring event notices back with an answer from before Premium ended', async () => {

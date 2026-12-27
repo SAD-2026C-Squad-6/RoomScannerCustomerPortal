@@ -329,6 +329,7 @@ their way, an older one never replaces a newer one.
 | No internet | Wait, and connect as soon as it is back |
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the tab | Reload the newest notices and the membership |
+| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. The list is loaded again only when a check works after a failed one |
 | Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy, it doesn't count: try again later |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
@@ -378,7 +379,7 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 - **Membership after `403 PREMIUM_REQUIRED`:** reload it, then show the upgrade message (PR #57).
 - **Live notices:** wait for `auth.ok`, then load the list and merge (PR #51).
 - **No reload of the list every 60 seconds** in the first version: it reloads on reconnect and on return to the tab.
-  Checking only the *membership* every 60 seconds (contract 9a.1) is not built. *Open with Kiếm Minh.*
+  Only the *membership* is checked every 60 seconds, for Premium customers (contract §9a.1; card #130, 27 Dec).
 
 **Differences from the wireframe or the team notes**
 - **Wireframe fixes carried to Milestone 2** (review on card #20), all included here:
