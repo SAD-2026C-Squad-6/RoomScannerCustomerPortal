@@ -72,6 +72,14 @@ SELECT stay.*,
        (check_in + nights + 1)::timestamp AT TIME ZONE 'UTC' AS created_at
 FROM stay;
 
+-- Loading again: leave out a review that is already here, was deleted, or whose booking has another review by now.
+-- Everything below only uses the reviews that are left.
+DELETE FROM seed_review s
+WHERE EXISTS (SELECT FROM review r
+              WHERE r.provider_id = s.provider_id AND (r.review_id = s.review_id OR r.booking_ref = s.booking_ref))
+   OR EXISTS (SELECT FROM review_archive a
+              WHERE a.provider_id = s.provider_id AND a.review_id = s.review_id);
+
 -- What Team 11 answered to "may this customer review this booking?", in the fields the review code saves.
 ALTER TABLE seed_review ADD COLUMN eligibility jsonb;
 UPDATE seed_review
@@ -84,7 +92,8 @@ INSERT INTO provider_review_state (provider_id, statistics_version)
 SELECT provider_id, sum(CASE WHEN no = 35 THEN 2 ELSE 1 END)
 FROM seed_review
 GROUP BY provider_id
-ON CONFLICT DO NOTHING;
+ON CONFLICT (provider_id) DO UPDATE
+    SET statistics_version = provider_review_state.statistics_version + EXCLUDED.statistics_version;
 
 INSERT INTO review (provider_id, review_id, customer_id, booking_ref, overall_stars, comment, eligibility_snapshot,
                     created_at, updated_at)

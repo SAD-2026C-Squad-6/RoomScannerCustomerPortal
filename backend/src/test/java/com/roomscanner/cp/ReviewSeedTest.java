@@ -2,19 +2,26 @@ package com.roomscanner.cp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.roomscanner.cp.bookingpayment.api.ReviewEligibility;
 import com.roomscanner.cp.bookingpayment.repository.ReviewBookingRepository;
 import com.roomscanner.cp.review.api.FeedbackStatsDto;
 import com.roomscanner.cp.review.api.RatingReadApi;
 import com.roomscanner.cp.review.api.RatingStatsDto;
 import com.roomscanner.cp.review.api.RatingStatsQuery;
+import com.roomscanner.cp.review.dto.ReviewData.Change;
 import com.roomscanner.cp.review.dto.ReviewData.Review;
+import com.roomscanner.cp.review.dto.ReviewData.Score;
+import com.roomscanner.cp.review.dto.ReviewData.Scores;
 import com.roomscanner.cp.review.repository.LocatorOutbox;
+import com.roomscanner.cp.review.repository.ReviewRepository;
 import com.roomscanner.cp.review.repository.ShardDirectory;
 import com.roomscanner.cp.review.service.ReviewInternalApi;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,6 +54,7 @@ class ReviewSeedTest {
 
     private static final UUID LIV = UUID.fromString("10000000-0000-4000-8000-000000000001");
     private static final UUID REVIEWER = UUID.fromString("10000000-0000-4000-8000-000000000007");
+    private static final UUID HOTEL_2 = UUID.fromString("a0000000-0000-4000-8000-000000000002");
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -78,6 +86,9 @@ class ReviewSeedTest {
 
     @Autowired
     ReviewBookingRepository bookings;
+
+    @Autowired
+    ReviewRepository repository;
 
     @BeforeEach
     void openTheShards() {
@@ -225,6 +236,51 @@ class ReviewSeedTest {
     }
 
     @Test
+    void loadingAgainKeepsDeletedChangedAndReplacedReviews() throws Exception {
+        var newScores = new Scores(new Score(1, List.of()), new Score(1, List.of()), new Score(1, List.of()));
+        var change = new Change(1, "Written by the customer", newScores);
+        onAnEmptyShard("loaded_again", () -> {
+            String before = start(true, shard -> {
+                shard.write(0, db -> {
+                    // R1 is deleted, R26 is changed, and R27 is deleted and its booking gets another review.
+                    repository.archive(db, LIV, repository.find(db, LIV, HOTEL_2, reviewId(1)).orElseThrow());
+                    repository.update(db, repository.find(db, REVIEWER, HOTEL_2, reviewId(26)).orElseThrow(), change);
+                    Review r27 = repository.find(db, REVIEWER, HOTEL_2, reviewId(27)).orElseThrow();
+                    repository.archive(db, REVIEWER, r27);
+                    var proof = new ReviewEligibility(r27.bookingRef(), REVIEWER, HOTEL_2, true, LocalDate.now(),
+                            "Asia/Ho_Chi_Minh", null, Instant.now());
+                    assertThat(repository.insert(db, UUID.randomUUID(), proof, change)).isTrue();
+                    return db.update("DELETE FROM flyway_schema_history WHERE version IS NULL");
+                });
+                return contents(shard, 0);
+            });
+            start(true, shard -> {
+                assertThat(seedFiles(shard, 0)).isOne(); // it was loaded again
+                assertThat(shard.<String>read(0, db -> db.queryForObject("""
+                        SELECT (SELECT count(*) FROM review WHERE review_id = ?) || ' active, '
+                            || (SELECT count(*) FROM review_archive WHERE review_id = ?) || ' archived'
+                        """, String.class, reviewId(1), reviewId(1)))).isEqualTo("0 active, 1 archived");
+                assertThat(contents(shard, 0)).isEqualTo(before);
+                return null;
+            });
+        });
+    }
+
+    @Test
+    void aHotelThatAlreadyHasARowGetsTheRightVersion() throws Exception {
+        onAnEmptyShard("hotel_row_first", () -> {
+            start(false, shard -> shard.write(0, db -> {
+                repository.lockProvider(db, HOTEL_2); // makes the row with version 0
+                return null;
+            }));
+            Long version = start(true, shard -> shard.read(0, db -> db.queryForObject(
+                    "SELECT statistics_version FROM provider_review_state WHERE provider_id = ?", Long.class,
+                    HOTEL_2.toString())));
+            assertThat(version).isEqualTo(4);
+        });
+    }
+
+    @Test
     void aSeededShardStillOpensWithoutTheTestData() {
         var withoutSeed = new ShardDirectory(core, "test", "test", false);
         try {
@@ -232,6 +288,32 @@ class ReviewSeedTest {
         } finally {
             withoutSeed.close();
         }
+    }
+
+    /** Runs the test while shard 0 is a new, empty database, so the other tests keep their reviews. */
+    private void onAnEmptyShard(String database, Runnable test) throws Exception {
+        var container = SHARDS.getFirst();
+        assertThat(container.execInContainer("createdb", "-U", "test", database).getExitCode()).isZero();
+        core.update("UPDATE review_shard SET database_name = ? WHERE shard_no = 0", database);
+        try {
+            test.run();
+        } finally {
+            core.update("UPDATE review_shard SET database_name = ? WHERE shard_no = 0", container.getDatabaseName());
+        }
+    }
+
+    /** Opens the shards as a new start of the backend does, with or without the test reviews. */
+    private <T> T start(boolean seed, Function<ShardDirectory, T> work) {
+        var directory = new ShardDirectory(core, "test", "test", seed);
+        try {
+            return work.apply(directory);
+        } finally {
+            directory.close();
+        }
+    }
+
+    private static UUID reviewId(int no) {
+        return UUID.fromString("50000000-0000-4000-8000-%012d".formatted(no));
     }
 
     private RatingStatsDto stats(int hotel, String cursor) {

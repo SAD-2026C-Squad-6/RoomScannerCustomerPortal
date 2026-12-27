@@ -95,7 +95,8 @@ Two more columns need a unique UUID:
 - **Flyway loads them**, the tool that also creates the tables. The seed files are in their own folder, not between the
   migrations, and the folder is switched on only in the `dev` and `test-data` profiles.
 - **Repeatable files** (`R__…sql`): Flyway runs them after all normal migrations, so the tables already exist, and again
-  only when a file changes. `ON CONFLICT DO NOTHING` makes the second run safe.
+  only when a file changes. `ON CONFLICT DO NOTHING` makes the second run safe. The review file also leaves out reviews that
+  were changed or deleted since then.
 - **Two folders:** `core` for the core database, and `review-shard` for both shards. The review module opens the shards and
   loads their file when `cp.review.seed` is on (in `dev` and `test-data`). The same file runs on each shard and keeps only
   the providers of that shard.
