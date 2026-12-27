@@ -27,7 +27,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99 and #156 on 27 Dec. **To review now (27 Dec):** #171 and #173 (Nhật Anh), #172 and #174 (Edward), #175 (Minh) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155 and #175 on 27 Dec. **To review now (27 Dec):** #171 (Nhật Anh), #172, #179, #180, #181 and #182 in that order (Edward). **Approved by a teammate, to merge:** #174, #177 and #178 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). **Merged on 27 Dec:** #111, #116, #163, #149, #151, #169 and #170. #152 has the new `dev` in, and #154 Minh's last point (both pushed 27 Dec). #176 (orders without names in the quote) waits for Minh | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
@@ -289,12 +289,26 @@ line extended (13 Dec paging, the open list).
   name and images from their room list (rules: `docs/backend/79-orders-and-bookings.md` §4, step 5). No change to the contract, the database or the frontend.
   634 backend tests pass, and 1002 together with #151, #152, #154, #170 and `dev`. Not tested with Team 11's broker. #149 is in (27 Dec), so it can merge once Minh approves.
 - [ ] **Tài, small points from the reviews of 27 Dec:** the full-stack guide should say "at least one" instead of a fixed number of orders (Minh; after #173, which changes the
-  same sentence). After #175: the rows "notifications" (#88 ✓) and "review" (#126 ✓) in the progress tracker. Done with #152:
+  same sentence). Done after #175: the rows "notifications" (#88 ✓) and "review" (#126 ✓) in the progress tracker. Done with #152:
   `PAYOUT:{orderId}:{version}` in `dedupe_key` of `CP-data-dictionary.md` (Nhật Anh).
-- [ ] **Minh, a test that fails now and then (found 27 Dec):** `ReviewFlowTest.mineUsesOriginalCreationTimeAndBreaksTiesAcrossThePageBoundary` (on `dev` since #99)
+- [x] **Minh, a test that failed now and then (found 27 Dec, fixed the same day in #175):** `ReviewFlowTest.mineUsesOriginalCreationTimeAndBreaksTiesAcrossThePageBoundary` (on `dev` since #99)
   reads the review index right after each save. If the background job (`LocatorOutbox.relay`, every 500 ms in this test) holds that row at the same moment, the
-  save skips it, and the test finds nothing (line 193, "No value present"). With the job at 1 ms, 13 of 25 repeats failed. Only the test needs a change: wait
-  for the index, or a much longer `cp.review.relay-delay-ms` there. **Until then: if a check fails only on this test, run it again.**
+  save skips it, and the test finds nothing (line 193, "No value present"). With the job at 1 ms, 13 of 25 repeats failed. Now the test waits
+  for the index, and all 25 pass. **A check that fails only on this test:** take the new `dev` into your branch.
+- [x] **PR #175 (Minh), approved by Tài and merged 27 Dec:** a booking number with a line break, a tab or another control character gets `400` on `bookingRef`, and
+  Team 11 isn't asked. Tài changed one test, because it clashed with #154 (an old number is now stored directly in the table).
+- [ ] **When Team 11 sends their booking numbers (Tài, Nhật Anh; card #139):** `bkg_seed_…` is in two seed files, `core/R__seed_4_bookings.sql` and, with #173,
+  `review-shard/R__seed_reviews.sql`. Change both together, before the test data is loaded (Tue 29 Dec, 07:00 to Wed 30 Dec, 07:00). `review_locator.booking_ref`
+  points at the booking, so with only the first file changed, My Reviews stays empty. If their table comes after we loaded, start again with
+  empty databases, still inside that time.
+- [ ] **#173 (test reviews, Nhật Anh), don't merge before Minh's point is solved:** Tài read and approved it (27 Dec), and then saw
+  [Minh's review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/173#pullrequestreview-6520796065). When the seed file is loaded a second time, a
+  test review that the customer deleted comes back. The file must skip archived reviews, and send an index message only for reviews that are really there.
+  Smaller: each shard counts its dates from its own loading day, so load core and both shards on the same day (UTC).
+- [ ] **Diagrams (Tài):** #177 adds `claimed_until` to `event_favorite` (data dictionary updated in the PR). Add it to the ERD drawing too.
+- [ ] **#174 and #171 clash** in `frontend/src/modules/notification/ui/notification-parts/EventSuggestion.jsx` (found 27 Dec): whichever merges second takes the new `dev` in.
+- [x] **The field name in the quote (asked 27 Dec):** it is `quantityAvailable`, in the contract (External 7a), in the code and in #180. The fake partner
+  plan still had the old name; corrected.
 - [x] **Two small follow-ups from Minh, merged 27 Dec (approved by Tài):** #167 (`96b3ef5`: `Retry-After` with every 503 of the profile, answers Edward's point on #153; the contract row changed in #163) and #168
   (`2452663`: README, how to update nginx, answers the point on #157; Tài added how to force a new backend IP).
 - [x] **Tài, lead checks, in this order:**

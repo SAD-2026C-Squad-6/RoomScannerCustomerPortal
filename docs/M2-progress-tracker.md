@@ -44,8 +44,8 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 | `bookingpayment`: quote, order, Stripe, booking command, My Bookings | ✓ #33 + contract §7 | ✓ #59 | ✓ #75 | ✓ #72 (`BookingPaymentApi`: dev payment stub, 502 fallback outside `dev`) | … #79 (PRs #114 ✓, #150 ✓), #120 (PR #152), #127 (PR #154) | … (#114 and #150: 541 tests with `dev`) | — #79 | S3 #72 #75 #79 · S4 #79 part 2, #120 outcomes, cancel, payouts, #127 |
 | `premium`: subscriptions, status | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`PremiumApi`; dev stub removed in #84) | ✓ #84 (PR #112) | ✓ #84 (217 tests merged with `dev`) | — #84 (evidence to add) | S3 #73 #77 #84 · S4 expiry daily job |
 | `eventnotification`: events, favourites, admin events | ✓ #34 | ✓ #59 | ✓ #77 | ✓ #73 (`EventApi`; dev stub removed in #85) | ✓ #85 (PR #113) | ✓ #85 (235 tests with `dev`) | — #85 (evidence to add) | S3 #85 · S4 2-month reminder, event notices over Kafka |
-| `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | ✓ #78 | ✓ #74 (logging stubs; #88 and #42 delete them) | … #88 (PR #111) | … #88 (PR #111) | — #88 | S3 #74 #78 #88 · S4 WebSocket #129 (draft PR #101) |
-| `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | ✓ #125 (two shards) | ✓ #125 (`BookingReviewReadApi`, `RatingReadApi`) | ✓ #125 (PR #99) | ✓ #125 (578 tests with `dev`) | … [#125 both shards, cache, edits and archive](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/125#issuecomment-8115588160) · repeat creation and My Bookings after #154 and #161 | S4 #125 · #126 Kafka ratings (draft PR #155, reviewed 27 Dec) |
+| `eventnotification`: notifications inbox, emails | ✓ #35 | ✓ #59 | ✓ #78 | ✓ #74 (logging stubs; #88 and #42 delete them) | ✓ #88 (PR #111) | ✓ #88 (601 tests with `dev`) | — #88 | S3 #74 #78 #88 · S4 WebSocket #129 (draft PR #101) |
+| `review`: write / edit / delete, my reviews, rating stats | ✓ #36 | ✓ #59 (rating proposals C1 – C3 open) | ✓ #125 (two shards) | ✓ #125 (`BookingReviewReadApi`, `RatingReadApi`) | ✓ #125 (PR #99) | ✓ #125 (578 tests with `dev`) | … [#125 both shards, cache, edits and archive](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/125#issuecomment-8115588160) · repeat creation and My Bookings after #154 and #161 | S4 #125 (PR #99, follow-up #175) · #126 Kafka ratings ✓ (PR #155) |
 | `shared`: errors, Redis, object storage, health, dev user | ✓ #26 | ✓ #59 (shared errors) | ✓ (`country`, #26) | n/a (support code, no `api` package) | ✓ #26 #29 | ✓ #26 | ✓ [#81 stack](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/81#issuecomment-7901091148) · [#29 default profile](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921) | ✓ #26 #29 #81 |
 
 ---
@@ -68,8 +68,8 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | `payment`: booking payment, result page | ✓ #43 | ✓ #43, USD in #123 | ✓ #86 (on mocks), USD in #123 | S4 #133 (still on mocks; Stripe is on `dev` since 26 Dec, PR #150) | — #86 | — #86 | S3 #86 · S4 #123 ✓ (PR #148), real backend #133 |
 | `membership`: Premium purchase and status | ✓ #43 | ✓ #43 | ✓ #86, "$100 / year" in #123 | — #86 (#84 merged 23 Dec) | — #86 | — #86 | S3 #86 · S4 #123 ✓ (PR #148) |
 | `event`: events list, favourites | ✓ #46 | ✓ #46 (ongoing events fixed, #106) | ✓ #137 (on mocks, PR #162) | S4 (backend #85 merged) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · real backend |
-| `notification`: inbox, live notices | ✓ #46 | ✓ #46 (event notices hidden without Premium, #106) | ✓ #137 (on mocks, PR #162) | S4 (after #88, PR #111) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · real backend, WebSocket #130 |
-| `rating`: write review, my reviews, hotel ratings | ✓ #46 | ✓ #46 | ✓ #137 (on mocks, PR #162) | S4 (after #125) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · review module #125, real backend |
+| `notification`: inbox, live notices | ✓ #46 | ✓ #46 (event notices hidden without Premium, #106) | ✓ #137 (on mocks, PR #162) | S4 (#88 is on `dev`) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · real backend, WebSocket #130 (PR #171, in review) |
+| `rating`: write review, my reviews, hotel ratings | ✓ #46 | ✓ #46 | ✓ #137 (on mocks, PR #162) | S4 (#125 is on `dev`) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · real backend |
 | `admin`: admin events page | — (no plan yet) | — | S4 | S4 (backend #85 in S3) | S4 | S4 | S4 (gap found 16 Dec) |
 
 ---
@@ -93,7 +93,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Backend and frontend Dockerfiles | ✓ | #81 (PR #95) | the stack runs the default profile |
 | One command for the full stack, with test data | ✓ | #161 (PR #169) | for the joint test and the demo; merged 27 Dec, evidence after #152, #154, #100 and #101. Guide: `docs/setup/full-stack.md` |
 | Partner (PP) stub inside the backend | ✓ | #72 (PR #93), #121 (PR #140) | search and booking use it in Sprint 3; on in every profile |
-| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151, #170, #176) · fake PP #118, #119 (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #170 is a small fix in the reader (all ✓ on `dev`, 27 Dec). In review: #152 cancels and reads the outcomes, #176 lets an order work when the quote has no names. The stub stays the default |
+| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151, #170, #176) · fake PP #118 (PRs #180, #181), #119 (PR #182), in review (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #170 is a small fix in the reader (all ✓ on `dev`, 27 Dec). In review: #152 cancels and reads the outcomes, #176 lets an order work when the quote has no names. The stub stays the default |
 
 ---
 
