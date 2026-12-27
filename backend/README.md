@@ -260,7 +260,7 @@ Every 4xx/5xx sent to a JSON client has the contract's error body (a request ask
   The timestamp keeps versions unique when several people add migrations on different branches.
 - **Never edit a migration after it's merged to `dev`**: Flyway checks each file's checksum and stops if an
   applied one changed. Add a new migration instead.
-- Column names and types follow the data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`).
+- Column names and types follow the data dictionary (`docs/diagram/m2_diagram/ERD docs/CP-data-dictionary.md`).
   For `char(n)` columns add `@JdbcTypeCode(SqlTypes.CHAR)` on the entity field (see `Country`).
 - Seed/test rows are not migrations; they go into the [seed files](#start-with-test-data), which only `dev` and
   `test-data` load.

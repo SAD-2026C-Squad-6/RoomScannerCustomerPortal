@@ -1,7 +1,7 @@
 # Payment and Premium pages — components and API calls (#43)
 
 **Card:** #43 · **Owner:** Edward · **Reviewer:** Nhật Anh
-**Sources:** FE Payment component diagram (`docs/diagram/FE docs/FE-component-diagrams.md` §4), API contract
+**Sources:** FE Payment component diagram (`docs/diagram/m1_diagram/FE docs/FE-component-diagrams.md` §4), API contract
 (External 7b; Internal 5a, 7j), wireframes §07 Payments and §10 Premium membership (`docs/ui-ux/sections/`).
 **Mocks:** `frontend/src/mocks/handlers/payment.js`, `frontend/src/mocks/handlers/membership.js`.
 

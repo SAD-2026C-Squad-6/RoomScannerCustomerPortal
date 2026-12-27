@@ -2,7 +2,7 @@
 
 **Card:** #34 · **Owner:** Edward · **Reviewer:** Ngọc Tài
 **Sources:** API contract Internal 5a (Premium) and 5b (events); BE container and component docs
-(`docs/diagram/BE docs/`: Premium module, Events & notifications §4, decisions B10, E2, E3); data dictionary §6
+(`docs/diagram/m1_diagram/BE docs/`: Premium module, Events & notifications §4, decisions B10, E2, E3); data dictionary §6
 `premium_subscription`, §7 `regional_event` and `event_favorite`; sprint planning #2 (who builds what).
 
 This is the shape of the two parts Edward builds, agreed before they are built, so the other modules can be built in

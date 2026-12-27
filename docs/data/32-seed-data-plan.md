@@ -3,7 +3,7 @@
 **Card:** #32 · **Owner:** Ngọc Tài · **Author:** Nhật Anh · **Reviewer:** Ngọc Tài
 **Status:** built in #30: start the backend in the `dev` or `test-data` profile (`backend/README.md`, "Start with test data"). The
 reviews (§7) were added in #138 and also need the `reviews` profile. What is still open is in §11
-**Sources:** data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`), API contracts, team notes, notifications
+**Sources:** data dictionary (`docs/diagram/m2_diagram/ERD docs/CP-data-dictionary.md`), API contracts, team notes, notifications
 interface (PR #62), Premium and events interface (PR #57), Docker stack (PR #60), security plan (PR #49), payment port
 (PR #65), fake Provider Portal plan (PR #68).
 Prepared with AI assistance.

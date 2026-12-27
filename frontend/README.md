@@ -1,7 +1,7 @@
 # RoomScanner Customer Portal — Frontend
 
 React + Vite, **Medium: modularized components**. The folders follow the FE container diagram
-(`docs/diagram/FE docs/CP-frontend-container.md`).
+(`docs/diagram/m2_diagram/FE docs/CP-frontend-container.md`).
 
 ## Run
 

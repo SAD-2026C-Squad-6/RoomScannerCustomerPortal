@@ -19,13 +19,13 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 
 | Who | What | Details |
 |---|---|---|
-| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); still to send: our answers to their payment document (26 Dec); our test-booking list (B2); contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
+| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); agreements note, answers to their payment document and test-booking list (B2) sent on 27 Dec, now waiting for their answers; contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
 | | #70, #116 and #163 are merged (27 Dec). Next: copy the agreed files to SharedDocumentation, and follow up on Lock 2 with Team 11 before Fri 1 Jan, 18:00. | [Contracts](#api-contract-lock) |
 | | Create the shared Mailtrap sandbox inbox and send each member the login privately on Discord (decided 22 Dec, PR #111) | [Code notes](#code-notes) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Sprint 4 plan agreed 23 Dec (`sprint planning #4 (23-12).md`); cards #117 – #139 created, #102 moved in. Stand-ups (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
-| | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
+| | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (committed 27 Dec): bring the status labels of the other sheets up to date before the final submission | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
 | | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178, #179, #180 and #172 on 27 Dec. **Reviewed 27 Dec, Edward has points to fix:** #181 first, then #182. **#171 (Nhật Anh):** lead check done; merge it once Minh confirms his three points | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). **Merged on 27 Dec:** #111, #116, #163, #149, #151, #169 and #170. **Next: Minh's new points of 27 Dec (17:37 – 17:45) on #152, #154 and #176** | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
@@ -138,7 +138,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   (`39-fake-pp-responder-plan.md` §6, §8) still has the old names; its status line says that the fake uses Team 11's IDs.
 - [ ] **Minh + Tài (#139):** the joint test itself. Nothing has been tested on the shared broker yet; the steps and the
   evidence to keep are in §6 of the hosting plan.
-- [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points are in `docs/team11-payment-replies.md` (Tài sends).
+- [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points are in `docs/team11-payment-replies.md` (sent 27 Dec).
   What it means for us:
   - **Tài (#150):** done 26 Dec (`c3f9f6f`), as contract 7i says: every payment of ours has `system=cp`; a booking also has `cpOrderId`
     (was `orderId`), `customerId` and `quoteId`. A Stripe message with `system=pp` is Team 11's: we answer 200 and change nothing. This
@@ -154,8 +154,8 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
       when Team 11's key arrives).
     - The Stripe part (pay, a declined card, ignoring their events, one payment and return in USD) can be tested as soon as their key and link are here.
     - The names in the quote don't block it any more: without them CP reads them from Team 11's search and room list (PR #176, in review).
-- [ ] **Tài:** send Team 11 the agreements note, the payment replies and the booking list (use the note from `dev` of 27 Dec: it now says that a rating request
-  needs new IDs after `REVIEW_READ_UNAVAILABLE`, and that the names in the quote are a wish, not a blocker). Once they answer, write the result into
+- [x] **Tài, done 27 Dec:** Team 11 has the agreements note, the payment replies and the booking list.
+- [ ] **Tài, when they answer:** write the result into
   `docs/team11-agreements.md` (their six payment points too) and move the payment replies to `docs/archive/team11/`.
 - [ ] **Tài (PR #66):** `37-kafka-topics-freeze.md` still links the old questions file in three places. Link the agreements note
   instead when finishing that PR.
@@ -172,7 +172,7 @@ line extended (13 Dec paging, the open list).
   (merged 27 Dec) → #116 → #163, before Fri 1 Jan, 18:00.** Minh reviews. **27 Dec (`70d2caa`):** it points at
   `dev`, contains the new #116, and the old paths of the account addendum are updated. Minh approved both.
 - [ ] **Tài, ask Team 11:** do they send every field of the review check (`providerId`, `eligibleFrom`, `timeZone`, `checkedAt`) also when the
-  answer is "not eligible"? #99 answers `502` when one is missing. In External's open list (#163) and, since 27 Dec, as point 5 in part 10 of `docs/team11-agreements.md`, which still has to be sent.
+  answer is "not eligible"? #99 answers `502` when one is missing. In External's open list (#163) and, since 27 Dec, as point 5 in part 10 of `docs/team11-agreements.md` (sent 27 Dec, no answer yet).
 - [ ] **Contract follow-up, 26 Dec:** Minh approved #70 (merged 27 Dec) and reviewed #116 and #163. **The three new points on #116 are in
   (27 Dec, `0da4884`; waits for Minh):** what CP does
   when the answer to the review check is incomplete; the Premium answer in #34; and that Payment's Stripe session and Premium's `checkout_opened_at` are two
@@ -305,7 +305,7 @@ line extended (13 Dec paging, the open list).
   [Minh's review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/173#pullrequestreview-6520796065). When the seed file was loaded a second time, a
   test review that the customer had deleted came back (`ce461e3`), and each shard counted its dates from its own loading day (`fb78558`: now from the day core loaded
   its bookings). Nhật Anh asked about "fixes from Sprint 3 testing" on #138: there are no others, so that point is done.
-- [ ] **Diagrams (Tài):** #177 adds `claimed_until` to `event_favorite` (data dictionary updated in the PR). Add it to the ERD drawing too.
+- [x] **Diagrams (Tài), done 27 Dec:** #177 adds `claimed_until` to `event_favorite`; it is in both data models and in the dictionary.
 - [ ] **Tài, Minh's new points of 27 Dec, one by one:**
   - **#152** ([review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/152#pullrequestreview-6520729664)): a refusal without a booking must have `bookingRef: null`; the automatic money back after a refused paid order must be the paid amount, in both orders
     of arrival; a message on the wrong topic (outcome on `payout.status`, payout on the other) must be refused.
@@ -342,8 +342,7 @@ line extended (13 Dec paging, the open list).
   answers with a profile code for every upload. #157: a line in the README (or Dependabot) so that the pinned nginx version gets its security updates.
 - [x] **Edward (done 27 Dec, PR #174):** the pages of #162 use `Panel` and `PageHeader`, and `slate-100` has a theme colour, so a read notice is ivory.
 - [ ] **Edward (#134):** an admin goes straight to `/admin` after signing in, once that page is built.
-- [ ] **Tài, soon:** commit the Milestone 2 diagram work. #116 and #163 (merged 27 Dec) changed documents that are open there
-  and not committed (#33, #34, the frontend plans, both READMEs). #70, #150 and #164 also changed some of them (`backend/README.md`, #33, #34, `payment-premium-pages.md`), so the local `dev` can't be updated until then.
+- [x] **Tài, done 27 Dec:** the Milestone 2 diagram work is on `dev`.
 
 ### Checks and reviews
 
@@ -573,25 +572,28 @@ line extended (13 Dec paging, the open list).
 
 ## Diagram updates (Tài)
 
-**Done 25 Dec, not committed yet.** `docs/diagram/` now has two folders: `m1_diagram/` (everything as submitted for
+**Drawn 25 Dec, on `dev` since 27 Dec.** `docs/diagram/` now has two folders: `m1_diagram/` (everything as submitted for
 Milestone 1) and `m2_diagram/` (the updated set: 8 sheets, 6 feature traces, the write-ups and the data dictionary; start
 at its `README.md`). The design changes that waited here are drawn:
 
 - [x] **ERDs:** `review_shard` and `review_bucket_map` with their lines, `notification.published_at`, the four Premium
-  columns; every table compared with the migrations on `dev` and in draft PR #99.
+  columns; every table compared with the migrations on `dev`. Since 27 Dec also `event_favorite.claimed_until` and
+  `review_locator.created_at`.
 - [x] **BE container:** RustFS instead of MinIO; new PNGs for the traces.
 - [x] **FE component diagrams:** Tailwind CSS labels, `PaymentCheckout`, the six stores, `shared/hooks`, `ErrorBox`.
 - [x] **BE diagrams:** `SearchApi`, `AccountApi`, `EventApi`; the live booking notification path.
 
 Still to do:
 
-- [ ] **Tài, when you commit the diagram work:** #70 (merged 27 Dec) changed two lines of the data dictionary, and Git puts them in the
-  `m1_diagram/` copy (tried 25 Dec: no conflict with any open PR). The Milestone 2 dictionary already has both, so undo
-  them in `m1_diagram/` to keep the submitted version.
-- [ ] **Tài, Milestone 2 dictionary (#99 and #156 are merged, so this can be done now):** add `created_at` and the index `(customer_id, record_state, created_at DESC, review_id DESC)` to
-  `review_locator` (from #99), and copy the names of the identity checks from #156.
-- [ ] **Whoever merges a card:** links to the dictionary now go to `docs/diagram/m2_diagram/ERD docs/`. Tài changes the
-  status label on the sheets (how: `m2_diagram/README.md` §5).
+- [x] **Tài, done 27 Dec:** `m1_diagram/` is the submitted version (only its links are new). What #70, #156, #163 and #177 had changed in the old
+  documents is in the `m2_diagram/` copies.
+- [x] **Tài, done 27 Dec, Milestone 2 dictionary:** `created_at` and its index on `review_locator` (from #99), the names of the identity checks (from #156).
+- [ ] **Tài, before the final submission:** the labels of the two data models show 27 Dec; the container and component sheets, the six traces with
+  their PNGs, and the build-status tables in the write-ups still show 25 Dec. Many of their amber and grey boxes are on `dev` now
+  (how: `m2_diagram/README.md` §5).
+- [ ] **Everyone with an open PR that changes a table:** the dictionary to edit is `docs/diagram/m2_diagram/ERD docs/CP-data-dictionary.md`.
+  **#152 and #154** still change `dedupe_key` in the old file. Git now shows a conflict there, in the `m1_diagram/`
+  copy: keep `m1_diagram/` as it is on `dev`, and put the new line in the `m2_diagram/` one.
 - [x] **Tài and Minh (#99), settled 25 Dec: `BookingPaymentApi.checkReviewEligibility`, in PR #154 and #99.** One name for the review check: `docs/backend/33-payment-port.md` puts it in
   `BookingPaymentApi`, draft PR #99 calls it `BookingEligibilityApi`. The sheets use `BookingPaymentApi`.
 

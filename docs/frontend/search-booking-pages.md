@@ -1,7 +1,7 @@
 # Search, booking and My bookings pages — components and API calls (#45)
 
 **Card:** #45 · **Owner:** Ngọc Tài · **Assignee:** Nhật Anh · **Reviewer:** Edward
-**Sources:** FE Booking component diagram (`docs/diagram/FE docs/FE-component-diagrams.md` §3), API contract
+**Sources:** FE Booking component diagram (`docs/diagram/m1_diagram/FE docs/FE-component-diagrams.md` §3), API contract
 (External §4, 6b; Internal §4, 5b, 7f, 7g, 7h, 7j), squad meeting #3 (11 Dec), team notes (13 Dec), wireframes
 §03 Search & accommodation and §06 Bookings (`docs/ui-ux/sections/`).
 **Mocks:** `search.js`, `provider.js` and `booking.js` in `frontend/src/mocks/handlers/`.

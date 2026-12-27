@@ -34,7 +34,7 @@ All three follow the same customer, Liv, from sign-up to review, with the **same
 | [FE container write-up](FE%20docs/CP-frontend-container.md) | FE Container | Why Medium modularized components, the layers, the HTTP library, Zustand, guards, socket, redirects |
 | [FE component diagrams](FE%20docs/FE-component-diagrams.md) | FE Booking Component · FE Payment Component | Why Booking + Payment; decisions FB1 – FB7 and FP1 – FP6 |
 | [Data dictionary](ERD%20docs/CP-data-dictionary.md) | Shared ERD v4 | Reference: every table, column, relationship (R01 – R69) and design decision (D1 – D13) |
-| [API contract](../api-contract/) | — | Every endpoint and Kafka operation, with schema and example |
+| [API contract](../../api-contract/) | — | Every endpoint and Kafka operation, with schema and example |
 
 ## 3. Which doc answers which question
 
@@ -55,7 +55,7 @@ All three follow the same customer, Liv, from sign-up to review, with the **same
 
 ## Archive
 
-[`docs/archive/`](../archive/) keeps the records that were replaced:
+[`docs/archive/`](../../archive/) keeps the records that were replaced:
 - the Shared ERD v2 fix list;
 - the frontend conflicts that were fixed on 1 Dec;
 - the old drawing plan for the backend component diagrams.

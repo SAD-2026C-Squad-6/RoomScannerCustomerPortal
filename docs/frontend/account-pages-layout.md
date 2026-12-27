@@ -1,7 +1,7 @@
 # Account pages and the shared layout — components and API calls (#44)
 
 **Card:** #44 · **Owner:** Edward · **Reviewer:** Nhật Anh
-**Sources:** FE container diagram and walkthrough (`docs/diagram/FE docs/CP-frontend-walkthrough.md` §1–§2), API
+**Sources:** FE container diagram and walkthrough (`docs/diagram/m1_diagram/FE docs/CP-frontend-walkthrough.md` §1–§2), API
 contract (Internal §1 registration, §2 login, §3 profile), wireframes §01 Sign-up & activation, §02 Login,
 §04 Profile, and the headers on §03, §05, §06, §09, §11 (`docs/ui-ux/sections/`).
 **Mocks:** `frontend/src/mocks/handlers/auth.js`, `frontend/src/mocks/handlers/profile.js`.
