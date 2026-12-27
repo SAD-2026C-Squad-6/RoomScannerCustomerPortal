@@ -269,15 +269,17 @@ Tests: `payment.test.js`, `membership.test.js` check the mocks against the contr
 The pages call the same paths on the real backend (#79); nothing in the frontend changes between the mocks and the
 backend. To click the whole flow through in the Docker stack without a Stripe key, start the backend with the `dev`
 profile: it loads the test accounts (`liv.parker@example.com` / `Str0ng!pass`) and its pretend Stripe sends the
-browser straight back to the result page and reports the payment 3 seconds later (`docs/backend/33-payment-port.md`).
+browser straight back to the result page and reports the payment 3 seconds later (`backend/README.md`, "Try a payment").
+
+Save this file outside the repo, for example as `compose.dev.yml`, and use its full path. In `infra/`:
+`docker compose -f docker-compose.yml -f <full path>/compose.dev.yml up -d --build --wait`
 
 ```yaml
-# a file outside the repo, e.g. compose.dev.yml, used as: docker compose -f docker-compose.yml -f compose.dev.yml up -d --build --wait
 services:
   backend:
     environment:
       SPRING_PROFILES_ACTIVE: dev
-      # SPRING_APPLICATION_JSON: '{"cp":{"payment":{"stub-outcome":"FAILED"}}}'   # to see a declined card
+      # CP_PAYMENT_STUB_OUTCOME: FAILED   # to see a declined card
 ```
 
 Checked on `dev` (27 Dec), Harborview Single/Twin:
@@ -285,11 +287,12 @@ Checked on `dev` (27 Dec), Harborview Single/Twin:
 | Case | Calls | Result page |
 |---|---|---|
 | Paid | `POST /orders` 201 → `POST /payments` 201 → `GET /orders/{orderId}` `PENDING`, then `SUCCEEDED` | 1 → 2 "Payment received" |
-| Declined (`stub-outcome=FAILED`) | the same, then `FAILED` `card_declined: insufficient_funds` | 1 → 3 "Payment failed", Try again |
+| Declined (`CP_PAYMENT_STUB_OUTCOME=FAILED`) | the same, then `FAILED` `card_declined: insufficient_funds` | 1 → 3 "Payment failed", Try again |
 | Page expired (made in the database: reason `checkout_expired`, price hold in the past) | `FAILED` `checkout_expired` | 3 "The payment page has expired. Your price hold has expired.", Back to room |
 | Back from Stripe with `cancelled=true` | nothing asked | "Payment cancelled" |
 
-The stack without `dev` has no test accounts and sends payments to the real Stripe (keys in `infra/.env`).
+The normal stack, without `dev`, has no test accounts and sends payments to the real Stripe (keys in `infra/.env`). For test accounts
+together with the real Stripe, use the [full setup](../setup/full-stack.md).
 
 ---
 
