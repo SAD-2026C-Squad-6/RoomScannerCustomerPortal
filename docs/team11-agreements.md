@@ -1,6 +1,6 @@
 # What Team 11 and Team 12 agreed
 
-**Updated:** 26 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+**Updated:** 27 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
 
 This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec and our replies of 24 Dec, in one
 place. You don't need those files any more.
@@ -88,7 +88,7 @@ One partition each until the interview. Automatic topic creation is off on your 
 |---|---|
 | A quote, booking, cancel or event request | You send the saved answer |
 | A read (city list, search, rooms, review check) | You run it again, with current prices and availability and the same `correlationId` |
-| A rating request | We send the saved first answer |
+| A rating request | We send the saved first answer, also when it was an error |
 | A booking outcome or payout status | We answer `recorded: true, duplicate: true`. The first time it is `duplicate: false`. Both mean you can stop resending |
 | The same `messageId` with a different body | `INVALID_REQUEST`. The first one stays |
 | The same outcome ID with different data | `INVALID_REQUEST`. We keep the first one, and a person checks the new one |
@@ -162,7 +162,7 @@ You ask with `rating.stats.get`.
 | `INVALID_COMMENTS_LIMIT` | The limit isn't 1 to 20 | Fix the request |
 | `INVALID_CURSOR` | The cursor is broken, too old or from another query | Start again from page one |
 | `COMMENTS_CHANGED` | A review changed between two pages | Start again from page one |
-| `REVIEW_READ_UNAVAILABLE` | Our review database is down | Show "Ratings are unavailable right now" |
+| `REVIEW_READ_UNAVAILABLE` | Our review database is down | Show "Ratings are unavailable right now". To ask again, use a new `messageId` and `correlationId`: with the old ones you get the same error again |
 
 ## 8. Test data
 
@@ -190,23 +190,27 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-**Please answer these.** They were in our replies of 24 Dec. If possible, answer with your contract draft.
+**Please answer these.** Points 1 to 4 were in our replies of 24 Dec; point 5 is new. If possible, answer with your contract draft.
 
 1. **Names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`, `roomType` and
    `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My Bookings still
-   shows it if the room changes later. **This one is urgent:** without the names, we can't place an order in the joint test.
+   shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
+   (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
 2. **Room list for another city or type.** When we ask for a provider's rooms with a `cityId` or a provider type that doesn't match
    that provider, could you answer with an empty list (`ok: true`, no rooms) instead of an error? An unknown `providerId` would
    still be `NOT_FOUND`.
 3. **Ratings of several providers.** Is this OK?
    - At most 50 providers per request.
    - The message key is the `correlationId`, because there is no single `providerId`.
-   - All or nothing: if we can't read the ratings of one provider, the whole request gets `REVIEW_READ_UNAVAILABLE`, and you send it
-     again later. A provider with no reviews isn't a failure.
+   - All or nothing: if we can't read the ratings of one provider, the whole request gets `REVIEW_READ_UNAVAILABLE`, and you ask
+     again later with new IDs. A provider with no reviews isn't a failure.
 4. **No REST at all.** We build it this way now. It changes three things you had said yes to or written in your contract. Is that OK?
    - The `X-Service-Auth` header is no longer needed.
    - Booking outcomes no longer come by REST.
    - The REST fallback for rating statistics (section 2.9 of your contract) is no longer needed.
+5. **The review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send every
+   field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we can't use
+   the answer, and the customer sees an error instead of the reason.
 
 **Please send us:**
 

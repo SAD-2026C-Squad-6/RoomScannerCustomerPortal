@@ -1,5 +1,7 @@
 package com.roomscanner.cp.bookingpayment.api;
 
+import java.util.UUID;
+
 /**
  * The entry of the Booking &amp; payment module (BE-M03, "Booking &amp; payment API" on the M1 diagram): the only
  * interface other modules call. Designed in {@code docs/backend/33-payment-port.md} (#33).
@@ -17,4 +19,7 @@ public interface BookingPaymentApi {
      *         gateway can't be reached; safe to retry with the same key
      */
     PremiumCheckout paySubscription(PaySubscriptionRequest request);
+
+    /** Check the partner's evidence before granting a review. A local booking alone is insufficient. */
+    ReviewEligibility checkReviewEligibility(UUID customerId, String bookingRef);
 }

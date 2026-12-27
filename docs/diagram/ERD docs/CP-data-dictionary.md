@@ -2,7 +2,7 @@
 
 **Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 15 Dec 2026 · Milestone 1 diagram in [`CP-diagram.drawio`](../CP-diagram.drawio), sheet "Shared ERD v6"
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
-The Milestone 2 definitions follow the [CP contracts](../../api-contract/Team12_API_Endpoints.md). See the [partner notes](../../api-contract/PP-Agreement/PP-agreement-notes.md) for earlier decisions. Diagram updates and database migrations are tracked separately.
+The Milestone 2 definitions follow the [CP contracts](../../api-contract/README.md). See the [partner notes](../../archive/api-contract/PP-agreement-notes.md) for earlier decisions. Diagram updates and database migrations are tracked separately.
 
 **Dictionary scope** · 24 core and 8 review-shard tables (**32 CP tables**, **265 CP columns**), 8 Provider Portal reference boxes and 71 relationships in the appendix. Each review-shard table is counted once.
 
@@ -79,6 +79,8 @@ The Milestone 2 definitions follow the [CP contracts](../../api-contract/Team12_
 
 **Tables:** [`account`](#tbl-account) · [`sso_identity`](#tbl-sso_identity) · [`customer`](#tbl-customer) · [`activation_token`](#tbl-activation_token) · [`refresh_token`](#tbl-refresh_token)
 
+**Deletion order.** The foreign keys defined by the identity migration use PostgreSQL's default NO ACTION. Delete dependent rows before the parent account. The planned #41 cleanup rechecks under the account lock that a LOCAL customer is still `PENDING_ACTIVATION`, at least one activation link was issued, every link is expired and unused, and no session, Google identity or unrelated business reference exists. It removes the expired links and profile before the account in the same transaction. Other references must prevent deletion.
+
 **Not in tables:** the dedicated **Auth Redis** holds `revoked:{jti}`, `login-fail:{account_id}` and `login-lock:{account_id}` (CP-LOGIN-M02–M04). For Google sign-in, `sso-state:{stateDigest}` holds the PKCE verifier, nonce, redirect URI and browser-binding digest. `sso-ticket:{ticketDigest}` holds the verified identity, intended purpose and binding digest. Derive suffixes with SHA-256. Each record expires ten minutes after issue. Atomically consume only on matching binding and, for a ticket, matching purpose (CP-REG-U01, CP-LOGIN-U01). Resized avatars live in **object storage**, referenced by `customer.avatar_object_key` (CP-PROFILE-M01).
 
 **Relationships**
@@ -88,7 +90,7 @@ The Milestone 2 definitions follow the [CP contracts](../../api-contract/Team12_
 | R01 | account 1 → 0..1 customer | FK | A customer profile is attached to a login account, and only CUSTOMER accounts get one. Admin accounts have none. |
 | R02 | account 1 → 0..1 sso_identity | FK | An account can be linked to one SSO login (e.g. Google). |
 | R03 | account 1 → 0..\* activation_token | FK | An account can be sent several activation links, for example after a resend. |
-| R04 | account 1 → 0..\* refresh_token | FK | One refresh token per device or session. |
+| R04 | account 1 → 0..\* refresh_token | FK | A session can have multiple rotation rows and at most one unrevoked refresh token. |
 | R05 | refresh_token → refresh_token (`replaced_by_id`) | FK | Rotation chain: each refresh token points to the token that replaced it. If an old token in the chain is reused, the whole chain can be revoked. |
 | R06 | country 1 → 0..\* customer | FK | The customer's country of residence, picked from the country list (any country; it is not the phone code or the accommodation's country, CP-REG-S04). Only cities and room currencies are limited to AU/VN. |
 
@@ -186,9 +188,9 @@ The Milestone 2 definitions follow the [CP contracts](../../api-contract/Team12_
 | `revoked_at` | `timestamptz` |  | yes | logout, rotation or reuse detection |
 | `replaced_by_id` | `uuid` | FK,UQ | yes | → refresh_token (next in rotation); UNIQUE makes R05 at most one-to-one: a token can replace only one old token |
 
-**Rules:** `expires_at > issued_at`
+**Rules.** A refresh digest has exactly 32 bytes and is unique. Expiry must follow issuance. The partial unique index `uq_refresh_token_live_family` allows at most one row with `revoked_at IS NULL` per family, including expired rows. A replacement link requires revocation, cannot point to itself and cannot share a successor with another predecessor. The composite foreign key keeps account, family and absolute expiry unchanged.
 
-**Enforced by:** Service: rotate on every /auth/refresh; revoke family on reuse or logout.
+**Rotation.** Within one transaction, lock the owner and re-read the token, revoke the old token, insert the successor and finally link the old row to it. Inserting first violates the live-family index. Reuse or logout revokes the family.
 
 ---
 
@@ -404,7 +406,7 @@ R14–R16 are "0..1" because a notification is about one thing at most, and some
 | `event_version` | `bigint` |  | yes | event version shown |
 | `channel` | `text` |  |  | 'IN_APP' | 'EMAIL' |
 | `content_snapshot` | `jsonb` |  |  | Plain text title and body plus kind-specific details (EVENT, including city search link, BOOKING or SUBSCRIPTION). Suggestions remain separate. Use favorite_instance_id and event_version for private delivery checks. Keep correlation data out of the public DTO. |
-| `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
+| `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `CANCEL_REFUSED:{commandId}` (a refused cancellation, which has no new PP version), `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
 | `delivery_status` | `text` |  |  | PENDING / SENT / FAILED / SUPPRESSED; delivery handling, not proof of browser display |
 | `published_at` | `timestamptz` |  | yes | Immutable on authorized IN_APP save, visible on commit. NULL for EMAIL. Timing proposed in #35/#42. ERD pending. |
 | `created_at` | `timestamptz` |  |  | now() |
@@ -1089,7 +1091,7 @@ PP owns these; they are not our tables. The shared ERD shows Group 11's real tab
 
 ## 13. Decisions with PP and open items
 
-Shared decisions agreed between Team 12 and Group 11 on 2026-11-27. Full list with SRS references: [`PP-agreement-notes.md`](../../api-contract/PP-Agreement/PP-agreement-notes.md).
+Shared decisions agreed between Team 12 and Group 11 on 2026-11-27. Full list with SRS references: [`PP-agreement-notes.md`](../../archive/api-contract/PP-agreement-notes.md).
 
 **Agreed (affects the model):**
 
@@ -1103,7 +1105,7 @@ Shared decisions agreed between Team 12 and Group 11 on 2026-11-27. Full list wi
 
 **Also decided (no table change):** top 2 event suggestions = highest `overallRating`, then more reviews, then name, unrated providers fill the gaps (11 Dec); a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../api-contract/PP-Agreement/CP-PP-Agreement.md).
 
-**Still open:** the error format (B9), the squad code and both base URLs. None of them changes a table.
+**Still open:** both base URLs (the error format was agreed on 3 Dec, and Group 11's channel names replaced the squad code). Neither changes a table.
 
 
 ---

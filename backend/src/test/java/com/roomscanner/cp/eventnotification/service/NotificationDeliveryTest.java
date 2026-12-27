@@ -36,6 +36,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,7 +59,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Sending saved notices on a real PostgreSQL (#35 §5 to §7): the push check, the outbox, retries and emails. Not one
  * rolled-back transaction per test: sending refuses to run inside an open transaction, so the test data is committed
- * and deleted after each test. The 5 s timer is off, so it can't send that data in the middle of a test.
+ * and deleted after each test. The 5 s timer is off, so it can't send that data in the middle of a test. For the same
+ * reason the two tests with two transactions at once are here: a favourite removed while its notice is saved.
  */
 @SpringBootTest(properties = "cp.notifications.delivery-timer=false")
 @Import(TestcontainersConfiguration.class)
@@ -82,6 +88,9 @@ class NotificationDeliveryTest {
 
     @MockitoSpyBean // wraps the real service, so the event controllers still find it
     EventApi events;
+
+    @Autowired
+    EventInternalApi customerEvents; // the same service, with the customer's own actions
 
     @MockitoBean
     NotificationPusher pusher;
@@ -118,6 +127,7 @@ class NotificationDeliveryTest {
         jdbc.update("DELETE FROM notification WHERE customer_id IN (?, ?)", A2, OTHER);
         jdbc.update("DELETE FROM premium_subscription WHERE customer_id IN (?, ?)", A2, OTHER);
         jdbc.update("DELETE FROM booking_order WHERE customer_id IN (?, ?)", A2, OTHER);
+        jdbc.update("DELETE FROM event_favorite WHERE customer_id IN (?, ?)", A2, OTHER);
         jdbc.update("DELETE FROM regional_event WHERE created_by_account_id IN (?, ?)", A2, OTHER);
         jdbc.update("DELETE FROM customer WHERE customer_id IN (?, ?)", A2, OTHER);
         jdbc.update("DELETE FROM account WHERE account_id IN (?, ?)", A2, OTHER);
@@ -382,6 +392,100 @@ class NotificationDeliveryTest {
                 BookingStatus.CONFIRMED, null, "Harbour Inn", "Double Room", LocalDate.parse("2027-03-01"),
                 LocalDate.parse("2027-03-03"), 1, new Money(36_000, "AUD")));
         return order;
+    }
+
+    // Minh's case on PR #111, both orders: the removal and the notice each have their own transaction.
+    @Test
+    void aFavouriteRemovedFirstGetsNoNotice() throws Exception {
+        insertPremiumAndFavourite();
+        TransactionTemplate transaction = new TransactionTemplate(transactions);
+        CountDownLatch removed = new CountDownLatch(1);
+        CountDownLatch commitRemoval = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<?> removal = pool.submit(() -> transaction.executeWithoutResult(status -> {
+                customerEvents.unfavorite(A2, event);
+                removed.countDown();
+                awaitQuietly(commitRemoval);
+            }));
+            assertThat(removed.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> saving = pool.submit(
+                    () -> service.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of())));
+            awaitWaitingOrDone(saving);
+            commitRemoval.countDown();
+            removal.get(10, TimeUnit.SECONDS);
+            saving.get(10, TimeUnit.SECONDS);
+        }
+
+        assertThat(count("event_favorite")).isZero();
+        assertThat(count("notification")).as("notices for an event the customer no longer follows").isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM core_outbox", Long.class)).isZero();
+    }
+
+    @Test
+    void aFavouriteLockedFirstIsRemovedOnlyAfterItsNoticeIsSaved() throws Exception {
+        insertPremiumAndFavourite();
+        TransactionTemplate transaction = new TransactionTemplate(transactions);
+        CountDownLatch saved = new CountDownLatch(1);
+        CountDownLatch commitNotice = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<?> saving = pool.submit(() -> transaction.executeWithoutResult(status -> {
+                service.notifyEventSuggestion(new EventSuggestionNotice(FAVORITE, 1, List.of()));
+                saved.countDown();
+                awaitQuietly(commitNotice);
+            }));
+            assertThat(saved.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> removal = pool.submit(() -> customerEvents.unfavorite(A2, event));
+            awaitWaitingOrDone(removal);
+            boolean removedTooEarly = removal.isDone();
+            commitNotice.countDown();
+            saving.get(10, TimeUnit.SECONDS);
+            removal.get(10, TimeUnit.SECONDS);
+            assertThat(removedTooEarly).as("removed before the notice was saved").isFalse();
+        }
+
+        assertThat(count("event_favorite")).isZero();
+        assertThat(count("notification")).as("saved while the customer still followed the event").isEqualTo(1);
+    }
+
+    /** Until the call waits for a lock on the favourite, or has finished without waiting. */
+    private void awaitWaitingOrDone(Future<?> call) throws InterruptedException {
+        for (int i = 0; i < 200 && !call.isDone(); i++) {
+            Long waiting = jdbc.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                     WHERE wait_event_type = 'Lock' AND query LIKE '%event_favorite%'
+                    """, Long.class);
+            if (waiting > 0) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        assertThat(call.isDone()).as("the call neither waited for the favourite nor finished").isTrue();
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(20, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void insertPremiumAndFavourite() {
+        jdbc.update("""
+                INSERT INTO premium_subscription (customer_id, purchase_key, amount_minor, currency, purchase_status,
+                                                  starts_at, ends_at, payment_ref)
+                VALUES (?, gen_random_uuid(), 10000, 'USD', 'PAID', now() - interval '1 day', now() + interval '1 year', 'pi_test')
+                """, A2);
+        jdbc.update("""
+                INSERT INTO event_favorite (favorite_id, customer_id, event_id, notify_at, scheduled_event_version)
+                VALUES (?, ?, ?, now(), 1)
+                """, FAVORITE, A2, event);
+    }
+
+    /** How many rows customer A2 has in this table. */
+    private long count(String table) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE customer_id = ?", Long.class, A2);
     }
 
     private UUID notice(UUID order, String channel) {

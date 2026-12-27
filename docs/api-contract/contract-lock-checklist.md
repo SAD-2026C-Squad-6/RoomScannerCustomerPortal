@@ -238,6 +238,6 @@ Settle each one (keep with the final wording, or drop). Not built yet, but the c
 ### H. Before the freeze
 
 - [ ] Compare Team 11's contract draft (D3, before 1 Jan) with ours, line by line.
-- [ ] Minh reviews lock 2; merge; copy External, Internal, Endpoints, the Agreement and the agreement notes to
-  `SharedDocumentation/API Contract/Team12/`.
+- [ ] Minh reviews lock 2 and the clean-up (PR #163); merge both; copy `README.md`, the shared rules, External, Internal and
+  the Agreement to `SharedDocumentation/API Contract/Team12/`, and take the old Endpoints copy and agreement notes out there.
 - [ ] Code follow-ups from lock 2 go on the Sprint 4 cards (USD and amenities, `quantityAvailable`, the 7a fields).

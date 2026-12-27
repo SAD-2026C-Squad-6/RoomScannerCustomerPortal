@@ -121,7 +121,6 @@ class PartnerMessagesTest {
         "true  | sentAt | \"2027-01-10T09:00:01\"  | sentAt", // no time zone
         "false | sentAt | ''                       | sentAt",
         "true  | ok     | \"true\"                 | ok",
-        "true  | ok     | null                     | ok",
         "false | ok     | ''                       | ok", // an error, but not said to be a reply
         "true  | data   | ''                       | data",
         "true  | data   | null                     | data",
@@ -146,7 +145,7 @@ class PartnerMessagesTest {
 
     /** So its listener can stop waiting, or stop asking again, instead of treating it as no answer at all. */
     @ParameterizedTest
-    @CsvSource(delimiter = '|', emptyValue = "", value = {"sentAt | ''", "ok | null", "data | null", "error | {}"})
+    @CsvSource(delimiter = '|', emptyValue = "", value = {"sentAt | ''", "ok | 1", "data | null", "error | {}"})
     void aBrokenReplyStillSaysWhichRequestItAnswers(String field, String value) {
         BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
                 () -> messages.read(reply(true, field, value)));
@@ -176,6 +175,26 @@ class PartnerMessagesTest {
         assertThat(refused.error().code()).isEqualTo("INVALID_REQUEST");
         assertThat(refused.error().details().get(0).get("field").asString()).isEqualTo("cityId");
         assertThat(messages.read(reply(false, "data", "")).isFailure()).isTrue();
+    }
+
+    /** Java often writes a field it doesn't use as null. A request has no ok and no error, so null must not stop it. */
+    @Test
+    void aRequestMayCarryItsUnusedFieldsAsNull() {
+        PartnerMessage request = messages.read(
+                RATING_REQUEST.replace("\"data\":", "\"ok\": null, \"error\": null, \"data\":"));
+        assertThat(request.ok()).isNull();
+        assertThat(request.error()).isNull();
+        assertThat(request.data().path("providerId").asString()).isEqualTo("p1");
+    }
+
+    /** read() can't tell it from a request, so the listener for the answers refuses it: ok() is null there too. */
+    @Test
+    void anAnswerWithOkNullIsReadAsOneWithoutOk() {
+        assertThat(messages.read(reply(true, "ok", "null")).ok()).isNull();
+        assertThat(messages.read(reply(true, "ok", "")).ok()).isNull();
+        // With an error it is still refused: a request never has one.
+        assertThatThrownBy(() -> messages.read(reply(false, "ok", "null")))
+                .isInstanceOf(BadPartnerMessageException.class).hasMessageContaining("ok ");
     }
 
     /** The listener answers these itself with INVALID_REQUEST, so it must still get to see them. */

@@ -1,0 +1,8 @@
+# Extra settings for the test-data profile (#161): the test data (#30) without the rest of the dev profile, for the joint
+# test and the demo. Everyone signs in themselves and payments go to the real Stripe. Off unless you switch it on.
+
+spring:
+  flyway:
+    locations:                        # keep in step with application-dev.yml
+      - classpath:db/migration/core   # the tables, as in application.yml
+      - classpath:db/seed/core        # test data (#30)

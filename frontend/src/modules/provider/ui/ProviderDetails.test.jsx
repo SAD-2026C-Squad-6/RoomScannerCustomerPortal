@@ -103,6 +103,32 @@ describe('ProviderDetails', () => {
     expect(service.queryByText('Services were unreliable')).toBeNull() // nobody chose it
   })
 
+  it('shows the top 3 feedback options per group, and the rest after "See all feedback"', async () => {
+    renderProvider('mock-harborview-hostel')
+    const toggle = await screen.findByRole('button', { name: 'See all feedback' })
+    const service = within(screen.getByRole('region', { name: 'Service' }))
+    expect(service.getAllByRole('listitem')).toHaveLength(3)
+    expect(service.queryByText('Service was slow')).toBeNull() // fifth most chosen
+
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(service.getAllByRole('listitem')).toHaveLength(5) // every option someone chose
+    expect(service.getByText('Service was slow')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show less feedback' }))
+    expect(service.getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('links the review count in the header down to the reviews, and keeps the name and the search', async () => {
+    renderProvider('mock-harborview-hostel', { state: { name: 'Harborview Hostel' } })
+    const link = await screen.findByRole('link', { name: '(128 reviews)' })
+    expect(link.getAttribute('href')).toBe(`${toProvider('mock-harborview-hostel')}?${SEARCH}#reviews`)
+
+    fireEvent.click(link)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Harborview Hostel' })).toBeTruthy()
+    expect((await screen.findByRole('region', { name: 'Reviews' })).id).toBe('reviews')
+  })
+
   it('says "No ratings yet" instead of 0 stars', async () => {
     renderProvider('mock-banana-leaf-homestay')
     expect(await screen.findAllByText('No ratings yet')).toHaveLength(2) // header and statistics

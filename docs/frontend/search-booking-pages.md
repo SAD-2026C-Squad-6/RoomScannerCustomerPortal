@@ -42,9 +42,9 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | UI | **ResultsLoading**, **ResultsEmpty**, **LoadMore** | The states in §5 | SearchResults |
 | Hook | **useSearchCriteria** | What the customer is typing and what was submitted; date checks; reads the search from the link and writes it there | SearchResults |
 | Hook | **useProviderSearch** | Runs the search, adds the next page, keeps the error; drops answers of an older search | SearchResults |
-| Hook | **useCities** | City list for the dropdown | SearchResults |
-| Service | **searchService** | `GET /cities`, `GET /search`; `toSearchParams` and `fromSearchParams` are the only place that knows the query fields | useCities, useProviderSearch |
-| Constants | **searchOptions** | Codes and labels of the filters | UI, hooks, utils |
+| Hook | **useCities** | The cities for the dropdown: Vietnam and Australia only, sorted. The shared `useAllCities` loads them | SearchResults |
+| Service | **searchService** | `GET /search`; `toSearchParams` and `fromSearchParams` are the only place that knows the query fields | useProviderSearch |
+| Constants | **searchOptions** | Codes and labels of the filters. Provider types and services come from `shared/config/`, because other modules show them too | UI, hooks, utils |
 
 ### 2.2 Booking module (exports `BookingPanel`, `BookingTable`) — built
 
@@ -71,18 +71,18 @@ states it shows. **Built** means the code is there: the first version from #45, 
 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
-| UI | **ProviderDetails** | Reads the search from the link, calls the two hooks, puts the four parts together | ProviderPage |
-| UI | **ProviderHeader** | Logo, name, type and city, overall rating (`RatingLabel`) and number of reviews, **Back to Search** | ProviderDetails |
-| UI | **RatingGrid**, **RatingGroup** | Overall average; Service, Friendliness and Room with the count and percentage of each feedback option | ProviderDetails |
-| UI | **RoomList**, **RoomRow** | Room name, "[n] rooms left", price per night, **View details**; **Show all rooms** after a filtered search | ProviderDetails |
-| UI | **ReviewList**, **ReviewCard** | The 4 newest reviews; **See all reviews** when there are more | ProviderDetails |
+| UI | **ProviderDetails** | Reads the search from the link, calls the two hooks, puts the four parts together: header on top, then rooms and reviews on the left and the ratings in a side panel on the right (one column on a phone: rooms, ratings, reviews) | ProviderPage |
+| UI | **ProviderHeader** | Without a box: logo in an arch, type and city, name, overall rating (`RatingLabel`) and number of reviews, which links down to the reviews; **Back to Search** | ProviderDetails |
+| UI | **RatingGrid**, **RatingGroup** | Side panel: overall average with stars; Service, Friendliness and Room, each with its average as a bar and its top 3 feedback options (count and percentage). **See all feedback** shows the rest in every group | ProviderDetails |
+| UI | **RoomList**, **RoomRow** | Room name, "[n] rooms left", price per night (large), **View details**; **Show all rooms** after a filtered search | ProviderDetails |
+| UI | **ReviewList**, **ReviewCard** | The 4 newest reviews as quotes with stars (`RatingStars`); **See all reviews** when there are more | ProviderDetails |
 | UI | **AllReviews** | Window with every loaded review and **Load more reviews** | ReviewList |
 | Hook | **useProviderRooms** | Loads the rooms for the search in the link | ProviderDetails |
 | Hook | **useProviderRatings** | Loads the statistics and the 20 newest reviews; adds the next 20, or starts again when the reviews changed | ProviderDetails |
 | Service | **providerService** | `GET /providers/{providerId}/rooms`, `GET /providers/{providerId}/rating-stats` | useProviderRooms, useProviderRatings |
 
 The statistics and reviews are part of this module, as in `CP-frontend-container.md` ("Rooms, rating stats, reviews").
-The Rating module (#46) keeps the review form and My reviews; no page uses its `RatingStats` placeholder any more.
+The Rating module (#46) keeps the review form and My reviews.
 
 ### 2.4 Room module (exports `RoomDetails`) — built
 
@@ -179,8 +179,10 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
   reload but not a shared link: the title is then "Accommodation provider" (§7, question 3).
 - **Ratings and reviews are one call.** It brings the 20 newest reviews: 4 are on the page, the others in the window.
   `commentsCursor` gets the next 20.
+- **Layout** (agreed with Nhat Anh on #145): rooms come first and the ratings sit beside them, like the booking panel on
+  the room page. The wireframe has the statistics above the rooms (§7).
 - **Guests:** `rating-stats` is only for signed-in customers (security plan §8, PR #49), so the page doesn't
-  call it for a guest. The rating box shows "Sign in to see ratings" with a link to `/login`, which brings the customer back
+  call it for a guest. The rating panel shows "Sign in to see ratings" with a link to `/login`, which brings the customer back
   to the same page. The header has no rating and the reviews box is hidden.
 - **Reviews that change while loading more:** `409 COMMENTS_CHANGED`. The list starts again from the first 20, so old and new
   reviews never mix (agreed with Team 11, team notes 13 Dec). A short message explains the jump.
@@ -254,7 +256,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Group | Actions |
 |---|---|
 | Pending and Active | **View**, and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
-| Not Reviewed | **View** + **Write review** (opens `/reviews`, #46) |
+| Not Reviewed | **View** + **Write review** (opens `/reviews/new?bookingRef=…`, #46) |
 | Past | **View**; a reviewed booking also has a "Reviewed" label |
 
 - `202` only means PP has been asked. The row shows "Cancellation requested" and the booking keeps its status until
@@ -355,6 +357,8 @@ and the states above.
   a customer chose is shown with its count and percentage, e.g. "77 (60%)", not only two (CP-RATING-M03, team notes).
 - **Premium discount** on the room page: not on the wireframe, but the contract sends it and `CP-frontend-container.md` asks
   for it.
+- **Provider page order** (#145): rooms first, the ratings in a side panel, and only the top 3 feedback options per group
+  until **See all feedback**. The wireframe stacks header, statistics, rooms and reviews, which made four boxes that looked alike.
 - **All reviews** opens as a window, like Booking details, so the customer stays on the provider page.
 
 **Questions**

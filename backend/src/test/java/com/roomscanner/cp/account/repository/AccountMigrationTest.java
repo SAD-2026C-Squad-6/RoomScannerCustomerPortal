@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -78,13 +78,21 @@ class AccountMigrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "email_normalized = 'Mixed@example.com'", "national_number = '12a'", "calling_code = '84'",
-            "activated_at = NULL", "password_hash = NULL", "password_hash = 'plaintext'",
-            "auth_method = 'SSO'", "role = 'OWNER'", "status = 'UNKNOWN'"
-    })
-    void invalidAccountChangesAreRejected(String change) {
-        reject("23514", "UPDATE account SET " + change + " WHERE account_id = ?", A1);
+    @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
+            email_normalized = 'Mixed@example.com' | ck_account_normalized_email
+            national_number = '12a'                | ck_account_national_number
+            calling_code = '84'                    | ck_account_calling_code
+            activated_at = NULL                    | ck_account_active_timestamp
+            password_hash = NULL                   | ck_account_method_password
+            password_hash = 'plaintext'            | ck_account_password_hash
+            auth_method = 'SSO'                    | ck_account_method_password
+            auth_method = 'UNKNOWN'                | ck_account_auth_method
+            auth_version = 0                       | ck_account_auth_version
+            role = 'OWNER'                         | ck_account_role
+            status = 'UNKNOWN'                     | ck_account_status
+            """)
+    void invalidAccountChangesAreRejected(String change, String constraint) {
+        rejectCheck(constraint, "UPDATE account SET " + change + " WHERE account_id = ?", A1);
     }
 
     @Test
@@ -113,6 +121,31 @@ class AccountMigrationTest {
         reject("23505", link, "second@example.com");
     }
 
+    private void insertUnlinkedGoogleAccount() {
+        jdbc.update("""
+                INSERT INTO account (email_normalized, calling_code, national_number, auth_method, role, status, activated_at)
+                VALUES ('one@example.com', '+84', '910003', 'SSO', 'CUSTOMER', 'ACTIVE', now())
+                """);
+    }
+
+    private static final String LINK = """
+            INSERT INTO sso_identity (account_id, provider, provider_subject, email_at_link)
+            SELECT account_id, ?, ?, email_normalized FROM account WHERE email_normalized='one@example.com'
+            """;
+
+    @Test
+    void onlyOneIdentityPerAccountEvenForDistinctSubjects() {
+        insertUnlinkedGoogleAccount();
+        assertThat(jdbc.update(LINK, "GOOGLE", "first")).isOne();
+        reject("23505", LINK, "GOOGLE", "second");
+    }
+
+    @Test
+    void ssoRequiresGoogle() {
+        insertUnlinkedGoogleAccount();
+        rejectCheck("ck_sso_identity_google", LINK, "OTHER", "first");
+    }
+
     @Test
     void multipleActivationLinksMayExistButEachHashIsUnique() {
         String issue = """
@@ -126,7 +159,7 @@ class AccountMigrationTest {
 
     @Test
     void activationMustExpireAfterCreation() {
-        reject("23514", """
+        rejectCheck("ck_activation_token_expiry", """
                 INSERT INTO activation_token (account_id, token_hash, expires_at)
                 VALUES (?, sha256('a'), now())
                 """, A1);
@@ -134,10 +167,50 @@ class AccountMigrationTest {
 
     @Test
     void wrongLengthActivationDigestIsRejected() {
-        reject("23514", """
+        rejectCheck("ck_activation_token_digest", """
                 INSERT INTO activation_token (account_id, token_hash, expires_at)
                 VALUES (?, 'short-code', now() + interval '24 hours')
                 """, A1);
+    }
+
+    @Test
+    void refreshDigestMustBeExactly32Bytes() {
+        rejectCheck("ck_refresh_token_digest", """
+                INSERT INTO refresh_token(account_id, family_id, token_hash, expires_at)
+                VALUES (?, gen_random_uuid(), ?, now() + interval '7 days')
+                """, A1, new byte[31]);
+    }
+
+    @Test
+    void aTokenCannotReplaceItselfEvenAfterRevocation() {
+        UUID id = issueAndRevoke(UUID.randomUUID());
+        rejectCheck("ck_refresh_token_rotation", "UPDATE refresh_token SET replaced_by_id=? WHERE refresh_token_id=?", id, id);
+    }
+
+    @Test
+    void aLiveTokenCannotPointToASuccessor() {
+        // Use a revoked sibling, so the FK and unique live-family index both allow the proposed link.
+        UUID family = UUID.randomUUID();
+        UUID other = issueAndRevoke(family);
+        UUID live = issueRefresh(family);
+        rejectCheck("ck_refresh_token_rotation", "UPDATE refresh_token SET replaced_by_id=? WHERE refresh_token_id=?", other, live);
+    }
+
+    @Test
+    void refreshMustExpireAfterIssue() {
+        rejectCheck("ck_refresh_token_expiry", """
+                INSERT INTO refresh_token(account_id, family_id, token_hash, expires_at)
+                VALUES (?, gen_random_uuid(), sha256('test'), now())
+                """, A1);
+    }
+
+    private void rejectCheck(String constraint, String sql, Object... args) {
+        assertThatThrownBy(() -> jdbc.update(sql, args))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .rootCause().isInstanceOfSatisfying(SQLException.class, failure -> {
+                    assertThat(failure.getSQLState()).isEqualTo("23514");
+                    assertThat(failure.getMessage()).contains("\"" + constraint + "\"");
+                });
     }
 
     @Test
