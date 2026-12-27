@@ -40,11 +40,15 @@ export function PaymentResult() {
       detail: failure.detail && `Reason from the payment provider: ${failure.detail}`,
       actions: [isHoldOver ? backToRoom : { label: 'Try again', onClick: () => pay(), disabled: isStarting }],
     },
+    checking: { isBusy: true, title: 'Checking your payment…' },
+    // The customer left Stripe's page and the payment is still open. It may also be a payment Stripe has not
+    // reported yet, so nothing here says that nothing was charged.
     cancelled: {
-      title: 'Payment cancelled',
-      message: 'You left the payment page. Nothing was charged.',
+      title: 'You left the payment page',
+      message: "We haven't received a payment for this booking yet.",
       actions: [
         { label: 'Back to payment', onClick: () => pay({ isSameAttempt: true }), disabled: isStarting },
+        { label: 'Check again', onClick: checkAgain },
         backToRoom,
         { label: 'Cancel booking', onClick: cancelBooking },
       ],

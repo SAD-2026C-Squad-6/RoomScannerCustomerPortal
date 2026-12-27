@@ -142,17 +142,21 @@ GET /orders/{orderId}
 - Every **2 s** for the first 30 s, then every **5 s**, for at most **2 minutes**.
 - Stops as soon as `paymentStatus` is `SUCCEEDED` or `FAILED`.
 - **Pauses while the tab is hidden** (`visibilitychange`), and asks **once** when the tab is shown again.
-- With `cancelled=true` it does not ask at all.
+- With `cancelled=true` it asks **once** (no schedule): the customer left Stripe's page, so nothing is on its way. While it
+  waits the page says "Checking your payment…". `SUCCEEDED`, `FAILED`, `NOT_STARTED` and `404` show their usual
+  states; only `PENDING` shows state 4. **Check again** on state 4 asks once more. The Premium result does the same with
+  `GET /subscriptions/me`.
 - After 2 minutes it stops and shows state 5 with **Check again** (which asks once and restarts the schedule).
 
 ### 3.4 Retry buttons (`usePaymentCheckout`)
 
 | Button | State | Key | Result |
 |---|---|---|---|
-| **Back to payment** | 4 Cancelled | **same** key | The same open Stripe page |
+| **Back to payment** | 4 Left Stripe's page | **same** key | The same open Stripe page |
+| **Check again** | 4 Left Stripe's page | — | Asks the backend once more; a payment that has arrived shows as state 2 |
 | **Try again** | 3 Failed | **new** key | A new attempt. For a booking, shown only while `expiresAt` is in the future (decision 3, §7) |
-| **Back to room** | 4 Cancelled | — | Opens `bookingDraft.roomLink`; the draft stays until it expires |
-| **Cancel booking** | 4 Cancelled | — | Clears the draft and opens the room page (`roomLink`, read before clearing); no backend call (decision 1, §7) |
+| **Back to room** | 4 Left Stripe's page | — | Opens `bookingDraft.roomLink`; the draft stays until it expires |
+| **Cancel booking** | 4 Left Stripe's page | — | Clears the draft and opens the room page (`roomLink`, read before clearing); no backend call (decision 1, §7) |
 
 ---
 
@@ -163,7 +167,7 @@ GET /orders/{orderId}
 | 1 | Processing | `PENDING` / `PENDING_PAYMENT`, < 2 min | Spinner, "Confirming your payment… This can take a few seconds." | — |
 | 2 | Success | `SUCCEEDED` / `PAID` | Booking: "Payment received. Booking request sent to the hotel. You'll get a notification when the hotel confirms." + summary · Premium: "Premium activated · active until [date]" | **View my bookings** · **Go to events** |
 | 3 | Failed | `FAILED` | Red alert "Payment failed" with the reason in plain words, and the exact `failureReason` in small text (CP-MONEY-M01). A card reported lost, stolen or used for fraud only shows `card_declined`, as Stripe asks. Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
-| 4 | Cancelled on Stripe | `cancelled=true` | "Payment cancelled. You left the payment page. Nothing was charged." + summary | **Back to payment**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3) |
+| 4 | Left Stripe's page | `cancelled=true` and the backend still answers `PENDING` / `PENDING_PAYMENT` (until it answers: "Checking your payment…") | "You left the payment page. We haven't received a payment for this booking yet." (Premium: "…for your Premium yet.") + summary. It never says "Nothing was charged": the payment may be one Stripe has not reported yet | **Back to payment**, **Check again**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3), **Check again** |
 | 5 | Still processing | still pending after 2 min | "We're still confirming your payment." | **Check again** |
 
 **`NOT_STARTED`** (a booking's result link was opened before paying): the page does not poll. It shows "This booking has not been paid yet." and **Go to payment**, which opens `/payment`.
@@ -289,7 +293,8 @@ Checked on `dev` (27 Dec), Harborview Single/Twin:
 | Paid | `POST /orders` 201 → `POST /payments` 201 → `GET /orders/{orderId}` `PENDING`, then `SUCCEEDED` | 1 → 2 "Payment received" |
 | Declined (`CP_PAYMENT_STUB_OUTCOME=FAILED`) | the same, then `FAILED` `card_declined: insufficient_funds` | 1 → 3 "Payment failed", Try again |
 | Page expired (made in the database: reason `checkout_expired`, price hold in the past) | `FAILED` `checkout_expired` | 3 "The payment page has expired. Your price hold has expired.", Back to room |
-| Back from Stripe with `cancelled=true` | nothing asked | "Payment cancelled" |
+| Back from Stripe with `cancelled=true` (#183) | `GET /orders/{orderId}` once: `PENDING` | 4 "You left the payment page", Back to payment, Check again |
+| The same after the page expired (28 Dec, Stripe test mode) | `GET /orders/{orderId}` once: `FAILED` `checkout_expired` | 3 "The payment page has expired." |
 
 The normal stack, without `dev`, has no test accounts and sends payments to the real Stripe (keys in `infra/.env`). For test accounts
 together with the real Stripe, use the [full setup](../setup/full-stack.md).
@@ -300,13 +305,13 @@ together with the real Stripe, use the [full setup](../setup/full-stack.md).
 
 | # | Topic | Status |
 |---|---|---|
-| 1 | "Cancel booking" on the Cancelled state | **Decided** (Ngọc Tài, 15 Dec) |
+| 1 | "Cancel booking" on state 4 (left Stripe's page) | **Decided** (Ngọc Tài, 15 Dec) |
 | 2 | Signed out after Stripe | **Decided** by #40 (PR #49, merged) |
 | 3 | "Try again" for an expired booking | **Decided** |
 
-1. **"Cancel booking" on the Cancelled state (wireframe §07, state 4). Decided.** The contract has no call to cancel a
-   DRAFT order (`POST /orders/{orderId}/cancel` is for a booking PP has accepted), and none is needed: nothing was
-   charged and PP has no booking yet. The button clears the draft and returns to the room page; the DRAFT order
+1. **"Cancel booking" on state 4, left Stripe's page (wireframe §07). Decided.** The contract has no call to cancel a
+   DRAFT order (`POST /orders/{orderId}/cancel` is for a booking PP has accepted), and none is needed: state 4 shows only
+   while the backend has no payment for the order (`PENDING`), and PP has no booking yet. The button clears the draft and returns to the room page; the DRAFT order
    expires by itself at `expiresAt`.
 2. **Signed out after Stripe. Decided by #40.** The refresh token is kept in an HttpOnly cookie (PR #49), so the
    session survives the full page load on the way back from Stripe: on start the app refreshes once from the cookie,

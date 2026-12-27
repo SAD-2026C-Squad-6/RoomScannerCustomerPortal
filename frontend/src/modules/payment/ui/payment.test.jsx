@@ -174,16 +174,22 @@ describe('PaymentResult', () => {
     expect(screen.getByRole('link', { name: 'Back to room' })).toBeTruthy()
   })
 
-  it('asks once after "cancelled", goes back to the same payment, or drops the booking', async () => {
+  it('asks once after "cancelled": still PENDING goes back to the same payment, asks again, or drops the booking', async () => {
     const calls = answerWith({})
     saveDraft(MOCK_ORDER_IDS.success)
     sessionStorage.setItem(`payment.attempt.${MOCK_ORDER_IDS.success}`, 'key-1')
     const router = renderAt(resultOf(MOCK_ORDER_IDS.success, '&cancelled=true'))
-    await title('Payment cancelled')
+    await title('Checking your payment…')
+    await title('You left the payment page')
+    expect(screen.getByText("We haven't received a payment for this booking yet.")).toBeTruthy()
+    expect(screen.queryByText(/Nothing was charged/)).toBeNull()
     press('Back to payment')
     await vi.waitFor(() => expect(goToStripe).toHaveBeenCalled())
     expect(keyOf(MOCK_ORDER_IDS.success)).toBe('key-1')
     expect(calls).toHaveLength(1)
+    press('Check again')
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    expect(screen.getByRole('link', { name: 'Back to room' })).toBeTruthy()
 
     press('Cancel booking')
     expect(await screen.findByText('Another page')).toBeTruthy()
@@ -197,13 +203,29 @@ describe('PaymentResult', () => {
     renderAt(resultOf('o-3', '&cancelled=true'))
     await title('Payment failed')
     expect(screen.getByRole('alert').textContent).toContain('The payment page has expired. Please try again.')
-    expect(screen.queryByRole('heading', { name: 'Payment cancelled' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'You left the payment page' })).toBeNull()
     cleanup()
 
     answerWith({ paymentStatus: 'SUCCEEDED' })
     renderAt(resultOf('o-3', '&cancelled=true'))
     await title('Payment received')
     expect(useBookingDraftStore.getState().draft).toBeNull()
+  })
+
+  it('after "cancelled" shows the usual panels for a booking never paid, a missing one, or no answer', async () => {
+    renderAt(resultOf('never-paid', '&cancelled=true'))
+    await title('This booking has not been paid yet')
+    cleanup()
+    renderAt(resultOf(MOCK_ORDER_IDS.missing, '&cancelled=true'))
+    await title("We couldn't find this booking")
+    cleanup()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    server.use(http.get(`${API_BASE_URL}/orders/:orderId`, () => HttpResponse.json({ code: 'INTERNAL' }, { status: 500 })))
+    renderAt(resultOf('o-4', '&cancelled=true'))
+    await title('Checking your payment…')
+    for (let second = 0; second < 130; second += 1) await pass(1_000)
+    await title("We're still confirming your payment")
+    expect(screen.queryByText(/Nothing was charged/)).toBeNull()
   })
 
   it('does not wait for a booking that was never paid, or that does not exist', async () => {
