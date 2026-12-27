@@ -27,13 +27,16 @@ public class ShardDirectory {
     private final JdbcTemplate core;
     private final String user;
     private final String password;
+    private final boolean seed;
     private final Map<Integer, Pool> pools = new ConcurrentHashMap<>();
 
     public ShardDirectory(JdbcTemplate core, @Value("${REVIEW_DB_USER}") String user,
-                          @Value("${REVIEW_DB_PASSWORD}") String password) {
+                          @Value("${REVIEW_DB_PASSWORD}") String password,
+                          @Value("${cp.review.seed:false}") boolean seed) {
         this.core = core;
         this.user = user;
         this.password = password;
+        this.seed = seed;
     }
 
     private record Endpoint(int number, String host, int port, String database) {}
@@ -99,12 +102,25 @@ public class ShardDirectory {
         config.setInitializationFailTimeout(-1);
         var source = new HikariDataSource(config);
         try {
-            Flyway.configure().dataSource(source).locations("classpath:db/migration/review-shard").load().migrate();
+            migrate(source, endpoint.number());
             return new Pool(endpoint, source, new JdbcTemplate(source));
         } catch (RuntimeException failure) {
             source.close();
             throw unavailable();
         }
+    }
+
+    /** Creates the tables. With cp.review.seed on, it also loads the test reviews (#138) that belong to this shard. */
+    private void migrate(HikariDataSource source, int shard) {
+        var flyway = Flyway.configure().dataSource(source)
+                .locations("classpath:db/migration/review-shard")
+                // As in application.yml: a shard with test reviews also opens when the test data is switched off.
+                .ignoreMigrationPatterns("*:future", "repeatable:missing");
+        if (seed) {
+            flyway.locations("classpath:db/migration/review-shard", "classpath:db/seed/review-shard")
+                    .placeholders(Map.of("shard", String.valueOf(shard)));
+        }
+        flyway.load().migrate();
     }
 
     private static ReviewReadException unavailable() { return new ReviewReadException(REVIEW_READ_UNAVAILABLE); }
