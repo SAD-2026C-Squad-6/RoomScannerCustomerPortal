@@ -190,9 +190,13 @@ class ReviewFlowTest {
         List<Review> rows = new ArrayList<>();
         for (int i = 0; i < 22; i++) {
             Review saved = add(i % 2 == 0 ? A : B, "page-" + i, 5, "original", 5);
-            assertThat(index.owned(OWNER, saved.reviewId()).orElseThrow().createdAt()).isEqualTo(saved.createdAt());
             rows.add(saved);
         }
+        // The scheduled relay can own an outbox row when the immediate flush uses SKIP LOCKED.
+        // Wait for the projections before changing their timestamps to exercise pagination.
+        org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                rows.forEach(row -> assertThat(index.owned(OWNER, row.reviewId()))
+                        .hasValueSatisfying(entry -> assertThat(entry.createdAt()).isEqualTo(row.createdAt()))));
         // Force opposite UUID/time orders, with a tie at positions 20 and 21.
         rows.sort(Comparator.comparing(r -> r.reviewId().toString()));
         for (int i = 0; i < rows.size(); i++) {
@@ -207,7 +211,9 @@ class ReviewFlowTest {
         var first = reviews.mine(OWNER, null);
         assertThat(first.items()).hasSize(20);
         assertThat(first.nextCursor()).isNotBlank();
-        add(B, "newer", 5, "new", 5);
+        var newer = add(B, "newer", 5, "new", 5);
+        org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertThat(index.owned(OWNER, newer.reviewId())).isPresent());
         var second = reviews.mine(OWNER, first.nextCursor());
         assertThat(second.nextCursor()).isNull();
         var received = new ArrayList<>(first.items());
