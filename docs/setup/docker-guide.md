@@ -381,11 +381,12 @@ curl http://127.0.0.1:8099/fake/state           # the modes and what it has save
   (PENDING, then SUCCEEDED 5 s later; `?payout=fail` makes it FAILED). A customer's cancel and a refused paid order
   (`createError`, sold out, expired quote) get their outcome and payouts too. Every outcome keyed by `cpOrderId` is
   sent again with the same `messageId` until CP answers on `cp.responses` (5 s, then 1 / 3 / 9 s, then every 60 s
-  for an hour); `/fake/state` lists the ones still waiting and the last 50 messages.
+  for an hour); `/fake/state` lists the ones still waiting, the ones CP refused (`refused`, with its error, for
+  example `NOT_FOUND` for an order CP doesn't have; these are not sent again) and the last 50 messages.
 - **Tests by hand:** with `?receptionist=manual`, `POST /fake/bookings/{bookingRef}/confirm` or `/reject`.
   `POST /fake/outcomes/{outcomeId}/resend` (CP must answer `duplicate: true`),
   `/fake/outcomes/{cpOrderId}/old-version?part=booking` (or `payout`: CP must ignore it) and
-  `/fake/outcomes/{cpOrderId}/out-of-order` (a confirmed booking: payout v4 first, then the cancellation v3).
+  `/fake/outcomes/{cpOrderId}/out-of-order` (a confirmed booking: payout v4 first, then the cancellation v3, only if CP recorded the payout).
 - **Rating requests to CP:** `POST "/fake/rating-stats?providerId=a0000000-0000-4000-8000-000000000001&commentsLimit=5&allPages=true"`
   or `?count=50` for 50 providers at once (overall only). CP's reply shows in `/fake/state` under `ratingRequests`.
 - **Only the local broker:** it stops at start-up with any other broker address (also one set only for the consumer,

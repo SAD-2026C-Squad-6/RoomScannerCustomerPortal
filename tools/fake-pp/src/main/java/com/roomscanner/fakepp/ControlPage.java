@@ -63,6 +63,7 @@ class ControlPage {
         state.put("heldBookings", stock.heldCount());
         state.put("bookings", bookings.all().size());
         state.put("unacknowledged", outbox.unacknowledged());
+        state.put("refused", outbox.refused());
         state.put("ratingRequests", ratings.recent());
         state.put("lastMessages", outbox.journal());
         return state;

@@ -49,14 +49,19 @@ class EventSuggestions {
     }
 
     Notification suggest(Favorited request) {
-        if (request.eventId() == null || request.eventId().isBlank()) {
-            throw PartnerFailure.invalid("eventId is required.");
+        required(request.eventId(), "eventId");
+        required(request.cityId(), "cityId");
+        required(request.customerId(), "customerId");
+        EventInfo event = request.event();
+        if (event == null) {
+            throw PartnerFailure.invalid("event", "required", "event is required.");
         }
-        if (request.cityId() == null || request.cityId().isBlank()) {
-            throw PartnerFailure.invalid("cityId is required.");
-        }
+        required(event.name(), "event.name");
+        required(event.location(), "event.location");
+        required(event.startsAt(), "event.startsAt");
+        required(event.endsAt(), "event.endsAt");
         if (fixtures.city(request.cityId()).isEmpty()) {
-            throw PartnerFailure.invalid("PP doesn't know this city.");
+            throw PartnerFailure.invalid("cityId", "unknown_city", "PP doesn't know this city.");
         }
         List<Suggestion> best = modes.emptyResults() ? List.of() : fixtures.providers().stream()
                 .filter(p -> p.cityId().equals(request.cityId()))
@@ -66,6 +71,12 @@ class EventSuggestions {
                 .toList();
         return new Notification(request.eventId(), request.cityId(), request.event(), best,
                 "/search?cityId=" + request.cityId());
+    }
+
+    private static void required(Object value, String field) {
+        if (value == null || value instanceof String text && text.isBlank()) {
+            throw PartnerFailure.invalid(field, "required", field + " is required.");
+        }
     }
 
     private static Suggestion suggestion(Provider provider) {

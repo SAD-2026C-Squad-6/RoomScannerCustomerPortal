@@ -235,25 +235,29 @@ class Bookings {
         if (request.reason() != null && request.reason().length() > 500) {
             throw PartnerFailure.invalid("reason", "too_long", "reason is at most 500 characters.");
         }
-        if ("CANCELLED".equals(booking.status)) {
-            return booking.cancellation(); // already cancelled: the same answer again, nothing changes
-        }
-        if (!booking.active()) {
-            throw PartnerFailure.invalid("bookingRef", "not_cancellable", "This booking can't be cancelled.");
-        }
-        if (!today(booking).isBefore(booking.checkIn)) {
-            throw new PartnerFailure("CANCELLATION_CLOSED", "The first stay day has started.");
-        }
+        Cancellation cancelled;
+        // Checks and change under the booking's lock, the one the receptionist takes too: a booking is cancelled once,
+        // with one payout and its rooms freed once, even if both cancel at the same moment.
         synchronized (booking) {
+            if ("CANCELLED".equals(booking.status)) {
+                return booking.cancellation(); // already cancelled: the same answer again, nothing changes
+            }
+            if (!booking.active()) {
+                throw PartnerFailure.invalid("bookingRef", "not_cancellable", "This booking can't be cancelled.");
+            }
+            if (!today(booking).isBefore(booking.checkIn)) {
+                throw new PartnerFailure("CANCELLATION_CLOSED", "The first stay day has started.");
+            }
             booking.status = "CANCELLED";
             booking.version = booking.next(); // the reply carries the pending payout too (7e)
             booking.cancelledBy = "CUSTOMER";
             booking.cancelledAt = clock.instant();
             booking.payout = new ReturnPayout(null, "PENDING", booking.paid, null);
             stock.release(booking.held());
+            cancelled = booking.cancellation();
         }
         news.cancelledByCustomer(booking);
-        return booking.cancellation();
+        return cancelled;
     }
 
     // ---- booking.eligibility.get

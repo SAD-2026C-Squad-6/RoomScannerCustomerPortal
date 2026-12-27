@@ -76,12 +76,16 @@ class Envelope {
         return message.toString();
     }
 
-    String failure(Request request, String operation, String code, String text) {
+    /** A refusal under another operation name: {@code event.favorited} is refused by an {@code event.notification}. */
+    String failure(Request request, String operation, PartnerFailure refusal) {
         ObjectNode message = envelope("fake-" + UUID.randomUUID(), request.correlationId(), operation).put("ok", false);
         message.putNull("data");
         ObjectNode error = message.putObject("error");
-        error.put("code", code).put("message", text);
-        error.putArray("details");
+        error.put("code", refusal.code()).put("message", refusal.getMessage());
+        ArrayNode details = error.putArray("details");
+        for (PartnerFailure.Detail detail : refusal.details()) {
+            details.addObject().put("field", detail.field()).put("issue", detail.issue());
+        }
         return message.toString();
     }
 
@@ -97,15 +101,7 @@ class Envelope {
     }
 
     String failure(Request request, PartnerFailure refusal) {
-        ObjectNode message = replyTo(request, false);
-        message.putNull("data");
-        ObjectNode error = message.putObject("error");
-        error.put("code", refusal.code()).put("message", refusal.getMessage());
-        ArrayNode details = error.putArray("details");
-        for (PartnerFailure.Detail detail : refusal.details()) {
-            details.addObject().put("field", detail.field()).put("issue", detail.issue());
-        }
-        return message.toString();
+        return failure(request, request.operation(), refusal);
     }
 
     <T> T body(Request request, Class<T> type) {

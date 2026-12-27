@@ -186,9 +186,16 @@ class Outcomes implements BookingNews, DisposableBean {
         Thread.ofVirtual().start(() -> {
             sendPayout(pending);
             try {
-                if (publisher.awaitAck(pending.outcomeId(), Duration.ofSeconds(30)).isEmpty()) {
+                Optional<Publisher.Ack> ack = publisher.awaitAck(pending.outcomeId(), Duration.ofSeconds(30));
+                if (ack.isEmpty()) {
                     log.warn("FAKE PP: FAILED: no acknowledgement for payout v{}, the cancellation v{} is not sent",
                             pending.version(), cancelled.version());
+                    return;
+                }
+                if (!ack.get().recorded()) {
+                    // The test needs CP to have taken the newer payout first (plan §5).
+                    log.warn("FAKE PP: FAILED: CP did not record payout v{} ({}), the cancellation v{} is not sent",
+                            pending.version(), ack.get().answer(), cancelled.version());
                     return;
                 }
             } catch (InterruptedException e) {

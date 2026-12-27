@@ -116,12 +116,12 @@ class Outbox implements Publisher, DisposableBean {
     }
 
     @Override
-    public Optional<Object> awaitAck(String outcomeId, Duration wait) throws InterruptedException {
+    public Optional<Ack> awaitAck(String outcomeId, Duration wait) throws InterruptedException {
         Sent sent = outcomes.get(outcomeId);
         if (sent == null || !sent.acknowledged.await(wait.toMillis(), TimeUnit.MILLISECONDS)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(sent.answer);
+        return Optional.of(new Ack("ACKNOWLEDGED".equals(sent.state), sent.answer));
     }
 
     /** CP's answer on cp.responses to one of our outcomes. False when it isn't one of ours. */
@@ -133,7 +133,14 @@ class Outbox implements Publisher, DisposableBean {
         sent.answer = answer;
         sent.state = ok ? "ACKNOWLEDGED" : "REFUSED";
         sent.acknowledged.countDown();
-        note("in acknowledgement of " + correlationId + ": " + answer);
+        if (ok) {
+            log.info("FAKE PP: CP acknowledged {} {}: {}", sent.operation, correlationId, answer);
+            note("in acknowledgement of " + correlationId + ": " + answer);
+        } else {
+            // Not resent: CP answered, and the same message would be refused again. Shown in /fake/state.
+            log.warn("FAKE PP: CP REFUSED {} {}: {}", sent.operation, correlationId, answer);
+            note("in REFUSED " + correlationId + ": " + answer);
+        }
         return true;
     }
 
@@ -148,6 +155,23 @@ class Outbox implements Publisher, DisposableBean {
                 row.put("cpOrderId", sent.key);
                 row.put("state", sent.state);
                 row.put("sends", sent.sends);
+                list.add(row);
+            }
+        }
+        return list;
+    }
+
+    /** The outcomes CP answered with {@code ok: false}, with its error (for example NOT_FOUND for an unknown order). */
+    List<Map<String, Object>> refused() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Sent sent : outcomes.values()) {
+            if ("REFUSED".equals(sent.state)) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("outcomeId", sent.outcomeId);
+                row.put("operation", sent.operation);
+                row.put("cpOrderId", sent.key);
+                row.put("state", sent.state);
+                row.put("error", sent.answer);
                 list.add(row);
             }
         }

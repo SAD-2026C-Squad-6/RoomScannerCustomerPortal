@@ -67,8 +67,13 @@ class Requests {
                 return new Handled(request, Optional.of(saved.reply()), true, saved.topic(), saved.key());
             }
             log.warn("FAKE PP: messageId {} reused with a different body", request.messageId());
-            return new Handled(request, Optional.of(envelope.failure(request, "INVALID_REQUEST",
-                    "messageId reused with a different body")), true, saved.topic(), saved.key());
+            // It goes where the first answer went, under that answer's name: on cp.events only event.notification (5c).
+            String operation = EventSuggestions.TOPIC.equals(saved.topic()) ? EventSuggestions.OPERATION
+                    : request.operation();
+            PartnerFailure reused = PartnerFailure.invalid("messageId", "reused_with_different_body",
+                    "messageId reused with a different body");
+            return new Handled(request, Optional.of(envelope.failure(request, operation, reused)), true,
+                    saved.topic(), saved.key());
         }
         boolean repeat = !seen.add(request.messageId());
         Saved answered = EVENT_FAVORITED.equals(request.operation()) ? notify(request)
@@ -100,7 +105,7 @@ class Requests {
             reply = envelope.reply(request, EventSuggestions.OPERATION,
                     events.suggest(envelope.body(request, EventSuggestions.Favorited.class)));
         } catch (PartnerFailure e) {
-            reply = envelope.failure(request, EventSuggestions.OPERATION, e.code(), e.getMessage());
+            reply = envelope.failure(request, EventSuggestions.OPERATION, e);
         }
         return new Saved(request.operation(), request.data(), reply, EventSuggestions.TOPIC,
                 eventId == null || eventId.isBlank() ? request.correlationId() : eventId);

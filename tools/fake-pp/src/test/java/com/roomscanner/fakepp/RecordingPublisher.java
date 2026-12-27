@@ -5,13 +5,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Keeps what would go to Kafka, and acknowledges every outcome at once. */
+/** Keeps what would go to Kafka, and answers every outcome at once (recorded, unless a test sets {@link #ack}). */
 class RecordingPublisher implements Publisher {
 
     record Message(String topic, String key, String operation, String id, Object data) {
     }
 
     final List<Message> sent = new CopyOnWriteArrayList<>();
+    /** What CP answers every outcome; a test can change it. */
+    volatile Ack ack = new Ack(true, TestData.JSON.readTree("{\"recorded\":true,\"duplicate\":false}"));
 
     @Override
     public void outcome(String topic, String cpOrderId, String operation, String outcomeId, Object data) {
@@ -31,8 +33,8 @@ class RecordingPublisher implements Publisher {
     }
 
     @Override
-    public Optional<Object> awaitAck(String outcomeId, Duration wait) {
-        return Optional.of("recorded");
+    public Optional<Ack> awaitAck(String outcomeId, Duration wait) {
+        return Optional.ofNullable(ack);
     }
 
     /** Waits for the background timers until {@code count} messages were sent. */

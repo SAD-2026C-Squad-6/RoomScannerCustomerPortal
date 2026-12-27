@@ -19,6 +19,15 @@ interface Publisher {
     /** Sends a sent outcome again, with the same {@code messageId}. False when there is no such outcome. */
     boolean resend(String outcomeId);
 
-    /** Waits for CP's acknowledgement of an outcome: its data, or empty after the wait. */
-    Optional<Object> awaitAck(String outcomeId, Duration wait) throws InterruptedException;
+    /** CP's answer to an outcome: {@code ok} and its data, or its error when CP refused it. */
+    record Ack(boolean ok, Object answer) {
+
+        /** CP took it: {@code ok: true} with {@code recorded: true} (7e). */
+        boolean recorded() {
+            return ok && answer instanceof tools.jackson.databind.JsonNode data && data.path("recorded").asBoolean(false);
+        }
+    }
+
+    /** Waits for CP's answer to an outcome, or empty after the wait. */
+    Optional<Ack> awaitAck(String outcomeId, Duration wait) throws InterruptedException;
 }

@@ -179,12 +179,33 @@ class FakePpKafkaTest {
     }
 
     @Test
+    void anOutcomeCpRefusesIsShownWithItsErrorAndNotSentAgain() throws Exception {
+        String outcomeId = "out_fake_refused01";
+        outbox.outcome(Outcomes.BOOKING_TOPIC, "no-such-order", Outcomes.BOOKING_OPERATION, outcomeId,
+                java.util.Map.of("outcomeId", outcomeId, "cpOrderId", "no-such-order"));
+        String refusal = """
+                {"schemaVersion":"1.0","messageId":"%s","correlationId":"%s","operation":"booking.outcome.record",
+                 "source":"sea:cp","target":"sea:pp","sentAt":"2027-01-10T00:00:00Z","ok":false,"data":null,
+                 "error":{"code":"NOT_FOUND","message":"No CP order with this cpOrderId.","details":[]}}"""
+                .formatted(UUID.randomUUID(), outcomeId);
+
+        kafka.send(ResponseListener.TOPIC, "no-such-order", refusal).get(10, TimeUnit.SECONDS);
+
+        await(() -> outbox.refused().stream().anyMatch(row -> outcomeId.equals(row.get("outcomeId"))));
+        assertThat(outbox.refused().stream().filter(row -> outcomeId.equals(row.get("outcomeId"))).findFirst()
+                .orElseThrow().get("error").toString()).contains("NOT_FOUND");
+        assertThat(outbox.unacknowledged()).noneMatch(row -> outcomeId.equals(row.get("outcomeId")));
+    }
+
+    @Test
     void anEventFavoritedIsAnsweredOnCpEventsKeyedByTheEvent() throws Exception {
         listen(EventSuggestions.TOPIC);
         String correlationId = UUID.randomUUID().toString();
 
         kafka.send(RequestListener.REQUESTS, "evt_9", RequestsTest.request(UUID.randomUUID().toString(),
-                correlationId, "event.favorited", "{\"eventId\":\"evt_9\",\"cityId\":\"VN-HCM\"}"))
+                correlationId, "event.favorited", """
+                        {"eventId":"evt_9","cityId":"VN-HCM","customerId":"u1","event":{"name":"Test festival",
+                         "location":"District 1","startsAt":"2027-01-20T10:00:00Z","endsAt":"2027-01-21T10:00:00Z"}}"""))
                 .get(10, TimeUnit.SECONDS);
         ConsumerRecord<String, String> notification = next(Duration.ofSeconds(30));
 

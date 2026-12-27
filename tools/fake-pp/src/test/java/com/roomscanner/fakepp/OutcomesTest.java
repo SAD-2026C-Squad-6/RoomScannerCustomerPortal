@@ -160,6 +160,67 @@ class OutcomesTest {
     }
 
     @Test
+    void outOfOrderStopsWhenCpDoesNotRecordThePayout() throws Exception {
+        publisher.ack = new Publisher.Ack(false, TestData.JSON.readTree("{\"code\":\"NOT_FOUND\"}"));
+
+        outcomes.outOfOrder(bookings.find("bkg_seed_b07").orElseThrow());
+        publisher.await(1);
+        Thread.sleep(200);
+
+        assertThat(publisher.sent).hasSize(1);
+        assertThat(publisher.sent.getFirst().topic()).isEqualTo("payout.status");
+    }
+
+    @Test
+    void aCustomerAndTheReceptionistCancellingAtOnceCancelOnce() throws Exception {
+        modes.setReceptionist("manual");
+        for (int i = 0; i < 20; i++) {
+            LocalDate in = D.plusDays(5 + 2L * i);
+            Fixtures.Room room = bookings.room(YARRA, YARRA_DOUBLE);
+            int before = stock.roomsLeft(room, in, in.plusDays(2));
+            // Two equal bookings: freeing the rooms twice would free the other one's too.
+            Booking first = book("race-a-" + i, in);
+            book("race-b-" + i, in);
+            outcomes.confirm(first);
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            Thread customer = Thread.ofVirtual().start(() -> {
+                await(go);
+                bookings.cancel(new CancelRequest(first.bookingRef, first.cpOrderId, LIV, null));
+            });
+            Thread receptionist = Thread.ofVirtual().start(() -> {
+                await(go);
+                try {
+                    outcomes.reject(first);
+                } catch (IllegalStateException alreadyCancelled) {
+                    // the customer was first
+                }
+            });
+            go.countDown();
+            customer.join();
+            receptionist.join();
+
+            assertThat(first.status).isEqualTo("CANCELLED");
+            assertThat(stock.roomsLeft(room, in, in.plusDays(2))).as("run %d", i).isEqualTo(before - 1);
+        }
+    }
+
+    private Booking book(String orderId, LocalDate in) {
+        Quote quote = catalogue.quote(new QuoteRequest(LIV, "STANDARD", YARRA, YARRA_DOUBLE, 1, 2, 0, in,
+                in.plusDays(2)));
+        CreateRequest request = new CreateRequest(orderId, quote.quoteId(), LIV, "STANDARD", YARRA_DOUBLE, 1, 2, 0, in,
+                in.plusDays(2), new Payment("pi_" + orderId, quote.price().total(), TestData.NOW));
+        return bookings.find(bookings.create(request).bookingRef()).orElseThrow();
+    }
+
+    private static void await(java.util.concurrent.CountDownLatch go) {
+        try {
+            go.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Test
     void anOldVersionRepeatsTheLastVersionUnderANewOutcomeId() throws Exception {
         bookings.create(create("order-6", 1));
         BookingOutcome confirmed = (BookingOutcome) publisher.await(1).getFirst().data();
