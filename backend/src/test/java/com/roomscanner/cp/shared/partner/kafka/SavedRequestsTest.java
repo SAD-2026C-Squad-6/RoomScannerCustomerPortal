@@ -42,13 +42,13 @@ class SavedRequestsTest {
         assertThat(requests.takeDue()).as("not due yet").isEmpty();
 
         makeDue(id);
-        assertThat(requests.takeDue()).isPresent();
+        resend(id);
         assertThat(secondsToNextStep(id)).isEqualTo(3);
         makeDue(id);
-        assertThat(requests.takeDue()).isPresent();
+        resend(id);
         assertThat(secondsToNextStep(id)).isEqualTo(9);
         makeDue(id);
-        assertThat(requests.takeDue()).isPresent();
+        resend(id);
         assertThat(secondsToNextStep(id)).as("the last one gets the 5 s wait too").isEqualTo(5);
 
         assertThat(requests.giveUp()).as("still waiting for the last one").isEmpty();
@@ -99,6 +99,157 @@ class SavedRequestsTest {
         // The caller would hold a database connection for up to 5 s, and the reply couldn't find the unsaved row.
         assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(open -> save()))
                 .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    /** At once, then after 6, 3 and 9 s, then every minute: 64 sends, about an hour of running (#117 part 3, D3). */
+    @Test
+    void aBookingIsSentAgainForAboutAnHour() {
+        UUID id = saveBooking("order-1");
+        for (int seconds : new int[] {6, 3, 9, 60, 60}) {
+            assertThat(requests.takeDue()).hasValueSatisfying(sent -> assertThat(sent.key()).isEqualTo("order-1"));
+            requests.sent(id);
+            assertThat(secondsToNextStep(id)).isEqualTo(seconds);
+            assertThat(requests.takeDue()).as("not due yet").isEmpty();
+            makeDue(id);
+        }
+        assertThat(requests.giveUpKept()).as("send 5 of 64").isEmpty();
+
+        sentTimes(id, 63);
+        assertThat(requests.takeDue()).as("send 64").isPresent();
+        requests.sent(id);
+        assertThat(requests.giveUpKept()).as("the last send waits a minute too").isEmpty();
+        makeDue(id);
+        assertThat(requests.takeDue()).as("no send 65").isEmpty();
+        assertThat(requests.giveUp()).as("questions only").isEmpty();
+        assertThat(requests.giveUpKept()).hasValueSatisfying(it -> assertThat(it.key()).isEqualTo("order-1"));
+        assertThat(status(id)).isEqualTo("FAILED");
+        assertThat(requests.giveUpKept()).isEmpty();
+    }
+
+    /** The backend stopped between taking the last send and doing it: after the restart it is still to be sent. */
+    @Test
+    void aSendWeTookButNeverMadeCostsNoTry() {
+        UUID id = saveBooking("order-1");
+        sentTimes(id, 63);
+        SavedRequest taken = requests.takeDue().orElseThrow();
+        assertThat(requests.takeDue()).as("nobody else sends it meanwhile").isEmpty();
+        assertThat(secondsToNextStep(id)).isEqualTo(30);
+
+        makeDue(id);
+
+        assertThat(requests.giveUpKept()).as("send 64 was never made").isEmpty();
+        assertThat(requests.takeDue()).as("the same message, with the same ids").contains(taken);
+        requests.sent(id);
+        makeDue(id);
+        assertThat(requests.takeDue()).isEmpty();
+        assertThat(requests.giveUpKept()).isPresent();
+    }
+
+    @Test
+    void aFailedSendCostsAQuestionATryButNotABooking() {
+        UUID booking = saveBooking("order-1");
+        UUID question = save();
+
+        requests.notSent(booking);
+        requests.notSent(question);
+
+        assertThat(attempts(booking)).isZero();
+        assertThat(attempts(question)).as("the first send, and this one").isEqualTo(2);
+        assertThat(status(booking)).isEqualTo("PENDING");
+        assertThat(requests.takeDue()).as("not at once: Kafka is still down").isEmpty();
+        makeDue(booking);
+        assertThat(requests.takeDue()).isPresent();
+    }
+
+    @Test
+    void anAnswerThatWasFasterThanOurNoteOfTheSendStays() {
+        UUID id = saveBooking("order-1");
+        requests.takeDue();
+        requests.answerKept(id, "booking.create");
+
+        requests.sent(id);
+        requests.notSent(id);
+
+        assertThat(status(id)).isEqualTo("REPLIED");
+        makeDue(id);
+        assertThat(requests.takeDue()).isEmpty();
+    }
+
+    @Test
+    void aBookingIsSentExactlyAsItWasSaved() {
+        saveBooking("order-1");
+        SavedRequest first = requests.takeDue().orElseThrow();
+        makeDue(first.requestId());
+        assertThat(requests.takeDue()).contains(first);
+    }
+
+    @Test
+    void anAnswerNamesTheOrderAndStopsTheResendsEvenAfterWeGaveUp() {
+        UUID id = saveBooking("order-1");
+        assertThat(requests.answerKept(id, "booking.cancel")).as("another operation").isEmpty();
+        assertThat(requests.answerKept(UUID.randomUUID(), "booking.create")).isEmpty();
+
+        assertThat(requests.answerKept(id, "booking.create")).contains("order-1");
+        assertThat(status(id)).isEqualTo("REPLIED");
+        makeDue(id);
+        assertThat(requests.takeDue()).isEmpty();
+        assertThat(requests.answerKept(id, "booking.create")).as("a repeated answer").contains("order-1");
+
+        UUID late = saveBooking("order-2");
+        sentTimes(late, 64);
+        makeDue(late);
+        assertThat(requests.giveUpKept()).isPresent();
+        assertThat(requests.answerKept(late, "booking.create")).contains("order-2");
+        assertThat(status(late)).isEqualTo("REPLIED");
+    }
+
+    @Test
+    void aBookingIsOnlySavedInsideTheTransactionOfItsPayment() {
+        assertThatThrownBy(() -> requests.saveKept(UUID.randomUUID(), "booking.create", "BOOKING_ORDER", "k", "{}"))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void finishedQuestionsAreDeletedAfterAWeekAndBookingsAreKept() {
+        UUID answered = save();
+        requests.markReplied(answered, "catalogue.search");
+        UUID dropped = save();
+        jdbc.sql("UPDATE kafka_request SET status = 'FAILED' WHERE request_id = ?").param(dropped).update();
+        UUID booking = saveBooking("order-1");
+        requests.answerKept(booking, "booking.create");
+        UUID open = save();
+        jdbc.sql("UPDATE kafka_request SET last_sent_at = now() - interval '8 days'").update();
+        UUID recent = save();
+        requests.markReplied(recent, "catalogue.search");
+        jdbc.sql("UPDATE kafka_request SET last_sent_at = now() - interval '6 days' WHERE request_id = ?")
+                .param(recent).update();
+
+        assertThat(requests.deleteOldQuestions()).isEqualTo(2);
+
+        assertThat(jdbc.sql("SELECT request_id FROM kafka_request").query(UUID.class).list())
+                .containsExactlyInAnyOrder(booking, open, recent);
+    }
+
+    private UUID saveBooking(String key) {
+        UUID id = UUID.randomUUID();
+        new TransactionTemplate(transactions).executeWithoutResult(open ->
+                requests.saveKept(id, "booking.create", "BOOKING_ORDER", key, "{\"b\":1,  \"a\":2}"));
+        return id;
+    }
+
+    private void resend(UUID id) {
+        assertThat(requests.takeDue()).isPresent();
+        requests.sent(id);
+    }
+
+    private int attempts(UUID id) {
+        return jdbc.sql("SELECT attempt_count FROM kafka_request WHERE request_id = ?").param(id).query(Integer.class)
+                .single();
+    }
+
+    private void sentTimes(UUID id, int times) {
+        jdbc.sql("UPDATE kafka_request SET attempt_count = ?, last_sent_at = now() WHERE request_id = ?")
+                .params(times, id).update();
     }
 
     private UUID save() {

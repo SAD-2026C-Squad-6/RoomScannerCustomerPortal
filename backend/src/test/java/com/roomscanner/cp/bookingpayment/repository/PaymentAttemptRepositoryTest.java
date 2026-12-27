@@ -78,20 +78,12 @@ class PaymentAttemptRepositoryTest {
     }
 
     @Test
-    void aPaidAttemptKeepsItsReferenceAndTimeAndTheOrderIsQueuedOnce() {
+    void aPaidAttemptKeepsItsReferenceAndTime() {
         UUID payment = insert().paymentId();
         payments.markSucceeded(payment, "pi_1", NOW);
 
-        assertThat(payments.markOrderPaid(B1)).isTrue();
-        payments.queueCreateCommand(B1);
-        assertThat(payments.markOrderPaid(B1)).isFalse(); // only a DRAFT becomes PAID
-
         assertThat(jdbc.queryForObject("SELECT status || ' ' || gateway_payment_ref FROM payment_attempt WHERE payment_id = ?",
                 String.class, payment)).isEqualTo("SUCCEEDED pi_1");
-        assertThat(jdbc.queryForObject("SELECT status FROM booking_order WHERE order_id = ?", String.class, B1))
-                .isEqualTo("PAID");
-        assertThat(jdbc.queryForObject("SELECT kind || ' ' || status FROM booking_command WHERE order_id = ?",
-                String.class, B1)).isEqualTo("CREATE QUEUED");
     }
 
     @Test
