@@ -27,19 +27,19 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | Align `team-rules.md` §8 and PR #66 with Team 11's answers (from the PR #98 review) | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (25 Dec): check and commit them; then keep the status labels up to date after merges | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178, #179 and #180 on 27 Dec. **Reviewed 27 Dec, Edward has points to fix:** #181 first, then #182. **To review now:** #172 (Edward) and #171 (Nhật Anh; the new `dev` is in since 27 Dec) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
-| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). **Merged on 27 Dec:** #111, #116, #163, #149, #151, #169 and #170. #152 has the new `dev` in, and #154 Minh's last point (both pushed 27 Dec). #176 (orders without names in the quote) waits for Minh | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178, #179, #180 and #172 on 27 Dec. **Reviewed 27 Dec, Edward has points to fix:** #181 first, then #182. **#171 (Nhật Anh):** lead check done; merge it once Minh confirms his three points | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). **Merged on 27 Dec:** #111, #116, #163, #149, #151, #169 and #170. **Next: Minh's new points of 27 Dec (17:37 – 17:45) on #152, #154 and #176** | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. PR #66 (Kafka freeze, #37) comes back to Minh after Tài finishes it | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
 | | #38 plan merged (PR #98, 24 Dec). With Tài: joint test with Team 11 as soon as both sides are ready (no fixed date, Tài 24 Dec; ask Team 11 again if nothing by Mon 28 Dec; the test is card #139) | [Team 11](#team-11-and-kafka) |
 | | #97 and #153 merged. Docker evidence is on #83. Follow up on Edward’s two non-blocking points below. | [Code notes](#code-notes) |
 | | #110 (25 Dec) and #111 (27 Dec) are approved and merged | [Code notes](#code-notes) |
-| | **Please review #176** (orders without names in the quote), then #152 and #154 again: they have the new `dev` in. #159 and #101 can take `dev` in now. #155 is merged (27 Dec): add the Docker evidence to #126 | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Please confirm your three points on #171** and look at Tài's small fix there (`93bf789`); then it can merge. #152, #154 and #176 come back to you once Tài has fixed your new points. #159: Nhật Anh's check found nothing blocking (three small recommendations); Tài still reviews the account part | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. Coordinate the timer, HTTPS key and resend UI (#159) with Tài, Nhật Anh and Edward. | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | #165, #166, #174 (#145), #178 (#133) and #179 (#124) are merged (27 Dec). **Next: #132**, the sender of `event.favorited`: the reminder job (#136) is on `dev` and waits for it. #133: Docker evidence with the full setup and the Stripe test keys. #145 and #124: Docker evidence | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| **Edward** | #165, #166, #174 (#145), #178 (#133), #179 (#124) and #172 (#79) are merged (27 Dec). **Next: the points on #181, then #182, then #132**, the sender of `event.favorited`: the reminder job (#136) is on `dev` and waits for it. #133: Docker evidence with the full setup and the Stripe test keys. #145 and #124: Docker evidence | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Docker evidence on #73, #85, #86, #87; #44 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
-| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 is merged (27 Dec); add the Docker evidence, with one email that arrives in Mailtrap. #142 (#102) is merged and has its Docker check (27 Dec). #138 (review test data) is merged (PR #173, 27 Dec): put the Docker results on the card. The reviews backend (#99) is on `dev`, so the reviews pages can use the real backend | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | #30 merged (PR #107): update its PR description (still lists `R__seed_1_reference.sql`) and add Docker evidence. #80: merged (PR #110, 25 Dec), Docker evidence together with the search pages (#89). #88: PR #111 is merged (27 Dec); add the Docker evidence, with one email that arrives in Mailtrap. #142 (#102) is merged and has its Docker check (27 Dec). #138 (review test data) is merged (PR #173, 27 Dec): put the Docker results on the card. The reviews backend (#99) is on `dev`, so the reviews pages can use the real backend. **#130: the 60-second Premium check** as a second small PR, by Tue 29 Dec (Minh reviews) | [Seed and dev user](#seed-and-dev-user) |
 | | Docker evidence on #74; #45 "not applicable" if docs only (asked on the cards 22 Dec) | [Open design PRs](#open-design-prs) |
 | | #88: the points from Minh's PR #104 and #105 reviews | [Code notes](#code-notes) |
 | | #88 can use the real `AccountApi.emailOf` from #96 on `dev`. | [Code notes](#code-notes) |
@@ -123,7 +123,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
     with cancelling: PR #152 (25 Dec, reviewers Minh and Nhật Anh). #111 and #151 are in, so it is next.
   - **If the check of `dev` or #151 fails** only on `PaymentSweepsTest` or `KafkaBookingTest`, run it again: two tests there could
     fail now and then. Both are fixed in #152.
-  - **Nhật Anh (small, My Bookings, #89):** read `cancellationStatus` in `BookingCard`: show "Cancellation requested" and hide the
+  - **Done 27 Dec (PR #172, Edward).** ~~Nhật Anh (small, My Bookings, #89):~~ read `cancellationStatus` in `BookingCard`: show "Cancellation requested" and hide the
     button while it is `REQUESTED`, show "Cancellation refused" when it is `REJECTED`. Today the page forgets the request after a reload.
   - **For #132 (Edward):** add `event.favorited` to `SavedRequests.KEPT`, so it is resent for an hour like a booking.
   - **Two texts to change (Tài):** the booking message is stored only in `kafka_request`, not also in `core_outbox`: the Milestone 2
@@ -306,8 +306,17 @@ line extended (13 Dec paging, the open list).
   test review that the customer had deleted came back (`ce461e3`), and each shard counted its dates from its own loading day (`fb78558`: now from the day core loaded
   its bookings). Nhật Anh asked about "fixes from Sprint 3 testing" on #138: there are no others, so that point is done.
 - [ ] **Diagrams (Tài):** #177 adds `claimed_until` to `event_favorite` (data dictionary updated in the PR). Add it to the ERD drawing too.
-- [ ] **#171 (Nhật Anh) has the new `dev` in** (`bee7a47`, 27 Dec). To check in the review: #174 changed the same `frontend/src/modules/notification/ui/notification-parts/EventSuggestion.jsx`. Keep the corners, border
-  and padding from #174, and `@container`, `@md:grid-cols-2` and `onFollow` from #171.
+- [ ] **Tài, Minh's new points of 27 Dec, one by one:**
+  - **#152** ([review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/152#pullrequestreview-6520729664)): a refusal without a booking must have `bookingRef: null`; the automatic money back after a refused paid order must be the paid amount, in both orders
+    of arrival; a message on the wrong topic (outcome on `payout.status`, payout on the other) must be refused.
+  - **#154** ([review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/154#pullrequestreview-6520754294)): an answer to "may this customer review?" without the field `reason` must be refused; `"reason": null` stays allowed for a yes. Merges after #152.
+  - **#176** ([review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/176#pullrequestreview-6520768742)): check the quote's end time again right before saving the order; don't ask for the room list when only the provider name is missing.
+- [ ] **#171 (Nhật Anh, live notices), lead check done 27 Dec** ([Tài's comment](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/171#issuecomment-8120626863)): tried in a real browser with #101 and the fake Provider Portal. Confirmed,
+  cancelled, money returned and refused all arrive without a reload, and the page connects again by itself after a backend restart. #174's look is kept. Tài pushed one small fix (`93bf789`: when the
+  service for a new token was busy once, live notices stopped until the next page load). **Merge it once Minh confirms his three points.**
+- [ ] **Nhật Anh, the 60-second Premium check** (card #130, [decided 27 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/130#issuecomment-8120622229)): a second small PR, open by Tue 29 Dec, Minh reviews. While the page is visible and the customer is
+  Premium, it checks the membership every 60 seconds, and event notices go away when Premium has ended. Today they stay until the customer comes back to the tab.
+- [ ] **Tài, small contract point from Nhật Anh (#159, not blocking):** the resend endpoint also answers `503` while the feature is switched off. The contract only names "a service CP needs is down".
 - [ ] **Fake Provider Portal, Edward in #181 first** ([Tài's review, 27 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/181#pullrequestreview-6521092639)). It works: 40 tests, and booking, cancelling and the review check tried in Docker
   with #152 and #154. Six points:
   - The booking number starts again at 1 after a restart of the fake, but our database keeps the old bookings: the next paid order then hangs in `AWAITING_PP`. Use a random ending, like our stub.
@@ -318,7 +327,7 @@ line extended (13 Dec paging, the open list).
   in Docker. Merge the fixed #181 into it, then four points: show it when CP refuses an outcome (state page and log); stop the out-of-order test when CP refuses the payout; the right operation
   name (`event.notification`) on every answer on `cp.events`; do the checks of `cancel` inside the lock.
 - [ ] **#136 event reminders (after PR #177):** no reminder goes out until #132 adds the sender, and none is lost before that. Docker evidence for #136 comes after #132.
-  Nhật Anh adds one line to §5.5 of the events design with the next change there: a favourite without Premium is claimed again every 5 minutes, on purpose, so the reminder still goes out after a renewal.
+  The line in §5.5 of the events design (a favourite without Premium is claimed again every 5 minutes, on purpose) comes with #171 (`9bf3c69`).
 - [x] **The field name in the quote (asked 27 Dec):** it is `quantityAvailable`, in the contract (External 7a), in the code and in #180. The fake partner
   plan still had the old name; corrected.
 - [x] **Two small follow-ups from Minh, merged 27 Dec (approved by Tài):** #167 (`96b3ef5`: `Retry-After` with every 503 of the profile, answers Edward's point on #153; the contract row changed in #163) and #168
@@ -347,7 +356,7 @@ line extended (13 Dec paging, the open list).
     applied, and Flyway refuses to start.
   - **Edward (#87, on `dev`):** phone login without a country code shows "Can't reach RoomScanner": `useLogin.js` looks for the
     field `callingCode`, but the contract and the backend report it on `phone`. The mock sends `callingCode`, which hides it.
-  - **Nhật Anh (#89, with #152):** My Bookings doesn't read `cancellationStatus`. After a reload, a booking waiting for its cancellation
+  - **Done 27 Dec (PR #172, Edward).** ~~Nhật Anh (#89, with #152):~~ My Bookings didn't read `cancellationStatus`. After a reload, a booking waiting for its cancellation
     shows the cancel button again, and a refused cancellation never shows. The mock bookings don't have the field either.
   - **Edward with Minh (#159):** no page calls "resend activation email" yet.
   - **Edward (#31), Minh's two points of 13 Dec on the CI are still open:** (1) after a `dev` → `main` merge, the run on `main` compares
@@ -619,6 +628,8 @@ Still to do:
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **27 Dec — cancellation status in My Bookings** merged (PR #172, Edward, card #79): "Cancellation requested" stays after a reload, a refusal by the hotel is shown, and there is a clear message when the
+  hotel can't be reached. Tài approved it and pushed one fix: a refusal that came while the page was open didn't show (`6d3c124`, test `5d1d0e0`). Tried in Docker with #152 and the fake Provider Portal.
 - **27 Dec — #124 notice when Premium ends** merged (PR #179, Edward): a job tells each customer once, in the inbox and by email. Tài approved it: 1,057 backend tests, and in Docker two
   backends shared 300 ended memberships with exactly one notice and one email each, also when one of them was stopped in the middle. Tài changed the time from once a day to every hour
   (`bfe3dab`): with one run at 00:05 UTC most customers would hear it a day late. Card → Staging (Docker evidence to add).

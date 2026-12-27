@@ -64,7 +64,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | `search` | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (#80 merged 25 Dec) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
 | `provider`: provider page, room list | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (#80 merged 25 Dec) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend, provider name after sign-in |
 | `room`: room detail | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (#80 merged 25 Dec) | ✓ #89 | S4 #89 (after #80) | ✓ S3 #89 · S4 real backend |
-| `booking`: booking step, My Bookings | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (orders and My Bookings on `dev` since 26 Dec) | ✓ #89 | S4 #89 (after #79, #80) | ✓ S3 #89 · S4 cancel, outcomes, Write review passes the booking |
+| `booking`: booking step, My Bookings | ✓ #45 | ✓ #45 | ✓ #89 (on mocks) | S4 #89 (orders and My Bookings on `dev` since 26 Dec) | ✓ #89 | S4 #89 (after #79, #80) | ✓ S3 #89 · S4 cancellation status ✓ (PR #172), outcomes (after #152), Write review passes the booking |
 | `payment`: booking payment, result page | ✓ #43 | ✓ #43, USD in #123 | ✓ #86 (on mocks), USD in #123 | ✓ #133 (PR #178: paid, declined, expired and cancelled checked on the real backend with the pretend Stripe; the real Stripe page is still to test) | — #86 | — #86 | S3 #86 · S4 #123 ✓ (PR #148), real backend #133 |
 | `membership`: Premium purchase and status | ✓ #43 | ✓ #43 | ✓ #86, "$100 / year" in #123 | — #86 (#84 merged 23 Dec) | — #86 | — #86 | S3 #86 · S4 #123 ✓ (PR #148) |
 | `event`: events list, favourites | ✓ #46 | ✓ #46 (ongoing events fixed, #106) | ✓ #137 (on mocks, PR #162) | S4 (backend #85 merged) | ✓ #137 | S4 | S4 #137 ✓ (PR #162) · real backend |
@@ -121,8 +121,8 @@ is still open, with its card.
 
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
-- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. Next: #176, then #152 and #154 again.
-- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156, #155, #173, #174, #175, #177, #178, #179 and #180. To review: #172 and #171. Edward has points to fix in #181 and #182.
+- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. New points on #152, #154 and #176 the same day: Tài fixes them next. Minh's next step: confirm #171.
+- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156, #155, #173, #174, #175, #177, #178, #179, #180 and #172. #171 is checked and waits for Minh. Edward has points to fix in #181 and #182.
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".
