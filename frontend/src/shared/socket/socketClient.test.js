@@ -199,6 +199,19 @@ describe('socketClient, token not valid (4401)', () => {
     expect(sockets).toHaveLength(2)
   })
 
+  it('gets a new token when the service is no longer busy', async () => {
+    refreshOnce.mockRejectedValueOnce(new Error('503'))
+    latest().accept()
+    await expire()
+    await seconds(1)
+    latest().onopen()
+    expect(latest().sent[0].accessToken).toBe('token-1') // still the old one, so the server refuses it again
+    await expire()
+    expect(refreshOnce).toHaveBeenCalledTimes(2)
+    latest().onopen()
+    expect(latest().sent[0].accessToken).toBe('token-2')
+  })
+
   it('never asks for a new token during sign out', async () => {
     latest().accept()
     useAuthStore.getState().setSignOut('working')

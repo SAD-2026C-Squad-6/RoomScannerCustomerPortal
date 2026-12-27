@@ -329,7 +329,7 @@ their way, an older one never replaces a newer one.
 | No internet | Wait, and connect as soon as it is back |
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the tab | Reload the newest notices and the membership |
-| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one |
+| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy, it doesn't count: try again later |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
 | Premium ended, or the membership check failed | Take the event notices, the event toasts and the old unread number away, ask for the unread number. After a failed check they come back with the next one that works |

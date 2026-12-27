@@ -96,7 +96,8 @@ export function connectNotificationSocket({ onReady, onNotification }) {
       if (!isClosedByUs) open()
     } catch {
       // The session has ended: refreshOnce signed the customer out, and the caller closes this connection.
-      // Or the service is busy: the session is kept, so try again later.
+      // Or the service is busy: the session is kept and nothing was renewed, so this try doesn't count. Try again later.
+      hasRenewedToken = false
       if (!isClosedByUs) retryLater()
     }
   }
