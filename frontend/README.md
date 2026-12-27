@@ -33,6 +33,15 @@ the same nginx base. Check for security patches before each release and when a f
    the five-second DNS cache expires. Keep the frontend running. Verify that the backend IP actually
    changed before claiming DNS recovery. Record the digest, platform and results in the PR.
 
+   Recreating the backend often gives it the same IP again. To force a new one, let another container take the old address first:
+
+   ```bash
+   docker compose rm -sf backend
+   docker run -d --rm --name hold-ip --network roomscanner-cp_default redis:7-alpine
+   docker compose up -d --no-deps --wait backend
+   docker stop hold-ip
+   ```
+
 ## Layout
 
 ```
