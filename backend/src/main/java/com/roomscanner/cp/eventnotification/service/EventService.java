@@ -164,19 +164,23 @@ class EventService implements EventInternalApi, EventApi {
     }
 
     @Override
-    @Transactional // not readOnly: PostgreSQL refuses FOR SHARE in a read-only transaction
+    @Transactional // not readOnly: PostgreSQL refuses row locks in a read-only transaction
     public Optional<NotifiableFavorite> findNotifiable(UUID favoriteId, Instant now) {
-        EventFavorite favorite = favorites.find(favoriteId).orElse(null);
-        if (favorite == null || !premium.isActivePremium(favorite.customerId(), now)) {
+        EventFavorite found = favorites.find(favoriteId).orElse(null);
+        if (found == null || !premium.isActivePremium(found.customerId(), now)) {
             return Optional.empty();
         }
-        // Called inside Notifications' save transaction: the lock makes an admin edit wait until the notice is saved,
-        // so the version checked here is still the event's version then.
-        return events.findForShare(favorite.eventId())
-                .filter(e -> e.status() == EventStatus.PUBLISHED && e.endsAt().isAfter(now)
-                        && e.version() == favorite.scheduledEventVersion())
-                .map(e -> new NotifiableFavorite(favoriteId, favorite.customerId(), e.eventId(), e.version(),
-                        e.name(), e.cityId(), e.location(), e.startsAt()));
+        // Called inside Notifications' save transaction: both locks last until the notice is saved, so an admin edit
+        // or a removal waits. The event first, then the favourite, as in update(), so the two can't block each other.
+        RegionalEvent event = events.findForShare(found.eventId()).orElse(null);
+        // Read again: while we waited, the customer may have removed the favourite, or an edit may have rescheduled it.
+        EventFavorite favorite = favorites.findForUpdate(favoriteId).orElse(null);
+        if (event == null || favorite == null || event.status() != EventStatus.PUBLISHED
+                || !event.endsAt().isAfter(now) || event.version() != favorite.scheduledEventVersion()) {
+            return Optional.empty();
+        }
+        return Optional.of(new NotifiableFavorite(favoriteId, favorite.customerId(), event.eventId(), event.version(),
+                event.name(), event.cityId(), event.location(), event.startsAt()));
     }
 
     // ---- Helpers
