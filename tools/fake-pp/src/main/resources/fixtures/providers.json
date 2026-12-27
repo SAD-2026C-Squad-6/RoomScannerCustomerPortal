@@ -1,0 +1,54 @@
+[
+  {
+    "providerId": "a0000000-0000-4000-8000-000000000001", "name": "Saigon River Boutique", "type": "HOTEL",
+    "cityId": "VN-HCM",
+    "rooms": [
+      { "roomId": "b0000000-0000-4000-8000-000000000001", "name": "Single/Twin Bed", "roomType": "SINGLE_TWIN",
+        "stock": 3, "priceCents": 7000, "amenities": ["FREE_WIFI", "AIR_CONDITIONING"], "packageId": null },
+      { "roomId": "b0000000-0000-4000-8000-000000000099", "name": "Double Bed", "roomType": "DOUBLE",
+        "stock": 1, "priceCents": 8200, "amenities": ["FREE_WIFI", "PRIVATE_BATHROOM"], "packageId": null }
+    ]
+  },
+  {
+    "providerId": "a0000000-0000-4000-8000-000000000002", "name": "Ben Thanh Guesthouse", "type": "HOMESTAY",
+    "cityId": "VN-HCM",
+    "rooms": [
+      { "roomId": "b0000000-0000-4000-8000-000000000002", "name": "Bunk Bed", "roomType": "BUNK",
+        "stock": 6, "priceCents": 3700, "amenities": ["FREE_WIFI", "KITCHEN", "WASHING_MACHINE"], "packageId": null }
+    ]
+  },
+  {
+    "providerId": "a0000000-0000-4000-8000-000000000003", "name": "Harborview Hostel", "type": "MOTEL_HOSTEL",
+    "cityId": "AU-SYD",
+    "rooms": [
+      { "roomId": "b0000000-0000-4000-8000-000000000003", "name": "Single/Twin Bed", "roomType": "SINGLE_TWIN",
+        "stock": 4, "priceCents": 7800, "amenities": ["FREE_WIFI", "KITCHEN"], "packageId": null }
+    ]
+  },
+  {
+    "providerId": "a0000000-0000-4000-8000-000000000004", "name": "Bondi Coast Suites", "type": "RESORT",
+    "cityId": "AU-SYD",
+    "rooms": [
+      { "roomId": "b0000000-0000-4000-8000-000000000004", "name": "Double Bed", "roomType": "DOUBLE",
+        "stock": 2, "priceCents": 16000, "amenities": ["FREE_WIFI", "PETS_ALLOWED", "DISABLED_FACILITIES"],
+        "packageId": "c0000000-0000-4000-8000-000000000004" }
+    ]
+  },
+  {
+    "providerId": "a0000000-0000-4000-8000-000000000005", "name": "Yarra Laneway Inn", "type": "HOTEL",
+    "cityId": "AU-MEL",
+    "rooms": [
+      { "roomId": "b0000000-0000-4000-8000-000000000005", "name": "Double Bed", "roomType": "DOUBLE",
+        "stock": 2, "priceCents": 12300, "amenities": ["FREE_WIFI", "PRIVATE_BATHROOM"], "packageId": null }
+    ]
+  },
+  {
+    "providerId": "a0000000-0000-4000-8000-000000000012", "name": "Hung Temple Hotel", "type": "HOTEL",
+    "cityId": "VN-VTR",
+    "rooms": [
+      { "roomId": "b0000000-0000-4000-8000-000000000012", "name": "Single/Twin Bed", "roomType": "SINGLE_TWIN",
+        "stock": 5, "priceCents": 2900, "amenities": ["AIR_CONDITIONING"],
+        "packageId": "c0000000-0000-4000-8000-000000000012" }
+    ]
+  }
+]

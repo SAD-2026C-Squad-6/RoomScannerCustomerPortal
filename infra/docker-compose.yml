@@ -2,6 +2,7 @@
 # Start:  cd infra && cp .env.example .env && docker compose up -d
 # Stop:   docker compose down        (add -v to also wipe the data)
 # Kafka: docker compose --profile kafka up -d also starts a local broker (#117). It stays off by default.
+# Fake PP: docker compose --profile fake-pp up -d starts the local broker and a fake Team 11 Provider Portal (#118).
 # Setup and explanation: docs/setup/docker-guide.md
 name: roomscanner-cp
 
@@ -204,7 +205,7 @@ services:
   # Containers use kafka-local:9092, a backend started from the IDE uses localhost:29092.
   kafka-local:
     image: confluentinc/cp-kafka:8.3.3
-    profiles: ["kafka"]
+    profiles: ["kafka", "fake-pp"]
     environment:
       CLUSTER_ID: cm9vbXNjYW5uZXItY3AtMQ
       KAFKA_NODE_ID: 1
@@ -234,7 +235,7 @@ services:
   # Creates the six topics Team 11 creates on their broker, then exits. The seventh, cp.events, is created by our backend.
   kafka-local-init:
     image: confluentinc/cp-kafka:8.3.3
-    profiles: ["kafka"]
+    profiles: ["kafka", "fake-pp"]
     depends_on:
       kafka-local:
         condition: service_healthy
@@ -247,6 +248,29 @@ services:
         --partitions 1 --replication-factor 1 --config retention.ms=604800000;
         done
     restart: "no"
+
+  # A fake Team 11 Provider Portal (#118): answers CP on the local broker with fixed data. Never Team 11's broker:
+  # it refuses any other address and any login (docs/infra/39-fake-pp-responder-plan.md §7).
+  # Start: docker compose --profile fake-pp up -d (also starts the local broker). Control page: 127.0.0.1:8099/fake/state
+  fake-pp:
+    build: ../tools/fake-pp
+    profiles: ["fake-pp"]
+    depends_on:
+      kafka-local-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka-local:9092
+      FAKE_PP_REPLY: ${FAKE_PP_REPLY:-normal}                 # normal, slow, silent, drop-first, lose-first-reply
+      FAKE_PP_REPLY_TWICE: ${FAKE_PP_REPLY_TWICE:-false}
+      FAKE_PP_EMPTY_RESULTS: ${FAKE_PP_EMPTY_RESULTS:-off}
+    ports:
+      - "127.0.0.1:8099:8099"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8099/fake/state"]
+      start_period: 20s
+      interval: 5s
+      timeout: 4s
+      retries: 12
 
 volumes:
   account-keys:

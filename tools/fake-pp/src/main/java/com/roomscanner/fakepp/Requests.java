@@ -1,0 +1,94 @@
+package com.roomscanner.fakepp;
+
+import com.roomscanner.fakepp.Envelope.Request;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Answers CP's requests on {@code pp.requests} (plan §3). The reply to every request is saved, under its
+ * {@code messageId}, before it is sent (#37 §7 point 5): the same request again gets the saved reply and nothing is
+ * done twice, so a resent quote keeps its {@code quoteId}. The same {@code messageId} with another body is refused.
+ *
+ * <p>Saved in memory only: its guarantees hold for one run of the fake (plan §1.1).
+ */
+@Component
+class Requests {
+
+    private static final Logger log = LoggerFactory.getLogger(Requests.class);
+
+    /** Booking and event operations: they come with #118 part B. Until then CP waits and times out. */
+    static final Set<String> LATER = Set.of("booking.create", "booking.cancel", "booking.eligibility.get",
+            "event.favorited");
+
+    /** What a request got. {@code reply} is empty when the fake doesn't answer. */
+    record Handled(Request request, Optional<String> reply, boolean repeat) {
+    }
+
+    private record Saved(String operation, JsonNode data, String reply) {
+    }
+
+    private final Envelope envelope;
+    private final Catalogue catalogue;
+    private final Map<String, Saved> replies = new ConcurrentHashMap<>();
+
+    Requests(Envelope envelope, Catalogue catalogue) {
+        this.envelope = envelope;
+        this.catalogue = catalogue;
+    }
+
+    /** @throws IllegalArgumentException when the text isn't a request from CP; it can't be answered */
+    synchronized Handled handle(String text) {
+        Request request = envelope.read(text);
+        Saved saved = replies.get(request.messageId());
+        if (saved != null) {
+            if (saved.operation().equals(request.operation()) && saved.data().equals(request.data())) {
+                return new Handled(request, Optional.of(saved.reply()), true);
+            }
+            log.warn("FAKE PP: messageId {} reused with a different body", request.messageId());
+            return new Handled(request, Optional.of(envelope.failure(request, "INVALID_REQUEST",
+                    "messageId reused with a different body")), true);
+        }
+        if (LATER.contains(request.operation())) {
+            log.warn("FAKE PP: {} is not answered yet (it comes with #118 part B)", request.operation());
+            return new Handled(request, Optional.empty(), false);
+        }
+        String reply = answer(request);
+        replies.put(request.messageId(), new Saved(request.operation(), request.data(), reply));
+        return new Handled(request, Optional.of(reply), false);
+    }
+
+    /** @throws IllegalArgumentException when the text isn't a request from CP */
+    String messageIdOf(String text) {
+        return envelope.read(text).messageId();
+    }
+
+    boolean answered(String messageId) {
+        return replies.containsKey(messageId);
+    }
+
+    int savedCount() {
+        return replies.size();
+    }
+
+    private String answer(Request request) {
+        try {
+            Object data = switch (request.operation()) {
+                case "catalogue.cities.list" -> catalogue.cities();
+                case "catalogue.search" -> catalogue.search(envelope.body(request, Catalogue.SearchRequest.class));
+                case "catalogue.provider.get" ->
+                        catalogue.providerRooms(envelope.body(request, Catalogue.SearchRequest.class));
+                case "booking.quote.create" -> catalogue.quote(envelope.body(request, Catalogue.QuoteRequest.class));
+                default -> throw PartnerFailure.invalid("Unknown operation.");
+            };
+            return envelope.reply(request, data);
+        } catch (PartnerFailure e) {
+            return envelope.failure(request, e.code(), e.getMessage());
+        }
+    }
+}
