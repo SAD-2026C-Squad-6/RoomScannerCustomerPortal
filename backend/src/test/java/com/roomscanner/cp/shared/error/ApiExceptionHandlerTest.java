@@ -1,6 +1,7 @@
 package com.roomscanner.cp.shared.error;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -70,6 +71,7 @@ class ApiExceptionHandlerTest {
     void multipartStorageFailureDoesNotExposeServerDetails() throws Exception {
         mvc.perform(get("/test-probe/multipart/file"))
                 .andExpect(status().isServiceUnavailable())
+                .andExpect(header().stringValues("Retry-After", "1"))
                 .andExpect(jsonPath("$.code").value("PROFILE_DEPENDENCY_UNAVAILABLE"))
                 .andExpect(jsonPath("$.message").value("Upload temporarily unavailable."))
                 .andExpect(jsonPath("$.details").isEmpty());
@@ -80,10 +82,12 @@ class ApiExceptionHandlerTest {
         for (String problem : new String[]{"boundary", "truncated", "form", "client"}) {
             mvc.perform(get("/test-probe/multipart/{problem}", problem))
                     .andExpect(status().isBadRequest())
+                    .andExpect(header().doesNotExist("Retry-After"))
                     .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         }
         mvc.perform(get("/test-probe/multipart/size"))
                 .andExpect(status().isPayloadTooLarge())
+                .andExpect(header().doesNotExist("Retry-After"))
                 .andExpect(jsonPath("$.code").value("FILE_TOO_LARGE"));
     }
 
