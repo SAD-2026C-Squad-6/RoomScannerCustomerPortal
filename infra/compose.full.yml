@@ -1,0 +1,16 @@
+# Everything on, with the test data: for the joint test with Team 11 and the demo (#161). Guide: docs/setup/full-stack.md
+#   docker compose --profile kafka -f docker-compose.yml -f compose.full.yml up -d --build --wait     our own Kafka
+# On Team 11's Kafka: the same command without "--profile kafka", and their settings in .env.
+services:
+  backend:
+    extends:                      # the review databases and their settings (#125)
+      file: compose.reviews.yml
+      service: backend
+    environment:
+      # All features in one list. Two files that each set this line don't add up: Compose keeps only the last one.
+      SPRING_PROFILES_ACTIVE: reviews,live-notifications,test-data
+      CP_KAFKA_ENABLED: "true"
+    depends_on:
+      kafka-local-init:           # our own Kafka and its topics first; skipped on Team 11's
+        condition: service_completed_successfully
+        required: false
