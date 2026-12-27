@@ -1,5 +1,7 @@
 # Account and Profile — FE/BE contract addendum (historical record)
 
+> **Archived 26 Dec 2026.** No longer kept up to date. The current contract starts at [docs/api-contract](../../api-contract/README.md).
+
 Version 0.1 · 12 December 2026 · Author: Minh, with AI assistance.
 
 **Status: historical record.** Accepted by Tài on 13 December 2026, with changes: the passport is masked (§7) and avatars are JPEG/PNG only (§6). Merged into the Internal contract (§1–§3) on 15 December 2026 (PR #59), and built in #82 and #83 (PRs #96 and #97). **The Internal contract is the contract; where the two differ, the Internal contract wins.** This file keeps the reasons behind each decision and the test checklist (§8).
@@ -180,7 +182,7 @@ Before implementation freeze: Tài and Edward review this addendum; update canon
 
 ## 9. Source record
 
-- CP `origin/main` inspected at `451f320fc4abdf870978456a0e6de94edb7dd4a6`: [internal contract](Team12_API_Contract_Internal.md), [CP SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), [data dictionary](../diagram/ERD%20docs/CP-data-dictionary.md), [team notes](../team-notes.md).
+- CP `origin/main` inspected at `451f320fc4abdf870978456a0e6de94edb7dd4a6`: [internal contract](../../api-contract/Team12_API_Contract_Internal.md), [CP SRS v1.2](../../milestone%20requirement/CustomerPortalSRS_v1.2.md), [data dictionary](../../diagram/ERD%20docs/CP-data-dictionary.md), [team notes](../../team-notes.md).
 - Edward's `feature/44-account-pages-layout` at `b7e3c3412b077e2a3a60fdbe9d6547d7d3786d1b`: `docs/frontend/account-pages-layout.md` and `frontend/src/mocks/handlers/profile.js`. These are feature-branch proposals/mocks, not verified backend behaviour.
 - #40 plan at `32950691140425edffd5c292de3bff23ecbdaaf9`: lock duration and session boundary; #41 PR #50 for SSO ticket lifecycle.
 - OWASP Authentication and File Upload references linked above, consulted 12 December 2026. Used for security rationale, not for inventing university requirements. RentXE was not modified or executed; its differing session model is not imported here.
