@@ -72,7 +72,7 @@ and the matching item in `docs/team-notes.md`. If your card moves and a file is 
 - CI runs `./mvnw -B verify` on Java 25 (`actions/setup-java`, `temurin`, `cache: maven`).
 
 **Package rule: follow the M1 design (15 Dec, PR #63, #26).** Our graded M1 backend design
-(`docs/diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events
+(`docs/diagram/m1_diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events
 and notifications as one module, and controllers calling an internal API interface. We follow M1, so the code matches
 the diagrams.
 - **Modules (fixed; don't add or rename without changing card #26 first):** `account`, `search`, `bookingpayment`,
@@ -210,7 +210,7 @@ Decided in the review of the Premium & events interface (PR #57, #34), 13 Dec.
 - **Premium is checked on the server on every Premium-only call.** The token has no Premium claim. The frontend re-reads
   `GET /subscriptions/me` after Stripe, on reload, and after any `403 PREMIUM_REQUIRED`.
 - Edward builds the admin event endpoints (`POST/PUT /admin/events`) as well.
-- A daily job sends the **Premium expired** email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
+- An hourly job sends the **Premium expired** notice and email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
   → `NotificationApi.notifyPremiumExpired` → `markExpiryNotified`. A renewal is not an expiry. No earlier reminder.
   (Sprint 4.)
 

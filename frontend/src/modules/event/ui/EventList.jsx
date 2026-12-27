@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
-import { Button, ErrorBox } from '../../../shared/ui'
+import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useEventFilters } from '../hooks/useEventFilters'
 import { useEvents } from '../hooks/useEvents'
 import { EventCard } from './event-list/EventCard'
@@ -46,10 +46,11 @@ export function EventList({ onPremiumRequired }) {
 
   return (
     <section aria-label="Regional events" className="flex flex-col gap-5">
-      <div>
-        <h1 className="m-0">Regional events</h1>
-        <p className="m-0 mt-1 text-gray-600">Upcoming regional events included with your Premium membership.</p>
-      </div>
+      <PageHeader
+        eyebrow="Premium"
+        title="Regional events"
+        description="Upcoming regional events included with your Premium membership."
+      />
 
       {list.status === 'premiumRequired' ? (
         <UpgradePrompt />
@@ -57,14 +58,14 @@ export function EventList({ onPremiumRequired }) {
         <>
           <EventFilters view={view} cityId={cityId} from={from} today={today} cities={cities} onChange={changeFilter} />
           {isEventGone && (
-            <p role="alert" className="m-0 rounded-md bg-amber-100 p-3 text-amber-800">This event is no longer available.</p>
+            <p role="alert" className="m-0 rounded-xl bg-amber-100 p-3 text-amber-800">This event is no longer available.</p>
           )}
           {list.status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading events…</p>}
           {list.status === 'error' && <ErrorBox message={list.errorMessage} onRetry={list.reload} />}
           {list.status === 'success' && (
             <>
               {list.events.length === 0 && !list.hasMore && (
-                <p className="m-0 rounded-lg border border-dashed border-slate-300 p-6 text-center text-gray-600">{EMPTY[view]}</p>
+                <p className="m-0 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-gray-600">{EMPTY[view]}</p>
               )}
               <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
                 {list.events.map((event) => (

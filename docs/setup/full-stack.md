@@ -101,7 +101,8 @@ If the database already had test data, starting again doesn't change its dates.
 ## 5. Check that it works
 
 1. `docker compose … ps -a`: every service is healthy, and the `-init` services show `Exited (0)`.
-2. Sign in as `liv.parker@example.com`: My Bookings shows 11 bookings, and one of them can be reviewed.
+2. Sign in as `liv.parker@example.com`: My Bookings shows at least 11 bookings (more after you order), and at least one of them
+   can be reviewed. My Reviews shows 2 reviews, about 15 seconds after the first start.
 3. Sign in as `premium@example.com`: the account is Premium, and there are 4 events.
 4. Search a room and order it. With the Stripe keys: pay with `4242 4242 4242 4242`.
 

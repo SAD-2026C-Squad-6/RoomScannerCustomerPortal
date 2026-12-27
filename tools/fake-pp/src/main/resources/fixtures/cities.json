@@ -1,0 +1,6 @@
+[
+  { "cityId": "VN-HCM", "name": "Ho Chi Minh City", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+  { "cityId": "VN-VTR", "name": "Viet Tri City", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+  { "cityId": "AU-SYD", "name": "Sydney", "countryCode": "AU", "timeZone": "Australia/Sydney" },
+  { "cityId": "AU-MEL", "name": "Melbourne", "countryCode": "AU", "timeZone": "Australia/Melbourne" }
+]

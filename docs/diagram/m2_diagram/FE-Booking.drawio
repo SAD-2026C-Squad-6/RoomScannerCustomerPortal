@@ -1,0 +1,338 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="m2-fe-booking-module" name="FE Booking module">
+    <mxGraphModel dx="3010" dy="1421" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="cfNm4QitRylIuWD2bale-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#FF00FF;dashed=1;dashPattern=8 8;verticalAlign=top;align=left;spacingLeft=20;spacingTop=8;fontColor=#2E6295;fontSize=12;" value="&lt;b&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;CUSTOMER PORTAL FRONTEND&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;Web application, container boundary&lt;br&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;span style=&quot;white-space: pre;&quot;&gt;&#09;&lt;/span&gt;&lt;/span&gt;[React 19 · Vite 8]" vertex="1">
+          <mxGeometry height="1230" width="1740" x="550" y="650" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F1FB;strokeColor=#2E6295;fontColor=#1A1A1A;fontSize=11;" value="&lt;b&gt;Pages&lt;/b&gt;&lt;br&gt;[Related component group]&lt;br&gt;RoomDetailPage, MyBookingsPage&lt;br&gt;Put modules together" vertex="1">
+          <mxGeometry height="90" width="180" x="575" y="778" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#2E6295;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#2E6295;fontSize=11;" value="&lt;b&gt;BOOKING MODULE&lt;/b&gt;&lt;br&gt;modules/booking/" vertex="1">
+          <mxGeometry height="1140" width="940" x="825" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#FF0080;strokeWidth=3;dashed=1;" value="" vertex="1">
+          <mxGeometry height="440" width="510" x="855" y="750" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-5" parent="1" style="text;html=1;whiteSpace=wrap;align=right;verticalAlign=top;fontSize=11;fontColor=#2E6295;" value="&lt;b&gt;Booking Request&lt;/b&gt;&lt;br&gt;&lt;b&gt;[Component Group]&lt;/b&gt;&lt;br&gt;(Room Detail Page)" vertex="1">
+          <mxGeometry height="50" width="130" x="1210" y="754" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-6" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#FF0080;strokeWidth=3;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontColor=#2E6295;fontSize=11;" value="&lt;b&gt;My Bookings&lt;/b&gt;&lt;br&gt;&lt;b&gt;[Component Group]&lt;/b&gt; (My Booking Page)" vertex="1">
+          <mxGeometry height="520" width="890" x="855" y="1240" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#0000FF;strokeWidth=3;dashed=1;" value="" vertex="1">
+          <mxGeometry height="430" width="250" x="875" y="1300" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#0000FF;strokeWidth=3;dashed=1;" value="" vertex="1">
+          <mxGeometry height="430" width="520" x="1205" y="1300" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-9" parent="1" style="text;html=1;align=right;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#2E6295;" value="Booking Table" vertex="1">
+          <mxGeometry height="18" width="100" x="1015" y="1302" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-10" parent="1" style="text;html=1;align=right;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#2E6295;" value="Booking Card" vertex="1">
+          <mxGeometry height="18" width="100" x="1615" y="1302" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-11" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="UI" vertex="1">
+          <mxGeometry height="16" width="60" x="875" y="762" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-12" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="HOOK" vertex="1">
+          <mxGeometry height="16" width="60" x="875" y="902" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-13" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="SERVICE" vertex="1">
+          <mxGeometry height="16" width="70" x="875" y="1046" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-14" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="UI" vertex="1">
+          <mxGeometry height="16" width="60" x="895" y="1324" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-15" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="HOOK" vertex="1">
+          <mxGeometry height="16" width="60" x="895" y="1474" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-16" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="SERVICE" vertex="1">
+          <mxGeometry height="16" width="70" x="895" y="1614" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-17" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="UI" vertex="1">
+          <mxGeometry height="16" width="60" x="1225" y="1324" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-18" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="HOOK" vertex="1">
+          <mxGeometry height="16" width="60" x="1225" y="1474" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-19" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=9;fontStyle=1;fontColor=#2E6295;" value="SERVICE" vertex="1">
+          <mxGeometry height="16" width="70" x="1225" y="1614" as="geometry" />
+        </mxCell>
+        <object label="&lt;b&gt;BookingPanel&lt;/b&gt;&lt;br&gt;[UI: React (JSX), Tailwind CSS]&lt;br&gt;Dates, rooms, guests, price, pay&lt;br&gt;With Stepper and PriceSummary" tooltip="The room page shows it next to the room details. It asks the customer to sign in first when there is no session, shows the PP price and how long it is held, then goes to the payment page." id="cfNm4QitRylIuWD2bale-20">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" vertex="1">
+            <mxGeometry height="90" width="210" x="995" y="778" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="cfNm4QitRylIuWD2bale-21" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;useBookingForm&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Form values, input&lt;br&gt;rules, nights" vertex="1">
+          <mxGeometry height="90" width="160" x="865" y="920" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-22" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;useBookingQuote&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Gets the price, saves&lt;br&gt;the booking draft" vertex="1">
+          <mxGeometry height="90" width="165" x="1172" y="920" as="geometry" />
+        </mxCell>
+        <object label="&lt;b&gt;bookingQuoteService&lt;/b&gt;&lt;br&gt;[API service: JavaScript]&lt;br&gt;POST /orders&lt;br&gt;Price and draft order" tooltip="Sends the stay; the backend asks PP for the price and answers with a DRAFT order, all amounts in USD cents." id="cfNm4QitRylIuWD2bale-23">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" vertex="1">
+            <mxGeometry height="90" width="185" x="1162" y="1062" as="geometry" />
+          </mxCell>
+        </object>
+        <object label="&lt;b&gt;BookingTable&lt;/b&gt;&lt;br&gt;[UI: React (JSX), Tailwind CSS]&lt;br&gt;Pending and active, not reviewed, past" tooltip="The three groups come ready from the backend." id="cfNm4QitRylIuWD2bale-24">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" vertex="1">
+            <mxGeometry height="90" width="210" x="895" y="1340" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="cfNm4QitRylIuWD2bale-25" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;useMyBookings&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Loads the groups; loads again when&lt;br&gt;a booking notice arrives" vertex="1">
+          <mxGeometry height="90" width="210" x="895" y="1490" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-26" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;myBookingsService&lt;/b&gt;&lt;br&gt;[API service: JavaScript]&lt;br&gt;GET /bookings/me" vertex="1">
+          <mxGeometry height="90" width="210" x="895" y="1630" as="geometry" />
+        </mxCell>
+        <object label="&lt;b&gt;BookingCard&lt;/b&gt;&lt;br&gt;[UI: React (JSX), Tailwind CSS]&lt;br&gt;One booking: status, payout, actions" tooltip="The words for each status come from constants/BookingStatus. Cancel is offered while the booking is waiting for approval or confirmed; the backend checks the date." id="cfNm4QitRylIuWD2bale-27">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" vertex="1">
+            <mxGeometry height="90" width="210" x="1225" y="1340" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="cfNm4QitRylIuWD2bale-28" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;BookingDetail&lt;/b&gt;&lt;br&gt;[UI: React (JSX), Tailwind CSS]&lt;br&gt;Window with the full booking" vertex="1">
+          <mxGeometry height="90" width="210" x="1495" y="1340" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-29" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;useCancelBooking&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Sends the cancel request,&lt;br&gt;keeps the error" vertex="1">
+          <mxGeometry height="90" width="210" x="1225" y="1490" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-30" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;useBookingDetails&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Loads one booking" vertex="1">
+          <mxGeometry height="90" width="210" x="1495" y="1490" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-31" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;bookingCancelService&lt;/b&gt;&lt;br&gt;[API service: JavaScript]&lt;br&gt;POST /orders/{orderId}/cancel" vertex="1">
+          <mxGeometry height="90" width="210" x="1225" y="1630" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-32" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;bookingDetailService&lt;/b&gt;&lt;br&gt;[API service: JavaScript]&lt;br&gt;GET /orders/{orderId}" vertex="1">
+          <mxGeometry height="90" width="210" x="1495" y="1630" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-33" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#2E6295;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontColor=#2E6295;fontSize=11;" value="&lt;b&gt;SHARED&lt;/b&gt;&lt;br&gt;src/shared/" vertex="1">
+          <mxGeometry height="600" width="190" x="2060" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-34" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B7D3EE;strokeColor=#2E6295;fontColor=#1A1A1A;fontSize=10;" value="&lt;b&gt;Shared state&lt;/b&gt;&lt;br&gt;[6 stores: Zustand]&lt;br&gt;Session, booking draft, notices" vertex="1">
+          <mxGeometry height="80" width="160" x="2080" y="930" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-35" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B7D3EE;strokeColor=#2E6295;fontColor=#1A1A1A;fontSize=10;" value="&lt;b&gt;URL configs&lt;/b&gt;&lt;br&gt;[Supporting module]&lt;br&gt;API paths and routes" vertex="1">
+          <mxGeometry height="80" width="160" x="2080" y="1067" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-36" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B7D3EE;strokeColor=#2E6295;fontColor=#1A1A1A;fontSize=10;" value="&lt;b&gt;HTTP library&lt;/b&gt;&lt;br&gt;[Axios]&lt;br&gt;REST calls, token refresh,&lt;br&gt;CSRF token" vertex="1">
+          <mxGeometry height="80" width="160" x="2080" y="1200" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-37" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;strokeColor=#666666;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;Customer Portal backend&lt;/b&gt;&lt;br&gt;[Container: Spring Boot 4.2 / Java 25]&lt;br&gt;REST API" vertex="1">
+          <mxGeometry height="80" width="200" x="2060" y="1940" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-38" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="775" y="813" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-39" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="775" y="1375" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-40" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="1090" y="890" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-41" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="990" y="1790" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-42" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="1320" y="1790" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-43" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="1590" y="1790" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-44" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="2020" y="1790" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-45" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="2020" y="1230" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-46" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="2020" y="1097" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-47" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-2" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="cfNm4QitRylIuWD2bale-38">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-48" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-38" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-20" value="Composes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-49" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-38" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;" target="cfNm4QitRylIuWD2bale-39">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-50" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-39" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-24" value="Composes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-51" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-20" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="cfNm4QitRylIuWD2bale-40" value="Uses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-52" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-40" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-21">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="945" y="900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-53" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-40" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-22">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1254.5" y="900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-54" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-22" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-23" value="Call API services">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-55" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-23" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="cfNm4QitRylIuWD2bale-46" value="Read API paths">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-56" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-46" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-35">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-57" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-22" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.4375;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-34" value="Write booking draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-58" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-24" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-27" value="Renders">
+          <mxGeometry relative="1" x="0.5" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-59" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-24" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-25" value="Uses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-60" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-25" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-26" value="Call API services">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-61" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-27" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-28" value="Opens">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-62" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-27" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-29" value="Uses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-63" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-28" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-30" value="Uses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-64" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-29" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-31" value="Call API services">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-65" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-30" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-32" value="Call API services">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-66" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-26" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="cfNm4QitRylIuWD2bale-41">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-67" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-31" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="cfNm4QitRylIuWD2bale-42">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-68" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-32" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="cfNm4QitRylIuWD2bale-43">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-69" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-41" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;" target="cfNm4QitRylIuWD2bale-42">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-70" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-42" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;" target="cfNm4QitRylIuWD2bale-43">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-71" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-43" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;" target="cfNm4QitRylIuWD2bale-44">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-72" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-44" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;" target="cfNm4QitRylIuWD2bale-45" value="Uses transport">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-73" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-45" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-36">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-74" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-45" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;" target="cfNm4QitRylIuWD2bale-46">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-75" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-36" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;fontColor=#2E6295;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-37" value="REST, HTTPS / JSON with token">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cfNm4QitRylIuWD2bale-76" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-25" style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.8125;entryDx=0;entryDy=0;" target="cfNm4QitRylIuWD2bale-34" value="Read booking notices">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1165" y="1535" />
+              <mxPoint x="1165" y="1215" />
+              <mxPoint x="1785" y="1215" />
+              <mxPoint x="1785" y="995" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="feb-title" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=24;fontStyle=1;spacing=0;connectable=0;fontColor=#172B4D;" value="RoomScanner | Customer Portal frontend — component diagram: Booking module (Milestone 2)" vertex="1">
+          <mxGeometry height="40" width="1740" x="550" y="588" as="geometry" />
+        </mxCell>
+        <mxCell id="feb-key" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Arial;fontSize=13;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="&lt;b&gt;Key:&lt;/b&gt; Dark blue = Booking module components · Pale blue = Pages · Light blue = shared parts (src/shared) · Grey = Customer Portal backend · Thin dashed = boundaries (frontend, module, shared) · Thick pink dashed = component groups (one per page) · Thick blue dashed = sub-groups · Dots = lines that merge · Arrows show calls; the label is the purpose. A tag on a service shows the state of the backend endpoint it calls; until that endpoint is merged, the pages run on mock data." vertex="1">
+          <mxGeometry height="60" width="1450" x="550" y="1905" as="geometry" />
+        </mxCell>
+        <object label="&lt;b&gt;useCountdown&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Time left on&lt;br&gt;the price" tooltip="Counts down to expiresAt, when PP stops holding the price." id="m2-countdown">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" vertex="1" parent="1">
+            <mxGeometry x="1035" y="920" width="130" height="90" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;entryDx=0;entryDy=0;entryX=0.5;entryY=0;" edge="1" source="cfNm4QitRylIuWD2bale-40" target="m2-countdown" parent="1" id="m2-e-cd" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <object label="&lt;b&gt;Common UI and helpers&lt;/b&gt;&lt;br&gt;[shared/ui · format]&lt;br&gt;Button, Label, ErrorBox,&lt;br&gt;dates and money" tooltip="Used by BookingPanel, BookingTable, BookingCard and BookingDetail." id="m2-ui">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B7D3EE;strokeColor=#2E6295;fontColor=#1A1A1A;fontSize=10;" vertex="1" parent="1">
+            <mxGeometry x="2080" y="785" width="160.0" height="80.0" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitDx=0;exitDy=0;entryDx=0;entryDy=0;exitX=1;exitY=0.4;entryX=0;entryY=0.3625;" edge="1" source="cfNm4QitRylIuWD2bale-20" target="m2-ui" parent="1" id="m2-e-ui" value="Uses UI and formats (all UI components)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="edgeStyle=none;rounded=0;html=1;endArrow=classic;endFill=1;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitDx=0;exitDy=0;entryDx=0;entryDy=0;exitX=1;exitY=0.9;entryX=0;entryY=0.175;" edge="1" source="cfNm4QitRylIuWD2bale-20" target="cfNm4QitRylIuWD2bale-34" parent="1" id="m2-e-ses" value="Read session">
+          <mxGeometry relative="1" as="geometry" x="-0.1">
+            <Array as="points">
+              <mxPoint x="1800" y="859" />
+              <mxPoint x="1800" y="944" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=12;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 25 Dec 2026&lt;/b&gt;">
+          <mxGeometry x="550" y="1985" width="198" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-dev" value="On dev">
+          <mxGeometry x="748" y="1985" width="54" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-dev-t" value="merged and running">
+          <mxGeometry x="808" y="1985" width="118" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="PR open / partly merged">
+          <mxGeometry x="940" y="1985" width="159" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="code exists, not all merged">
+          <mxGeometry x="1105" y="1985" width="170" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-plan" value="Planned">
+          <mxGeometry x="1289" y="1985" width="61" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-plan-t" value="Sprint 4 card, not merged">
+          <mxGeometry x="1356" y="1985" width="159" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-3" value="Module on dev">
+          <mxGeometry x="1655.0" y="688.5" width="98" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-23" value="Backend: PR #114">
+          <mxGeometry x="1196.5" y="1144.5" width="116" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-26" value="Backend: PR #114">
+          <mxGeometry x="1009.0" y="1712.5" width="116" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-31" value="Backend: #120">
+          <mxGeometry x="1337.0" y="1712.5" width="98" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-32" value="Backend: PR #114">
+          <mxGeometry x="1609.0" y="1712.5" width="116" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-37" value="Part on dev">
+          <mxGeometry x="2117.5" y="2012.5" width="85" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-33" value="On dev">
+          <mxGeometry x="2184.0" y="728.5" width="54" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-2" value="On dev">
+          <mxGeometry x="689.0" y="766.5" width="54" height="19" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

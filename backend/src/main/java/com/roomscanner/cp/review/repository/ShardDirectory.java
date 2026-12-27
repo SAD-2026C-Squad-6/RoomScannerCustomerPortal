@@ -27,13 +27,16 @@ public class ShardDirectory {
     private final JdbcTemplate core;
     private final String user;
     private final String password;
+    private final boolean seed;
     private final Map<Integer, Pool> pools = new ConcurrentHashMap<>();
 
     public ShardDirectory(JdbcTemplate core, @Value("${REVIEW_DB_USER}") String user,
-                          @Value("${REVIEW_DB_PASSWORD}") String password) {
+                          @Value("${REVIEW_DB_PASSWORD}") String password,
+                          @Value("${cp.review.seed:false}") boolean seed) {
         this.core = core;
         this.user = user;
         this.password = password;
+        this.seed = seed;
     }
 
     private record Endpoint(int number, String host, int port, String database) {}
@@ -57,6 +60,20 @@ public class ShardDirectory {
                 JOIN review_shard s USING(shard_no) WHERE b.bucket=?
                 """, (rs, i) -> new Route(rs.getInt(1), rs.getInt(2), "ACTIVE".equals(rs.getString(3))),
                 bucket(provider)).stream().findFirst().orElseThrow(ShardDirectory::unavailable);
+    }
+
+    /** One directory snapshot for the whole request, including providers sharing a bucket. */
+    public Map<Integer, List<UUID>> groupByShard(List<UUID> providers) {
+        var routes = new HashMap<Integer, Integer>();
+        core.query("SELECT bucket, shard_no FROM review_bucket_map",
+                rs -> { routes.put(rs.getInt(1), rs.getInt(2)); });
+        var groups = new HashMap<Integer, List<UUID>>();
+        for (var id : providers) {
+            Integer shard = routes.get(bucket(id));
+            if (shard == null) throw unavailable();
+            groups.computeIfAbsent(shard, ignored -> new ArrayList<>()).add(id);
+        }
+        return groups;
     }
 
     public List<Integer> writableShards() {
@@ -99,12 +116,34 @@ public class ShardDirectory {
         config.setInitializationFailTimeout(-1);
         var source = new HikariDataSource(config);
         try {
-            Flyway.configure().dataSource(source).locations("classpath:db/migration/review-shard").load().migrate();
+            migrate(source, endpoint.number());
             return new Pool(endpoint, source, new JdbcTemplate(source));
         } catch (RuntimeException failure) {
             source.close();
             throw unavailable();
         }
+    }
+
+    /** Creates the tables. With cp.review.seed on, it also loads the test reviews (#138) that belong to this shard. */
+    private void migrate(HikariDataSource source, int shard) {
+        var flyway = Flyway.configure().dataSource(source)
+                .locations("classpath:db/migration/review-shard")
+                // As in application.yml: a shard with test reviews also opens when the test data is switched off.
+                .ignoreMigrationPatterns("*:future", "repeatable:missing");
+        if (seed) {
+            flyway.locations("classpath:db/migration/review-shard", "classpath:db/seed/review-shard")
+                    .placeholders(Map.of("shard", String.valueOf(shard), "seed_day", seedDay()));
+        }
+        flyway.load().migrate();
+    }
+
+    /** The day (UTC) core first loaded its test bookings, so the reviews fit them. Without test bookings: today. */
+    private String seedDay() {
+        return core.queryForObject("""
+                SELECT coalesce((min(installed_on)::timestamptz AT TIME ZONE 'UTC')::date,
+                                (now() AT TIME ZONE 'UTC')::date)::text
+                FROM flyway_schema_history WHERE script = 'R__seed_4_bookings.sql' AND success
+                """, String.class);
     }
 
     private static ReviewReadException unavailable() { return new ReviewReadException(REVIEW_READ_UNAVAILABLE); }

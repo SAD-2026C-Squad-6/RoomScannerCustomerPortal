@@ -191,8 +191,8 @@ RoomScanner baseline rechecked against `origin/dev` at `10f89a7` on 13 December 
 
 - [CP SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), §2.1.3 and §2.2.3.
 - [Internal API contract](../api-contract/Team12_API_Contract_Internal.md), §1 Google flow/register and §2 SSO session.
-- [Data dictionary](../diagram/ERD%20docs/CP-data-dictionary.md), §4 account/customer/sso_identity/refresh_token and Auth Redis.
-- [Backend container](../diagram/BE%20docs/CP-backend-container.md), Account → Google and Security → Auth Redis.
+- [Data dictionary](../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md), §4 account/customer/sso_identity/refresh_token and Auth Redis.
+- [Backend container](../diagram/m1_diagram/BE%20docs/CP-backend-container.md), Account → Google and Security → Auth Redis.
 - [Draft #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md), especially browser-session proposal and revocation semantics; not an approved contract.
 - Frontend reference: current `dev` snapshot, `frontend/src/pages/SsoResultPage.jsx`, Auth services and shared auth/HTTP files. The skeleton is merged; cookie/SSO integration is not implemented by this plan.
 

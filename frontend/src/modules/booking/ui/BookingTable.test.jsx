@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetBookingMocks } from '../../../mocks/handlers/booking'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
+import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { BookingTable } from './BookingTable'
 
 // UI → hooks → services → httpClient → the MSW mocks of GET /bookings/me, POST /orders/{id}/cancel, GET /orders/{id}.
@@ -24,6 +25,7 @@ describe('BookingTable', () => {
   afterEach(() => {
     cleanup()
     resetBookingMocks()
+    useNotificationStore.setState({ items: [] })
   })
 
   it('shows the three groups, two bookings in each', async () => {
@@ -59,17 +61,67 @@ describe('BookingTable', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('This booking can no longer be cancelled: the stay has started.')
   })
 
-  it('says the booking cannot be cancelled when a cancellation is already open', async () => {
-    const requestCancellation = async () => {
-      renderTable()
-      await screen.findByText('Harborview Hostel')
-      fireEvent.click(within(row('Harborview Hostel')).getByRole('button', { name: 'Request cancellation' }))
-    }
-    await requestCancellation()
+  it('still shows "Cancellation requested" after leaving the page and coming back (cancellationStatus from the API)', async () => {
+    renderTable()
+    await screen.findByText('Harborview Hostel')
+    fireEvent.click(within(row('Harborview Hostel')).getByRole('button', { name: 'Request cancellation' }))
     await screen.findByText('Cancellation requested')
     cleanup() // leave the page and come back
-    await requestCancellation()
+
+    renderTable()
+    await screen.findByText('Harborview Hostel')
+    expect(await within(row('Harborview Hostel')).findByText('Cancellation requested')).toBeTruthy()
+    expect(within(row('Harborview Hostel')).queryByRole('button', { name: 'Request cancellation' })).toBeNull()
+    expect(within(row('Harborview Hostel')).getByRole('button', { name: 'Pending' }).disabled).toBe(true)
+  })
+
+  it('says the booking cannot be cancelled when the backend answers NOT_CANCELLABLE', async () => {
+    server.use(
+      http.post(`${API_BASE_URL}/orders/:orderId/cancel`, () =>
+        HttpResponse.json({ code: 'NOT_CANCELLABLE', message: 'A cancellation is already open.', details: [] }, { status: 409 }),
+      ),
+    )
+    renderTable()
+    await screen.findByText('Harborview Hostel')
+    fireEvent.click(within(row('Harborview Hostel')).getByRole('button', { name: 'Request cancellation' }))
     expect((await screen.findByRole('alert')).textContent).toBe('This booking cannot be cancelled right now.')
+  })
+
+  it('says when the hotel refused a cancellation (cancellationStatus REJECTED)', async () => {
+    const pending = { orderId: 'o-1', bookingRef: 'bkg_1', providerId: 'p', providerName: 'Refused Inn', roomName: 'Double Bed',
+      checkIn: '2099-01-15', checkOut: '2099-01-18', quantity: 1, total: { amount: 1000, currency: 'USD' }, status: 'CONFIRMED',
+      returnPayoutStatus: null, cancellationStatus: 'REJECTED', reviewId: null }
+    server.use(http.get(`${API_BASE_URL}${API_PATHS.bookings.mine}`, () => HttpResponse.json({ pendingActive: [pending], notReviewed: [], past: [] })))
+    renderTable()
+    await screen.findByText('Refused Inn')
+    expect(within(row('Refused Inn')).getByText('The hotel refused the cancellation. The booking stays as it is.')).toBeTruthy()
+    expect(within(row('Refused Inn')).getByText('Confirmed')).toBeTruthy()
+  })
+
+  it('shows the refusal when it comes while the customer is still on the page', async () => {
+    const booking = { orderId: 'o-1', bookingRef: 'bkg_1', providerId: 'p', providerName: 'Refused Inn', roomName: 'Double Bed',
+      checkIn: '2099-01-15', checkOut: '2099-01-18', quantity: 1, total: { amount: 1000, currency: 'USD' }, status: 'CONFIRMED',
+      returnPayoutStatus: null, reviewId: null }
+    let cancellationStatus = null
+    server.use(
+      http.get(`${API_BASE_URL}${API_PATHS.bookings.mine}`, () =>
+        HttpResponse.json({ pendingActive: [{ ...booking, cancellationStatus }], notReviewed: [], past: [] }),
+      ),
+      http.post(`${API_BASE_URL}/orders/:orderId/cancel`, () => {
+        cancellationStatus = 'REQUESTED'
+        return HttpResponse.json({ orderId: 'o-1', bookingRef: 'bkg_1', cancellationStatus }, { status: 202 })
+      }),
+    )
+    renderTable()
+    await screen.findByText('Refused Inn')
+    fireEvent.click(within(row('Refused Inn')).getByRole('button', { name: 'Request cancellation' }))
+    await screen.findByText('Cancellation requested')
+
+    cancellationStatus = 'REJECTED' // PP refused: the notice comes in and the list loads again
+    act(() => useNotificationStore.getState().addPushed({ notificationId: 'n-1', kind: 'BOOKING', createdAt: '2099-01-01T00:00:00Z', readAt: null }))
+    expect(await screen.findByText('The hotel refused the cancellation. The booking stays as it is.')).toBeTruthy()
+    expect(screen.queryByText('Cancellation requested')).toBeNull()
+    expect(within(row('Refused Inn')).getByText('Confirmed')).toBeTruthy()
   })
 
   it('opens the details modal and closes it', async () => {

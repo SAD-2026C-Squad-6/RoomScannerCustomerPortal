@@ -13,7 +13,7 @@ export function CategoryRating({ category, rating, error, onStars, onToggleOptio
         <div role="group" aria-label={`${category.label} options`} className="flex flex-col gap-1 pl-4">
           {options.map(({ code, label }) => (
             <label key={code} className="flex cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" checked={rating.feedbackOptions.includes(code)} onChange={() => onToggleOption(code)} />
+              <input type="checkbox" className="accent-primary" checked={rating.feedbackOptions.includes(code)} onChange={() => onToggleOption(code)} />
               {label}
             </label>
           ))}

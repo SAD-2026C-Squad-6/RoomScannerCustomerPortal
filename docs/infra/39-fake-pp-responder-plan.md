@@ -13,6 +13,13 @@ CP side alone.
 **What it is not:** proof of integration with Team 11 (#38 says so too). It replaces PP on Kafka only; the REST
 fallback is not covered. It is used until the Sprint 4 end-to-end test and kept afterwards for local work.
 
+**Status (27 Dec, #118):** built in two parts. **Part A** (this PR): the app in `tools/fake-pp/`, the Compose service
+under the `fake-pp` profile, the envelope and the replay rule, the §3 catalogue operations and the quote, the §6 reply
+modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (#118 follow-up and #119): `booking.create`,
+`booking.cancel`, `booking.eligibility.get`, `event.favorited`, the PP → CP messages of §4 and §5 and the #32 bookings.
+Fixtures follow Team 11's answer B1 (21 Dec) and the backend stub: their room ids and USD prices, not the
+`room-saigon-river-twin` names of §8.
+
 ---
 
 ## 0. At a glance
@@ -141,7 +148,7 @@ the code shown.
 | `catalogue.cities.list` | The 4 cities of §8 (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`) with time zones | — |
 | `catalogue.search` | Providers from the fixtures that match, filtered and ordered by the 11 Dec rules (city and provider type narrow; keyword words, room types and amenities score one point each; best room's score, then name). `quantityAvailable` per room: see "Rooms left" below the table. Pages of `pageSize` with an opaque `nextCursor`. | `INVALID_REQUEST`: no `cityId`, check-out not after check-in, more than 30 nights, check-in before today in the city's time zone |
 | `catalogue.provider.get` | That provider's rooms with `premiumDiscount` (or `null`), rooms left as below | `NOT_FOUND`: unknown `providerId` |
-| `booking.quote.create` | `quoteId`, `nights`, `availableQuantity`, `price` (as in External 7a): `price.subtotal` = nightly price × nights × quantity, `price.discount` (a **zero** Money value, with `discountPolicy: null`, for a Standard customer or a room without a package; otherwise only when `membershipTier` is `PREMIUM` and the room has a package; percent or fixed; rounded as in Conventions: AUD/USD to the cent, VND to 1,000 ₫), `price.total`; `discountPolicy` (package id + version, `null` for Standard or no package), `timeZone`, `expiresAt` = now + 15 min | `INSUFFICIENT_AVAILABILITY` (quantity above rooms left), `INVALID_REQUEST` (quantity > adults + children), `NOT_FOUND` |
+| `booking.quote.create` | `quoteId`, `nights`, `quantityAvailable`, `price` (as in External 7a): `price.subtotal` = nightly price × nights × quantity, `price.discount` (a **zero** Money value, with `discountPolicy: null`, for a Standard customer or a room without a package; otherwise only when `membershipTier` is `PREMIUM` and the room has a package; percent or fixed; rounded as in Conventions: AUD/USD to the cent, VND to 1,000 ₫), `price.total`; `discountPolicy` (package id + version, `null` for Standard or no package), `timeZone`, `expiresAt` = now + 15 min | `INSUFFICIENT_AVAILABILITY` (quantity above rooms left), `INVALID_REQUEST` (quantity > adults + children), `NOT_FOUND` |
 | `booking.create` | `bookingRef` (the fake's own format `bkg_<checkIn yyyyMMdd>_<4 digits>`; CP never reads anything out of it), `PENDING_APPROVAL`, `version: 1`, the `paymentRef` echoed. Then the receptionist step of §4. | `QUOTE_EXPIRED` only when **`payment.paidAt`** is after the quote's `expiresAt`. A payment made in time is accepted even if the message arrives late (a slow broker or a resend must not cancel a paid order). `AMOUNT_MISMATCH` (paid amount ≠ quote total), `INSUFFICIENT_AVAILABILITY` (rooms left, below). Each sends a `REJECTED` outcome **with an automatic return payout** (§4.1). `NOT_FOUND` / `INVALID_REQUEST` after payment (mode `create-error`, §6): a `REJECTED` outcome with `returnPayout: null`, because that money goes back **by hand** (External 7c/7e). |
 | `booking.cancel` | `CANCELLED`, `cancelledBy: CUSTOMER`, `originalPaymentRef`, next `version`, `returnPayout` with status `PENDING`. Then the payout updates of §4. | `CANCELLATION_CLOSED` (first stay day has started in the property's time zone); `NOT_FOUND` for an unknown `bookingRef` |
 | `booking.eligibility.get` | `eligible: true` once check-in has arrived in the property's time zone; otherwise `false` with `STAY_NOT_STARTED`, `BOOKING_CANCELLED`, `NOT_CONFIRMED` or `NOT_OWNER` | `NOT_FOUND`: unknown `bookingRef` |
