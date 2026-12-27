@@ -12,6 +12,7 @@ import { refreshUnreadCount } from './refreshUnreadCount'
 //             Must be the same function on every render: a new one would open a new connection.
 
 const MOST_TOASTS = 3
+const MOST_HELD = 100 // the server's queue is as long; anything older is in the inbox
 
 export function useLiveNotifications({ onSync }) {
   const { isSignedIn, role } = useSession()
@@ -21,26 +22,43 @@ export function useLiveNotifications({ onSync }) {
 
   useEffect(() => {
     if (!isCustomer) return undefined
-    let isOver = false // signed out, or another account: a late answer is dropped
+    let isOver = false
+    // Signed out, or another account: anything late is dropped. The session changes a moment before React cleans up.
+    const isCurrent = () => !isOver && useAuthStore.getState().generation === generation
     const shown = new Set() // each notice gives one toast, also when it is sent twice
+    let held = null // live notices that wait for the inbox, oldest first; null when nothing is loading
+    let latestLoad = 0
 
-    // Gets what was missed while there was no connection. Works in any order with live notices: merge() matches the ids.
-    const loadNewest = async () => {
-      onSync()
-      try {
-        const page = await loadPage()
-        if (!isOver) useNotificationStore.getState().merge(page.items)
-      } catch {
-        // Nothing to show: the inbox loads the list again and shows its own error.
-      }
-    }
-
-    const handleNotification = (notification) => {
+    const show = (notification) => {
       useNotificationStore.getState().addPushed(notification) // the bell goes up at once
-      refreshUnreadCount() // and then gets the exact number
       if (shown.has(notification.notificationId)) return
       shown.add(notification.notificationId)
       setToasts((current) => [notification, ...current].slice(0, MOST_TOASTS))
+    }
+
+    const handleNotification = (notification) => {
+      if (!isCurrent()) return
+      if (held) {
+        held = [...held, notification].slice(-MOST_HELD)
+        return
+      }
+      show(notification)
+      refreshUnreadCount() // the exact number
+    }
+
+    // Gets what was missed while there was no connection. Live notices wait until it is in, so an older inbox answer
+    // never comes on top of a newer notice. When it is asked again meanwhile, only the newest answer counts.
+    // If the inbox can't be loaded, they are shown without it: the inbox page loads the list again and shows its own error.
+    const loadNewest = async () => {
+      const mine = ++latestLoad
+      held ??= []
+      const [page] = await Promise.all([loadPage().catch(() => null), onSync()])
+      if (!isCurrent() || mine !== latestLoad) return
+      if (page) useNotificationStore.getState().merge(page.items)
+      const waiting = held
+      held = null
+      waiting.forEach(show)
+      if (waiting.length > 0) refreshUnreadCount()
     }
 
     const close = connectNotificationSocket({

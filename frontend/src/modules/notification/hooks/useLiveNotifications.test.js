@@ -77,6 +77,93 @@ describe('useLiveNotifications', () => {
     expect(toastIds(hook)).toEqual([])
   })
 
+  describe('while the inbox is loading', () => {
+    // Each inbox answer waits until the test lets it go: answers[0]([...notices]) or answers[0](null) to let it fail.
+    let answers
+    beforeEach(() => {
+      answers = []
+      server.use(
+        http.get('*/api/notifications', async ({ request }) => {
+          if (new URL(request.url).searchParams.has('unreadOnly')) return HttpResponse.json({ items: [], nextCursor: null, total: 1 })
+          const items = await new Promise((resolve) => answers.push(resolve))
+          return items ? HttpResponse.json({ items, nextCursor: null, total: items.length }) : HttpResponse.error()
+        }),
+      )
+    })
+    const connect = async () => {
+      act(() => latest().onReady())
+      await vi.waitFor(() => expect(answers).toHaveLength(connections.length))
+    }
+
+    it('holds a live notice back, then shows it once, also when the inbox has it too', async () => {
+      const hook = start()
+      await connect()
+      push(notice('n1'))
+      push(notice('n1'))
+      expect(toastIds(hook)).toEqual([])
+      expect(storeIds()).toEqual([])
+      answers[0]([notice('n1'), notice('missed')])
+      await waitFor(() => expect(toastIds(hook)).toEqual(['n1']))
+      expect(storeIds().toSorted()).toEqual(['missed', 'n1'])
+      push(notice('n2')) // the inbox is in: no waiting any more
+      expect(toastIds(hook)).toEqual(['n2', 'n1'])
+    })
+
+    it('keeps a held notice read when the inbox says it was read', async () => {
+      const hook = start()
+      await connect()
+      push(notice('n1'))
+      answers[0]([{ ...notice('n1'), readAt: '2026-12-12T09:00:00Z' }])
+      await waitFor(() => expect(toastIds(hook)).toEqual(['n1']))
+      expect(useNotificationStore.getState().items[0].readAt).toBe('2026-12-12T09:00:00Z')
+    })
+
+    it('still shows the held notices when the inbox cannot be loaded', async () => {
+      const hook = start()
+      await connect()
+      push(notice('n1'))
+      answers[0](null)
+      await waitFor(() => expect(toastIds(hook)).toEqual(['n1']))
+      expect(storeIds()).toEqual(['n1'])
+    })
+
+    it('waits for the newest inbox when it is asked twice', async () => {
+      const hook = start()
+      await connect()
+      push(notice('n1'))
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      await vi.waitFor(() => expect(answers).toHaveLength(2))
+      answers[0]([notice('older')])
+      await act(wait)
+      expect(toastIds(hook)).toEqual([])
+      expect(storeIds()).toEqual([])
+      answers[1]([notice('newer')])
+      await waitFor(() => expect(toastIds(hook)).toEqual(['n1']))
+      expect(storeIds().toSorted()).toEqual(['n1', 'newer'])
+    })
+
+    it('drops the held notices when another customer signs in', async () => {
+      const hook = start()
+      await connect()
+      push(notice('n1'))
+      signIn('another-customer')
+      answers[0]([notice('late')])
+      await act(wait)
+      expect(toastIds(hook)).toEqual([])
+      expect(storeIds()).toEqual([])
+    })
+  })
+
+  it('drops a live notice of the customer before, also before the old connection is closed', () => {
+    const hook = start()
+    act(() => {
+      useAuthStore.getState().setSession({ accessToken: 'another-customer', role: 'CUSTOMER' })
+      connections[0].onNotification(notice('n1'))
+    })
+    expect(storeIds()).toEqual([])
+    expect(toastIds(hook)).toEqual([])
+  })
+
   it('loads again when the customer comes back to the tab', async () => {
     start()
     act(() => document.dispatchEvent(new Event('visibilitychange')))
