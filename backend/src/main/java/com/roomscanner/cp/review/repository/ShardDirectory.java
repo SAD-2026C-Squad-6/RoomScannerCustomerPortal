@@ -59,6 +59,20 @@ public class ShardDirectory {
                 bucket(provider)).stream().findFirst().orElseThrow(ShardDirectory::unavailable);
     }
 
+    /** One directory snapshot for the whole request, including providers sharing a bucket. */
+    public Map<Integer, List<UUID>> groupByShard(List<UUID> providers) {
+        var routes = new HashMap<Integer, Integer>();
+        core.query("SELECT bucket, shard_no FROM review_bucket_map",
+                rs -> { routes.put(rs.getInt(1), rs.getInt(2)); });
+        var groups = new HashMap<Integer, List<UUID>>();
+        for (var id : providers) {
+            Integer shard = routes.get(bucket(id));
+            if (shard == null) throw unavailable();
+            groups.computeIfAbsent(shard, ignored -> new ArrayList<>()).add(id);
+        }
+        return groups;
+    }
+
     public List<Integer> writableShards() {
         return core.queryForList("SELECT shard_no FROM review_shard WHERE status='ACTIVE'", Integer.class);
     }
