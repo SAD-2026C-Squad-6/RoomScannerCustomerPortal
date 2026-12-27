@@ -174,7 +174,7 @@ describe('PaymentResult', () => {
     expect(screen.getByRole('link', { name: 'Back to room' })).toBeTruthy()
   })
 
-  it('asks nothing after "cancelled", goes back to the same payment, or drops the booking', async () => {
+  it('asks once after "cancelled", goes back to the same payment, or drops the booking', async () => {
     const calls = answerWith({})
     saveDraft(MOCK_ORDER_IDS.success)
     sessionStorage.setItem(`payment.attempt.${MOCK_ORDER_IDS.success}`, 'key-1')
@@ -183,11 +183,26 @@ describe('PaymentResult', () => {
     press('Back to payment')
     await vi.waitFor(() => expect(goToStripe).toHaveBeenCalled())
     expect(keyOf(MOCK_ORDER_IDS.success)).toBe('key-1')
-    expect(calls).toHaveLength(0)
+    expect(calls).toHaveLength(1)
 
     press('Cancel booking')
     expect(await screen.findByText('Another page')).toBeTruthy()
     expect(router.state.location.pathname + router.state.location.search).toBe(ROOM_LINK)
+    expect(useBookingDraftStore.getState().draft).toBeNull()
+  })
+
+  it('after "cancelled" shows an expired payment page, or a payment that went through meanwhile', async () => {
+    saveDraft('o-3')
+    answerWith({ paymentStatus: 'FAILED', failureReason: 'checkout_expired' })
+    renderAt(resultOf('o-3', '&cancelled=true'))
+    await title('Payment failed')
+    expect(screen.getByRole('alert').textContent).toContain('The payment page has expired. Please try again.')
+    expect(screen.queryByRole('heading', { name: 'Payment cancelled' })).toBeNull()
+    cleanup()
+
+    answerWith({ paymentStatus: 'SUCCEEDED' })
+    renderAt(resultOf('o-3', '&cancelled=true'))
+    await title('Payment received')
     expect(useBookingDraftStore.getState().draft).toBeNull()
   })
 

@@ -9,6 +9,9 @@ import { paymentStatusService } from '../services/paymentStatusService'
 // state: 'processing' | 'succeeded' | 'failed' | 'cancelled' | 'slow' | 'notStarted' | 'notFound' | 'error'
 
 const STATES = { PENDING: 'processing', SUCCEEDED: 'succeeded', FAILED: 'failed', NOT_STARTED: 'notStarted' }
+// After "cancelled" (the back arrow on Stripe's page) these answers still win: the page may have expired
+// meanwhile, or the payment went through in another tab.
+const FINAL = ['SUCCEEDED', 'FAILED']
 
 export function usePaymentStatus() {
   const [params] = useSearchParams()
@@ -17,7 +20,7 @@ export function usePaymentStatus() {
   const draft = useBookingDraftStore((store) => store.draft)
 
   const { answer, error, hasTimedOut, checkAgain } = usePolling({
-    isEnabled: Boolean(orderId) && !isCancelled,
+    isEnabled: Boolean(orderId),
     ask: async () => {
       const order = await paymentStatusService.getOrder(orderId)
       if (order.paymentStatus === 'SUCCEEDED') {
@@ -28,11 +31,13 @@ export function usePaymentStatus() {
       }
       return { order, isHoldOver: Date.parse(order.expiresAt) <= Date.now() }
     },
-    isPending: ({ order }) => order.paymentStatus === 'PENDING',
+    // After "cancelled" it asks once only: nobody is paying, so there is nothing to wait for.
+    isPending: ({ order }) => !isCancelled && order.paymentStatus === 'PENDING',
   })
 
-  let state = STATES[answer?.order.paymentStatus] ?? 'processing'
-  if (isCancelled) state = 'cancelled'
+  const status = answer?.order.paymentStatus
+  let state = STATES[status] ?? 'processing'
+  if (isCancelled && !FINAL.includes(status)) state = 'cancelled'
   else if (!orderId || error?.status === 404) state = 'notFound'
   else if (error) state = 'error'
   else if (hasTimedOut) state = 'slow'
