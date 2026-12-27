@@ -284,12 +284,13 @@ class StubPartnerClient implements PartnerClient {
     @Override
     public Eligibility reviewEligibility(UUID customerId, String bookingRef) {
         SavedBooking booking = saved.byRef(bookingRef).orElseThrow(() -> notFound("Unknown booking."));
-        String reason = whyNotReviewable(booking, customerId);
+        Instant now = clock.instant(); // once, so the reason and the time of the check always agree
+        String reason = whyNotReviewable(booking, customerId, now);
         return new Eligibility(booking.bookingRef(), customerId, booking.providerId(), reason == null,
-                booking.checkIn(), booking.timeZone(), reason, clock.instant());
+                booking.checkIn(), booking.timeZone(), reason, now);
     }
 
-    private String whyNotReviewable(SavedBooking booking, UUID customerId) {
+    private static String whyNotReviewable(SavedBooking booking, UUID customerId, Instant now) {
         if (!booking.customerId().equals(customerId)) {
             return "NOT_OWNER";
         }
@@ -299,7 +300,7 @@ class StubPartnerClient implements PartnerClient {
         if (!"CONFIRMED".equals(booking.status())) {
             return "NOT_CONFIRMED";
         }
-        LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneId.of(booking.timeZone()));
+        LocalDate today = LocalDate.ofInstant(now, ZoneId.of(booking.timeZone()));
         return today.isBefore(booking.checkIn()) ? "STAY_NOT_STARTED" : null;
     }
 

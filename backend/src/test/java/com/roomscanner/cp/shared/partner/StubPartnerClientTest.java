@@ -2,6 +2,8 @@ package com.roomscanner.cp.shared.partner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
@@ -232,6 +234,19 @@ class StubPartnerClientTest {
         assertThat(reviewCheck("CONFIRMED", "2027-01-14T13:00:00Z", CUSTOMER).eligible()).isTrue();
     }
 
+    /** Midnight falls between the check and the answer: both must still be about one moment (Minh's #154 recheck). */
+    @Test
+    void theReasonAndTheTimeOfTheCheckAreOfTheSameMoment() {
+        Instant midnight = Instant.parse("2027-01-14T13:00:00Z");
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(midnight.minusNanos(1), midnight);
+
+        Eligibility answer = reviewCheck("CONFIRMED", clock, CUSTOMER);
+
+        assertNotEligible("STAY_NOT_STARTED", answer);
+        assertThat(answer.checkedAt()).isEqualTo(midnight.minusNanos(1));
+    }
+
     @Test
     void aBookingThatMayNotBeReviewedSaysWhy() {
         String afterCheckIn = "2027-01-20T09:00:00Z";
@@ -250,9 +265,13 @@ class StubPartnerClientTest {
     }
 
     private static Eligibility reviewCheck(String status, String now, UUID asking) {
+        return reviewCheck(status, Clock.fixed(Instant.parse(now), ZoneOffset.UTC), asking);
+    }
+
+    private static Eligibility reviewCheck(String status, Clock clock, UUID asking) {
         SavedBooking booking = new SavedBooking("bkg_1", CUSTOMER, UUID.fromString(BONDI), status, CHECK_IN,
                 "Australia/Sydney");
-        return newStub(now, ref -> Optional.of(booking).filter(b -> b.bookingRef().equals(ref)))
+        return newStub(clock, ref -> Optional.of(booking).filter(b -> b.bookingRef().equals(ref)))
                 .reviewEligibility(asking, "bkg_1");
     }
 
@@ -262,13 +281,12 @@ class StubPartnerClientTest {
     }
 
     private static StubPartnerClient newStub() {
-        return newStub("2027-01-01T00:00:00Z", bookingRef -> Optional.empty());
+        return newStub(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC), bookingRef -> Optional.empty());
     }
 
-    private static StubPartnerClient newStub(String now, SavedBookings saved) {
+    private static StubPartnerClient newStub(Clock clock, SavedBookings saved) {
         // Questions only: what the stub does after a payment needs a database and is in StubBookingTest.
-        return new StubPartnerClient(Clock.fixed(Instant.parse(now), ZoneOffset.UTC), null, null, saved,
-                null, null, null, null);
+        return new StubPartnerClient(clock, null, null, saved, null, null, null, null);
     }
 
     private static BookingConfirmation bookOnceWith(StubPartnerClient stub) {
