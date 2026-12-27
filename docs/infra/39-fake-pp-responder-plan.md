@@ -110,11 +110,11 @@ the CP backend** and keep the fake and the broker running. That is the restart t
 
 The backend doesn't know it is talking to a fake: it only changes where it connects.
 
-| Setting | `dev` profile (fake PP) | Integration with Team 11 |
+| Setting | `dev` profile (fake PP) | Joint test and demo with Team 11 |
 |---|---|---|
-| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:29092` (IDE) or `kafka-local:9092` (container) | Team 11's public address `:9092` |
-| `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT` | `SASL_SSL` + SCRAM-SHA-256 (#37 §1.5) |
-| Consumer group | `sea-cp-local` | `sea-cp` (one nominated instance only, #37 §6) |
+| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:29092` (IDE) or `kafka-local:9092` (container) | Team 11's address `:9092` |
+| `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT` | `SASL_PLAINTEXT` today, `SASL_SSL` later, with SCRAM-SHA-512 (#37 §1.5) |
+| Consumer group | `sea-cp-local` | `sea-cp`, or a name starting with `sea-cp.` (one backend only, #37 §6) |
 | Client id | `sea-cp-local` | `sea-cp-<env>` |
 
 These go in `.env.example` with the local values. Team 11's address and our login are never written there (#37 §1.4).
@@ -280,10 +280,10 @@ The #38 §4 and §6 rules, as controls the fake enforces itself:
    | Profile | Allowed address | Protocol | Consumer group |
    |---|---|---|---|
    | `dev` | `kafka-local:9092`, `localhost:29092` or `127.0.0.1:29092` only | `PLAINTEXT` only | `sea-cp-local` only |
-   | `integration` | anything **except** those local addresses | `SASL_SSL` only | `sea-cp` only |
+   | any other | Team 11's address (or the local broker, with the row above) | `SASL_PLAINTEXT` or `SASL_SSL`, always with a login | `sea-cp`, or a name starting with `sea-cp.` |
 
    Any other combination stops the backend with an error naming the setting. So a `dev` backend given Team 11's
-   address **and** `SASL_SSL` still refuses to start, and the integration backend can't fall back to the fake. Test:
+   address **and** `SASL_SSL` still refuses to start, and Team 11's login is never sent to the local broker. Test:
    start the `dev` profile with a dummy non-local address, `SASL_SSL` and dummy credentials, and check it stops before
    connecting.
 

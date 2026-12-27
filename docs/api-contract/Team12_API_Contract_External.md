@@ -21,9 +21,7 @@ Everything else in this file is agreed. These points are marked **Open** where t
 
 | Where | What we asked for |
 |---|---|
-| Everywhere | No REST at all: no `X-Service-Auth` header, no booking outcomes by REST, no REST version of the rating statistics |
-| [`catalogue.provider.get`](#ep-provider-rooms) | An empty room list, not an error, when the city or provider type doesn't match the provider |
-| [`rating.stats.get`](#ep-rating-stats) | Several providers at once: at most 50, key `correlationId`, all or nothing |
+| Booking outcomes and payouts | Only over Kafka, never by REST. For everything of PP's Catalogue service, "no REST" is agreed (28 Dec) |
 | [`booking.quote.create`](#ep-booking-quote) | The provider and room names, the room type and images in the quote |
 | [`booking.eligibility.get`](#ep-review-eligibility) | Every field also when the answer is "not eligible" |
 
@@ -141,8 +139,8 @@ PP-ROOM-U02
 
 Shows a provider's free rooms when the customer opens it, with prices, images, amenities and the Premium discount.
 
-- **Open:** for a `cityId` or provider type that doesn't match this provider, CP asked for an empty `rooms` list, not
-  an error.
+- **Another city or provider type** than the provider's own gives an empty `rooms` list, not an error.
+- **`NOT_FOUND`:** the provider doesn't exist, or it has no room on sale at the moment.
 
 **Schema**
 
@@ -172,9 +170,8 @@ Shows a provider's free rooms when the customer opens it, with prices, images, a
   ],
   "nextCursor": "string|null"   // always null for now (every matching room comes in one reply), as in search otherwise
 }
-// Errors (ok = false): NOT_FOUND for an unknown providerId; INVALID_REQUEST for a broken rule, as in search.
-// OPEN with Team 11: a cityId or provider type that doesn't match this provider gives an ok
-// reply with an empty rooms list, not an error.
+// Errors (ok = false): NOT_FOUND for an unknown providerId or a provider with no room on sale;
+// INVALID_REQUEST for a broken rule, as in search.
 ```
 
 **Example**
@@ -410,8 +407,8 @@ result, and a new request includes the review.
 - Another `scope` → `INVALID_SCOPE`. Both `providerId` and `providerIds`, neither, or more than 50 →
   `INVALID_REQUEST`.
 - **Message key:** the `correlationId`. CP also answers with another key, but no key → `INVALID_REQUEST`.
-- **Open:** the maximum of 50, the key (`correlationId`), and all or nothing: if CP can't read one provider's ratings,
-  the whole request gets `REVIEW_READ_UNAVAILABLE`.
+- **All or nothing:** if CP can't read one provider's ratings, the whole request gets `REVIEW_READ_UNAVAILABLE`. A
+  provider without reviews isn't a failure.
 
 **Schema**
 

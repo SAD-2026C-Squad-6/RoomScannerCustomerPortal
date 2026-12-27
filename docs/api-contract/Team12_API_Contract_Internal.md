@@ -691,7 +691,7 @@ CP's backend checks the request, asks PP over Kafka and returns PP's answer. The
 | Status and code | When |
 |---|---|
 | 400 `VALIDATION_FAILED` | A blank `cityId`, no `checkIn` or `checkOut`, or a `pageSize` other than 20. Also when PP answers `INVALID_REQUEST` (a past check-in, more than 30 nights, a bad cursor), with PP's field details. |
-| 404 `NOT_FOUND` | PP doesn't know the provider. |
+| 404 `NOT_FOUND` | PP doesn't know the provider, or it has no room on sale. |
 | 429 `SEARCH_RATE_LIMITED` | Over the limit; wait `Retry-After`. |
 | 502 `PARTNER_UNAVAILABLE` | PP is unavailable or refused CP's login. The customer isn't asked to sign in again. |
 | 504 `PARTNER_TIMEOUT` | PP didn't answer within 5 s. |
