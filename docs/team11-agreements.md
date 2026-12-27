@@ -1,6 +1,6 @@
 # What Team 11 and Team 12 agreed
 
-**Updated:** 26 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+**Updated:** 27 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
 
 This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec and our replies of 24 Dec, in one
 place. You don't need those files any more.
@@ -190,7 +190,7 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-**Please answer these.** They were in our replies of 24 Dec. If possible, answer with your contract draft.
+**Please answer these.** Points 1 to 4 were in our replies of 24 Dec; point 5 is new. If possible, answer with your contract draft.
 
 1. **Names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`, `roomType` and
    `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My Bookings still
@@ -207,6 +207,9 @@ reference → your two values. We then use your values in our test data.
    - The `X-Service-Auth` header is no longer needed.
    - Booking outcomes no longer come by REST.
    - The REST fallback for rating statistics (section 2.9 of your contract) is no longer needed.
+5. **The review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send every
+   field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we can't use
+   the answer, and the customer sees an error instead of the reason.
 
 **Please send us:**
 
