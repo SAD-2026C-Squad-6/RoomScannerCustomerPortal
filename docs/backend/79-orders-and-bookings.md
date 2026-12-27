@@ -62,9 +62,11 @@ command, reviews (`reviewId` is always `null` until the review module exists).
    with the dates of the order: the search gives the provider name and the room type, the room list gives the room name
    and the images. The quote has no city, only a time zone, so CP searches each of our cities in that time zone (two for
    Vietnam) until a result has this provider **and** this room. Only missing fields are filled in. Limits: 5 pages of 50
-   providers per city, and no new call after 5 seconds → 504 `PARTNER_TIMEOUT`. Names still missing → 502
+   providers per city, and no new call after 5 seconds → 504 `PARTNER_TIMEOUT`. The room list isn't asked when the quote
+   has the room name and the images. Names still missing → 502
    `PARTNER_UNAVAILABLE`, nothing saved, a warning in the log.
-6. **Save** one `booking_order` row: `status` `DRAFT`, new `order_id`, the quote's id, expiry, time zone, prices and
+6. **Save**, if the quote still hasn't expired: the look-up can take seconds, so CP compares the expiry it will save with
+   the clock once more. Expired → 502 `PARTNER_UNAVAILABLE`, nothing saved. One `booking_order` row: `status` `DRAFT`, new `order_id`, the quote's id, expiry, time zone, prices and
    policy, `membership_at_quote` = the tier, `room_snapshot` = the four fields.
 7. **Answer** 201 with the 7g order; `expiresAt` = the quote's expiry (15 minutes).
 

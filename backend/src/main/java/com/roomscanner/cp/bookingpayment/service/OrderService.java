@@ -77,13 +77,16 @@ class OrderService implements OrderInternalApi {
         Price price = quote.price();
         // As the database keeps it, so this answer and GET /orders/{orderId} show the same moment.
         Instant expiresAt = quote.expiresAt().truncatedTo(ChronoUnit.MICROS);
-        BookingOrder order = save(BookingOrder.draft(customerId, quote.providerId(), quote.roomId(),
+        BookingOrder draft = BookingOrder.draft(customerId, quote.providerId(), quote.roomId(),
                 quote.quoteId(), expiresAt, request.checkIn(), request.checkOut(), quote.timeZone(),
                 request.quantity(), request.adults(), request.children(), tier.name(),
                 quote.discountPolicy() == null ? null : quote.discountPolicy().packageId(),
                 quote.discountPolicy() == null ? null : quote.discountPolicy().version(),
                 price.subtotal().amount(), price.discount().amount(), price.total().amount(),
-                price.total().currency(), snapshotOf(quote)));
+                price.total().currency(), snapshotOf(quote));
+        // Checked again right before the save: looking up the names can take seconds.
+        refuseIf(expiresAt.isAfter(clock.instant()) ? null : "it expired at " + expiresAt, quote);
+        BookingOrder order = save(draft);
 
         return new OrderResponse(order.getOrderId(), order.getStatus(), quote.providerId(), quote.providerName(),
                 quote.roomId(), quote.roomName(), request.checkIn(), request.checkOut(), quote.nights(),

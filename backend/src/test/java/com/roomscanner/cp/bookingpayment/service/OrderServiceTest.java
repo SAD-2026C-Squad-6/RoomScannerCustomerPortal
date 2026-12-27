@@ -43,6 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -125,10 +126,8 @@ class OrderServiceTest {
     void namesTheQuoteDoesNotHaveAreLookedUpAndSaved() {
         given(partner.quote(any())).willReturn(withoutNames(aud(49_000)));
         given(search.citiesIn(ZoneId.of("Australia/Sydney"))).willReturn(List.of("AU-SYD"));
-        given(partner.search(any())).willReturn(new SearchResult(List.of(new ProviderSummary(PROVIDER, "Bondi Coast Suites",
-                null, "RESORT", null, List.of(), List.of(), List.of(new RoomSummary(ROOM, "DOUBLE", 2, aud(24_500))))), null));
-        given(partner.providerRooms(any(), any())).willReturn(new RoomList(List.of(new Room(ROOM, "b1", "Double Bed", 2,
-                aud(24_500), List.of("https://img/1.jpg"), List.of(), null)), null));
+        given(partner.search(any())).willReturn(bondiInTheSearch());
+        given(partner.providerRooms(any(), any())).willReturn(bondiRooms());
 
         OrderResponse response = service.create(CUSTOMER, request(1, 2, 0));
 
@@ -137,6 +136,45 @@ class OrderServiceTest {
         assertThat(json.readTree(savedOrder().getRoomSnapshot())).isEqualTo(json.readTree("""
                 {"providerName":"Bondi Coast Suites","roomName":"Double Bed","roomType":"DOUBLE",
                  "images":["https://img/1.jpg"]}"""));
+    }
+
+    /** Looking up the names can take seconds. A quote that runs out meanwhile must not become an order (#176 review). */
+    @ParameterizedTest
+    @CsvSource({"PT-1S, false", "PT0S, false", "PT0.000001S, true"})
+    void aQuoteThatRunsOutDuringTheLookUpIsNotSaved(Duration leftAtTheSave, boolean saved) {
+        Instant expires = EXPIRES.plusNanos(999); // saved without them, so they don't count
+        Clock clock = mock(Clock.class);
+        given(clock.instant()).willReturn(EXPIRES.minusSeconds(1));
+        Quote q = withoutNames(aud(49_000));
+        given(partner.quote(any())).willReturn(new Quote(q.quoteId(), q.roomId(), q.providerId(), null, null, null, null,
+                q.timeZone(), q.nights(), q.quantityAvailable(), q.price(), null, expires));
+        given(search.citiesIn(any())).willReturn(List.of("AU-SYD"));
+        given(partner.search(any())).willReturn(bondiInTheSearch());
+        given(partner.providerRooms(any(), any())).willAnswer(call -> {
+            given(clock.instant()).willReturn(EXPIRES.minus(leftAtTheSave));
+            return bondiRooms();
+        });
+        OrderService late = new OrderService(partner, premiumProvider, orders, new RoomNames(partner, search, clock),
+                json, clock);
+
+        if (saved) {
+            assertThat(late.create(CUSTOMER, request(1, 2, 0)).expiresAt()).isEqualTo(EXPIRES);
+            verify(orders).save(any());
+        } else {
+            assertThatThrownBy(() -> late.create(CUSTOMER, request(1, 2, 0)))
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("PARTNER_UNAVAILABLE"));
+            verify(orders, never()).save(any());
+        }
+    }
+
+    private static SearchResult bondiInTheSearch() {
+        return new SearchResult(List.of(new ProviderSummary(PROVIDER, "Bondi Coast Suites", null, "RESORT", null,
+                List.of(), List.of(), List.of(new RoomSummary(ROOM, "DOUBLE", 2, aud(24_500))))), null);
+    }
+
+    private static RoomList bondiRooms() {
+        return new RoomList(List.of(new Room(ROOM, "b1", "Double Bed", 2, aud(24_500), List.of("https://img/1.jpg"),
+                List.of(), null)), null);
     }
 
     @Test

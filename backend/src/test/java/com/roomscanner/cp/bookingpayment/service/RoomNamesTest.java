@@ -147,6 +147,30 @@ class RoomNamesTest {
                 .isEqualTo(quote("From the quote", "From the list", "DOUBLE", List.of("https://x/r1.jpg")));
     }
 
+    /** The room list is one more wait for the customer, and here it has nothing we need (Minh's review of #176). */
+    @Test
+    void theRoomListIsNotAskedWhenTheQuoteHasTheRoom() {
+        given(partner.search(query("VN-HCM", null)))
+                .willReturn(new SearchResult(List.of(provider("p1", "Saigon Garden", "r1")), null));
+        given(partner.providerRooms(any(), any())).willThrow(
+                new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT", "Too slow."));
+
+        assertThat(names.complete(quote(null, "Deluxe Twin", null, List.of()), IN, OUT))
+                .isEqualTo(quote("Saigon Garden", "Deluxe Twin", "TYPE-r1", List.of()));
+        verify(partner, never()).providerRooms(any(), any());
+    }
+
+    @Test
+    void theRoomListIsAskedForTheImagesAlone() {
+        given(partner.search(query("VN-HCM", null)))
+                .willReturn(new SearchResult(List.of(provider("p1", "Saigon Garden", "r1")), null));
+        given(partner.providerRooms("p1", query("VN-HCM", null)))
+                .willReturn(new RoomList(List.of(room("r1", "From the list")), null));
+
+        assertThat(names.complete(quote("Saigon Garden", "Deluxe Twin", "DOUBLE", null), IN, OUT))
+                .isEqualTo(quote("Saigon Garden", "Deluxe Twin", "DOUBLE", List.of("https://x/r1.jpg")));
+    }
+
     @Test
     void aRoomThatIsInNeitherListStaysWithoutNames() {
         given(partner.search(query("VN-HCM", null)))

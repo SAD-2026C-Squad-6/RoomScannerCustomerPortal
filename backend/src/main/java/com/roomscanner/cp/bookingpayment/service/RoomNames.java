@@ -70,9 +70,7 @@ class RoomNames {
                     for (ProviderSummary provider : result.providers()) {
                         RoomSummary summary = roomOf(provider, quote);
                         if (summary != null) {
-                            checkTime(stopAt);
-                            return filled(quote, provider, summary, partner.providerRooms(quote.providerId(),
-                                    query(city, checkIn, checkOut, null)).rooms());
+                            return filled(quote, provider, summary, roomsFor(quote, city, checkIn, checkOut, stopAt));
                         }
                     }
                     cursor = result.nextCursor();
@@ -90,6 +88,15 @@ class RoomNames {
             log.warn("Could not look up the names for quote {}", quote.quoteId(), e);
         }
         return quote;
+    }
+
+    /** PP's room list, or nothing when the quote already has what only that list knows. */
+    private List<Room> roomsFor(Quote quote, String city, LocalDate checkIn, LocalDate checkOut, Instant stopAt) {
+        if (!isBlank(quote.roomName()) && quote.images() != null) {
+            return List.of();
+        }
+        checkTime(stopAt);
+        return partner.providerRooms(quote.providerId(), query(city, checkIn, checkOut, null)).rooms();
     }
 
     private void checkTime(Instant stopAt) {
