@@ -13,8 +13,8 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -127,7 +127,6 @@ class Bookings {
     private final Map<String, Confirmation> created = new ConcurrentHashMap<>();
     private final Map<String, PartnerFailure> refused = new ConcurrentHashMap<>();
     private final Map<String, SavedQuote> seedQuotes = new ConcurrentHashMap<>();
-    private final AtomicInteger number = new AtomicInteger();
 
     @Autowired
     Bookings(Catalogue catalogue, Stock stock, Modes modes, Fixtures fixtures, SeedBookings seed) {
@@ -175,13 +174,21 @@ class Bookings {
         SavedQuote saved = quote(text(request.quoteId(), "quoteId"))
                 .orElseThrow(() -> PartnerFailure.notFound("Unknown quote."));
         Quote quote = saved.quote();
-        if (!matches(request, saved.request())) {
-            throw PartnerFailure.invalid("The booking does not match its quote.");
+        Optional<String> different = differentFromQuote(request, saved.request());
+        if (different.isPresent()) {
+            throw PartnerFailure.invalid(different.get(), "does_not_match_quote",
+                    "The booking does not match its quote.");
         }
         Payment payment = request.payment();
-        if (payment == null || payment.paidAt() == null || payment.amount() == null
-                || payment.paymentRef() == null || payment.paymentRef().isBlank()) {
-            throw PartnerFailure.invalid("payment needs paymentRef, amount and paidAt.");
+        if (payment == null) {
+            throw PartnerFailure.invalid("payment", "required", "payment is required.");
+        }
+        text(payment.paymentRef(), "payment.paymentRef");
+        if (payment.amount() == null) {
+            throw PartnerFailure.invalid("payment.amount", "required", "payment.amount is required.");
+        }
+        if (payment.paidAt() == null) {
+            throw PartnerFailure.invalid("payment.paidAt", "required", "payment.paidAt is required.");
         }
         // Paid in time counts, even if the message arrives late (plan §3).
         if (payment.paidAt().isAfter(quote.expiresAt())) {
@@ -194,7 +201,9 @@ class Bookings {
         if (stock.roomsLeft(room, request.checkIn(), request.checkOut()) < request.quantity()) {
             throw new PartnerFailure("INSUFFICIENT_AVAILABILITY", "Requested quantity is unavailable.");
         }
-        String ref = "bkg_%s_%04d".formatted(request.checkIn().format(REF_DATE), number.incrementAndGet());
+        // Not a counter: it would start at 1 again after a restart, while CP's database keeps the old bookings.
+        String ref = "bkg_%s_%s".formatted(request.checkIn().format(REF_DATE),
+                UUID.randomUUID().toString().substring(0, 8));
         Booking booking = new Booking(ref, request.cpOrderId(), request.customerId(), quote.providerId(),
                 quote.roomId(), quote.timeZone(), request.checkIn(), request.checkOut(), request.quantity(),
                 payment.paymentRef(), payment.amount(), "PENDING_APPROVAL", 1);
@@ -211,13 +220,13 @@ class Bookings {
             throw PartnerFailure.notFound("No such booking for this customer.");
         }
         if (request.reason() != null && request.reason().length() > 500) {
-            throw PartnerFailure.invalid("reason is at most 500 characters.");
+            throw PartnerFailure.invalid("reason", "too_long", "reason is at most 500 characters.");
         }
         if ("CANCELLED".equals(booking.status)) {
             return booking.cancellation(); // already cancelled: the same answer again, nothing changes
         }
         if (!booking.active()) {
-            throw PartnerFailure.invalid("This booking can't be cancelled.");
+            throw PartnerFailure.invalid("bookingRef", "not_cancellable", "This booking can't be cancelled.");
         }
         if (!today(booking).isBefore(booking.checkIn)) {
             throw new PartnerFailure("CANCELLATION_CLOSED", "The first stay day has started.");
@@ -303,16 +312,18 @@ class Bookings {
         return Optional.ofNullable(seedQuotes.get(quoteId)).or(() -> catalogue.savedQuote(quoteId));
     }
 
-    /** The booking repeats what was quoted: customer, tier, room, quantity, guests and dates. */
-    private static boolean matches(CreateRequest booking, QuoteRequest quoted) {
-        return Objects.equals(booking.customerId(), quoted.customerId())
-                && Objects.equals(booking.membershipTier(), quoted.membershipTier())
-                && Objects.equals(booking.roomId(), quoted.roomId())
-                && Objects.equals(booking.quantity(), quoted.quantity())
-                && Objects.equals(booking.adults(), quoted.adults())
-                && Objects.equals(booking.children(), quoted.children())
-                && Objects.equals(booking.checkIn(), quoted.checkIn())
-                && Objects.equals(booking.checkOut(), quoted.checkOut());
+    /** The booking repeats what was quoted: customer, tier, room, quantity, guests and dates. The first field that differs. */
+    private static Optional<String> differentFromQuote(CreateRequest booking, QuoteRequest quoted) {
+        Map<String, Boolean> same = new java.util.LinkedHashMap<>();
+        same.put("customerId", Objects.equals(booking.customerId(), quoted.customerId()));
+        same.put("membershipTier", Objects.equals(booking.membershipTier(), quoted.membershipTier()));
+        same.put("roomId", Objects.equals(booking.roomId(), quoted.roomId()));
+        same.put("quantity", Objects.equals(booking.quantity(), quoted.quantity()));
+        same.put("adults", Objects.equals(booking.adults(), quoted.adults()));
+        same.put("children", Objects.equals(booking.children(), quoted.children()));
+        same.put("checkIn", Objects.equals(booking.checkIn(), quoted.checkIn()));
+        same.put("checkOut", Objects.equals(booking.checkOut(), quoted.checkOut()));
+        return same.entrySet().stream().filter(e -> !e.getValue()).map(Map.Entry::getKey).findFirst();
     }
 
     /** "The first stay day has started" is midnight in the property's time zone (6c, 7d). */
@@ -322,7 +333,7 @@ class Bookings {
 
     private static String text(String value, String field) {
         if (value == null || value.isBlank()) {
-            throw PartnerFailure.invalid(field + " is required.");
+            throw PartnerFailure.invalid(field, "required", field + " is required.");
         }
         return value;
     }

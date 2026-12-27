@@ -83,7 +83,53 @@ class RequestsTest {
         JsonNode unknown = reply(requests.handle(request("m6", "c6", "catalogue.everything", "{}")));
 
         assertThat(wrongType.path("error").path("code").asString()).isEqualTo("INVALID_REQUEST");
+        assertThat(detail(wrongType)).isEqualTo("checkIn invalid");
         assertThat(unknown.path("error").path("code").asString()).isEqualTo("INVALID_REQUEST");
+        assertThat(detail(unknown)).isEqualTo("operation unknown");
+    }
+
+    @Test
+    void everyInvalidRequestNamesTheWrongField() {
+        JsonNode badTier = reply(requests.handle(request("m10", "c10", "booking.quote.create",
+                QUOTE_DATA.replace("PREMIUM", "GOLD"))));
+        JsonNode noCity = reply(requests.handle(request("m11", "c11", "catalogue.search",
+                "{\"checkIn\":\"2027-02-01\",\"checkOut\":\"2027-02-03\"}")));
+        JsonNode backwards = reply(requests.handle(request("m12", "c12", "catalogue.search",
+                "{\"cityId\":\"VN-HCM\",\"checkIn\":\"2027-02-03\",\"checkOut\":\"2027-02-01\"}")));
+
+        assertThat(detail(badTier)).isEqualTo("membershipTier unknown_code");
+        assertThat(detail(noCity)).isEqualTo("cityId required");
+        assertThat(detail(backwards)).isEqualTo("checkOut before_check_in");
+    }
+
+    @Test
+    void anUnknownRoomTypeAmenityOrProviderTypeIsRefused() {
+        String search = "{\"cityId\":\"VN-HCM\",\"checkIn\":\"2027-02-01\",\"checkOut\":\"2027-02-03\",%s}";
+
+        JsonNode room = reply(requests.handle(request("m13", "c13", "catalogue.search",
+                search.formatted("\"roomTypes\":[\"PENTHOUSE\"]"))));
+        JsonNode amenity = reply(requests.handle(request("m14", "c14", "catalogue.search",
+                search.formatted("\"amenities\":[\"FREE_WIFI\",\"POOL\"]"))));
+        JsonNode type = reply(requests.handle(request("m15", "c15", "catalogue.search",
+                search.formatted("\"providerTypes\":[\"CASTLE\"]"))));
+
+        assertThat(detail(room)).isEqualTo("roomTypes unknown_code");
+        assertThat(detail(amenity)).isEqualTo("amenities unknown_code");
+        assertThat(detail(type)).isEqualTo("providerTypes unknown_code");
+    }
+
+    @Test
+    void aResentReadIsAnsweredAgainFromTheCurrentState() {
+        String rooms = "{\"providerId\":\"a0000000-0000-4000-8000-000000000001\",\"cityId\":\"VN-HCM\","
+                + "\"checkIn\":\"2027-02-01\",\"checkOut\":\"2027-02-03\"}";
+        Handled first = requests.handle(request("m16", "c16", "catalogue.provider.get", rooms));
+        modes.setEmptyResults(true);
+        Handled again = requests.handle(request("m16", "c16", "catalogue.provider.get", rooms));
+
+        assertThat(again.repeat()).isTrue();
+        assertThat(reply(first).path("data").path("rooms")).isNotEmpty();
+        assertThat(reply(again).path("data").path("rooms")).isEmpty();
+        assertThat(requests.savedCount()).isZero();
     }
 
     @Test
@@ -107,6 +153,11 @@ class RequestsTest {
                 {"schemaVersion":"1.0","messageId":"%s","correlationId":"%s","operation":"%s",
                  "source":"sea:cp","target":"sea:pp","sentAt":"2027-01-10T00:00:00Z","data":%s}"""
                 .formatted(messageId, correlationId, operation, data);
+    }
+
+    private static String detail(JsonNode reply) {
+        JsonNode first = reply.path("error").path("details").path(0);
+        return first.path("field").asString() + " " + first.path("issue").asString();
     }
 
     private static JsonNode reply(Handled handled) {
