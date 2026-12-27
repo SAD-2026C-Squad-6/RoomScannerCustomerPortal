@@ -22,9 +22,9 @@ gets ✓ when its PR is merged into `dev`; "Docker" only gets ✓ when the card 
 Fri 1 Jan, 18:00. Who does what: `docs/M2-contribution-tracker.md` §3 "Sprint 4".
 
 **Where we are:** on `dev`, the backend has working endpoints for accounts and sessions (#82), profile and avatar (#83),
-Premium (#84), events and favourites (#85), search (#80), orders and My Bookings (#79 part 1), Stripe payments (#79 part 2)
-and reviews (#125, only with the `reviews` profile); notifications don't have theirs yet. Booking outcomes (PR #152) and the notifications core (PR #111) are in
-review. The Kafka setup for the link to Team 11 is on `dev` (PR #141, off by default); its messages (PRs #149 and #151) are in review. The frontend has the homepage (#144) and the account, search, booking, payment and Premium pages, all in
+Premium (#84), events and favourites (#85), search (#80), orders and My Bookings (#79 part 1), Stripe payments (#79 part 2),
+notifications and emails (#88) and reviews (#125, only with the `reviews` profile). Booking outcomes, cancelling and money back (PR #152) are in
+review. Search, quotes and paid bookings can go to Team 11 over Kafka (#117, off by default). The frontend has the homepage (#144) and the account, search, booking, payment and Premium pages, all in
 the new ivory and gold theme (#145), and the reviews, events and notifications pages (#137, on mocks until their backends are on `dev`); the admin page is still to come. Prices are in USD in the seed, on every page
 and in the partner stub (#121).
 
@@ -85,15 +85,15 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Dev profile with a fake signed-in user | ✓ | #29 | [Default Docker returned 401 without a session](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921). A separate loopback dev JAR verified the seeded A1 fixture. |
 | Seed-data plan | ✓ | #32 | |
 | Contracts synced (Internal, External, dictionary) | ✓ | PR #59 | |
-| Contract lock 1 (consistency, plain words for Team 11) | ✓ | PR #70 | merged 27 Dec; copy to `SharedDocumentation` together with #116 and #163 |
+| Contract lock 1 (consistency, plain words for Team 11) | ✓ | PR #70 | merged 27 Dec, and so are lock 2 (#116) and the clean-up (#163); copy to `SharedDocumentation` next |
 | Module rules checked by a test in every build | ✓ | #102 (PR #142) | five rules of `docs/team-rules.md` §2, seven tests; Docker check to add |
 | Kafka topics and message rules with Team 11 | … | #37 (PR #66) | waits for Minh's approval and Team 11's answers |
 | Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139 | Team 11's broker for the joint test and demo, over LAN; waits for their address, logins and test slot |
 | Seed-data loader | ✓ | #30 (PR #107), #122 (PR #143) | USD prices, Team 11's room and package IDs; test data only in `dev`; countries, currencies and cities are a migration, so every profile has them |
 | Backend and frontend Dockerfiles | ✓ | #81 (PR #95) | the stack runs the default profile |
-| One command for the full stack, with test data | … | #161 (PR #169) | for the joint test and the demo; waits for Minh. Guide: `docs/setup/full-stack.md` |
+| One command for the full stack, with test data | ✓ | #161 (PR #169) | for the joint test and the demo; merged 27 Dec, evidence after #152, #154, #100 and #101. Guide: `docs/setup/full-stack.md` |
 | Partner (PP) stub inside the backend | ✓ | #72 (PR #93), #121 (PR #140) | search and booking use it in Sprint 3; on in every profile |
-| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151, #170, #176) · fake PP #118, #119 (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #152 cancels and reads the outcomes, #170 is a small fix in the reader, #176 lets an order work when the quote has no names. The stub stays the default |
+| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151, #170, #176) · fake PP #118, #119 (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #170 is a small fix in the reader (all ✓ on `dev`, 27 Dec). In review: #152 cancels and reads the outcomes, #176 lets an order work when the quote has no names. The stub stays the default |
 
 ---
 
@@ -107,13 +107,13 @@ is still open, with its card.
 | Registration (CP-REG) | ✓ BE #82, FE #87 · open: the activation email (#88) | ✓ validation in #82 / #87 | S4: Google sign-in (U01, U02) |
 | Login and session (CP-LOGIN) | ✓ BE #82, FE #87 | ✓ lockout, logout in #82 | ✓ refresh cookie in #82 · S4: Google sign-in |
 | Profile (CP-PROFILE) | ✓ BE #83, FE #87 | ✓ avatar in #83 / #87 | n/a (U01, U02 left out of our scope in M1) |
-| Search (CP-SEARCH) | ✓ BE #80, FE #89 · open: the pages on the real backend (#89) | ✓ FE #89, filters and paging in #80 | S4: search over Kafka #117 (PR #149) |
+| Search (CP-SEARCH) | ✓ BE #80, FE #89 · open: the pages on the real backend (#89) | ✓ FE #89, filters and paging in #80 | S4: search over Kafka ✓ #117 (PR #149) |
 | Booking (CP-BOOK) | ✓ FE #89, BE #79 (PR #114) · open: the pages on the real backend (#89) | n/a (the SRS has only S01, S02) | n/a |
 | Payment and money (CP-MONEY) | S4: booking confirmed (S01, needs PP outcomes) | ✓ page #86 on mocks · Stripe payment (M01): BE ✓ on `dev` (PR #150), page in #133 · S4: cancel and return payouts (M02, M03) | S4: with the partner link |
 | Premium (CP-SUB) | ✓ BE #84, FE #86 · Stripe: BE ✓ on `dev` (PR #150) · S4: expiry email | n/a (the SRS has only S01, S02) | n/a |
 | Regional events (CP-EVENT) | ✓ admin events API #85 · S4: admin page | ✓ BE list and favourites #85, FE #137 (on mocks) · S4: suggestions (M02, M03, need Kafka) | S4: event notices over Kafka, 2-month reminder |
-| Reviews and ratings (CP-RATING) | ✓ BE #125, FE #137 (on mocks) | ✓ BE #125: subcategories, rating stats (M01 – M03); over Kafka: #126 | ✓ #125: shards + rating cache (U01, U02) |
-| Notifications (§9) | FE ✓ #137 (on mocks) · S4: inbox #88 (PR #111) | S4: emails in #88 (PR #111) | S4: live notices over WebSocket |
+| Reviews and ratings (CP-RATING) | ✓ BE #125, FE #137 (on mocks) | ✓ BE #125: subcategories, rating stats (M01 – M03); over Kafka: ✓ #126 (PR #155) | ✓ #125: shards + rating cache (U01, U02) |
+| Notifications (§9) | FE ✓ #137 (on mocks) · inbox ✓ #88 (PR #111) | emails ✓ #88 (PR #111), a real one still to be tried | S4: live notices over WebSocket |
 
 ---
 
@@ -121,8 +121,8 @@ is still open, with its card.
 
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
-- **Minh (26 Dec):** #114, #140, #141 and #150 merged. #70 and #142 are merged (27 Dec). Left comments on #116, #163 and #149 (two new points). Recheck #116, #149, #151, #152, #154 and #111 after fixes.
-- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99 and #156. #155 is reviewed; look again after Minh's fixes.
+- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. Next: #176, then #152 and #154 again.
+- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156 and #155. To review: #171, #172, #173, #174 and #175.
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".

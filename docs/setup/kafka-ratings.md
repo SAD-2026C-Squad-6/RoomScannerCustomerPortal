@@ -8,7 +8,7 @@ Use the [reviews setup](reviews.md) and set `CP_KAFKA_ENABLED=true` in `infra/.e
 docker compose --profile kafka -f docker-compose.yml -f compose.reviews.yml up -d --build --wait
 ```
 
-The local init job creates `cp.requests` and `cp.responses`, each with one partition. On branches with [#169](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/169), follow `docs/setup/full-stack.md` instead for the seeded demo. Use only the full overlay in that case. Team 11 provisions both topics on the shared broker. Keep their credentials outside Git.
+The local init job creates `cp.requests` and `cp.responses`, each with one partition. For the demo with test data, follow [full-stack.md](full-stack.md) instead, and use only its own compose file. Team 11 provisions both topics on the shared broker. Keep their credentials outside Git.
 
 The listener requires both the `reviews` Spring profile (#99) and Kafka. It uses the existing core `inbox_message` migration from #150. Startup checks that table before consuming. Leave the listener off on a stack without its review databases.
 
@@ -16,7 +16,7 @@ The listener requires both the `reviews` Spring profile (#99) and Kafka. It uses
 
 Send `rating.stats.get` from `sea:pp` to `sea:cp` on `cp.requests` using the [external contract](../api-contract/Team12_API_Contract_External.md#ep-rating-stats). Replies on `cp.responses` use the request's `correlationId` as their key.
 
-1. For one provider, key the request by `providerId`. Unused fields such as `providerIds`, `scope`, `commentsCursor` and `commentsLimit` may be omitted or null. A request can carry `"error": null`. Explicit `"ok": null` needs the shared reader change in #170. A real error or a Boolean reply flag does not belong on a rating request.
+1. For one provider, key the request by `providerId`. Unused fields such as `providerIds`, `scope`, `commentsCursor` and `commentsLimit` may be omitted or null. A request can carry `"error": null` and `"ok": null`. A real error or a Boolean reply flag does not belong on a rating request.
 2. For a batch, send 1–50 distinct UUIDs in `providerIds`, with `scope: ["OVERALL"]` and no paging. Use `correlationId` as the key. While F3 is open, another valid non-empty batch key produces a warning and the request is answered. The provider IDs in the body determine the shards. A missing or invalid key, or a single-provider key that disagrees with its ID, gives `INVALID_REQUEST`.
 3. Check both shards, input order, an unrated provider (null average, count zero), and no comments in the batch. A failed shard gives `REVIEW_READ_UNAVAILABLE` for the whole batch. Each shard has its own read transaction. There is no shared snapshot across shards or guaranteed five-second latency. Confirm the batch key, limit and failure policy with Team 11.
 4. Resend with the same IDs, key and data, including after a review changes. The exact first reply should come back, even for an error. Optional nulls and omissions are equivalent. Reusing a message ID with a changed key, correlation or different data gives `INVALID_REQUEST`. For a fresh read after recovery, use new IDs.

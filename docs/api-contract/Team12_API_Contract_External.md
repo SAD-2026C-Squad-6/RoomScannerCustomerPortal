@@ -380,6 +380,8 @@ and version numbers stay private. There is no live push.
   counts once.
 - `commentsLimit` (optional): 1–20, default 20. `commentsCursor` (optional): the one from the last reply; leave it out
   for the first page.
+- A field you don't use can be left out or sent as `null`: both mean the same, also in a resend.
+- **Message key:** the `providerId`. Another key, or none → `INVALID_REQUEST`. For several providers, see below.
 
 **Results**
 
@@ -407,6 +409,7 @@ result, and a new request includes the review.
 
 - Another `scope` → `INVALID_SCOPE`. Both `providerId` and `providerIds`, neither, or more than 50 →
   `INVALID_REQUEST`.
+- **Message key:** the `correlationId`. CP also answers with another key, but no key → `INVALID_REQUEST`.
 - **Open:** the maximum of 50, the key (`correlationId`), and all or nothing: if CP can't read one provider's ratings,
   the whole request gets `REVIEW_READ_UNAVAILABLE`.
 
