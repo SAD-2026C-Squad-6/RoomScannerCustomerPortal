@@ -3,6 +3,7 @@ package com.roomscanner.cp.search.service;
 import com.roomscanner.cp.search.api.SearchApi;
 import com.roomscanner.cp.search.dto.CityListResponse;
 import com.roomscanner.cp.search.dto.CityResponse;
+import com.roomscanner.cp.search.repository.City;
 import com.roomscanner.cp.search.repository.CityRepository;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.error.CommonErrorCodes;
@@ -11,6 +12,7 @@ import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +52,12 @@ public class SearchService implements SearchInternalApi, SearchApi {
         return cities.findById(cityId)
                 .map(c -> ZoneId.of(c.getTimeZone()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, CommonErrorCodes.NOT_FOUND, "Unknown city."));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> citiesIn(ZoneId timeZone) {
+        return cities.findAllByTimeZoneOrderByNameAsc(timeZone.getId()).stream().map(City::getCityId).toList();
     }
 
     @Override

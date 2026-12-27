@@ -47,14 +47,16 @@ class OrderService implements OrderInternalApi {
     // ObjectProvider: Premium also calls this module, and before #84 there may be no PremiumApi at all (#33 §5.1).
     private final ObjectProvider<PremiumApi> premium;
     private final BookingOrderRepository orders;
+    private final RoomNames names;
     private final ObjectMapper json;
     private final Clock clock;
 
     public OrderService(PartnerClient partner, ObjectProvider<PremiumApi> premium, BookingOrderRepository orders,
-            ObjectMapper json, Clock clock) {
+            RoomNames names, ObjectMapper json, Clock clock) {
         this.partner = partner;
         this.premium = premium;
         this.orders = orders;
+        this.names = names;
         this.json = json;
         this.clock = clock;
     }
@@ -67,7 +69,10 @@ class OrderService implements OrderInternalApi {
         // No transaction around the partner call: the save below is the only write.
         Quote quote = askPartner(new QuoteRequest(customerId, tier, request.providerId(), request.roomId(),
                 request.quantity(), request.adults(), request.children(), request.checkIn(), request.checkOut()));
-        checkQuote(quote, request, tier);
+        refuseIf(brokenRule(quote, request, tier), quote);
+        // After the checks: a quote we refuse anyway isn't worth more questions to PP.
+        quote = names.complete(quote, request.checkIn(), request.checkOut());
+        refuseIf(RoomNames.missingIn(quote) ? "the provider or room names are missing" : null, quote);
 
         Price price = quote.price();
         // As the database keeps it, so this answer and GET /orders/{orderId} show the same moment.
@@ -139,8 +144,7 @@ class OrderService implements OrderInternalApi {
     }
 
     /** Minh's PR #103 review: never save a quote that breaks the order table's rules or the customer's tier. */
-    private void checkQuote(Quote quote, CreateOrderRequest request, Tier tier) {
-        String broken = brokenRule(quote, request, tier);
+    private static void refuseIf(String broken, Quote quote) {
         if (broken != null) {
             log.warn("Refused quote {} from the partner: {}", quote == null ? null : quote.quoteId(), broken);
             throw partnerUnavailable();
@@ -196,10 +200,6 @@ class OrderService implements OrderInternalApi {
         }
         if (tier == Tier.STANDARD && (discount.amount() > 0 || quote.discountPolicy() != null)) {
             return "a Premium package for a Standard customer";
-        }
-        if (isBlank(quote.providerName()) || isBlank(quote.roomName()) || isBlank(quote.roomType())
-                || quote.images() == null) {
-            return "the provider or room names are missing";
         }
         return null;
     }

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.bookingpayment.dto.CreateOrderRequest;
+import com.roomscanner.cp.bookingpayment.service.OrderInternalApi;
 import com.roomscanner.cp.search.service.SearchService;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.error.ErrorResponse.FieldIssue;
@@ -117,6 +119,7 @@ class KafkaPartnerClientTest {
 
     @Autowired PartnerClient partner;
     @Autowired SearchService search;
+    @Autowired OrderInternalApi orders;
     @Autowired PretendPp pp;
     @Autowired JdbcClient jdbc;
     @Autowired DataSource database;
@@ -277,6 +280,47 @@ class KafkaPartnerClientTest {
         assertThat(pp.received).hasSize(2);
         assertThat(pp.received.get(1).value()).isEqualTo(pp.received.get(0).value());
         assertThat(pp.received.get(1).key()).isEqualTo(pp.received.get(0).key());
+    }
+
+    /** Team 11's own contract has no names in the quote. The customer can still order, and the order shows them. */
+    @Test
+    void anOrderWorksWhenTheQuoteHasNoNames() {
+        String provider = "a0000000-0000-4000-8000-000000000012";
+        pp.answer = request -> switch (request.path("operation").asString()) {
+            case "booking.quote.create" -> ok("""
+                    {"quoteId":"17-q1","roomId":"r12","providerId":"%s","timeZone":"Asia/Ho_Chi_Minh","nights":2,
+                     "quantityAvailable":3,"price":{"subtotal":{"amount":5800,"currency":"USD"},
+                     "discount":{"amount":0,"currency":"USD"},"total":{"amount":5800,"currency":"USD"}},
+                     "discountPolicy":null,"expiresAt":"%s"}""".formatted(provider, Instant.now().plusSeconds(900)));
+            case "catalogue.search" -> "VN-VTR".equals(request.path("data").path("cityId").asString()) ? ok("""
+                    {"providers":[{"providerId":"%s","name":"Hung Temple Hotel","logoUrl":null,"type":"HOTEL",
+                      "overallRating":null,"amenities":[],"roomTypes":["DOUBLE"],"roomSummaries":[{"roomId":"r12",
+                      "roomType":"DOUBLE","quantityAvailable":3,"pricePerNight":{"amount":2900,"currency":"USD"}}]}],
+                     "nextCursor":null}""".formatted(provider)) : ok("{\"providers\":[],\"nextCursor\":null}");
+            default -> ok("""
+                    {"rooms":[{"roomId":"r12","branchId":"b1","name":"Garden Double","quantityAvailable":3,
+                      "pricePerNight":{"amount":2900,"currency":"USD"},"images":["https://x/r12.jpg"],"amenities":[],
+                      "premiumDiscount":null}],"nextCursor":null}""");
+        };
+        UUID customer = jdbc.sql("""
+                INSERT INTO account (email_normalized, calling_code, national_number, password_hash, auth_method, role,
+                                     status, activated_at)
+                VALUES ('no-names@example.com', '+84', '901234599', '$argon2id$test-only', 'LOCAL', 'CUSTOMER', 'ACTIVE', now())
+                RETURNING account_id""").query(UUID.class).single();
+        jdbc.sql("INSERT INTO customer (customer_id, residence_country_code, birthday) VALUES (:id, 'VN', '2000-01-01')")
+                .param("id", customer).update();
+
+        var order = orders.create(customer, new CreateOrderRequest(provider, "r12", LocalDate.of(2027, 4, 12),
+                LocalDate.of(2027, 4, 14), 1, 2, 0));
+
+        assertThat(order.providerName()).isEqualTo("Hung Temple Hotel");
+        assertThat(order.roomName()).isEqualTo("Garden Double");
+        assertThat(json.readTree(jdbc.sql("SELECT room_snapshot::text FROM booking_order WHERE order_id = :id")
+                .param("id", order.orderId()).query(String.class).single())).isEqualTo(json.readTree("""
+                {"providerName":"Hung Temple Hotel","roomName":"Garden Double","roomType":"DOUBLE",
+                 "images":["https://x/r12.jpg"]}"""));
+        assertThat(pp.received).extracting(sent -> json.readTree(sent.value()).path("operation").asString())
+                .containsExactly("booking.quote.create", "catalogue.search", "catalogue.search", "catalogue.provider.get");
     }
 
     @Test

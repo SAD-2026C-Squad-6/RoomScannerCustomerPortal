@@ -15,19 +15,26 @@ import com.roomscanner.cp.bookingpayment.repository.BookingOrder;
 import com.roomscanner.cp.bookingpayment.repository.BookingOrderRepository;
 import com.roomscanner.cp.premium.api.MembershipTier;
 import com.roomscanner.cp.premium.api.PremiumApi;
+import com.roomscanner.cp.search.api.SearchApi;
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.error.ErrorResponse.FieldIssue;
 import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.PartnerClient.DiscountPolicy;
 import com.roomscanner.cp.shared.partner.PartnerClient.Price;
+import com.roomscanner.cp.shared.partner.PartnerClient.ProviderSummary;
 import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
 import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.Room;
+import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
+import com.roomscanner.cp.shared.partner.PartnerClient.RoomSummary;
+import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -64,7 +71,9 @@ class OrderServiceTest {
     private final ObjectProvider<PremiumApi> premiumProvider = mock(ObjectProvider.class);
     private final BookingOrderRepository orders = mock(BookingOrderRepository.class);
     private final ObjectMapper json = JsonMapper.builder().build();
-    private final OrderService service = new OrderService(partner, premiumProvider, orders, json, CLOCK);
+    private final SearchApi search = mock(SearchApi.class);
+    private final OrderService service = new OrderService(partner, premiumProvider, orders,
+            new RoomNames(partner, search, CLOCK), json, CLOCK);
 
     @BeforeEach
     void setUp() {
@@ -109,6 +118,48 @@ class OrderServiceTest {
         assertThat(response.membershipAtQuote()).isEqualTo("STANDARD");
         assertThat(response.price().total()).isEqualTo(new Money(49_000, "AUD"));
         assertThat(response.expiresAt()).isEqualTo(EXPIRES);
+    }
+
+    /** Team 11's quote may have no names. The order still keeps them, from the search and the room list. */
+    @Test
+    void namesTheQuoteDoesNotHaveAreLookedUpAndSaved() {
+        given(partner.quote(any())).willReturn(withoutNames(aud(49_000)));
+        given(search.citiesIn(ZoneId.of("Australia/Sydney"))).willReturn(List.of("AU-SYD"));
+        given(partner.search(any())).willReturn(new SearchResult(List.of(new ProviderSummary(PROVIDER, "Bondi Coast Suites",
+                null, "RESORT", null, List.of(), List.of(), List.of(new RoomSummary(ROOM, "DOUBLE", 2, aud(24_500))))), null));
+        given(partner.providerRooms(any(), any())).willReturn(new RoomList(List.of(new Room(ROOM, "b1", "Double Bed", 2,
+                aud(24_500), List.of("https://img/1.jpg"), List.of(), null)), null));
+
+        OrderResponse response = service.create(CUSTOMER, request(1, 2, 0));
+
+        assertThat(response.providerName()).isEqualTo("Bondi Coast Suites");
+        assertThat(response.roomName()).isEqualTo("Double Bed");
+        assertThat(json.readTree(savedOrder().getRoomSnapshot())).isEqualTo(json.readTree("""
+                {"providerName":"Bondi Coast Suites","roomName":"Double Bed","roomType":"DOUBLE",
+                 "images":["https://img/1.jpg"]}"""));
+    }
+
+    @Test
+    void anOrderIsNeverSavedWithoutNames() {
+        given(partner.quote(any())).willReturn(withoutNames(aud(49_000)));
+        given(search.citiesIn(any())).willReturn(List.of("AU-SYD"));
+        given(partner.search(any())).willReturn(new SearchResult(List.of(), null));
+
+        assertPartnerUnavailable();
+    }
+
+    @Test
+    void namesAreNotLookedUpForAQuoteWeRefuseAnyway() {
+        given(partner.quote(any())).willReturn(withoutNames(aud(48_000))); // not subtotal - discount
+
+        assertPartnerUnavailable();
+        verifyNoInteractions(search);
+        verify(partner, never()).search(any());
+    }
+
+    private static Quote withoutNames(Money total) {
+        return new Quote("qte_1", ROOM, PROVIDER, null, null, null, null, "Australia/Sydney", 2, 2,
+                new Price(aud(49_000), aud(0), total), null, EXPIRES);
     }
 
     /** PostgreSQL keeps microseconds, so the answer must not show more than what is read back later. */
