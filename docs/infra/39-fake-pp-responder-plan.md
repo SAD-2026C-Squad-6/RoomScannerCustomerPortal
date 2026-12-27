@@ -13,10 +13,12 @@ CP side alone.
 **What it is not:** proof of integration with Team 11 (#38 says so too). It replaces PP on Kafka only; the REST
 fallback is not covered. It is used until the Sprint 4 end-to-end test and kept afterwards for local work.
 
-**Status (27 Dec, #118):** built in two parts. **Part A** (this PR): the app in `tools/fake-pp/`, the Compose service
+**Status (27 Dec, #118):** built in two parts. **Part A** (PR #180): the app in `tools/fake-pp/`, the Compose service
 under the `fake-pp` profile, the envelope and the replay rule, the §3 catalogue operations and the quote, the §6 reply
-modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (#118 follow-up and #119): `booking.create`,
-`booking.cancel`, `booking.eligibility.get`, `event.favorited`, the PP → CP messages of §4 and §5 and the #32 bookings.
+modes and `empty-results`, the §7 checks 1–4, and a CI job. **Part B** (PR #181): `booking.create`,
+`booking.cancel`, `booking.eligibility.get`, the §6 `create-error` mode and the §8 bookings, dated from
+`FAKE_PP_SEED_DATE`. **#119** (the third PR): `event.favorited`, the PP → CP messages of §4 and the §5 control calls, the other §6
+modes (`receptionist`, `payout`, `ack-wait`). CP's acknowledgements are read on `cp.responses`.
 Fixtures follow Team 11's answer B1 (21 Dec) and the backend stub: their room ids and USD prices, not the
 `room-saigon-river-twin` names of §8.
 
@@ -108,11 +110,11 @@ the CP backend** and keep the fake and the broker running. That is the restart t
 
 The backend doesn't know it is talking to a fake: it only changes where it connects.
 
-| Setting | `dev` profile (fake PP) | Integration with Team 11 |
+| Setting | `dev` profile (fake PP) | Joint test and demo with Team 11 |
 |---|---|---|
-| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:29092` (IDE) or `kafka-local:9092` (container) | Team 11's public address `:9092` |
-| `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT` | `SASL_SSL` + SCRAM-SHA-256 (#37 §1.5) |
-| Consumer group | `sea-cp-local` | `sea-cp` (one nominated instance only, #37 §6) |
+| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:29092` (IDE) or `kafka-local:9092` (container) | Team 11's address `:9092` |
+| `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT` | `SASL_PLAINTEXT` today, `SASL_SSL` later, with SCRAM-SHA-512 (#37 §1.5) |
+| Consumer group | `sea-cp-local` | `sea-cp`, or a name starting with `sea-cp.` (one backend only, #37 §6) |
 | Client id | `sea-cp-local` | `sea-cp-<env>` |
 
 These go in `.env.example` with the local values. Team 11's address and our login are never written there (#37 §1.4).
@@ -159,15 +161,17 @@ the active bookings (not cancelled or rejected) that include that night. **Rooms
 Example: stock 2, one booking on night 1 and another on night 2 → a two-night search still shows 1 left. The same
 number is used everywhere: search, a provider's rooms, the quote check and the booking check.
 
-**Same request again (#37 §7 point 5):** for every request, the fake saves the `messageId`, a hash of the body and the
-reply it sent, **before** sending the reply.
+**Same request again (#37 §7 point 5):** for every change (`booking.quote.create`, `booking.create`, `booking.cancel`),
+the fake saves the `messageId`, the body and the reply it sent, **before** sending the reply.
 - The same `messageId` and body again gets the **saved reply** and nothing is done twice (no second quote, booking,
   outcome or payout).
 - The same `messageId` with a different body is refused with `INVALID_REQUEST`, "messageId reused with a different
   body", and logged.
 - A `booking.create` with a `cpOrderId` it already booked returns that booking, even under a new `messageId` (External
   7c: a repeated `cpOrderId` is the same booking).
-- Read requests are replayed too: a resent `booking.quote.create` gets the same `quoteId`, not a new quote.
+- A resent `booking.quote.create` gets the same `quoteId`, not a new quote.
+- Reads (`catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get`, `booking.eligibility.get`) are not saved:
+  a resend is answered again from the current state.
 
 ---
 
@@ -276,10 +280,10 @@ The #38 §4 and §6 rules, as controls the fake enforces itself:
    | Profile | Allowed address | Protocol | Consumer group |
    |---|---|---|---|
    | `dev` | `kafka-local:9092`, `localhost:29092` or `127.0.0.1:29092` only | `PLAINTEXT` only | `sea-cp-local` only |
-   | `integration` | anything **except** those local addresses | `SASL_SSL` only | `sea-cp` only |
+   | any other | Team 11's address (or the local broker, with the row above) | `SASL_PLAINTEXT` or `SASL_SSL`, always with a login | `sea-cp`, or a name starting with `sea-cp.` |
 
    Any other combination stops the backend with an error naming the setting. So a `dev` backend given Team 11's
-   address **and** `SASL_SSL` still refuses to start, and the integration backend can't fall back to the fake. Test:
+   address **and** `SASL_SSL` still refuses to start, and Team 11's login is never sent to the local broker. Test:
    start the `dev` profile with a dummy non-local address, `SASL_SSL` and dummy credentials, and check it stops before
    connecting.
 

@@ -48,7 +48,7 @@ is asked.
 | `booking.quote.create` | `correlationId` (there is no order yet) |
 | `booking.eligibility.get` | `bookingRef` |
 | `event.favorited`, `event.notification` | `eventId` |
-| `rating.stats.get` | `providerId`; with `providerIds`: `correlationId` ([open](Team12_API_Contract_External.md#open-points)) |
+| `rating.stats.get` | `providerId`; with `providerIds`: `correlationId` |
 | `catalogue.*` requests, and every other reply | `correlationId` |
 
 ## 2. Message envelope
@@ -114,7 +114,7 @@ is asked.
 
 | | |
 |---|---|
-| **Broker** | PP runs `confluentinc/cp-kafka:8.3.3` in KRaft mode. Each team develops on its own broker. For the joint test and the demo, CP connects to PP's broker over the local network, at the address PP sends before the joint test. |
+| **Broker** | PP runs `confluentinc/cp-kafka:8.3.3` in KRaft mode. Each team develops on its own broker. For the joint test and the demo, CP connects to PP's broker over Tailscale, at the address PP sends before the joint test. |
 | **Login** | SASL/SCRAM-SHA-512. PP creates CP's username and password and sends them privately. |
 | **Encryption** | `SASL_PLAINTEXT` today, `SASL_SSL` with PP's CA certificate later. CP keeps both in configuration, so the switch needs no code change. |
 | **Who is trusted** | Only the login and the topic permissions count (INT-M03). The broker refuses a login it doesn't know at the connection, so there is no error message for it. |

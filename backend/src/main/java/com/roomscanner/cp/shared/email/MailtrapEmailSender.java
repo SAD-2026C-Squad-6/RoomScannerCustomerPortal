@@ -16,10 +16,22 @@ class MailtrapEmailSender implements EmailSender {
 
     private final JavaMailSender mail;
     private final String from;
+    private final boolean missingSettings;
 
-    MailtrapEmailSender(JavaMailSender mail, @Value("${cp.mail.from}") String from) {
+    MailtrapEmailSender(JavaMailSender mail, @Value("${cp.mail.from}") String from,
+                        @Value("${spring.mail.host:}") String host,
+                        @Value("${spring.mail.properties.mail.smtp.auth:true}") boolean authentication,
+                        @Value("${spring.mail.username:}") String username,
+                        @Value("${spring.mail.password:}") String password) {
         this.mail = mail;
         this.from = from;
+        missingSettings = host.isBlank() || from.isBlank()
+                || (authentication && (username.isBlank() || password.isBlank()));
+    }
+
+    @Override
+    public boolean deliveryUnconfigured() {
+        return missingSettings;
     }
 
     @Override

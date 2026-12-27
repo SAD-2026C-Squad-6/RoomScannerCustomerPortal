@@ -144,8 +144,8 @@ changes in Java: use the normal AWS S3 SDK with **path-style** addressing (`forc
 `http://localhost:9000`, keys `S3_ACCESS_KEY` / `S3_SECRET_KEY` from `infra/.env`, bucket `avatars`. Web console:
 http://localhost:9001/rustfs/console/.
 
-**Secrets (13 Dec).** The Kafka username and password from Team 11 and the `X-Service-Auth` secret live only in `.env`
-or environment variables: never in Git, never in logs.
+**Secrets (13 Dec).** The Kafka username and password from Team 11, the Stripe keys and the Mailtrap login live only in
+`.env` or environment variables: never in Git, never in logs.
 
 **Cross-site calls (13 Dec).** Browsers hide the `Retry-After` header on cross-site calls. Our setup is same-site (Vite
 proxy / nginx), so it works as is; if the backend is ever called cross-site, send
@@ -241,15 +241,20 @@ How the SRS rating rules ("two preset feedback options for each rating group") b
 
 ## 8. Kafka and Team 11
 
-From Squad Meeting 2 (11 / 12 Dec) and the Kafka plans (#37, #38).
-- **No shared broker during development** (Team 11, chat, 15 Dec): each team runs its own Kafka in Docker and we connect
-  to theirs only at the demo, over the local network (LAN). Develop against the local broker and fake PP (#39).
-- Team 11 hosts the broker for the demo. PP creates our Kafka username and password; we don't create Kafka users
-  ourselves. The login, and who writes and reads each topic, are agreed: see `docs/team11-agreements.md`, parts 1 and 2.
-- **Resend rule for all partner calls:** wait 5 s for a reply, then resend up to 3 times after 1, 3 and 9 s, with the
-  same `messageId` and `correlationId`. After the last resend, report the partner unavailable and ignore late replies.
-  Event requests are kept and retried later. **CP's own addition:** when a customer is waiting on screen (search, room
-  list), CP stops after the first 5 s and shows `504 PARTNER_TIMEOUT`; this doesn't change what PP does.
+From Squad Meeting 2 (11 / 12 Dec), the Kafka plans (#37, #38) and Team 11's answers of 21 Dec.
+- **Each team develops on its own broker.** Ours runs in Docker, with the fake Provider Portal next to it (#39). For the **joint
+  test and the demo** we connect to Team 11's broker over Tailscale (their answer of 28 Dec).
+- Team 11 creates our Kafka username and password; we don't create Kafka users ourselves. The login, and who writes and
+  reads each topic, are agreed: see `docs/team11-agreements.md`, parts 1 and 2.
+- **Resend rule for all partner calls:** wait 5 s for an answer, then send the same message again up to 3 times, after 1, 3
+  and 9 s, with the same `messageId` and `correlationId`. After the last resend:
+  - **Questions** (cities, search, rooms, quote, review check, ratings) are dropped. Report the partner as unavailable and
+    ignore a late answer.
+  - **Changes** (booking, cancel, outcome, payout, event request) are kept and sent again every 60 s for up to an hour. After
+    that, a person from each team settles it. A late answer still counts.
+  - **`event.notification` is accepted even after the hour,** because Team 11 may still be waiting for our ratings.
+  - **CP's own addition:** when a customer is waiting on screen (search, rooms, quote, review check), CP stops after the first
+    5 s and shows `504 PARTNER_TIMEOUT`. This doesn't change what Team 11 does.
 - **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header.
 - **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10. When they send
   us a new document, we answer it in its own short file. Answered files move to `docs/archive/team11/`.

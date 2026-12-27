@@ -2,7 +2,7 @@
 
 _What is built, module by module, for the backend and the frontend. The contribution tracker
 (`docs/M2-contribution-tracker.md`) says **who** did each card; this file says **how far the product has got**.
-Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Sun 27 Dec 2026 (27 Dec: #118 fake Provider Portal part A, PR #180; #136 event reminders, PR #177; #133 payment pages checked on the real backend, PR #178; #145 last pages, PR #174; #125 reviews backend, PR #99; names for the account checks, PR #156; follow-ups #167 and #168; #102 module rules test, PR #142; #145 provider page and page effects, PRs #165 and #166; contract lock 1, PR #70; 26 Dec: #137 reviews, events and notifications pages, PR #162; #144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
+Updated by Tài at each stand-up and whenever a card reaches Done. Last updated: Mon 28 Dec 2026 (28 Dec: #118 and #119, the fake Provider Portal is complete, PRs #181 and #182; resend the activation email, PR #159; 27 Dec: #118 fake Provider Portal part A, PR #180; #136 event reminders, PR #177; #133 payment pages checked on the real backend, PR #178; #145 last pages, PR #174; #125 reviews backend, PR #99; names for the account checks, PR #156; follow-ups #167 and #168; #102 module rules test, PR #142; #145 provider page and page effects, PRs #165 and #166; contract lock 1, PR #70; 26 Dec: #137 reviews, events and notifications pages, PR #162; #144 homepage, PR #147; #145 theme, PR #146; follow-ups #153, #157, #158, #164; #79 part 2, Stripe payments, PR #150; #79 part 1, orders and My Bookings, PR #114; #117 part 1, the Kafka setup, PR #141; #121 USD prices in the partner stub, PR #140; 25 Dec: #80 search backend merged, PR #110; #123 USD payment and Premium pages merged, PR #148; 24 Dec: #83 profile backend, PR #97; #122 USD seed and search pages, PR #143; #85 events and favourites, PR #113; #38 Kafka hosting plan, PR #98; 23 Dec: #82 account + security, PR #96; #84 Premium, PR #112; #87 rate-limit follow-up, PR #115)._
 
 **Legend:** ✓ done (PR merged) · … in progress (branch or open PR) · — not started · **S3** / **S4** / **S5** planned for
 that sprint · n/a not needed (the cell says why). Each cell names its card, so a cell changes when its card moves on the board. A step only
@@ -38,7 +38,7 @@ migrations) · **Interface** (`api` interface + dev stub other modules call) · 
 
 | Module (package) | Design | Contract | Tables | Interface | Code | Tests | Docker | Cards |
 |---|---|---|---|---|---|---|---|---|
-| `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | ✓ #76 (`country` from #63) | ✓ #71; real `emailOf` in #82 | ✓ #82 (PR #96) | ✓ #82 (199 tests) | ✓ [#82 sessions](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/82#issuecomment-7998383699) | S3 #71 #76 #82 · S4 Google sign-in #128 (draft PR #100), resend activation #82 / #88 (draft PR #159) |
+| `account`: register, activate, login, logout, lockout | ✓ #40 | ✓ #59 | ✓ #76 (`country` from #63) | ✓ #71; real `emailOf` in #82 | ✓ #82 (PR #96) | ✓ #82 (199 tests) | ✓ [#82 sessions](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/82#issuecomment-7998383699) | S3 #71 #76 #82 · S4 Google sign-in #128 (draft PR #100), resend activation #82 / #88 ✓ (PR #159; off by default, the page is still to come) |
 | `account`: profile, avatar | ✓ #40 (addendum #58) | ✓ #59 | ✓ #76 | n/a (no other module calls it; reads go through `AccountApi`, #71) | ✓ #83 (PR #97) | ✓ #83 (234 tests with `dev`) | ✓ [#83 profile and avatar](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/83#issuecomment-8068349793) | S3 #83 · PR #153 merged 26 Dec, PR #167 merged 27 Dec |
 | `search`: cities, search, provider rooms | ✓ contract §4 | ✓ #59 (C5, C7 open with Team 11) | ✓ #75 (`city`) | ✓ #72 (`SearchApi`, PP stub); real `timeZoneOf` in #80 | ✓ #80 (PR #110) | ✓ #80 (291 tests with `dev`) | — #80 (evidence to add) | S3 #72 #75 #80 · S4 Kafka client #117 (PR #149) |
 | `bookingpayment`: quote, order, Stripe, booking command, My Bookings | ✓ #33 + contract §7 | ✓ #59 | ✓ #75 | ✓ #72 (`BookingPaymentApi`: dev payment stub, 502 fallback outside `dev`) | … #79 (PRs #114 ✓, #150 ✓), #120 (PR #152), #127 (PR #154) | … (#114 and #150: 541 tests with `dev`) | — #79 | S3 #72 #75 #79 · S4 #79 part 2, #120 outcomes, cancel, payouts, #127 |
@@ -87,13 +87,13 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Contracts synced (Internal, External, dictionary) | ✓ | PR #59 | |
 | Contract lock 1 (consistency, plain words for Team 11) | ✓ | PR #70 | merged 27 Dec, and so are lock 2 (#116) and the clean-up (#163); copy to `SharedDocumentation` next |
 | Module rules checked by a test in every build | ✓ | #102 (PR #142) | five rules of `docs/team-rules.md` §2, seven tests; Docker check to add |
-| Kafka topics and message rules with Team 11 | … | #37 (PR #66) | waits for Minh's approval and Team 11's answers |
-| Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139 | Team 11's broker for the joint test and demo, over LAN; waits for their address, logins and test slot |
+| Kafka topics and message rules with Team 11 | … | #37 (PR #66) | Team 11's answers are in (28 Dec); waits for Minh's approval |
+| Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139 | Team 11's broker for the joint test and demo, over Tailscale; waits for their address, logins and test slot |
 | Seed-data loader | ✓ | #30 (PR #107), #122 (PR #143), #138 reviews (PR #173) | USD prices, Team 11's room and package IDs; test data only in `dev` and `test-data`; 35 test reviews on both shards with the `reviews` profile; countries, currencies and cities are a migration, so every profile has them |
 | Backend and frontend Dockerfiles | ✓ | #81 (PR #95) | the stack runs the default profile |
 | One command for the full stack, with test data | ✓ | #161 (PR #169) | for the joint test and the demo; merged 27 Dec, evidence after #152, #154, #100 and #101. Guide: `docs/setup/full-stack.md` |
 | Partner (PP) stub inside the backend | ✓ | #72 (PR #93), #121 (PR #140) | search and booking use it in Sprint 3; on in every profile |
-| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151, #170, #176) · fake PP #118 (PR #180 ✓; PR #181 in review), #119 (PR #182, in review) (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #170 is a small fix in the reader (all ✓ on `dev`, 27 Dec). The fake PP answers cities, search, rooms and quotes (PR #180 ✓, 27 Dec). In review: #152 cancels and reads the outcomes, #176 lets an order work when the quote has no names. The stub stays the default |
+| Partner link over Kafka + fake PP responder | … | #117 (PRs #141, #149, #151, #170, #176) · fake PP ✓ #118 (PRs #180, #181), #119 (PR #182) (plan ✓ #39) | #141 is the Kafka setup (✓ on `dev`, 26 Dec), #149 asks for cities, search, rooms and quotes, #151 sends paid bookings, #170 is a small fix in the reader (all ✓ on `dev`, 27 Dec). The fake PP answers every request and sends its own messages (✓ 28 Dec). In review: #152 cancels and reads the outcomes, #176 lets an order work when the quote has no names. The stub stays the default |
 
 ---
 
@@ -104,7 +104,7 @@ is still open, with its card.
 
 | Feature (SRS) | Simplex | Medium | Ultimo |
 |---|---|---|---|
-| Registration (CP-REG) | ✓ BE #82, FE #87 · open: the activation email (#88) | ✓ validation in #82 / #87 | S4: Google sign-in (U01, U02) |
+| Registration (CP-REG) | ✓ BE #82, FE #87, new activation email ✓ (PR #159) · open: its button on the page, one real email in Mailtrap (#88) | ✓ validation in #82 / #87 | S4: Google sign-in (U01, U02) |
 | Login and session (CP-LOGIN) | ✓ BE #82, FE #87 | ✓ lockout, logout in #82 | ✓ refresh cookie in #82 · S4: Google sign-in |
 | Profile (CP-PROFILE) | ✓ BE #83, FE #87 | ✓ avatar in #83 / #87 | n/a (U01, U02 left out of our scope in M1) |
 | Search (CP-SEARCH) | ✓ BE #80, FE #89 · open: the pages on the real backend (#89) | ✓ FE #89, filters and paging in #80 | S4: search over Kafka ✓ #117 (PR #149) |
@@ -121,8 +121,8 @@ is still open, with its card.
 
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec, our replies sent 24 Dec. Still needed: the broker
   address, logins and test slot (#139), three open answers for contract lock 2 (F1 – F3), and their contract draft before Fri 1 Jan.
-- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. New points on #152, #154 and #176 the same day: Tài fixes them next. Minh's next step: confirm #171.
-- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156, #155, #173, #174, #175, #177, #178, #179, #180 and #172. #171 is checked and waits for Minh. Edward has points to fix in #181 and #182.
+- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. **28 Dec: #176, #152, #154 and #66 are ready for another look,** every point is fixed. #171 has two points left (Nhật Anh).
+- **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156, #155, #173, #174, #175, #177, #178, #179, #180 and #172. #159, #181 and #182 followed on 28 Dec. #183 (Edward): changes asked on 28 Dec.
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Sprint 4 on purpose:** reviews (Simplex), booking outcomes, cancellation and payouts, event suggestions, live
   notices, Google sign-in: see the contribution tracker §3 "Sprint 4".

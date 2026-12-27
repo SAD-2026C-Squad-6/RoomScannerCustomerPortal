@@ -19,7 +19,9 @@ record Fixtures(List<City> cities, List<Provider> providers, List<DiscountPackag
     record City(String cityId, String name, String countryCode, String timeZone) {
     }
 
-    record Provider(String providerId, String name, String type, String cityId, List<Room> rooms) {
+    /** {@code overallRating} is null when the provider has no reviews yet; it ranks the providers for an event (5c). */
+    record Provider(String providerId, String name, String type, String cityId, Double overallRating, int reviewCount,
+            List<Room> rooms) {
     }
 
     /** {@code packageId} is null when the room has no Premium discount. */

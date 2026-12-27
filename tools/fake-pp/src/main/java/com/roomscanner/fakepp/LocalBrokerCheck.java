@@ -23,6 +23,12 @@ class LocalBrokerCheck implements ApplicationListener<ApplicationEnvironmentPrep
 
     static final Set<String> LOCAL_HOSTS = Set.of("kafka-local", "localhost", "127.0.0.1");
     private static final List<String> LOGIN_WORDS = List.of("sasl", "ssl", "jaas", "username", "password");
+    /** Every place Spring Kafka takes a broker address from; a client uses the most specific one. */
+    static final List<String> ADDRESS_KEYS = List.of("spring.kafka.bootstrap-servers",
+            "spring.kafka.consumer.bootstrap-servers", "spring.kafka.producer.bootstrap-servers",
+            "spring.kafka.admin.bootstrap-servers", "spring.kafka.streams.bootstrap-servers",
+            "spring.kafka.properties.bootstrap.servers", "spring.kafka.consumer.properties.bootstrap.servers",
+            "spring.kafka.producer.properties.bootstrap.servers", "spring.kafka.admin.properties.bootstrap.servers");
 
     @Override
     public void onApplicationEvent(ApplicationEnvironmentPreparedEvent event) {
@@ -30,15 +36,24 @@ class LocalBrokerCheck implements ApplicationListener<ApplicationEnvironmentPrep
     }
 
     static void check(ConfigurableEnvironment environment) {
-        String servers = environment.getProperty("spring.kafka.bootstrap-servers", "");
-        if (servers.isBlank()) {
+        if (environment.getProperty("spring.kafka.bootstrap-servers", "").isBlank()) {
             throw new IllegalStateException("FAKE PP: spring.kafka.bootstrap-servers is empty.");
         }
-        for (String address : servers.split(",")) {
-            String host = address.trim().replaceFirst(":\\d+$", "").toLowerCase(Locale.ROOT);
-            if (!LOCAL_HOSTS.contains(host)) {
-                throw new IllegalStateException("FAKE PP: refuses the broker " + address.trim()
-                        + ". It only runs against the local broker (kafka-local:9092 or localhost:29092).");
+        Set<String> keys = new java.util.LinkedHashSet<>(ADDRESS_KEYS);
+        for (var source : environment.getPropertySources()) {
+            if (source instanceof EnumerablePropertySource<?> names) {
+                // Any other spelling too, for example an environment variable or a client-specific property.
+                Arrays.stream(names.getPropertyNames()).filter(LocalBrokerCheck::isAddressSetting).forEach(keys::add);
+            }
+        }
+        for (String key : keys) {
+            String servers = environment.getProperty(key, "");
+            for (String address : servers.split(",")) {
+                String host = address.trim().replaceFirst(":\\d+$", "").toLowerCase(Locale.ROOT);
+                if (!host.isEmpty() && !LOCAL_HOSTS.contains(host)) {
+                    throw new IllegalStateException("FAKE PP: refuses the broker " + address.trim() + " (" + key
+                            + "). It only runs against the local broker (kafka-local:9092 or localhost:29092).");
+                }
             }
         }
         for (var source : environment.getPropertySources()) {
@@ -60,6 +75,12 @@ class LocalBrokerCheck implements ApplicationListener<ApplicationEnvironmentPrep
         if (group.startsWith("sea-")) {
             throw new IllegalStateException("FAKE PP: refuses the consumer group " + group + ".");
         }
+    }
+
+    /** A Kafka setting (property or environment variable) that names a broker address. */
+    private static boolean isAddressSetting(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        return lower.contains("kafka") && lower.contains("bootstrap");
     }
 
     /** A Kafka setting (property or environment variable) that would log in to a broker. */
