@@ -47,7 +47,9 @@ export function EventDetails({ eventId, onPremiumRequired }) {
 
   return (
     <section aria-label="Event details" className="mx-auto flex max-w-3xl flex-col gap-4">
-      <BackLink to={`${ROUTES.events}${state.listQuery ?? ''}`} label="Back to Regional events" />
+      <div>
+        <BackLink to={`${ROUTES.events}${state.listQuery ?? ''}`} label="Back to Regional events" />
+      </div>
 
       {problem === 'premiumRequired' ? (
         <UpgradePrompt />
