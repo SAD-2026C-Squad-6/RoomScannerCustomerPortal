@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { loadPage } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
@@ -25,48 +26,59 @@ export function useNotifications({ view }) {
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [reloadKey, setReloadKey] = useState(0) // bump to load the same list again ("Try again")
   const listId = useRef(0) // changes with every new list: a late answer for an older one is dropped
+  const { isSignedIn } = useSession()
+  const generation = useAuthStore((store) => store.generation) // changes when another customer signs in
 
   const getPage = useCallback(
     (cursor) => loadPage({ unreadOnly: view === 'unread' }, { cursor }),
     [view],
   )
 
-  // Another view starts a new list from the first page. The bell's number is asked again, so the two agree.
+  // Is an answer still for the list on screen? The session is read from the store, because it changes a moment before
+  // React starts the new list.
+  const isCurrent = useCallback(
+    (mine) => mine === listId.current && useAuthStore.getState().generation === generation,
+    [generation],
+  )
+
+  // Another view or another customer starts a new list from the first page. The bell's number is asked again, so the two
+  // agree.
   useEffect(() => {
     const mine = ++listId.current
     setState(INITIAL)
     setIsLoadingMore(false)
+    if (!isSignedIn) return undefined
     refreshUnreadCount()
     const before = useNotificationStore.getState().items
     getPage(null)
       .then((page) => {
-        if (mine !== listId.current) return
+        if (!isCurrent(mine)) return
         showNewList(page.items, before)
         setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
       })
-      .catch((error) => mine === listId.current && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
+      .catch((error) => isCurrent(mine) && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
     return () => {
       listId.current += 1 // leaving the page: drop any answer still on its way
     }
-  }, [getPage, reloadKey])
+  }, [getPage, reloadKey, isCurrent, isSignedIn])
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), [])
 
   const loadMore = async () => {
-    if (!state.nextCursor || isLoadingMore) return
     const mine = listId.current
+    if (!state.nextCursor || isLoadingMore || !isCurrent(mine)) return
     setIsLoadingMore(true)
     setState((current) => ({ ...current, errorMessage: null }))
     try {
       const page = await getPage(state.nextCursor)
-      if (mine !== listId.current) return
+      if (!isCurrent(mine)) return
       useNotificationStore.getState().merge(page.items)
       setState((current) => ({ ...current, nextCursor: page.nextCursor ?? null }))
     } catch (error) {
       // The notices already on screen stay.
-      if (mine === listId.current) setState((current) => ({ ...current, errorMessage: error.message }))
+      if (isCurrent(mine)) setState((current) => ({ ...current, errorMessage: error.message }))
     } finally {
-      if (mine === listId.current) setIsLoadingMore(false)
+      if (isCurrent(mine)) setIsLoadingMore(false)
     }
   }
 

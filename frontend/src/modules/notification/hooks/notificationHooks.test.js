@@ -132,6 +132,80 @@ describe('useNotifications', () => {
     })
     expect(ids(hook)).toEqual(['unread'])
   })
+
+  // Answers per customer: the first page of A, or A's second page, waits until the test lets it go.
+  function twoCustomers({ heldCursor }) {
+    const held = gate()
+    const asked = [] // e.g. 'A first', 'B a-page-2'
+    let isReleased = false
+    server.use(
+      http.get('*/api/notifications', async ({ request }) => {
+        const params = new URL(request.url).searchParams
+        if (params.has('unreadOnly')) return HttpResponse.json({ items: [], nextCursor: null, total: 1 })
+        const customer = request.headers.get('Authorization') === 'Bearer A' ? 'A' : 'B'
+        const cursor = params.get('cursor')
+        asked.push(`${customer} ${cursor ?? 'first'}`)
+        if (customer === 'A' && cursor === heldCursor) {
+          await held.opened
+          isReleased = true
+        }
+        const page = cursor === null ? 1 : 2
+        return HttpResponse.json({
+          items: [{ notificationId: `${customer}${page}`, readAt: null }],
+          nextCursor: page === 1 ? `${customer}-page-2` : null,
+          total: 2,
+        })
+      }),
+    )
+    const release = () =>
+      act(async () => {
+        held.open()
+        await vi.waitFor(() => expect(isReleased).toBe(true))
+        await wait()
+      })
+    return { asked, release }
+  }
+
+  it("never shows a late first page of the customer before, and loads the new customer's list", async () => {
+    const { asked, release } = twoCustomers({ heldCursor: null })
+    signIn('A')
+    const hook = renderHook(() => useNotifications({ view: 'all' }))
+    await waitFor(() => expect(asked).toEqual(['A first']))
+    act(() => signIn('B'))
+    await waitFor(() => expect(ids(hook)).toEqual(['B1']))
+    await release()
+    expect(ids(hook)).toEqual(['B1'])
+    await act(() => hook.result.current.loadMore())
+    expect(asked.at(-1)).toBe('B B-page-2')
+  })
+
+  it("never shows a late older page of the customer before, and starts again from the new customer's first page", async () => {
+    const { asked, release } = twoCustomers({ heldCursor: 'A-page-2' })
+    signIn('A')
+    const hook = await openInbox()
+    act(() => {
+      hook.result.current.loadMore()
+    })
+    await waitFor(() => expect(asked).toEqual(['A first', 'A A-page-2']))
+    act(() => signIn('B'))
+    await waitFor(() => expect(ids(hook)).toEqual(['B1']))
+    expect(hook.result.current).toMatchObject({ hasMore: true, isLoadingMore: false })
+    await release()
+    expect(ids(hook)).toEqual(['B1'])
+  })
+
+  it('drops a late answer also before React has started the new list', async () => {
+    const { asked } = twoCustomers({ heldCursor: 'nothing' })
+    signIn('A')
+    const hook = await openInbox()
+    const loadMoreOfA = hook.result.current.loadMore
+    await act(async () => {
+      signIn('B')
+      await loadMoreOfA() // the button of A's list, pressed in the same moment
+    })
+    expect(asked).not.toContain('B A-page-2')
+    await waitFor(() => expect(ids(hook)).toEqual(['B1']))
+  })
 })
 
 describe('useMarkAsRead', () => {
@@ -197,6 +271,28 @@ describe('useMarkAsRead', () => {
     expect(isRead(inbox, BOOKING)).toBe(false)
     expect(bellNumber()).toBe(2)
     expect(onGone).not.toHaveBeenCalled()
+  })
+
+  it('changes nothing for another customer when the answer comes late', async () => {
+    const answer = gate()
+    server.use(
+      http.post('*/api/notifications/:id/read', async () => {
+        await answer.opened
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
+    const { hook, onGone } = openButton()
+    let saving
+    act(() => {
+      saving = hook.result.current.markAsRead(BOOKING)
+    })
+    act(() => signIn('another-customer'))
+    await act(async () => {
+      answer.open()
+      await saving
+    })
+    expect(onGone).not.toHaveBeenCalled()
+    expect(hook.result.current).toMatchObject({ isSaving: false, errorMessage: null })
   })
 })
 
