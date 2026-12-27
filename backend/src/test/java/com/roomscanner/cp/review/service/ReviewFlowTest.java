@@ -402,7 +402,10 @@ class ReviewFlowTest {
 
     @Test
     void existingOpaqueReferencesDoNotBreakTheMyBookingsBatch() {
-        var existing = add(A, "legacy\n", 5, null, 4);
+        var existing = add(A, "legacy-old", 5, null, 4);
+        // Stored directly: a new review with such a number is refused.
+        shards.write(shards.route(A).number(), db -> db.update(
+                "UPDATE review SET booking_ref=? WHERE review_id=?", "legacy\n", existing.reviewId()));
         var keys = List.of(new BookingReviewKey(A, "legacy"), new BookingReviewKey(A, "legacy\n"));
         var result = bookings.findActiveReviews(new BookingReviewQuery(OWNER, keys));
         assertThat(result).extracting(BookingReviewLookupDto::reviewId).containsExactly(null, existing.reviewId());
