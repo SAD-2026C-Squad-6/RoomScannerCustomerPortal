@@ -162,6 +162,12 @@ class BookingAnswers implements BookingReplies {
         return commands.lockOrderStatus(cpOrderId).orElse("");
     }
 
+    /** Whether we can save it: booking_ref is varchar(64), and PostgreSQL counts an emoji as one character, Java as two. */
+    static boolean isBookingNumber(String ref) {
+        return ref != null && !ref.isBlank() && ref.codePointCount(0, ref.length()) <= 64
+                && ref.codePoints().noneMatch(Character::isISOControl);
+    }
+
     static void reportMoneyByHand(UUID cpOrderId, String code) {
         log.error("PP refused the paid order {} with {}: return the money by hand, together with PP", cpOrderId, code);
     }
@@ -183,9 +189,8 @@ class BookingAnswers implements BookingReplies {
         if (booking.paymentRef() == null || !commands.isPaidWith(cpOrderId, booking.paymentRef())) {
             return "it names another payment";
         }
-        String ref = booking.bookingRef();
-        if (ref == null || ref.isBlank() || ref.length() > 64) {
-            return "its booking number is missing or too long";
+        if (!isBookingNumber(booking.bookingRef())) {
+            return "its booking number is missing, too long or has a control character";
         }
         // With a higher number we would later ignore PP's real outcome, because only newer versions count (#120).
         if (booking.version() != 1) {

@@ -284,6 +284,25 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
     }
 
+    /** The inbox also has rows under names of our own. An id of Team 11 that looks like one is still a new id. */
+    @ParameterizedTest
+    @ValueSource(strings = {"rating:msg_t_1", "set-aside:msg_t_1"})
+    void aWaitingPayoutNeverTakesTheRowOfAnotherMessage(String takenId) {
+        jdbc.update("INSERT INTO inbox_message (source_system, source_event_id, payload_hash, payload, status, "
+                + "processed_at) VALUES ('PP', ?, 'other', '{\"other\":true}', 'PROCESSED', now())", takenId);
+        pay();
+
+        give(new PayoutOutcome(takenId, REF, order, 3, PAID_WITH,
+                new ReturnPayout("po_t_1", "SUCCEEDED", TOTAL, null), AT));
+        assertThat(waiting()).containsExactly("RECEIVED v3");
+        give(cancelled(2));
+
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+        assertThat(waiting()).containsExactly("PROCESSED v3");
+        assertThat(jdbc.queryForObject("SELECT concat(status, ' ', payload) FROM inbox_message "
+                + "WHERE source_event_id = ?", String.class, takenId)).isEqualTo("PROCESSED {\"other\": true}");
+    }
+
     @Test
     void aPayoutForAnotherBookingNeverCountsForThisOne(CapturedOutput log) {
         pay();
@@ -457,6 +476,13 @@ class OutcomeServiceTest extends PaymentTestBase {
             refused without reason, rejectionReason
             refused with new code,  rejectionReason
             refused,                bookingStatus
+            confirmed and refused,  rejectionReason
+            confirmed and cancelled by the provider, cancelledBy
+            confirmed and cancelled by the customer, cancelledBy
+            confirmed by an empty name,              cancelledBy
+            cancelled and refused,  rejectionReason
+            refused and cancelled,  cancelledBy
+            number with a tab,      bookingRef
             """)
     void bookingNewsThatDoesNotFitIsRefusedWithItsField(String problem, String field) {
         booked();
@@ -475,6 +501,17 @@ class OutcomeServiceTest extends PaymentTestBase {
             case "refused without reason" -> rejected(2, null);
             case "refused with new code" -> rejected(2, "NO_IDEA");
             case "refused" -> rejected(2, "QUOTE_EXPIRED");
+            case "confirmed and refused" -> outcome(REF, order, 2, "CONFIRMED", null, "QUOTE_EXPIRED", PAID_WITH, AT);
+            case "confirmed and cancelled by the provider" ->
+                outcome(REF, order, 2, "CONFIRMED", "RECEPTIONIST", null, PAID_WITH, AT);
+            case "confirmed and cancelled by the customer" ->
+                outcome(REF, order, 2, "CONFIRMED", "CUSTOMER", null, PAID_WITH, AT);
+            case "confirmed by an empty name" -> outcome(REF, order, 2, "CONFIRMED", "", null, PAID_WITH, AT);
+            case "cancelled and refused" ->
+                outcome(REF, order, 2, "CANCELLED", "RECEPTIONIST", "QUOTE_EXPIRED", PAID_WITH, AT);
+            case "refused and cancelled" ->
+                outcome(null, order, 2, "REJECTED", "RECEPTIONIST", "QUOTE_EXPIRED", PAID_WITH, AT);
+            case "number with a tab" -> outcome("bkg\tt_1", order, 2, "CONFIRMED", null, null, PAID_WITH, AT);
             default -> throw new AssertionError(problem);
         };
 
@@ -508,6 +545,33 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertUnfit("bookingRef", outcome("bkg_seed_b07", order, 2, "CONFIRMED", null, null, PAID_WITH, AT));
         assertUnfit("bookingRef", outcome("b".repeat(65), order, 2, "CONFIRMED", null, null, PAID_WITH, AT));
         assertThat(orderStatus(order)).as("nothing half-saved").isEqualTo("SENT");
+    }
+
+    /** The news comes before the answer, so its number is the one we keep. */
+    @Test
+    void theBookingNumberMayHave64CharactersOfAnyKindButNoControlCharacter() {
+        pay();
+        assertUnfit("bookingRef", outcome("bkg\u0007t_1", order, 2, "CONFIRMED", null, null, PAID_WITH, AT));
+        assertUnfit("bookingRef", outcome("🏨".repeat(65), order, 2, "CONFIRMED", null, null, PAID_WITH, AT));
+        String longest = "🏨".repeat(64);
+
+        give(outcome(longest, order, 2, "CONFIRMED", null, null, PAID_WITH, AT));
+
+        assertThat(booking()).isEqualTo(longest + " CONFIRMED v2");
+    }
+
+    /** News that says two things at once is no decision, also for an order whose answer hasn't come yet. */
+    @Test
+    void newsThatContradictsItselfChangesNothingAndTheCorrectOneStillCounts() {
+        pay();
+        assertUnfit("rejectionReason", outcome(REF, order, 2, "CONFIRMED", null, "QUOTE_EXPIRED", PAID_WITH, AT));
+        assertUnfit("cancelledBy", outcome(null, order, 1, "REJECTED", "CUSTOMER", "QUOTE_EXPIRED", PAID_WITH, AT));
+        assertThat(orderStatus(order)).isEqualTo("SENT");
+        assertThat(notices()).isEmpty();
+
+        give(confirmed(2));
+
+        assertThat(shown()).isEqualTo("CONFIRMED -");
     }
 
     @Test

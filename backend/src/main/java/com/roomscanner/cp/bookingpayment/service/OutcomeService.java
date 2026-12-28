@@ -35,7 +35,6 @@ import tools.jackson.databind.ObjectMapper;
 class OutcomeService implements BookingOutcomes {
 
     private static final Logger log = LoggerFactory.getLogger(OutcomeService.class);
-    private static final int MAX_BOOKING_REF = 64; // booking_mirror.booking_ref is varchar(64)
     private static final Set<String> CANCELLERS = Set.of("CUSTOMER", "RECEPTIONIST");
 
     private final BookingCommandRepository orders;
@@ -63,12 +62,20 @@ class OutcomeService implements BookingOutcomes {
         LockedOrder order = found.get();
         UUID payment = paymentOf(order, news.originalPaymentRef());
         switch (Objects.toString(news.bookingStatus())) {
-            case "CONFIRMED" -> confirmed(withBooking(order, news), news);
+            case "CONFIRMED" -> {
+                checkEmpty(news.cancelledBy(), "cancelledBy", news);
+                checkEmpty(news.rejectionReason(), "rejectionReason", news);
+                confirmed(withBooking(order, news), news);
+            }
             case "CANCELLED" -> {
                 checkCanceller(news.cancelledBy());
+                checkEmpty(news.rejectionReason(), "rejectionReason", news);
                 cancelled(withBooking(order, news), payment, news.version(), news.cancelledBy(), news.occurredAt());
             }
-            case "REJECTED" -> rejected(order, payment, news);
+            case "REJECTED" -> {
+                checkEmpty(news.cancelledBy(), "cancelledBy", news);
+                rejected(order, payment, news);
+            }
             default -> throw new UnfitOutcomeException("bookingStatus", "must be CONFIRMED, CANCELLED or REJECTED");
         }
         return true;
@@ -218,7 +225,7 @@ class OutcomeService implements BookingOutcomes {
         String ref = news.bookingRef();
         check(!"REJECTED".equals(order.status()), "bookingStatus", "can't be " + news.bookingStatus()
                 + ": the order was refused");
-        check(ref != null && !ref.isBlank() && ref.length() <= MAX_BOOKING_REF, "bookingRef", "is missing or too long");
+        check(BookingAnswers.isBookingNumber(ref), "bookingRef", "is missing, too long or has a control character");
         if (order.bookingRef() != null) {
             check(order.bookingRef().equals(ref), "bookingRef", "is not the booking number of this order");
             return order;
@@ -250,6 +257,11 @@ class OutcomeService implements BookingOutcomes {
         }
         log.info("The return payout of order {} is {} (version {})", order.orderId(), payout.status(), version);
         return !same || !before.status().equals(payout.status());
+    }
+
+    /** A field that has nothing to say is null (7e). With a value, the news says two things at once and we can't choose. */
+    private static void checkEmpty(String value, String field, BookingOutcome news) {
+        check(value == null, field, "must be null when the booking is " + news.bookingStatus());
     }
 
     private static void checkAlways(UUID cpOrderId, long version, Instant occurredAt) {

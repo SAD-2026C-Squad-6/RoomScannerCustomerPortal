@@ -178,7 +178,7 @@ class KafkaOutcomeTest {
         assertThat(jdbc.sql("SELECT channel FROM notification WHERE order_id = ?::uuid AND dedupe_key LIKE '%:2'")
                 .param(b6).query(String.class).list()).as("once each").containsExactlyInAnyOrder("IN_APP", "EMAIL");
         verify(outcomes).booking(any());
-        assertThat(saved(outcomeId)).isEqualTo("PROCESSED v2");
+        assertThat(savedOutcome()).isEqualTo("PROCESSED v2");
         assertThat(savedAside(outcomeId)).as("still there for a person to look at").isEqualTo("QUARANTINED v2");
     }
 
@@ -196,7 +196,7 @@ class KafkaOutcomeTest {
 
         assertThat(dataOf(payout(money))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
         assertThat(dataOf(payout(money))).isEqualTo("{\"recorded\":true,\"duplicate\":true}");
-        assertThat(saved(outcomeId)).isEqualTo("RECEIVED v3");
+        assertThat(savedOutcome()).isEqualTo("RECEIVED v3");
         assertThat(pages.order(LIV, b3).returnPayoutStatus()).isNull();
 
         String cancelled = booking("""
@@ -205,7 +205,7 @@ class KafkaOutcomeTest {
                  "occurredAt":"2027-03-21T08:00:00Z"}""".formatted(outcomeId, b3, paidWith));
 
         assertThat(dataOf(cancelled)).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
-        assertThat(saved(outcomeId)).isEqualTo("PROCESSED v3");
+        assertThat(savedOutcome()).isEqualTo("PROCESSED v3");
         assertThat(pages.order(LIV, b3).status()).isEqualTo("CANCELLED");
         assertThat(pages.order(LIV, b3).returnPayoutStatus()).hasToString("SUCCEEDED");
         assertThat(jdbc.sql("SELECT booking_ref FROM return_payout WHERE payout_ref = 'tr_b3'").query(String.class)
@@ -244,6 +244,25 @@ class KafkaOutcomeTest {
         assertThat(dataOf(payout)).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
     }
 
+    /** The same table also has rows under names of our own. Team 11 chooses its ids freely, so one may look like that. */
+    @ParameterizedTest
+    @ValueSource(strings = {"set-aside:", "rating:"})
+    void anIdThatLooksLikeOneOfOurOwnNamesStillCounts(String ourPrefix) {
+        doReturn(true).when(outcomes).booking(any());
+        String messageId = "msg_" + UUID.randomUUID();
+        jdbc.sql("INSERT INTO inbox_message (source_system, source_event_id, payload_hash, payload, status, "
+                + "processed_at) VALUES ('PP', ?, 'other', '{}', 'PROCESSED', now())").param("rating:" + messageId).update();
+        String news = CONFIRMED.formatted(ourPrefix + messageId);
+        team11.tell(PartnerTopics.PAYOUT_STATUS, "booking.outcome.record", news, messageId);
+        assertRefused(messageId, "INVALID_REQUEST", "operation");
+
+        assertThat(dataOf(booking(news))).as("the correct one").isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertThat(dataOf(booking(news))).isEqualTo("{\"recorded\":true,\"duplicate\":true}");
+
+        verify(outcomes).booking(any());
+        assertThat(savedAside(messageId)).isEqualTo("QUARANTINED v2");
+    }
+
     @Test
     void theSameIdWithOtherDataIsSetAsideAndTheFirstOneStays(CapturedOutput log) {
         doReturn(true).when(outcomes).booking(any());
@@ -253,7 +272,7 @@ class KafkaOutcomeTest {
 
         assertRefused(other, "INVALID_REQUEST", "outcomeId");
         verify(outcomes).booking(any());
-        assertThat(saved(outcomeId)).isEqualTo("PROCESSED v2");
+        assertThat(savedOutcome()).isEqualTo("PROCESSED v2");
         assertThat(savedAside(other)).isEqualTo("QUARANTINED v3");
         assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(other));
     }
@@ -431,6 +450,10 @@ class KafkaOutcomeTest {
         assertThat(answer.path("data").isNull()).isTrue();
         assertThat(answer.path("error").path("code").asString()).isEqualTo(code);
         assertThat(answer.path("error").path("details").path(0).path("field").asString(null)).isEqualTo(field);
+    }
+
+    private String savedOutcome() {
+        return saved("outcome:" + outcomeId);
     }
 
     private String savedAside(String messageId) {
