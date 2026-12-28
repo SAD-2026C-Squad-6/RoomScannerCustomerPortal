@@ -807,6 +807,7 @@ Sells the yearly membership for USD 100. The customer pays on **Stripe's page**,
 
 | Call | Who | What it does |
 |---|---|---|
+| `GET /admin/events` | admin | Every event that hasn't ended, published **and cancelled**, soonest first (#134, the admin page). Only `cursor`. No `isFavorite`. |
 | `POST /admin/events` | admin | Creates an event with its information and location. |
 | `PUT /admin/events/{eventId}` | admin | Edits an event or cancels it (`status: "CANCELLED"`). Send the `version` you last read; an old one → `409 VERSION_CONFLICT`. |
 | `GET /events` | active Premium | Published events, ongoing and upcoming, by `startsAt`. |
@@ -871,6 +872,9 @@ Sells the yearly membership for USD 100. The customer pays on **Stripe's page**,
   "status": "PUBLISHED|CANCELLED",
   "isFavorite": "boolean"           // only in GET /events and GET /events/favorites (true there) — has the caller favorited it; left out of the admin responses
 }
+
+// GET /admin/events — Response 200 → Page of Event: every event with endsAt later than now, also CANCELLED, by startsAt
+// (20 a page, total null, optional cursor). Response 403 → Error "FORBIDDEN" (not an admin)
 
 // GET /events — Response 200 → Page of Event (published only)
 // Optional cityId, from (ISO-8601 instant) and cursor. Omit from to use server time.

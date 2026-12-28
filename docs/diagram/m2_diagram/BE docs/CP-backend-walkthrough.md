@@ -118,6 +118,7 @@ Inside **Events & notifications** ([sheet](../BE-Events-Notifications.drawio)).
 
 **The admin creates the festival:**
 - `POST /admin/events` → **RH → Sec** (ADMIN role) **→ Admin event controller → Event internal API → Event service → Event repositories → Core database** (`regional_event`, `version = 1`).
+- **Listing for the admin page (#134):** `GET /admin/events` takes the same path and returns every event that hasn't ended, cancelled ones too, 20 a page.
 - **Editing:** `PUT /admin/events/{eventId}` carries the version; a stale version gets 409. With a new start date, the **Event service** works out a new `notify_at` for the favourites that were not notified yet.
 
 **Liv favourites it:** `POST /events/{eventId}/favorite` → **RH → Sec → Event controller → Event internal API → Event service**.

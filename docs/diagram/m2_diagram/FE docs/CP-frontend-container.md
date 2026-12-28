@@ -58,7 +58,7 @@ Each box has a tag for its state on 25 December 2026: **On dev**, **PR open / pa
 | **Event** (#137) | Browse events, favourites | Events & notifications | `GET /events`, `GET /events/favorites`, `POST /events/{id}/favorite`, `DELETE /events/{id}/favorite` |
 | **Notification** (list #137) | Bell with unread count, notification list | Events & notifications | `GET /notifications`, `POST /notifications/{id}/read`, and live pushes from `WS /ws/notifications` (via the Socket client) |
 | **Rating** (#137) | Review form, my reviews | Review | `POST /reviews`, `GET /reviews/me`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`. The rating stats (`GET /providers/{providerId}/rating-stats`) are called by the Provider module |
-| **Admin** (#134) | Create and manage events | Events & notifications | `POST /admin/events`, `PUT /admin/events/{id}`, `GET /cities` |
+| **Admin** (#134) | List, create, edit and cancel events | Events & notifications | `GET /admin/events`, `POST /admin/events`, `PUT /admin/events/{id}`, `GET /cities` |
 | **Home** (#144) | Hero, featured stays, how it works, Premium band | — | None of its own: it reads the session and the membership from Shared state, and the page adds the search box from the Search module |
 
 Three lines link modules to each other: **Search → Provider** "Open provider", **Provider → Room** "Open room", and **Membership → Payment** "Premium checkout". They show where the customer goes next. In the code, **a module never imports another module**: the pages put modules together and pass what is needed.

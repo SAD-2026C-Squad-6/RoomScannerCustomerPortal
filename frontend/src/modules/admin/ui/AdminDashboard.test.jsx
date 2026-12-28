@@ -1,0 +1,139 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { resetAdminEventMocks } from '../../../mocks/handlers/adminEvents'
+import { server } from '../../../mocks/server'
+import { API_BASE_URL } from '../../../shared/config/apiPaths'
+import { AdminDashboard } from './AdminDashboard'
+
+// Card #134: the admin page through all three layers (UI → hooks → adminEventService) against the MSW mocks of
+// GET, POST and PUT /admin/events (Internal contract 5b).
+
+const url = (path) => `${API_BASE_URL}${path}`
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const row = (name) => screen.getByRole('article', { name })
+
+async function openPage() {
+  render(<AdminDashboard />)
+  await screen.findByRole('article', { name: 'Sydney Harbour Jazz Festival' })
+}
+
+// Opens the form and waits for the cities (GET /cities), which fill the City list.
+async function openForm(button) {
+  fireEvent.click(button)
+  await screen.findByRole('option', { name: 'Viet Tri City' })
+}
+
+describe('AdminDashboard (#134)', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, '', 'http://localhost:3000/')
+    resetAdminEventMocks()
+  })
+  afterEach(cleanup)
+
+  it('lists the events with their status', async () => {
+    await openPage()
+    const names = within(screen.getByRole('list', { name: 'Events' })).getAllByRole('heading').map((h) => h.textContent)
+    expect(names[0]).toBe('Sydney Harbour Jazz Festival')
+    expect(within(row('Melbourne Design Fair')).getByText('Published')).toBeTruthy()
+  })
+
+  it('creates an event, sending the times typed in the city as UTC', async () => {
+    let sent
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/admin/events')) sent = await request.clone().json()
+    })
+    await openPage()
+    await openForm(screen.getByRole('button', { name: 'New event' }))
+    type('Name', 'Đền Hùng Spring Fair')
+    type('City', 'VN-VTR')
+    type('Location', 'Hùng Temple, Phú Thọ')
+    type('Starts', '2030-04-12T00:00')
+    type('Ends', '2030-04-15T00:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Create event' }))
+
+    expect(await screen.findByText('"Đền Hùng Spring Fair" is published.')).toBeTruthy()
+    expect(sent).toMatchObject({ cityId: 'VN-VTR', startsAt: '2030-04-11T17:00:00Z', endsAt: '2030-04-14T17:00:00Z', description: null })
+    expect(await screen.findByRole('article', { name: 'Đền Hùng Spring Fair' })).toBeTruthy()
+    server.events.removeAllListeners()
+  })
+
+  it('checks the form before sending: required fields, the end after the start, the length limits', async () => {
+    await openPage()
+    await openForm(screen.getByRole('button', { name: 'New event' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create event' }))
+    expect(screen.getAllByText('Required.')).toHaveLength(5)
+
+    type('Name', 'x'.repeat(201))
+    type('City', 'AU-SYD')
+    type('Location', 'Opera House')
+    type('Starts', '2030-01-02T10:00')
+    type('Ends', '2030-01-02T10:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Create event' }))
+    expect(screen.getByText('At most 200 characters.', { selector: '.text-danger' })).toBeTruthy()
+    expect(screen.getByText('Must be after the start.')).toBeTruthy()
+  })
+
+  it("shows the backend's own validation answer under the field", async () => {
+    server.use(http.post(url('/admin/events'), () =>
+      HttpResponse.json({ code: 'VALIDATION_FAILED', message: 'Some fields are not valid.', details: [{ field: 'location', issue: 'too_long' }] }, { status: 400 })))
+    await openPage()
+    await openForm(screen.getByRole('button', { name: 'New event' }))
+    type('Name', 'Fair')
+    type('City', 'AU-SYD')
+    type('Location', 'Park')
+    type('Starts', '2030-01-02T10:00')
+    type('Ends', '2030-01-03T10:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Create event' }))
+    expect(await screen.findByText('At most 300 characters.', { selector: '.text-danger' })).toBeTruthy()
+  })
+
+  it('edits only what changed, with the version it read', async () => {
+    let sent
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT') sent = await request.clone().json()
+    })
+    await openPage()
+    await openForm(within(row('Melbourne Design Fair')).getByRole('button', { name: 'Edit' }))
+    type('Location', 'Melbourne Museum')
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText('"Melbourne Design Fair" is saved.')).toBeTruthy()
+    expect(sent).toEqual({ version: 1, location: 'Melbourne Museum' })
+    expect(within(row('Melbourne Design Fair')).getByText(/Melbourne Museum/)).toBeTruthy()
+    server.events.removeAllListeners()
+  })
+
+  it('asks before cancelling, then shows the event as cancelled', async () => {
+    await openPage()
+    fireEvent.click(within(row('Vivid Lights')).getByRole('button', { name: 'Cancel event' }))
+    fireEvent.click(within(row('Vivid Lights')).getByRole('button', { name: 'Keep it' }))
+    fireEvent.click(within(row('Vivid Lights')).getByRole('button', { name: 'Cancel event' }))
+    fireEvent.click(within(row('Vivid Lights')).getByRole('button', { name: 'Yes, cancel event' }))
+
+    expect(await screen.findByText('"Vivid Lights" is cancelled.')).toBeTruthy()
+    expect(within(row('Vivid Lights')).getByText('Cancelled')).toBeTruthy()
+    expect(within(row('Vivid Lights')).queryByRole('button', { name: 'Edit' })).toBeNull()
+  })
+
+  it('after a version conflict, says so and reads the list again', async () => {
+    server.use(http.put(url('/admin/events/:id'), () =>
+      HttpResponse.json({ code: 'VERSION_CONFLICT', message: 'Changed elsewhere.', details: [] }, { status: 409 })))
+    await openPage()
+    await openForm(within(row('Melbourne Design Fair')).getByRole('button', { name: 'Edit' }))
+    type('Location', 'Somewhere else')
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByText(/was changed meanwhile/)).toBeTruthy()
+    expect(screen.queryByRole('form', { name: 'Edit Melbourne Design Fair' })).toBeNull()
+    await waitFor(() => expect(row('Melbourne Design Fair')).toBeTruthy())
+  })
+
+  it('a customer is refused by the backend: the page shows the error, not an empty list', async () => {
+    server.use(http.get(url('/admin/events'), () =>
+      HttpResponse.json({ code: 'FORBIDDEN', message: 'Only an administrator can do this.', details: [] }, { status: 403 })))
+    render(<AdminDashboard />)
+    expect(await screen.findByText('Only an administrator can do this.')).toBeTruthy()
+    expect(screen.queryByText(/No upcoming events/)).toBeNull()
+  })
+})
