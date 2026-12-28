@@ -27,10 +27,12 @@ export function PremiumResult() {
       detail: failure.detail && `Reason from the payment provider: ${failure.detail}`,
       actions: [{ label: 'Try again', to: ROUTES.premiumCheckout }],
     },
+    checking: { isBusy: true, title: 'Checking your payment…' },
+    // Still open: it may also be a payment Stripe has not reported yet, so nothing here says that nothing was charged.
     cancelled: {
-      title: 'Payment cancelled',
-      message: 'You left the payment page. Nothing was charged.',
-      actions: [{ label: 'Back to payment', to: `${ROUTES.premiumCheckout}?resume=true` }],
+      title: 'You left the payment page',
+      message: "We haven't received a payment for your Premium yet.",
+      actions: [{ label: 'Back to payment', to: `${ROUTES.premiumCheckout}?resume=true` }, checkAgainButton],
     },
     slow: { title: "We're still confirming your payment", actions: [checkAgainButton] },
     unknown: {
