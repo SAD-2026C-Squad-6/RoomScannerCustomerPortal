@@ -16,7 +16,8 @@ export function LoginForm() {
   const { login, isSubmitting, errorMessage, callingCodeError, lockout } = useLogin()
   const secondsLeft = useSecondsLeft(lockout ?? undefined)
   const navigate = useNavigate()
-  const location = useLocation()
+  // The page that sent the customer here, and the router state it had (for example a hotel's name). Both can be missing.
+  const { from = ROUTES.home, fromState } = useLocation().state ?? {}
   const [identifier, setIdentifier] = useState('')
   const [callingCode, setCallingCode] = useState('')
   const [password, setPassword] = useState('')
@@ -24,7 +25,7 @@ export function LoginForm() {
   const handleSubmit = async (event) => {
     event.preventDefault()
     const ok = await login({ identifier, callingCode: callingCode || null, password })
-    if (ok) navigate(location.state?.from ?? ROUTES.home, { replace: true })
+    if (ok) navigate(from, { replace: true, state: fromState })
   }
 
   return (

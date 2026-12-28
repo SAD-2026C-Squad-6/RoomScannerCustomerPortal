@@ -50,6 +50,18 @@ async function buy() {
   cleanup()
 }
 
+// Presses "Check again" until the page shows the given title (each press is one more read of the mock).
+async function checkAgainUntil(name) {
+  await vi.waitFor(
+    async () => {
+      const done = screen.queryByRole('heading', { level: 1, name })
+      if (!done) fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+      expect(await title(name, { timeout: 300 })).toBeTruthy()
+    },
+    { timeout: 3_000 },
+  )
+}
+
 describe('Premium pages', () => {
   it('offers Premium to a Standard customer, and again after it has expired', async () => {
     renderAt('/premium')
@@ -88,9 +100,30 @@ describe('Premium pages', () => {
     await buy()
     const key = sessionStorage.getItem(KEY)
     renderAt('/premium/result?cancelled=true')
-    fireEvent.click(screen.getByRole('link', { name: 'Back to payment' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to payment' }))
     await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledTimes(2))
     expect(sessionStorage.getItem(KEY)).toBe(key)
+  })
+
+  it('after "cancelled" asks the backend once, and shows a payment that arrives later', async () => {
+    await buy()
+    renderAt('/premium/result?cancelled=true')
+    await title('Checking your payment…')
+    await title('You left the payment page')
+    expect(screen.getByText("We haven't received a payment for your Premium yet.")).toBeTruthy()
+    expect(screen.queryByText(/Nothing was charged/)).toBeNull()
+    // The mock answers PENDING_PAYMENT twice, then PAID: like a payment Stripe reports a little late.
+    await checkAgainUntil('Premium activated')
+    expect(useMembershipStore.getState().isPremium).toBe(true)
+  })
+
+  it('after "cancelled" shows a failed payment with its cause', async () => {
+    setMockPremiumCase('failed')
+    await buy()
+    renderAt('/premium/result?cancelled=true')
+    await title('You left the payment page')
+    await checkAgainUntil('Payment failed')
+    expect(screen.getByRole('alert').textContent).toContain('card_declined: insufficient_funds')
   })
 
   it('does not show the result of a purchase that this tab did not start', async () => {

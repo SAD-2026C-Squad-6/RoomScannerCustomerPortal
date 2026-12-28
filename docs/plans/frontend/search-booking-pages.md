@@ -176,7 +176,9 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
   **Show all rooms** takes the keyword, room types and services out of the link. **Back to Search** still has them: the
   original search travels in the router's `state`.
 - **Name, logo and type** are not in the room list. The search page passes them in the router's `state`, which survives a
-  reload but not a shared link: the title is then "Accommodation provider" (§7, question 3).
+  reload but not a shared link: the title is then "Accommodation provider" (§7, question 3). When a guest signs in with a
+  password from this page or the room page, the login page gives the `state` back (`fromState`, next to `from`), so the
+  name, logo and type stay.
 - **Ratings and reviews are one call.** It brings the 20 newest reviews: 4 are on the page, the others in the window.
   `commentsCursor` gets the next 20.
 - **Layout** (agreed with Nhat Anh on #145): rooms come first and the ratings sit beside them, like the booking panel on
@@ -185,7 +187,8 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
   call it for a guest. The rating panel shows "Sign in to see ratings" with a link to `/login`, which brings the customer back
   to the same page. The header has no rating and the reviews box is hidden.
 - **Reviews that change while loading more:** `409 COMMENTS_CHANGED`. The list starts again from the first 20, so old and new
-  reviews never mix (agreed with Team 11, team notes 13 Dec). A short message explains the jump.
+  reviews never mix (agreed with Team 11, team notes 13 Dec). A short message explains the jump, until the next
+  **Load more reviews** or until the window closes.
 - The two calls are independent: if one fails, the rest of the page still shows.
 
 ### 3.3 Room detail — `/providers/:providerId/rooms/:roomId`
@@ -285,7 +288,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Provider | Guest | Not signed in | "Sign in to see ratings" (link) in the rating box; the rooms as usual, no reviews box |
 | Provider | Ratings failed | Any error on `rating-stats` | The message + **Try again** in the rating box; the reviews box is hidden |
 | Provider | Not rated | `totalReviews: 0` | "No ratings yet", "No reviews yet" |
-| Provider | Reviews changed | `409 COMMENTS_CHANGED` on the next 20 | The newest 20 reviews again, with the message "The reviews have changed. Showing the newest ones." |
+| Provider | Reviews changed | `409 COMMENTS_CHANGED` on the next 20 | The newest 20 reviews again, with the message "The reviews have changed. Showing the newest ones." until the next **Load more reviews** or until the window closes |
 | Provider | Next reviews failed | Any other error on the next 20 | The loaded reviews stay; the message + **Try again** |
 | Room | Loading | Waiting for `GET /providers/{id}/rooms` | "Loading room…" |
 | Room | Not available | The room is not in the list | "This room is not available for your dates.", no booking panel |
@@ -373,7 +376,7 @@ and the states above.
 |---|---|---|
 | 1 | Is it fine that the link carries the whole search? (built this way, §3.2) | The room list requires `cityId`. **Yes**, confirmed by Edward (PR #61) |
 | 2 | Can guests see the rating statistics? | **No** (PR #49): guests see the rooms and "Sign in to see ratings" (§3.2) |
-| 3 | Can the room list also return the provider's name, logo and type? | Today they come from the search page, so a shared link has no name (§3.2), and neither has the room page after signing in from it |
+| 3 | Can the room list also return the provider's name, logo and type? | Today they come from the search page, so a shared link has no name (§3.2) |
 | 4 | Where does the room description come from? | It is on the wireframe, not in the contract. The page shows it only when the answer has a `description` |
 | 5 | How do we reach rooms after the first 20? | The room list accepts `cursor` but returns no `nextCursor`, and there is no call for one room |
 | 6 | Can `GET /orders/{orderId}` return `adults` and `children`? | The details modal on the wireframe shows the guests. The row is hidden until the backend sends them |
@@ -420,7 +423,7 @@ The link sends `state: { from: location.pathname + location.search }`, the same 
 
 | File | Before | After |
 |---|---|---|
-| `modules/provider/hooks/useProviderRatings.js` | `loadMoreReviews` starts again on `COMMENTS_CHANGED` without a message | Also returns that the reviews changed, until the next **Load more reviews** |
+| `modules/provider/hooks/useProviderRatings.js` | `loadMoreReviews` starts again on `COMMENTS_CHANGED` without a message | Also returns that the reviews changed, until the next **Load more reviews** or until the window closes |
 | `modules/provider/ui/ProviderDetails.jsx`, `provider-reviews/ReviewList.jsx` | – | Pass it on to `AllReviews` |
 | `modules/provider/ui/provider-reviews/AllReviews.jsx` | Shows only the list or an error | Shows "The reviews have changed. Showing the newest ones." above the list |
 

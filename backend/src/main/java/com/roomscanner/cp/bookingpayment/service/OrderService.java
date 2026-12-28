@@ -47,14 +47,16 @@ class OrderService implements OrderInternalApi {
     // ObjectProvider: Premium also calls this module, and before #84 there may be no PremiumApi at all (#33 §5.1).
     private final ObjectProvider<PremiumApi> premium;
     private final BookingOrderRepository orders;
+    private final RoomNames names;
     private final ObjectMapper json;
     private final Clock clock;
 
     public OrderService(PartnerClient partner, ObjectProvider<PremiumApi> premium, BookingOrderRepository orders,
-            ObjectMapper json, Clock clock) {
+            RoomNames names, ObjectMapper json, Clock clock) {
         this.partner = partner;
         this.premium = premium;
         this.orders = orders;
+        this.names = names;
         this.json = json;
         this.clock = clock;
     }
@@ -67,18 +69,24 @@ class OrderService implements OrderInternalApi {
         // No transaction around the partner call: the save below is the only write.
         Quote quote = askPartner(new QuoteRequest(customerId, tier, request.providerId(), request.roomId(),
                 request.quantity(), request.adults(), request.children(), request.checkIn(), request.checkOut()));
-        checkQuote(quote, request, tier);
+        refuseIf(brokenRule(quote, request, tier), quote);
+        // After the checks: a quote we refuse anyway isn't worth more questions to PP.
+        quote = names.complete(quote, request.checkIn(), request.checkOut());
+        refuseIf(RoomNames.missingIn(quote) ? "the provider or room names are missing" : null, quote);
 
         Price price = quote.price();
         // As the database keeps it, so this answer and GET /orders/{orderId} show the same moment.
         Instant expiresAt = quote.expiresAt().truncatedTo(ChronoUnit.MICROS);
-        BookingOrder order = save(BookingOrder.draft(customerId, quote.providerId(), quote.roomId(),
+        BookingOrder draft = BookingOrder.draft(customerId, quote.providerId(), quote.roomId(),
                 quote.quoteId(), expiresAt, request.checkIn(), request.checkOut(), quote.timeZone(),
                 request.quantity(), request.adults(), request.children(), tier.name(),
                 quote.discountPolicy() == null ? null : quote.discountPolicy().packageId(),
                 quote.discountPolicy() == null ? null : quote.discountPolicy().version(),
                 price.subtotal().amount(), price.discount().amount(), price.total().amount(),
-                price.total().currency(), snapshotOf(quote)));
+                price.total().currency(), snapshotOf(quote));
+        // Checked again right before the save: looking up the names can take seconds.
+        refuseIf(expiresAt.isAfter(clock.instant()) ? null : "it expired at " + expiresAt, quote);
+        BookingOrder order = save(draft);
 
         return new OrderResponse(order.getOrderId(), order.getStatus(), quote.providerId(), quote.providerName(),
                 quote.roomId(), quote.roomName(), request.checkIn(), request.checkOut(), quote.nights(),
@@ -139,8 +147,7 @@ class OrderService implements OrderInternalApi {
     }
 
     /** Minh's PR #103 review: never save a quote that breaks the order table's rules or the customer's tier. */
-    private void checkQuote(Quote quote, CreateOrderRequest request, Tier tier) {
-        String broken = brokenRule(quote, request, tier);
+    private static void refuseIf(String broken, Quote quote) {
         if (broken != null) {
             log.warn("Refused quote {} from the partner: {}", quote == null ? null : quote.quoteId(), broken);
             throw partnerUnavailable();
@@ -196,10 +203,6 @@ class OrderService implements OrderInternalApi {
         }
         if (tier == Tier.STANDARD && (discount.amount() > 0 || quote.discountPolicy() != null)) {
             return "a Premium package for a Standard customer";
-        }
-        if (isBlank(quote.providerName()) || isBlank(quote.roomName()) || isBlank(quote.roomType())
-                || quote.images() == null) {
-            return "the provider or room names are missing";
         }
         return null;
     }
