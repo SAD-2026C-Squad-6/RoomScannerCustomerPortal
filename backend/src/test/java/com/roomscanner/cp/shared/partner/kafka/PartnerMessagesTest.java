@@ -153,6 +153,37 @@ class PartnerMessagesTest {
         assertThat(refused.operation()).isEqualTo("catalogue.search");
     }
 
+    // ---- JSON allows a field twice, and Jackson would silently keep the last one (Minh, #154 review)
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"eligible\":false,\"eligible\":true,\"reason\":null}",
+        "{\"eligible\":true,\"eligible\":false,\"reason\":null}", "{\"eligible\":true,\"eligible\":true}",
+        "{\"providers\":[{\"name\":\"a\"},{\"name\":\"b\",\"name\":\"c\"}]}"})
+    void aFieldThatIsThereTwiceIsRefused(String data) {
+        BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
+                () -> messages.read(reply(true, "data", data)));
+        assertThat(refused).hasMessage("A field is there twice.").hasNoCause();
+        assertThat(refused.correlationId()).as("its listener can stop waiting").isEqualTo("c");
+        assertThat(refused.operation()).isEqualTo("catalogue.search");
+    }
+
+    /** With two correlationIds nobody knows which request it answers, so it must not close one of them. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"correlationId\":\"other\"", "\"operation\":\"booking.create\"", "\"ok\":false"})
+    void anEnvelopeFieldThatIsThereTwiceNamesNoRequest(String second) {
+        String reply = reply(true, "ok", "true");
+        BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
+                () -> messages.read(reply.substring(0, reply.length() - 1) + "," + second + "}"));
+        assertThat(refused).hasMessage("A field of the envelope is there twice.").hasNoCause();
+        assertThat(refused.correlationId()).isNull();
+    }
+
+    @Test
+    void theSameNameInDifferentObjectsIsFine() {
+        assertThat(messages.read(reply(true, "data", "{\"ok\":1,\"providers\":[{\"name\":\"a\"},{\"name\":\"a\"}]}")).data()
+                .path("providers").size()).isEqualTo(2);
+    }
+
     @Test
     void aMessageThatIsNotForUsNamesNoRequest() {
         BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
