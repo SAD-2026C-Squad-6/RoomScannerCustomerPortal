@@ -49,10 +49,10 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 - Docs and setup cards still pass through Deployment, with "Deployment check not applicable" and the reason on the card.
   That is only for docs or editor-only cards. Anything runnable (Docker, infra, code) needs real Docker evidence; for
   example, #28 shows `docker compose up` working.
-- **What Docker evidence can show before real login (20 Dec, #81).** The full stack runs the default profile, so the dev
-  customer and the dev stubs (payment, Premium, events) are off in Docker. Until #82 (real login) merges, evidence shows
-  the stack healthy, the card's migrations applied, and anything that works without signing in. Don't switch the stack
-  to the `dev` profile or fake a login to get signed-in evidence; show signed-in flows with the local `dev` run instead.
+- **What Docker evidence shows (20 Dec, #81; updated 28 Dec).** The full stack runs the default profile, so the dev
+  customer and the pretend payment are off in Docker. Since #82 (real login, 23 Dec) the evidence also shows signed-in flows,
+  with a real sign-in. For the test accounts, use [the full setup](setup/full-stack.md). Don't switch the stack to the `dev`
+  profile or fake a login.
 - The card's Definition of Done says "Merged to `dev`".
 - **Pull requests on the board (16 Dec)** have two columns of their own: **PR Review** (open) and **Archive** (merged).
   Cards never go into these two, and PRs never go into the card columns.
@@ -237,7 +237,7 @@ How the SRS rating rules ("two preset feedback options for each rating group") b
   Kafka and REST. If any review changes between two pages the answer is `COMMENTS_CHANGED` (409 on REST): load again from
   page one.
 - **Re-review after deletion is allowed:** "one review per booking" counts active reviews only.
-- A rating request names one `providerId` only, with no branch; all branches of a provider share one rating (#36).
+- A rating request names one `providerId`, or up to 50 `providerIds` for the overall rating only (agreed 28 Dec), with no branch; all branches of a provider share one rating (#36).
 
 ## 8. Kafka and Team 11
 
@@ -253,8 +253,10 @@ From Squad Meeting 2 (11 / 12 Dec), the Kafka plans (#37, #38) and Team 11's ans
   - **Changes** (booking, cancel, outcome, payout, event request) are kept and sent again every 60 s for up to an hour. After
     that, a person from each team settles it. A late answer still counts.
   - **`event.notification` is accepted even after the hour,** because Team 11 may still be waiting for our ratings.
-  - **CP's own addition:** when a customer is waiting on screen (search, rooms, quote, review check), CP stops after the first
-    5 s and shows `504 PARTNER_TIMEOUT`. This doesn't change what Team 11 does.
-- **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header.
-- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10. When they send
+  - **CP's own addition:** when a customer is waiting on screen (search, rooms, quote, review check), CP stops waiting after the first
+    5 s and shows `504 PARTNER_TIMEOUT` (the resends still go out). This doesn't change what Team 11 does.
+- **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header. Team 11's
+  Catalogue side agreed on 28 Dec; for booking outcomes their Booking side still has to confirm it.
+- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10; an answered one
+  moves to part 11. When they send
   us a new document, we answer it in its own short file. Answered files move to `docs/archive/team11/`.

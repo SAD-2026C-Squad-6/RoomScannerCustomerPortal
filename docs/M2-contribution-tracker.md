@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sun 27 Dec 2026 (27 Dec: PRs #70, #99, #142, #156, #160, #165, #166, #167 and #168; 26 Dec: PRs #114, #140, #141, #146, #147, #150, #153, #157, #158, #162 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Mon 28 Dec 2026 (28 Dec: PRs #159, #181 and #182; 27 Dec: 25 PRs, see the team notes; 26 Dec: PRs #114, #140, #141, #146, #147, #150, #153, #157, #158, #162 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -36,10 +36,10 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 
 ### 2.1 Deliverables (M2-D01, M2-D02, TW-E01 to E03, penalties P1 to P3)
 - [~] **Implementation** in GitHub: frontend + backend in one repo (`frontend/`, `backend/`, `infra/`)
-- [ ] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature
-- [ ] **Seed data** loads on a fresh start (up to 2 points lost per team without it): #32 plan, #30 loader
-- [~] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (Minh's contract-sync PR pending)
-- [ ] **Updated design materials:** the final component diagrams match the code (team notes, "Diagram updates waiting")
+- [~] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature (every Sprint 3 card has it except #87; 12 cards are in Staging, 28 Dec)
+- [x] **Seed data** loads on a fresh start (up to 2 points lost per team without it): #32 plan, #30 loader, #138 reviews; checked in Docker on empty databases (27 Dec)
+- [~] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (ours is complete since 27 Dec; the copy in `SharedDocumentation` is still the old one, and three answers of Team 11 are open)
+- [ ] **Updated design materials:** the final component diagrams match the code (team notes, "Diagram updates")
 - [~] **Teamwork records:** stand-up minutes, sprint review/retro minutes, the board
 - [ ] **Contribution declaration** (§3 copied into the xlsx), with **GitHub contribution proof** and each member's full name next to their GitHub username (missing it: 3 points)
 - [ ] **Project Charter** included again in the final ZIP
@@ -51,14 +51,14 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 - [~] **Architecture (7), "Good" band for Medium:**
   - each module has controller → service → repository;
   - presentation never touches another module's data;
-  - modules call each other only through interfaces + DTOs (Sprint 2 design cards #33 to #36, #40 to #42); consider an ArchUnit test.
+  - modules call each other only through interfaces + DTOs (Sprint 2 design cards #33 to #36, #40 to #42); checked by a test in every build since 27 Dec (#102).
 - [ ] **Backend (6):** no crashes in the Simplex/Medium flows; SOLID; clean code
 - [~] **API (2):** expose only the fields Team 11 uses; consistent names; contract kept in sync
 - [ ] **Deployment (2), aiming for "Sufficient":** everything in Docker on 1–2 machines; both portals call each other
 - [~] **Kafka integration (Ultimo):**
   - broker: Team 11 hosts it, connected only for the joint test and the demo; each team develops on its own local broker (#38, plan merged 24 Dec);
   - topics frozen (#37);
-  - fake PP responder (#39);
+  - fake PP responder: plan #39, built in #118 and #119 (28 Dec);
   - end-to-end test with Team 11 in Sprint 4.
 - [ ] **Ultimo features:** Google SSO, the 2-month event reminder, sharded reviews + rating cache, live notifications
 - [ ] **Presentation (3):** demo data checked, no crashes during the demo (M2-P04); everyone can answer technical questions on any part
@@ -110,7 +110,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #30 | Seed-data loader | 14 Dec | Review — | | | **Do** … (in progress; the plan #32 and the Flyway skeleton #26 are merged; carried into Sprint 3) |
 | #31 | CI: build and test frontend and backend (PR #54) | 13 Dec | | Review ✓ 13 Dec (comment review) | **Do** ✓ 12 Dec | Review ✓ 12 Dec ⚠ |
 | #32 | Seed-data plan (PR #69) | 11 Dec | Review ✓ 16 Dec (two rounds: fixes, then approved) | | | **Do** ✓ 16 Dec (late; Minh's password format and Tài's four fixes included) |
-| #37 | Freeze Kafka topics and message shapes with Team 11 (PR #66) | 14 Dec | **Do** … (PR #66 open; Minh's review answered; then the Team 11 questions file) | Review ✓ 14 Dec (comments; approval pending) | | |
+| #37 | Freeze Kafka topics and message shapes with Team 11 (PR #66) | 14 Dec | **Do** … (PR #66: rewritten with Team 11's answers, 28 Dec) | Review ✓ 14 Dec (comments; approval pending) | | |
 | #38 | Agree where Kafka runs (PR #53) | 12 Dec | Review ✓ 13 Dec | **Do** ✓ 13 Dec (plan; card open until Team 11 confirms) | | |
 | #39 | Plan the fake Provider Portal responder (PR #68) | 14 Dec | **Do** ✓ 15 Dec | Review ✓ 15 Dec (approved after several comment rounds) | | |
 
@@ -212,7 +212,7 @@ reaches Deployment only once the backend and frontend run in Docker (the Dockerf
 | #86 | Payment and Premium pages (#43 plan): Premium on the real backend, booking payment on MSW mocks (PR #109) | Sun 20 Dec | Lead check ✓ 21 Dec; merger fix ✓ 22 Dec (`dev` merged in, re-approved) | | **Do** ✓ 22 Dec | Review ✓ 21 Dec (changes requested, then approved) |
 | #87 | Account pages and layout (#44 plan) + cookie / CSRF sessions (PR #108); follow-up: `429 AUTH_RATE_LIMITED` from #82 (PR #115) | Sun 20 Dec | Lead check ✓ 21 Dec; #115 lead check ✓ 22 Dec (279 tests with `dev`), merged 23 Dec | | **Do** ✓ 22 Dec; #115 ✓ 23 Dec | Review ✓ 21 Dec (CSRF refresh fix asked, then approved); #115 ✓ 23 Dec (approved) |
 | #88 | Notifications core: inbox, mark as read, Mailtrap emails | Sun 20 Dec | | Review ✓ 27 Dec (approved; comments on [#111](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/111#pullrequestreview-6508302522)) | | **Do** ✓ 27 Dec |
-| #89 | Search, booking and My Bookings pages (#45 plan): the code on the #45 branch plus the §8 changes in `docs/frontend/search-booking-pages.md` (PR #94) | Sun 20 Dec | Lead check ✓ 20 Dec | | Review ✓ 20 Dec | **Do** ✓ 21 Dec (Deployment in Sprint 4, after #80) |
+| #89 | Search, booking and My Bookings pages (#45 plan): the code on the #45 branch plus the §8 changes in `docs/plans/frontend/search-booking-pages.md` (PR #94) | Sun 20 Dec | Lead check ✓ 20 Dec | | Review ✓ 20 Dec | **Do** ✓ 21 Dec (Deployment in Sprint 4, after #80) |
 | #13, #2 | Sprint review / retro minutes, stand-up minutes | each meeting | **Do** | **Do** | | |
 
 Contract sync (PR #59, Minh) was merged on 15 Dec, and it added the three `premium_subscription` columns to the data
@@ -259,19 +259,19 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #127 | Review ↔ My Bookings, backend, and the question "may this customer review?" to Team 11 (2) (PR #154, in review) | Mon 28 Dec | **Do** | Review ✓ 25 Dec (comments on [#154](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/154#pullrequestreview-6508669463)), again 27 Dec ([one point](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/154#pullrequestreview-6520754294), then [one more](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/154#pullrequestreview-6522445777), fixed 28 Dec) | | |
 | #128 | Google sign-in, with the Google Cloud setup (3) | Mon 28 Dec | Review (BE) | **Do** … (draft PR #100) | Review (FE) | |
 | #129 | WebSocket live notices, backend (2) | Mon 28 Dec | | **Do** … (draft PR #101) | | Review |
-| #130 | WebSocket live notices, frontend (1) (PR #171, in review; the 60-second Premium check comes in a second PR) | Mon 28 Dec | Lead check ✓ 27 Dec ([comment](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/171#issuecomment-8120626863)) | Review ([three points on #171](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/171), 27 Dec) | | **Do** … |
+| #130 | WebSocket live notices, frontend (1) (PR #171, in review; the 60-second Premium check in PR #185, opened 28 Dec, after #171) | Mon 28 Dec | Lead check ✓ 27 Dec ([comment](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/171#issuecomment-8120626863)) | Review ([three points on #171](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/171), 27 Dec) | | **Do** … |
 | #131 | M2 API contract final: contract lock 2 (PR #116) and clean-up (PR #163), merged 27 Dec; the last answers of Team 11 are open (1) | Thu 31 Dec | **Do** ✓ 27 Dec (both PRs) | Review ✓ 27 Dec (approved; 26 Dec comments on [#116](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/116#pullrequestreview-6515748122) and [#163](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/163#pullrequestreview-6515742382)) | | |
 | #132 | Event notices over Kafka (2) | Mon 28 Dec | Review | | **Do** | |
 | #133 | Booking payment pages on the real backend (1) (PR #178) | Mon 28 Dec | Fixed the four points and approved the last version ✓ 27 Dec | | **Do** ✓ 27 Dec | Review ✓ 27 Dec (approved, four small points) |
 | #134 | Admin events page (1) | Mon 28 Dec | | | **Do** | Review |
 | #135 | Stretch: two headless components (Product Backlog, only if time) | — | | | **Do** | Review |
 | #144 | Homepage (1), added 24 Dec at Edward's request (PR #147, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 26 Dec | Review ✓ 26 Dec (approved) |
-| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, merged 27 Dec; PR #174 events, notifications and reviews pages, merged 27 Dec) | Wed 30 Dec | Review ✓ 27 Dec (PR #166, approved) | | **Do** ✓ 27 Dec | Review ✓ 27 Dec (PRs #146, #165 and #174, approved) |
+| #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, merged 27 Dec; PR #174 events, notifications and reviews pages, merged 27 Dec; PR #184 My bookings in fixed columns, merged 28 Dec) | Wed 30 Dec | Review ✓ 27 Dec (PR #166, approved) | | **Do** ✓ 27 Dec | Review ✓ 28 Dec (PRs #146, #165, #174 and #184, approved) |
 | #136 | 2-month reminder scheduler (2) (PR #177) | Mon 28 Dec | | | Review ✓ 27 Dec (approved) | **Do** ✓ 27 Dec |
 | #137 | Reviews, events and notifications pages (3) (PR #162, merged 26 Dec) | Mon 28 Dec | | | Review ✓ 26 Dec (approved) | **Do** ✓ 26 Dec |
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) (PR #173) | Mon 28 Dec | Review ✓ 27 Dec (approved) | Second review ✓ 27 Dec (found the reload problem) | | **Do** ✓ 27 Dec |
 | #102 | Automatic check of the module rules (ArchUnit) (2) (PR #142, merged 27 Dec) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** ✓ 27 Dec |
-| #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, merged 27 Dec; Docker evidence to add) | Mon 28 Dec | **Do** ✓ 27 Dec | Review ✓ 27 Dec | | |
+| #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, merged 27 Dec; [first Docker check](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/161#issuecomment-8119363719), the full one after #152, #154, #100 and #101) | Mon 28 Dec | **Do** ✓ 27 Dec | Review ✓ 27 Dec | | |
 | #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** | **Do** | | |
 
 **Load:** Tài 10 + lead work, Minh 9, Edward 13 (+ the stretch; 10 before #144 and #145), Nhật Anh 10: 42 points. M1 diagram updates moved to
@@ -290,7 +290,7 @@ every card on the board is Done with its Deployment evidence.
 | Deployment evidence: both portals in Docker calling each other; screenshots or a recording for each feature (on its card) | each owner; Tài collects |
 | Demo data: walk every demo flow on the seed, fix the gaps | Nhật Anh, with everyone |
 | UX: every page works on mobile and desktop; list the 7+ Nielsen heuristics we used, with the page for each | Edward, Nhật Anh |
-| Architecture: final component diagrams match the code; ArchUnit test for the module rules (optional) | Tài, Minh |
+| Architecture: final component diagrams match the code (the test for the module rules is done, #102) | Tài, Minh |
 | Retro session with the lecturer (whole squad, week of 4 Jan) | everyone |
 | Final `dev` → `main` before the freeze | a teammate opens it, Tài approves |
 
@@ -340,7 +340,7 @@ Every card your name is on, as worker or reviewer, is fair game. Answer these **
 | #35 | Inbox endpoints; `NotificationApi` (booking, event, Premium notices); `NotificationPusher`; email via Mailtrap |
 | #36 | Overall is independent; 3 star groups × 2 options per subcategory = 18 codes; percent formula; shard routing (bucket → map → shard → host); cache keyed by statistics version; comment cursor + limit, `COMMENTS_CHANGED` |
 | #37 | The 7 topics and who writes/reads each; envelope fields; resends 1/3/9 s with the same messageId; the receiver replays its stored reply |
-| #38 | Team 11 hosts one KRaft broker, used for the joint test and the demo; each team develops on a local one; connected over LAN; SCRAM-SHA-512 login, TLS planned but not on yet; a single broker is not highly available |
+| #38 | Team 11 hosts one KRaft broker, used for the joint test and the demo; each team develops on a local one; connected over Tailscale; SCRAM-SHA-512 login, TLS planned but not on yet; a single broker is not highly available |
 | #39 | Answers the agreed topics locally until the Sprint 4 end-to-end test; uses its own broker, never the shared one |
 | #40 | Refresh token in an HttpOnly cookie; JWE access token; 5 wrong in 60 s → 15-min lock, `423` + Retry-After; logout revokes in Redis; masked passport, avatar rules (#58) |
 | #41 | Code flow → one-time ticket → session; verified email only; no automatic account linking |

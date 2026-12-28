@@ -21,7 +21,8 @@ four amenities, and Kafka instead of REST.
 | [7. Ratings](#7-ratings) | Statistics, comments, errors |
 | [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
 | [9. Contracts](#9-contracts) | Deadline and what you update |
-| [10. Still open](#10-still-open) | What each team still has to answer or send |
+| [10. Still open](#10-still-open) | Four questions for you, and what we still need from you |
+| [11. Answered](#11-answered) | The questions you already answered, and where the answer is |
 
 ---
 
@@ -184,7 +185,7 @@ You ask with `rating.stats.get`.
 
 **Discount package:** `c0000000-0000-4000-8000-000000000004`, 10% off the Bondi Coast Suites room for Premium customers.
 
-**Test bookings:** we send you a list. You load the bookings with your own `bookingRef` and `quoteId` and send back a table: our
+**Test bookings:** you have our list (27 Dec). You load the bookings with your own `bookingRef` and `quoteId` and send back a table: our
 reference → your two values. We then use your values in our test data.
 
 ## 9. Contracts
@@ -197,18 +198,21 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-You answered our questions 2 and 3 on 28 Dec, and question 4 for your Catalogue service. The answers are in parts 1, 2, 4 and 7. The
-other three are about your Booking service, and you are checking them. We kept the numbers:
+All four are about your Booking service. You are already checking questions 1, 4 and 5; question 6 is new. We kept the old numbers. The
+questions you answered are in [part 11](#11-answered).
 
 - **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
   `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
   Bookings still shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
   (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
-- **Question 4, no REST for booking outcomes.** We build it so that outcomes and payouts come only over Kafka, and never by REST. Is
-  that OK for your Booking service too?
+- **Question 4, no REST for booking outcomes.** We build it so that outcomes and payouts come only over Kafka, and never by REST. Your
+  Catalogue service said yes to no REST. Is it OK for your Booking service too?
 - **Question 5, the review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send
   every field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we
   can't use the answer, and the customer sees an error instead of the reason.
+- **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
+  there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
+  answer `INVALID_REQUEST`, and the customer's booking doesn't change.
 
 **Please send us:**
 
@@ -219,4 +223,15 @@ other three are about your Booking service, and you are checking them. We kept t
 - the table of your `bookingRef` and `quoteId` values, after you get our booking list;
 - your contract draft, before Fri 1 Jan, 18:00.
 
-**We sent you** the list of test bookings on 27 Dec.
+## 11. Answered
+
+You answered these on 28 Dec. Nothing is left to do for them; each answer is also written in the part it belongs to.
+
+| Question | Your answer | Part |
+|---|---|---|
+| **2. Room list for another city or type.** An empty list when the `cityId` or the provider type doesn't match the provider? | Yes, an empty list. `NOT_FOUND` only when the provider doesn't exist or has no room on sale | [4](#4-search-rooms-and-quotes) |
+| **3. Ratings of several providers.** At most 50 per request, the message key is the `correlationId`, and all or nothing? | Yes to all three | [2](#2-topics), [7](#7-ratings) |
+| **4. No REST, for your Catalogue service.** No `X-Service-Auth` header, and no REST fallback for rating statistics? | Yes. Booking outcomes are still open, see [part 10](#10-still-open) | [1](#1-connection) |
+| **How we reach your broker** for the joint test and the demo | Over Tailscale | [1](#1-connection) |
+
+**Also done:** we sent you the list of test bookings on 27 Dec.
