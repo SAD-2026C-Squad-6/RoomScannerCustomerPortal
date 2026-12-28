@@ -108,7 +108,7 @@ notice identity; booking payments are already safe through `ORDER_EXPIRED`.
 - [x] C7 / E7: `quantityAvailable` in the quote (code: `PartnerClient.Quote.availableQuantity`, follow-up).
 - [x] E1 / E10: `rating.stats.get` also takes `providerIds` (up to 50) with `scope: ["OVERALL"]`, one short entry each.
 
-### D. Still to ask Team 11 (all three are in `docs/team11-agreements.md`, part 10)
+### D. Asked to Team 11 (`docs/team11-agreements.md`: the first is still open in part 10, the other two are answered in part 11)
 
 - [x] The quote (7a) also returns `providerName`, `roomName`, `roomType`, `images` (#114 needs them for the order's
   room copy). Until they agree: **proposed**.

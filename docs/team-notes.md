@@ -26,7 +26,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | **Tailscale:** install it on the machine for the joint test, join Team 11's network, and try their broker from our backend container before the joint test | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (27 Dec); their write-ups were corrected on 28 Dec. Still to do: the labels and four names **on the sheets**, before the final submission | [Diagrams](#diagram-updates-tài) |
 | | Local clean-up: remove the work folders `RSCP-33`, `-34`, `-35`, `-39`, `-43`, `-44`, `-56`, `-72`, `-90`, `-91`, `-94`, `-95` (merged); `-104`, `-105`, `-107`, `-108`, `-109` (merged or done); `-37`, `-70`, `-75`, `-96`, `-97` after their PRs merge; delete merged branches after the sprint | [Sprint housekeeping](#sprint-housekeeping) |
-| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178, #179, #180 and #172 on 27 Dec, #159, #181 and #182 on 28 Dec. **#183** (Edward, #133: the result page after the back arrow on Stripe's page): changes asked on 28 Dec; look again when Edward has pushed. **#171 (Nhật Anh):** lead check done, but Minh found two more things that must be fixed before the merge | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| | **Lead checks:** seven PRs were merged on 26 Dec; #142, #70, #166, #165, #160, #167, #168, #99, #156, #155, #175, #173, #174, #177, #178, #179, #180 and #172 on 27 Dec, #159, #181, #182 and #184 on 28 Dec. **#183** (Edward, #133: the result page after the back arrow on Stripe's page): changes asked on 28 Dec; look again when Edward has pushed. **#171 (Nhật Anh):** lead check done, but Minh found two more things that must be fixed before the merge | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | #79 parts 1 and 2 (PRs #114, #150) and the Kafka setup (PR #141) are merged (26 Dec). **Merged on 27 Dec:** #111, #116, #163, #149, #151, #169 and #170. **Waiting for Minh (28 Dec):** #176, #152 and #154, all points fixed. Then merge them in this order | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Dictionary: decide whether an unpaid Premium purchase may have `starts_at` without `ends_at` (PR #103 review) | [Code notes](#code-notes) |
 | **Kiếm Minh** | Approved #70 (lock 1) and #142. **PR #66 (Kafka with Team 11, #37) is finished and waits for you** (28 Dec) | [Team 11](#team-11-and-kafka), [Contracts](#api-contract-lock) |
@@ -36,9 +36,9 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | #159 (resend the activation email) is merged (28 Dec). **Back to you since 28 Dec, all points fixed: #176, #152, #154, #66.** #171 comes back once Nhật Anh has fixed your two points | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. #159 is merged: the page is with Edward; an HTTPS setup needs its own `CP_ACTIVATION_KEY`. | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | #165, #166, #174 (#145), #178 (#133), #179 (#124) and #172 (#79) are merged (27 Dec). The fake Provider Portal is complete (#181 and #182, 28 Dec): Docker evidence on #118 and #119. **#183: Tài's change request** (28 Dec). **#87: the phone login without a country code shows the wrong error** (`useLogin.js` line 46 looks for the field `callingCode`), the last open point of Sprint 3. **Next: #132**, the sender of `event.favorited`: the reminder job (#136) is on `dev` and waits for it. #133: Docker evidence with the full setup and the Stripe test keys. #145 and #124: Docker evidence | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| **Edward** | #165, #166, #174 (#145), #178 (#133), #179 (#124) and #172 (#79) are merged (27 Dec), #184 (#145) on 28 Dec. The fake Provider Portal is complete (#181 and #182, 28 Dec): Docker evidence on #118 and #119. **#183: Tài's change request** (28 Dec). **#87: the phone login without a country code shows the wrong error** (`useLogin.js` line 46 looks for the field `callingCode`), the last open point of Sprint 3. **Next: #132**, the sender of `event.favorited`: the reminder job (#136) is on `dev` and waits for it. #133: Docker evidence with the full setup and the Stripe test keys. #145 and #124: Docker evidence | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Resend button for the activation email (the backend is ready); the admin page (#134) | [Code notes](#code-notes) |
-| **Nhật Anh** | All Sprint 3 cards are Done. #138 (review test data) and #137 have their Docker results on the cards. **#171: Minh's two blocking points and the bell count** (27 Dec, below). **#130: the 60-second Premium check** as a second small PR, by Tue 29 Dec (Minh reviews) | [Seed and dev user](#seed-and-dev-user) |
+| **Nhật Anh** | All Sprint 3 cards are Done. #138 (review test data) and #137 have their Docker results on the cards. **#171: Minh's two blocking points and the bell count** (27 Dec, below). **#130: the 60-second Premium check** is open as PR #185 (28 Dec, Minh reviews); it contains #171, so #171 goes first | [Seed and dev user](#seed-and-dev-user) |
 | | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); reset `hasChanged` when All reviews closes | [Open design PRs](#open-design-prs) |
 | **Everyone** | The module rules are checked by a test since #142 (27 Dec): a wrong import between modules fails the build | [Code notes](#code-notes) |
 | | Read `docs/team-rules.md` once; keep your own cells in `docs/M2-progress-tracker.md` up to date when your card moves | [rules](team-rules.md) |
@@ -50,7 +50,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 **Why:** Team 11 told us in chat (13 – 15 Dec) that there is **no shared broker during development**: each team runs its own
 Kafka in Docker, and we connect to theirs only at the demo. So the broker date (Fri 18) and the Mon 21 connection test are
 off. Sprint 3 is not affected (it uses the PP stub); the Kafka link from 22 Dec is built on a local broker with the fake PP.
-**Everything we agreed with Team 11 is in `docs/team11-agreements.md`** (26 Dec); its part 10 lists what is still open. The old
+**Everything we agreed with Team 11 is in `docs/team11-agreements.md`** (26 Dec); its part 10 lists what is still open, part 11 what they answered. The old
 questions file and our replies are in `docs/archive/team11/`. The question numbers below (A1, B2, F1 …) are from those two files.
 
 - [x] **Tài:** questions file and a short chat message sent (16 Dec), answers asked by **Mon 21 Dec**.
@@ -326,7 +326,7 @@ line extended (13 Dec paging, the open list).
   - (1) When the service for a new token is busy (`429` or `503`), the page must not ask again by itself: the customer does, or a new token comes. This changes Tài's fix `93bf789` too.
   - (2) Opening or refreshing the inbox must check the membership first, and event notices that wait in the buffer must go when Premium changes.
   - (3) Also to fix: an older answer with the unread count must not overwrite a newer one after "mark as read".
-- [ ] **Nhật Anh, the 60-second Premium check** (card #130, [decided 27 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/130#issuecomment-8120622229)): a second small PR, open by Tue 29 Dec, Minh reviews. While the page is visible and the customer is
+- [ ] **Nhật Anh, the 60-second Premium check** (card #130, [decided 27 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/130#issuecomment-8120622229)): PR #185, opened 28 Dec, Minh reviews, merge after #171. While the page is visible and the customer is
   Premium, it checks the membership every 60 seconds, and event notices go away when Premium has ended. Today they stay until the customer comes back to the tab.
 - [x] **#159 (resend the activation email, Minh), merged 28 Dec (`49709a2`):** Nhật Anh reviewed the email part, Tài the account part ([approval](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/159#pullrequestreview-6522717817)). 865 backend tests pass with `dev`, and seven extra tests: a resend and an activation at the
   same moment in both orders, a save that fails, the one-minute limit, odd addresses, disabled and admin accounts. Minh fixed Nhật Anh's three small points in `daf008a`. No conflict with #100 and #101.
@@ -375,7 +375,7 @@ setup guides, the Kafka and fake-partner plans, the data dictionary, the diagram
 The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are now inside `docs/plans/`. File names are the same, and all links are updated.
 **A new plan goes to `docs/plans/<area>/`.** Older cards still name the old path, e.g. `docs/data/…`: read it as `docs/plans/data/…`.
 
-- [ ] **Tài, #152, #154 and #66:** they add plans to the old folders. Merge `dev` in, move the new files to `docs/plans/` and correct their links.
+- [x] **Tài, #152, #154 and #66 (done 28 Dec):** `dev` merged in, their new plans moved to `docs/plans/` and the links corrected.
 - [ ] **Whoever merges #100 and #101:** one link each points to the old folder: `docs/setup/google-sign-in.md` and `docs/setup/live-notifications.md`, now `../plans/security/…`.
 - [ ] **Tài, small, after #152 and #154:** some comments in the code and in `infra/docker-compose.yml` still name the old path. Correct them together in one small PR.
 - **Don't correct the old path in the SQL files.** Flyway compares every migration with the one it already ran, comments included: a changed migration stops the
@@ -466,6 +466,7 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
   the card. First PR early: theme, shell and shared parts, so #137 and #134 can use them. **Deferred:** the night theme,
   until every page uses the theme colours (44 page files on `dev` use fixed ones), only if time is left. Dropped: the
   entrance gate and the gold pointer.
+  Optional, from Nhật Anh's approval of #184: "Waiting for receptionist approval" takes two lines in My bookings on wide screens; a status column of about 15rem fits it.
 - [ ] **All open code PRs tried together (Tài, 26 Dec, drafts included):** 304 frontend tests pass; 846 of 855 backend tests
   pass, and the other nine only ask for old room names (`OrderFlowTest`, `StubBookingTest`, `StubPartnerClientTest`,
   `SearchIntegrationTest`). The whole app also ran in Docker (not tried: Google sign-in,
@@ -665,6 +666,8 @@ Still to do:
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **28 Dec — #145, My bookings in fixed columns** merged (PR #184, Edward): hotel, dates and rooms, status and buttons line up in every row from 1024 px; below that each booking stays a card.
+  Nhật Anh approved it (475 tests with `dev`), Tài read the change. The card waits for its Docker evidence.
 - **28 Dec — #118 and #119, the fake Provider Portal is complete** (PRs #181 and #182, Edward): it answers every request of CP and sends its own messages (outcomes, return payouts, rating
   requests, event suggestions), with resends, repeats and refusals on demand. Tài approved both and tried them in Docker with #152, #154 and #176. How to use it: `docs/setup/docker-guide.md`.
   Admin bypass: GitHub dropped the approvals by itself (reason on the PRs). Cards → Staging (Docker evidence to add).

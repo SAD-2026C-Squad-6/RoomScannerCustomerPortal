@@ -257,5 +257,6 @@ From Squad Meeting 2 (11 / 12 Dec), the Kafka plans (#37, #38) and Team 11's ans
     5 s and shows `504 PARTNER_TIMEOUT` (the resends still go out). This doesn't change what Team 11 does.
 - **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header. Team 11's
   Catalogue side agreed on 28 Dec; for booking outcomes their Booking side still has to confirm it.
-- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10. When they send
+- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10; an answered one
+  moves to part 11. When they send
   us a new document, we answer it in its own short file. Answered files move to `docs/archive/team11/`.
