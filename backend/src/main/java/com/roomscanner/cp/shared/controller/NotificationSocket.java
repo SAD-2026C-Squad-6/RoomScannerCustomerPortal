@@ -12,7 +12,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.*;
+import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
@@ -25,7 +25,6 @@ import tools.jackson.databind.ObjectMapper;
  * Run blocking calls outside it. Each connection object is one generation, never reused.
  */
 @Component
-@Primary
 @Profile("live-notifications")
 public class NotificationSocket extends AbstractWebSocketHandler implements NotificationPusher {
     private static final CloseStatus INVALID = new CloseStatus(4401);

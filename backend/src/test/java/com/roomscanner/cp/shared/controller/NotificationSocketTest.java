@@ -64,6 +64,12 @@ class NotificationSocketTest {
     final HttpClient http = HttpClient.newHttpClient();
     final List<Peer> peers = new ArrayList<>();
 
+    @Test
+    void liveProfileHasOnlyTheSocketPusher(@Autowired List<NotificationPusher> pushers) {
+        assertThat(pushers).containsExactly(push);
+        assertThat(push).isInstanceOf(NotificationSocket.class);
+    }
+
     @BeforeEach
     void start() {
         core.execute("TRUNCATE account CASCADE");
