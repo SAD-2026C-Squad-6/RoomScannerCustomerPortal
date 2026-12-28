@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetEventMocks, setMockPremium } from '../../../mocks/handlers/events'
 import { resetNotificationMocks } from '../../../mocks/handlers/notifications'
 import { server } from '../../../mocks/server'
+import { httpClient } from '../../../shared/http/httpClient'
 import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
@@ -187,6 +188,28 @@ describe('useLiveNotifications', () => {
     act(() => document.dispatchEvent(new Event('visibilitychange')))
     await waitFor(() => expect(storeIds()).toHaveLength(3))
     expect(onSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks a busy service only once for a new token when the customer comes back with an expired one', async () => {
+    let asked = 0
+    const expired = () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, { status: 401 })
+    server.use(
+      http.get('*/api/notifications', expired),
+      http.get('*/api/subscriptions/me', expired),
+      http.post('*/api/auth/refresh', () => {
+        asked += 1
+        return HttpResponse.json({ code: 'AUTH_RATE_LIMITED', message: 'Busy' }, { status: 429, headers: { 'Retry-After': '60' } })
+      }),
+    )
+    setPremium(true)
+    onSync.mockImplementation(() => httpClient.get('/subscriptions/me').then(() => true, () => false)) // like the real check
+    start()
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    await vi.waitFor(() => expect(asked).toBe(1))
+    await act(wait)
+    await act(wait)
+    expect(asked).toBe(1)
+    expect(useNotificationStore.getState().isMembershipKnown).toBe(false)
   })
 
   it('still shows a toast when the list already had the notice, but only one for each notice', async () => {

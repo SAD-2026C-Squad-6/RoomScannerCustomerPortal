@@ -10,7 +10,7 @@ export function maySee({ kind }) {
   return kind !== 'EVENT' || (useNotificationStore.getState().isMembershipKnown && useMembershipStore.getState().isPremium)
 }
 
-// Takes the event notices away. The bell counted them too, so its number is asked again.
+// Premium has ended: takes the event notices away. The bell counted them too, so its number is asked again.
 export function hideEvents() {
   useNotificationStore.getState().removeEvents()
   refreshUnreadCount()
@@ -18,7 +18,8 @@ export function hideEvents() {
 
 let latestCheck = 0
 
-// Runs the membership check (onSync) and remembers whether it worked. If not, the event notices are hidden.
+// Runs the membership check (onSync) and remembers whether it worked. If not, the event notices and the old number on
+// the bell go away. The number is not asked again: if the sign-in service was busy, that would ask it for a new token again.
 // Only the newest check counts, and only for the customer it was started for.
 export async function checkMembership(onSync) {
   const mine = ++latestCheck
@@ -26,5 +27,5 @@ export async function checkMembership(onSync) {
   const hasWorked = await onSync()
   if (mine !== latestCheck || useAuthStore.getState().generation !== generation) return
   useNotificationStore.getState().setMembershipKnown(hasWorked)
-  if (!hasWorked) hideEvents()
+  if (!hasWorked) useNotificationStore.getState().removeEvents()
 }
