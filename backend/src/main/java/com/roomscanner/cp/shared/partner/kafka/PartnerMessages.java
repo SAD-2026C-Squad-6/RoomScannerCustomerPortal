@@ -1,5 +1,6 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
+import com.roomscanner.cp.shared.partner.BookingOutcomes;
 import com.roomscanner.cp.shared.partner.kafka.PartnerMessage.PartnerError;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -168,7 +169,16 @@ public class PartnerMessages {
         if (!value.isString() || value.asString().isBlank()) {
             throw new BadPartnerMessageException("The field " + field + " is missing.");
         }
-        return value.asString();
+        String text = value.asString();
+        // An id we can't save: with it every try would fail, and Kafka would give us the message again.
+        if (PartnerInbox.hasZero(text)) {
+            throw new BadPartnerMessageException("The field " + field + " has a zero character.");
+        }
+        if (text.length() > BookingOutcomes.LONGEST_ID) {
+            throw new BadPartnerMessageException(
+                    "The field " + field + " is longer than " + BookingOutcomes.LONGEST_ID + " characters.");
+        }
+        return text;
     }
 
     private ObjectNode replyTo(PartnerMessage request, boolean ok) {

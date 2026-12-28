@@ -130,7 +130,7 @@ final class AnswerCheck {
 
     private static void optionalText(JsonNode parent, String field) {
         JsonNode value = parent.path(field);
-        require(isEmpty(value) || value.isString(), field);
+        require(isEmpty(value) || value.isString() && !PartnerInbox.hasZero(value.asString()), field);
     }
 
     private static void textList(JsonNode parent, String field) {
@@ -144,8 +144,9 @@ final class AnswerCheck {
         list.forEach(check);
     }
 
+    /** Without a zero character: we save most answers, and PostgreSQL can't save that one. */
     private static boolean isText(JsonNode value) {
-        return value.isString() && !value.asString().isBlank();
+        return value.isString() && !value.asString().isBlank() && !PartnerInbox.hasZero(value.asString());
     }
 
     private static boolean isEmpty(JsonNode value) {

@@ -4,6 +4,8 @@ import com.roomscanner.cp.shared.partner.BookingOutcomes;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Map;
+import java.util.Objects;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -57,15 +59,45 @@ class PartnerInbox {
                 .param("hash", hash).param("id", id).query(Boolean.class).single() ? Receipt.REPEAT : Receipt.OTHER_DATA;
     }
 
-    /** Keeps a message we can't use, for a person to look at. The same message again is kept once. */
+    /**
+     * Keeps a message we can't use, for a person to look at. The same message again is kept once. One with a zero
+     * character is kept as {@code {"text": "…"}}: inside that text the character is written out, so it can be saved.
+     */
     @Transactional
     public void setAside(PartnerMessage message, String reason) {
         String text = sorted.writeValueAsString(message.data());
+        String payload = fieldWithZero(message.data()) == null ? text : sorted.writeValueAsString(Map.of("text", text));
         jdbc.sql("""
                 INSERT INTO inbox_message (source_system, source_event_id, payload_hash, payload, status, last_error)
                 VALUES ('PP', :id, :hash, :payload::jsonb, 'QUARANTINED', :reason) ON CONFLICT DO NOTHING""")
-                .param("id", "set-aside:" + message.messageId()).param("hash", sha256(text)).param("payload", text)
+                .param("id", "set-aside:" + message.messageId()).param("hash", sha256(text)).param("payload", payload)
                 .param("reason", reason).update();
+    }
+
+    /**
+     * The first field with a zero character (U+0000) in its name or its value, or null when there is none. JSON allows
+     * that character, but PostgreSQL can't save it, not as text and not in {@code jsonb}.
+     */
+    static String fieldWithZero(JsonNode data) {
+        return fieldWithZero("", data);
+    }
+
+    private static String fieldWithZero(String path, JsonNode value) {
+        if (value.isString()) {
+            return hasZero(value.asString()) ? path : null;
+        }
+        if (value.isArray()) {
+            return value.valueStream().map(item -> fieldWithZero(path, item)).filter(Objects::nonNull).findFirst()
+                    .orElse(null);
+        }
+        return value.propertyStream().map(field -> {
+            String name = path.isEmpty() ? field.getKey() : path + "." + field.getKey();
+            return hasZero(name) ? name.replace("\0", "\\u0000") : fieldWithZero(name, field.getValue());
+        }).filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    static boolean hasZero(String text) {
+        return text.indexOf(0) >= 0;
     }
 
     private static byte[] sha256(String text) {

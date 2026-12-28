@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.junit.jupiter.api.BeforeAll;
@@ -166,6 +167,19 @@ class KafkaBookingTest {
         assertThat(orderStatus(id)).isEqualTo("UNKNOWN");
         assertThat(jdbc.sql("SELECT count(*) FROM booking_mirror WHERE order_id = ?").param(id).query(Integer.class)
                 .single()).isZero();
+    }
+
+    /** PostgreSQL can't save it, so the answer would be read again and again, and the order would never leave "open". */
+    @Test
+    void aBookingNumberWithAZeroCharacterNeverCountsAsABooking() {
+        answerQuoteAndBooking("q-" + order, "1", "1");
+        Function<JsonNode, String> good = pp.answer;
+        pp.answer = request -> good.apply(request).replace("\"bookingRef\":\"17-", "\"bookingRef\":\"17\\u0000");
+
+        UUID id = payForABooking();
+
+        await().atMost(Duration.ofSeconds(15)).until(() -> "REPLIED".equals(bookingRequest(id)));
+        assertThat(orderStatus(id)).isEqualTo("UNKNOWN");
     }
 
     /** The numbers as they stand in the JSON, so a test can send a wrong one. */
@@ -428,6 +442,7 @@ class KafkaBookingTest {
             "version":3      | "version":"3"
             "amount":12600   | "amount":12600.9
             "amount":12600   | "amount":"12600"
+            "po_01HQf3AB"    | "po_\\u0000"
             "ok":true,       | ''
             """)
     void aCancelAnswerOutsideTheContractIsUnclearAndTheNextOneStillCounts(String good, String bad) {

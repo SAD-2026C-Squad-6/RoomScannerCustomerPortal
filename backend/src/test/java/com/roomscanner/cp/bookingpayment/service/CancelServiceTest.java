@@ -296,7 +296,7 @@ class CancelServiceTest extends PaymentTestBase {
 
     @ParameterizedTest
     @ValueSource(strings = {"another number", "another payment", "not cancelled", "by a robot", "no time", "version 0",
-            "older than ours", "payout in another currency", "payout returned without ref",
+            "in the year 300000", "older than ours", "payout in another currency", "payout returned without ref",
             "payout with an empty ref", "payout pending with a reason"})
     void anAnswerThatDoesNotFitCancelsNothing(String problem, CapturedOutput log) {
         booked();
@@ -308,6 +308,8 @@ class CancelServiceTest extends PaymentTestBase {
             case "not cancelled" -> answer("bkg_t_1", "CONFIRMED", "CUSTOMER", AT, "pi_t_1", 3, ON_ITS_WAY);
             case "by a robot" -> answer("bkg_t_1", "CANCELLED", "ROBOT", AT, "pi_t_1", 3, ON_ITS_WAY);
             case "no time" -> answer("bkg_t_1", "CANCELLED", "CUSTOMER", null, "pi_t_1", 3, ON_ITS_WAY);
+            case "in the year 300000" -> answer("bkg_t_1", "CANCELLED", "CUSTOMER",
+                    Instant.parse("+300000-01-01T00:00:00Z"), "pi_t_1", 3, ON_ITS_WAY);
             case "version 0" -> answer(0, ON_ITS_WAY);
             case "older than ours" -> answer(2, ON_ITS_WAY);
             case "payout in another currency" ->

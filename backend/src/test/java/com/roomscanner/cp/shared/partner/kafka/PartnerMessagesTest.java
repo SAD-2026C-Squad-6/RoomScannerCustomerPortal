@@ -84,12 +84,25 @@ class PartnerMessagesTest {
         "messageId     | ''          | The field messageId is missing.",
         "correlationId | ''          | The field correlationId is missing.",
         "operation     | \" \"       | The field operation is missing.",
+        "messageId     | \"m\\u0000\" | The field messageId has a zero character.",
+        "correlationId | \"c\\u0000\" | The field correlationId has a zero character.",
+        "operation     | \"o\\u0000\" | The field operation has a zero character.",
         "source        | \"sea:cp\"  | The message is not from PP to CP.", // our own message coming back
         "target        | \"sea:pp\"  | The message is not from PP to CP.",
         "schemaVersion | \"2.0\"     | Unknown schemaVersion."})
     void aBrokenEnvelopeIsRefused(String field, String value, String why) {
         assertThatThrownBy(() -> messages.read(reply(true, field, value)))
                 .isInstanceOf(BadPartnerMessageException.class).hasMessage(why);
+    }
+
+    /** We save it as part of a key, which has a limit. */
+    @Test
+    void anIdMayHave512Characters() {
+        String longest = "m".repeat(512);
+        assertThat(messages.read(reply(true, "messageId", "\"" + longest + "\"")).messageId()).isEqualTo(longest);
+        assertThatThrownBy(() -> messages.read(reply(true, "messageId", "\"m" + longest + "\"")))
+                .isInstanceOf(BadPartnerMessageException.class)
+                .hasMessage("The field messageId is longer than 512 characters.");
     }
 
     // ---- sentAt, and a reply whose ok, data and error contradict each other (Minh, #141 review)

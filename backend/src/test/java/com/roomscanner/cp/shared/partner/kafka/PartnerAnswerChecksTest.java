@@ -169,6 +169,7 @@ class PartnerAnswerChecksTest {
             "providerId":"p1",         |
             "timeZone":"Asia/Ho_Chi_Minh", |
             "nights":2                 | "nights":2.5
+            "roomName":"Twin"          | "roomName":"Tw\\u0000in"
             "quantityAvailable":3,     |
             "discountPolicy":null      | "discountPolicy":{"packageId":"d1"}
             "expiresAt":"2027-03-05T04:05:00Z" | "expiresAt":null
@@ -210,6 +211,7 @@ class PartnerAnswerChecksTest {
             {"reserved":1}             | 1
             "bookingRef":"bkg_1"       | "bookingRef":17
             "bookingRef":"bkg_1",      |
+            "bookingRef":"bkg_1"       | "bookingRef":"bkg_\\u0000"
             "paymentRef":"pi_1"        | "paymentRef":" "
             "bookingStatus":"PENDING_APPROVAL" | "bookingStatus":null
             """)
@@ -243,6 +245,7 @@ class PartnerAnswerChecksTest {
             "originalPaymentRef":"pi_1" | "originalPaymentRef":" "
             "status":"PENDING"          | "status":1
             "payoutRef":null            | "payoutRef":7
+            "payoutRef":null            | "payoutRef":"tr_\\u0000"
             "failureReason":null        | "failureReason":{}
             "amount":12600              | "amount":12600.9
             "amount":12600              | "amount":"12600"
