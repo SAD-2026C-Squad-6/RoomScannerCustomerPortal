@@ -321,7 +321,8 @@ by `notificationId`: no notice shows twice, and the newest is on top.
 **Event notices need a confirmed Premium.** They are only added and shown when the last membership check worked and says
 Premium. This is checked when a notice goes into the list, not when it arrives. When several membership answers are on
 their way, an older one never replaces a newer one.
-- The check runs after connecting, on return to the tab, and each time the inbox loads its first page.
+- The check runs after connecting, on return to the tab, each time the inbox loads its first page, and every 60 seconds
+  while Premium is active and the tab is visible.
 - When Premium ends or a check fails, the event notices that still wait are thrown away too, also if Premium starts again
   before the list is in. A fresh list can bring them back.
 
@@ -338,7 +339,7 @@ their way, an older one never replaces a newer one.
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the tab | Reload the newest notices and the membership |
 | Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. After a failed check this pauses until a check works again: after connecting, on return to the tab, or when the inbox opens |
-| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, e.g. when the customer opens a page, then connect |
+| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, e.g. when the customer opens a page, then connect. Until then the membership can't be checked, so it counts as a failed check |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
 | Premium ended | Take the event notices, the event toasts and the old unread number away, and ask for the unread number |
