@@ -3,6 +3,7 @@ import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
+import { checkMembership, hideEvents, maySee } from './eventAccess'
 import { loadPage } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
@@ -30,17 +31,14 @@ export function useLiveNotifications({ onSync }) {
     const shown = new Set() // each notice gives one toast, also when it is sent twice
     let held = null // live notices that wait for the inbox, oldest first; null when nothing is loading
     let latestLoad = 0
-    let isMembershipKnown = false // did the last check work?
 
-    // Event notices are only for Premium. Asked at the moment a notice goes into the store, because Premium can end while
-    // the notice is on its way.
-    const maySee = ({ kind }) => kind !== 'EVENT' || (isMembershipKnown && useMembershipStore.getState().isPremium)
-
-    const hideEvents = () => {
-      useNotificationStore.getState().removeEvents()
-      setToasts((current) => current.filter((notice) => notice.kind !== 'EVENT'))
-      refreshUnreadCount()
-    }
+    // The store has removed its event notices: the ones in a toast, and the ones that wait for the inbox, go too.
+    const stopWatchingEvents = useNotificationStore.subscribe((state, previous) => {
+      if (state.eventsRemoved === previous.eventsRemoved) return
+      const isNoEvent = ({ kind }) => kind !== 'EVENT'
+      if (held) held = held.filter(isNoEvent)
+      setToasts((current) => current.filter(isNoEvent))
+    })
 
     const show = (notification) => {
       if (!maySee(notification)) return
@@ -66,10 +64,8 @@ export function useLiveNotifications({ onSync }) {
     const loadNewest = async () => {
       const mine = ++latestLoad
       held ??= []
-      const [page, isChecked] = await Promise.all([loadPage().catch(() => null), onSync()])
+      const [page] = await Promise.all([loadPage().catch(() => null), checkMembership(onSync)])
       if (!isCurrent() || mine !== latestLoad) return
-      isMembershipKnown = isChecked
-      if (!isChecked) hideEvents()
       if (page) useNotificationStore.getState().merge(page.items.filter(maySee))
       const waiting = held
       held = null
@@ -78,19 +74,14 @@ export function useLiveNotifications({ onSync }) {
     }
 
     // Premium can end while the page stays open. Only the membership is read, not the inbox. When it says that Premium has
-    // ended, stopWatching below takes the event notices away.
-    const checkMembership = async () => {
-      const { isPremium } = useMembershipStore.getState()
-      if (document.visibilityState !== 'visible' || !isPremium || held) return // held: loadNewest is checking already
-      const load = latestLoad
-      const isChecked = await onSync()
-      if (!isCurrent() || load !== latestLoad) return // loadNewest has started meanwhile, with a newer check
-      const wasKnown = isMembershipKnown
-      isMembershipKnown = isChecked
-      if (wasKnown && !isChecked) hideEvents()
-      if (!wasKnown && isChecked) loadNewest() // it works again: the event notices come back
+    // ended, stopWatchingPremium below takes the event notices away. After a failed check the timer pauses, so it never
+    // asks a busy service again and again: the next check comes after connecting, on return to the tab, or from the inbox.
+    const checkPremium = () => {
+      const { isMembershipKnown } = useNotificationStore.getState()
+      if (!isMembershipKnown || !useMembershipStore.getState().isPremium) return
+      if (document.visibilityState === 'visible' && !held) checkMembership(onSync) // held: loadNewest is checking already
     }
-    const timer = setInterval(checkMembership, CHECK_EVERY)
+    const timer = setInterval(checkPremium, CHECK_EVERY)
 
     const close = connectNotificationSocket({
       onReady: () => {
@@ -107,7 +98,7 @@ export function useLiveNotifications({ onSync }) {
     document.addEventListener('visibilitychange', loadWhenVisible)
 
     // Premium has ended. Signing out empties the membership too, but then there is nothing to do.
-    const stopWatching = useMembershipStore.subscribe((state, previous) => {
+    const stopWatchingPremium = useMembershipStore.subscribe((state, previous) => {
       const hasEnded = previous.isPremium && !state.isPremium
       if (hasEnded && isCurrent()) hideEvents()
     })
@@ -117,7 +108,8 @@ export function useLiveNotifications({ onSync }) {
       close()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', loadWhenVisible)
-      stopWatching()
+      stopWatchingPremium()
+      stopWatchingEvents()
       setToasts([])
     }
   }, [isCustomer, generation, onSync])

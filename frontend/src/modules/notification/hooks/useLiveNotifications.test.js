@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetEventMocks, setMockPremium } from '../../../mocks/handlers/events'
 import { resetNotificationMocks } from '../../../mocks/handlers/notifications'
 import { server } from '../../../mocks/server'
+import { httpClient } from '../../../shared/http/httpClient'
 import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { useLiveNotifications } from './useLiveNotifications'
+import { useNotifications } from './useNotifications'
 
 // Most tests play the connection themselves; the first one uses the real one, with the mock socket.
 vi.mock('../../../shared/socket/socketClient', () => ({ connectNotificationSocket: vi.fn() }))
@@ -144,6 +146,20 @@ describe('useLiveNotifications', () => {
       expect(storeIds().toSorted()).toEqual(['n1', 'newer'])
     })
 
+    it('throws a held event notice away when Premium ends, also when Premium starts again before the inbox is in', async () => {
+      const hook = start()
+      setPremium(true)
+      await connect()
+      push(notice('held-event', 'EVENT'))
+      push(notice('held-booking'))
+      setPremium(false)
+      setPremium(true)
+      push(notice('new-event', 'EVENT'))
+      answers[0]([])
+      await waitFor(() => expect(toastIds(hook)).toEqual(['new-event', 'held-booking']))
+      expect(storeIds().toSorted()).toEqual(['held-booking', 'new-event'])
+    })
+
     it('drops the held notices when another customer signs in', async () => {
       const hook = start()
       await connect()
@@ -172,6 +188,28 @@ describe('useLiveNotifications', () => {
     act(() => document.dispatchEvent(new Event('visibilitychange')))
     await waitFor(() => expect(storeIds()).toHaveLength(3))
     expect(onSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks a busy service only once for a new token when the customer comes back with an expired one', async () => {
+    let asked = 0
+    const expired = () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, { status: 401 })
+    server.use(
+      http.get('*/api/notifications', expired),
+      http.get('*/api/subscriptions/me', expired),
+      http.post('*/api/auth/refresh', () => {
+        asked += 1
+        return HttpResponse.json({ code: 'AUTH_RATE_LIMITED', message: 'Busy' }, { status: 429, headers: { 'Retry-After': '60' } })
+      }),
+    )
+    setPremium(true)
+    onSync.mockImplementation(() => httpClient.get('/subscriptions/me').then(() => true, () => false)) // like the real check
+    start()
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    await vi.waitFor(() => expect(asked).toBe(1))
+    await act(wait)
+    await act(wait)
+    expect(asked).toBe(1)
+    expect(useNotificationStore.getState().isMembershipKnown).toBe(false)
   })
 
   it('still shows a toast when the list already had the notice, but only one for each notice', async () => {
@@ -266,6 +304,31 @@ describe('useLiveNotifications', () => {
       expect(toastIds(hook)[0]).toBe('new-event')
     })
 
+    it('stay away when the check fails on connecting and again when the inbox opens', async () => {
+      answerInbox([notice('event', 'EVENT'), notice('booking')], 2)
+      setPremium(true)
+      onSync.mockResolvedValue(false)
+      const hook = start()
+      act(() => latest().onReady())
+      await act(wait)
+      expect(storeIds()).toEqual(['booking'])
+      renderHook(() => useNotifications({ view: 'all', onSync }))
+      await act(wait)
+      expect(onSync).toHaveBeenCalledTimes(2)
+      expect(storeIds()).toEqual(['booking'])
+      expect(toastIds(hook)).toEqual([])
+    })
+
+    it('go away with their toasts when the check of the inbox fails, and new ones too', async () => {
+      const hook = await startWithPremium()
+      onSync.mockResolvedValue(false)
+      renderHook(() => useNotifications({ view: 'all', onSync }))
+      await act(wait)
+      expect(toastIds(hook)).toEqual(['booking'])
+      push(notice('late-event', 'EVENT'))
+      expect(toastIds(hook)).toEqual(['booking'])
+    })
+
     it('wait for the first membership check after signing in', async () => {
       answerInbox([], 1)
       let answerCheck
@@ -304,7 +367,7 @@ describe('useLiveNotifications', () => {
         expect(toastIds(hook)).toEqual(['booking'])
       })
 
-      it('go away when the check fails, and come back with the next one that works', async () => {
+      it('go away when the check fails: then the timer pauses, until the customer comes back to the tab', async () => {
         const hook = await startWithPremium()
         onSync.mockResolvedValue(false)
         answerInbox([notice('event', 'EVENT'), notice('booking')], null)
@@ -312,10 +375,16 @@ describe('useLiveNotifications', () => {
         expect(storeIds()).toEqual(['booking'])
         expect(toastIds(hook)).toEqual(['booking'])
         expect(bellNumber()).toBe(0)
+        onSync.mockClear()
+        await pass(300)
+        expect(onSync).not.toHaveBeenCalled()
 
         onSync.mockResolvedValue(true)
-        await pass(60)
+        await comeBackToTab()
         expect(storeIds().toSorted()).toEqual(['booking', 'event'])
+        onSync.mockClear()
+        await pass(60)
+        expect(onSync).toHaveBeenCalledTimes(1) // the timer goes on
       })
 
       it('checks only the membership, not the inbox', async () => {

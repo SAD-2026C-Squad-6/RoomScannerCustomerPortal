@@ -5,6 +5,7 @@ import { resetEventMocks, setMockPremium } from '../../../mocks/handlers/events'
 import { resetNotificationMocks } from '../../../mocks/handlers/notifications'
 import { server } from '../../../mocks/server'
 import { useAuthStore } from '../../../shared/state/authStore'
+import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { refreshUnreadCount } from './refreshUnreadCount'
 import { useMarkAsRead } from './useMarkAsRead'
@@ -21,6 +22,10 @@ const bellNumber = () => useNotificationStore.getState().unreadCount
 const wait = () => new Promise((resolve) => setTimeout(resolve, 50)) // time for an answer to reach the hook
 const signIn = (accessToken) => useAuthStore.getState().setSession({ accessToken, role: 'CUSTOMER' })
 
+const setPremium = (isPremium) => useMembershipStore.getState().setMembership({ isPremium })
+
+const onSync = vi.fn() // the membership check: true when it worked
+
 // An answer that waits until the test lets it go.
 function gate() {
   let open
@@ -31,7 +36,7 @@ function gate() {
 }
 
 async function openInbox(view = 'all') {
-  const hook = renderHook((props) => useNotifications(props), { initialProps: { view } })
+  const hook = renderHook((props) => useNotifications({ ...props, onSync }), { initialProps: { view } })
   await waitFor(() => expect(hook.result.current.status).not.toBe('loading'))
   return hook
 }
@@ -42,6 +47,8 @@ beforeEach(() => {
   setMockPremium(true) // without Premium there is no event notice
   resetNotificationMocks()
   signIn('mock-access-token')
+  setPremium(true)
+  onSync.mockReset().mockResolvedValue(true)
 })
 afterEach(() => {
   cleanup()
@@ -102,7 +109,7 @@ describe('useNotifications', () => {
       }),
     )
     useNotificationStore.getState().replaceAll([{ notificationId: 'gone', readAt: null }], 1)
-    const hook = renderHook(() => useNotifications({ view: 'all' }))
+    const hook = renderHook(() => useNotifications({ view: 'all', onSync }))
     act(() => useNotificationStore.getState().addPushed({ notificationId: 'live', readAt: null }))
     answer.open()
     await waitFor(() => expect(hook.result.current.status).toBe('success'))
@@ -138,7 +145,7 @@ describe('useNotifications', () => {
         return HttpResponse.json({ items: [{ notificationId: 'late', readAt: null }], nextCursor: null, total: 1 })
       }),
     )
-    const hook = renderHook((props) => useNotifications(props), { initialProps: { view: 'all' } })
+    const hook = renderHook((props) => useNotifications({ ...props, onSync }), { initialProps: { view: 'all' } })
     hook.rerender({ view: 'unread' })
     await waitFor(() => expect(ids(hook)).toEqual(['unread']))
     await act(async () => {
@@ -185,7 +192,7 @@ describe('useNotifications', () => {
   it("never shows a late first page of the customer before, and loads the new customer's list", async () => {
     const { asked, release } = twoCustomers({ heldCursor: null })
     signIn('A')
-    const hook = renderHook(() => useNotifications({ view: 'all' }))
+    const hook = renderHook(() => useNotifications({ view: 'all', onSync }))
     await waitFor(() => expect(asked).toEqual(['A first']))
     act(() => signIn('B'))
     await waitFor(() => expect(ids(hook)).toEqual(['B1']))
@@ -224,6 +231,71 @@ describe('useNotifications', () => {
   })
 })
 
+describe('useNotifications, membership check', () => {
+  it('checks each time the first page is loaded, but not for older pages', async () => {
+    server.use(
+      http.get('*/api/notifications', ({ request }) => {
+        const isFirst = !new URL(request.url).searchParams.has('cursor')
+        return HttpResponse.json({ items: [], nextCursor: isFirst ? 'page-2' : null, total: 0 })
+      }),
+    )
+    const hook = await openInbox()
+    expect(onSync).toHaveBeenCalledTimes(1)
+    await act(() => hook.result.current.loadMore())
+    expect(onSync).toHaveBeenCalledTimes(1)
+    act(() => hook.result.current.reload())
+    expect(onSync).toHaveBeenCalledTimes(2)
+    hook.rerender({ view: 'unread' })
+    expect(onSync).toHaveBeenCalledTimes(3)
+    await waitFor(() => expect(hook.result.current.status).toBe('success'))
+  })
+
+  it('shows the other notices when the check fails, and event notices after one that works', async () => {
+    onSync.mockResolvedValue(false)
+    const hook = await openInbox()
+    expect(hook.result.current.status).toBe('success')
+    expect(ids(hook)).toEqual([BOOKING, MEMBERSHIP])
+    onSync.mockResolvedValue(true)
+    act(() => hook.result.current.reload())
+    await waitFor(() => expect(ids(hook)).toEqual([BOOKING, EVENT, MEMBERSHIP]))
+  })
+
+  it('takes event notices away that were already there, also when the list cannot be loaded', async () => {
+    const hook = await openInbox()
+    expect(ids(hook)).toContain(EVENT)
+    onSync.mockResolvedValue(false)
+    server.use(http.get('*/api/notifications', () => HttpResponse.error()))
+    act(() => hook.result.current.reload())
+    await waitFor(() => expect(hook.result.current.status).toBe('error'))
+    await waitFor(() => expect(ids(hook)).toEqual([BOOKING, MEMBERSHIP]))
+  })
+
+  it('brings no event notices with an older page after a failed check', async () => {
+    onSync.mockResolvedValue(false)
+    server.use(
+      http.get('*/api/notifications', ({ request }) => {
+        if (!new URL(request.url).searchParams.has('cursor')) return HttpResponse.json({ items: [], nextCursor: 'page-2', total: 0 })
+        const items = [{ notificationId: 'old-event', kind: 'EVENT', readAt: null }, { notificationId: 'old-booking', kind: 'BOOKING', readAt: null }]
+        return HttpResponse.json({ items, nextCursor: null, total: 0 })
+      }),
+    )
+    const hook = await openInbox()
+    await act(() => hook.result.current.loadMore())
+    expect(ids(hook)).toEqual(['old-booking'])
+  })
+
+  it('uses only the newest check when an older one answers later', async () => {
+    let failOlder
+    onSync.mockReturnValueOnce(new Promise((resolve) => (failOlder = () => resolve(false))))
+    const hook = renderHook(() => useNotifications({ view: 'all', onSync }))
+    act(() => hook.result.current.reload())
+    await waitFor(() => expect(ids(hook)).toContain(EVENT))
+    await act(async () => failOlder())
+    await act(wait)
+    expect(ids(hook)).toContain(EVENT)
+  })
+})
+
 describe('useMarkAsRead', () => {
   function openButton() {
     const onGone = vi.fn()
@@ -243,6 +315,7 @@ describe('useMarkAsRead', () => {
     )
     const inbox = await openInbox()
     await waitFor(() => expect(bellNumber()).toBe(2))
+    server.use(http.get('*/api/notifications', () => HttpResponse.json({ items: [], nextCursor: null, total: 1 }))) // after it is read
     const { hook } = openButton()
     let saving
     act(() => {
@@ -267,6 +340,39 @@ describe('useMarkAsRead', () => {
     expect(ids(inbox)).toEqual([EVENT])
     await press(hook, BOOKING)
     expect(bellNumber()).toBe(1)
+  })
+
+  it('keeps the new number when an older count comes in after it', async () => {
+    await openInbox()
+    await waitFor(() => expect(bellNumber()).toBe(2))
+    const older = gate()
+    server.use(
+      http.get(
+        '*/api/notifications',
+        async () => {
+          await older.opened
+          return HttpResponse.json({ items: [], nextCursor: null, total: 2 }) // from before the notice was read
+        },
+        { once: true },
+      ),
+    )
+    const olderCount = refreshUnreadCount()
+    const { hook } = openButton()
+    await press(hook, BOOKING)
+    expect(bellNumber()).toBe(1)
+    older.open()
+    await act(() => olderCount)
+    await act(wait)
+    expect(bellNumber()).toBe(1)
+  })
+
+  it('asks for the number again, so it is right also when the list did not know every notice', async () => {
+    await openInbox()
+    await waitFor(() => expect(bellNumber()).toBe(2))
+    const { hook } = openButton()
+    server.use(http.get('*/api/notifications', () => HttpResponse.json({ items: [], nextCursor: null, total: 5 })))
+    await press(hook, BOOKING)
+    await waitFor(() => expect(bellNumber()).toBe(5))
   })
 
   it('reports a notice that is gone', async () => {

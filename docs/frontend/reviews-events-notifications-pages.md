@@ -25,7 +25,7 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | **ReviewFormPage** *(new)* | `/reviews/:reviewId/edit` | `ReviewForm` (Rating), edit mode | §08: edit review | `GET /reviews/me`, `GET /bookings/me`, `PUT /reviews/{reviewId}` |
 | **EventsPage** | `/events` | `EventList` (Event) | §09: list, upgrade message | `GET /events`, `GET /events/favorites`, `GET /cities`, `POST` / `DELETE /events/{eventId}/favorite` |
 | **EventDetailPage** *(new)* | `/events/:eventId` | `EventDetails` (Event) | §09: event details | `GET /cities`, `POST` / `DELETE /events/{eventId}/favorite` |
-| **NotificationsPage** | `/notifications` | `NotificationList` (Notification) | §05 | `GET /notifications`, `POST /notifications/{notificationId}/read`, `GET /cities` |
+| **NotificationsPage** | `/notifications` | `NotificationList` (Notification) | §05 | `GET /notifications`, `POST /notifications/{notificationId}/read`, `GET /subscriptions/me`, `GET /cities` |
 | *(every page)* | — | `NotificationBell`, `NotificationToasts` (Notification), in `AppLayout` | §09: live message | `GET /notifications`, `WS /ws/notifications` |
 
 - All these pages need a signed-in customer (`RequireSignedIn`). `/events` is inside that guard since card #137.
@@ -86,11 +86,13 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | Hook | **useMarkAsRead** | Marks one notice as read; **writes `notificationStore`** | NotificationCard |
 | Hook | **useUnreadCount** | The number on the bell (§5.2); **writes `notificationStore`** | NotificationBell |
 | Hook | **useLiveNotifications** | Opens the socket after sign in, puts live notices in the list (§5.3), closes it on sign out; **writes `notificationStore`** | NotificationToasts (mounted once) |
+| Helper | **eventAccess** | The membership check, and whether a notice may be shown (§5.3); **writes `notificationStore`** | useNotifications, useLiveNotifications |
 | Helper | **loadPage** | Loads one page of the inbox; leaves out the event notices if Premium ended meanwhile | useNotifications, useLiveNotifications |
 | Service | **notificationService** | The two notification calls | the hooks above |
 
-The connection itself is in `shared/socket/socketClient.js`. `AppLayout` gives `NotificationToasts` the function that
-reads the membership again (`onSync`), because a module can't import another one.
+The connection itself is in `shared/socket/socketClient.js`. `AppLayout` gives `NotificationToasts`, and
+`NotificationsPage` gives `NotificationList`, the function that reads the membership again (`onSync`), because a module
+can't import another one.
 
 ### 2.4 Shared parts
 
@@ -275,6 +277,8 @@ POST /notifications/{notificationId}/read
 - **All / Unread** is in the page's link (`/notifications?view=unread`). There are 20 notices per page.
 - **No hotels** (`suggestions: []`): only the event and the search link. **No rating** (`overallRating: null`): "No
   ratings yet".
+- **Membership:** each time the first page is loaded, the page also reads `GET /subscriptions/me`. If that fails, the
+  other notices still show, without the event notices (§5.3).
 - **Mark as read** is for one notice, and changes it after the `204`. Under **Unread** the notice then leaves the list. If
   the call fails, the message is on that notice. Nothing else marks a notice as read: not opening the page, not
   following its link, not seeing a live message.
@@ -290,7 +294,8 @@ POST /notifications/{notificationId}/read
 ### 5.2 The bell
 
 The number is `total` of `GET /notifications?unreadOnly=true` (question 4). It goes up with each live notice and down
-with each **Mark as read**. After a live notice the page also asks for the exact number. Only the newest answer counts.
+with each **Mark as read**. After both, the page also asks for the exact number. Only the newest answer counts, so an older
+one never raises the number again.
 
 The bell asks for it after sign in, when the inbox opens, and when the customer comes back to the browser tab. If the
 call fails, the bell keeps the number it had.
@@ -316,6 +321,9 @@ by `notificationId`: no notice shows twice, and the newest is on top.
 **Event notices need a confirmed Premium.** They are only added and shown when the last membership check worked and says
 Premium. This is checked when a notice goes into the list, not when it arrives. When several membership answers are on
 their way, an older one never replaces a newer one.
+- The check runs after connecting, on return to the tab, and each time the inbox loads its first page.
+- When Premium ends or a check fails, the event notices that still wait are thrown away too, also if Premium starts again
+  before the list is in. A fresh list can bring them back.
 
 **The toast** shows the label, title, text and link. An event toast also shows the hotels with their rating.
 - It closes after 8 s, with **Close**, or when its link is followed. It stays while the mouse or the keyboard focus is on
@@ -329,11 +337,12 @@ their way, an older one never replaces a newer one.
 | No internet | Wait, and connect as soon as it is back |
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the tab | Reload the newest notices and the membership |
-| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. The list is loaded again only when a check works after a failed one |
-| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy, it doesn't count: try again later |
+| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. After a failed check this pauses until a check works again: after connecting, on return to the tab, or when the inbox opens |
+| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, e.g. when the customer opens a page, then connect |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
-| Premium ended, or the membership check failed | Take the event notices, the event toasts and the old unread number away, ask for the unread number. After a failed check they come back with the next one that works |
+| Premium ended | Take the event notices, the event toasts and the old unread number away, and ask for the unread number |
+| The membership check failed | Take the same away, but don't ask for the unread number: if the sign-in service was busy, that would ask it for a new token again. The event notices come back with the next check that works, the number the next time the bell asks (§5.2) |
 | Sign out, or another account | Close the socket and the toasts, clear the store, ignore late answers from the old session. An open inbox starts again from the first page of the new customer |
 
 **Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML

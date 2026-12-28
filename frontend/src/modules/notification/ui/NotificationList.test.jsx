@@ -2,11 +2,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { EVENTS, resetEventMocks, setMockPremium } from '../../../mocks/handlers/events'
+import { EVENTS, isMockPremium, resetEventMocks, setMockPremium } from '../../../mocks/handlers/events'
 import { resetNotificationMocks } from '../../../mocks/handlers/notifications'
 import { server } from '../../../mocks/server'
 import { formatEventStart } from '../../../shared/format/formatDate'
 import { useAuthStore } from '../../../shared/state/authStore'
+import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { NotificationBell } from './NotificationBell'
 import { NotificationList } from './NotificationList'
 
@@ -18,11 +19,17 @@ const BOOKING = 'Booking cancelled'
 const EVENT = `${JAZZ.name} is coming up`
 const MEMBERSHIP = 'Premium expired'
 
+// The membership check, which the page gets from the Membership module.
+async function checkMembership() {
+  useMembershipStore.getState().setMembership({ isPremium: isMockPremium() })
+  return true
+}
+
 function renderInbox(link = '/notifications') {
   const page = (
     <>
       <NotificationBell />
-      <NotificationList />
+      <NotificationList onSync={checkMembership} />
     </>
   )
   const router = createMemoryRouter([{ path: '/notifications', element: page }], { initialEntries: [link] })
