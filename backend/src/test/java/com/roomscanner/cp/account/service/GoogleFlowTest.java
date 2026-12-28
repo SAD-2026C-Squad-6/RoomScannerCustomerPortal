@@ -13,6 +13,7 @@ import com.roomscanner.cp.account.dto.GoogleData.*;
 import com.roomscanner.cp.account.repository.GoogleAccounts;
 import com.roomscanner.cp.account.repository.GoogleFlows;
 import com.roomscanner.cp.shared.config.RedisConfig;
+import com.roomscanner.cp.shared.email.EmailSender;
 import com.roomscanner.cp.shared.error.ApiException;
 import jakarta.servlet.http.Cookie;
 import java.net.*;
@@ -29,6 +30,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -39,7 +41,8 @@ import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"cp.auth.origin=https://portal.test","CP_GOOGLE_CLIENT_ID=client",
-        "CP_GOOGLE_CLIENT_SECRET=test-only","cp.google.cleanup-enabled=true"})
+        "CP_GOOGLE_CLIENT_SECRET=test-only","cp.google.cleanup-enabled=true",
+        "cp.notifications.activation-enabled=true"})
 @ActiveProfiles({"test", "google"})
 @Import(TestcontainersConfiguration.class)
 class GoogleFlowTest {
@@ -70,6 +73,8 @@ class GoogleFlowTest {
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @Autowired GoogleInternalApi service;
+    @MockitoBean(name = "notificationActivationTimer") Object activationTimer;
+    @MockitoBean EmailSender sender;
     @MockitoSpyBean AuthRedis quotaSpy;
     @Autowired PendingRegistrationCleanup cleanup;
     @Autowired @Qualifier(RedisConfig.AUTH) StringRedisTemplate redis;
@@ -195,6 +200,29 @@ class GoogleFlowTest {
         db.update("UPDATE account SET status='ACTIVE'");
         db.update("DELETE FROM sso_identity");
         mvc.perform(get(PATH).cookie(cookie)).andExpect(redirectedUrlPattern("https://accounts.google.com/**"));
+    }
+
+    @Test
+    void activationResendDoesNotIssueALocalLinkForAGoogleCustomer() throws Exception {
+        int queued = activationJobs();
+        var flow = begin();
+        String ticket = query(callback(flow), "ticket");
+        mvc.perform(exchange("register", flow.binding(), form(ticket, "912345678")))
+                .andExpect(status().isCreated());
+
+        // A separate signed-out browser knows the address. The response must not reveal its provider.
+        var guest = mvc.perform(get("/auth/csrf").secure(true)).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        mvc.perform(post("/auth/activation/resend").secure(true).cookie(guest)
+                        .header("Origin", ORIGIN).header("X-XSRF-TOKEN", guest.getValue())
+                        .contentType("application/json").content("{\"email\":\"Minh+demo@example.org\"}"))
+                .andExpect(status().isAccepted()).andExpect(content().string(""));
+        assertThat(db.queryForObject("SELECT count(*) FROM activation_token", Integer.class)).isZero();
+        assertThat(activationJobs()).isEqualTo(queued);
+    }
+
+    private int activationJobs() {
+        return db.queryForObject("SELECT count(*) FROM core_outbox WHERE aggregate_type='ACTIVATION_TOKEN'",
+                Integer.class);
     }
 
     @Test
