@@ -212,6 +212,36 @@ describe('useLiveNotifications', () => {
     expect(useNotificationStore.getState().isMembershipKnown).toBe(false)
   })
 
+  it.each([
+    [429, 'AUTH_RATE_LIMITED'],
+    [503, 'AUTH_DEPENDENCY_UNAVAILABLE'],
+  ])('shows a waiting booking notice when the sign-in service is busy (%i), and asks it only once', async (status, code) => {
+    const expired = () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, { status: 401 })
+    let asked = 0
+    let answerRefresh
+    server.use(
+      http.get('*/api/notifications', expired),
+      http.get('*/api/subscriptions/me', expired),
+      http.post('*/api/auth/refresh', async () => {
+        asked += 1
+        await new Promise((resolve) => (answerRefresh = resolve))
+        return HttpResponse.json({ code, message: 'Busy' }, { status, headers: { 'Retry-After': '60' } })
+      }),
+    )
+    onSync.mockImplementation(() => httpClient.get('/subscriptions/me').then(() => true, () => false)) // like the real check
+    const hook = start()
+    act(() => latest().onReady())
+    await vi.waitFor(() => expect(answerRefresh).toBeTruthy())
+    push(notice('n1'))
+    expect(toastIds(hook)).toEqual([])
+    answerRefresh()
+    await waitFor(() => expect(toastIds(hook)).toEqual(['n1']))
+    await act(wait)
+    await act(wait)
+    expect(asked).toBe(1)
+    expect(storeIds()).toEqual(['n1'])
+  })
+
   it('still shows a toast when the list already had the notice, but only one for each notice', async () => {
     const hook = start()
     useNotificationStore.getState().merge([notice('n1')])
@@ -327,6 +357,32 @@ describe('useLiveNotifications', () => {
       expect(toastIds(hook)).toEqual(['booking'])
       push(notice('late-event', 'EVENT'))
       expect(toastIds(hook)).toEqual(['booking'])
+    })
+
+    it('stay out of the bell when its number was asked for before the check failed', async () => {
+      const page = (items, total) => HttpResponse.json({ items, nextCursor: null, total })
+      let answerCount
+      server.use(
+        http.get('*/api/notifications', async ({ request }) => {
+          if (!new URL(request.url).searchParams.has('unreadOnly')) return page([notice('event', 'EVENT'), notice('booking')], 2)
+          await new Promise((resolve) => (answerCount = resolve))
+          return page([], 2)
+        }),
+      )
+      setPremium(true)
+      onSync.mockResolvedValue(false)
+      start()
+      act(() => latest().onReady())
+      await act(wait)
+      expect(storeIds()).toEqual(['booking'])
+      expect(bellNumber()).toBe(0)
+      answerCount()
+      await act(wait)
+      expect(bellNumber()).toBe(0)
+
+      answerInbox([], 1) // a number that is asked for after that counts
+      push(notice('booking'))
+      await waitFor(() => expect(bellNumber()).toBe(1))
     })
 
     it('wait for the first membership check after signing in', async () => {

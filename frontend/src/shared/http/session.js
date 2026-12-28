@@ -56,16 +56,36 @@ export async function refreshNow(generation) {
   return response.data.accessToken
 }
 
+// The last refresh that was refused because the service was busy ('retry'). Until the customer does something, every
+// request and the live connection get the same error, so nothing asks the busy service again by itself (contract §2).
+// It only counts for this session and this token: a new token or another session is never held back.
+let refused = null // { generation, accessToken, error, waitUntil }
+
+const isRefused = (generation) =>
+  refused?.generation === generation && refused.accessToken === useAuthStore.getState().accessToken
+
+// A click on a link or a button, or the back button of the browser, allows one new try, but not before Retry-After is over.
+function allowNewTry(event) {
+  if (event.type === 'click' && !event.target.closest('a, button')) return
+  if (refused && Date.now() >= refused.waitUntil) refused = null
+}
+window.addEventListener('click', allowNewTry, true) // true: also a click in a dialog, which stops its clicks from going further
+window.addEventListener('popstate', allowNewTry)
+
 // Several requests can fail with 401 at the same moment; they all wait for one refresh of their session.
 let inFlight = null // { generation, promise }
 export function refreshOnce(generation) {
+  if (isRefused(generation)) return Promise.reject(refused.error)
   if (inFlight?.generation !== generation) {
     const flight = { generation }
     flight.promise = inSessionQueue(() => refreshNow(generation))
       .catch((error) => {
-        // Both mean "sign in again". On 'retry' the session is kept.
-        if (!(error instanceof StaleSessionError) && refreshOutcome(error) !== 'retry') {
-          useAuthStore.getState().clearSessionIf(generation)
+        if (error instanceof StaleSessionError) throw error
+        if (refreshOutcome(error) === 'retry') {
+          const waitUntil = Date.now() + (error.retryAfterSeconds ?? 0) * 1000
+          refused = { generation, accessToken: useAuthStore.getState().accessToken, error, waitUntil }
+        } else {
+          useAuthStore.getState().clearSessionIf(generation) // the customer has to sign in again
         }
         throw error
       })

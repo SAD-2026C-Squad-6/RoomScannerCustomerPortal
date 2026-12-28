@@ -1,7 +1,8 @@
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../../mocks/server'
 import { API_BASE_URL } from '../config/apiPaths'
+import { connectNotificationSocket } from '../socket/socketClient'
 import { useAuthStore } from '../state/authStore'
 import { ApiError, parseRetryAfter } from './ApiError'
 import { httpClient } from './httpClient'
@@ -189,6 +190,117 @@ describe('cookie session (#40)', () => {
     await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 429, retryAfterSeconds: 30 })
     expect(refreshCalls).toBe(1)
     expect(useAuthStore.getState().accessToken).toBe('old') // the cookie was not used: still signed in
+  })
+
+  describe.each([
+    [429, 'AUTH_RATE_LIMITED', { 'Retry-After': '60' }],
+    [503, 'AUTH_DEPENDENCY_UNAVAILABLE', {}],
+  ])('after the service for a new token was busy (%i)', (status, code, headers) => {
+    const signIn = (accessToken) => useAuthStore.getState().setSession({ accessToken, role: 'CUSTOMER' })
+    const ask = () => httpClient.get('/private')
+    const isBusy = { status, code }
+    let refreshCalls
+    let button
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['Date'] }) // only the clock: answers still come in real time
+      button = document.body.appendChild(document.createElement('button'))
+      refreshCalls = 0
+      server.use(
+        http.get(url('/private'), ({ request }) =>
+          request.headers.get('Authorization') === 'Bearer new' ? HttpResponse.json({ ok: true }) : expired(),
+        ),
+        http.post(url('/auth/refresh'), () => {
+          refreshCalls += 1
+          return HttpResponse.json({ code, message: 'Busy' }, { status, headers })
+        }),
+      )
+      signIn('old')
+      await expect(ask()).rejects.toMatchObject(isBusy)
+      expect(refreshCalls).toBe(1)
+    })
+    afterEach(() => {
+      button.remove()
+      useAuthStore.getState().clearSession()
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    })
+    const waitOver = () => vi.setSystemTime(Date.now() + 60_000)
+
+    it('gives every later request the same error, without asking again by itself', async () => {
+      await expect(ask()).rejects.toMatchObject(isBusy)
+      waitOver()
+      document.dispatchEvent(new Event('visibilitychange'))
+      document.body.click() // not on a link or a button
+      await expect(ask()).rejects.toMatchObject(isBusy)
+      expect(refreshCalls).toBe(1)
+      expect(useAuthStore.getState().accessToken).toBe('old')
+    })
+
+    it.each([
+      ['clicks a button', () => button.click()],
+      ['clicks a button in a dialog', () => {
+        button.addEventListener('click', (event) => event.stopPropagation())
+        button.click()
+      }],
+      ['uses the back button of the browser', () => window.dispatchEvent(new PopStateEvent('popstate'))],
+    ])('asks once more when the customer %s', async (_, act) => {
+      waitOver()
+      act()
+      await expect(ask()).rejects.toMatchObject(isBusy)
+      await expect(ask()).rejects.toMatchObject(isBusy)
+      expect(refreshCalls).toBe(2)
+    })
+
+    it('goes on with a new token', async () => {
+      useAuthStore.setState({ accessToken: 'new' })
+      await expect(ask()).resolves.toEqual({ ok: true })
+      useAuthStore.setState({ accessToken: 'new, but expired' })
+      await expect(ask()).rejects.toMatchObject(isBusy)
+      expect(refreshCalls).toBe(2)
+    })
+
+    it('does not hold back the next session', async () => {
+      signIn('old')
+      await expect(ask()).rejects.toMatchObject(isBusy)
+      expect(refreshCalls).toBe(2)
+    })
+
+    it('makes the live connection wait too', async () => {
+      const sockets = []
+      vi.stubGlobal('WebSocket', class {
+        constructor() {
+          sockets.push(this)
+        }
+        send() {}
+        close() {}
+      })
+      const close = connectNotificationSocket({ onReady: vi.fn(), onNotification: vi.fn(), onPause: vi.fn() })
+      sockets[0].onopen()
+      sockets[0].onclose({ code: 4401 })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(refreshCalls).toBe(1)
+      expect(sockets).toHaveLength(1)
+      useAuthStore.setState({ accessToken: 'new' })
+      expect(sockets).toHaveLength(2)
+      close()
+    })
+  })
+
+  it('after 429, a click before Retry-After is over does not ask again', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let refreshCalls = 0
+    server.use(
+      http.get(url('/private'), expired),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return HttpResponse.json({ code: 'AUTH_RATE_LIMITED', message: 'Busy' }, { status: 429, headers: { 'Retry-After': '60' } })
+      }),
+    )
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 429 })
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 429 })
+    expect(refreshCalls).toBe(1)
   })
 
   it('does not refresh for a 401 that is not about an expired token', async () => {
