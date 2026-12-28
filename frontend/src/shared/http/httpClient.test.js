@@ -211,6 +211,18 @@ describe('cookie session (#40)', () => {
     expect(useAuthStore.getState().restoring).toBe('failed')
   })
 
+  it.each(['/auth/sso/session', '/auth/sso/register'])('never replays a one-use ticket on %s', async (path) => {
+    let attempts = 0
+    server.use(
+      http.post(url(path), () => {
+        attempts++
+        return HttpResponse.json({ code: 'CSRF_INVALID', message: 'csrf' }, { status: 403 })
+      }),
+    )
+    await expect(httpClient.post(path, { ticket: 'one-use' })).rejects.toMatchObject({ code: 'CSRF_INVALID' })
+    expect(attempts).toBe(1)
+  })
+
   it('sends a write once more with a new CSRF cookie after 403 CSRF_INVALID', async () => {
     let writes = 0
     server.use(

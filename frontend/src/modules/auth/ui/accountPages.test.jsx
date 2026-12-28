@@ -1,9 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { http, HttpResponse } from 'msw'
+import { server } from '../../../mocks/server'
+import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from '../../../mocks/handlers/auth'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { resetResendWaits } from '../hooks/useResendActivation'
+import { restoreSession } from '../../../shared/http/session'
+import { captureSsoArrival, resumeGoogleRestart, markGoogleRestart } from '../../../shared/http/ssoArrival'
+import { GoogleButton } from './GoogleButton'
 import { readSsoQuery } from '../hooks/useSsoResult'
 import { ActivationStatus, RegisterForm, SsoResult } from '..'
 import { ResendActivation } from './ResendActivation'
@@ -146,6 +152,171 @@ describe('ResendActivation', () => {
 })
 
 describe('SsoResult', () => {
+  it('captures a full-page result once before restoration and preserves history state', () => {
+    window.history.replaceState({ idx: 1 }, '', '/auth/sso/result?ticket=one&next=LOGIN#ignored')
+    expect(captureSsoArrival(window)).toBe('?ticket=one&next=LOGIN')
+    expect(window.location.href).toBe('http://localhost:3000/auth/sso/result')
+    expect(window.history.state).toEqual({ idx: 1 })
+    expect(captureSsoArrival(window)).toBe('')
+    window.history.replaceState({}, '', '/activate?token=other')
+    expect(captureSsoArrival(window)).toBe('')
+    expect(window.location.search).toBe('?token=other')
+  })
+
+  it('does not navigate directly to Google when a session already exists', () => {
+    useAuthStore.getState().setSession({ accessToken: 'current', role: 'CUSTOMER' })
+    renderAt(<GoogleButton />)
+    expect(screen.getByRole('button', { name: 'Sign out and continue with Google' }).type).toBe('button')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('keeps the ticket unspent when the session could not be checked', async () => {
+    useAuthStore.getState().setRestoring('failed')
+    try {
+      renderAt(<SsoResult />, `/page?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`)
+      expect((await screen.findByRole('alert')).textContent).toContain("couldn't check")
+      expect(useAuthStore.getState().accessToken).toBeNull()
+    } finally {
+      cleanup()
+      useAuthStore.getState().setRestoring('done')
+    }
+  })
+
+  it('skips restore only on the next Google return in the same tab', () => {
+    const other = { sessionStorage: { getItem: () => null } }
+    expect(markGoogleRestart(window)).toBe(true)
+    expect(resumeGoogleRestart(other, '?ticket=fresh&next=LOGIN')).toBe(false)
+    expect(resumeGoogleRestart(window, '?ticket=fresh&next=LOGIN')).toBe(true)
+    expect(resumeGoogleRestart(window, '?ticket=another&next=LOGIN')).toBe(false)
+    expect(markGoogleRestart(window)).toBe(true)
+    expect(resumeGoogleRestart(window, '')).toBe(false)
+    expect(resumeGoogleRestart(window, '?ticket=later&next=LOGIN')).toBe(false)
+  })
+
+  it('keeps manual restart after cancellation and accepts the next fresh ticket', async () => {
+    try {
+      markGoogleRestart(window)
+      expect(resumeGoogleRestart(window, '?error=SSO_FAILED')).toBe(true)
+      renderAt(<SsoResult />, '/page?error=SSO_FAILED')
+      expect(screen.getByRole('button', { name: 'Restart Google sign-in' })).toBeTruthy()
+      cleanup()
+      markGoogleRestart(window)
+      const next = `?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`
+      expect(resumeGoogleRestart(window, next)).toBe(true)
+      renderAt(<SsoResult />, '/page' + next)
+      expect(await screen.findByText('Home page')).toBeTruthy()
+      expect(useAuthStore.getState().googleRestart).toBe(false)
+    } finally {
+      cleanup()
+      useAuthStore.getState().setGoogleRestart(false)
+    }
+  })
+
+  it('offers a clean visit to the existing account when the browser still has a session after restart', async () => {
+    const calls = []
+    server.use(http.post('*', ({ request }) => {
+      calls.push(new URL(request.url).pathname)
+      return HttpResponse.error()
+    }))
+    try {
+      markGoogleRestart(window)
+      const conflict = '?error=SSO_ACCOUNT_CONFLICT'
+      expect(resumeGoogleRestart(window, conflict)).toBe(true)
+      renderAt(<SsoResult />, '/page' + conflict)
+      expect((await screen.findByRole('alert')).textContent).toContain('already be signed in')
+      const current = screen.getByRole('link', { name: 'Open RoomScanner' })
+      expect(current.getAttribute('href')).toBe('/')
+      // A normal document navigation leaves this failed callback, even for a Google-only customer.
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+      let handled
+      current.ownerDocument.addEventListener('click', (event) => {
+        handled = event.defaultPrevented
+        event.preventDefault()
+      }, { once: true })
+      fireEvent(current, click)
+      expect(handled).toBe(false)
+      expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login')
+      expect(calls).toEqual([])
+    } finally {
+      cleanup()
+      useAuthStore.getState().setGoogleRestart(false)
+    }
+  })
+
+  it('does not start an uncertain recovery when tab storage is blocked', () => {
+    const blocked = { get sessionStorage() { throw new Error('unavailable') } }
+    expect(markGoogleRestart(blocked)).toBe(false)
+    expect(resumeGoogleRestart(blocked, '')).toBe(false)
+  })
+
+  it.each([
+    ['lost response', 'LOGIN', () => HttpResponse.error()],
+    ['unknown rotation', 'LOGIN', () => HttpResponse.json({ code: 'REFRESH_OUTCOME_UNKNOWN' }, { status: 503 })],
+    ['unclassified failure', 'REGISTER', () => new HttpResponse(null, { status: 503 })],
+  ])('requires a new Google sign-in after %s during restore', async (_, purpose, reply) => {
+    let exchanges = 0
+    let refreshes = 0
+    server.use(
+      http.post(API_BASE_URL + API_PATHS.auth.refresh, () => {
+        refreshes += 1
+        return reply()
+      }),
+      http.post(API_BASE_URL + API_PATHS.auth.ssoSession, () => {
+        exchanges += 1
+        return HttpResponse.json({ accessToken: 'unexpected', role: 'CUSTOMER' })
+      }),
+    )
+    try {
+      await restoreSession()
+      renderAt(<SsoResult />, `/page?ticket=unused&next=${purpose}`)
+      expect(await screen.findByText('Your previous session could not be confirmed. Start Google sign-in again.')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Check session again' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Restart Google sign-in' })).toBeTruthy()
+      expect(screen.queryByLabelText('Birthday')).toBeNull()
+      expect(refreshes).toBe(1)
+      expect(exchanges).toBe(0)
+    } finally {
+      cleanup()
+      useAuthStore.getState().setRestoring('done')
+    }
+  })
+
+  it('recovers a failed session check without spending the Google ticket twice', async () => {
+    let exchanges = 0
+    server.use(
+      http.get(API_BASE_URL + API_PATHS.auth.csrf, () => new HttpResponse(null, { status: 503 }), { once: true }),
+      http.post(API_BASE_URL + API_PATHS.auth.refresh, () => new HttpResponse(null, { status: 401 })),
+      http.post(API_BASE_URL + API_PATHS.auth.ssoSession, () => {
+        exchanges += 1
+        return HttpResponse.json({ accessToken: 'google', role: 'CUSTOMER' })
+      }),
+    )
+    await restoreSession()
+    try {
+      renderAt(<SsoResult />, '/page?ticket=only-once&next=LOGIN')
+      expect(exchanges).toBe(0)
+      press('Check session again')
+      expect(await screen.findByText('Home page')).toBeTruthy()
+      expect(exchanges).toBe(1)
+    } finally {
+      cleanup()
+      useAuthStore.getState().setRestoring('done')
+    }
+  })
+
+  it('waits for Retry-After before offering another Google session check', async () => {
+    server.use(http.post(API_BASE_URL + API_PATHS.auth.refresh, () =>
+      HttpResponse.json({ code: 'AUTH_RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': '20' } })))
+    await restoreSession()
+    try {
+      renderAt(<GoogleButton />)
+      expect(screen.getByRole('button', { name: /Check again in/ }).disabled).toBe(true)
+    } finally {
+      cleanup()
+      useAuthStore.getState().setRestoring('done')
+    }
+  })
+
   it('accepts only ticket + next, or one known error', () => {
     expect(readSsoQuery('?ticket=t&next=LOGIN')).toEqual({ ticket: 't', next: 'LOGIN' })
     for (const bad of ['', '?ticket=t', '?ticket=t&next=OTHER', '?ticket=t&next=LOGIN&error=SSO_FAILED', '?ticket=a&ticket=b', '?error=X']) {
@@ -158,6 +329,35 @@ describe('SsoResult', () => {
     renderAt(<SsoResult />, `/page?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`)
     expect(await screen.findByText('Home page')).toBeTruthy()
     expect(useAuthStore.getState().accessToken).not.toBeNull()
+  })
+
+  it('offers an explicit retry when CSRF bootstrap failed before the POST', async () => {
+    server.use(http.get(`${API_BASE_URL}${API_PATHS.auth.csrf}`, () => HttpResponse.error(), { once: true }))
+    renderAt(<SsoResult />, `/page?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`)
+    expect(await screen.findByText(/Could not prepare sign-in/)).toBeTruthy()
+    expect(useAuthStore.getState().accessToken).toBeNull()
+    press('Try again')
+    expect(await screen.findByText('Home page')).toBeTruthy()
+  })
+
+  it('honours Retry-After and waits for a click even after the countdown', async () => {
+    server.use(http.post(`${API_BASE_URL}${API_PATHS.auth.ssoSession}`, () =>
+      HttpResponse.json({ code: 'AUTH_RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': '1' } }),
+    { once: true }))
+    renderAt(<SsoResult />, `/page?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`)
+    expect((await screen.findByRole('button', { name: 'Try again in 1s' })).disabled).toBe(true)
+    const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 3500 })
+    expect(useAuthStore.getState().accessToken).toBeNull()
+    fireEvent.click(retry)
+    expect(await screen.findByText('Home page')).toBeTruthy()
+  })
+
+  it('requires a new flow after an ambiguous POST result', async () => {
+    server.use(http.post(`${API_BASE_URL}${API_PATHS.auth.ssoSession}`, () => HttpResponse.error(), { once: true }))
+    renderAt(<SsoResult />, `/page?ticket=${MOCK_TICKETS.ssoLogin}&next=LOGIN`)
+    expect(await screen.findByText(/Start Google sign-in again/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(useAuthStore.getState().accessToken).toBeNull()
   })
 
   it('explains an account that cannot use Google', async () => {

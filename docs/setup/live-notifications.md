@@ -4,11 +4,24 @@ Based on the [connection plan](../plans/security/42-websocket-plan.md) and [inte
 
 ## Reproduce
 
-Run `./mvnw "-Dtest=InboxOnlyPusherTest,NotificationSocketTest,SocketCapacityTest,SocketTransportTest,NotificationDeliveryTest" test` from backend with JDK 25 and Docker. Use mvnw.cmd on Windows. The test starts the embedded Tomcat server, PostgreSQL 17, Auth Redis and JDK WebSocket clients. It supplies session fixtures and a controlled NotificationPushEligibility for EVENT tests.
+Run `./mvnw "-Dtest=InboxOnlyPusherTest,NotificationSocketTest,SocketCapacityTest,SocketTransportTest,NotificationDeliveryTest" test` from backend with JDK 25 and Docker. Use mvnw.cmd on Windows. The test starts the embedded Tomcat server, PostgreSQL 17, Auth Redis and JDK WebSocket clients. It uses session fixtures. The two EVENT delivery tests use the real eligibility service. Separate fault tests stub specific calls to the same service.
 
 The booking integration test starts at `NotificationApi.notifyBookingOutcome` with an order fixture. It rolls back the first transaction, then commits the same cancellation twice. The test switches off the delivery timer and invokes the real #88 worker through `deliverPending` so it can control commit order. It checks one durable notice and one outbox completion, delivery to the owning socket, and the same ID in the authenticated REST inbox. The other signed-in customer receives no frame. A cancellation by the hotel differs from a refused cancellation request, which keeps the original booking status.
 
-In infra, add `-f compose.live-notifications.yml` after `-f docker-compose.yml` for a dedicated local run. It selects only this profile. For the [full stack](full-stack.md), use `compose.full.yml` instead. It already enables the socket with reviews and test data. Adding the standalone overlay afterwards would replace the full profile list. Use the configured CP_BROWSER_ORIGIN, with nginx forwarding /ws/ without stripping it. For deployment terminate TLS at the trusted proxy and ensure it securely communicates the original scheme to the backend. The local HTTP nginx template alone does not provide WSS. Putting TLS in front of its port 80 still makes nginx overwrite X-Forwarded-Proto with http. For deployment, terminate TLS on the direct trusted proxy, overwrite the scheme header with one https value and restrict direct backend access. Verify an accepted Upgrade through that proxy and rejection from an untrusted peer. Never pass arbitrary client-supplied forwarding headers. Do not enable a dev identity in place of a real session.
+## Check EVENT delivery after a change
+
+`realWorkerDeliversAnEligibleEvent` saves a Premium subscription, a favourite and a suggestion. The worker delivers the saved ID over an authenticated socket. In `removedFavouriteIsRecheckedBetweenEnqueueAndSend`, a latch pauses the socket after its first eligibility check. The test commits a favourite removal and resumes the sender. A booking frame placed behind the EVENT must be the next frame received. This checks that the final eligibility check drops the EVENT while leaving the socket usable. The stored notice and completed job remain. Neither test needs a live PP or an email provider.
+
+## Choose the Docker setup
+
+The default `docker compose up` from `infra` runs the REST inbox only. The socket endpoint is absent, so a browser attempting a WebSocket upgrade can receive 404 and keep reconnecting. A healthy HTTP endpoint alone says nothing about live delivery.
+
+- **Full demo or joint test.** Follow the [full stack guide](full-stack.md) for the broker and seed settings. The `compose.full.yml` overlay already includes `live-notifications`, `reviews` and `test-data`. Adding the socket overlay on top would replace that list.
+- **Socket-only local check.** From `infra`, with the normal local settings, run `docker compose -f docker-compose.yml -f compose.live-notifications.yml up -d --build --wait`. This selects only the live profile. Use an activated customer on that stack. Use the integrated #130 browser client or a WebSocket client that implements the auth frame below. The backend branch alone does not add the browser client. Verify the upgrade on `/ws/notifications` followed by `auth.ok`. Verify that a new eligible notice matches its REST inbox ID. Keep auth frames out of screenshots.
+
+## Proxy and deployment
+
+Use the configured CP_BROWSER_ORIGIN, with nginx forwarding /ws/ without stripping it. For deployment terminate TLS at the trusted proxy and ensure it securely communicates the original scheme to the backend. The local HTTP nginx template alone does not provide WSS. Putting TLS in front of its port 80 still makes nginx overwrite X-Forwarded-Proto with http. For deployment, terminate TLS on the direct trusted proxy, overwrite the scheme header with one https value and restrict direct backend access. Verify an accepted Upgrade through that proxy and rejection from an untrusted peer. Never pass arbitrary client-supplied forwarding headers. Do not enable a dev identity in place of a real session.
 
 ## Handoff
 

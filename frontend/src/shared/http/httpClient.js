@@ -42,7 +42,8 @@ axiosInstance.interceptors.response.use(
     const apiError = toApiError(error)
 
     // The CSRF cookie was missing or old. The backend refused before doing anything, so one more try is safe.
-    if (apiError.code === 'CSRF_INVALID' && original && !original._csrfRetried) {
+    // One-use SSO exchanges bootstrap explicitly and are never replayed by this interceptor.
+    if (apiError.code === 'CSRF_INVALID' && original && !original._csrfRetried && !original.url?.startsWith('/auth/sso/')) {
       original._csrfRetried = true
       try {
         await loadCsrf()

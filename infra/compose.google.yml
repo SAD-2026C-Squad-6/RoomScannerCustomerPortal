@@ -1,0 +1,7 @@
+# Optional sandbox only. Use from infra with -f docker-compose.yml -f compose.google.yml.
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_INCLUDE: google
+      CP_GOOGLE_CLIENT_ID: ${CP_GOOGLE_CLIENT_ID:?Set a sandbox web client ID}
+      CP_GOOGLE_CLIENT_SECRET: ${CP_GOOGLE_CLIENT_SECRET:?Set the sandbox client secret outside Git}

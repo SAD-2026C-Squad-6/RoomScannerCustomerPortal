@@ -79,8 +79,10 @@ class BrowserSecurity {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(ACTIVATION_RESEND).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/db", "/auth/csrf", "/auth/activate",
+                                "/auth/sso/google", "/auth/sso/google/callback",
                                 "/countries", "/cities", "/search", "/providers/*/rooms").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/register", "/auth/login", "/auth/refresh",
+                                "/auth/sso/register", "/auth/sso/session").permitAll()
                         // Stripe is not signed in: StripeWebhookService checks its signature (#79).
                         .requestMatchers(HttpMethod.POST, "/webhooks/stripe").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()

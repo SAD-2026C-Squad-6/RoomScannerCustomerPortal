@@ -48,8 +48,10 @@ export function useLogin() {
       setActivationEmail(error.code === 'ACCOUNT_NOT_ACTIVATED' ? (identifier.includes('@') ? identifier.trim() : '') : null)
       if (WAIT_MESSAGES[error.code]) {
         setLockout({ message: WAIT_MESSAGES[error.code], ...waitFor(error.retryAfterSeconds) })
-      } else if (error.details.some(({ field }) => field === 'callingCode')) {
-        setCallingCodeError('Phone login needs country code.')
+      } else if (isPhone && error.details.some(({ field }) => field === 'phone')) {
+        // The backend reports a phone login it can't read on `phone` (contract: Internal, POST /auth/login, 400):
+        // no calling code, a code it doesn't know, or a number that isn't one.
+        setCallingCodeError(callingCode ? 'Check the country code and phone number.' : 'Phone login needs country code.')
       } else {
         setErrorMessage(MESSAGES[error.code] ?? "Can't reach RoomScanner. Try again.")
       }

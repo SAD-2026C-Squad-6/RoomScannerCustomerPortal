@@ -59,7 +59,7 @@ class NotificationSocketTest {
     @Autowired ObjectMapper json;
     @Autowired AccessTokens tokens;
     @Autowired AuthInternalApi auth;
-    @MockitoBean NotificationPushEligibility eligibility;
+    @MockitoSpyBean NotificationPushEligibility eligibility;
     @MockitoSpyBean AuthRedis redis;
     final HttpClient http = HttpClient.newHttpClient();
     final List<Peer> peers = new ArrayList<>();
@@ -72,7 +72,8 @@ class NotificationSocketTest {
 
     @BeforeEach
     void start() {
-        core.execute("TRUNCATE account CASCADE");
+        // Outbox jobs have no account FK. Leave no earlier job for deliverPending(1).
+        core.execute("TRUNCATE core_outbox, account CASCADE");
         core.update("""
                 INSERT INTO account(account_id,email_normalized,calling_code,national_number,auth_method,role,status,activated_at)
                 VALUES (?,'a@example.test','+84','912345678','SSO','CUSTOMER','ACTIVE',now()),
@@ -159,6 +160,84 @@ class NotificationSocketTest {
                 """.formatted(UUID.randomUUID()), NotificationView.BookingInfo.class);
         return new NotificationView(UUID.randomUUID(),NotificationKind.BOOKING,"Confirmed","Ready",
                 Instant.now(),null,null,null,null,details,null);
+    }
+
+    private UUID saveEventNotice(NotificationApi notifications) {
+        core.update("INSERT INTO customer(customer_id,residence_country_code,birthday) VALUES (?,'AU',DATE '2000-01-01')", USER);
+        core.update("""
+                INSERT INTO premium_subscription(customer_id,purchase_key,amount_minor,currency,purchase_status,
+                                                 starts_at,ends_at,payment_ref)
+                VALUES (?,gen_random_uuid(),10000,'USD','PAID',now()-interval '1 day',now()+interval '1 year','pi_event')
+                """, USER);
+        UUID event = core.queryForObject("""
+                INSERT INTO regional_event(city_id,created_by_account_id,name,description,location,starts_at,ends_at)
+                VALUES ('AU-SYD',?,'Harbour Lights','Test event','Circular Quay',now(),now()+interval '1 day')
+                RETURNING event_id
+                """, UUID.class, OTHER);
+        UUID favorite = core.queryForObject("""
+                INSERT INTO event_favorite(customer_id,event_id,notify_at,scheduled_event_version)
+                VALUES (?,?,now(),1) RETURNING favorite_id
+                """, UUID.class, USER, event);
+        notifications.notifyEventSuggestion(new EventSuggestionNotice(favorite, 1, List.of()));
+        return favorite;
+    }
+
+    @Test
+    void realWorkerDeliversAnEligibleEvent(@Autowired NotificationApi notifications) throws Exception {
+        var owner = ready(token(USER));
+        UUID favorite = saveEventNotice(notifications);
+        notifications.deliverPending(1);
+
+        UUID id = sentEventId(favorite);
+        var frame = json.readTree(owner.receive());
+        assertThat(frame.path("type").asString()).isEqualTo("notification.created");
+        assertThat(frame.path("notification").path("kind").asString()).isEqualTo("EVENT");
+        assertThat(frame.path("notification").path("notificationId").asString()).isEqualTo(id.toString());
+    }
+
+    @Test
+    void removedFavouriteIsRecheckedBetweenEnqueueAndSend(@Autowired NotificationApi notifications) throws Exception {
+        var owner = ready(token(USER));
+        UUID favorite = saveEventNotice(notifications);
+        UUID id = core.queryForObject("SELECT notification_id FROM notification WHERE favorite_instance_id=?",
+                UUID.class, favorite);
+        Thread worker = Thread.currentThread();
+        var checked = new CountDownLatch(1);
+        var removed = new CountDownLatch(1);
+        // Pause after the socket's first real check, outside the worker transaction.
+        // The service still decides every result against PostgreSQL, including the final check.
+        doAnswer(call -> {
+            boolean allowed = (boolean) call.callRealMethod();
+            if (Thread.currentThread() != worker && allowed) {
+                checked.countDown();
+                if (!removed.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Removal timed out");
+            }
+            return allowed;
+        }).when(eligibility).mayPush(USER, id);
+
+        try {
+            notifications.deliverPending(1);
+            assertThat(checked.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(core.update("DELETE FROM event_favorite WHERE favorite_id=?", favorite)).isOne();
+        } finally {
+            removed.countDown();
+        }
+
+        // FIFO marker proves the socket progressed past the dropped EVENT without a sleep.
+        var marker = booking();
+        assertThat(push.pushToCustomer(USER, marker)).isEqualTo(PushResult.ACCEPTED);
+        var next = json.readTree(owner.receive()).path("notification");
+        assertThat(next.path("notificationId").asString()).isEqualTo(marker.notificationId().toString());
+        assertThat(sentEventId(favorite)).isEqualTo(id);
+    }
+
+    private UUID sentEventId(UUID favorite) {
+        // SENT means the worker handed the frame off, even if the final socket gate later drops it.
+        return core.queryForObject("""
+                SELECT n.notification_id FROM notification n JOIN core_outbox o
+                  ON o.aggregate_type='NOTIFICATION' AND o.aggregate_key=n.notification_id::text
+                WHERE n.favorite_instance_id=? AND n.delivery_status='SENT' AND o.delivered_at IS NOT NULL
+                """, UUID.class, favorite);
     }
 
     @Test
@@ -303,8 +382,8 @@ class NotificationSocketTest {
         var event = new NotificationView(UUID.randomUUID(),NotificationKind.EVENT,"Private","Text",Instant.now(),null,
                 new NotificationView.EventInfo(UUID.randomUUID(),"Demo","city","address",Instant.now()),
                 List.of(),"/search?cityId=city",null,null);
-        when(eligibility.mayPush(USER,event.notificationId())).thenReturn(false,true,true)
-                .thenThrow(new DataAccessResourceFailureException("test"));
+        doReturn(false, true, true).doThrow(new DataAccessResourceFailureException("test"))
+                .when(eligibility).mayPush(USER, event.notificationId());
         for (int i=0; i<3; i++) assertThat(push.pushToCustomer(USER,event)).isEqualTo(PushResult.ACCEPTED);
         assertThat(peer.receive()).contains("Private");
         assertThat(peer.code()).isEqualTo(1011);
@@ -318,7 +397,7 @@ class NotificationSocketTest {
         var event = new NotificationView(UUID.randomUUID(),NotificationKind.EVENT,"Private","Text",Instant.now(),null,
                 new NotificationView.EventInfo(UUID.randomUUID(),"Demo","city","address",Instant.now()),
                 List.of(),"/search?cityId=city",null,null);
-        when(eligibility.mayPush(USER,event.notificationId())).thenReturn(true,false);
+        doReturn(true, false).when(eligibility).mayPush(USER, event.notificationId());
         push.pushToCustomer(USER,event);
         push.pushToCustomer(USER,booking());
         assertThat(peer.receive()).contains("Confirmed").doesNotContain("Private");
@@ -378,10 +457,10 @@ class NotificationSocketTest {
         var event = new NotificationView(UUID.randomUUID(),NotificationKind.EVENT,"Private","Text",Instant.now(),null,
                 new NotificationView.EventInfo(UUID.randomUUID(),"Demo","city","address",Instant.now()),
                 List.of(),"/search?cityId=city",null,null);
-        when(eligibility.mayPush(USER,event.notificationId())).thenAnswer(call -> {
+        doAnswer(call -> {
             entered.countDown();
             return release.await(6,TimeUnit.SECONDS);
-        });
+        }).when(eligibility).mayPush(USER, event.notificationId());
         return event;
     }
 

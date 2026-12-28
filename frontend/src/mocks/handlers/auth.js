@@ -198,8 +198,9 @@ export const authHandlers = [
       ])
     }
     const isPhone = /^\d+$/.test(identifier)
-    if (isPhone && !callingCode) {
-      return error(400, 'VALIDATION_FAILED', 'Phone login needs a country code.', [{ field: 'callingCode', issue: 'required' }])
+    if (isPhone && (!callingCode || !/^[+][1-9]\d{0,2}$/.test(callingCode) || !PHONE_RULE.test(identifier))) {
+      // Like the backend (AuthService.login): a phone it can't read is reported on `phone`.
+      return error(400, 'VALIDATION_FAILED', 'Request is invalid.', [{ field: 'phone', issue: 'invalid' }])
     }
     // The lock is checked first; Retry-After is the time left, in seconds.
     if (identifier === MOCK_ACCOUNTS.locked || identifier === MOCK_ACCOUNTS.lockEnding) {
