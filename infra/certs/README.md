@@ -16,10 +16,12 @@ Compose mounts this folder read-only into the backend as `/run/certs`. Git ignor
 
    This is the path **inside the container**. A backend started from the IDE doesn't read `infra/.env`: there,
    `KAFKA_CA_FILE` is the path on your own machine.
-3. From `infra/`, run `docker compose up -d backend` and check that the container can see the file:
+3. From `infra/`, start the backend again and check that the container can see the file. Use the same `-f` files as
+   when you started the stack; without them the test data and the reviews are switched off:
 
    ```
-   docker compose exec backend ls -l /run/certs
+   docker compose -f docker-compose.yml -f compose.full.yml up -d backend
+   docker compose -f docker-compose.yml -f compose.full.yml exec backend ls -l /run/certs
    ```
 
 If the file is missing or the path is wrong, the backend stops at start-up and the log names `KAFKA_CA_FILE`. The

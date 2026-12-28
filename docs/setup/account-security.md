@@ -100,12 +100,12 @@ Run `./mvnw -B clean verify` in backend with JDK 25 and Docker. AuthFlowTest cap
 email with a mock sender and tests HTTP security through Spring's filter chain with PostgreSQL and Redis.
 Passwords use Argon2id (19 MiB, two iterations, parallelism 1) without an encoder prefix.
 Use the same PasswordEncoder for #30. JWE uses direct authenticated encryption via Nimbus.
-The active key ID is cp-1. Coordinated key rollover, real Mailtrap, SSO, WebSocket and separate
-service authorization for the partner and Stripe endpoints remain integration work. Those endpoints
-are denied until their owners provide the respective checks. CSRF, user roles and account identity
+The active key ID is cp-1. Coordinated key rollover, Google sign-in (#128) and WebSocket (#129) remain
+open (28 Dec). Every other unknown route is denied. Stripe's webhook is public and checks its signature,
+and the partner has no REST route: it only talks over Kafka. CSRF, user roles and account identity
 do not replace resource ownership checks in the business modules.
 
-See [the security plan](../security/40-security-plan.md) for the session model,
+See [the security plan](../plans/security/40-security-plan.md) for the session model,
 [Spring CSRF support](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html),
 [OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 and [refresh replay protection](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14.2).

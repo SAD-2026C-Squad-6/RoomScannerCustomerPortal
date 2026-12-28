@@ -265,6 +265,11 @@ services:
       FAKE_PP_REPLY: ${FAKE_PP_REPLY:-normal}                 # normal, slow, silent, drop-first, lose-first-reply
       FAKE_PP_REPLY_TWICE: ${FAKE_PP_REPLY_TWICE:-false}
       FAKE_PP_EMPTY_RESULTS: ${FAKE_PP_EMPTY_RESULTS:-off}
+      FAKE_PP_SEED_DATE: ${FAKE_PP_SEED_DATE:-}             # D of CP's test data (YYYY-MM-DD, UTC); empty: today
+      FAKE_PP_RECEPTIONIST: ${FAKE_PP_RECEPTIONIST:-confirm}  # confirm, reject or manual (#119)
+      FAKE_PP_RECEPTIONIST_DELAY: ${FAKE_PP_RECEPTIONIST_DELAY:-10s}
+      FAKE_PP_PAYOUT: ${FAKE_PP_PAYOUT:-succeed}             # succeed or fail
+      FAKE_PP_ACK_WAIT: ${FAKE_PP_ACK_WAIT:-on}              # on: resend outcomes CP has not acknowledged
     ports:
       - "127.0.0.1:8099:8099"
     healthcheck:

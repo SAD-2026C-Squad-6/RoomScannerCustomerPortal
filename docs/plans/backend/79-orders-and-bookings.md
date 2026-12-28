@@ -30,8 +30,7 @@ command, reviews (`reviewId` is always `null` until the review module exists).
   names in `POST /orders`. That would let a customer write any name into the order, and it changes the contract.)_
 - **Contract change:** `POST /orders` also returns `502 PARTNER_UNAVAILABLE` (PP refused CP's credentials, failed, or
   sent a quote that breaks the rules in §4), next to `504 PARTNER_TIMEOUT`. Goes into contract lock 2.
-  _(built)_ PR 1 has no timeout yet: the stub answers at once. The real partner client (Sprint 4) adds the
-  timeout and the `504`.
+  _(built)_ The stub answers at once. The Kafka client (#117) waits 5 seconds and then answers `504`.
 
 ## 3. Approaches considered
 

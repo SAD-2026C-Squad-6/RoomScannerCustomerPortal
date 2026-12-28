@@ -23,23 +23,26 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
 
   return (
     <li className="list-none">
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-gold/60 md:flex-row md:items-center md:gap-5">
-        <div className="min-w-0 flex-1 md:min-w-44">
+      {/* From lg up (1024 px), fixed columns so every row lines up: hotel | dates + rooms | status | buttons. */}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-gold/60 lg:grid lg:grid-cols-[minmax(0,1fr)_13rem_12rem_12rem] lg:items-center lg:gap-5">
+        <div className="min-w-0">
           <p className="m-0 font-heading text-xl leading-tight font-bold text-[var(--rs-heading)]">{booking.providerName}</p>
           <p className="m-0 text-sm text-gray-600">{booking.roomName}</p>
           {payout && <p className="m-0 text-xs text-gray-500">{`Return payout: ${payout}`}</p>}
           {cancellation.isRefused && <p className="m-0 text-xs text-gray-500">The hotel refused the cancellation. The booking stays as it is.</p>}
         </div>
 
-        <p className="m-0 text-sm md:text-center">{formatDateRange(booking.checkIn, booking.checkOut)}</p>
-        <p className="m-0 text-sm text-gray-600">{rooms}</p>
+        <div>
+          <p className="m-0 text-sm font-semibold whitespace-nowrap">{formatDateRange(booking.checkIn, booking.checkOut)}</p>
+          <p className="m-0 text-sm text-gray-600">{rooms}</p>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {cancellation.isRequested ? <Label tone="warning">Cancellation requested</Label> : <Label tone={tone}>{text}</Label>}
           {group === 'past' && booking.reviewId && <Label>Reviewed</Label>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
           <Button variant="secondary" size="sm" onClick={() => setDetailOpen(true)}>View</Button>
           {group === 'notReviewed' && <Button size="sm" onClick={() => onWriteReview(booking)}>Write review</Button>}
           {cancellation.isRequested && <Button variant="secondary" size="sm" disabled>Pending</Button>}
