@@ -97,6 +97,14 @@ class OutcomeMessages {
         if (outcomeId == null || outcomeId.isBlank()) {
             throw new UnfitOutcomeException("outcomeId", "is missing");
         }
+        // Checked before the first save, or that would fail and PP would never get an answer.
+        String unsavable = PartnerInbox.fieldWithZero(data);
+        if (unsavable != null) {
+            throw new UnfitOutcomeException(unsavable, "has a zero character");
+        }
+        if (outcomeId.length() > BookingOutcomes.LONGEST_ID) {
+            throw new UnfitOutcomeException("outcomeId", "is longer than " + BookingOutcomes.LONGEST_ID + " characters");
+        }
         switch (inbox.record(outcomeId, data)) {
             case REPEAT -> {
                 return messages.reply(message, new Recorded(true, true));

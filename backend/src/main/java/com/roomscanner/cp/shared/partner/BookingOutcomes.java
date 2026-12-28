@@ -14,6 +14,9 @@ import java.util.UUID;
  */
 public interface BookingOutcomes {
 
+    /** PP's ids become part of a key or an index in our database, and PostgreSQL has a limit for those. */
+    int LONGEST_ID = 512;
+
     /**
      * Under which name an outcome is saved in {@code inbox_message}. PP chooses its ids freely and the same table has
      * rows under names of our own ({@code set-aside:}, {@code rating:}), so PP's id never stands there without a prefix.

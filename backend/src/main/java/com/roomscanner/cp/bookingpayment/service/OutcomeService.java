@@ -15,6 +15,7 @@ import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
 import com.roomscanner.cp.shared.partner.PartnerClient.CancelConfirmation;
 import com.roomscanner.cp.shared.partner.UnfitOutcomeException;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -150,7 +151,7 @@ class OutcomeService implements BookingOutcomes {
      */
     public void cancelAnswer(UUID cpOrderId, CancelConfirmation answer) {
         check(answer.version() >= 1, "version", "must be 1 or higher");
-        check(answer.cancelledAt() != null, "cancelledAt", "is missing");
+        checkTime(answer.cancelledAt(), "cancelledAt");
         check("CANCELLED".equals(answer.bookingStatus()), "bookingStatus", "must be CANCELLED");
         checkCanceller(answer.cancelledBy());
         Optional<LockedOrder> found = orders.lockOrder(cpOrderId);
@@ -282,7 +283,14 @@ class OutcomeService implements BookingOutcomes {
     private static void checkAlways(UUID cpOrderId, long version, Instant occurredAt) {
         check(cpOrderId != null, "cpOrderId", "is missing");
         check(version >= 1, "version", "must be 1 or higher");
-        check(occurredAt != null, "occurredAt", "is missing");
+        checkTime(occurredAt, "occurredAt");
+    }
+
+    /** Java also knows years that PostgreSQL can't save. */
+    private static void checkTime(Instant time, String field) {
+        check(time != null, field, "is missing");
+        int year = time.atOffset(ZoneOffset.UTC).getYear();
+        check(year >= 1970 && year <= 9999, field, "is not in a year from 1970 to 9999");
     }
 
     private static void checkCanceller(String cancelledBy) {
@@ -307,8 +315,9 @@ class OutcomeService implements BookingOutcomes {
         String ref = payout.payoutRef();
         check(ref != null || !"SUCCEEDED".equals(status), "returnPayout.payoutRef", "is missing");
         // No transfer yet is null (7d). Saved as a number, an empty text would make the real one look like a second transfer.
-        check(ref == null || !ref.isBlank() && ref.codePoints().noneMatch(Character::isISOControl),
-                "returnPayout.payoutRef", "is empty or has a control character");
+        check(ref == null || !ref.isBlank() && ref.length() <= BookingOutcomes.LONGEST_ID
+                && ref.codePoints().noneMatch(Character::isISOControl),
+                "returnPayout.payoutRef", "is empty, too long or has a control character");
         check("FAILED".equals(status) || payout.failureReason() == null, "returnPayout.failureReason",
                 "must be null when the payout is " + status);
     }

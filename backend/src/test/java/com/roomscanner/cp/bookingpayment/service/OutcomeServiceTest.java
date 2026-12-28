@@ -247,6 +247,31 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
     }
 
+    /** Java knows years that PostgreSQL can't save. */
+    @ParameterizedTest
+    @ValueSource(strings = {"+300000-01-01T00:00:00Z", "-10000-01-01T00:00:00Z"})
+    void aTimeInAnImpossibleYearIsRefused(String time) {
+        booked();
+
+        assertUnfit("occurredAt",
+                outcome(REF, order, 2, "CONFIRMED", null, null, PAID_WITH, Instant.parse(time)));
+
+        assertThat(booking()).isEqualTo("bkg_t_1 PENDING_APPROVAL v1");
+    }
+
+    /** It has an index in the database, which has a limit. */
+    @Test
+    void aTransferNumberMayHave512Characters() {
+        booked();
+        give(cancelled(2));
+
+        assertUnfit("returnPayout.payoutRef", payout(3, "t".repeat(513), "PENDING", null));
+        assertThat(payouts()).isEmpty();
+
+        give(payout(4, "t".repeat(512), "PENDING", null));
+        assertThat(payouts()).hasSize(1);
+    }
+
     @Test
     void aNewTransferMayStartAfterAFailedOne() {
         booked();

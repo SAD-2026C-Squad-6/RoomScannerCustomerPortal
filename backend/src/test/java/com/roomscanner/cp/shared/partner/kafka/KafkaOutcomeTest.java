@@ -1,5 +1,6 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
+import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -395,6 +397,66 @@ class KafkaOutcomeTest {
                 .isEqualTo("{\"recorded\":true,\"duplicate\":false}");
     }
 
+    /** PostgreSQL can't keep a zero character, not in a text and not in JSON (28 Dec, Minh's review). */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "payoutRef":"tr_1"         | "payoutRef":"tr_\\u0000"           | returnPayout.payoutRef
+            "failureReason":null       | "failureReason":"\\u0000"          | returnPayout.failureReason
+            "outcomeId":"%s"           | "outcomeId":"%s\\u0000"            | outcomeId
+            "bookingRef":"17-b3"       | "bookingRef":"\\u000017-b3"        | bookingRef
+            "version":3                | "version":3,"new":[{"a":"\\u0000"}] | new.a
+            "version":3                | "version":3,"n\\u0000w":1          | n\\u0000w
+            """)
+    void newsWithAZeroCharacterIsSetAsideAndCanBeCorrected(String good, String bad, String field) {
+        doReturn(true).when(outcomes).payout(any());
+        String correct = """
+                {"outcomeId":"%s","bookingRef":"17-b3","cpOrderId":"40000000-0000-4000-8000-000000000003","version":3,
+                 "originalPaymentRef":"pi_b3","returnPayout":{"payoutRef":"tr_1","status":"SUCCEEDED",
+                 "amount":{"amount":12600,"currency":"USD"},"failureReason":null},
+                 "occurredAt":"2027-03-21T09:00:00Z"}""";
+        assertThat(correct).contains(good);
+        String wrong = correct.replace(good, bad).formatted(outcomeId);
+
+        String message = payout(wrong);
+        assertRefused(message, "INVALID_REQUEST", field);
+        verify(outcomes, never()).payout(any());
+        // Team 11 sends it again, because our answer got lost: the same answer, still one row.
+        team11.answers.clear();
+        team11.tell(PartnerTopics.PAYOUT_STATUS, "payout.status.record", wrong, message);
+        assertRefused(message, "INVALID_REQUEST", field);
+        Map<String, Object> aside = jdbc.sql("SELECT source_event_id, status, last_error, payload ->> 'text' AS text "
+                + "FROM inbox_message").query().singleRow();
+        assertThat(aside).containsEntry("source_event_id", "set-aside:" + message).containsEntry("status", "QUARANTINED")
+                .containsEntry("last_error", field + " has a zero character");
+        assertThat(json.readTree((String) aside.get("text"))).as("a person sees all of it").isEqualTo(json.readTree(wrong));
+
+        assertThat(dataOf(payout(correct.formatted(outcomeId)))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertThat(savedOutcome()).isEqualTo("PROCESSED v3");
+    }
+
+    /** Our key is made of it, and PostgreSQL's keys have a limit. Random, because PostgreSQL shortens repeated text. */
+    @Test
+    void anOutcomeIdMayHave512Characters() {
+        doReturn(true).when(outcomes).booking(any());
+        String longest = Stream.generate(() -> UUID.randomUUID().toString()).limit(200).collect(joining());
+
+        String message = booking(CONFIRMED.formatted(longest));
+        assertRefused(message, "INVALID_REQUEST", "outcomeId");
+        assertThat(savedAside(message)).isEqualTo("QUARANTINED v2");
+
+        assertThat(dataOf(booking(CONFIRMED.formatted(longest.substring(0, 512)))))
+                .isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+    }
+
+    /** Set aside for another reason, and still it has to be saved. */
+    @Test
+    void newsOnTheWrongTopicWithAZeroCharacterIsAnsweredToo() {
+        String message = team11.tell(PartnerTopics.PAYOUT_STATUS, "booking.outcome.record",
+                CONFIRMED.formatted(outcomeId).replace("17-3f9a0b27c4e1", "17-\\u0000"));
+        assertRefused(message, "INVALID_REQUEST", "operation");
+        assertThat(savedAside(message)).startsWith("QUARANTINED");
+    }
+
     /** Review Focus 2: nothing is saved and nothing answered, so Team 11 sends it again and then it counts. */
     @Test
     void whenTheDatabaseFailsTheNextDeliveryIsApplied() {
@@ -414,6 +476,7 @@ class KafkaOutcomeTest {
         doReturn(true).when(outcomes).booking(any());
         team11.raw(PartnerTopics.BOOKING_OUTCOME, "not json");
         team11.raw(PartnerTopics.BOOKING_OUTCOME, "{\"schemaVersion\":\"1.0\"}");
+        team11.tell(PartnerTopics.BOOKING_OUTCOME, "booking.outcome.record", CONFIRMED.formatted("a"), "m\\u0000");
         String unknown = team11.tell(PartnerTopics.BOOKING_OUTCOME, "booking.surprise", "{}");
         String noData = booking("null");
         String good = booking(CONFIRMED.formatted(outcomeId));
