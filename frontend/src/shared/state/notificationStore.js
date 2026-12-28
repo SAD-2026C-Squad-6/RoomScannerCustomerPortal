@@ -24,11 +24,13 @@ export const useNotificationStore = create((set) => ({
   items: [],
   readTimes: {}, // notificationId → readAt, or null while unread
   unreadCount: 0,
-  isMembershipKnown: false, // did the last membership check work? Without it no event notice is shown
+  // Did the last membership check work? true, false, or null: not checked yet. Event notices are only shown with true.
+  // With false the bell doesn't take a new number either (refreshUnreadCount).
+  isMembershipKnown: null,
   eventsRemoved: 0, // how often removeEvents() ran: an answer that was asked for before it is out of date
   setUnreadCount: (unreadCount) => set({ unreadCount }), // the bell, before the inbox is opened
   setMembershipKnown: (isMembershipKnown) => set({ isMembershipKnown }),
-  clear: () => set({ items: [], readTimes: {}, unreadCount: 0, isMembershipKnown: false }),
+  clear: () => set({ items: [], readTimes: {}, unreadCount: 0, isMembershipKnown: null }),
   replaceAll: (notices, unreadCount) => set((state) => ({ ...keepRead(notices, state.readTimes), unreadCount })),
   addPushed: (notification) =>
     set((state) => {

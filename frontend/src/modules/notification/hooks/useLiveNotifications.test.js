@@ -379,10 +379,45 @@ describe('useLiveNotifications', () => {
       answerCount()
       await act(wait)
       expect(bellNumber()).toBe(0)
+    })
 
-      answerInbox([], 1) // a number that is asked for after that counts
-      push(notice('booking'))
-      await waitFor(() => expect(bellNumber()).toBe(1))
+    it('stay out of the bell until a check works again, also when a new booking notice comes in', async () => {
+      const hook = await startWithPremium()
+      onSync.mockResolvedValue(false)
+      answerInbox([notice('event', 'EVENT'), notice('booking')], 3) // the backend counts the hidden event notice too
+      await comeBackToTab()
+      expect(bellNumber()).toBe(0)
+      push(notice('booking-2'))
+      await act(wait)
+      expect(storeIds()).toEqual(['booking-2', 'booking'])
+      expect(toastIds(hook)).toEqual(['booking-2', 'booking'])
+      expect(bellNumber()).toBe(1) // only the new one, counted on this page
+
+      onSync.mockResolvedValue(true)
+      await comeBackToTab()
+      expect(bellNumber()).toBe(3)
+    })
+
+    it('stay out of the bell when the next check that works says that Premium has ended', async () => {
+      await startWithPremium()
+      onSync.mockResolvedValue(false)
+      await comeBackToTab()
+      onSync.mockImplementation(async () => {
+        setPremium(false)
+        return true
+      })
+      answerInbox([notice('booking')], 1) // without Premium, the backend doesn't count event notices
+      await comeBackToTab()
+      expect(storeIds()).toEqual(['booking'])
+      expect(bellNumber()).toBe(1)
+    })
+
+    it('do not hold back the number on the bell before the first check has answered', async () => {
+      answerInbox([], 2)
+      onSync.mockReturnValue(new Promise(() => {}))
+      start()
+      act(() => latest().onReady())
+      await waitFor(() => expect(bellNumber()).toBe(2))
     })
 
     it('wait for the first membership check after signing in', async () => {

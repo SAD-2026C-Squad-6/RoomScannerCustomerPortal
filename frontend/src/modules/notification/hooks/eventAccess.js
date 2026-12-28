@@ -35,7 +35,7 @@ function withTimeLimit(answer) {
 }
 
 // Runs the membership check (onSync) and remembers whether it worked. If not, the event notices and the old number on
-// the bell go away. The number is not asked again here: it would still count the event notices that we just took away.
+// the bell go away, and no new number is asked for until a check works: it would still count the hidden event notices.
 // Several checks can run at the same time. An answer counts unless a newer check has already answered, so a new check
 // never gives an older one more time. It only counts for the customer it was started for.
 export async function checkMembership(onSync) {
@@ -47,6 +47,8 @@ export async function checkMembership(onSync) {
   if (mine < latestAnswered) return
   latestAnswered = mine
   if (useAuthStore.getState().generation !== generation) return
-  useNotificationStore.getState().setMembershipKnown(hasWorked)
-  if (!hasWorked) useNotificationStore.getState().removeEvents()
+  const { isMembershipKnown: before, setMembershipKnown, removeEvents } = useNotificationStore.getState()
+  setMembershipKnown(hasWorked)
+  if (!hasWorked) removeEvents()
+  else if (before === false) refreshUnreadCount()
 }
