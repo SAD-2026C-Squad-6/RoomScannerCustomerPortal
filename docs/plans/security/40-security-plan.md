@@ -1,6 +1,8 @@
 # Security implementation plan — issue #40
 
-Status: **revised 14 December 2026** after [Edward’s review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/49#pullrequestreview-6319621437). Minh owns this design. Tai and Edward still need to check the revised plan before implementation.
+Status: **revised 14 December 2026** after [Edward’s review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/49#pullrequestreview-6319621437). Minh owns this design.
+
+> **Built (28 Dec 2026):** login, sessions, lockout, CSRF, rate limits and the access rules are on `dev` (#81–#83, #87, #96, #159); [account-security.md](../../setup/account-security.md) describes them. Google sign-in (#128, PR #100) and the live socket (#129, PR #101) are still drafts. Changed since this plan: there is no REST between the portals (22 Dec), so the parts about `X-Service-Auth` are gone. The words "proposed" and "pending" below are from 14 December.
 
 Card: [#40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/40). Related work: #26 backend skeleton, #29 dev identity, #41 Google SSO, #42 WebSocket, #27/#44 frontend authentication.
 
@@ -139,7 +141,7 @@ Do not support an accidental fallback accepting refresh credentials from either 
 
 Use Spring Security CSRF protection for browser writes, including login, refresh, logout and SSO ticket exchanges. Use `CookieCsrfTokenRepository.withHttpOnlyFalse()` with the compatible Spring SPA request handler. `GET /auth/csrf` forces the deferred token to load/save its host-only `XSRF-TOKEN` cookie; the FE reads that **plain cookie token** and sends `X-XSRF-TOKEN`. Do not copy a potentially XOR-masked request-attribute token into a header resolver expecting the plain value. This readable CSRF cookie is not the HttpOnly refresh credential. Bootstrap again after authentication/logout clears CSRF state; test the first subsequent write as well as a rejected mismatched token. Also validate exact allowed Origin on browser POSTs; reject absent/untrusted Origin for those routes. Same-origin deployment needs no broad CORS; where development CORS is required, allow exact origins and credentials, never wildcard credentials [E5].
 
-Scope CSRF/Origin by route and trust boundary: separately matched CP–PP REST ingress uses mandatory service authentication, never browser cookie authentication, and is exempt from browser CSRF/Origin checks. Stripe's exact webhook route is exempt and requires its raw-body signature. Unknown routes remain denied. Do not disable CSRF globally or let the presence of an arbitrary `X-Service-Auth` header bypass browser checks; the service-only matcher/allowlist belongs to #37.
+Scope CSRF/Origin by route and trust boundary: Stripe's exact webhook route is exempt and requires its raw-body signature. Unknown routes remain denied. Do not disable CSRF globally. The Provider Portal has no REST route (22 Dec).
 
 On page load, including return from Stripe: bootstrap CSRF, attempt one cookie refresh, then hydrate Auth state before protected route decisions. A refresh 401 during bootstrap sets anonymous state: keep public browsing usable and show login only for a protected destination, preserving a validated relative return route. A failed CSRF bootstrap or a guaranteed pre-commit 503 can show retryable unavailability without pretending credentials are invalid; public pages may still render, while protected identity remains unresolved. A **sent refresh with an unknown outcome** instead uses S6's fresh-sign-in recovery below, not blind replay. The HTTP interceptor never retries auth or SSO errors. The explicit logout operation below owns the only exception. Refresh once for an expired access token; do not refresh on 403 Premium/ownership rejection or 423 lockout.
 
@@ -168,7 +170,7 @@ These are backend routes, without the browser proxy's `/api` prefix. Policy defa
 | `POST /auth/refresh` | Valid refresh cookie and CSRF/origin; no current access token needed. |
 | `POST /auth/logout` | Current bearer or narrowly scoped revoked-family cleanup described above; CSRF/origin applies. |
 | `GET /cities`, `GET /search`, `GET /providers/{providerId}/rooms` | Public guest browsing (Tai accepted), with bounded parameters/ingress throttling; backend supplies partner credentials. Quotes/orders require CUSTOMER authentication. |
-| `GET /providers/{id}/rating-stats` | Keep the CUSTOMER bearer for the CP page, consistent with #36. Guests see rooms and “Sign in to see ratings”. Skip the ratings request until authenticated. PP uses its separate service authentication or Kafka. |
+| `GET /providers/{id}/rating-stats` | Keep the CUSTOMER bearer for the CP page, consistent with #36. Guests see rooms and “Sign in to see ratings”. Skip the ratings request until authenticated. PP asks over Kafka. |
 | `GET/PUT /customers/me`, `POST /customers/me/avatar` | CUSTOMER; own profile only. |
 | `POST /subscriptions`, `GET /subscriptions/me` | CUSTOMER; own subscription/purchase. Buying Premium must not require existing Premium. |
 | `GET /events`, `GET /events/favorites`, `POST /events/{id}/favorite` | CUSTOMER plus current Premium eligibility from the module interface. Favourites-list route accepted in #57; pending coordinated contract sync. |
@@ -179,13 +181,13 @@ These are backend routes, without the browser proxy's `/api` prefix. Policy defa
 | `GET /notifications`, `POST /notifications/{id}/read` | CUSTOMER, own inbox/notification only. |
 | `WS /ws/notifications` | No delivery before access-token authentication; fixed server-derived customer destination; reauthentication/expiry/logout policy in #42. Browser WebSocket cannot assume arbitrary Authorization headers. |
 | `POST /webhooks/stripe` | Stripe signature over raw body, replay/idempotency controls; neither customer bearer nor browser CSRF. |
-| `POST /booking-outcomes` (partner REST ingress) | Mandatory validated `X-Service-Auth`, contract schema/idempotency checks; no customer-cookie authority and no browser CSRF/Origin requirement. Kafka uses its separately authenticated consumer. |
+| `POST /auth/activation/resend` | No application bearer; browser CSRF/origin checks and a rate limit. The answer is the same whether the account exists or not (#159). |
 | Health endpoint from #26 | Minimal liveness can be public; detailed health, metrics, Swagger and other actuator routes restricted/disabled in deployment. |
 | Everything else | Deny until explicitly classified. |
 
 ### 8.1 Partner credentials and retry boundaries
 
-Team 11 provisions CP's Kafka SASL/SCRAM username/password, used **over TLS with broker hostname/certificate verification**. Supply those credentials and the REST `X-Service-Auth` secret through local ignored `.env` files or deployment environment/secret injection only. Commit placeholders in `.env.example`, never real credentials; redact them from configuration dumps, errors, tracing and logs. Keep them server-side, separate from CP JWE keys and customer sessions; never put them in frontend `VITE_*` variables. Topic permissions must allow each request handler to read requests and publish replies; the exact per-topic ACL agreement is tracked in #37/#38, not inferred from the obsolete own-request/own-reply shorthand.
+Team 11 provisions CP's Kafka SASL/SCRAM username/password, used **over TLS with broker hostname/certificate verification** once they turn it on (until then `SASL_PLAINTEXT` inside the Tailscale network, 28 Dec). Supply those credentials through local ignored `.env` files or deployment environment/secret injection only. Commit placeholders in `.env.example`, never real credentials; redact them from configuration dumps, errors, tracing and logs. Keep them server-side, separate from CP JWE keys and customer sessions; never put them in frontend `VITE_*` variables. Topic permissions must allow each request handler to read requests and publish replies; the exact per-topic ACL agreement is tracked in #37/#38, not inferred from the obsolete own-request/own-reply shorthand.
 
 Squad meeting #3 / agreement K3: wait **5 seconds** for a reply, then resend at most **3 times**, with waits **1, 3 and 9 seconds**, retaining the same `messageId` and `correlationId`. The receiver replays its stored reply instead of repeating work. After the final reply window, ordinary requests report partner unavailability and ignore late replies; event requests remain durable and are retried later. CP's on-screen search/room-list request stops waiting after the initial 5 seconds and returns `504 PARTNER_TIMEOUT`; this UI deadline does not rewrite the partner transport policy. The request coordinator owns terminal state and late-reply handling; no late result may write a completed HTTP response. Payment/booking ambiguity still follows its domain recovery protocol, never a fresh charge or booking with new identifiers. #37/#38 repeat the partner rule; internal outbox retry delays are a different policy.
 
@@ -222,13 +224,13 @@ Before calling #40 Done: Tai/Edward review the decisions; record their actual fe
 
 RoomScanner source snapshot: fetched `origin/dev` at `10f89a7` on 13 December 2026, including squad meeting #3, the accepted #58 Account/Profile addendum and #53 hosting proposal. The canonical contracts still need the coordinated changes described above.
 
-- [CP SRS v1.2 §2.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md): normative login requirements.
-- [Internal API contract §1–2 and endpoint index](../api-contract/Team12_API_Contract_Internal.md): wire behavior and lifetime defaults.
-- [Data dictionary §4, D9](../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): field names, storage and family lineage.
-- [Backend container](../diagram/m1_diagram/BE%20docs/CP-backend-container.md): Security/Account boundaries, Auth Redis and Premium separation.
-- [Sprint 2 re-plan](../meeting-minutes/sprint%20planning%20%232%20(05-12).md): scope, handoffs and refresh-storage question.
+- [CP SRS v1.2 §2.2](../../milestone%20requirement/CustomerPortalSRS_v1.2.md): normative login requirements.
+- [Internal API contract §1–2 and endpoint index](../../api-contract/Team12_API_Contract_Internal.md): wire behavior and lifetime defaults.
+- [Data dictionary §4, D9](../../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): field names, storage and family lineage.
+- [Backend container](../../diagram/m1_diagram/BE%20docs/CP-backend-container.md): Security/Account boundaries, Auth Redis and Premium separation.
+- [Sprint 2 re-plan](../../meeting-minutes/sprint%20planning%20%232%20(05-12).md): scope, handoffs and refresh-storage question.
 - Frontend sources rechecked on this `dev` snapshot: `frontend/src/shared/state/authStore.js` and `frontend/src/shared/http/httpClient.js`. They include generation-scoped refresh but still use the JSON refresh token. This inspection is not a fresh runtime test.
-- [Squad meeting #3](../meeting-minutes/squad%20meeting%20%233%20(11-12).md), [team decisions](../team-rules.md), and [accepted Account/Profile addendum](../archive/api-contract/Account-Profile-Addendum-Proposed.md).
+- [Squad meeting #3](../../meeting-minutes/squad%20meeting%20%233%20(11-12).md), [team decisions](../../team-rules.md), and [accepted Account/Profile addendum](../../archive/api-contract/Account-Profile-Addendum-Proposed.md).
 
 External sources consulted 11 December 2026; Spring CSRF and RFC 9700 rechecked 13 December. Recommendations above are CP design choices, not claims that these sources prescribe our exact schema:
 

@@ -330,7 +330,7 @@ object-store-init:
 
 The backend uses a partner stub, so the normal `docker compose up` starts no Kafka. For work on the link to the
 Provider Portal, set `CP_KAFKA_ENABLED=true` in `infra/.env` and start the local broker with
-`docker compose --profile kafka up -d`. The joint test uses Team 11's broker instead (#38); its settings are in
+`docker compose --profile kafka up -d`. The joint test and the demo use Team 11's broker instead, over Tailscale (#38); its settings are in
 [.env.example](../../infra/.env.example), and a certificate for `SASL_SSL` goes into
 [infra/certs](../../infra/certs/README.md).
 
@@ -376,6 +376,8 @@ curl http://127.0.0.1:8099/fake/state           # the modes and what it has save
 - **Misbehaving on purpose:** `curl -X POST "http://127.0.0.1:8099/fake/mode?reply=slow"`. `reply` is `normal`,
   `slow` (7 s, past CP's 5 s wait), `silent`, `drop-first` (answers only the resend) or `lose-first-reply`;
   also `replyTwice=true` and `emptyResults=on`. At start-up: `FAKE_PP_REPLY` and friends in `infra/.env`.
+- **CP reads outcomes and return payouts once PR #152 is merged.** Until then a paid booking keeps waiting for approval, and
+  the fake keeps sending. `event.notification` is read with #132.
 - **What it sends by itself (#119):** 10 s after `booking.create` the receptionist confirms (`booking.outcome`,
   version 2). With `?receptionist=reject` it cancels instead, and the return payout follows on `payout.status`
   (PENDING, then SUCCEEDED 5 s later; `?payout=fail` makes it FAILED). A customer's cancel and a refused paid order
@@ -393,7 +395,7 @@ curl http://127.0.0.1:8099/fake/state           # the modes and what it has save
   the producer or in `spring.kafka.properties`), any Kafka login setting or the
   consumer groups `sea-cp` / `sea-pp`.
 - **Its memory is lost on restart.** Restart the fake only together with a fresh broker (plan
-  [39-fake-pp-responder-plan.md](../infra/39-fake-pp-responder-plan.md) §1.2); restarting the CP backend is fine.
+  [39-fake-pp-responder-plan.md](../plans/infra/39-fake-pp-responder-plan.md) §1.2); restarting the CP backend is fine.
 
 ---
 
@@ -455,6 +457,7 @@ including avatars and sessions. Back up needed data before a reset, then rebuild
 | `docker compose stop` / `start` | Pause or resume; nothing is deleted |
 | `docker compose down` | Remove the containers; **data is kept** in volumes |
 | `docker compose down -v` | Remove the containers **and wipe all data** (fresh start) |
+| `docker compose --profile fake-pp down` | Like `down`, also for the local Kafka and the fake Provider Portal. Without the profile those two stay. Add `-v` to wipe their data too |
 | `docker compose pull` | Download newer versions of the images |
 | `docker compose config --quiet` | Validate configuration without printing secrets |
 

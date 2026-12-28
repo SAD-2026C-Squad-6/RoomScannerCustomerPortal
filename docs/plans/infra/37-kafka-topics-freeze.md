@@ -7,8 +7,8 @@ details in chat on 28 Dec. Four points still wait for their Booking service ([§
 
 | Looking for | Read |
 |---|---|
-| What the two teams agreed, in plain words | [`team11-agreements.md`](../team11-agreements.md), parts 1 to 3 |
-| The exact message format and rules, as in our contract | [`Team12_API_Shared_Rules.md`](../api-contract/Team12_API_Shared_Rules.md), parts 1 to 4 |
+| What the two teams agreed, in plain words | [`team11-agreements.md`](../../team11-agreements.md), parts 1 to 3 |
+| The exact message format and rules, as in our contract | [`Team12_API_Shared_Rules.md`](../../api-contract/Team12_API_Shared_Rules.md), parts 1 to 4 |
 | The broker, the joint test and the evidence to keep | [`38-kafka-hosting-plan.md`](38-kafka-hosting-plan.md) (#38) |
 | Our local broker and the fake Provider Portal | [`39-fake-pp-responder-plan.md`](39-fake-pp-responder-plan.md) (#39) |
 
@@ -86,7 +86,7 @@ The backend reads all of them from the environment (`cp.kafka.*` in `application
 | `KAFKA_CA_FILE` | empty | path of Team 11's certificate, only with `SASL_SSL` |
 | `KAFKA_CONSUMER_GROUP` | `sea-cp-local` | `sea-cp`, or a name starting with `sea-cp.` |
 
-- **Rating answers also need the `reviews` profile** of the backend. [The full setup](../setup/full-stack.md) switches it on together with
+- **Rating answers also need the `reviews` profile** of the backend. [The full setup](../../setup/full-stack.md) switches it on together with
   Kafka.
 - Moving to TLS changes settings only, no code.
 - **The backend checks these at start-up** and stops with a clear message when they don't fit together: for example the shared group
@@ -265,7 +265,7 @@ cancel and for the review check, `providerId` for a provider's rooms.
 **Ratings** (`rating.stats.get`): `commentsLimit` is 1 to 20 (default 20), and the answer has the `commentsCursor` of the next page. If
 a review changed between two pages, the answer is `COMMENTS_CHANGED`, and Team 11 starts again from page one.
 
-All fields and rules: [External contract](../api-contract/Team12_API_Contract_External.md).
+All fields and rules: [External contract](../../api-contract/Team12_API_Contract_External.md).
 
 ---
 
@@ -283,7 +283,7 @@ All fields and rules: [External contract](../api-contract/Team12_API_Contract_Ex
 | REST stays possible, with the shared header | No REST between the portals (booking outcomes: not confirmed yet) |
 | Connect over the local network | Connect over Tailscale (28 Dec) |
 
-**Still open with Team 11** (part 10 of the [agreements note](../team11-agreements.md#10-still-open)):
+**Still open with Team 11** (part 10 of the [agreements note](../../team11-agreements.md#10-still-open)):
 
 - from their Booking service: the names and dates in a quote answer (question 1), booking outcomes and payouts only over Kafka
   (question 4), which fields come back when a customer may not review (question 5), and every field in the two outcome messages

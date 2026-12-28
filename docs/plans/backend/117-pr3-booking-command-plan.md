@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Cards:** #117 and #79, last part · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Due:** Mon 28 Dec
-**Status:** D1 – D6 approved by Tài and built on 25 Dec. Minh's review of 25 Dec is worked in (26 Dec); waiting for a second look.
+**Status:** D1 – D6 approved by Tài and built on 25 Dec. Minh's review of 25 Dec is worked in (26 Dec). Merged on 27 Dec (PR #151).
 
 **Goal:** a paid booking always reaches Team 11 exactly once, also after a lost message or a restart, and the order shows their answer.
 
@@ -11,7 +11,7 @@
 
 **Tech stack:** Spring Boot 4.2, Java 25, Spring Kafka, `JdbcClient`, PostgreSQL and Kafka in Testcontainers, JUnit 5.
 
-**Spec:** `Team12_API_Contract_External.md` "Resend and repeats", 7c and the error codes (contract lock 2, PR #116); `docs/infra/37-kafka-topics-freeze.md` §7 (PR #66).
+**Spec:** `Team12_API_Contract_External.md` "Resend and repeats", 7c and the error codes (contract lock 2, PR #116); `docs/plans/infra/37-kafka-topics-freeze.md` §7 (PR #66).
 
 **Built on:** PR #150 (Stripe) and PR #149 (Kafka questions). It merges after both.
 

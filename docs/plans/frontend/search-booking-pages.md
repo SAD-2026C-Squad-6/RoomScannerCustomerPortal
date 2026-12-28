@@ -58,7 +58,7 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | Hook | **useBookingForm** | Form values and input rules; no API call | BookingPanel |
 | Hook | **useBookingQuote** | Requests the quote; **writes the booking draft** | BookingPanel |
 | Hook | **useCountdown** | Seconds left of the price hold | BookingPanel |
-| Hook | **useMyBookings** | Loads the groups; reloads on a booking notification | BookingTable |
+| Hook | **useMyBookings** | Loads the groups; will reload on a booking notification once live notices are merged (#130, PR #171) | BookingTable |
 | Hook | **useCancelBooking** | Sends the cancellation, keeps the exact error | BookingCard |
 | Hook | **useBookingDetails** | Loads one booking | BookingDetail |
 | Service | **bookingQuoteService** | `POST /orders` | useBookingQuote |
@@ -129,7 +129,7 @@ GET /search?cityId=VN-HCM&checkIn=2027-01-15&checkOut=2027-01-18&pageSize=20
 → 200 { providers: [{ providerId, name, logoUrl, type, overallRating, amenities[], roomTypes[],
                       roomSummaries: [{ roomId, roomType, quantityAvailable, pricePerNight }] }],
         nextCursor }
-→ 504 PARTNER_TIMEOUT
+→ 504 PARTNER_TIMEOUT · 502 PARTNER_UNAVAILABLE
 ```
 
 | Field | Sent | From |
@@ -159,7 +159,7 @@ GET /search?cityId=VN-HCM&checkIn=2027-01-15&checkOut=2027-01-18&pageSize=20
 GET /providers/{providerId}/rooms?cityId=AU-SYD&checkIn=2027-01-15&checkOut=2027-01-18&pageSize=20&amenities=KITCHEN
 → 200 { rooms: [{ roomId, branchId, name, quantityAvailable, pricePerNight, images[], amenities[],
                   premiumDiscount: { packageId, name, type, value, currency, effectiveUntil } | null }] }
-→ 504 PARTNER_TIMEOUT
+→ 504 PARTNER_TIMEOUT · 502 PARTNER_UNAVAILABLE · 404 NOT_FOUND (unknown hotel, or none of its rooms is for sale)
 
 GET /providers/{providerId}/rating-stats?commentsCursor=…
 → 200 { providerId, overall: { average, count },
@@ -260,7 +260,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Past | **View**; a reviewed booking also has a "Reviewed" label |
 
 - `202` only means PP has been asked. The page loads the list again: the row shows "Cancellation requested" and the
-  booking keeps its status until PP answers. The result arrives as a notification, which reloads the list once more.
+  booking keeps its status until PP answers. The result arrives as a notification; until live notices are merged (#130), it shows after a reload.
 - **`cancellationStatus`** (7f) keeps the row right after leaving the page or a reload: `REQUESTED` shows "Cancellation
   requested" and the disabled **Pending** button; `REJECTED` (PP refused) adds "The hotel refused the cancellation. The
   booking stays as it is." under the room; `null` shows the booking as usual.
@@ -331,7 +331,8 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 | …then open Search and come back | `cancellationStatus: "REQUESTED"` | Still "Cancellation requested" (until the page is reloaded) |
 | My bookings: cancel **Yarra Laneway Inn** | `409 CANCELLATION_WINDOW_CLOSED` | Stay has started |
 
-- **Sign in first** to see ratings and reviews. Any email and password work, except `locked@example.com`.
+- **Sign in first** to see ratings and reviews: `liv.parker@example.com` with the password `Str0ng!pass`. The other mock accounts are in
+  `mocks/handlers/auth.js`.
 - **Circular Quay Hotel** answers `COMMENTS_CHANGED` every time after its first 40 reviews, so it never shows more than 40 of
   its 175. Use **Harborview Hostel** to page through all reviews. The case is in `provider.js`.
 - The search mock applies the filter rule in §3.1, but not PP's scoring.
@@ -357,7 +358,7 @@ and the states above.
 - **Provider type filter.** Added because the contract has `providerTypes`. Confirmed by Edward (PR #61).
 - **View on every booking.** The wireframe has no **View** on Not Reviewed and reviewed bookings. Customers may want to
   look up any earlier booking, for example a cancelled one to book again.
-- **Service filter:** seven services, as agreed with Team 11 (squad meeting #3). The wireframe shows only the first four.
+- **Service filter:** four services: free WiFi, kitchen, washing machine and pets allowed. Team 11 supports only these.
 - **Feedback options.** The labels are the contract's 18 options, so some texts differ from the wireframe. Every option that
   a customer chose is shown with its count and percentage, e.g. "77 (60%)", not only two (CP-RATING-M03, team notes).
 - **Premium discount** on the room page: not on the wireframe, but the contract sends it and `CP-frontend-container.md` asks
@@ -376,7 +377,7 @@ and the states above.
 | 4 | Where does the room description come from? | It is on the wireframe, not in the contract. The page shows it only when the answer has a `description` |
 | 5 | How do we reach rooms after the first 20? | The room list accepts `cursor` but returns no `nextCursor`, and there is no call for one room |
 | 6 | Can `GET /orders/{orderId}` return `adults` and `children`? | The details modal on the wireframe shows the guests. The row is hidden until the backend sends them |
-| 7 | Are lists in the query string comma separated (`roomTypes=BUNK,DOUBLE`)? | We send them this way; the contract shows only one value per list |
+| 7 | Are lists in the query string comma separated (`roomTypes=BUNK,DOUBLE`)? | **Yes**: the contract accepts commas, and also a repeated name |
 | 8 | Does `comments` also contain reviews with stars but no text? | If not, the window can stop at, for example, "Showing 100 of 128 reviews" |
 
 ---
