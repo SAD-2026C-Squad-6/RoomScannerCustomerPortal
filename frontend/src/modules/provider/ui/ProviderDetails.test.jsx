@@ -270,4 +270,19 @@ describe('ProviderDetails', () => {
     expect(await dialog.findByText('Showing 40 of 128 reviews, newest first')).toBeTruthy()
     expect(dialog.queryByText(/reviews have changed/)).toBeNull()
   })
+
+  it('no longer says that the reviews changed when the window is closed and opened again', async () => {
+    // This hotel's mock answers COMMENTS_CHANGED after 40 reviews.
+    renderProvider('mock-circular-quay-hotel')
+    fireEvent.click(await screen.findByRole('button', { name: 'See all reviews' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Load more reviews' }))
+    expect(await screen.findByText(/^Showing 40 of/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Load more reviews' }))
+    expect(await screen.findByText(/reviews have changed/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'See all reviews' }))
+    expect(screen.getByText(/^Showing 20 of/)).toBeTruthy()
+    expect(screen.queryByText(/reviews have changed/)).toBeNull()
+  })
 })
