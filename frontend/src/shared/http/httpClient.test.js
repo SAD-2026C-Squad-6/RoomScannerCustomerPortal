@@ -239,6 +239,10 @@ describe('cookie session (#40)', () => {
 
     it.each([
       ['clicks a button', () => button.click()],
+      ['clicks a button in a dialog', () => {
+        button.addEventListener('click', (event) => event.stopPropagation())
+        button.click()
+      }],
       ['uses the back button of the browser', () => window.dispatchEvent(new PopStateEvent('popstate'))],
     ])('asks once more when the customer %s', async (_, act) => {
       waitOver()

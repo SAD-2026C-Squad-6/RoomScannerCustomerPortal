@@ -19,7 +19,7 @@ export function hideEvents() {
 let latestCheck = 0
 
 // Runs the membership check (onSync) and remembers whether it worked. If not, the event notices and the old number on
-// the bell go away. The number is not asked again: if the sign-in service was busy, that would ask it for a new token again.
+// the bell go away. The number is not asked again here: it would still count the event notices that we just took away.
 // Only the newest check counts, and only for the customer it was started for.
 export async function checkMembership(onSync) {
   const mine = ++latestCheck

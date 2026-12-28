@@ -69,8 +69,8 @@ function allowNewTry(event) {
   if (event.type === 'click' && !event.target.closest('a, button')) return
   if (refused && Date.now() >= refused.waitUntil) refused = null
 }
-window.addEventListener('click', allowNewTry, true) // true: before the button's own onClick sends its request
-window.addEventListener('popstate', allowNewTry, true)
+window.addEventListener('click', allowNewTry, true) // true: also a click in a dialog, which stops its clicks from going further
+window.addEventListener('popstate', allowNewTry)
 
 // Several requests can fail with 401 at the same moment; they all wait for one refresh of their session.
 let inFlight = null // { generation, promise }
