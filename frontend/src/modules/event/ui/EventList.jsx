@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
+import { byHand } from '../../../shared/http/session'
 import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useEventFilters } from '../hooks/useEventFilters'
 import { useEvents } from '../hooks/useEvents'
@@ -81,7 +82,7 @@ export function EventList({ onPremiumRequired }) {
               </ul>
               {list.errorMessage && <p role="alert" className="m-0 text-center text-danger">{list.errorMessage}</p>}
               {list.hasMore && (
-                <Button variant="secondary" className="self-center" onClick={list.loadMore} disabled={list.isLoadingMore}>
+                <Button variant="secondary" className="self-center" onClick={byHand(list.loadMore)} disabled={list.isLoadingMore}>
                   {list.isLoadingMore ? 'Loading more events…' : 'Load more'}
                 </Button>
               )}

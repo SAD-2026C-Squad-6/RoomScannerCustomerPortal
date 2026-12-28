@@ -60,18 +60,19 @@ function refusedError() {
 // id no longer fits.
 export const refusalToRetry = () => (refused && Date.now() >= refused.waitUntil ? refused.id : null)
 
-// Is the browser handling a click or a changed field right now? A request sent in that moment is the customer's own try.
-// A click that sends nothing (closing a toast) allows nothing, and neither do timers and the live connection.
-let isCustomerActing = false
-function noteAction() {
-  isCustomerActing = true
-  setTimeout(() => { isCustomerActing = false }, 0) // after the page has handled the event and sent its requests
+// For a button that reads something again ("Try again", "Check again", "Load more"): onClick={byHand(reload)}.
+// Only these buttons say that the customer tries again. Any other click, such as opening a page, doesn't count.
+let isTryingByHand = false
+export const byHand = (action) => (...args) => {
+  isTryingByHand = true
+  // Not right after action(): most hooks send their request in an effect, a moment after the click.
+  setTimeout(() => { isTryingByHand = false }, 0)
+  return action(...args)
 }
-window.addEventListener('click', noteAction, true) // true: also in a dialog, which stops its clicks from going further
-window.addEventListener('change', noteAction, true)
 
-// The same id for a request that is being sent now, or null when it goes out by itself.
-export const refusalToRetryNow = () => (isCustomerActing ? refusalToRetry() : null)
+// The same id for a request that is being sent now, or null when it goes out by itself. A request that changes something
+// (Save, Cancel booking) is only ever sent by the customer, so it always counts.
+export const refusalToRetryNow = (method) => (method !== 'get' || isTryingByHand ? refusalToRetry() : null)
 
 // One refresh from the cookie. Call it only inside the session queue.
 // The check for a busy service is here, where the refresh is sent, so a call that waited in the queue can't skip it.

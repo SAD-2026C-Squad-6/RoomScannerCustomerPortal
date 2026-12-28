@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ROUTES, toEditReview } from '../../../shared/config/routes'
+import { byHand } from '../../../shared/http/session'
 import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useMyReviews } from '../hooks/useMyReviews'
 import { DeleteReviewDialog } from './my-reviews/DeleteReviewDialog'
@@ -50,7 +51,7 @@ export function MyReviews() {
           </ul>
           {list.errorMessage && <p role="alert" className="m-0 text-center text-danger">{list.errorMessage}</p>}
           {list.hasMore && (
-            <Button variant="secondary" className="self-center" onClick={list.loadMore} disabled={list.isLoadingMore}>
+            <Button variant="secondary" className="self-center" onClick={byHand(list.loadMore)} disabled={list.isLoadingMore}>
               {list.isLoadingMore ? 'Loading more reviews…' : 'Load more'}
             </Button>
           )}

@@ -118,7 +118,7 @@ and the return from Stripe. Built in Sprint 3 (#82, #87):
   header is added by itself. `GET /auth/csrf` again after sign in, Google sign in and sign out.
 - Login, logout, Google sign in and refresh go through **one queue**, so they never overlap. One browser tab is
   supported in Sprint 3.
-- A refresh with no answer (network error) means "sign in again" instead of a retry; `503 AUTH_DEPENDENCY_UNAVAILABLE` and `429 AUTH_RATE_LIMITED` (#82: refused before the cookie is used) keep the session. Neither is sent again by itself: every request, sign-out and the live connection get the same error with the time that is left, until there is a new token or another session. Only the customer may try again, after `429` once `Retry-After` is over: with **Sign out**, or with a request sent directly by their click or changed field (**Try again**, **Save**). A click that sends nothing, or opening another page, doesn't count.
+- A refresh with no answer (network error) means "sign in again" instead of a retry; `503 AUTH_DEPENDENCY_UNAVAILABLE` and `429 AUTH_RATE_LIMITED` (#82: refused before the cookie is used) keep the session. Neither is sent again by itself: every request, sign-out and the live connection get the same error with the time that is left, until there is a new token or another session. Only the customer may try again, after `429` once `Retry-After` is over: with **Sign out**, with a request that changes something (**Save**), or with a button that reads again (**Try again**, **Check again**, **Load more**; `byHand` in `session.js`). Any other click, such as opening another page, doesn't count.
 
 The pages above do not change.
 
