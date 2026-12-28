@@ -359,6 +359,32 @@ describe('useLiveNotifications', () => {
       expect(toastIds(hook)).toEqual(['booking'])
     })
 
+    it('stay out of the bell when its number was asked for before the check failed', async () => {
+      const page = (items, total) => HttpResponse.json({ items, nextCursor: null, total })
+      let answerCount
+      server.use(
+        http.get('*/api/notifications', async ({ request }) => {
+          if (!new URL(request.url).searchParams.has('unreadOnly')) return page([notice('event', 'EVENT'), notice('booking')], 2)
+          await new Promise((resolve) => (answerCount = resolve))
+          return page([], 2)
+        }),
+      )
+      setPremium(true)
+      onSync.mockResolvedValue(false)
+      start()
+      act(() => latest().onReady())
+      await act(wait)
+      expect(storeIds()).toEqual(['booking'])
+      expect(bellNumber()).toBe(0)
+      answerCount()
+      await act(wait)
+      expect(bellNumber()).toBe(0)
+
+      answerInbox([], 1) // a number that is asked for after that counts
+      push(notice('booking'))
+      await waitFor(() => expect(bellNumber()).toBe(1))
+    })
+
     it('wait for the first membership check after signing in', async () => {
       answerInbox([], 1)
       let answerCheck
