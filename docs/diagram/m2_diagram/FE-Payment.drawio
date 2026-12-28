@@ -1,0 +1,254 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="m2-fe-payment-module" name="FE Payment module">
+    <mxGraphModel dx="2107" dy="994" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="nb7toHiC28z2bHq_XqvR-1" parent="1" style="rounded=1;arcSize=4;dashed=1;dashPattern=8 6;fillColor=none;strokeColor=#2E6295;fontColor=#2E6295;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;html=1;fontSize=12;strokeWidth=2;" value="&lt;b&gt;CUSTOMER PORTAL FRONTEND&lt;/b&gt;&lt;br&gt;Web application, container boundary&lt;br&gt;[Container: React 19 · Vite 8 · Tailwind CSS 4]" vertex="1">
+          <mxGeometry height="810" width="1430" x="750" y="720" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-2" parent="1" style="rounded=0;dashed=1;fillColor=none;strokeColor=#2E6295;fontColor=#2E6295;align=left;verticalAlign=top;spacingLeft=14;spacingTop=8;html=1;fontSize=12;strokeWidth=2;" value="&lt;b&gt;PAYMENT MODULE&lt;/b&gt;&lt;br&gt;modules/payment/" vertex="1">
+          <mxGeometry height="560" width="740" x="1060" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-3" parent="1" style="text;html=1;fontColor=#2E6295;fontStyle=1;align=left;fontSize=11;" value="UI" vertex="1">
+          <mxGeometry height="20" width="60" x="1090" y="804" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-4" parent="1" style="text;html=1;fontColor=#2E6295;fontStyle=1;align=left;fontSize=11;" value="HOOK" vertex="1">
+          <mxGeometry height="20" width="80" x="1090" y="986" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-5" parent="1" style="text;html=1;fontColor=#2E6295;fontStyle=1;align=left;fontSize=11;" value="SERVICE" vertex="1">
+          <mxGeometry height="20" width="100" x="1090" y="1166" as="geometry" />
+        </mxCell>
+        <object label="&lt;b&gt;Pages&lt;/b&gt;&lt;br&gt;[Related component group]&lt;br&gt;Payment, payment result and&lt;br&gt;Premium checkout pages" tooltip="PaymentPage and PremiumCheckoutPage show PaymentCheckout; PaymentResultPage shows PaymentResult. The Premium result page shows PremiumResult from the Membership module." id="nb7toHiC28z2bHq_XqvR-6">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F0FA;strokeColor=#2E6295;fontColor=#000000;fontSize=12;" vertex="1">
+            <mxGeometry height="100" width="200" x="780" y="830" as="geometry" />
+          </mxCell>
+        </object>
+        <object label="&lt;b&gt;Membership module&lt;/b&gt;&lt;br&gt;[Feature module]&lt;br&gt;Premium plan (USD 100),&lt;br&gt;Premium result page" tooltip="Exports PREMIUM_PLAN. PremiumResult and usePremiumStatus show how the Premium payment ended." id="nb7toHiC28z2bHq_XqvR-7">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
+            <mxGeometry height="100" width="200" x="780" y="1010" as="geometry" />
+          </mxCell>
+        </object>
+        <object label="&lt;b&gt;PaymentCheckout&lt;/b&gt;&lt;br&gt;[UI: React (JSX), Tailwind CSS]&lt;br&gt;What you pay, pay button&lt;br&gt;With OrderSummary and CheckoutError" tooltip="One checkout for a booking and for Premium. For a booking it reads the draft from shared state." id="nb7toHiC28z2bHq_XqvR-8">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
+            <mxGeometry height="100" width="320" x="1090" y="830" as="geometry" />
+          </mxCell>
+        </object>
+        <object label="&lt;b&gt;usePaymentCheckout&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Starts the payment, sends the browser to Stripe,&lt;br&gt;explains each error" tooltip="Without an orderId it buys Premium. The idempotency key is saved before the call, so a lost answer can be asked for again with the same key." id="nb7toHiC28z2bHq_XqvR-9">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
+            <mxGeometry height="100" width="320" x="1090" y="1010" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" value="&lt;b&gt;paymentCheckoutService&lt;/b&gt;&lt;br&gt;[API service: JavaScript]&lt;br&gt;POST /payments,&lt;br&gt;POST /subscriptions" vertex="1">
+          <mxGeometry height="100" width="210" x="1090" y="1190" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" value="&lt;b&gt;PaymentResult&lt;/b&gt;&lt;br&gt;[UI: React (JSX), Tailwind CSS]&lt;br&gt;Paid, processing, failed with the cause&lt;br&gt;With OrderSummary and CheckoutError" vertex="1">
+          <mxGeometry height="100" width="320" x="1450" y="830" as="geometry" />
+        </mxCell>
+        <object label="&lt;b&gt;usePaymentStatus&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Asks for the order until it is settled" tooltip="Reads the orderId from the URL and asks again with usePolling. Coming back from Stripe is never proof of payment; only the backend's answer counts." id="nb7toHiC28z2bHq_XqvR-12">
+          <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
+            <mxGeometry height="100" width="320" x="1450" y="1010" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-13" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" value="&lt;b&gt;paymentStatusService&lt;/b&gt;&lt;br&gt;[API service: JavaScript]&lt;br&gt;GET /orders/{orderId}" vertex="1">
+          <mxGeometry height="100" width="210" x="1560" y="1190" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B3D4F0;strokeColor=#2E6295;fontColor=#1F1F1F;fontSize=12;" value="&lt;b&gt;Common UI and helpers&lt;/b&gt;&lt;br&gt;[shared/ui · hooks · format]&lt;br&gt;Button, ResultStatePanel,&lt;br&gt;usePolling, money and dates" vertex="1">
+          <mxGeometry height="100" width="210" x="1940" y="830" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B3D4F0;strokeColor=#2E6295;fontColor=#1F1F1F;fontSize=12;" value="&lt;b&gt;Shared state&lt;/b&gt;&lt;br&gt;[Zustand stores]&lt;br&gt;bookingDraft,&lt;br&gt;premiumPurchase" vertex="1">
+          <mxGeometry height="100" width="210" x="1940" y="1010" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-16" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B3D4F0;strokeColor=#2E6295;fontColor=#1F1F1F;fontSize=12;" value="&lt;b&gt;URL configs&lt;/b&gt;&lt;br&gt;[Supporting module]&lt;br&gt;API paths, routes" vertex="1">
+          <mxGeometry height="100" width="145" x="1090" y="1360" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-17" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#B3D4F0;strokeColor=#2E6295;fontColor=#1F1F1F;fontSize=12;" value="&lt;b&gt;HTTP library&lt;/b&gt;&lt;br&gt;[Axios]&lt;br&gt;Sends HTTPS / JSON with token, refreshes the token" vertex="1">
+          <mxGeometry height="100" width="365" x="1255" y="1360" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-18" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" value="&lt;b&gt;Stripe&lt;/b&gt;&lt;br&gt;[External payment sandbox]&lt;br&gt;Hosted checkout page" vertex="1">
+          <mxGeometry height="100" width="260" x="910" y="1570" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-19" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;strokeColor=#6B6B6B;fontColor=#ffffff;fontSize=12;" value="&lt;b&gt;Customer Portal backend&lt;/b&gt;&lt;br&gt;[Container: Spring Boot 4.2 / Java 25]&lt;br&gt;REST API" vertex="1">
+          <mxGeometry height="100" width="300" x="1320" y="1570" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-20" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#999999;fontColor=#2C2C2A;fontSize=11;spacing=8;" value="Notes: (1) The Premium result page belongs to Membership. (2) The booking goes to the Provider Portal only after a successful payment. (3) When a payment fails, the page shows the exact cause and Try again starts a new payment for the same order. (4) All amounts are in USD." vertex="1">
+          <mxGeometry height="132" width="290" x="1860" y="1360" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-21" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;" target="nb7toHiC28z2bHq_XqvR-8" value="Composes">
+          <mxGeometry relative="1" x="-0.0909" y="10" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-22" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="nb7toHiC28z2bHq_XqvR-7" value="Reads the plan">
+          <mxGeometry relative="1" x="-0.0909" y="10" as="geometry">
+            </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-23" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;" target="nb7toHiC28z2bHq_XqvR-9" value="Uses">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-24" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;" target="nb7toHiC28z2bHq_XqvR-12" value="Uses">
+          <mxGeometry relative="1" as="geometry" x="-0.55" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-25" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0.328;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="nb7toHiC28z2bHq_XqvR-10" value="Calls API service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-26" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0.672;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="nb7toHiC28z2bHq_XqvR-13" value="Calls API service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-27" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;jumpStyle=arc;entryX=0.523;entryY=0.012;entryDx=0;entryDy=0;entryPerimeter=0;" target="nb7toHiC28z2bHq_XqvR-15" value="Reads the draft, saves the Premium purchase">
+          <mxGeometry relative="1" x="0.0895" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1359" y="965" />
+              <mxPoint x="2049.8" y="965" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-28" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;dashed=1;" target="nb7toHiC28z2bHq_XqvR-15" value="Clears the draft&lt;br&gt;when paid">
+          <mxGeometry relative="1" x="0.0588" y="10" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-29" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;dashed=1;" target="nb7toHiC28z2bHq_XqvR-14" value="Uses UI and polling">
+          <mxGeometry relative="1" x="0.0588" y="10" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-30" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-10" style="rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;dashed=1;exitPerimeter=0;exitX=0.286;exitY=1;exitDx=0;exitDy=0;entryX=0.414;entryY=0;entryDx=0;entryDy=0;" target="nb7toHiC28z2bHq_XqvR-16" value="Reads API paths">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-31" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0.9286;exitY=1;exitDx=0;exitDy=0;entryX=0.0822;entryY=0;entryDx=0;entryDy=0;" target="nb7toHiC28z2bHq_XqvR-17" value="Uses transport">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-32" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0.143;exitY=1;exitDx=0;exitDy=0;entryX=0.918;entryY=0;entryDx=0;entryDy=0;" target="nb7toHiC28z2bHq_XqvR-17" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-33" connectable="0" parent="nb7toHiC28z2bHq_XqvR-32" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;fontColor=#2E6295;" value="Uses transport" vertex="1">
+          <mxGeometry relative="1" x="-0.2048" y="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-34" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0;exitY=0.5;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="nb7toHiC28z2bHq_XqvR-18" value="Browser goes to Stripe&lt;br&gt;(checkoutUrl)">
+          <mxGeometry relative="1" x="0.6316" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1040" y="1240" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-35" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0.589;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="nb7toHiC28z2bHq_XqvR-19" value="REST, HTTPS / JSON with token">
+          <mxGeometry relative="1" x="-0.2381" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-36" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-19" style="rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;dashed=1;exitX=0.008;exitY=0.261;entryX=1;entryY=0.25;exitDx=0;exitDy=0;exitPerimeter=0;" target="nb7toHiC28z2bHq_XqvR-18" value="Creates checkout session">
+          <mxGeometry relative="1" x="-0.0484" y="-16" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="nb7toHiC28z2bHq_XqvR-37" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-18" style="rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;dashed=1;exitX=1.009;exitY=0.631;entryX=0.002;entryY=0.634;exitDx=0;exitDy=0;exitPerimeter=0;entryDx=0;entryDy=0;entryPerimeter=0;" target="nb7toHiC28z2bHq_XqvR-19" value="Sends payment webhook">
+          <mxGeometry relative="1" x="0.0293" y="-17" as="geometry">
+            <mxPoint as="offset" />
+            <mxPoint x="1170" y="1660" as="sourcePoint" />
+            <mxPoint x="1320" y="1650" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="fep-title" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=24;fontStyle=1;spacing=0;connectable=0;fontColor=#172B4D;" value="RoomScanner | Customer Portal frontend — component diagram: Payment module (Milestone 2)" vertex="1">
+          <mxGeometry height="40" width="1430" x="750" y="658" as="geometry" />
+        </mxCell>
+        <mxCell id="fep-key" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Arial;fontSize=13;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="&lt;b&gt;Key:&lt;/b&gt; Dark blue = Payment module components and the Membership module · Pale blue = Pages · Light blue = shared parts (src/shared) · Yellow = external system · Grey = Customer Portal backend · Dashed outlines = frontend and module boundaries · Solid arrows = main calls and the browser redirects · Dashed arrows = supporting calls (UI kit, configuration, clearing the draft) and the backend ↔ Stripe calls. A tag on a service shows the state of the backend endpoint it calls; until that endpoint is merged, the pages run on mock data." vertex="1">
+          <mxGeometry height="60" width="1430" x="750" y="1700" as="geometry" />
+        </mxCell>
+        <object label="&lt;b&gt;paymentAttempt&lt;/b&gt;&lt;br&gt;[Browser sessionStorage]&lt;br&gt;Keeps the idempotency key&lt;br&gt;of each payment" tooltip="The same key opens the same Stripe page, so nothing is paid twice. Cleared when the session changes." id="m2-attempt">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+            <mxGeometry x="1325" y="1190" width="210" height="100" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitDx=0;exitDy=0;entryDx=0;entryDy=0;exitX=0.875;exitY=1;entryX=0.214;entryY=0;" edge="1" source="nb7toHiC28z2bHq_XqvR-9" target="m2-attempt" parent="1" id="m2-pc-at" value="Saves key">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitDx=0;exitDy=0;entryDx=0;entryDy=0;exitX=0.125;exitY=1;entryX=0.786;entryY=0;" edge="1" source="nb7toHiC28z2bHq_XqvR-12" target="m2-attempt" parent="1" id="m2-ps-at" value="Forgets key">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" source="nb7toHiC28z2bHq_XqvR-6" target="nb7toHiC28z2bHq_XqvR-11" parent="1" id="m2-pg-pr" value="Composes">
+          <mxGeometry relative="1" as="geometry" x="-0.55">
+            <Array as="points">
+              <mxPoint x="880" y="790" />
+              <mxPoint x="1610" y="790" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;exitX=0.1;exitY=1;entryX=0.78125;entryY=0;" edge="1" source="nb7toHiC28z2bHq_XqvR-11" target="nb7toHiC28z2bHq_XqvR-9" parent="1" id="m2-pr-pc" value="Try again">
+          <mxGeometry relative="1" as="geometry" x="-0.2">
+            <Array as="points">
+              <mxPoint x="1482" y="948" />
+              <mxPoint x="1340" y="948" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;entryDx=0;entryDy=0;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" source="nb7toHiC28z2bHq_XqvR-18" target="nb7toHiC28z2bHq_XqvR-6" parent="1" id="m2-st-pg" value="Returns the browser&lt;br&gt;to the result page">
+          <mxGeometry relative="1" as="geometry" x="-0.83">
+            <Array as="points">
+              <mxPoint x="766" y="1620" />
+              <mxPoint x="766" y="880" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=12;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 25 Dec 2026&lt;/b&gt;">
+          <mxGeometry x="750" y="1785" width="198" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-dev" value="On dev">
+          <mxGeometry x="948" y="1785" width="54" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-dev-t" value="merged and running">
+          <mxGeometry x="1008" y="1785" width="118" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="PR open / partly merged">
+          <mxGeometry x="1140" y="1785" width="159" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="code exists, not all merged">
+          <mxGeometry x="1305" y="1785" width="170" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-plan" value="Planned">
+          <mxGeometry x="1489" y="1785" width="61" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-plan-t" value="Sprint 4 card, not merged">
+          <mxGeometry x="1556" y="1785" width="159" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-2" value="Module on dev">
+          <mxGeometry x="1690.0" y="728.5" width="98" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-10" value="Backend: #79">
+          <mxGeometry x="1163.5" y="1282.5" width="91" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-13" value="Backend: PR #114">
+          <mxGeometry x="1642.0" y="1282.5" width="116" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-7" value="USD price: PR #148">
+          <mxGeometry x="840.0" y="1102.5" width="128" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-18" value="Sprint 4 · #79">
+          <mxGeometry x="988.0" y="1662.5" width="104" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-19" value="Part on dev">
+          <mxGeometry x="1523.0" y="1662.5" width="85" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-14" value="On dev">
+          <mxGeometry x="2084.0" y="818.5" width="54" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-15" value="On dev">
+          <mxGeometry x="2084.0" y="1102.5" width="54" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-16" value="On dev">
+          <mxGeometry x="1102.0" y="1452.5" width="54" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-17" value="On dev">
+          <mxGeometry x="1554.0" y="1452.5" width="54" height="19" as="geometry" />
+        </mxCell>
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-6" value="On dev">
+          <mxGeometry x="792.0" y="818.5" width="54" height="19" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

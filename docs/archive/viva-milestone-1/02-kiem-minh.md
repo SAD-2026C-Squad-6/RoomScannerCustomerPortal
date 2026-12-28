@@ -65,7 +65,7 @@
   5. Later requests: Security rejects tokens on the revoked list in Auth Redis.
   6. **Google:** Account → Google Identity swaps the code and verifies the ID token. Security keeps a one-time ticket in Auth Redis for 10 minutes, and the frontend exchanges it for our session.
 
-Deep dive: [BE container write-up](../diagram/BE%20docs/CP-backend-container.md) (Parts 1–3)
+Deep dive: [BE container write-up](../../diagram/m1_diagram/BE%20docs/CP-backend-container.md) (Parts 1–3)
 
 ---
 
@@ -109,7 +109,7 @@ Deep dive: [BE container write-up](../diagram/BE%20docs/CP-backend-container.md)
 - **"Why is the Email composer separate from email sending?"** The composer only builds the two kinds of email. Sending goes through the Email & file clients, so the module has no SMTP code and Mailtrap can be swapped in one place.
 - **"What if PP never sends `event.notification`?"** The Partner client resends `event.favorited` after 1 s, 3 s and 9 s, then alerts and retries later. `notified_at` is set only once the notice is sent, so a reminder is never lost or sent twice.
 
-Deep dive: [BE component write-up](../diagram/BE%20docs/BE-component-diagrams.md) §4 (and §6 for ready answers)
+Deep dive: [BE component write-up](../../diagram/m1_diagram/BE%20docs/BE-component-diagrams.md) §4 (and §6 for ready answers)
 
 ---
 

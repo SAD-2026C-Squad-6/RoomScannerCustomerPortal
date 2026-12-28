@@ -11,6 +11,7 @@ import com.roomscanner.cp.shared.security.SeedBrowser;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
@@ -45,6 +46,12 @@ class TestDataProfileTest {
     void theTestDataIsLoaded(@Autowired JdbcTemplate jdbc) {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM account", Integer.class)).isEqualTo(8);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM booking_order", Integer.class)).isEqualTo(46);
+    }
+
+    /** What the reviews look like is in {@code ReviewSeedTest}; the full setup also has the reviews profile. */
+    @Test
+    void theTestReviewsAreSwitchedOn(@Value("${cp.review.seed:false}") boolean reviewSeed) {
+        assertThat(reviewSeed).isTrue();
     }
 
     @Test

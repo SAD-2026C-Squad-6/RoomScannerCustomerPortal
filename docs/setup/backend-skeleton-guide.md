@@ -271,7 +271,7 @@ Then Hibernate (`validate`) checks the entities against what Flyway built.
   the second merge would break.
 - **Never edit a migration after it's merged to `dev`.** Flyway sees the checksum changed and stops. Write a new
   migration that alters the table instead.
-- Names and types come from the data dictionary (`docs/diagram/ERD docs/CP-data-dictionary.md`).
+- Names and types come from the data dictionary (`docs/diagram/m2_diagram/ERD docs/CP-data-dictionary.md`).
 - For a `char(n)` column, add `@JdbcTypeCode(SqlTypes.CHAR)` on the entity field (see `Country`). Without it
   Hibernate expects `varchar` and the app won't start. The skeleton hit exactly this.
 - Test and demo rows are **not** migrations. They belong to the seed-data loader (#30).

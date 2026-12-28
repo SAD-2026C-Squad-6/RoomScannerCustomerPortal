@@ -15,9 +15,13 @@ final class AccountValidation {
     private static final Pattern EMAIL = Pattern.compile("[a-z0-9_-]+@[a-z0-9_-]+(?:[.][a-z0-9_-]+)+");
     private AccountValidation() {}
 
+    static boolean validLocalEmail(String email) {
+        return email.length() <= 254 && EMAIL.matcher(email).matches();
+    }
+
     static String registration(Register r) {
         String email = normalize(r.email());
-        if (email.length() > 254 || !EMAIL.matcher(email).matches()) throw invalid("email", "invalid");
+        if (!validLocalEmail(email)) throw invalid("email", "invalid");
         phone(r.phone());
         if (r.birthday() == null) throw invalid("birthday", "required");
         country(r.countryOfResidence());

@@ -83,7 +83,7 @@
 | Edward | Lines are crowded around the booking tables | Noted for the next version. Team 11's re-layout (v6) ends every line on its key row |
 | Nhật Anh | Which tables are behind the payment and review screens? | You answered with a screen-to-table table, and the FE container needed no change |
 
-Deep dive: [data dictionary](../diagram/ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../diagram/ERD%20docs/CP-walkthrough.md)
+Deep dive: [data dictionary](../../diagram/m1_diagram/ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../../diagram/m1_diagram/ERD%20docs/CP-walkthrough.md)
 
 ---
 
@@ -160,7 +160,7 @@ Deep dive: [data dictionary](../diagram/ERD%20docs/CP-data-dictionary.md) · [da
 - **"Why is the Premium discount not its own call?"** PP returns it inside the room details for display only. The charged price always comes from the quote. That removed the old REST line from the container (v1 → v2).
 - **"What's SharedDocumentation?"** It's the squad's shared repo. Changes go into our repo first, then SharedDocumentation, then to Team 11. That is a rule in the charter.
 
-Deep dive: [CP-PP agreement](../api-contract/PP-Agreement/CP-PP-Agreement.md) · [external](../api-contract/Team12_API_Contract_External.md) · [internal](../api-contract/Team12_API_Contract_Internal.md) · [frontend alignment record](../archive/FE-diagram-conflicts.md)
+Deep dive: [CP-PP agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md) · [external](../../api-contract/Team12_API_Contract_External.md) · [internal](../../api-contract/Team12_API_Contract_Internal.md) · [frontend alignment record](../FE-diagram-conflicts.md)
 
 ---
 
@@ -190,7 +190,7 @@ Deep dive: [CP-PP agreement](../api-contract/PP-Agreement/CP-PP-Agreement.md) ·
 - **"A card is declined. What happens?"**
   - Stripe's page shows it, and the customer can try another card on the same page; the attempt stays PENDING.
   - If the page closes unpaid, the webhook marks the attempt FAILED with the exact cause. No booking is sent.
-- **Trace a flow by line number:** practise flow 1 ("pay, book, confirmed") from §3.5 of the [BE component write-up](../diagram/BE%20docs/BE-component-diagrams.md) with the PNG open.
+- **Trace a flow by line number:** practise flow 1 ("pay, book, confirmed") from §3.5 of the [BE component write-up](../../diagram/m1_diagram/BE%20docs/BE-component-diagrams.md) with the PNG open.
 
 ---
 
