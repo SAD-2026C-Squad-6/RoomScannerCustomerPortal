@@ -377,16 +377,16 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 - **Event dates** are written "Dec 4 – Dec 6, 2026", as on the other pages, not "4–6 Dec 2026".
 
 **Open questions.** None of them blocks this card; the mocks follow the proposals. Questions 1, 2, 7, 8 and 9 were
-answered in the review of PR #64 (15 Dec), 3 and 5 by the contract; 4 and 6 wait for the contract sync (PR #59).
+answered in the review of PR #64 (15 Dec), 3, 4, 5 and 6 by the contract.
 
 | # | Question | Ask | Proposal | Answer |
 |---|---|---|---|---|
 | 1 | Where do the hotel name and stay dates of a review come from? | Ngọc Tài | `GET /bookings/me`, matched by `bookingRef`. No contract change | **Agreed** (Tài): `GET /bookings/me` is not paged, so one call gives every booking |
 | 2 | Is there a call for one event? | Ngọc Tài | Not needed: reuse the event from the list | **Agreed** (Tài) |
 | 3 | Where is the reason in `403 REVIEW_NOT_ELIGIBLE`? The contract says only "+ PP's reason" | Kiếm Minh | `details: [{ field: "bookingRef", issue: "STAY_NOT_STARTED" }]` | In the contract as proposed (Internal 6a) |
-| 4 | Which call gives the unread number? | Kiếm Minh | `total` with `unreadOnly=true`, as in the #35 document (PR #62) | Open (#59) |
+| 4 | Which call gives the unread number? | Kiếm Minh | `total` with `unreadOnly=true`, as in the #35 document (PR #62) | In the contract as proposed (Internal 9) |
 | 5 | Which error for an unknown review, or another customer's? | Kiếm Minh | `404 REVIEW_NOT_FOUND` for both | In the contract as proposed (Internal 6a) |
-| 6 | An event notice has no `timeZone`. How do we show its date in city time? | Kiếm Minh | Take it from `GET /cities` by `cityId` | Open (#59) |
+| 6 | An event notice has no `timeZone`. How do we show its date in city time? | Kiếm Minh | Take it from `GET /cities` by `cityId` | Built as proposed |
 | 7 | The Event module may not import Membership. How does it reload the membership? | Edward, Ngọc Tài | The page connects them with a prop (§4.3) | **Agreed** (Edward): Membership exports a small reload hook |
 | 8 | Where does a Standard customer see the upgrade message? PR #55 and the FE container use the `RequirePremium` guard, which sends them to `/premium`; wireframe §09 shows it on `/events` | Edward, Ngọc Tài | On `/events`, as in the wireframe, without the guard | **Agreed** (Edward): #43 drops its banner row |
 | 9 | Should the list show events that have started but not ended? By PR #57 it starts from `startsAt` = now, so they are hidden and can't be favourited, but CP-EVENT-U03 also covers ongoing events | Edward, Ngọc Tài | Without `from`, list events whose `endsAt` is still ahead | **Agreed** (Edward): `from` compares with `endsAt` (§4.1) |

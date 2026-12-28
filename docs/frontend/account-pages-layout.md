@@ -7,9 +7,8 @@ contract (Internal §1 registration, §2 login, §3 profile), wireframes §01 Si
 **Mocks:** `frontend/src/mocks/handlers/auth.js`, `frontend/src/mocks/handlers/profile.js`.
 **Decisions:** the seven open questions were answered by the account/profile addendum, accepted by Tài on 13 Dec
 (`docs/archive/api-contract/Account-Profile-Addendum-Proposed.md`, PR #58; team notes 13 Dec). It went into the Internal
-contract through the contract sync (PR #59), with the #40 security plan. The mocks already follow it, **except the
-refresh cookie**: they still send the refresh token as JSON until the cookie lands with the account backend (#82) and
-the account pages (#87).
+contract through the contract sync (PR #59), with the #40 security plan. The pages, the backend and the mocks
+follow it, with the refresh cookie (#82, #87).
 
 This is the plan the pages are built from in Sprint 3. Each page lists its components by layer, the API calls it
 makes, what it reads or writes in Shared state, and the states the wireframe shows.
@@ -74,11 +73,11 @@ The layout does not call the backend itself. Each value has one writer (FE-M03):
 |---|---|---|---|
 | Signed in, role | **useLogin** / **useSsoResult** (Auth) | sign in | `POST /auth/login`, `/auth/sso/*` |
 | Membership tier | **useMembership** (Membership) | after sign in, on app start, after a Premium purchase | `GET /subscriptions/me` |
-| Unread count | **useNotifications** (Notification) | after sign in; each WebSocket push | `GET /notifications`, `WS /ws/notifications` |
+| Unread count | **useUnreadCount** (Notification) | after sign in; each live notice comes with #130 (PR #171) | `GET /notifications?unreadOnly=true`, later `WS /ws/notifications` |
 | Email and avatar for the header | **useProfileSummary** (Profile) into `profileStore` (`email`, `avatarUrl` only) | after a CUSTOMER signs in or the app starts signed in; after an avatar upload; once again when the avatar image fails to load | `GET /customers/me` |
 
 **`profileStore` is a fifth global store, on purpose:** the header shows the avatar on every page. The M1 FE container
-lists four global stores; the diagram is updated to add it (team notes, naming audit, 15 Dec).
+lists four global stores; the M2 diagram shows six, also with `premiumPurchaseStore`.
 
 `profileStore` never holds the birthday or the passport, and nothing about the profile goes into localStorage or
 sessionStorage. An admin has no customer profile, so it is not loaded for `ADMIN`. The avatar URL is a signed link
@@ -111,8 +110,7 @@ socket client **reset themselves** when the generation changes. The same happens
 rejected refresh ends the session. A reply that arrives for the old session is dropped.
 
 **Decided by #40 (PR #49, merged):** the refresh token is in an **HttpOnly cookie**, so the session survives a reload
-and the return from Stripe. The HTTP library and `authStore` change in Sprint 3, once the contract sync (PR #59)
-merges; until then the mocks keep the current JSON refresh token. What changes:
+and the return from Stripe. Built in Sprint 3 (#82, #87):
 
 - On app start: `GET /auth/csrf`, then **one** refresh from the cookie, while the guards show a "restoring" state
   instead of sending the customer to `/login`.
@@ -163,7 +161,7 @@ The form checks the same rules as the backend before sending, so most mistakes s
 
 | Field | Rule (SRS) | Message under the field |
 |---|---|---|
-| Email | valid email pattern (CP-REG-M02) | "Please enter a valid email address." |
+| Email | valid email pattern (CP-REG-M02). Before the `@` only letters, digits, `_` and `-`: a dot there is refused, as the SRS asks | "Please enter a valid email address." |
 | Phone | digits only, fewer than 13 after the calling code (CP-REG-M03) | "Use digits only, up to 12." |
 | Country, birthday | required; no age limit (CP-REG-S04, M04) | "Required." |
 | Password | ≥ 8 characters, 1 number, 1 special, 1 uppercase (CP-REG-M01) | the rule hint turns red |
@@ -176,7 +174,7 @@ The form checks the same rules as the backend before sending, so most mistakes s
 | `400 VALIDATION_FAILED` + `details` | Each `details[].field` → the message under that field |
 | `409 DUPLICATE_EMAIL` | Under Email: "This email is already registered." + **Sign in** link |
 | `409 DUPLICATE_PHONE` | Under Phone: "This phone number is already registered." If both are taken, the email error comes first |
-| Activate: `400 ACTIVATION_TOKEN_INVALID` | "This activation link is invalid, expired, or already used. If you have already activated your account, sign in." + **Sign in**. Links last 24 h and work once. No **Resend** button: there is no resend endpoint yet |
+| Activate: `400 ACTIVATION_TOKEN_INVALID` | "This activation link is invalid, expired, or already used. If you have already activated your account, sign in." + **Sign in**. Links last 24 h and work once. No **Resend** button yet: the backend has `POST /auth/activation/resend` since 28 Dec (#159), the button is still to do |
 | Activate: `503` or no answer | "We couldn't confirm the activation. It may have worked: try signing in." Never says it failed |
 | Register or activate: `429 AUTH_RATE_LIMITED` (#82, before anything is checked or used) | **LockoutBanner** "Too many attempts. Try again in [m:ss]." from `Retry-After`; the form or the link is kept and the button turns on again at 0:00. Nothing is sent by itself |
 
@@ -201,7 +199,7 @@ The form checks the same rules as the backend before sending, so most mistakes s
 ```
 POST /auth/login
 { identifier, callingCode|null, password }     // callingCode is required when identifier is a phone number
-→ 200 { accessToken, tokenType: "Bearer", expiresIn: 900, refreshToken, role: "CUSTOMER|ADMIN" }
+→ 200 { accessToken, tokenType: "Bearer", expiresIn: 900, role: "CUSTOMER|ADMIN" }
 
 POST /auth/logout   (Authorization: Bearer …) → 204
 ```
@@ -376,4 +374,4 @@ JPEG/PNG only). The codes are no longer "proposed"; they reach the Internal cont
 | 9 | Too many sign-in attempts from one network | `429 LOGIN_RATE_LIMITED` with `Retry-After`, 20 per minute per source: proposed in #40 (PR #49), in the Internal contract since the contract sync (PR #59; a proposed staging limit) (§4.3) |
 | 10 | Errors on the Google result page | Only `?error=SSO_FAILED`, `SSO_UNAVAILABLE` or `SSO_ACCOUNT_CONFLICT`; the page removes the whole query first and rejects anything else; a reload or a wrong ticket means "start Google sign-in again"; an account switch is asked first. Every answer of the two ticket calls is in §4.4 (#41, PR #50) |
 
-Still open, outside this card: resending an activation link that has expired (no endpoint yet).
+Still open, outside this card: a button for `POST /auth/activation/resend` (the backend is ready since 28 Dec, #159).

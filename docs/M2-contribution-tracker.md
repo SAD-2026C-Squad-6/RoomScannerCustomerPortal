@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sun 27 Dec 2026 (27 Dec: PRs #70, #99, #142, #156, #160, #165, #166, #167 and #168; 26 Dec: PRs #114, #140, #141, #146, #147, #150, #153, #157, #158, #162 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Mon 28 Dec 2026 (28 Dec: PRs #159, #181 and #182; 27 Dec: 25 PRs, see the team notes; 26 Dec: PRs #114, #140, #141, #146, #147, #150, #153, #157, #158, #162 and #164 merged; 25 Dec: PRs #110 and #148; 24 Dec: PRs #97, #98, #113 and #143)._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -36,10 +36,10 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 
 ### 2.1 Deliverables (M2-D01, M2-D02, TW-E01 to E03, penalties P1 to P3)
 - [~] **Implementation** in GitHub: frontend + backend in one repo (`frontend/`, `backend/`, `infra/`)
-- [ ] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature
-- [ ] **Seed data** loads on a fresh start (up to 2 points lost per team without it): #32 plan, #30 loader
-- [~] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (Minh's contract-sync PR pending)
-- [ ] **Updated design materials:** the final component diagrams match the code (team notes, "Diagram updates waiting")
+- [~] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature (every Sprint 3 card has it except #87; 12 cards are in Staging, 28 Dec)
+- [x] **Seed data** loads on a fresh start (up to 2 points lost per team without it): #32 plan, #30 loader, #138 reviews; checked in Docker on empty databases (27 Dec)
+- [~] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (ours is complete since 27 Dec; the copy in `SharedDocumentation` is still the old one, and three answers of Team 11 are open)
+- [ ] **Updated design materials:** the final component diagrams match the code (team notes, "Diagram updates")
 - [~] **Teamwork records:** stand-up minutes, sprint review/retro minutes, the board
 - [ ] **Contribution declaration** (§3 copied into the xlsx), with **GitHub contribution proof** and each member's full name next to their GitHub username (missing it: 3 points)
 - [ ] **Project Charter** included again in the final ZIP
@@ -51,14 +51,14 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 - [~] **Architecture (7), "Good" band for Medium:**
   - each module has controller → service → repository;
   - presentation never touches another module's data;
-  - modules call each other only through interfaces + DTOs (Sprint 2 design cards #33 to #36, #40 to #42); consider an ArchUnit test.
+  - modules call each other only through interfaces + DTOs (Sprint 2 design cards #33 to #36, #40 to #42); checked by a test in every build since 27 Dec (#102).
 - [ ] **Backend (6):** no crashes in the Simplex/Medium flows; SOLID; clean code
 - [~] **API (2):** expose only the fields Team 11 uses; consistent names; contract kept in sync
 - [ ] **Deployment (2), aiming for "Sufficient":** everything in Docker on 1–2 machines; both portals call each other
 - [~] **Kafka integration (Ultimo):**
   - broker: Team 11 hosts it, connected only for the joint test and the demo; each team develops on its own local broker (#38, plan merged 24 Dec);
   - topics frozen (#37);
-  - fake PP responder (#39);
+  - fake PP responder: plan #39, built in #118 and #119 (28 Dec);
   - end-to-end test with Team 11 in Sprint 4.
 - [ ] **Ultimo features:** Google SSO, the 2-month event reminder, sharded reviews + rating cache, live notifications
 - [ ] **Presentation (3):** demo data checked, no crashes during the demo (M2-P04); everyone can answer technical questions on any part
@@ -110,7 +110,7 @@ Laid out like the marker's sheet: one column per member. **Read across a row to 
 | #30 | Seed-data loader | 14 Dec | Review — | | | **Do** … (in progress; the plan #32 and the Flyway skeleton #26 are merged; carried into Sprint 3) |
 | #31 | CI: build and test frontend and backend (PR #54) | 13 Dec | | Review ✓ 13 Dec (comment review) | **Do** ✓ 12 Dec | Review ✓ 12 Dec ⚠ |
 | #32 | Seed-data plan (PR #69) | 11 Dec | Review ✓ 16 Dec (two rounds: fixes, then approved) | | | **Do** ✓ 16 Dec (late; Minh's password format and Tài's four fixes included) |
-| #37 | Freeze Kafka topics and message shapes with Team 11 (PR #66) | 14 Dec | **Do** … (PR #66 open; Minh's review answered; then the Team 11 questions file) | Review ✓ 14 Dec (comments; approval pending) | | |
+| #37 | Freeze Kafka topics and message shapes with Team 11 (PR #66) | 14 Dec | **Do** … (PR #66: rewritten with Team 11's answers, 28 Dec) | Review ✓ 14 Dec (comments; approval pending) | | |
 | #38 | Agree where Kafka runs (PR #53) | 12 Dec | Review ✓ 13 Dec | **Do** ✓ 13 Dec (plan; card open until Team 11 confirms) | | |
 | #39 | Plan the fake Provider Portal responder (PR #68) | 14 Dec | **Do** ✓ 15 Dec | Review ✓ 15 Dec (approved after several comment rounds) | | |
 
@@ -271,7 +271,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #137 | Reviews, events and notifications pages (3) (PR #162, merged 26 Dec) | Mon 28 Dec | | | Review ✓ 26 Dec (approved) | **Do** ✓ 26 Dec |
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) (PR #173) | Mon 28 Dec | Review ✓ 27 Dec (approved) | Second review ✓ 27 Dec (found the reload problem) | | **Do** ✓ 27 Dec |
 | #102 | Automatic check of the module rules (ArchUnit) (2) (PR #142, merged 27 Dec) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** ✓ 27 Dec |
-| #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, merged 27 Dec; Docker evidence to add) | Mon 28 Dec | **Do** ✓ 27 Dec | Review ✓ 27 Dec | | |
+| #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, merged 27 Dec; [first Docker check](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/161#issuecomment-8119363719), the full one after #152, #154, #100 and #101) | Mon 28 Dec | **Do** ✓ 27 Dec | Review ✓ 27 Dec | | |
 | #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** | **Do** | | |
 
 **Load:** Tài 10 + lead work, Minh 9, Edward 13 (+ the stretch; 10 before #144 and #145), Nhật Anh 10: 42 points. M1 diagram updates moved to
@@ -290,7 +290,7 @@ every card on the board is Done with its Deployment evidence.
 | Deployment evidence: both portals in Docker calling each other; screenshots or a recording for each feature (on its card) | each owner; Tài collects |
 | Demo data: walk every demo flow on the seed, fix the gaps | Nhật Anh, with everyone |
 | UX: every page works on mobile and desktop; list the 7+ Nielsen heuristics we used, with the page for each | Edward, Nhật Anh |
-| Architecture: final component diagrams match the code; ArchUnit test for the module rules (optional) | Tài, Minh |
+| Architecture: final component diagrams match the code (the test for the module rules is done, #102) | Tài, Minh |
 | Retro session with the lecturer (whole squad, week of 4 Jan) | everyone |
 | Final `dev` → `main` before the freeze | a teammate opens it, Tài approves |
 
@@ -340,7 +340,7 @@ Every card your name is on, as worker or reviewer, is fair game. Answer these **
 | #35 | Inbox endpoints; `NotificationApi` (booking, event, Premium notices); `NotificationPusher`; email via Mailtrap |
 | #36 | Overall is independent; 3 star groups × 2 options per subcategory = 18 codes; percent formula; shard routing (bucket → map → shard → host); cache keyed by statistics version; comment cursor + limit, `COMMENTS_CHANGED` |
 | #37 | The 7 topics and who writes/reads each; envelope fields; resends 1/3/9 s with the same messageId; the receiver replays its stored reply |
-| #38 | Team 11 hosts one KRaft broker, used for the joint test and the demo; each team develops on a local one; connected over LAN; SCRAM-SHA-512 login, TLS planned but not on yet; a single broker is not highly available |
+| #38 | Team 11 hosts one KRaft broker, used for the joint test and the demo; each team develops on a local one; connected over Tailscale; SCRAM-SHA-512 login, TLS planned but not on yet; a single broker is not highly available |
 | #39 | Answers the agreed topics locally until the Sprint 4 end-to-end test; uses its own broker, never the shared one |
 | #40 | Refresh token in an HttpOnly cookie; JWE access token; 5 wrong in 60 s → 15-min lock, `423` + Retry-After; logout revokes in Redis; masked passport, avatar rules (#58) |
 | #41 | Code flow → one-time ticket → session; verified email only; no automatic account linking |

@@ -1,12 +1,12 @@
 # RoomScanner Customer Portal — Data Model & Data Dictionary
 
-**Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 27 Dec 2026 · Diagrams: [`CP-ERD.drawio`](../CP-ERD.drawio) (our tables) and [`Shared-ERD.drawio`](../Shared-ERD.drawio) (our tables and the Provider Portal's)
+**Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 28 Dec 2026 · Diagrams: [`CP-ERD.drawio`](../CP-ERD.drawio) (our tables) and [`Shared-ERD.drawio`](../Shared-ERD.drawio) (our tables and the Provider Portal's)
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
 The definitions follow the [CP contracts](../../../api-contract/README.md) and the database migrations on `dev`. See the [partner notes](../../../archive/api-contract/PP-agreement-notes.md) for earlier decisions, and the [Milestone 1 version](../../m1_diagram/ERD%20docs/CP-data-dictionary.md) for how the model looked then.
 
 **Dictionary scope** · 24 core and 8 review-shard tables (**32 CP tables**, **268 CP columns**), 8 Provider Portal reference boxes and 71 relationships in the appendix. Each review-shard table is counted once.
 
-**What exists on 27 Dec 2026** · all 32 tables are on `dev`. The 24 core tables are created by the migrations in [`db/migration/core`](../../../../backend/src/main/resources/db/migration/core/), the 8 review-shard tables by those in [`db/migration/review-shard`](../../../../backend/src/main/resources/db/migration/review-shard/). [§13](#13-decisions-with-pp-and-open-items) lists what changed since Milestone 1.
+**What exists on 28 Dec 2026** · all 32 tables are on `dev`. The 24 core tables are created by the migrations in [`db/migration/core`](../../../../backend/src/main/resources/db/migration/core/), the 8 review-shard tables by those in [`db/migration/review-shard`](../../../../backend/src/main/resources/db/migration/review-shard/). [§13](#13-decisions-with-pp-and-open-items) lists what changed since Milestone 1.
 
 ## Contents
 1. [How to read this document](#1-how-to-read-this-document)
@@ -51,7 +51,7 @@ The definitions follow the [CP contracts](../../../api-contract/README.md) and t
 | D5 | **Countries: Australia + Vietnam. Every price is in USD.** Money = integer minor units (cents) + currency, so 7000 = USD 70.00. **Premium = USD 100** (10000). | Agreed with Team 11 on 22 Dec: one currency on both sides, so no exchange rates are needed. *(Milestone 1 priced rooms in the property's currency, AUD or VND.)* The `currency` table and the `currency` columns stay. |
 | D6 | **Quote → pay → book.** `booking_order` holds PP's quote; `payment_attempt` must succeed before a `booking_command` CREATE. | CP-MONEY-M01 / PP-MONEY-M01; PP-DISCOUNT-S02 (PP calculates the discount). Contract §7a–7c. |
 | D7 | **Money back = `return_payout`**, a separate provider→customer payout, recorded from PP's replies. | PP-MONEY-M02/M03 — not a refund of the original charge; cancellation and payout status are separate. |
-| D8 | **Membership is derived** from PAID `premium_subscription` periods. | Check `starts_at <= now < ends_at` for access. The daily job only schedules expiry notices (CP-SUB-S02). |
+| D8 | **Membership is derived** from PAID `premium_subscription` periods. | Check `starts_at <= now < ends_at` for access. The hourly job only schedules expiry notices (CP-SUB-S02). |
 | D9 | **Google SSO + refresh tokens** (`sso_identity`, `refresh_token`); access-token revocation, lockout and the short-lived Google sign-in state and tickets stay in Redis. | Locked scope: CP-REG-U01/U02, CP-LOGIN-U01/U02; CP-LOGIN-M04 needs a dedicated Redis. |
 | D10 | **Durable messaging:** `kafka_request` (correlation + resend), `inbox_message` (dedupe incoming), `core_outbox` / `review_outbox` (same-transaction delivery). | INT-U01–U03 Kafka evidence; nothing is lost or double-applied on crashes or retries. |
 | D11 | **City IDs** (`VN-HCM`, `AU-SYD` …): `city` is a copy of PP's city list; events have **`ends_at`** and a **`version`**. | Shared with PP search/events; `ends_at` tells whether an event is ongoing (CP-EVENT-U03). |
@@ -177,6 +177,8 @@ The definitions follow the [CP contracts](../../../api-contract/README.md) and t
 
 **Rules:** `expires_at > created_at` (`ck_activation_token_expiry`) · `octet_length(token_hash) = 32` (`ck_activation_token_digest`)
 
+**Indexes:** `(account_id)`
+
 **Enforced by:** Service: consume token + set account ACTIVE in one transaction.
 
 #### <a id="tbl-refresh_token"></a>`refresh_token` ★
@@ -296,13 +298,13 @@ The definitions follow the [CP contracts](../../../api-contract/README.md) and t
 
 **Rules:** `amount_minor = 10000 AND currency = 'USD'` · `(purchase_status = 'PAID') = (starts_at IS NOT NULL AND ends_at IS NOT NULL)` · `ends_at > starts_at` · `PAID has payment_ref`
 
-**Indexes:** `UNIQUE (customer_id) WHERE purchase_status = 'PENDING_PAYMENT'` · `EXCLUDE overlapping PAID periods per customer (btree_gist)`
+**Indexes:** `UNIQUE (customer_id) WHERE purchase_status = 'PENDING_PAYMENT'` · `EXCLUDE overlapping PAID periods per customer (btree_gist)` · `(ends_at) WHERE purchase_status = 'PAID' AND expiry_notified_at IS NULL`
 
 **Enforced by:** Service: activate only after verified payment; renewal = new row starting at the latest ends_at.
 
 Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Payment owns `payment_attempt`.
 
-**Expiry notices (planned, card #124).** The daily job selects PAID periods with `ends_at <= now`, NULL `expiry_notified_at` and no later PAID period for that customer. Record the IN_APP and EMAIL notices, their outbox work and the period marker in one core transaction. On retry, reuse the same per-channel keys in [§8](#g-notifications). The marker records scheduling only. An email can still be delivered twice if a worker stops after sending and before recording the result.
+**Expiry notices (built, #124).** The hourly job selects PAID periods with `ends_at <= now`, NULL `expiry_notified_at` and no later PAID period for that customer. Record the IN_APP and EMAIL notices, their outbox work and the period marker in one core transaction. On retry, reuse the same per-channel keys in [§8](#g-notifications). The marker records scheduling only. An email can still be delivered twice if a worker stops after sending and before recording the result.
 
 ---
 
@@ -344,12 +346,12 @@ Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Paym
 | `location` | `text` |  |  | venue / address within the city; at most 300 characters (checked by the API) |
 | `starts_at` | `timestamptz` |  |  | UTC instant |
 | `ends_at` | `timestamptz` |  |  | UTC; tells whether the event is ongoing (EVENT-U03) |
-| `status` | `text` |  |  | 'PUBLISHED' | 'CANCELLED' (PUT /admin/events cancels; never hard-deleted) |
+| `status` | `text` |  |  | 'PUBLISHED' (default) | 'CANCELLED' (PUT /admin/events cancels; never hard-deleted) |
 | `version` | `bigint` |  |  | default 1; +1 on every edit |
 | `created_at` | `timestamptz` |  |  | now() |
 | `updated_at` | `timestamptz` |  |  | now() |
 
-**Rules:** `ends_at > starts_at`
+**Rules:** `ends_at > starts_at` · `version >= 1`
 
 **Indexes:** `(city_id, starts_at) WHERE status = 'PUBLISHED'`
 
@@ -370,7 +372,9 @@ Premium reads its own payment fields for `GET /subscriptions/me`. Booking & Paym
 | `claimed_until` | `timestamptz` |  | yes | a reminder scheduler is sending it until this time (5 minutes); after that it is free again. NULL when never claimed, or after an admin edit |
 | `scheduled_event_version` | `bigint` |  |  | event version notify_at was computed from |
 
-**Indexes:** `(notify_at) WHERE notified_at IS NULL — scheduler scan`
+**Rules:** `notify_at >= created_at` · `scheduled_event_version >= 1`
+
+**Indexes:** `(notify_at) WHERE notified_at IS NULL — scheduler scan` · `(event_id)`
 
 **Enforced by:** Service: requires active Premium at favorite time and again at delivery. DELETE /events/{id}/favorite deletes the row; sent notifications keep favorite_instance_id (R17).
 
@@ -477,7 +481,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 **Rules**
 
-- **Booking flow (contract §7).** 1) PP quote → `booking_order` (DRAFT) · 2) `payment_attempt` SUCCEEDED → order PAID · 3) `booking_command` CREATE (+ `kafka_request`) → PP reply creates `booking_mirror` (PENDING_APPROVAL) · 4) PP outcomes (via `inbox_message`) update `booking_mirror` / `return_payout` only when their version is newer; a REJECTED outcome (paid order refused, no `booking_ref`) sets the order REJECTED and creates a `return_payout` with no `booking_ref` · 5) each outcome creates a `notification` (real-time + confirmation email).
+- **Booking flow (contract §7).** 1) PP quote → `booking_order` (DRAFT) · 2) `payment_attempt` SUCCEEDED → order PAID · 3) `booking_command` CREATE (+ `kafka_request`), order SENT, in the same transaction → PP reply creates `booking_mirror` (PENDING_APPROVAL) · 4) PP outcomes (via `inbox_message`) update `booking_mirror` / `return_payout` only when their version is newer; a REJECTED outcome (paid order refused, no `booking_ref`) sets the order REJECTED and creates a `return_payout` with no `booking_ref` · 5) each outcome creates a `notification` (real-time + confirmation email).
 - **Booking display groups (CP-BOOK-S02).** Derived, not stored. **Pending & Active** = paid, not cancelled, today < check_out · **Not Reviewed** = confirmed, stay started, no ACTIVE `review_locator` row · **Past** = reviewed and today > check_out; cancelled and rejected orders are also shown here (team decision — the SRS groups do not cover them).
 
 **Tables in this group**
@@ -504,11 +508,11 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `discount_package_id` | `text` | REF | yes | PP discount package applied |
 | `discount_package_version` | `integer` |  | yes |  |
 | `subtotal_minor` | `bigint` |  |  |  |
-| `discount_minor` | `bigint` |  |  | 0 when no package |
+| `discount_minor` | `bigint` |  |  | default 0: no package |
 | `total_minor` | `bigint` |  |  | amount charged |
 | `currency` | `char(3)` | FK |  | → currency; 'USD' |
 | `room_snapshot` | `jsonb` |  |  | provider name + room name/type/images at order time (shown by GET /bookings/me) |
-| `status` | `text` |  |  | 'DRAFT' | 'PAID' | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
+| `status` | `text` |  |  | 'DRAFT' (default) | 'PAID' | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
 | `created_at` | `timestamptz` |  |  | now() |
 | `updated_at` | `timestamptz` |  |  | now() |
 
@@ -516,7 +520,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 **Indexes:** `(customer_id, created_at DESC)`
 
-**Enforced by:** DB trigger/service: request fields frozen once a payment_attempt exists.
+**Enforced by:** Service: the request fields never change after the order is made.
 
 #### <a id="tbl-payment_attempt"></a>`payment_attempt`
 *Core DB* — One payment operation against the sandbox gateway, for either a booking order or a Premium purchase. Retries reuse the row and idempotency key.  
@@ -534,7 +538,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `idempotency_key` | `uuid` | UQ |  | Booking uses the `Idempotency-Key` of `POST /payments`. Premium uses `UUID.nameUUIDFromBytes(("PREMIUM:" + purchaseKey).getBytes(UTF_8))`. Forward this stable attempt key to the gateway. |
 | `amount_minor` | `bigint` |  |  | = order total / 10000 USD |
 | `currency` | `char(3)` | FK |  | → currency |
-| `status` | `text` |  |  | 'CREATED' | 'PENDING' | 'UNKNOWN' | 'SUCCEEDED' | 'FAILED' |
+| `status` | `text` |  |  | 'CREATED' (default) | 'PENDING' | 'UNKNOWN' | 'SUCCEEDED' | 'FAILED' |
 | `failure_reason` | `text` |  | yes | exact gateway cause (CP-MONEY-M01) |
 | `created_at` | `timestamptz` |  |  | now() |
 | `succeeded_at` | `timestamptz` |  | yes |  |
@@ -555,7 +559,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `order_id` | `uuid` | FK |  | → booking_order |
 | `kind` | `text` |  |  | 'CREATE' | 'CANCEL' |
 | `request_id` | `uuid` | FK,UQ | yes | → kafka_request; UNIQUE makes R23 one-to-one |
-| `status` | `text` |  |  | 'QUEUED' | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
+| `status` | `text` |  |  | 'QUEUED' (default; the backend starts at 'SENT') | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
 | `response_snapshot` | `jsonb` |  | yes | PP's reply |
 | `failure_code` | `text` |  | yes | PP's error code: CREATE → INSUFFICIENT_AVAILABILITY, AMOUNT_MISMATCH or QUOTE_EXPIRED; CANCEL → CANCELLATION_CLOSED (contract: error codes) |
 | `created_at` | `timestamptz` |  |  | now() |
@@ -563,7 +567,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 **Indexes:** `UNIQUE (order_id) WHERE kind = 'CREATE'` · `UNIQUE (order_id) WHERE kind = 'CANCEL' AND status IN ('QUEUED','SENT','UNKNOWN')`
 
-**Enforced by:** DB trigger/service: a CREATE command requires a SUCCEEDED payment for the order.
+**Enforced by:** Service: the CREATE command is written in the transaction that records the SUCCEEDED payment.
 
 #### <a id="tbl-booking_mirror"></a>`booking_mirror`
 *Core DB* — CP's copy of PP's booking state, updated from create/cancel replies and booking outcomes (7e). Only newer partner versions are applied.  
@@ -665,9 +669,9 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `database_name` | `text` |  |  | `cp_review` |
 | `status` | `text` |  |  | 'ACTIVE' \| 'READ_ONLY' (read-only while buckets are being moved) |
 
-**Rules:** `port BETWEEN 1 AND 65535` · `UNIQUE (host, port, database_name)`
+**Rules:** `shard_no IN (0,1)` · `port BETWEEN 1 AND 65535` · `host` and `database_name` only letters, digits and `_` (`host` also `.` and `-`) · `UNIQUE (host, port, database_name)`
 
-**Enforced by:** Seed loader writes the rows for each environment; the backend reads them at startup to build one connection pool per shard. User and password come from the environment, not this table.
+**Enforced by:** Service: the backend writes its two rows when it starts (`LocalReviewDirectory`) and builds one connection pool per shard from this table. User and password come from the environment, not this table.
 
 #### <a id="tbl-review_bucket_map"></a>`review_bucket_map`
 *Core DB* — The versioned bucket map: which shard each of the 128 buckets belongs to.  
@@ -679,9 +683,9 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `shard_no` | `smallint` | FK |  | → review_shard |
 | `map_version` | `integer` |  |  | +1 whenever buckets are reassigned; the router reloads the map when it changes |
 
-**Rules:** `bucket BETWEEN 0 AND 127`
+**Rules:** `bucket BETWEEN 0 AND 127` · `map_version > 0`
 
-**Enforced by:** Seed loader: buckets 0–63 → shard 0, 64–127 → shard 1. Moving a bucket means copying its providers' rows first, then updating the map.
+**Enforced by:** Service: the backend writes the map when it starts: buckets 0–63 → shard 0, 64–127 → shard 1. Moving a bucket means copying its providers' rows first, then updating the map.
 
 #### <a id="tbl-review_locator"></a>`review_locator`
 *Core DB* — Small index in core telling CP which shard holds a customer's review, so 'my reviews' queries only the relevant shards. Rebuildable from the shards.  
@@ -699,6 +703,8 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `created_at` | `timestamptz` |  |  | when the review was written; orders "my reviews", newest first |
 | `updated_at` | `timestamptz` |  |  | now() |
 
+**Rules:** `record_version > 0`
+
 **Indexes:** `(customer_id, record_state, created_at DESC, review_id DESC)` · `(booking_ref)`
 
 **Enforced by:** Service: upserted from review_outbox events; shard data wins on conflict.
@@ -710,7 +716,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `provider_id` | `text` | PK,REF |  | shard key |
-| `statistics_version` | `bigint` |  |  | +1 on every review change; Redis key rating:{provider_id}:{version} |
+| `statistics_version` | `bigint` |  |  | default 0, +1 on every review change; Redis key rating:{provider_id}:{version} |
 
 #### <a id="tbl-rating_category"></a>`rating_category`
 *Review shard (on each of the 2 shards)* — The three rating subcategories (seeded on every shard).  
@@ -745,14 +751,14 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `booking_ref` | `text` | REF,UQ1 |  | UNIQUE (provider_id, booking_ref) |
 | `overall_stars` | `smallint` |  |  | 1–5, entered independently, no presets |
 | `comment` | `text` |  | yes | ≤ 1000 words |
-| `eligibility_snapshot` | `jsonb` |  |  | PP's 6c answer as received: eligible, eligibleFrom, timeZone, checkedAt |
+| `eligibility_snapshot` | `jsonb` |  |  | PP's 6c answer as received, eight fields: bookingRef, customerId, providerId, eligible, eligibleFrom, timeZone, reason, checkedAt |
 | `record_version` | `bigint` |  |  | default 1; optimistic edits |
 | `created_at` | `timestamptz` |  |  | now() |
 | `updated_at` | `timestamptz` |  |  | now() |
 
-**Rules:** `overall_stars BETWEEN 1 AND 5`
+**Rules:** `overall_stars BETWEEN 1 AND 5` · `length(booking_ref) BETWEEN 1 AND 64` · `record_version > 0`
 
-**Indexes:** `(provider_id, created_at DESC)`
+**Indexes:** `(provider_id, created_at DESC, review_id DESC)`
 
 **Enforced by:** Service: call PP review eligibility (6c) before insert; word count in UI + backend.
 
@@ -806,13 +812,13 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `message_id` | `uuid` | PK |  | gen_random_uuid() |
-| `aggregate_type` | `text` | UQ1 |  | e.g. 'BOOKING_ORDER', 'REVIEW' |
+| `aggregate_type` | `text` | UQ1 |  | always 'REVIEW' |
 | `aggregate_key` | `text` | UQ1 |  |  |
 | `aggregate_version` | `bigint` | UQ1 |  |  |
-| `event_type` | `text` | UQ1 |  | e.g. 'SEND_EMAIL', 'REVIEW_ARCHIVED' |
+| `event_type` | `text` | UQ1 |  | 'REVIEW_ACTIVE' | 'REVIEW_ARCHIVED' |
 | `payload` | `jsonb` |  |  |  |
 | `created_at` | `timestamptz` |  |  | now() |
-| `available_at` | `timestamptz` |  |  | next attempt time |
+| `available_at` | `timestamptz` |  |  | default now(); next attempt time |
 | `attempt_count` | `integer` |  |  | default 0 |
 | `delivered_at` | `timestamptz` |  | yes |  |
 | `last_error` | `text` |  | yes |  |
@@ -838,38 +844,40 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 | # | Connection | Kind | Meaning |
 |---|---|---|---|
-| R62 | core_outbox 1 → 0..1 PP Processed Message | REF | A command we send to PP carries this row's `message_id` as its `messageId`; PP records it to ignore a repeat. |
+| R62 | core_outbox 1 → 0..1 PP Processed Message | REF | Not used since 27 Dec: a command to PP is saved in `kafka_request` (R63), and its `messageId` is in that row's `payload`. The line stays so that the numbers don't move. |
 | R63 | kafka_request 1 → 0..1 PP Processed Message | REF | PP records our `request_id` as the request's `correlationId` and echoes it in the reply. |
 | R64 | PP Pending Outgoing Message 1 → 0..1 inbox_message | REF | We record PP's `messageId` (or a booking outcome's `outcomeId`) to ignore a repeat. |
 
 **Rules**
 
-- **Retries and duplicates (INT-U02/U03).** Outgoing Kafka requests are tracked in `kafka_request` and resent until a correlated reply arrives: after 5 seconds without an answer, up to three resends after 1, 3 and 9 seconds, with the same `messageId` and `correlationId`. Commands to PP carry `core_outbox.message_id` as their `messageId`, so PP ignores one that arrives twice. Incoming PP messages are recorded in `inbox_message`; a repeated id is acknowledged as `duplicate`. Payments reuse their `idempotency_key`, so a retry never charges twice.
+- **Retries and duplicates (INT-U02/U03).** Outgoing Kafka requests are tracked in `kafka_request` and resent until a correlated reply arrives: after 5 seconds without an answer, up to three resends after 1, 3 and 9 seconds, with the same `messageId` and `correlationId`. After those 4 sends a question is dropped. A booking (and, with PR #152, a cancellation) is kept and sent once a minute, up to 64 times in all. The whole message, with its `messageId`, is in `kafka_request.payload`, saved in the same transaction as the payment, so PP ignores one that arrives twice. Incoming PP messages are recorded in `inbox_message`; a repeated id is acknowledged as `duplicate`. Payments reuse their `idempotency_key`, so a retry never charges twice.
 
 **Tables in this group**
 
 #### <a id="tbl-core_outbox"></a>`core_outbox`
-*Core DB* — Work written in the same transaction as a business change (emails, notifications, PP commands) and delivered afterwards by a worker — nothing is lost if the app crashes.  
-**Requirements:** Resilience for CP-MONEY-S01 emails, notifications, booking commands
+*Core DB* — Work written in the same transaction as a business change (live notices, emails, activation emails) and delivered afterwards by a worker — nothing is lost if the app crashes. Messages to PP are not here: they are in `kafka_request`.  
+**Requirements:** Resilience for CP-MONEY-S01 emails and notifications
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
-| `message_id` | `uuid` | PK |  | gen_random_uuid(); sent as messageId on commands to PP |
-| `aggregate_type` | `text` | UQ1 |  | e.g. 'BOOKING_ORDER', 'REVIEW' |
+| `message_id` | `uuid` | PK |  | gen_random_uuid() |
+| `aggregate_type` | `text` | UQ1 |  | 'NOTIFICATION' | 'ACTIVATION_TOKEN' |
 | `aggregate_key` | `text` | UQ1 |  |  |
 | `aggregate_version` | `bigint` | UQ1 |  |  |
-| `event_type` | `text` | UQ1 |  | e.g. 'SEND_EMAIL', 'REVIEW_ARCHIVED' |
+| `event_type` | `text` | UQ1 |  | 'SEND_IN_APP' | 'SEND_EMAIL' | 'ACCOUNT_ACTIVATION' |
 | `payload` | `jsonb` |  |  |  |
 | `created_at` | `timestamptz` |  |  | now() |
-| `available_at` | `timestamptz` |  |  | next attempt time |
+| `available_at` | `timestamptz` |  |  | default now(); next attempt time |
 | `attempt_count` | `integer` |  |  | default 0 |
 | `delivered_at` | `timestamptz` |  | yes |  |
 | `last_error` | `text` |  | yes |  |
 
+**Rules:** `attempt_count >= 0`
+
 **Indexes:** `(available_at) WHERE delivered_at IS NULL`
 
 #### <a id="tbl-inbox_message"></a>`inbox_message`
-*Core DB* — Incoming PP messages (booking outcomes, event notifications, replies) recorded once; a repeated id is answered as a duplicate.  
+*Core DB* — Incoming PP messages (booking outcomes, event notifications), our answers to PP's rating requests, and Stripe's webhook events, each recorded once; a repeated id is answered as a duplicate.  
 **Requirements:** CP-MONEY-M02 (outcomes incl. REJECTED-after-payment, contract 7e); CP-EVENT-U02; INT-U02
 
 | Column | Type | Key | Null | Notes |
@@ -897,15 +905,17 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `topic` | `text` |  |  | e.g. 'pp.requests' |
 | `reply_topic` | `text` |  |  | e.g. 'pp.responses' |
 | `operation` | `text` |  |  | e.g. 'booking.create' (one request channel per portal; this says what was asked) |
-| `aggregate_type` | `text` |  |  | 'BOOKING_ORDER' | 'EVENT_FAVORITE' | 'SEARCH' … |
+| `aggregate_type` | `text` |  |  | 'CATALOGUE' | 'QUOTE' | 'BOOKING' | 'BOOKING_ORDER'; 'EVENT_FAVORITE' comes with #132 |
 | `aggregate_key` | `text` |  |  | For EVENT_FAVORITE, persist `<favorite UUID>:<scheduled_event_version>` with the request before sending. On reply resolve by correlationId and compare both original values. Keep this key out of the PP payload. |
-| `payload` | `jsonb` |  |  | request body |
-| `status` | `text` |  |  | 'PENDING' | 'REPLIED' | 'FAILED' |
+| `payload` | `jsonb` |  |  | the whole message as sent, with its `messageId` |
+| `status` | `text` |  |  | 'PENDING' (default) | 'REPLIED' | 'FAILED' |
 | `attempt_count` | `integer` |  |  | default 0 |
-| `next_retry_at` | `timestamptz` |  | yes | 5 s wait, then resends after 1 s / 3 s / 9 s; bookings, cancellations and event requests then every 60 s for up to an hour |
+| `next_retry_at` | `timestamptz` |  | yes | 5 s wait, then resends after 1 s / 3 s / 9 s; bookings (and cancellations with PR #152, event requests with #132) then every 60 s for up to an hour |
 | `last_sent_at` | `timestamptz` |  | yes |  |
 | `replied_at` | `timestamptz` |  | yes |  |
 | `last_error` | `text` |  | yes |  |
+
+**Rules:** `attempt_count >= 0` · `(status = 'REPLIED') = (replied_at IS NOT NULL)`
 
 **Indexes:** `(next_retry_at) WHERE status = 'PENDING'`
 
@@ -1222,7 +1232,7 @@ Every relationship with its exact columns. Read as: one **parent** row relates t
 | R59 | PP `Quote` (quoteId) | PP `Booking` (quoteId) | Quote *is booked as* Booking | 1 | 0..1 | REF | [§12](#g-pp) | inside PP |
 | R60 | PP `Booking` (bookingRef) | PP `Return Payout` (bookingRef) | — (no line) | 0..1 | 0..* | REF | [§12](#g-pp) | inside PP; no line on the shared ERD; null when rejected |
 | R61 | PP `Discount Package` (packageId) | PP `Quote` (policyId) | Discount Package *is applied when pricing* Quote | 0..1 | 0..* | REF | [§12](#g-pp) | inside PP |
-| R62 | `core_outbox` (message_id) | PP `Processed Message` (messageId) | core_outbox *is de-duplicated by* PP Processed Message | 1 | 0..1 | REF | [§11](#g-integration) | cross-portal; PP ignores a repeated messageId |
+| R62 | `core_outbox` (message_id) | PP `Processed Message` (messageId) | core_outbox *is de-duplicated by* PP Processed Message | 1 | 0..1 | REF | [§11](#g-integration) | cross-portal; not used since 27 Dec, see R63 |
 | R63 | `kafka_request` (request_id) | PP `Processed Message` (correlationId) | kafka_request *is correlated by* PP Processed Message | 1 | 0..1 | REF | [§11](#g-integration) | cross-portal; echoed in the reply |
 | R64 | PP `Pending Outgoing Message` (messageId) | `inbox_message` (source_event_id) | PP Pending Outgoing Message *is de-duplicated as* inbox_message | 1 | 0..1 | REF | [§11](#g-integration) | cross-portal; we ignore a repeated id |
 | R65 | PP `Provider Account` (providerId) | `review_locator` (provider_id) | PP Provider Account *is reviewed in* review_locator | 1 | 0..* | REF | [§12](#g-pp) | core index of reviews |

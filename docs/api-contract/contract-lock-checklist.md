@@ -5,10 +5,14 @@ every change found in the full recheck of 22 Dec (Minh's #70 reviews, Team 11's 
 decisions of 22 Dec, and a comparison of the contract with the code built in #96, #97, #110, #111, #112, #113, #114).
 Tick each line when it is in the contract. Owner: Tài; reviewer: Minh.
 
-Files: External, Internal and Endpoints (`docs/api-contract/`; **Endpoints is a separate copy of both, so every change goes
-in twice**), the CP–PP Agreement, Minh's Account-Profile addendum, the data dictionary, and the design docs #33, #34, #35.
+Files: External and Internal (`docs/api-contract/`; the old Endpoints copy is in the archive since 27 Dec), the CP–PP Agreement, Minh's Account-Profile addendum, the data dictionary, and the design docs #33, #34, #35.
 
-## Where we are (23 Dec)
+## Where we are (28 Dec)
+
+**Lock 1 (#70), lock 2 (#116) and the clean-up (#163) are merged since 27 Dec.** Team 11's Catalogue side answered on 28 Dec: the empty
+room list, ratings of several providers, and no REST are agreed and written in. **Left:** three answers of their Booking side
+(names in the quote, no REST for outcomes, every field in a refused review check), comparing their draft with ours, and the
+copy in `SharedDocumentation`. The rest of this part is the state of 23 Dec:
 
 - **Lock 1 is done and pushed** (`33be57c` on PR #70); the reply to Minh is posted. Waiting for Minh's approval.
 - **#114 fixed** (`d7ee35b`): `cancellationStatus` in 7f and 7j; 253 tests pass. Waiting for Edward's re-approval and
@@ -109,7 +113,7 @@ notice identity; booking payments are already safe through `ORDER_EXPIRED`.
 - [x] The quote (7a) also returns `providerName`, `roomName`, `roomType`, `images` (#114 needs them for the order's
   room copy). Until they agree: **proposed**.
 - [x] The room list for a provider in another city or of another type: an empty list, not an error (card #72 decision).
-- [ ] **F3 (Minh's point; sent to Team 11 on 24 Dec with F1 and F2):** the batch rating request's message key (`correlationId`) and all-or-nothing
+- [x] **F3 (agreed by Team 11 on 28 Dec, written into both files):** the batch rating request's message key (`correlationId`) and all-or-nothing
   failure (`REVIEW_READ_UNAVAILABLE` for the whole request). Write it into External 6b and the Agreement E10 once Team 11
   answers.
 
@@ -184,7 +188,7 @@ _Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh
   a UUID, or a bad `unreadOnly` → `400 MALFORMED_REQUEST`.
 - [x] `404 NOTIFICATION_NOT_FOUND` is built: "proposed" goes (Internal ~1782, ~1798).
 - [x] `total` is always a number for the inbox; `createdAt` is the publish time.
-- [ ] **Code (Nhật Anh, #111):** the booking block of a notice gets `cancellationStatus` (`null` until the cancel
+- [ ] **Code (built in #152, Tài; waits for its merge):** the booking block of a notice gets `cancellationStatus` (`null` until the cancel
   card; `REJECTED` on the refusal notice), as the contract now says in §9.
 
 **Addendum**
@@ -192,11 +196,11 @@ _Written into Internal and Endpoints on 23 Dec (draft PR #116). Open below: Minh
   "proposed".
 
 **Follow-ups found while writing E (23 Dec):**
-- [ ] **Code (Tài, after #110 and #114 merge):** move the shared 5 s partner wait (search and quote) into one helper in
+- [x] **Code (Tài; done in #149, `PartnerCalls`):** move the shared 5 s partner wait (search and quote) into one helper in
   `shared/partner`, and use #110's `PARTNER_TIMEOUT` / `PARTNER_UNAVAILABLE` constants.
 - [x] **Code (Tài, #114, done 23 Dec in `54965fa`):** answer PP's `INVALID_REQUEST` on a quote as `400 VALIDATION_FAILED` (my call: the same "one
   code for fix your input" as search; the contract says so in 7g).
-- [ ] **Code (Minh, #96):** `BrowserSecurity` still exempts `/booking-outcomes` from CSRF; that REST path no longer exists
+- [x] **Code (Minh, #96; done):** `BrowserSecurity` still exempted `/booking-outcomes` from CSRF; that REST path no longer exists
   (Kafka only), so drop it from the list.
 - [x] **Contract (F):** registration and activation now point to "resend activation" — the endpoint must be added.
 - [x] Checked: every response carries `Cache-Control: no-store` (Spring Security's default headers are on), so the
@@ -223,10 +227,9 @@ Settle each one (keep with the final wording, or drop). Not built yet, but the c
   #42 and confirms on #116); Google sign-in had no open markers (agreed in PR #50); the feedback labels are CP's own UI
   wording. **New:** `POST /auth/activation/resend` (always `202`; only a pending local account gets a new email and its
   old link stops working; 20 a minute per source, one email a minute per account) — **Minh confirms** (his module).
-- [ ] **Code / design (Nhật Anh, #88; Tài, outcomes card):** a "cancellation refused" notice type in #35 and
+- [ ] **Code / design (built in #152, Tài; waits for its merge):** a "cancellation refused" notice type in #35 and
   `NotificationApi` (the contract already carries `cancellationStatus: REJECTED` on the booking notice).
-- The only "proposed" left in the contract are the two questions waiting on Team 11 (names in the quote, empty room
-  list).
+- The only open points left in the contract are the three questions for Team 11's Booking side (see "Where we are").
 
 ### G. Agreement file
 
@@ -238,6 +241,6 @@ Settle each one (keep with the final wording, or drop). Not built yet, but the c
 ### H. Before the freeze
 
 - [ ] Compare Team 11's contract draft (D3, before 1 Jan) with ours, line by line.
-- [ ] Minh reviews lock 2 and the clean-up (PR #163); merge both; copy `README.md`, the shared rules, External, Internal and
+- [ ] Minh reviewed lock 2 and the clean-up (PR #163), and both are merged (27 Dec). Still to do: copy `README.md`, the shared rules, External, Internal and
   the Agreement to `SharedDocumentation/API Contract/Team12/`, and take the old Endpoints copy and agreement notes out there.
-- [ ] Code follow-ups from lock 2 go on the Sprint 4 cards (USD and amenities, `quantityAvailable`, the 7a fields).
+- [x] Code follow-ups from lock 2 went on the Sprint 4 cards (USD and amenities #121 and #122, `quantityAvailable` #149; an order without the 7a fields #176, in review).

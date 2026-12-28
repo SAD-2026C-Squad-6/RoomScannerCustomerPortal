@@ -48,8 +48,7 @@ Only use this mode directly over loopback. Never expose it via a proxy (includin
 - The filter in `shared.security` calls `account.api.DevCustomerLookup` on each eligible request.
   Only Account queries the seed through its repository. A missing schema, unavailable database or
   missing/inactive A1 gives `503 DEV_CUSTOMER_UNAVAILABLE`. Check migrations and the #30 loader.
-  The fixture never inserts seed rows. With A1 available but no profile controller yet, that request reaches
-  the framework and returns 404. Once the controller lands, expect A1's profile.
+  The fixture never inserts seed rows. With A1 available, that request returns A1's profile.
 - AccountApi.emailOf reads active customer addresses from PostgreSQL in every profile (#82).
   A missing customer has no address. Database failures propagate to the delivery worker for retry.
   Only the request fixture selects A1. Looking up an address never signs anyone in.
@@ -87,15 +86,15 @@ send is retried after 1, 5, 15 and 60 seconds, then marked `FAILED`; the inbox r
 | Git | any recent | cloning, branches |
 | JDK | **25** (e.g. Eclipse Temurin 25) | the backend. Set `JAVA_HOME` to it and put its `bin` first on `PATH`; check with `java -version` |
 | Node.js | **22**, version 22.22.2 or newer | the frontend. Install with `npm ci` (exact versions from the lockfile), run with `npm run dev` |
-| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, RustFS); Kafka is hosted by Team 11. Install and use: [docs/setup/docker-guide.md](docs/setup/docker-guide.md) |
+| Docker Desktop | any recent, with Compose v2 | the data stores (Postgres, Redis, RustFS) and, when you ask for it, a local Kafka with a fake Provider Portal. Team 11's Kafka is only for the joint test and the demo. Install and use: [docs/setup/docker-guide.md](docs/setup/docker-guide.md) |
 
 Maven does **not** need installing: the backend includes the Maven wrapper, so run `./mvnw` (Windows: `mvnw.cmd`).
 
 Shared editor settings are in `.editorconfig` (2-space indent, 4 for Java and XML, LF line endings). Most editors pick it up automatically; VS Code needs the EditorConfig extension.
 
-How to run the stack and how to add a module or a page are added here as #26 (backend), #27 (frontend) and #28 (docker-compose) are merged. Until then:
+How to run each part on its own, and how to add a module or a page:
 
-- **Frontend (#27, merged):** see [frontend/README.md](frontend/README.md). In short: `cd frontend`, `npm ci`, `npm run dev`.
+- **Frontend (#27):** see [frontend/README.md](frontend/README.md). In short: `cd frontend`, `npm ci`, `npm run dev`.
 - **Backend (#26):** see [backend/README.md](backend/README.md). In short: start the data stores in `infra/` (#28), then `cd backend` and `./mvnw spring-boot:run`.
 
 ## How we work
@@ -136,7 +135,7 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 - After that merge, `main` is merged back into `dev` so the two match.
 - Always merge with **Create a merge commit**; squash and rebase are turned off. A merge commit keeps every original commit as it was and shows when each card was merged into `dev` and each sprint into `main`. It also keeps `dev` and `main` sharing the same history, which means fewer repeated-history problems at the next sprint merge.
 - A bug found on `main` is fixed on a `fix/` branch into `dev`, and reaches `main` at the next sprint merge.
-- Nobody pushes straight to `dev` or `main`.
+- Nobody pushes straight to `dev` or `main` (only Tài's docs-only edits go straight to `dev`).
 
 ### Branch names
 

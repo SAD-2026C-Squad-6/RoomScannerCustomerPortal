@@ -1,6 +1,8 @@
 # Google SSO build plan — issue #41
 
-Status: **revised 14 December 2026**. Tai accepted verified email and no automatic linking. [Edward approved the previous revision and raised four follow-ups](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/50#pullrequestreview-6319644963). This revision needs review by Tai and Edward, especially the pending-registration policy. Assignee: Minh. No implementation or live sandbox yet.
+Status: **revised 14 December 2026**. Tai accepted verified email and no automatic linking. [Edward approved the previous revision and raised four follow-ups](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/50#pullrequestreview-6319644963). This revision needs review by Tai and Edward, especially the pending-registration policy. Assignee: Minh.
+
+> **State on 28 Dec 2026:** built in draft PR #100 (#128), not on `dev` yet. The text below is the plan of 14 December.
 
 This document fulfils the design scope of [#41](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/41): code flow, one-time tickets, session/registration endpoints and a sandbox credentials plan. No Google project has been created, no credentials issued, and no SSO implementation or runtime test is claimed. [Security plan #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md) has backend acceptance of S1–S6 from Tai; the #49 follow-ups and #59 contract changes still need agreement before integration.
 

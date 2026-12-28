@@ -84,8 +84,8 @@ The draft written by #45 holds `orderId`, `subtotal`, `discount`, `total`, `expi
 needs the city and dates in its link (asked on PR #61).
 
 **No `RequirePremium` guard.** A Standard customer who opens `/events` sees the upgrade message on that page, as in
-wireframe §09 (#64, question 8). No route needs the guard any more, so it is removed from the skeleton when the
-pages are built in Sprint 3. The backend still checks Premium on every call.
+wireframe §09 (#64, question 8). No route needs the guard, so it was removed.
+The backend checks Premium on every call.
 
 The Idempotency-Key is **not** Shared state. It is private to the Payment module and kept in sessionStorage under
 `payment.attempt.<orderId>` (or `payment.attempt.premium`), because "Back to payment" must resend the same key after

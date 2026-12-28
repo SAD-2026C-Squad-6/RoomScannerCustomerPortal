@@ -184,7 +184,7 @@ You ask with `rating.stats.get`.
 
 **Discount package:** `c0000000-0000-4000-8000-000000000004`, 10% off the Bondi Coast Suites room for Premium customers.
 
-**Test bookings:** we send you a list. You load the bookings with your own `bookingRef` and `quoteId` and send back a table: our
+**Test bookings:** you have our list (27 Dec). You load the bookings with your own `bookingRef` and `quoteId` and send back a table: our
 reference → your two values. We then use your values in our test data.
 
 ## 9. Contracts
@@ -198,7 +198,7 @@ reference → your two values. We then use your values in our test data.
 ## 10. Still open
 
 You answered our questions 2 and 3 on 28 Dec, and question 4 for your Catalogue service. The answers are in parts 1, 2, 4 and 7. The
-other three are about your Booking service, and you are checking them. We kept the numbers:
+other three are about your Booking service, and you are checking them. We kept the numbers and added one, question 6:
 
 - **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
   `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
@@ -209,6 +209,9 @@ other three are about your Booking service, and you are checking them. We kept t
 - **Question 5, the review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send
   every field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we
   can't use the answer, and the customer sees an error instead of the reason.
+- **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
+  there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
+  answer `INVALID_REQUEST`, and the customer's booking doesn't change.
 
 **Please send us:**
 

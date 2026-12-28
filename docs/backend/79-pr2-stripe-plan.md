@@ -130,7 +130,7 @@ All paths are under `backend/src/main/java/com/roomscanner/cp/bookingpayment/` u
 
 **Interfaces, produced:**
 - `record PaymentAttempt(UUID paymentId, UUID orderId, UUID subscriptionId, String checkoutSessionId, Instant checkoutExpiresAt, UUID idempotencyKey, Money amount, String status, String failureReason, Instant createdAt)`
-- `PaymentAttemptRepository` (`JdbcTemplate`): `insertForOrder(orderId, key, Money, now)`, `insertForPremium(subscriptionId, key, now)`, `findByKey(key)`, `findLatestForOrder(orderId)`, `lockById(paymentId)`, `lockBySession(sessionId)`, `markOpened(paymentId, sessionId, expiresAt)` → `boolean`, `markSucceeded(paymentId, ref, paidAt)`, `markFailed(paymentId, reason)`, `keepCause(paymentId, reason)`, `findOverdue(now, limit)`, `findNeverOpened(before, limit)`
+- `PaymentAttemptRepository` (`JdbcClient`): `insertForOrder(orderId, key, Money, now)`, `insertForPremium(subscriptionId, key, now)`, `findByKey(key)`, `findLatestForOrder(orderId)`, `lockById(paymentId)`, `lockBySession(sessionId)`, `markOpened(paymentId, sessionId, expiresAt)` → `boolean`, `markSucceeded(paymentId, ref, paidAt)`, `markFailed(paymentId, reason)`, `keepCause(paymentId, reason)`, `findOverdue(now, limit)`, `findNeverOpened(before, limit)`
 - `lockOrder(orderId, customerId)`, `markOrderPaid(orderId)`, `queueCreateCommand(orderId)`; `recordEvent(eventId, payloadHash, payloadJson, now)` → `false` when already there
 
 - [x] Write the tests: each method against PostgreSQL; `markOpened` returns `false` on an attempt that is no longer `CREATED`; a second open attempt for one order throws `DuplicateKeyException`; `recordEvent` twice → `true`, then `false`.

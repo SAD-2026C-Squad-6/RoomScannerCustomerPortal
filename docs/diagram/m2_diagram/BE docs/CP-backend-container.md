@@ -45,9 +45,9 @@ The shape is the same: one modular monolith, the same six modules, the same stor
 
 | State | Parts |
 |---|---|
-| **On dev** | Security, Account, Premium (with a payment stub), events and favourites, Auth Redis, Core database with migrations and seed data, RustFS, a stub that answers for the Provider Portal |
-| **PR open** | Search (#110), orders and My Bookings (#114), inbox, delivery and Mailtrap (#111), Kafka setup (#141), ArchUnit (#142), draft PRs for reviews (#99), Google sign-in (#100) and the live socket (#101) |
-| **Planned, Sprint 4** | Stripe (#79), the Kafka client (#117), the fake Provider Portal (#118, #119), outcomes, cancellation and payouts (#120), Premium expiry (#124), event messages (#132), event reminder (#136), the joint test (#139) |
+| **On dev** | Security, Account, Search, orders and My Bookings, Stripe payments, Premium with its expiry job, events, favourites and the 2-month reminder, inbox and emails (Mailtrap), reviews on two shards with ratings for the Provider Portal, the Kafka client for cities, search, rooms, quotes and bookings, the fake Provider Portal, and a stub for work without Kafka |
+| **PR open** | Outcomes, cancellation and payouts (#152), reviewed stays in My Bookings and the review check with PP (#154), draft PRs for Google sign-in (#100) and the live socket (#101) |
+| **Still to do, Sprint 4** | Event messages with the Provider Portal (#132), the joint test (#139) |
 
 ---
 
@@ -74,7 +74,7 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
 | Events & notifications (`EventApi`, `NotificationApi`) | Admin events, Premium favourites, 2-month reminder timing; inbox, live push, notification emails | CP-EVENT; CP-MONEY-S01/M02, CP-SUB-S02 (notices) | §7 Events + §8 Notifications |
 | Search (`SearchApi`) | Room search, provider rooms, city list copy and its time zones | CP-SEARCH | §5 Reference data |
 | Booking & payment (`BookingPaymentApi`) | Quote → order, My Bookings, Stripe checkout, booking after payment, cancellation, PP outcomes and return payouts; the Premium payment | CP-BOOK, CP-MONEY, CP-SUB-S01 (payment) | §9 Booking and payment |
-| Review (`RatingReadApi`) | Reviews (Primary Resource), archive, rating statistics | CP-RATING | §10 Reviews |
+| Review (`RatingReadApi`, `BookingReviewReadApi`) | Reviews (Primary Resource), archive, rating statistics | CP-RATING | §10 Reviews |
 
 **Why two of the modules combine two features.** BE-M01 allows a module per "business feature or related feature group".
 
@@ -109,7 +109,7 @@ The modules follow the SRS feature groups and the data dictionary groups, so one
   - a request with no answer after 5 seconds is sent again after 1, 3 and 9 seconds; a change (booking, cancellation) is then tried every 60 seconds for up to an hour (INT-U03);
   - a repeated `messageId` is ignored, using the inbox table.
 - **The 7 topics:** `pp.requests` / `pp.responses` (we ask, PP answers) · `booking.outcome` and `payout.status` (PP reports) · `cp.requests` / `cp.responses` (PP asks, we answer and confirm) · `cp.events` (event suggestions). Team 11 creates the first six; we create `cp.events`.
-- **Where the broker runs:** a local broker in Docker for development (`confluentinc/cp-kafka` 8.3.3, compose profile `kafka`, PR #141), and Team 11's broker (SASL SCRAM-SHA-512) for the joint test and the demo. Until the real client is merged (#117), a stub on dev answers with sample data.
+- **Where the broker runs:** a local broker in Docker for development (`confluentinc/cp-kafka` 8.3.3, compose profile `kafka`, PR #141), and Team 11's broker (SASL SCRAM-SHA-512) for the joint test and the demo. `CP_PARTNER_CLIENT` chooses who answers: `kafka` asks the broker (the fake Provider Portal in development), `stub` is the default and answers with sample data.
 - PP also **sends to CP** through Kafka: rating-statistics requests, and booking outcomes and payout updates on their own channels. That is why the Kafka lines are two-way ("Publish / consume").
 
 ### 2.5 External systems
@@ -155,7 +155,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 7. If PP does not answer, **Background jobs** resend the request through the **Partner client** with the same `correlationId`.
 8. Every 5 minutes, **Background jobs** also ask the module to close payments that never got their Stripe page (`FAILED` after 35 minutes, cause `checkout_not_opened`).
 
-*Built so far:* the tier check is on dev; steps 1–2 are in PR #114, with the Provider Portal stub. Steps 3 and 8 are #79, step 4 and 7 #117, step 5 #120, step 6 PR #111 and draft PR #101.
+*Built so far (28 Dec):* on dev, except step 5 (#120, PR #152) and the live push of step 6 (draft PR #101).
 
 ### 3.3 Event reminder with provider suggestions
 
@@ -165,7 +165,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 4. **Provider Portal → Kafka (`cp.events`) → Partner client → Events & notifications** — `event.notification` with the top 2 providers, received by a dedicated consumer (CP-EVENT-U02).
 5. Inside the same module, the suggestion becomes an inbox notification → **Request handling → Frontend** ("Push to browser") · WebSocket. Right before the push, the module checks again that the favourite is still valid and the customer is still Premium.
 
-*Built so far:* steps 1–2 are on dev. Step 3 is #136 and #132, step 4 #132, step 5 PR #111 (inbox) and draft PR #101 (socket).
+*Built so far (28 Dec):* on dev: steps 1–2, the reminder of step 3 (#136) and the inbox of step 5. The messages of steps 3 and 4 are #132, the socket of step 5 is draft PR #101.
 
 ### 3.4 Writing a review, and PP reading rating statistics
 
@@ -175,13 +175,13 @@ Each step names the box it passes through, so the flow can be followed on the sh
 4. Later, PP asks for statistics: **Provider Portal → Kafka → Partner client → Review module** — `rating.stats.get`.
 5. **Review → Cache Redis** first (cache-aside); on a miss, **Review → Review shards**, then store the result for 60 s. The answer goes back through **Partner client → Kafka** (`cp.responses`).
 
-*Built so far:* the shards and Cache Redis run on dev. The Review module is draft PR #99 (#125); the answer to PP is #126.
+*Built so far (28 Dec):* on dev, with the answer to PP (#126).
 
 ---
 
 ## Open points
 
-- **Eligibility interface:** the sheet shows Review asking Booking & payment through `BookingPaymentApi`; draft PR #99 calls the interface `BookingEligibilityApi`. The two names are joined when #125 is built.
+- **Eligibility interface:** Review asks Booking & payment through `BookingPaymentApi.checkReviewEligibility`, as on the sheet (#125).
 - **Local broker and Team 11's broker** differ in sign-in (none and SASL). The settings are environment variables, so the code is the same. The joint test (#139) proves it.
 - **Mailtrap and RustFS** are development choices; replacing them later changes only the Email & file clients box.
 - **No Account → Premium line is needed.** `GET /customers/me` does not return the membership tier; the frontend reads it from `GET /subscriptions/me`.

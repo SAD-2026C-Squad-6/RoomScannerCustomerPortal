@@ -221,7 +221,7 @@ specific code fits, it is used instead of `INVALID_REQUEST`. The codes CP sends 
 | `NOT_FOUND` | lookups, 7e | Unknown provider, room, quote or booking; from CP in 7e, an unknown `cpOrderId`. A provider without reviews is not "not found": it gets empty statistics (6b). |
 | `INVALID_REQUEST` | any | A field is missing or wrong (`details[]` names it); a change with a repeated `messageId` or `outcomeId` but different content; an event request for a city PP doesn't know. |
 | `INVALID_PROVIDER_ID` | 6b | The provider id isn't a UUID. |
-| `INVALID_SCOPE` | 6b | `scope` is an empty list or has an unknown value. |
+| `INVALID_SCOPE` | 6b | `scope` is an empty list or has an unknown value; with `providerIds`, anything other than `["OVERALL"]`. |
 | `INVALID_COMMENTS_LIMIT` | 6b | `commentsLimit` is outside 1–20. |
 | `INVALID_CURSOR` | 6b | `commentsCursor` is malformed, belongs to another query, or is older than 15 minutes (checked first). |
 | `COMMENTS_CHANGED` | 6b | Reviews changed between two comment pages: start again without a cursor. |

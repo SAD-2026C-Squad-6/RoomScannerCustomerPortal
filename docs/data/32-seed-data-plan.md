@@ -361,9 +361,8 @@ A customer is Premium while a PAID period covers today. There is no flag.
   `pi_seed_s01` and `pi_seed_s02`, `created_at` = `starts_at` − 5 minutes, `succeeded_at` =
   `starts_at`.
 - `payment_ref` = the payment's `gateway_payment_ref`, `failure_reason` = null.
-- `payment_ref`, `failure_reason` (PR #65) and `expiry_notified_at` (PR #57) are agreed, but not in the data dictionary
-  yet. They must be in the migration before this table is loaded.
-- S2 is marked as already notified, so the daily job doesn't send its email again.
+- `payment_ref`, `failure_reason` and `expiry_notified_at` are in the data dictionary and in the migration.
+- S2 is marked as already notified, so the hourly job doesn't send its email again.
 
 ### 6.2 `regional_event` (created by A8, `version` 1, E5 `version` 2 because cancelling is an edit; invented events)
 
@@ -481,7 +480,7 @@ same way as for a real review.
 ## 8. Notifications
 
 `delivery_status` = SENT for all, with `delivered_at` = `created_at`. `published_at` = `created_at` for IN_APP and null
-for EMAIL (agreed in PR #51; the column is added to the data dictionary by PR #59).
+for EMAIL (agreed in PR #51).
 
 | ID | Customer | `kind` | About | `channel` | Title | `created_at` | `read_at` |
 |---|---|---|---|---|---|---|---|

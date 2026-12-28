@@ -56,7 +56,7 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 - **Accounts:** for example `liv.parker@example.com` (bookings in every state), `premium@example.com`,
   `expired@example.com` and `admin@example.com`. Password: `Str0ng!pass`. The full list, with what each one is for, is in
   the [seed-data plan](../docs/data/32-seed-data-plan.md) §1.
-- **In `dev` you are already signed in as `liv.parker@example.com`.** Real login comes with #82.
+- **In `dev` you are already signed in as `liv.parker@example.com`.** The real login works too: sign in on the login page.
 - **Dates count from the day of loading** and get old, and rows that already exist are never updated. To start fresh, run
   `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
 - **Reviews** are loaded too when the `reviews` profile is also on: 34 reviews on the two review shards
@@ -68,9 +68,9 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 
 ## Try search
 
-Guests may call these three, so no sign-in is needed (#80). Search and room lists come from the partner (PP) stub
-until the Kafka link in Sprint 4. The stub holds the seed providers, and it refuses a check-in in the past, so pick
-dates after today:
+Guests may call these three, so no sign-in is needed (#80). Search and room lists come from the partner (PP) stub,
+or over Kafka with `CP_PARTNER_CLIENT=kafka` ([below](#try-a-booking-over-kafka)). The stub holds the seed providers, and it
+refuses a check-in in the past, so pick dates after today:
 
 ```bash
 curl http://localhost:8080/cities
@@ -132,12 +132,12 @@ a payment, before the stub has answered, that order keeps waiting for good: the 
 send again and the step for `UNKNOWN` below doesn't help. Book again. This can't happen with Kafka (below), where the message is
 saved together with the payment, so the joint test and the demo always run with Kafka.
 
-**With the local broker.** Our messages really go over Kafka, but until the fake PP (#118) is ready nobody answers them, not
-even the question for the price. So for now you can only watch them; `KafkaBookingTest` plays PP and shows the whole way.
+**With the local broker.** Our messages really go over Kafka, and the fake Provider Portal answers them
+([what it can do](../docs/setup/docker-guide.md#the-fake-provider-portal-118)).
 
-1. Start the data stores and the broker, in `infra/`:
+1. Start the data stores, the broker and the fake PP, in `infra/`:
    ```bash
-   docker compose --profile kafka up -d core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init kafka-local-init
+   docker compose --profile fake-pp up -d --build core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init fake-pp
    ```
 2. Start the backend against it:
    ```powershell
