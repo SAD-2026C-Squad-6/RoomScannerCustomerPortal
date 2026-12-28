@@ -720,6 +720,93 @@ describe('useLiveNotifications', () => {
     await waitFor(() => expect(storeIds()).toEqual(['booking']))
   })
 
+  // The notices are in, but wait for the membership. Premium ends and starts again meanwhile, so the event notices in them
+  // are out of date.
+  describe('when the membership answers after the inbox', () => {
+    let checks // checks[0](true): the first membership check has worked
+    beforeEach(() => {
+      checks = []
+      onSync.mockReset().mockImplementation(() => new Promise((resolve) => checks.push(resolve)))
+      setPremium(true)
+    })
+    const answerInbox = (...items) =>
+      server.use(http.get('*/api/notifications', () => HttpResponse.json({ items, nextCursor: null, total: 0 })))
+    const answerCheck = async (number, hasWorked) => {
+      await act(async () => checks[number](hasWorked))
+      await act(wait)
+    }
+    const connect = async () => {
+      act(() => latest().onReady())
+      await act(wait)
+    }
+    const comeBackToTab = async () => {
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      await act(wait)
+    }
+    const openInbox = async () => {
+      const inbox = renderHook(() => useNotifications({ view: 'all', onSync }))
+      await act(wait)
+      return inbox
+    }
+
+    it('brings no old event notice back after connecting', async () => {
+      const hook = start()
+      answerInbox(notice('old-event', 'EVENT'), notice('booking'))
+      await connect() // check 0 waits
+      push(notice('live-booking'))
+      const inbox = await openInbox()
+      setPremium(false)
+      await answerCheck(1, true)
+      expect(storeIds()).toEqual(['booking'])
+
+      answerInbox(notice('new-event', 'EVENT'), notice('booking'))
+      setPremium(true)
+      act(() => inbox.result.current.reload())
+      await answerCheck(2, true)
+      expect(storeIds().toSorted()).toEqual(['booking', 'new-event'])
+
+      await answerCheck(0, true)
+      expect(storeIds().toSorted()).toEqual(['booking', 'live-booking', 'new-event'])
+      expect(toastIds(hook)).toEqual(['live-booking'])
+    })
+
+    it('brings no old event notice back in the inbox', async () => {
+      start()
+      answerInbox(notice('old-event', 'EVENT'), notice('booking'))
+      await openInbox() // check 0 waits
+      await connect()
+      await answerCheck(1, false)
+      expect(storeIds()).toEqual(['booking'])
+
+      answerInbox(notice('new-event', 'EVENT'), notice('booking'))
+      await comeBackToTab()
+      await answerCheck(2, true)
+      expect(storeIds().toSorted()).toEqual(['booking', 'new-event'])
+
+      await answerCheck(0, true)
+      expect(storeIds().toSorted()).toEqual(['booking', 'new-event'])
+    })
+
+    it('keeps an event notice that a newer answer brought back, and what was read', async () => {
+      start()
+      answerInbox(notice('event', 'EVENT'), notice('booking'))
+      await connect()
+      await answerCheck(0, true)
+      await openInbox() // check 1 waits
+      await comeBackToTab()
+      await answerCheck(2, false)
+      expect(storeIds()).toEqual(['booking'])
+      await comeBackToTab()
+      await answerCheck(3, true)
+      act(() => useNotificationStore.getState().markRead('booking', '2026-12-28T09:00:00Z'))
+
+      await answerCheck(1, true)
+      expect(storeIds().toSorted()).toEqual(['booking', 'event'])
+      const booking = useNotificationStore.getState().items.find((item) => item.notificationId === 'booking')
+      expect(booking.readAt).toBe('2026-12-28T09:00:00Z')
+    })
+  })
+
   it('closes on sign out, empties the toasts, and drops a late answer', async () => {
     let answer
     server.use(

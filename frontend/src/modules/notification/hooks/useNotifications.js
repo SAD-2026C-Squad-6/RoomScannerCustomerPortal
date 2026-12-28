@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
-import { checkMembership, maySee } from './eventAccess'
-import { loadPage } from './loadPage'
+import { checkMembership } from './eventAccess'
+import { hasOldEvents, loadPage, noticesToShow } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): the inbox, page by page (`nextCursor` → loadMore() adds the next page).
@@ -15,11 +15,13 @@ import { refreshUnreadCount } from './refreshUnreadCount'
 const INITIAL = { nextCursor: null, status: 'loading', errorMessage: null }
 
 // Puts a new list in the store and leaves the number on the bell as it is. `before` are the notices from when the list
-// was asked for: a live notice that came in since then may be missing in the answer, so it is kept.
-const showNewList = (items, before) => {
+// was asked for: a live notice that came in since then may be missing in the answer, so it is kept. So is an event notice
+// that was taken away meanwhile and brought back by a newer answer.
+const showNewList = (page, before) => {
   const { items: now, replaceAll, merge, unreadCount } = useNotificationStore.getState()
-  const known = new Set(before.map((notice) => notice.notificationId))
-  replaceAll(items, unreadCount)
+  const isKept = (notice) => notice.kind === 'EVENT' && hasOldEvents(page)
+  const known = new Set(before.filter((notice) => !isKept(notice)).map((notice) => notice.notificationId))
+  replaceAll(noticesToShow(page), unreadCount)
   merge(now.filter((notice) => !known.has(notice.notificationId)))
 }
 
@@ -56,7 +58,7 @@ export function useNotifications({ view, onSync }) {
     Promise.all([getPage(null), checkMembership(onSync)])
       .then(([page]) => {
         if (!isCurrent(mine)) return
-        showNewList(page.items.filter(maySee), before)
+        showNewList(page, before)
         setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
       })
       .catch((error) => isCurrent(mine) && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
@@ -75,7 +77,7 @@ export function useNotifications({ view, onSync }) {
     try {
       const page = await getPage(state.nextCursor)
       if (!isCurrent(mine)) return
-      useNotificationStore.getState().merge(page.items.filter(maySee))
+      useNotificationStore.getState().merge(noticesToShow(page))
       setState((current) => ({ ...current, nextCursor: page.nextCursor ?? null }))
     } catch (error) {
       // The notices already on screen stay.
