@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { CALLING_CODES } from '../../../shared/config/callingCodes'
 import { ROUTES } from '../../../shared/config/routes'
-import { Button, FormField } from '../../../shared/ui'
+import { Button, CallingCodeSelect, FormField } from '../../../shared/ui'
 import { isPhoneNumber, useLogin } from '../hooks/useLogin'
 import { useSecondsLeft } from '../hooks/useSecondsLeft'
 import { FormBanner } from './FormBanner'
@@ -41,12 +40,7 @@ export function LoginForm() {
         </FormField>
         {isPhoneNumber(identifier) && (
           <FormField label="Country calling code" error={callingCodeError ?? undefined}>
-            {(field) => (
-              <select {...field} value={callingCode} onChange={(e) => setCallingCode(e.target.value)}>
-                <option value="">Choose a code</option>
-                {CALLING_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
-              </select>
-            )}
+            {(field) => <CallingCodeSelect {...field} value={callingCode} onChange={setCallingCode} placeholder="Choose a code" />}
           </FormField>
         )}
         <FormField label="Password">
