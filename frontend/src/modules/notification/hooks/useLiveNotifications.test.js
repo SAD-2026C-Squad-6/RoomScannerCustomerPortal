@@ -144,6 +144,20 @@ describe('useLiveNotifications', () => {
       expect(storeIds().toSorted()).toEqual(['n1', 'newer'])
     })
 
+    it('throws a held event notice away when Premium ends, also when Premium starts again before the inbox is in', async () => {
+      const hook = start()
+      setPremium(true)
+      await connect()
+      push(notice('held-event', 'EVENT'))
+      push(notice('held-booking'))
+      setPremium(false)
+      setPremium(true)
+      push(notice('new-event', 'EVENT'))
+      answers[0]([])
+      await waitFor(() => expect(toastIds(hook)).toEqual(['new-event', 'held-booking']))
+      expect(storeIds().toSorted()).toEqual(['held-booking', 'new-event'])
+    })
+
     it('drops the held notices when another customer signs in', async () => {
       const hook = start()
       await connect()

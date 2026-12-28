@@ -36,9 +36,16 @@ export function useLiveNotifications({ onSync }) {
 
     const hideEvents = () => {
       useNotificationStore.getState().removeEvents()
-      setToasts((current) => current.filter((notice) => notice.kind !== 'EVENT'))
       refreshUnreadCount()
     }
+
+    // The store has removed its event notices: the ones in a toast, and the ones that wait for the inbox, go too.
+    const stopWatchingEvents = useNotificationStore.subscribe((state, previous) => {
+      if (state.eventsRemoved === previous.eventsRemoved) return
+      const isNoEvent = ({ kind }) => kind !== 'EVENT'
+      if (held) held = held.filter(isNoEvent)
+      setToasts((current) => current.filter(isNoEvent))
+    })
 
     const show = (notification) => {
       if (!maySee(notification)) return
@@ -90,7 +97,7 @@ export function useLiveNotifications({ onSync }) {
     document.addEventListener('visibilitychange', loadWhenVisible)
 
     // Premium has ended. Signing out empties the membership too, but then there is nothing to do.
-    const stopWatching = useMembershipStore.subscribe((state, previous) => {
+    const stopWatchingPremium = useMembershipStore.subscribe((state, previous) => {
       const hasEnded = previous.isPremium && !state.isPremium
       if (hasEnded && isCurrent()) hideEvents()
     })
@@ -99,7 +106,8 @@ export function useLiveNotifications({ onSync }) {
       isOver = true
       close()
       document.removeEventListener('visibilitychange', loadWhenVisible)
-      stopWatching()
+      stopWatchingPremium()
+      stopWatchingEvents()
       setToasts([])
     }
   }, [isCustomer, generation, onSync])
