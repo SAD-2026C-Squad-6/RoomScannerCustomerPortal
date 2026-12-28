@@ -1,0 +1,36 @@
+# The fake Provider Portal (#118). Only a local broker, no login (plan §7; LocalBrokerCheck refuses anything else).
+server:
+  port: 8099
+  address: 0.0.0.0              # every interface inside the container; Compose publishes it on 127.0.0.1 only
+
+spring:
+  application:
+    name: fake-pp
+  main:
+    banner-mode: "off"
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    client-id: fake-pp-local
+    consumer:
+      group-id: fake-pp-local   # never sea-pp or sea-cp
+      auto-offset-reset: earliest # a request sent before the fake was up is still answered
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+fake-pp:
+  reply: ${FAKE_PP_REPLY:normal}                 # normal | slow | silent | drop-first | lose-first-reply
+  reply-twice: ${FAKE_PP_REPLY_TWICE:false}
+  empty-results: ${FAKE_PP_EMPTY_RESULTS:off}    # on: every search and room list is empty
+  seed-date: ${FAKE_PP_SEED_DATE:}               # D, the day CP's test data was loaded (UTC); empty: today
+  receptionist: ${FAKE_PP_RECEPTIONIST:confirm}   # confirm | reject | manual: what happens to a new booking (#119)
+  receptionist-delay: ${FAKE_PP_RECEPTIONIST_DELAY:10s}
+  payout: ${FAKE_PP_PAYOUT:succeed}               # succeed | fail: how a return payout ends
+  payout-delay: ${FAKE_PP_PAYOUT_DELAY:5s}
+  ack-wait: ${FAKE_PP_ACK_WAIT:on}                # on: an outcome CP doesn't acknowledge is sent again
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} FAKE PP %-5level %logger{0} - %msg%n"
