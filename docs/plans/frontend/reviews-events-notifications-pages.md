@@ -298,7 +298,7 @@ with each **Mark as read**. After both, the page also asks for the exact number.
 one never raises the number again.
 
 The bell asks for it after sign in, when the inbox opens, and when the customer comes back to the browser tab. If the
-call fails, the bell keeps the number it had.
+call fails, the bell keeps the number it had. After a failed membership check it waits until a check works (§5.3).
 
 ### 5.3 Live messages (`useLiveNotifications`, contract 9a.1)
 
@@ -338,12 +338,12 @@ their way, an older one never replaces a newer one.
 | No internet | Wait, and connect as soon as it is back |
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the tab | Reload the newest notices and the membership |
-| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. A list that is still loading doesn't hold the check back; only a membership check that is still running does. After a failed check this pauses until a check works again: after connecting, on return to the tab, or when the inbox opens |
+| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. A list that is still loading doesn't hold the check back; only a membership check that is still running does. A check without an answer after 10 s has failed, and a later answer is ignored. After a failed check this pauses until a check works again: after connecting, on return to the tab, or when the inbox opens |
 | Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. Only a request that the customer sends by hand (**Try again**, **Save**) may ask the busy service again, after `429` once `Retry-After` is over; the live connection itself never does (`refreshNow` in `session.js`, for all requests). Until then the membership can't be checked, so it counts as a failed check |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
 | Premium ended | Take the event notices, the event toasts and the old unread number away, and ask for the unread number |
-| The membership check failed | Take the same away, but don't ask for the unread number: it would still count the event notices that were just taken away. An unread number that was asked for before that moment is dropped too. The event notices come back with the next check that works, the number the next time the bell asks (§5.2) |
+| The membership check failed | Take the same away, but don't ask for the unread number until a check works: it would still count the hidden event notices. An unread number that was asked for before that moment is dropped too. A new booking notice still shows and adds 1 to the bell. The event notices and the number come back with the next check that works |
 | Sign out, or another account | Close the socket and the toasts, clear the store, ignore late answers from the old session. An open inbox starts again from the first page of the new customer |
 
 **Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML
