@@ -14,6 +14,8 @@ import com.roomscanner.cp.shared.security.AccountKeys;
 import com.roomscanner.cp.shared.security.AuthRedis;
 import com.roomscanner.cp.shared.security.AuthRedis.Operation;
 import com.roomscanner.cp.shared.security.CurrentPrincipal;
+import com.roomscanner.cp.shared.security.SessionEnded;
+import org.springframework.context.ApplicationEventPublisher;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -39,11 +41,14 @@ class AuthService implements AuthInternalApi {
     private final AccountKeys settings;
     private final AccessTokens tokens;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
     private final String dummy;
 
     AuthService(IdentityRepository accounts, TransactionTemplate tx, AuthRedis redis, PasswordEncoder passwords,
-                PassportCipher passports, EmailSender mail, AccountKeys settings, AccessTokens tokens, Clock clock) {
+                PassportCipher passports, EmailSender mail, AccountKeys settings, AccessTokens tokens, Clock clock,
+                ApplicationEventPublisher events) {
+        this.events = events;
         this.accounts = accounts;
         this.tx = tx;
         this.redis = redis;
@@ -184,6 +189,7 @@ class AuthService implements AuthInternalApi {
                     .filter(r -> owner.id().equals(r.owner()) && user.familyId().equals(r.family())).isPresent();
         }));
         // A retry can repair Redis after a committed SQL logout, but cannot authorize a business call.
+        events.publishEvent(new SessionEnded(user.accountId(), user.familyId()));
         redis.revoke(access);
         return clear;
     }

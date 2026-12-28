@@ -84,6 +84,8 @@ class BrowserSecurity {
                         // Stripe is not signed in: StripeWebhookService checks its signature (#79).
                         .requestMatchers(HttpMethod.POST, "/webhooks/stripe").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/logout").authenticated()
+                        // The Upgrade itself grants no data access. NotificationSocket authenticates the first frame.
+                        .requestMatchers(HttpMethod.GET, "/ws/notifications").permitAll()
                         .requestMatchers("/admin/events", "/admin/events/*").hasRole("ADMIN")
                         .requestMatchers("/customers/me", "/customers/me/avatar", "/providers/*/rating-stats",
                                 "/subscriptions", "/subscriptions/me", "/events", "/events/favorites",
