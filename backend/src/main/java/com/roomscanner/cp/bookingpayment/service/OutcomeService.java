@@ -93,6 +93,9 @@ class OutcomeService implements BookingOutcomes {
         UUID payment = paymentOf(order, news.originalPaymentRef());
         ReturnPayout payout = news.returnPayout();
         checkPayout(order, payout);
+        // Before it can wait: a message that waits is saved under its outcomeId, so a corrected one would come too late.
+        check(news.bookingRef() == null || BookingAnswers.isBookingNumber(news.bookingRef()), "bookingRef",
+                "is empty, too long or has a control character");
         if (order.bookingRef() == null && !"REJECTED".equals(order.status())) {
             // Its booking number can't be checked yet, so it changes nothing and nobody is told.
             payouts.keepWaiting(news.outcomeId(), json.writeValueAsString(news));
@@ -207,6 +210,9 @@ class OutcomeService implements BookingOutcomes {
                 "is missing or unknown");
         check(!"ACCEPTED".equals(order.status()), "bookingStatus", "can't be REJECTED: the order is booked");
         check(news.bookingRef() == null, "bookingRef", "must be null: a refused order has no booking");
+        // The reason decides who returns the money (7c), so with two reasons a person must ask PP first.
+        orders.findRefusal(order.orderId()).ifPresent(saved ->
+                check(saved.equals(reason), "rejectionReason", "is not the reason we have: " + saved));
         if (!orders.recordRejection(order.orderId(), reason, json.writeValueAsString(news))) {
             logOld(order, news.version());
             return;
@@ -248,6 +254,8 @@ class OutcomeService implements BookingOutcomes {
                         || before.status().equals(payout.status())));
         check(before == null || !"SUCCEEDED".equals(before.status()) || same && "SUCCEEDED".equals(payout.status()),
                 "returnPayout.status", "can't change: the money is already returned");
+        check(before == null || !"SUCCEEDED".equals(before.status()) || before.amount() == payout.amount().amount(),
+                "returnPayout.amount", "can't change: the money is already returned");
         check(payout.payoutRef() == null || !payouts.isRefTaken(payout.payoutRef(), same ? before.returnPayoutId() : null),
                 "returnPayout.payoutRef", "belongs to another payout");
         if (same) {
@@ -291,6 +299,8 @@ class OutcomeService implements BookingOutcomes {
                 "returnPayout.amount", "must be more than 0, in the currency of the payment");
         check(!"SUCCEEDED".equals(status) || payout.payoutRef() != null && !payout.payoutRef().isBlank(),
                 "returnPayout.payoutRef", "is missing");
+        check("FAILED".equals(status) || payout.failureReason() == null, "returnPayout.failureReason",
+                "must be null when the payout is " + status);
     }
 
     private static void check(boolean fits, String field, String issue) {

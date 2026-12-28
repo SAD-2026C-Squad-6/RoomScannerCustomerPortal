@@ -88,6 +88,8 @@ class BookingAnswers implements BookingReplies {
             if ("ACCEPTED".equals(status)) {
                 reportSecondAnswer(cpOrderId, "booked at first, now refused with " + code);
             }
+            commands.findRefusal(cpOrderId).filter(saved -> !saved.equals(code)).ifPresent(saved ->
+                    reportSecondAnswer(cpOrderId, "refused with " + saved + " at first, now with " + code));
             return;
         }
         if (MONEY_BY_HAND.contains(code)) {
