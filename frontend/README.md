@@ -81,6 +81,20 @@ homepage scene (3D hotel, slides, light) needs keyframes and layered rules that 
 - A style used by more than one page becomes a Common UI component in `shared/ui/` (FE-M01), e.g. `Button`, `Label`.
 - A long or repeated class list inside one file goes in a constant at the top (e.g. `INPUT` in `LoginForm`).
 
+## Add a page
+
+Example: the events page, `/events`.
+
+1. **Address:** add the path to `ROUTES` in `src/shared/config/routes.js`. If it has an id in it, add a link builder too (`toEvent(eventId)`).
+2. **Module:** build the screen in `src/modules/<feature>/`: `ui/` shows it, `hooks/` keeps its state, `services/` calls the backend. Export the
+   component in the module's `index.js` (`EventList`). A new feature gets a new folder with the same parts.
+3. **Backend call:** add its path to `src/shared/config/apiPaths.js`, and a mock to the module's file in `src/mocks/handlers/`.
+4. **Page:** a thin file in `src/pages/` that puts the components together (`EventsPage.jsx`), exported in `src/pages/index.js`.
+5. **Route:** add it to `src/app/routeConfig.jsx`: inside `RequireSignedIn` when the customer must be signed in, inside `RequireAdmin` for an admin
+   page. `handle.layout` picks the header.
+6. **Menu:** a link in `src/app/layout/Headers.jsx`, if it belongs there.
+7. **Check:** a test next to the component, then `npm test`, `npm run lint` and `npm run build`. Look at it on a phone size and on desktop.
+
 ## Rules (checked in review)
 
 - `ui/` renders only. It never imports a service, `httpClient`, axios or a store; it uses its module's hooks.

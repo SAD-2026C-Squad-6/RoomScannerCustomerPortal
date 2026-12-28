@@ -121,7 +121,7 @@ is still open, with its card.
 
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec and, for their Catalogue side, 28 Dec. Still needed: the broker
   address, access to their Tailscale network, logins and test slot (#139), three answers of their Booking side (names in the quote, no REST for outcomes, every field in a refused review check), and their contract draft before Fri 1 Jan.
-- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. **28 Dec: #176, #152, #154 and #66 are ready for another look,** every point is fixed. #171 has two points left (Nhật Anh).
+- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. **28 Dec: Minh checked #176, #152, #154, #66, #171 and #185 again** and found new points in each. All are fixed and pushed the same day (Tài the first four, Nhật Anh #171 and #185); they wait for Minh again.
 - **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156, #155, #173, #174, #175, #177, #178, #179, #180 and #172. #159, #181, #182 and #184 followed on 28 Dec. #183 (Edward): changes asked on 28 Dec.
 - **Not planned yet:** the admin events page (#134, Sprint 4, no plan).
 - **Still to come in Sprint 4:** booking outcomes, cancellation and payouts (PR #152), event suggestions (#132), live
