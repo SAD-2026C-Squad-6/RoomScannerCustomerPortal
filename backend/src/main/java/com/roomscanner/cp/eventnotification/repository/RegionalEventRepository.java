@@ -75,6 +75,12 @@ public class RegionalEventRepository {
         return (cityId == null ? query : query.param("cityId", cityId)).query(RegionalEventRepository::row).list();
     }
 
+    /** Every event that hasn't ended at {@code now}, published or cancelled, soonest first: the admin page (#134). */
+    public List<RegionalEvent> findNotEnded(Instant now, After after, int limit) {
+        return page("SELECT * FROM regional_event e WHERE e.ends_at > :now", after, limit).param("now", utc(now))
+                .query(RegionalEventRepository::row).list();
+    }
+
     /** The customer's favourite events in every city, soonest first, also cancelled ones (their status says so). */
     public List<RegionalEvent> findFavorites(UUID customerId, After after, int limit) {
         String sql = "SELECT e.* FROM regional_event e JOIN event_favorite f ON f.event_id = e.event_id"

@@ -24,8 +24,11 @@ export function LoginForm() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const ok = await login({ identifier, callingCode: callingCode || null, password })
-    if (ok) navigate(from, { replace: true, state: fromState })
+    const session = await login({ identifier, callingCode: callingCode || null, password })
+    if (!session) return
+    // An admin with no page to go back to opens the admin page; the home page is made for customers (#134, #147).
+    if (session.role === 'ADMIN' && from === ROUTES.home) navigate(ROUTES.admin, { replace: true })
+    else navigate(from, { replace: true, state: fromState })
   }
 
   return (

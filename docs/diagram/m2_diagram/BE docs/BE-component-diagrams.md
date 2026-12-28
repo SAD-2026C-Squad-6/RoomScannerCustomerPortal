@@ -357,7 +357,7 @@ The **Kafka messages** note on the sheet lists the operations and topics:
 
 | Group · band | Component [technology] | Does | Why it exists |
 |---|---|---|---|
-| Events · Presentation | **Admin event controller** [Spring @RestController] | `POST /admin/events`, `PUT /admin/events/{eventId}`; admin only; a stale version → 409 `VERSION_CONFLICT`; a new start date gives unsent favourites a new reminder time, and a cancelled event stops its reminders | Admin screens are kept apart from customer screens (different role check) |
+| Events · Presentation | **Admin event controller** [Spring @RestController] | `GET /admin/events` (every event not ended, cancelled too), `POST /admin/events`, `PUT /admin/events/{eventId}`; admin only; a stale version → 409 `VERSION_CONFLICT`; a new start date gives unsent favourites a new reminder time, and a cancelled event stops its reminders | Admin screens are kept apart from customer screens (different role check) |
 | Events · Presentation | **Event controller** [Spring @RestController] | `GET /events`, `GET /events/favorites`, `POST /events/{eventId}/favorite`, `DELETE /events/{eventId}/favorite`; active Premium only | The customer's event screens |
 | Notifications · Presentation | **Notification controller** [Spring @RestController] | `GET /notifications` (cursor, unread filter), `POST /notifications/{notificationId}/read`; own notices only | The inbox; the frontend reloads it after a reconnect |
 | Notifications · Presentation | **Event suggestion handler** [Spring @Component] | Receives `event.notification` from the Partner client's dedicated consumer and calls `NotificationApi.notifyEventSuggestion`. An empty list is a normal answer | The receiving element for PP's suggestions, without Kafka code (§2.3) |
