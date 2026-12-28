@@ -337,7 +337,7 @@ their way, an older one never replaces a newer one.
 | No internet | Wait, and connect as soon as it is back |
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the tab | Reload the newest notices and the membership |
-| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. A new try needs a click on a link or button, or the back button, and after `429` also the end of `Retry-After` (`refreshOnce` in `session.js`, for all requests) |
+| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. Only a request that the customer sends by hand (**Try again**, **Save**) may ask the busy service again, after `429` once `Retry-After` is over; the live connection itself never does (`refreshNow` in `session.js`, for all requests) |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
 | Premium ended | Take the event notices, the event toasts and the old unread number away, and ask for the unread number |
