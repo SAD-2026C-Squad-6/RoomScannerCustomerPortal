@@ -338,7 +338,7 @@ their way, an older one never replaces a newer one.
 | No internet | Wait, and connect as soon as it is back |
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the tab | Reload the newest notices and the membership |
-| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. After a failed check this pauses until a check works again: after connecting, on return to the tab, or when the inbox opens |
+| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. A list that is still loading doesn't hold the check back; only a membership check that is still running does. After a failed check this pauses until a check works again: after connecting, on return to the tab, or when the inbox opens |
 | Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. A new try needs a click on a link or button, or the back button, and after `429` also the end of `Retry-After` (`refreshOnce` in `session.js`, for all requests). Until then the membership can't be checked, so it counts as a failed check |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |

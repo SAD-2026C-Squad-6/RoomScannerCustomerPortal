@@ -503,6 +503,18 @@ describe('useLiveNotifications', () => {
         expect(onSync).toHaveBeenCalledTimes(3)
       })
 
+      it('are not checked by the timer when only the older of two running checks has answered', async () => {
+        await startWithPremium()
+        onSync.mockClear()
+        const answers = []
+        onSync.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+        await comeBackToTab()
+        await comeBackToTab()
+        await act(async () => answers[0](true))
+        await pass(60)
+        expect(onSync).toHaveBeenCalledTimes(2)
+      })
+
       it.each([
         [429, 'AUTH_RATE_LIMITED'],
         [503, 'AUTH_DEPENDENCY_UNAVAILABLE'],
