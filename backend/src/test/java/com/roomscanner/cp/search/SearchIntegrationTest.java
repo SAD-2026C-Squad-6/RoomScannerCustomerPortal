@@ -48,6 +48,13 @@ class SearchIntegrationTest {
     }
 
     @Test
+    void givesTheCitiesOfATimeZone() {
+        assertThat(search.citiesIn(ZoneId.of("Asia/Ho_Chi_Minh"))).containsExactly("VN-HCM", "VN-VTR");
+        assertThat(search.citiesIn(ZoneId.of("Australia/Melbourne"))).containsExactly("AU-MEL");
+        assertThat(search.citiesIn(ZoneId.of("Europe/Paris"))).isEmpty();
+    }
+
+    @Test
     void anUnknownCityIsNotFound() {
         assertThatThrownBy(() -> search.timeZoneOf("XX-NONE"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("NOT_FOUND"));
