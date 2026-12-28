@@ -25,7 +25,17 @@ class MailtrapEmailSenderTest {
     private static final String FROM = "RoomScanner <no-reply@roomscanner.example>";
 
     private final JavaMailSender mail = mock(JavaMailSender.class);
-    private final EmailSender sender = new MailtrapEmailSender(mail, FROM);
+    private final EmailSender sender = new MailtrapEmailSender(mail, FROM, "mail.test", true, "user", "fixture");
+
+    @Test
+    void detectsMissingSmtpSettingsWithoutContactingTheServer() {
+        assertThat(sender.deliveryUnconfigured()).isFalse();
+        assertThat(new MailtrapEmailSender(mail, FROM, "mail.test", true, "", "fixture").deliveryUnconfigured()).isTrue();
+        assertThat(new MailtrapEmailSender(mail, FROM, "mail.test", true, "user", " ").deliveryUnconfigured()).isTrue();
+        assertThat(new MailtrapEmailSender(mail, FROM, "", false, "", "").deliveryUnconfigured()).isTrue();
+        assertThat(new MailtrapEmailSender(mail, FROM, "mailpit", false, "", "").deliveryUnconfigured()).isFalse();
+        verifyNoInteractions(mail);
+    }
 
     @Test
     void theBookingConfirmationHasTheHotelReferenceDatesAndTotal() {

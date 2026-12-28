@@ -22,17 +22,20 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Independent JWE and passport keys. Only a local browser origin permits development key generation. */
+/** Independent access, passport and activation keys. Only a local browser origin permits development key generation. */
 @Component
 public final class AccountKeys {
     private final SecretKey access;
     private final SecretKey passport;
+    private final SecretKey activation;
     private final String origin;
     private final boolean local;
 
     public AccountKeys(@Value("${cp.auth.origin}") String origin,
                        @Value("${cp.auth.access-key}") String accessKey,
                        @Value("${cp.auth.passport-key}") String passportKey,
+                       @Value("${cp.auth.activation-key}") String activationKey,
+                       @Value("${cp.notifications.activation-enabled:false}") boolean resendEnabled,
                        @Value("${cp.auth.local-key-dir}") Path directory) throws IOException {
         var uri = URI.create(origin);
         if (uri.getHost() == null || !origin.equals(uri.getScheme() + "://" + uri.getRawAuthority())
@@ -49,6 +52,15 @@ public final class AccountKeys {
         if (access.equals(passport)) {
             throw new IllegalArgumentException("Separate keys required");
         }
+        if (!resendEnabled && activationKey.isBlank()) {
+            activation = null;
+        } else {
+            SecretKey material = key(activationKey, directory.resolve("activation.key"));
+            if (access.equals(material) || passport.equals(material)) {
+                throw new IllegalArgumentException("Separate keys required");
+            }
+            activation = new SecretKeySpec(material.getEncoded(), "HmacSHA256");
+        }
     }
 
     private SecretKey key(String configured, Path path) throws IOException {
@@ -59,7 +71,7 @@ public final class AccountKeys {
             Files.createDirectories(path.getParent());
             bytes = localKey(path);
         } else {
-            throw new IllegalArgumentException("Supply CP_ACCESS_KEY and CP_PASSPORT_KEY for HTTPS");
+            throw new IllegalArgumentException("Supply CP_ACCESS_KEY and CP_PASSPORT_KEY for HTTPS, plus CP_ACTIVATION_KEY for resend");
         }
         if (bytes.length != 32) throw new IllegalArgumentException("Expected a 32-byte key");
         return new SecretKeySpec(bytes, "AES");
@@ -115,6 +127,10 @@ public final class AccountKeys {
 
     SecretKey access() { return access; }
     public SecretKey passport() { return passport; }
+    public SecretKey activation() {
+        if (activation == null) throw new IllegalStateException("Activation resend is disabled");
+        return activation;
+    }
     public String origin() { return origin; }
     public boolean local() { return local; }
 }

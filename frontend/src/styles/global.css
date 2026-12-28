@@ -18,6 +18,7 @@
   --color-white: var(--rs-surface);
   --color-gray-50: var(--rs-subtle);
   --color-gray-100: var(--rs-subtle);
+  --color-slate-100: var(--rs-subtle); /* a notice that is read */
   --color-gray-200: var(--rs-line-soft);
   --color-slate-200: var(--rs-line-soft);
   --color-slate-300: var(--rs-line);
@@ -38,6 +39,7 @@
   --color-red-100: var(--rs-danger-bg);
   --color-red-800: var(--rs-danger);
   --color-gold: var(--rs-gold);
+  --color-gold-ink: var(--rs-gold-ink);
   --color-on-gold: var(--rs-on-gold);
   --color-premium: var(--rs-premium);
   --color-on-premium: var(--rs-on-premium);

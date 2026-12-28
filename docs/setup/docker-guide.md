@@ -330,11 +330,72 @@ object-store-init:
 
 The backend uses a partner stub, so the normal `docker compose up` starts no Kafka. For work on the link to the
 Provider Portal, set `CP_KAFKA_ENABLED=true` in `infra/.env` and start the local broker with
-`docker compose --profile kafka up -d`. The joint test uses Team 11's broker instead (#38); its settings are in
+`docker compose --profile kafka up -d`. The joint test and the demo use Team 11's broker instead, over Tailscale (#38); its settings are in
 [.env.example](../../infra/.env.example), and a certificate for `SASL_SSL` goes into
 [infra/certs](../../infra/certs/README.md).
 
 For the joint test and the demo, one file switches everything on, with test data: see [the full setup](full-stack.md).
+
+### The fake Provider Portal (#118)
+
+Team 11's broker is only reachable at the joint test, so a fake Provider Portal answers CP on the local broker
+with fixed data: `tools/fake-pp/`, its own small Spring Boot app that never ships in CP's jar. It proves our code follows
+the contract, not that it works with Team 11.
+
+To let the backend use it, put these two lines in `infra/.env` (without them it keeps using its stub and never
+asks the fake):
+
+```bash
+CP_KAFKA_ENABLED=true
+CP_PARTNER_CLIENT=kafka
+```
+
+```bash
+docker compose --profile fake-pp up -d --build   # local broker + its topics + the fake; --build after each pull
+docker compose logs -f fake-pp                   # one line per request: operation, messageId, new or repeat
+curl http://127.0.0.1:8099/fake/state           # the modes and what it has saved
+```
+
+- **What it answers:** `catalogue.cities.list`, `catalogue.search`, `catalogue.provider.get`,
+  `booking.quote.create`, `booking.create`, `booking.cancel` and `booking.eligibility.get`, with the providers and
+  room ids of the backend stub, prices in US cents. `event.favorited` gets its `event.notification` on `cp.events`
+  (keyed by the event: the two best-rated providers of the city, with their cheapest room).
+- **The seeded bookings:** it already has CP's test-data orders (`bkg_seed_b04` … `bkg_seed_b46`, plan §8), dated
+  from the day D that CP's test data was loaded. If you start the fake on a later day, put CP's D in `infra/.env`:
+  `FAKE_PP_SEED_DATE=` the result of
+  `docker compose exec core-db psql -U cp -d cp_core -tAc "SELECT check_in - 45 FROM booking_order WHERE quote_id = 'qte_seed_b07'"`.
+  The control page shows the D in use (`/fake/state`) and one booking (`/fake/bookings/bkg_seed_b07`).
+- **A refused booking:** `POST /fake/mode?createError=not-found` (or `invalid-request`) refuses the next
+  `booking.create` only. `room b0000000-0000-4000-8000-000000000099` has one room, so booking it twice for the same
+  nights gives `INSUFFICIENT_AVAILABILITY`.
+- **Repeats:** the reply to a change (quote, booking, cancel) is saved before it is sent. The same request again gets
+  the same reply (a resent quote keeps its `quoteId`); the same `messageId` with another body gets `INVALID_REQUEST`.
+  Reads (cities, search, rooms, the review check) are answered again from the current state.
+- **Errors name the field:** every `INVALID_REQUEST` has `details: [{"field": …, "issue": …}]`, and an unknown room
+  type, amenity or provider type is refused.
+- **Misbehaving on purpose:** `curl -X POST "http://127.0.0.1:8099/fake/mode?reply=slow"`. `reply` is `normal`,
+  `slow` (7 s, past CP's 5 s wait), `silent`, `drop-first` (answers only the resend) or `lose-first-reply`;
+  also `replyTwice=true` and `emptyResults=on`. At start-up: `FAKE_PP_REPLY` and friends in `infra/.env`.
+- **CP reads outcomes and return payouts once PR #152 is merged.** Until then a paid booking keeps waiting for approval, and
+  the fake keeps sending. `event.notification` is read with #132.
+- **What it sends by itself (#119):** 10 s after `booking.create` the receptionist confirms (`booking.outcome`,
+  version 2). With `?receptionist=reject` it cancels instead, and the return payout follows on `payout.status`
+  (PENDING, then SUCCEEDED 5 s later; `?payout=fail` makes it FAILED). A customer's cancel and a refused paid order
+  (`createError`, sold out, expired quote) get their outcome and payouts too. Every outcome keyed by `cpOrderId` is
+  sent again with the same `messageId` until CP answers on `cp.responses` (5 s, then 1 / 3 / 9 s, then every 60 s
+  for an hour); `/fake/state` lists the ones still waiting, the ones CP refused (`refused`, with its error, for
+  example `NOT_FOUND` for an order CP doesn't have; these are not sent again) and the last 50 messages.
+- **Tests by hand:** with `?receptionist=manual`, `POST /fake/bookings/{bookingRef}/confirm` or `/reject`.
+  `POST /fake/outcomes/{outcomeId}/resend` (CP must answer `duplicate: true`),
+  `/fake/outcomes/{cpOrderId}/old-version?part=booking` (or `payout`: CP must ignore it) and
+  `/fake/outcomes/{cpOrderId}/out-of-order` (a confirmed booking: payout v4 first, then the cancellation v3, only if CP recorded the payout).
+- **Rating requests to CP:** `POST "/fake/rating-stats?providerId=a0000000-0000-4000-8000-000000000001&commentsLimit=5&allPages=true"`
+  or `?count=50` for 50 providers at once (overall only). CP's reply shows in `/fake/state` under `ratingRequests`.
+- **Only the local broker:** it stops at start-up with any other broker address (also one set only for the consumer,
+  the producer or in `spring.kafka.properties`), any Kafka login setting or the
+  consumer groups `sea-cp` / `sea-pp`.
+- **Its memory is lost on restart.** Restart the fake only together with a fresh broker (plan
+  [39-fake-pp-responder-plan.md](../plans/infra/39-fake-pp-responder-plan.md) §1.2); restarting the CP backend is fine.
 
 ---
 
@@ -396,6 +457,7 @@ including avatars and sessions. Back up needed data before a reset, then rebuild
 | `docker compose stop` / `start` | Pause or resume; nothing is deleted |
 | `docker compose down` | Remove the containers; **data is kept** in volumes |
 | `docker compose down -v` | Remove the containers **and wipe all data** (fresh start) |
+| `docker compose --profile fake-pp down` | Like `down`, also for the local Kafka and the fake Provider Portal. Without the profile those two stay. Add `-v` to wipe their data too |
 | `docker compose pull` | Download newer versions of the images |
 | `docker compose config --quiet` | Validate configuration without printing secrets |
 

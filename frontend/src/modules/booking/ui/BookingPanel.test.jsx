@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { server } from '../../../mocks/server'
+import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { useBookingDraftStore } from '../../../shared/state/bookingDraftStore'
 import { BookingPanel } from './BookingPanel'
@@ -123,5 +126,17 @@ describe('BookingPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('These rooms are no longer available for your dates.'))
     expect(screen.queryByText(/Price held/)).toBeNull()
+  })
+
+  it('shows a plain message when the hotel cannot be reached (502 PARTNER_UNAVAILABLE)', async () => {
+    server.use(
+      http.post(`${API_BASE_URL}${API_PATHS.orders.create}`, () =>
+        HttpResponse.json({ code: 'PARTNER_UNAVAILABLE', message: 'Provider Portal call failed.', details: [] }, { status: 502 }),
+      ),
+    )
+    signIn()
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The hotel cannot be reached right now. Please try again in a moment.'))
   })
 })

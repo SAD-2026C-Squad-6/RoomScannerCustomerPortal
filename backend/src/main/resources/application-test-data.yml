@@ -6,3 +6,7 @@ spring:
     locations:                        # keep in step with application-dev.yml
       - classpath:db/migration/core   # the tables, as in application.yml
       - classpath:db/seed/core        # test data (#30)
+
+cp:
+  review:
+    seed: true                        # test reviews on both review shards (#138), with the reviews profile

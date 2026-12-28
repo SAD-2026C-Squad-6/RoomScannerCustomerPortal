@@ -19,6 +19,7 @@ import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.error.CommonErrorCodes;
 import com.roomscanner.cp.shared.error.ErrorResponse.FieldIssue;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -39,6 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 class EventService implements EventInternalApi, EventApi {
 
     static final int PAGE_SIZE = 20;
+    /** How long a claimed reminder belongs to one scheduler. After a crash or a failed send it is free again. */
+    static final Duration CLAIM_TIME = Duration.ofMinutes(5);
 
     private final RegionalEventRepository events;
     private final EventFavoriteRepository favorites;
@@ -149,12 +152,14 @@ class EventService implements EventInternalApi, EventApi {
     // ---- Other modules (Reminder scheduler, Notifications)
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional // finding and claiming together, so no other scheduler can take the same favourites in between
     public List<DueFavorite> claimDueFavorites(Instant now, int limit) {
         if (limit <= 0) {
             throw new IllegalArgumentException("limit must be positive");
         }
-        return favorites.findDue(now, limit);
+        List<DueFavorite> due = favorites.findDue(now, limit);
+        favorites.claim(due.stream().map(DueFavorite::favoriteId).toList(), now.plus(CLAIM_TIME));
+        return due;
     }
 
     @Override

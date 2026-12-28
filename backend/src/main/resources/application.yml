@@ -73,6 +73,7 @@ cp:
   mail:
     from: ${CP_MAIL_FROM:RoomScanner <no-reply@roomscanner.example>}   # the sender of our emails (#88)
   notifications:
+    activation-enabled: ${CP_NOTIFICATIONS_ACTIVATION_ENABLED:false}
     delivery-timer: ${CP_NOTIFICATIONS_DELIVERY_TIMER:true}   # sends saved notices every 5 s until the job runner exists
   payment:                        # dev profile only: pretends to be Stripe, so nobody needs a key
     stub: ${CP_PAYMENT_STUB:true}
@@ -110,6 +111,7 @@ cp:
     origin: ${CP_BROWSER_ORIGIN:http://localhost:5173}
     access-key: ${CP_ACCESS_KEY:}
     passport-key: ${CP_PASSPORT_KEY:}
+    activation-key: ${CP_ACTIVATION_KEY:}
     local-key-dir: ${CP_LOCAL_KEY_DIR:${user.home}/.roomscanner/keys}
 
 management:
