@@ -29,9 +29,9 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
   const holdExpired = quote.order && secondsLeft === 0
 
   const handleRequest = () => {
-    // A booking needs an account: send guests to sign in and bring them back here afterwards.
+    // A booking needs an account: send guests to sign in and bring them back here afterwards, with the hotel's name.
     if (!isSignedIn) {
-      navigate(ROUTES.login, { state: { from: roomLink } })
+      navigate(ROUTES.login, { state: { from: roomLink, fromState: location.state } })
       return
     }
     quote.requestQuote()

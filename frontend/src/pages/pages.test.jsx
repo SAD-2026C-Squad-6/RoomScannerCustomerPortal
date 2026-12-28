@@ -48,6 +48,7 @@ describe('signing in from a page that shows a hotel', () => {
     const router = createMemoryRouter(
       [
         { path: ROUTES.provider, element: <ProviderPage /> },
+        { path: ROUTES.room, element: <RoomDetailPage /> },
         { path: ROUTES.login, element: <LoginPage /> },
       ],
       { initialEntries: [{ pathname, search: SEARCH, state: HOTEL }] },
@@ -76,5 +77,15 @@ describe('signing in from a page that shows a hotel', () => {
     expect(await screen.findByText('(128 reviews)')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HOTEL.name)
     expect(screen.getByText(HOTEL.subtitle)).toBeTruthy()
+  })
+
+  it('room page: still shows the hotel afterwards, and so does the provider page behind it', async () => {
+    renderAsGuest(toRoom('mock-harborview-hostel', 'mock-harborview-hostel-2'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Request booking' }))
+    submitLogin()
+
+    expect(await screen.findByText(`${HOTEL.name} · ${HOTEL.subtitle}`)).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: /Back to Provider/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: HOTEL.name })).toBeTruthy()
   })
 })
