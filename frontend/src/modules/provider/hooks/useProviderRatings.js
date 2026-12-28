@@ -63,6 +63,9 @@ export function useProviderRatings(providerId, isSignedIn) {
     }
   }
 
+  // The message is only for the customer who saw the list start again: closing the window removes it.
+  const clearReviewsChanged = () => setMore((current) => ({ ...current, hasChanged: false }))
+
   if (!isSignedIn) return { ...INITIAL, status: 'guest' }
   return {
     ...state,
@@ -71,5 +74,6 @@ export function useProviderRatings(providerId, isSignedIn) {
     isLoadingMore: more.isLoading,
     moreErrorMessage: more.errorMessage,
     reviewsChanged: more.hasChanged,
+    clearReviewsChanged,
   }
 }

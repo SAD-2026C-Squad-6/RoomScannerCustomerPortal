@@ -14,6 +14,8 @@ import com.roomscanner.cp.shared.security.AccountKeys;
 import com.roomscanner.cp.shared.security.AuthRedis;
 import com.roomscanner.cp.shared.security.AuthRedis.Operation;
 import com.roomscanner.cp.shared.security.CurrentPrincipal;
+import com.roomscanner.cp.shared.security.SessionEnded;
+import org.springframework.context.ApplicationEventPublisher;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -39,11 +41,14 @@ class AuthService implements AuthInternalApi {
     private final AccountKeys settings;
     private final AccessTokens tokens;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
     private final String dummy;
 
     AuthService(IdentityRepository accounts, TransactionTemplate tx, AuthRedis redis, PasswordEncoder passwords,
-                PassportCipher passports, EmailSender mail, AccountKeys settings, AccessTokens tokens, Clock clock) {
+                PassportCipher passports, EmailSender mail, AccountKeys settings, AccessTokens tokens, Clock clock,
+                ApplicationEventPublisher events) {
+        this.events = events;
         this.accounts = accounts;
         this.tx = tx;
         this.redis = redis;
@@ -163,12 +168,21 @@ class AuthService implements AuthInternalApi {
         return issue(owner, current.family(), now, current.expiry(), current.id());
     }
 
+    /** Called only inside the account transaction, after a locked Google identity check. */
+    Session startGoogleSession(Account account) {
+        Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        return issue(account, UUID.randomUUID(), now, now.plus(7, ChronoUnit.DAYS), null);
+    }
+
     private Session issue(Account account, UUID family, Instant now, Instant expiry, UUID prior) {
         UUID id = UUID.randomUUID();
         String raw = opaque();
         accounts.issue(id, account.id(), family, digest(raw), now, expiry);
         if (prior != null) accounts.link(prior, id);
-        var access = tokens.issue(new CurrentPrincipal(account.id(), account.role(), family), account.version(), expiry);
+        String googleSubject = account.passwordHash() == null
+                ? accounts.googleSubject(account.id()).orElseThrow(AuthService::badRefresh) : null;
+        var access = tokens.issue(new CurrentPrincipal(account.id(), account.role(), family),
+                account.version(), expiry, googleSubject);
         return new Session(new Credentials(access.value(), "Bearer", access.lifetime(), account.role()), raw, expiry);
     }
 
@@ -184,6 +198,7 @@ class AuthService implements AuthInternalApi {
                     .filter(r -> owner.id().equals(r.owner()) && user.familyId().equals(r.family())).isPresent();
         }));
         // A retry can repair Redis after a committed SQL logout, but cannot authorize a business call.
+        events.publishEvent(new SessionEnded(user.accountId(), user.familyId()));
         redis.revoke(access);
         return clear;
     }

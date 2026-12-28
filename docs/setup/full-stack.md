@@ -3,6 +3,8 @@
 Card #161. For the joint test with Team 11 and the demo. One command starts the whole Customer Portal in Docker with reviews and Kafka
 on (live notices too, once they are merged), and with test accounts and bookings in the database.
 
+For the Team 11 session, follow the [joint test checklist and seed checks](139-joint-test.md) before starting the stack.
+
 For daily work you don't need this: use the normal stack from the [Docker guide](docker-guide.md).
 
 | | Normal stack | Full setup |
