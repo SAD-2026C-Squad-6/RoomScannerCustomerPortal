@@ -8,8 +8,13 @@ import { ReviewCard } from './ReviewCard'
 
 const SHOWN_ON_PAGE = 4
 
-export function ReviewList({ reviews, totalReviews, hasMore, isLoadingMore, moreErrorMessage, reviewsChanged, onLoadMore }) {
+export function ReviewList({ reviews, totalReviews, hasMore, isLoadingMore, moreErrorMessage, reviewsChanged, onLoadMore, onCloseAll }) {
   const [allOpen, setAllOpen] = useState(false)
+
+  const closeAll = () => {
+    setAllOpen(false)
+    onCloseAll()
+  }
 
   return (
     <Panel id="reviews" aria-label="Reviews" className="scroll-mt-28">
@@ -39,7 +44,7 @@ export function ReviewList({ reviews, totalReviews, hasMore, isLoadingMore, more
           errorMessage={moreErrorMessage}
           reviewsChanged={reviewsChanged}
           onLoadMore={onLoadMore}
-          onClose={() => setAllOpen(false)}
+          onClose={closeAll}
         />
       )}
     </Panel>

@@ -80,6 +80,7 @@ export function ProviderDetails({ providerId }) {
               moreErrorMessage={ratings.moreErrorMessage}
               reviewsChanged={ratings.reviewsChanged}
               onLoadMore={ratings.loadMoreReviews}
+              onCloseAll={ratings.clearReviewsChanged}
             />
           </div>
         )}
