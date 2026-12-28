@@ -197,6 +197,17 @@ describe('PaymentResult', () => {
     expect(useBookingDraftStore.getState().draft).toBeNull()
   })
 
+  it('after "cancelled" no longer offers the payment page once the price hold is over', async () => {
+    answerWith({ expiresAt: '2020-01-01T00:00:00Z' })
+    renderAt(resultOf('o-5', '&cancelled=true'))
+    await title('You left the payment page')
+    expect(screen.getByText("We haven't received a payment for this booking yet. Your price hold has expired.")).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Back to payment' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Back to room' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeTruthy()
+  })
+
   it('after "cancelled" shows an expired payment page, or a payment that went through meanwhile', async () => {
     saveDraft('o-3')
     answerWith({ paymentStatus: 'FAILED', failureReason: 'checkout_expired' })

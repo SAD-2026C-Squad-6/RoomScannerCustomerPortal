@@ -152,7 +152,7 @@ GET /orders/{orderId}
 
 | Button | State | Key | Result |
 |---|---|---|---|
-| **Back to payment** | 4 Left Stripe's page | **same** key | The same open Stripe page |
+| **Back to payment** | 4 Left Stripe's page, booking only while the price hold lasts (`expiresAt` in the future) | **same** key | The same open Stripe page. Once the hold is over the button is left out: Stripe's page has closed too (`409 ORDER_EXPIRED`), contract 7b "The quote ran out" |
 | **Check again** | 4 Left Stripe's page | — | Asks the backend once more; a payment that has arrived shows as state 2 |
 | **Try again** | 3 Failed | **new** key | A new attempt. For a booking, shown only while `expiresAt` is in the future (decision 3, §7) |
 | **Back to room** | 4 Left Stripe's page | — | Opens `bookingDraft.roomLink`; the draft stays until it expires |
@@ -167,7 +167,7 @@ GET /orders/{orderId}
 | 1 | Processing | `PENDING` / `PENDING_PAYMENT`, < 2 min | Spinner, "Confirming your payment… This can take a few seconds." | — |
 | 2 | Success | `SUCCEEDED` / `PAID` | Booking: "Payment received. Booking request sent to the hotel. You'll get a notification when the hotel confirms." + summary · Premium: "Premium activated · active until [date]" | **View my bookings** · **Go to events** |
 | 3 | Failed | `FAILED` | Red alert "Payment failed" with the reason in plain words, and the exact `failureReason` in small text (CP-MONEY-M01). A card reported lost, stolen or used for fraud only shows `card_declined`, as Stripe asks. Booking past `expiresAt`: also "Your price hold has expired." | **Try again** · booking past `expiresAt`: **Back to room** instead |
-| 4 | Left Stripe's page | `cancelled=true` and the backend still answers `PENDING` / `PENDING_PAYMENT` (until it answers: "Checking your payment…") | "You left the payment page. We haven't received a payment for this booking yet." (Premium: "…for your Premium yet.") + summary. It never says "Nothing was charged": the payment may be one Stripe has not reported yet | **Back to payment**, **Check again**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3), **Check again** |
+| 4 | Left Stripe's page | `cancelled=true` and the backend still answers `PENDING` / `PENDING_PAYMENT` (until it answers: "Checking your payment…") | "You left the payment page. We haven't received a payment for this booking yet." (Premium: "…for your Premium yet.") + summary. It never says "Nothing was charged": the payment may be one Stripe has not reported yet. Booking with the price hold over: "… Your price hold has expired." | **Back to payment** (only while the hold lasts), **Check again**, **Back to room**, **Cancel booking** (booking) · **Back to payment** (Premium: links to `/premium/checkout`, §5.3), **Check again** |
 | 5 | Still processing | still pending after 2 min | "We're still confirming your payment." | **Check again** |
 
 **`NOT_STARTED`** (a booking's result link was opened before paying): the page does not poll. It shows "This booking has not been paid yet." and **Go to payment**, which opens `/payment`.
@@ -294,6 +294,7 @@ Checked on `dev` (27 Dec), Harborview Single/Twin:
 | Declined (`CP_PAYMENT_STUB_OUTCOME=FAILED`) | the same, then `FAILED` `card_declined: insufficient_funds` | 1 → 3 "Payment failed", Try again |
 | Page expired (made in the database: reason `checkout_expired`, price hold in the past) | `FAILED` `checkout_expired` | 3 "The payment page has expired. Your price hold has expired.", Back to room |
 | Back from Stripe with `cancelled=true` (#183) | `GET /orders/{orderId}` once: `PENDING` | 4 "You left the payment page", Back to payment, Check again |
+| The same after more than 15 minutes on Stripe's page (#183) | `PENDING` with `expiresAt` in the past | 4 with "Your price hold has expired.", no Back to payment |
 | The same after the page expired (28 Dec, Stripe test mode) | `GET /orders/{orderId}` once: `FAILED` `checkout_expired` | 3 "The payment page has expired." |
 
 The normal stack, without `dev`, has no test accounts and sends payments to the real Stripe (keys in `infra/.env`). For test accounts

@@ -42,12 +42,13 @@ export function PaymentResult() {
     },
     checking: { isBusy: true, title: 'Checking your payment…' },
     // The customer left Stripe's page and the payment is still open. It may also be a payment Stripe has not
-    // reported yet, so nothing here says that nothing was charged.
+    // reported yet, so nothing here says that nothing was charged. Once the 15-minute price hold is over, Stripe's
+    // page is closed too (409 ORDER_EXPIRED), so "Back to payment" is left out (contract 7b, "The quote ran out").
     cancelled: {
       title: 'You left the payment page',
-      message: "We haven't received a payment for this booking yet.",
+      message: `We haven't received a payment for this booking yet.${isHoldOver ? ' Your price hold has expired.' : ''}`,
       actions: [
-        { label: 'Back to payment', onClick: () => pay({ isSameAttempt: true }), disabled: isStarting },
+        ...(isHoldOver ? [] : [{ label: 'Back to payment', onClick: () => pay({ isSameAttempt: true }), disabled: isStarting }]),
         { label: 'Check again', onClick: checkAgain },
         backToRoom,
         { label: 'Cancel booking', onClick: cancelBooking },
