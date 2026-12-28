@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetMembershipMocks, setMockPremiumCase } from '../mocks/handlers/membership'
-import { paymentCheckoutService } from '../modules/payment/services/paymentCheckoutService'
+import { browserNavigation } from '../shared/navigation/browserNavigation'
 import { useAuthStore } from '../shared/state/authStore'
 import { useMembershipStore } from '../shared/state/membershipStore'
 import { usePremiumPurchaseStore } from '../shared/state/premiumPurchaseStore'
@@ -35,7 +35,7 @@ beforeEach(() => {
   usePremiumPurchaseStore.getState().setSubscriptionId(null)
   useMembershipStore.getState().clearMembership()
   useAuthStore.getState().setSession({ accessToken: 't', role: 'CUSTOMER' })
-  goToStripe = vi.spyOn(paymentCheckoutService, 'goToStripe').mockImplementation(() => {})
+  goToStripe = vi.spyOn(browserNavigation, 'leaveTo').mockImplementation(() => {})
 })
 afterEach(() => {
   cleanup()

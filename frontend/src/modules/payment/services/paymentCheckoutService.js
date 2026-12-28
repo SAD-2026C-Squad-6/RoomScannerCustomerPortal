@@ -1,5 +1,6 @@
 import { API_PATHS } from '../../../shared/config/apiPaths'
 import { httpClient } from '../../../shared/http/httpClient'
+import { browserNavigation } from '../../../shared/navigation/browserNavigation'
 
 // Service layer (FE-L04): starts a Stripe checkout. The same key always gives the same Stripe page, so sending a
 // request again can never charge twice.
@@ -11,5 +12,5 @@ export const paymentCheckoutService = {
   // POST /subscriptions (no body: the price is fixed) → { subscriptionId, purchaseStatus, checkoutUrl, checkoutExpiresAt }
   startPremium: (key) => httpClient.post(API_PATHS.subscriptions.create, undefined, withKey(key)),
   // The card is entered only on Stripe's own page.
-  goToStripe: (checkoutUrl) => window.location.assign(checkoutUrl),
+  goToStripe: (checkoutUrl) => browserNavigation.leaveTo(checkoutUrl),
 }
