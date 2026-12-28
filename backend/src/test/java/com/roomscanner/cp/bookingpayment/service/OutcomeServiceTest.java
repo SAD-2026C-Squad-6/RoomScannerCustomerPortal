@@ -207,6 +207,46 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(second.outcomeId()));
     }
 
+    /** Null means "no transfer yet" (7d). Saved as a number, an empty text would make the real one look like a second transfer. */
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            '',       PENDING,
+            '  ',     PENDING,
+            'tr_A\n', PENDING,
+            '',       FAILED, bank_error
+            """)
+    void anEmptyTransferNumberIsRefusedAndTheRealOneStillCounts(String empty, String status, String failure) {
+        booked();
+        give(cancelled(2));
+        List<String> told = notices();
+
+        assertUnfit("returnPayout.payoutRef", payout(3, empty, status, failure));
+
+        assertThat(payouts()).isEmpty();
+        assertThat(notices()).isEqualTo(told);
+        give(payout(4, null, "PENDING", null));
+        give(payout(5, "tr_A", "SUCCEEDED", null));
+        assertThat(payouts()).containsExactly("bkg_t_1 tr_A SUCCEEDED - v5");
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  ", "tr_A\n"})
+    void anEmptyTransferNumberDoesNotWaitForTheBooking(String empty) {
+        pay();
+        PayoutOutcome wrong = payout(3, empty, "PENDING", null);
+
+        assertUnfit("returnPayout.payoutRef", wrong);
+
+        assertThat(waiting()).isEmpty();
+        give(new PayoutOutcome(wrong.outcomeId(), REF, order, 3, PAID_WITH,
+                new ReturnPayout(null, "PENDING", TOTAL, null), AT)); // corrected, under the same id
+        give(payout(4, "tr_A", "SUCCEEDED", null));
+        give(cancelled(2));
+        assertThat(payouts()).containsExactly("bkg_t_1 tr_A SUCCEEDED - v4");
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+    }
+
     @Test
     void aNewTransferMayStartAfterAFailedOne() {
         booked();

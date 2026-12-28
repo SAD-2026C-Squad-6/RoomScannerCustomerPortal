@@ -304,8 +304,11 @@ class OutcomeService implements BookingOutcomes {
         Money amount = payout.amount();
         check(amount != null && amount.amount() > 0 && order.total().currency().equals(amount.currency()),
                 "returnPayout.amount", "must be more than 0, in the currency of the payment");
-        check(!"SUCCEEDED".equals(status) || payout.payoutRef() != null && !payout.payoutRef().isBlank(),
-                "returnPayout.payoutRef", "is missing");
+        String ref = payout.payoutRef();
+        check(ref != null || !"SUCCEEDED".equals(status), "returnPayout.payoutRef", "is missing");
+        // No transfer yet is null (7d). Saved as a number, an empty text would make the real one look like a second transfer.
+        check(ref == null || !ref.isBlank() && ref.codePoints().noneMatch(Character::isISOControl),
+                "returnPayout.payoutRef", "is empty or has a control character");
         check("FAILED".equals(status) || payout.failureReason() == null, "returnPayout.failureReason",
                 "must be null when the payout is " + status);
     }
