@@ -30,7 +30,7 @@ Use a fresh isolated Compose project with free host ports. Keep existing databas
 From `infra`, after [full setup §1](full-stack.md#1-fill-in-infraenv-once), check the service list before starting. Leave Compose profiles unset for the shared broker. Stop if the list includes `fake-pp` or `kafka-local`. Keep the same project name for every command in this session.
 
 ```powershell
-$stack = @('-p','cp-joint-139','-f','docker-compose.yml','-f','compose.full.yml')
+$stack = @('-p','rscp-joint','-f','docker-compose.yml','-f','compose.full.yml')
 docker compose @stack config --services
 docker compose @stack up -d --build --wait
 docker compose @stack ps
