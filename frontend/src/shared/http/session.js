@@ -84,15 +84,20 @@ export function restoreSession() {
   return inSessionQueue(async () => {
     try {
       await loadCsrf()
-    } catch {
-      setRestoring('failed') // nothing was changed yet, so the customer can try again
+    } catch (error) {
+      setRestoring('failed', toApiError(error).retryAfterSeconds) // nothing was changed yet, so the customer can try again
       return
     }
     try {
       await refreshNow(generation)
       setRestoring('done')
     } catch (error) {
-      setRestoring(refreshOutcome(toApiError(error)) === 'retry' ? 'failed' : 'done')
+      const failure = toApiError(error)
+      const outcome = refreshOutcome(failure)
+      if (generation !== useAuthStore.getState().generation) setRestoring('done')
+      else if (outcome === 'retry') setRestoring('failed', failure.retryAfterSeconds)
+      else if (outcome === 'unknown') useAuthStore.getState().finishUnknownRestore()
+      else setRestoring('done')
     }
   })
 }

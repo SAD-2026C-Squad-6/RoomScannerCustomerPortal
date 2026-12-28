@@ -12,23 +12,37 @@ import { create } from 'zustand'
 
 const emptySession = { accessToken: null, role: null }
 
+function retryWindow(seconds) {
+  const from = Date.now()
+  return seconds > 0 ? { from, until: from + seconds * 1000 } : undefined
+}
+
+const idleSignOut = { signOut: null, signOutTarget: null, signOutWait: undefined }
+
 export const useAuthStore = create((set, get) => ({
   ...emptySession,
   generation: 0,
   // Restoring the session after a page load: 'pending' | 'failed' (the service is down, can try again) | 'done'
   restoring: 'done',
+  // A completed check can still have an unknown rotation outcome. Do not spend a pending Google ticket then.
+  restoreUnknown: false,
+  googleRestart: false,
+  setGoogleRestart: (googleRestart) => set({ googleRestart }),
   // Signing out: null | 'working' | 'retry' (not finished, can try again) | 'signInAgain' (the outcome is unknown)
-  signOut: null,
+  ...idleSignOut,
+  restoreWait: undefined,
 
-  setRestoring: (restoring) => set({ restoring }),
-  setSignOut: (signOut) => set({ signOut }),
+  setRestoring: (restoring, seconds) => set({ restoring, restoreWait: retryWindow(seconds), restoreUnknown: false }),
+  finishUnknownRestore: () => set({ restoring: 'done', restoreWait: undefined, restoreUnknown: true }),
+  setSignOut: (signOut, signOutTarget = null, seconds) =>
+    set({ signOut, signOutTarget, signOutWait: retryWindow(seconds) }),
 
   // Sign in (or switch account): a new session.
   setSession: ({ accessToken, role }) =>
-    set((state) => ({ accessToken, role, signOut: null, generation: state.generation + 1 })),
+    set((state) => ({ accessToken, role, ...idleSignOut, restoreUnknown: false, googleRestart: false, generation: state.generation + 1 })),
 
   // Sign out: no session.
-  clearSession: () => set((state) => ({ ...emptySession, signOut: null, generation: state.generation + 1 })),
+  clearSession: () => set((state) => ({ ...emptySession, ...idleSignOut, generation: state.generation + 1 })),
 
   // A new access token for the same session (refresh, or restore after a reload). The generation stays, so the
   // booking draft survives the trip to Stripe. Returns false when the session has changed: the result is dropped.

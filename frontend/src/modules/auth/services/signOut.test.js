@@ -46,6 +46,22 @@ describe('signOut', () => {
     expect(useAuthStore.getState().accessToken).not.toBeNull()
   })
 
+  it('keeps the Google destination and refuses early refresh retries after a 429', async () => {
+    await signInAs(MOCK_ACCOUNTS.expiredSession)
+    let calls = 0
+    onRefresh(() => {
+      calls += 1
+      return HttpResponse.json({ code: 'AUTH_RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': '30' } })
+    })
+    await expect(signOut('google')).resolves.toBe(false)
+    expect(useAuthStore.getState().signOutTarget).toBe('google')
+    expect(useAuthStore.getState().signOutWait.until).toBeGreaterThan(Date.now())
+    await expect(signOut('google')).resolves.toBe(false)
+    expect(calls).toBe(1)
+    useAuthStore.getState().clearSession()
+    expect(useAuthStore.getState().signOutWait).toBeUndefined()
+  })
+
   it.each([
     ['the service says nothing changed', () => HttpResponse.json({ code: 'AUTH_DEPENDENCY_UNAVAILABLE' }, { status: 503 }), 'retry'],
     ['a general 503', () => HttpResponse.json({ code: 'SERVICE_UNAVAILABLE' }, { status: 503 }), 'signInAgain'],
