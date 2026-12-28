@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
+import { checkMembership, maySee } from './eventAccess'
 import { loadPage } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): the inbox, page by page (`nextCursor` → loadMore() adds the next page).
+//   onSync()  reads the membership again and gives back whether that worked. Called each time the first page is loaded;
+//             event notices only show after a check that worked. Must be the same function on every render.
 // view: 'all' | 'unread'   status: 'loading' | 'success' | 'error'
 // The notices are in the shared notificationStore, because the bell and My bookings use them too. Only what this page
 // needs alone (loading, error, cursor) is kept here.
@@ -20,7 +23,7 @@ const showNewList = (items, before) => {
   merge(now.filter((notice) => !known.has(notice.notificationId)))
 }
 
-export function useNotifications({ view }) {
+export function useNotifications({ view, onSync }) {
   const items = useNotificationStore((store) => store.items)
   const [state, setState] = useState(INITIAL)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
@@ -50,17 +53,17 @@ export function useNotifications({ view }) {
     if (!isSignedIn) return undefined
     refreshUnreadCount()
     const before = useNotificationStore.getState().items
-    getPage(null)
-      .then((page) => {
+    Promise.all([getPage(null), checkMembership(onSync)])
+      .then(([page]) => {
         if (!isCurrent(mine)) return
-        showNewList(page.items, before)
+        showNewList(page.items.filter(maySee), before)
         setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
       })
       .catch((error) => isCurrent(mine) && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
     return () => {
       listId.current += 1 // leaving the page: drop any answer still on its way
     }
-  }, [getPage, reloadKey, isCurrent, isSignedIn])
+  }, [getPage, reloadKey, isCurrent, isSignedIn, onSync])
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), [])
 
@@ -72,7 +75,7 @@ export function useNotifications({ view }) {
     try {
       const page = await getPage(state.nextCursor)
       if (!isCurrent(mine)) return
-      useNotificationStore.getState().merge(page.items)
+      useNotificationStore.getState().merge(page.items.filter(maySee))
       setState((current) => ({ ...current, nextCursor: page.nextCursor ?? null }))
     } catch (error) {
       // The notices already on screen stay.

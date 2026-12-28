@@ -9,6 +9,7 @@ import { useAuthStore } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { useLiveNotifications } from './useLiveNotifications'
+import { useNotifications } from './useNotifications'
 
 // Most tests play the connection themselves; the first one uses the real one, with the mock socket.
 vi.mock('../../../shared/socket/socketClient', () => ({ connectNotificationSocket: vi.fn() }))
@@ -278,6 +279,31 @@ describe('useLiveNotifications', () => {
       expect(storeIds().toSorted()).toEqual(['booking', 'event'])
       push(notice('new-event', 'EVENT'))
       expect(toastIds(hook)[0]).toBe('new-event')
+    })
+
+    it('stay away when the check fails on connecting and again when the inbox opens', async () => {
+      answerInbox([notice('event', 'EVENT'), notice('booking')], 2)
+      setPremium(true)
+      onSync.mockResolvedValue(false)
+      const hook = start()
+      act(() => latest().onReady())
+      await act(wait)
+      expect(storeIds()).toEqual(['booking'])
+      renderHook(() => useNotifications({ view: 'all', onSync }))
+      await act(wait)
+      expect(onSync).toHaveBeenCalledTimes(2)
+      expect(storeIds()).toEqual(['booking'])
+      expect(toastIds(hook)).toEqual([])
+    })
+
+    it('go away with their toasts when the check of the inbox fails, and new ones too', async () => {
+      const hook = await startWithPremium()
+      onSync.mockResolvedValue(false)
+      renderHook(() => useNotifications({ view: 'all', onSync }))
+      await act(wait)
+      expect(toastIds(hook)).toEqual(['booking'])
+      push(notice('late-event', 'EVENT'))
+      expect(toastIds(hook)).toEqual(['booking'])
     })
 
     it('wait for the first membership check after signing in', async () => {

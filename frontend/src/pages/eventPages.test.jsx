@@ -9,6 +9,7 @@ import { ROUTES } from '../shared/config/routes'
 import { useAuthStore } from '../shared/state/authStore'
 import { EventDetailPage } from './EventDetailPage'
 import { EventsPage } from './EventsPage'
+import { NotificationsPage } from './NotificationsPage'
 
 // Events + Membership: after 403 PREMIUM_REQUIRED the header must not say Premium any more.
 
@@ -21,13 +22,14 @@ function endPremium() {
 }
 
 // The pages under the header's membership label, opened by a Premium customer.
-async function openEvents() {
+async function openEvents(link = '/events') {
   const layout = <><MembershipBadge /><Outlet /></>
   const children = [
     { path: ROUTES.events, element: <EventsPage /> },
     { path: ROUTES.event, element: <EventDetailPage /> },
+    { path: ROUTES.notifications, element: <NotificationsPage /> },
   ]
-  render(<RouterProvider router={createMemoryRouter([{ element: layout, children }], { initialEntries: ['/events'] })} />)
+  render(<RouterProvider router={createMemoryRouter([{ element: layout, children }], { initialEntries: [link] })} />)
   await screen.findByRole('link', { name: 'Membership: Premium' })
 }
 const pressFavorite = async () => fireEvent.click(await screen.findByRole('button', { name: `Favorite: ${EVENTS[0].name}` }))
@@ -61,6 +63,14 @@ describe('when Premium ends while the page is open', () => {
     endPremium()
     await pressFavorite()
     expect(await screen.findByText(UPGRADE)).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Membership: Standard' })).toBeTruthy()
+  })
+
+  it('the inbox checks the membership each time it loads its list', async () => {
+    await openEvents('/notifications')
+    await screen.findByRole('heading', { name: 'Notifications' })
+    endPremium()
+    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
     expect(await screen.findByRole('link', { name: 'Membership: Standard' })).toBeTruthy()
   })
 

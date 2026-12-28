@@ -7,16 +7,17 @@ import { NotificationCard } from './notification-list/NotificationCard'
 
 // The notifications inbox (wireframe §05): All / Unread and the notices, newest first.
 // This component calls the hooks and puts the parts together. The view is in the page's link (?view=unread).
+// onSync(): see useNotifications.
 
 const EMPTY = {
   all: 'You have no notifications yet.',
   unread: 'No unread notifications.',
 }
 
-export function NotificationList() {
+export function NotificationList({ onSync }) {
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'unread' ? 'unread' : 'all'
-  const inbox = useNotifications({ view })
+  const inbox = useNotifications({ view, onSync })
   const { cityOf, status: citiesStatus } = useAllCities() // an event notice only has a cityId
   const [isNoticeGone, setIsNoticeGone] = useState(false) // e.g. an event notice after Premium has ended
 

@@ -3,6 +3,7 @@ import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
+import { checkMembership, hideEvents, maySee } from './eventAccess'
 import { loadPage } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
@@ -28,16 +29,6 @@ export function useLiveNotifications({ onSync }) {
     const shown = new Set() // each notice gives one toast, also when it is sent twice
     let held = null // live notices that wait for the inbox, oldest first; null when nothing is loading
     let latestLoad = 0
-    let isMembershipKnown = false // did the last check work?
-
-    // Event notices are only for Premium. Asked at the moment a notice goes into the store, because Premium can end while
-    // the notice is on its way.
-    const maySee = ({ kind }) => kind !== 'EVENT' || (isMembershipKnown && useMembershipStore.getState().isPremium)
-
-    const hideEvents = () => {
-      useNotificationStore.getState().removeEvents()
-      refreshUnreadCount()
-    }
 
     // The store has removed its event notices: the ones in a toast, and the ones that wait for the inbox, go too.
     const stopWatchingEvents = useNotificationStore.subscribe((state, previous) => {
@@ -71,10 +62,8 @@ export function useLiveNotifications({ onSync }) {
     const loadNewest = async () => {
       const mine = ++latestLoad
       held ??= []
-      const [page, isChecked] = await Promise.all([loadPage().catch(() => null), onSync()])
+      const [page] = await Promise.all([loadPage().catch(() => null), checkMembership(onSync)])
       if (!isCurrent() || mine !== latestLoad) return
-      isMembershipKnown = isChecked
-      if (!isChecked) hideEvents()
       if (page) useNotificationStore.getState().merge(page.items.filter(maySee))
       const waiting = held
       held = null
