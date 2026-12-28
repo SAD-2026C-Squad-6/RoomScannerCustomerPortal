@@ -1,0 +1,60 @@
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { CALLING_CODES } from '../../../shared/config/callingCodes'
+import { ROUTES } from '../../../shared/config/routes'
+import { Button, FormField } from '../../../shared/ui'
+import { isPhoneNumber, useLogin } from '../hooks/useLogin'
+import { useSecondsLeft } from '../hooks/useSecondsLeft'
+import { FormBanner } from './FormBanner'
+import { GoogleButton } from './GoogleButton'
+import { AuthShell, OrDivider } from './AuthShell'
+import { LockoutBanner } from './LockoutBanner'
+
+// UI layer (FE-L02), wireframe §02: renders and handles input only. Data and behaviour come from useLogin.
+
+export function LoginForm() {
+  const { login, isSubmitting, errorMessage, callingCodeError, lockout } = useLogin()
+  const secondsLeft = useSecondsLeft(lockout ?? undefined)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [identifier, setIdentifier] = useState('')
+  const [callingCode, setCallingCode] = useState('')
+  const [password, setPassword] = useState('')
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    const ok = await login({ identifier, callingCode: callingCode || null, password })
+    if (ok) navigate(location.state?.from ?? ROUTES.home, { replace: true })
+  }
+
+  return (
+    <AuthShell eyebrow="Welcome back" title="Sign in">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {errorMessage && <FormBanner>{errorMessage}</FormBanner>}
+        {lockout && <LockoutBanner message={lockout.message} secondsLeft={lockout.until === null ? null : secondsLeft} />}
+        <FormField label="Email or phone number" hint="Phone login needs country code.">
+          {(field) => <input {...field} value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoComplete="username" required />}
+        </FormField>
+        {isPhoneNumber(identifier) && (
+          <FormField label="Country calling code" error={callingCodeError ?? undefined}>
+            {(field) => (
+              <select {...field} value={callingCode} onChange={(e) => setCallingCode(e.target.value)}>
+                <option value="">Choose a code</option>
+                {CALLING_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            )}
+          </FormField>
+        )}
+        <FormField label="Password">
+          {(field) => <input {...field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />}
+        </FormField>
+        <Button type="submit" disabled={isSubmitting || secondsLeft > 0}>{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
+        <OrDivider />
+        <GoogleButton />
+        <p className="m-0 text-sm">
+          New to RoomScanner? <Link to={ROUTES.register} className="font-semibold text-primary">Create account</Link>
+        </p>
+      </form>
+    </AuthShell>
+  )
+}
