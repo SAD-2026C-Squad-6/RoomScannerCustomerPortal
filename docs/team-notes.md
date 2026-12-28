@@ -21,7 +21,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 |---|---|---|
 | **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); agreements note, answers to their payment document and test-booking list (B2) sent on 27 Dec. **Their Catalogue side answered on 28 Dec** (room list, ratings, no REST, Tailscale); their Booking side still has to answer three points; contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
 | | **All documents checked against the code (28 Dec):** what it found is in [its own part](#full-check-of-the-documents-28-dec). The plans moved to `docs/plans/`: [what is left](#plans-moved-to-docsplans-28-dec). Next: copy the final contract files to SharedDocumentation before Fri 1 Jan, 18:00 | [Contracts](#api-contract-lock) |
-| | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
+| | **Release done (28 Dec, [PR #186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186)):** `main` has everything that was on `dev` that morning. The next one is at the end of Sprint 4; ask a teammate to open it | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Still missing: the Sprint 2 review (card #13) and the second stand-up of 21 – 27 Dec (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | **Tailscale:** install it on the machine for the joint test, join Team 11's network, and try their broker from our backend container before the joint test | [Team 11](#team-11-and-kafka) |
 | | Diagrams for Milestone 2 are in `docs/diagram/m2_diagram/` (27 Dec); their write-ups were corrected on 28 Dec. Still to do: the labels and four names **on the sheets**, before the final submission | [Diagrams](#diagram-updates-tài) |
@@ -36,7 +36,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | | #159 (resend the activation email) is merged (28 Dec). **Back to you since 28 Dec, all points fixed: #176, #152, #154, #66.** **Also #171 (your two points and the bell count are fixed), then #185:** one rare case there is yours to decide (below) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Sprint 4: the 5 small points from the PR #91 review (dictionary lines, renewal order, extra tests, named checks); the small points from #153 and #157 | [Code notes](#code-notes), [Open design PRs](#open-design-prs) |
 | | #29 Docker check posted. Google sign-in is in draft #100. Cloud setup is at the checklist stage. #159 is merged: the page is with Edward; an HTTPS setup needs its own `CP_ACTIVATION_KEY`. | [Seed and dev user](#seed-and-dev-user) |
-| **Edward** | #165, #166, #174 (#145), #178 (#133), #179 (#124) and #172 (#79) are merged (27 Dec), #184 (#145) on 28 Dec. The fake Provider Portal is complete (#181 and #182, 28 Dec): Docker evidence on #118 and #119. **#183: Nhật Anh's one remark and the PR text** (28 Dec); Tài's three points are done. **#87: the phone login without a country code shows the wrong error** (`useLogin.js` line 46 looks for the field `callingCode`), the last open point of Sprint 3. **Next: #132**, the sender of `event.favorited`: the reminder job (#136) is on `dev` and waits for it. #133: Docker evidence with the full setup and the Stripe test keys. #145 and #124: Docker evidence | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
+| **Edward** | #165, #166, #174 (#145), #178 (#133), #179 (#124) and #172 (#79) are merged (27 Dec), #184 (#145) on 28 Dec. The fake Provider Portal is complete (#181 and #182, 28 Dec). **#118, #119 and #133 have their Docker evidence and are in Deployment:** tick the boxes, then Done. **#183: Nhật Anh's one remark and the PR text** (28 Dec); Tài's three points are done. **#87: the phone login without a country code shows the wrong error** (`useLogin.js` line 46 looks for the field `callingCode`), the last open point of Sprint 3. **Next: #132**, the sender of `event.favorited`: the reminder job (#136) is on `dev` and waits for it. **Docker evidence still missing:** #145, and #124 in the full setup ([the check on the card](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/124#issuecomment-8122048650) used the `dev` profile) | [After the merges of 26 Dec](#after-the-merges-of-26-dec) |
 | | Resend button for the activation email (the backend is ready); the admin page (#134) | [Code notes](#code-notes) |
 | **Nhật Anh** | All Sprint 3 cards are Done. #138 (review test data) and #137 have their Docker results on the cards. **#171: Minh's two blocking points and the bell count are fixed** (28 Dec), Minh checks. **#130: the 60-second Premium check** is open as PR #185 (28 Dec, Minh reviews); it contains #171, so #171 goes first | [Seed and dev user](#seed-and-dev-user) |
 | | Sprint 4, from the PR #94 review: the provider name after signing in (§7 Q3); reset `hasChanged` when All reviews closes | [Open design PRs](#open-design-prs) |
@@ -403,7 +403,7 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
     shows the cancel button again, and a refused cancellation never shows. The mock bookings don't have the field either.
   - **Edward (the backend, #159, is on `dev` since 28 Dec):** no page calls "resend activation email" yet. The page should wait 60 seconds after registering before it offers the button (see the contract point above).
   - **Edward (#31), Minh's two points of 13 Dec on the CI are still open:** (1) after a `dev` → `main` merge, the run on `main` compares
-    with `dev`, finds no change and skips both jobs: set `base: ${{ github.ref }}`; (2) a missing `package.json` or `mvnw` skips the job
+    with `dev`, finds no change and skips all test jobs (seen again on 28 Dec after #186): set `base: ${{ github.ref }}`; (2) a missing `package.json` or `mvnw` skips the job
     instead of failing it.
   - **Tài and Minh to decide:** the CP SRS (interface table, no ID) says Ultimo rating requests continue through a redundant service when
     the primary fails. No card has it.
@@ -654,10 +654,11 @@ Still to do:
   the second one by Sun 27 Dec, and upload it within 24 hours.
 - [ ] **Tài, board (checked again 28 Dec):** every card from Sprint Backlog on has its Target date. The cards from #71 on have no
   **Iteration**, and #135 and #139 (joint test) have no Size: the course wants an estimate on every task (TW-S03).
-- [ ] **Everyone, cards in Staging (11 on 28 Dec; #133 is in Deployment):** #87, #118, #119, #124, #125, #126, #136, #137, #138, #145 and #161. All other Sprint 3 cards are Done.
+- [ ] **Everyone, cards in Staging (9 on 28 Dec):** #87, #124, #125, #126, #136, #137, #138, #145 and #161. **In Deployment:** #118, #119 and #133 (evidence is there, boxes to tick). All other Sprint 3 cards are Done.
   Each needs its Docker evidence and ticked boxes before Done: Done with open boxes counts as invalid (TW-U02).
-- [ ] **`dev` → `main`** (was due Mon 14 Dec): a teammate opens it, Tài approves, merge, then merge `main` back into
-  `dev`. Repeat at the end of each sprint (Mon 21 Dec).
+- [x] **`dev` → `main`, Sprints 2 and 3 (done 28 Dec, [PR #186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186)):** Nhật Anh opened it, Tài approved and merged it, and `main` is back in `dev`.
+- [ ] **`dev` → `main`, the rest of Sprint 4:** when #176, #152, #154, #183, live notices (#101, #171, #185) and Google sign-in (#100) are merged. A teammate opens it, Tài approves,
+  nothing goes into `dev` in between, then `main` is merged back into `dev`. The text of #186 can be reused; correct its "Not in this release" list.
 - [ ] **Tài:** sprint review + retro minutes (card #13): Review: what was merged in Sprint 2, what wasn't and why (late
   PRs, two review rounds on most plans, approvals reset by pushes). Retro: keep (PR reviews together, team notes, the
   package rule); change (open PRs earlier, approve instead of only commenting when there is no blocker, small PRs). Also
@@ -673,11 +674,14 @@ Still to do:
 
 _Newest first. Full wording of the old notes is in the git history before 16 Dec._
 
+- **28 Dec — release: Sprints 2 and 3 and the finished part of Sprint 4 are on `main`** ([PR #186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186), opened by Nhật Anh): 84 PRs since 12 Dec. Tài tried the same version in Docker and Chrome before
+  approving: every service healthy, a search and a booking over Kafka with the fake Provider Portal, a payment with Stripe's test card, and the Premium account with its events.
+  865 backend, 475 frontend and 64 fake Provider Portal tests pass. Not tried in that run: registering and the emails.
 - **28 Dec — #145, My bookings in fixed columns** merged (PR #184, Edward): hotel, dates and rooms, status and buttons line up in every row from 1024 px; below that each booking stays a card.
   Nhật Anh approved it (475 tests with `dev`), Tài read the change. The card waits for its Docker evidence.
 - **28 Dec — #118 and #119, the fake Provider Portal is complete** (PRs #181 and #182, Edward): it answers every request of CP and sends its own messages (outcomes, return payouts, rating
   requests, event suggestions), with resends, repeats and refusals on demand. Tài approved both and tried them in Docker with #152, #154 and #176. How to use it: `docs/setup/docker-guide.md`.
-  Admin bypass: GitHub dropped the approvals by itself (reason on the PRs). Cards → Staging (Docker evidence to add).
+  Admin bypass: GitHub dropped the approvals by itself (reason on the PRs). Edward's Docker evidence is on [#118](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/118#issuecomment-8128489336) and [#119](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/119#issuecomment-8128489809).
 - **27 Dec — cancellation status in My Bookings** merged (PR #172, Edward, card #79): "Cancellation requested" stays after a reload, a refusal by the hotel is shown, and there is a clear message when the
   hotel can't be reached. Tài approved it and pushed one fix: a refusal that came while the page was open didn't show (`6d3c124`, test `5d1d0e0`). Tried in Docker with #152 and the fake Provider Portal.
 - **27 Dec — #124 notice when Premium ends** merged (PR #179, Edward): a job tells each customer once, in the inbox and by email. Tài approved it: 1,057 backend tests, and in Docker two
