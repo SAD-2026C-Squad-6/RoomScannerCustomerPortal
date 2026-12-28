@@ -1,18 +1,25 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
  * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 6c, 7a, 7c and 7d, so a customer never sees half
- * a room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0 and 70.5 into
- * 70. What only the order can know (does the quote fit what was asked, does the total add up, are these the paid
- * rooms) stays in the booking module.
+ * a room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0, 70.5 into 70
+ * and a date with a time into a date. What only the order can know (does the quote fit what was asked, does the total
+ * add up, are these the paid rooms) stays in the booking module.
  */
 final class AnswerCheck {
 
     /** Every price is in US cents (CP and Team 11 agreed on one currency). */
     private static final String CURRENCY = "USD";
+    /** Capitals are the same id. Jackson also reads the 16 bytes as Base64. */
+    private static final Pattern ID = Pattern.compile("\\p{XDigit}{8}(-\\p{XDigit}{4}){3}-\\p{XDigit}{12}");
 
     private AnswerCheck() {
     }
@@ -97,7 +104,11 @@ final class AnswerCheck {
 
     /** The answer to {@code booking.eligibility.get} (6c). The review module checks what the values say. */
     static void eligibility(JsonNode data) {
-        texts(data, "bookingRef", "customerId", "providerId", "eligibleFrom", "timeZone", "checkedAt");
+        texts(data, "bookingRef", "timeZone");
+        id(data, "customerId");
+        id(data, "providerId");
+        time(data, "eligibleFrom", LocalDate::parse);
+        time(data, "checkedAt", Instant::parse);
         require(data.path("eligible").isBoolean(), "eligible");
         require(data.has("reason"), "reason"); // null for a yes, but never left out
         optionalText(data, "reason");
@@ -133,6 +144,21 @@ final class AnswerCheck {
     private static void texts(JsonNode parent, String... fields) {
         for (String field : fields) {
             require(isText(parent.path(field)), field);
+        }
+    }
+
+    private static void id(JsonNode parent, String field) {
+        JsonNode value = parent.path(field);
+        require(value.isString() && ID.matcher(value.asString()).matches(), field);
+    }
+
+    /** Exactly the form that {@code parse} reads: a date without a time, or a moment with its time zone. */
+    private static void time(JsonNode parent, String field, Function<String, ?> parse) {
+        texts(parent, field);
+        try {
+            parse.apply(parent.path(field).asString());
+        } catch (DateTimeException e) {
+            require(false, field);
         }
     }
 

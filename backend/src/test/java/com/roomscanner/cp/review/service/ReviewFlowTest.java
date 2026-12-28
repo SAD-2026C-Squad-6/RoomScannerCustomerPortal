@@ -511,7 +511,7 @@ class ReviewFlowTest {
                 .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("NOT_FOUND"));
     }
 
-    /** What the Kafka adapter throws for an answer without a real true or false (contract 6a). */
+    /** What the Kafka adapter throws for an answer it can't use, like an id or a date in another form (contract 6a). */
     @Test
     void anUnusablePartnerAnswerIsReviewEligibilityUnavailable() {
         doThrow(new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "PARTNER_UNAVAILABLE", "eligible"))

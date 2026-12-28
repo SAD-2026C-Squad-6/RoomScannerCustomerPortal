@@ -42,6 +42,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -272,6 +273,38 @@ class KafkaPartnerClientTest {
     void anAnswerWithANumberForATextIsUnavailable(String field) {
         pp.answer = request -> eligibilityWhere(data -> data.put(field, 7));
         assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    /** Jackson reads all of these, but they are not the ids, the date and the time of the contract (#154 review). */
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            customerId,   RX3EssFXV8qFFhXshou7mQ==
+            providerId,   na9OxPAiXGCFfHB1MW2VEg==
+            customerId,   457dc4b2c15757ca851615ec868bbb99
+            providerId,   not-an-id
+            eligibleFrom, 2027-04-12T19:05:00
+            eligibleFrom, 2027-04-12T03:00:00Z
+            eligibleFrom, 2027-4-12
+            eligibleFrom, 2027-02-30
+            checkedAt,    2027-04-12T03:00:00
+            checkedAt,    2027-04-12
+            checkedAt,    1807498800
+            """)
+    void anAnswerWithAnIdOrTimeInAnotherFormIsUnavailable(String field, String value) {
+        pp.answer = request -> eligibilityWhere(data -> data.put(field, value));
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    /** The same id and the same moment, written in another way the standards allow. */
+    @Test
+    void capitalsAndAnotherTimeZoneStayFine() {
+        pp.answer = request -> eligibilityWhere(data -> data.put("customerId", CUSTOMER.toString().toUpperCase())
+                .put("checkedAt", "2027-04-12T10:00:00.000+07:00"));
+
+        Eligibility answer = partner.reviewEligibility(CUSTOMER, "bkg_7");
+
+        assertThat(answer.customerId()).isEqualTo(CUSTOMER);
+        assertThat(answer.checkedAt()).isEqualTo(Instant.parse("2027-04-12T03:00:00Z"));
     }
 
     @Test
