@@ -212,6 +212,36 @@ describe('useLiveNotifications', () => {
     expect(useNotificationStore.getState().isMembershipKnown).toBe(false)
   })
 
+  it.each([
+    [429, 'AUTH_RATE_LIMITED'],
+    [503, 'AUTH_DEPENDENCY_UNAVAILABLE'],
+  ])('shows a waiting booking notice when the sign-in service is busy (%i), and asks it only once', async (status, code) => {
+    const expired = () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, { status: 401 })
+    let asked = 0
+    let answerRefresh
+    server.use(
+      http.get('*/api/notifications', expired),
+      http.get('*/api/subscriptions/me', expired),
+      http.post('*/api/auth/refresh', async () => {
+        asked += 1
+        await new Promise((resolve) => (answerRefresh = resolve))
+        return HttpResponse.json({ code, message: 'Busy' }, { status, headers: { 'Retry-After': '60' } })
+      }),
+    )
+    onSync.mockImplementation(() => httpClient.get('/subscriptions/me').then(() => true, () => false)) // like the real check
+    const hook = start()
+    act(() => latest().onReady())
+    await vi.waitFor(() => expect(answerRefresh).toBeTruthy())
+    push(notice('n1'))
+    expect(toastIds(hook)).toEqual([])
+    answerRefresh()
+    await waitFor(() => expect(toastIds(hook)).toEqual(['n1']))
+    await act(wait)
+    await act(wait)
+    expect(asked).toBe(1)
+    expect(storeIds()).toEqual(['n1'])
+  })
+
   it('still shows a toast when the list already had the notice, but only one for each notice', async () => {
     const hook = start()
     useNotificationStore.getState().merge([notice('n1')])
