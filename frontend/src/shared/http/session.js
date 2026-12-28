@@ -33,17 +33,19 @@ export function refreshOutcome(error) {
 // The session changed while the request was waiting: the request is not sent again under another account.
 export class StaleSessionError extends Error {}
 
-// The last refresh that was refused because the service was busy ('retry'). Until the customer does something, nothing
-// asks the busy service again: every caller gets the same error (contract §2).
+// The last refresh that was refused because the service was busy ('retry'). Until the customer tries again by
+// hand, nothing asks the busy service again: every caller gets the same error (contract §2).
 // It only counts for this session and this token: a new token or another session is never held back.
-let refused = null // { generation, accessToken, error, waitUntil }
+let refused = null // { id, generation, accessToken, error, waitUntil }
+let refusals = 0 // gives each refusal its own id
 
 const isRefused = (generation) =>
   refused?.generation === generation && refused.accessToken === useAuthStore.getState().accessToken
 
 function rememberRefusal(generation, error) {
   const waitUntil = Date.now() + (error.retryAfterSeconds ?? 0) * 1000
-  refused = { generation, accessToken: useAuthStore.getState().accessToken, error, waitUntil }
+  refusals += 1
+  refused = { id: refusals, generation, accessToken: useAuthStore.getState().accessToken, error, waitUntil }
 }
 
 // The same error, with the time that is left now.
@@ -53,15 +55,29 @@ function refusedError() {
   return new ApiError({ status, code, message, retryAfterSeconds: retryAfterSeconds === null ? null : secondsLeft })
 }
 
-// For something the customer does by hand: the refusal they may try again after, or null while Retry-After still runs.
-// Give it to refreshNow as retryOf. If the service is busy again meanwhile, that is a new refusal and this one no longer fits.
-export const refusalToRetry = () => (refused && Date.now() >= refused.waitUntil ? refused : null)
+// For something the customer does by hand: the id of the refusal they may try again after, or null while Retry-After
+// still runs. Give it to the refresh as retryOf. If the service is busy again meanwhile, that is a new refusal, and this
+// id no longer fits.
+export const refusalToRetry = () => (refused && Date.now() >= refused.waitUntil ? refused.id : null)
+
+// Is the browser handling a click or a changed field right now? A request sent in that moment is the customer's own try.
+// A click that sends nothing (closing a toast) allows nothing, and neither do timers and the live connection.
+let isCustomerActing = false
+function noteAction() {
+  isCustomerActing = true
+  setTimeout(() => { isCustomerActing = false }, 0) // after the page has handled the event and sent its requests
+}
+window.addEventListener('click', noteAction, true) // true: also in a dialog, which stops its clicks from going further
+window.addEventListener('change', noteAction, true)
+
+// The same id for a request that is being sent now, or null when it goes out by itself.
+export const refusalToRetryNow = () => (isCustomerActing ? refusalToRetry() : null)
 
 // One refresh from the cookie. Call it only inside the session queue.
 // The check for a busy service is here, where the refresh is sent, so a call that waited in the queue can't skip it.
 export async function refreshNow(generation, retryOf = null) {
   if (useAuthStore.getState().generation !== generation) throw new StaleSessionError()
-  if (isRefused(generation) && refused !== retryOf) throw refusedError()
+  if (isRefused(generation) && refused.id !== retryOf) throw refusedError()
   try {
     return await sendRefresh(generation)
   } catch (error) {
@@ -91,20 +107,13 @@ async function sendRefresh(generation) {
   return response.data.accessToken
 }
 
-// A click on a link or a button, or the back button of the browser, allows one new try, but not before Retry-After is over.
-function allowNewTry(event) {
-  if (event.type === 'click' && !event.target.closest('a, button')) return
-  if (refused && Date.now() >= refused.waitUntil) refused = null
-}
-window.addEventListener('click', allowNewTry, true) // true: also a click in a dialog, which stops its clicks from going further
-window.addEventListener('popstate', allowNewTry)
-
 // Several requests can fail with 401 at the same moment; they all wait for one refresh of their session.
+// retryOf: only for a request that the customer sent by hand (refusalToRetryNow).
 let inFlight = null // { generation, promise }
-export function refreshOnce(generation) {
+export function refreshOnce(generation, retryOf) {
   if (inFlight?.generation !== generation) {
     const flight = { generation }
-    flight.promise = inSessionQueue(() => refreshNow(generation))
+    flight.promise = inSessionQueue(() => refreshNow(generation, retryOf))
       .catch((error) => {
         if (error instanceof StaleSessionError) throw error
         // Busy: the session is kept. Anything else: the customer has to sign in again.

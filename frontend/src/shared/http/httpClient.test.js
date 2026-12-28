@@ -231,25 +231,60 @@ describe('cookie session (#40)', () => {
       await expect(ask()).rejects.toMatchObject(isBusy)
       waitOver()
       document.dispatchEvent(new Event('visibilitychange'))
-      document.body.click() // not on a link or a button
       await expect(ask()).rejects.toMatchObject(isBusy)
       expect(refreshCalls).toBe(1)
       expect(useAuthStore.getState().accessToken).toBe('old')
     })
 
-    it.each([
-      ['clicks a button', () => button.click()],
-      ['clicks a button in a dialog', () => {
-        button.addEventListener('click', (event) => event.stopPropagation())
-        button.click()
-      }],
-      ['uses the back button of the browser', () => window.dispatchEvent(new PopStateEvent('popstate'))],
-    ])('asks once more when the customer %s', async (_, act) => {
+    // What the button does when the customer clicks it. Gives back the answers of the requests it sent.
+    const clickThatSends = async (...requests) => {
+      let answers
+      button.onclick = (event) => {
+        event.stopPropagation() // like a dialog, which keeps its clicks to itself
+        answers = Promise.allSettled(requests.map((request) => request()))
+      }
+      button.click()
+      return answers
+    }
+
+    it('asks once more for a request that the customer sends by hand', async () => {
       waitOver()
-      act()
-      await expect(ask()).rejects.toMatchObject(isBusy)
+      const [answer] = await clickThatSends(ask)
+      expect(answer.reason).toMatchObject(isBusy)
       await expect(ask()).rejects.toMatchObject(isBusy)
       expect(refreshCalls).toBe(2)
+    })
+
+    it('asks only once for one click, also when it sends two requests and the second answer comes late', async () => {
+      server.use(http.get(url('/slow'), async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        return expired()
+      }))
+      waitOver()
+      await clickThatSends(ask, () => httpClient.get('/slow'))
+      expect(refreshCalls).toBe(2)
+    })
+
+    it('still counts as by hand when the request first needs a new CSRF cookie', async () => {
+      let writes = 0
+      server.use(http.post(url('/private'), () => {
+        writes += 1
+        return writes === 1 ? HttpResponse.json({ code: 'CSRF_INVALID', message: 'csrf' }, { status: 403 }) : expired()
+      }))
+      waitOver()
+      await clickThatSends(() => httpClient.post('/private', {}))
+      expect(refreshCalls).toBe(2)
+    })
+
+    it.each([
+      ['a click that sends nothing', () => button.click()],
+      ['the back button of the browser', () => window.dispatchEvent(new PopStateEvent('popstate'))],
+    ])('does not ask again in the background after %s', async (_, act) => {
+      waitOver()
+      act()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await expect(ask()).rejects.toMatchObject(isBusy)
+      expect(refreshCalls).toBe(1)
     })
 
     it('goes on with a new token', async () => {
@@ -266,7 +301,7 @@ describe('cookie session (#40)', () => {
       expect(refreshCalls).toBe(2)
     })
 
-    it('makes the live connection wait too', async () => {
+    it('makes the live connection wait for a new token, also after a click that is about something else', async () => {
       const sockets = []
       vi.stubGlobal('WebSocket', class {
         constructor() {
@@ -277,11 +312,24 @@ describe('cookie session (#40)', () => {
       })
       const close = connectNotificationSocket({ onReady: vi.fn(), onNotification: vi.fn(), onPause: vi.fn() })
       sockets[0].onopen()
+      waitOver()
+      const closeToast = document.body.appendChild(document.createElement('button'))
+      closeToast.onclick = () => closeToast.remove()
+      closeToast.click()
+      await new Promise((resolve) => setTimeout(resolve, 20))
       sockets[0].onclose({ code: 4401 })
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(refreshCalls).toBe(1)
       expect(sockets).toHaveLength(1)
-      useAuthStore.setState({ accessToken: 'new' })
+
+      // "Try again" on the page, and the service works again: the live connection comes back by itself.
+      server.use(http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return HttpResponse.json({ accessToken: 'new' })
+      }))
+      const [answer] = await clickThatSends(ask)
+      expect(answer.value).toEqual({ ok: true })
+      expect(refreshCalls).toBe(2)
       expect(sockets).toHaveLength(2)
       close()
     })
@@ -298,7 +346,7 @@ describe('cookie session (#40)', () => {
       }),
     )
     await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 429 })
-    window.dispatchEvent(new PopStateEvent('popstate'))
+    document.body.click() // the request below is sent by this click
     await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 429 })
     expect(refreshCalls).toBe(1)
   })
