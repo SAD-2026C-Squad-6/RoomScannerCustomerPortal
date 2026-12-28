@@ -179,6 +179,13 @@ public class BookingCommandRepository {
         return true;
     }
 
+    /** PP's reason for refusing the paid order, from its answer or its news; empty when it isn't refused. */
+    public Optional<String> findRefusal(UUID orderId) {
+        return jdbc.sql("SELECT failure_code FROM booking_command "
+                        + "WHERE order_id = :id AND kind = 'CREATE' AND status = 'REJECTED'")
+                .param("id", orderId).query(String.class).optional();
+    }
+
     /** The order must be locked. {@code requestId} is null with the stub. */
     public void insertCancel(UUID orderId, UUID requestId) {
         jdbc.sql("INSERT INTO booking_command (order_id, kind, request_id, status) "

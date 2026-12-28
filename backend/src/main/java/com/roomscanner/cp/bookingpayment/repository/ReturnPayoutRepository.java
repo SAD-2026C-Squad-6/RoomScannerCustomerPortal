@@ -12,8 +12,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ReturnPayoutRepository {
 
-    /** @param version PP's version of the last news about it */
-    public record Payout(UUID returnPayoutId, String payoutRef, String status, long version) {
+    /**
+     * @param amount in the smallest unit of the payment's currency
+     * @param version PP's version of the last news about it
+     */
+    public record Payout(UUID returnPayoutId, String payoutRef, String status, long amount, long version) {
     }
 
     private final JdbcClient jdbc;
@@ -32,8 +35,8 @@ public class ReturnPayoutRepository {
     /** The one with the newest news. */
     public Optional<Payout> findLatest(UUID paymentId) {
         return jdbc.sql("""
-                SELECT return_payout_id, payout_ref, status, partner_version AS version FROM return_payout
-                 WHERE payment_id = :payment ORDER BY partner_version DESC LIMIT 1""")
+                SELECT return_payout_id, payout_ref, status, amount_minor AS amount, partner_version AS version
+                  FROM return_payout WHERE payment_id = :payment ORDER BY partner_version DESC LIMIT 1""")
                 .param("payment", paymentId).query(Payout.class).optional();
     }
 

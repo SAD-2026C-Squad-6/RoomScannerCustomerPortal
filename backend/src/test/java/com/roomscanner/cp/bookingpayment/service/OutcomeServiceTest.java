@@ -368,6 +368,38 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(payouts()).isEmpty();
     }
 
+    /** The two kinds of refusal return the money in different ways, so the reason must be the one of the answer (7c). */
+    @ParameterizedTest
+    @CsvSource({"NOT_FOUND, QUOTE_EXPIRED", "QUOTE_EXPIRED, NOT_FOUND", "QUOTE_EXPIRED, AMOUNT_MISMATCH"})
+    void aRefusalWithAnotherReasonThanTheAnswerIsSetAside(String answer, String news) {
+        pay();
+        replies.refused(order, answer);
+
+        assertUnfit("rejectionReason", rejected(1, news));
+
+        assertThat(command()).isEqualTo("REJECTED " + answer);
+        assertThat(notices()).as("no word about the money while the two disagree").isEmpty();
+
+        give(rejected(1, answer));
+        assertThat(notices()).hasSize(1);
+        assertUnfit("rejectionReason", rejected(2, news));
+        assertThat(notices()).hasSize(1);
+    }
+
+    @Test
+    void anAnswerWithAnotherReasonThanTheRefusalIsReported(CapturedOutput log) {
+        pay();
+        give(rejected(1, "QUOTE_EXPIRED"));
+
+        replies.refused(order, "QUOTE_EXPIRED");
+        assertThat(errorsIn(log)).as("the same answer is no problem").isZero();
+        replies.refused(order, "NOT_FOUND");
+
+        assertThat(command()).isEqualTo("REJECTED QUOTE_EXPIRED");
+        assertThat(notices()).hasSize(1);
+        assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(order.toString()));
+    }
+
     /** PP made no booking, so a number can only belong to something else (contract 7e). */
     @ParameterizedTest
     @CsvSource({"unrelated, false", "unrelated, true", "'', false"})
@@ -597,6 +629,8 @@ class OutcomeServiceTest extends PaymentTestBase {
             another currency,     returnPayout.amount
             returned without ref, returnPayout.payoutRef
             ref of another one,   returnPayout.payoutRef
+            reason while pending, returnPayout.failureReason
+            reason when returned, returnPayout.failureReason
             """)
     void payoutNewsThatDoesNotFitIsRefusedWithItsField(String problem, String field) {
         booked();
@@ -618,6 +652,8 @@ class OutcomeServiceTest extends PaymentTestBase {
                     new ReturnPayout(null, "PENDING", new Money(12_600, "VND"), null), AT);
             case "returned without ref" -> payout(3, " ", "SUCCEEDED", null);
             case "ref of another one" -> payout(3, "po_seed_b11", "SUCCEEDED", null);
+            case "reason while pending" -> payout(3, null, "PENDING", "recipient_account_invalid");
+            case "reason when returned" -> payout(3, "tr_t_1", "SUCCEEDED", "recipient_account_invalid");
             default -> throw new AssertionError(problem);
         };
 
@@ -638,6 +674,39 @@ class OutcomeServiceTest extends PaymentTestBase {
                     .satisfies(e -> assertThat(e.field()).isEqualTo("returnPayout.status"));
         }
         assertThat(payouts()).containsExactly("bkg_t_1 po_t_1 SUCCEEDED - v3");
+    }
+
+    @Test
+    void theAmountThatCameBackNeverChanges() {
+        booked();
+        give(cancelled(2));
+        give(payout(3, "tr_t_1", "SUCCEEDED", null));
+        List<String> told = texts();
+
+        assertUnfit("returnPayout.amount", new PayoutOutcome(id(), REF, order, 4, PAID_WITH,
+                new ReturnPayout("tr_t_1", "SUCCEEDED", new Money(1, "USD"), null), AT));
+
+        assertThat(jdbc.queryForObject("SELECT amount_minor FROM return_payout WHERE payout_ref = 'tr_t_1'", Long.class))
+                .isEqualTo(12_600);
+        give(payout(5, "tr_t_1", "SUCCEEDED", null));
+        assertThat(payouts()).containsExactly("bkg_t_1 tr_t_1 SUCCEEDED - v5");
+        assertThat(texts()).isEqualTo(told);
+    }
+
+    /** A wrong number never waits: then PP's corrected message with the same id would come too late. */
+    @ParameterizedTest
+    @ValueSource(strings = {"bkg_t_1\n", "", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"})
+    void aPayoutWithAnImpossibleNumberDoesNotWaitForItsBooking(String ref) {
+        pay();
+        ReturnPayout money = new ReturnPayout("tr_t_1", "SUCCEEDED", TOTAL, null);
+        String outcomeId = id();
+
+        assertUnfit("bookingRef", new PayoutOutcome(outcomeId, ref, order, 3, PAID_WITH, money, AT));
+
+        assertThat(waiting()).isEmpty();
+        give(new PayoutOutcome(outcomeId, REF, order, 3, PAID_WITH, money, AT));
+        give(cancelled(2));
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
     }
 
     @Test
