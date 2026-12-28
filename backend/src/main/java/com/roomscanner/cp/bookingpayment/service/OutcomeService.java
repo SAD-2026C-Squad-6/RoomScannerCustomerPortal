@@ -106,6 +106,9 @@ class OutcomeService implements BookingOutcomes {
         // Both are null for a refused order: PP returns the money, but there is no booking.
         check(Objects.equals(order.bookingRef(), news.bookingRef()), "bookingRef",
                 "is not the booking number of this order");
+        // For some refusals both teams return the money by hand (7c). Then only a person knows if it is really back.
+        orders.findRefusal(order.orderId()).filter(BookingAnswers.MONEY_BY_HAND::contains).ifPresent(reason ->
+                check(false, "returnPayout", "doesn't fit: after " + reason + " the money is returned by hand"));
         // A refused order gives back all of it (7c). What a cancelled booking gives back is the provider's own rule.
         check(order.bookingRef() != null || payout.amount().equals(order.total()), "returnPayout.amount",
                 "must be the amount paid: the order was refused");
