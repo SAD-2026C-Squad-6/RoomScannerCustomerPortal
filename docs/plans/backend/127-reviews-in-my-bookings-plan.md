@@ -11,7 +11,7 @@
 
 **Tech stack:** Spring Boot 4.2, Java 25, Spring Kafka, `JdbcTemplate` / `JdbcClient`, PostgreSQL and Kafka in Testcontainers, JUnit 5.
 
-**Spec:** `docs/review/36-rating-read-plan.md` §6 (the lookup); contract 7f, 7j and 6a (`Team12_API_Contract_Internal.md`) and 6c (`Team12_API_Contract_External.md`), as in PR #116; `37-kafka-topics-freeze.md` §5 (PR #66); `33-payment-port.md` §3.
+**Spec:** `docs/plans/review/36-rating-read-plan.md` §6 (the lookup); contract 7f, 7j and 6a (`Team12_API_Contract_Internal.md`) and 6c (`Team12_API_Contract_External.md`), as in PR #116; `37-kafka-topics-freeze.md` §5 (PR #66); `33-payment-port.md` §3.
 
 **Built on:** PR #152 and PR #99 (the review module), both merged into this branch. It merges after them. **No new tables or columns.**
 

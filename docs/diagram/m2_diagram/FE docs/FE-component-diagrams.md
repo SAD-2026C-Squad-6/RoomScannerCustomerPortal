@@ -77,16 +77,16 @@ The sheet groups the components **by page**. The thick pink dashed boxes are com
 | | Hook | **useBookingForm** [React hooks] | Form values, input rules, number of nights | — |
 | | Hook | **useBookingQuote** [React hooks] | Gets the price, saves the booking draft ("Write booking draft" → Shared state) | — |
 | | Hook | **useCountdown** [React hooks] | Time left on the price, until `expiresAt` | — |
-| | Service | **bookingQuoteService** [JavaScript] | Price and draft order | `POST /orders`: PP's quote + a DRAFT order (`orderId`, subtotal / discount / total in USD cents, `expiresAt`) · PR #114 |
+| | Service | **bookingQuoteService** [JavaScript] | Price and draft order | `POST /orders`: PP's quote + a DRAFT order (`orderId`, subtotal / discount / total in USD cents, `expiresAt`) · on `dev` |
 | **My Bookings · Booking Table** (my bookings page) | UI | **BookingTable** | Three groups: pending and active, not reviewed, past | — |
 | | Hook | **useMyBookings** | Loads the groups; loads again when a booking notice arrives ("Read booking notices" ← Shared state) | — |
-| | Service | **myBookingsService** | List my bookings | `GET /bookings/me` · PR #114 |
+| | Service | **myBookingsService** | List my bookings | `GET /bookings/me` · on `dev` |
 | **My Bookings · Booking Card** | UI | **BookingCard** | One booking: status, payout and actions | — |
 | | UI | **BookingDetail** | Window with the full booking ("Opens" from BookingCard) | — |
 | | Hook | **useCancelBooking** | Sends the cancel request; keeps the error | — |
 | | Hook | **useBookingDetails** | Loads one booking's details | — |
 | | Service | **bookingCancelService** | Ask to cancel | `POST /orders/{orderId}/cancel` (202 REQUESTED) · #120 |
-| | Service | **bookingDetailService** | One booking | `GET /orders/{orderId}` · PR #114 |
+| | Service | **bookingDetailService** | One booking | `GET /orders/{orderId}` · on `dev` |
 
 All UI components use the **Common UI and helpers** box (Button, Label, ErrorBox, dates and money).
 
@@ -182,9 +182,9 @@ Pay for something, either a booking or the Premium plan, on Stripe's hosted chec
 | UI | **PaymentResult** [React (JSX), Tailwind CSS] | Paid, processing, or failed with the cause; "Try again" starts a new payment | — |
 | Hook | **usePaymentCheckout** [React hooks] | Starts the payment, sends the browser to Stripe, explains each error. Without an `orderId` it buys Premium | — |
 | Hook | **usePaymentStatus** [React hooks] | Reads `orderId` from the URL and asks for the order until it is settled; clears the draft when it is paid | — |
-| Service | **paymentCheckoutService** [JavaScript] | Asks for the checkout session, then sends the browser to Stripe | `POST /payments` (booking) · `POST /subscriptions` (Premium), with an Idempotency-Key · #79 |
+| Service | **paymentCheckoutService** [JavaScript] | Asks for the checkout session, then sends the browser to Stripe | `POST /payments` (booking) · `POST /subscriptions` (Premium), with an Idempotency-Key · on `dev` |
 | Service | **paymentAttempt** [Browser sessionStorage] | Keeps the Idempotency-Key of each payment | — |
-| Service | **paymentStatusService** [JavaScript] | Gets the order with its payment status | `GET /orders/{orderId}` · PR #114 |
+| Service | **paymentStatusService** [JavaScript] | Gets the order with its payment status | `GET /orders/{orderId}` · on `dev` |
 | Outside | **Pages** | `PaymentPage` and `PremiumCheckoutPage` show PaymentCheckout; `PaymentResultPage` shows PaymentResult. The Premium page reads the plan from Membership and passes it on | — |
 | Outside | **Membership module** [Feature module] | The Premium plan (USD 100 a year) and the Premium result page | `GET /subscriptions/me` |
 

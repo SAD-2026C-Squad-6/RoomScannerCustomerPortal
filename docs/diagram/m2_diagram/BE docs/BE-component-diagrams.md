@@ -90,7 +90,7 @@ Both are "related feature groups" (BE-M01). The container write-up gives the rea
   - it matches the container diagram, where only the Partner client reaches the Message broker.
 - **Instead of:** a `@KafkaListener` in each module.
 - **Trade-off:** the Partner client is shared by every PP exchange, so a bug there affects all of them. It is also one more hop.
-- **Today:** `PartnerClient` is an interface with a stub on `dev`, so the modules could be built before Kafka. The real client is #117; no module changes when it replaces the stub.
+- **Today (28 Dec):** `PartnerClient` is an interface with two implementations on `dev`: the Kafka client (#117, `CP_PARTNER_CLIENT=kafka`) and a stub, the default. No module knows which one answers.
 
 ### 2.4 WebSocket only in Request handling
 
@@ -106,7 +106,7 @@ Both are "related feature groups" (BE-M01). The container write-up gives the rea
 
 - **Choice:**
   - each module reads and writes only its own tables through its repositories;
-  - a message that must go out (to PP, by email, by push) is written to `core_outbox` **in the same transaction** as the business change;
+  - a message that must go out is saved **in the same transaction** as the business change: to PP in `kafka_request`, an email or a push in `core_outbox`;
   - Background jobs deliver it later.
 - **Why:** the change and the "send this" are saved together, so a crash can't lose the message. No table outside the data dictionary is needed.
 - **Instead of:** sending to Kafka or SMTP straight after the database commit.
@@ -150,21 +150,21 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 |---|---|---|---|
 | Payment · Presentation | **Payment controller** [Spring @RestController] | `POST /payments` (7b): opens a Stripe checkout page for a DRAFT order's exact total; the `Idempotency-Key` header is required; returns PENDING + `checkoutUrl` | One entry point for starting a payment; validates the request DTO |
 | Payment · Presentation | **Stripe webhook controller** [Spring @RestController] | `POST /webhooks/stripe` (7i): checks the `Stripe-Signature` first (otherwise 400); applies each Stripe event once, by its event id | The caller is Stripe, not a customer: no JWE, a different check (the signature), and different retry behaviour. Keeping it separate keeps the two kinds of security apart |
-| Payment · Business | **Payment internal API** [Java interface · internal] | Open a checkout, record a webhook result | The contract the controllers use (BE-M02) |
+| Payment · Business | **Payment internal API** [Java interface · internal] | Open a checkout, record a webhook result. In the code two interfaces: `PaymentInternalApi` (checkout) and `StripeWebhookInternalApi` (webhook) | The contract the controllers use (BE-M02) |
 | Payment · Business | **Payment service** [Spring @Service] | Charges exactly the order total (or USD 100) once, keeps the exact cause of each failed payment, and lets only the webhook settle an attempt; then sends the order on, or tells Premium the result | All payment rules in one place |
 | Payment · Business | **Stripe adapter** [Stripe Java SDK] | The only class that calls Stripe: creates the session (idempotency key + metadata `purpose`, `orderId` / `subscriptionId`), and closes a booking's session at the order's `expiresAt` | Keeps the vendor in one class: changing the gateway changes one class, and tests can fake Stripe |
-| Payment · Data access | **Payment repository** [Spring Data JPA] | `payment_attempt` | Only the Payment service writes payments |
-| Booking · Presentation | **Order and Booking controllers** [Spring @RestController] | `OrderController`: `POST /orders` (7g) quote + DRAFT order · `GET /orders/{orderId}` (7j) · `POST /orders/{orderId}/cancel` (7h, planned). `BookingController`: `GET /bookings/me` (7f). The customer comes from the token and the membership from Premium, **never from the request** | The customer's booking screens; return response DTOs only (BE-M05) |
-| Booking · Presentation | **Booking outcome handler** [Spring @Component] | Receives a checked `booking.outcome.record` or `payout.status.record` from the Partner client and calls the internal API | The "receiving element" for PP's messages (ARCH-D02), without Kafka code (§2.3) |
+| Payment · Data access | **Payment repository** [Spring `JdbcClient`] | `PaymentAttemptRepository`: `payment_attempt` | Only the Payment service writes payments |
+| Booking · Presentation | **Order and Booking controllers** [Spring @RestController] | `OrderController`: `POST /orders` (7g) quote + DRAFT order · `GET /orders/{orderId}` (7j) · `POST /orders/{orderId}/cancel` (7h, PR #152). `BookingController`: `GET /bookings/me` (7f). The customer comes from the token and the membership from Premium, **never from the request** | The customer's booking screens; return response DTOs only (BE-M05) |
+| Booking · Presentation | **Booking outcome handler** [Spring @Component] | Receives a checked `booking.outcome.record` or `payout.status.record` from the Partner client and calls the internal API. In the code (PR #152): `OutcomeMessages` in the Partner client calls the interface `BookingOutcomes`, which the Outcome service implements | The "receiving element" for PP's messages (ARCH-D02), without Kafka code (§2.3) |
 | Booking · Business | **Booking internal APIs** [Java interfaces · internal] | `OrderInternalApi` (quote and order; cancellation and outcomes later) and `BookingReadInternalApi` (My Bookings, one order) | The contracts the controllers, the handler and the Payment service use |
-| Booking · Business | **Order service** [Spring @Service] | Gets the tier from Premium, asks PP for the quote (with the `providerId` from search), keeps the DRAFT order until `expiresAt`, sends `booking.create` only after payment, and `booking.cancel` only before the first stay day in the **property's** time zone; create and cancel go through the outbox | The order's life: quote → draft → paid → sent → accepted |
+| Booking · Business | **Order service** [Spring @Service] | Gets the tier from Premium, asks PP for the quote (with the `providerId` from search), keeps the DRAFT order until `expiresAt`, sends `booking.create` only after payment, and `booking.cancel` only before the first stay day in the **property's** time zone; create and cancel are saved in `kafka_request` with the change. In the code: `OrderService` (quote, order), `PaymentResults` (sends `booking.create`), `BookingAnswers` (PP's reply), `CancelService` (PR #152) | The order's life: quote → draft → paid → sent → accepted |
 | Booking · Business | **Booking read service** [Spring @Service] | My Bookings in three groups (pending and active, not reviewed, past), and one order with its payment status and failure cause | Reading has its own service, so the order rules stay small |
 | Booking · Business | **Outcome service** [Spring @Service] | Applies each PP outcome once, and only if its version is newer: the order status, the booking mirror and CP's copy of the return payout; then asks Events & notifications to tell the customer | Separates "what PP says happened" from "what the customer asked for" |
-| Booking · Data access | **Booking repositories** [Spring Data JPA · JdbcTemplate] | `BookingOrderRepository` writes `booking_order`, `booking_command`, `booking_mirror`, `return_payout` (+ the outbox row in the same transaction). `BookingReadRepository` reads them with one SQL query | Only this module's services touch these tables |
+| Booking · Data access | **Booking repositories** [Spring Data JPA · JdbcTemplate] | `BookingOrderRepository` writes `booking_order`; `BookingCommandRepository` writes `booking_command`, `booking_mirror` and, with PR #152, `return_payout`. `BookingReadRepository` reads them with one SQL query, `ReviewBookingRepository` checks a stay for a review | Only this module's services touch these tables |
 | Module entry | **Booking & payment API** (`BookingPaymentApi`) [Java interface · external] | For other modules: Premium pays the USD 100 fee; Review checks whether a booking may be reviewed. External DTOs only | The only door into this module (BE-M03/M04) |
-| Shared support | **Background jobs** | Every 5 minutes: a payment that never got its Stripe page after 35 minutes becomes FAILED (`checkout_not_opened`), and Premium is told once | A crash between "save the attempt" and "open the page" must not leave a payment open for ever |
+| Shared support | **Background jobs** | Every 5 minutes: a payment that never got its Stripe page after 35 minutes becomes FAILED (`checkout_not_opened`), and Premium is told once. Every minute: a page that is past its end is checked at Stripe and closed | A crash between "save the attempt" and "open the page" must not leave a payment open for ever |
 
-**Built so far (25 Dec):** the tables and `BookingPaymentApi` with a stub are on `dev`. The order and read parts are in PR #114. The payment part is #79, `booking.create` over Kafka #117, outcomes, cancellation and payouts #120.
+**Built so far (28 Dec):** on `dev`: orders and My Bookings (PR #114), Stripe (PR #150), `booking.create` over Kafka (#117) and the review check (#125). In review: outcomes, cancellation and payouts (#120, PR #152), and the `reviewId` in My Bookings (#127, PR #154).
 
 ### 3.3 Design decisions
 
@@ -277,10 +277,10 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 **B12 — Eligibility and own-review status are two separate questions**
 - **Choice:**
   - Review asks Booking & payment "may this booking be reviewed?", which goes to PP as `booking.eligibility.get`;
-  - the Booking read service asks Review "which bookings already have a review?" (`BookingReviewReadApi`), for `reviewId` in `GET /bookings/me` (planned, #127).
+  - the Booking read service asks Review "which bookings already have a review?" (`BookingReviewReadApi`), for `reviewId` in `GET /bookings/me` (#127, PR #154).
 - **Why:** each module answers about its own data.
 - **Trade-off:** the two modules depend on each other, at the interface level only. The code must keep these as independent queries, so that neither call triggers the other.
-- **Still open:** draft PR #99 calls the eligibility interface `BookingEligibilityApi`; the sheet shows it on `BookingPaymentApi`. The names are joined with #125.
+- **As built (#125):** the check is `BookingPaymentApi.checkReviewEligibility`, as on the sheet. `ReviewEligibilityService` does the work, not the Order service.
 
 ### 3.4 Lines as drawn
 
@@ -292,7 +292,7 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 | 4 | Stripe → Request handling | Signed webhook · HTTPS |
 | 5 | Request handling → Stripe webhook controller | Webhook events |
 | 6 | Payment controller → Payment internal API | Pay order |
-| 7 | Stripe webhook controller → Payment internal API | Record result |
+| 7 | Stripe webhook controller → Payment internal API | Record result (in the code `StripeWebhookInternalApi` → `StripeWebhookService` → `PaymentResults`) |
 | 8 | Payment internal API → Payment service | Payment operations |
 | 9 | Payment service → Stripe adapter | Open / close checkout |
 | 10 | Stripe adapter → Stripe | Checkout session · HTTPS / REST |
@@ -303,7 +303,7 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 | 15 | Premium module → Booking & payment API | Pay subscription · External DTO |
 | 16 | Booking & payment API → Payment service | Pay Premium fee |
 | 17 | Review module → Booking & payment API | Check eligibility · External DTO |
-| 18 | Booking & payment API → Order service | Eligibility |
+| 18 | Booking & payment API → Order service | Eligibility (in the code `ReviewEligibilityService`) |
 | 19 | Order and Booking controllers → Booking internal APIs | Quote / order / cancel / list |
 | 20 | Booking internal APIs → Booking read service | Read bookings |
 | 21 | Booking outcome handler → Booking internal APIs | Record outcome |
@@ -317,7 +317,7 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 | 29 | Order service → Partner client | Quote / booking requests |
 | 30 | Partner client → Message broker / Message broker → Partner client | Publish · Kafka / Consume · Kafka |
 | 31 | Message broker → Provider Portal / Provider Portal → Message broker | Booking requests · Kafka / Replies, outcomes · Kafka |
-| 32 | Partner client → Booking outcome handler | booking.outcome.record, payout.status.record |
+| 32 | Partner client → Booking outcome handler | booking.outcome.record, payout.status.record (PR #152) |
 | 33 | Outcome service → Events & notifications module | Notify outcome · External API |
 | 34 | Booking read service → Booking repositories | Read |
 | 35 | Background jobs → Payment service | Clean-up |
@@ -340,7 +340,7 @@ The **Kafka messages** note on the sheet lists the operations and topics:
    The result page reads `GET /orders/{orderId}` (lines 2 → 19 → 20 → 34).
 2. **Card declined:** Stripe's page shows the decline, and the customer can try another card. If the page expires unpaid, the webhook (lines 4 → 5 → 7) makes the attempt FAILED with the exact cause. No booking is sent, and `GET /orders/{orderId}` shows the cause.
 3. **Rooms gone after payment:** PP rejects with `INSUFFICIENT_AVAILABILITY` (lines 31 → 30 → 32); a wrong paid amount (`AMOUNT_MISMATCH`) or a payment after the quote expired (`QUOTE_EXPIRED`) goes the same way. The order is rejected, PP reports a return payout, and the customer is notified (line 33).
-4. **Customer cancels:** `POST /orders/{orderId}/cancel` → the Order service checks the window in the property's time zone → `booking.cancel` (with `bookingRef`, `cpOrderId` and `customerId`) through the outbox → PP's outcome with the payout status. If PP refuses (`CANCELLATION_CLOSED`), the cancel command becomes REJECTED and the booking keeps its status.
+4. **Customer cancels:** `POST /orders/{orderId}/cancel` → the cancel part of the Order service (`CancelService`, PR #152) checks the window in the property's time zone → `booking.cancel` (with `bookingRef`, `cpOrderId` and `customerId`), saved in `kafka_request` → PP's reply with the payout status, then `payout.status.record`. If PP refuses (`CANCELLATION_CLOSED`), the cancel command becomes REJECTED and the booking keeps its status.
 5. **Premium payment:** Premium → "Pay subscription" (lines 15 → 16 → 9 → 10) → Stripe's page → signed webhook (lines 4 → 5 → 7) → Payment service → "Activate Premium" (line 14).
 
 ---
@@ -363,16 +363,16 @@ The **Kafka messages** note on the sheet lists the operations and topics:
 | Notifications · Presentation | **Event suggestion handler** [Spring @Component] | Receives `event.notification` from the Partner client's dedicated consumer and calls `NotificationApi.notifyEventSuggestion`. An empty list is a normal answer | The receiving element for PP's suggestions, without Kafka code (§2.3) |
 | Interfaces | **Event internal API** · **Notification internal API** [Java interface · internal] | Browse, favourite and manage events · read the inbox and mark read | Contracts for this module's own controllers |
 | Interfaces | **Event API** (`EventApi`) [Java interface · external] | `claimDueFavorites`, `markNotified`, `findNotifiable` | The notification part asks the event part through a small interface; it never reads the event tables |
-| Module entry | **Notification API** (`NotificationApi`) [Java interface · external] | `notifyBookingOutcome`, `notifyEventSuggestion`, `notifyPremiumActivated`, `notifyPremiumExpired`, `deliverPending` | The only door for other modules **and** for the delivery timer |
+| Module entry | **Notification API** (`NotificationApi`) [Java interface · external] | `notifyBookingOutcome`, `notifyCancellationRefused`, `notifyEventSuggestion`, `notifyPremiumActivated`, `notifyPremiumExpired`, `deliverPending` | The only door for other modules **and** for the delivery timer |
 | Events · Business | **Event service** [Spring @Service] | Events and favourites; implements both event interfaces. Asks Premium (active?) and Search (time zone). Works out `notify_at`, and works it out again when the date changes. Answers "may this favourite still be notified?" | Event rules in one place |
 | Events · Business | **Reminder scheduler** [Spring @Service] | Reads due favourites through `EventApi`, sends `event.favorited` through the Partner client, then marks the favourite as notified | The sending side of CP-EVENT-U03 |
-| Notifications · Business | **Notification service** [Spring @Service] | Checks, removes duplicates (one key per channel) and saves the notice, up to 2 suggestion snapshots and the outbox row **in the caller's transaction**; event notices are in-app only | One place that decides "who gets told what, and how" |
+| Notifications · Business | **Notification service** [Spring @Service] | Checks, removes duplicates (one key per channel) and saves the notice, up to 2 suggestion snapshots and the outbox row **in the caller's transaction**; event notices are in-app only. Reads the membership from `PremiumApi` | One place that decides "who gets told what, and how" |
 | Notifications · Business | **Notification delivery** [Spring @Service] | Takes due outbox rows one by one, each in its own short transaction: pushes in-app notices, sends the booking-confirmed and Premium-ended emails. Retries after 1, 5, 15 and 60 seconds; the fifth failure marks the notice FAILED | Sending is slow and can fail, so it is separate from saving |
 | Notifications · Business | **Push eligibility** [Spring @Service] | Asks once more, right before a push, if an event notice may still be shown | Premium can end, or the favourite can be removed, between saving and pushing |
 | Data access | **Event repositories** [Spring JDBC · JdbcClient] | `RegionalEventRepository`, `EventFavoriteRepository`: `regional_event`, `event_favorite`; find and claim due favourites | Only the Event service uses them |
 | Data access | **Notification repository** [Spring JDBC · JdbcClient] | `notification`, `notification_suggestion`, and the outbox rows for the notices | Only the notification services use it |
 
-**Built so far (25 Dec):** the event half is on `dev`, with a stub for `NotificationApi`. The notification half and Mailtrap are in PR #111, the WebSocket in draft PR #101 (#129). The suggestion handler is #132 and the Reminder scheduler #136.
+**Built so far (28 Dec):** on `dev`: events and favourites, the inbox with delivery and Mailtrap (PR #111), and the Reminder scheduler (#136, PR #177). The WebSocket is draft PR #101 (#129), the suggestion handler #132.
 
 ### 4.3 Design decisions
 
@@ -413,7 +413,7 @@ The **Kafka messages** note on the sheet lists the operations and topics:
 - **Trade-off:** extra reads at send time. A customer whose Premium has lapsed misses the reminder, which is intended.
 
 **E4 — Timers start the work, the module does it**
-- **Choice:** Background jobs hold no rules. Every 5 seconds a timer calls `NotificationApi.deliverPending`; another timer will run the Reminder scheduler (#136). The due rows are in our own tables.
+- **Choice:** Background jobs hold no rules. Every 5 seconds a timer calls `NotificationApi.deliverPending`; another runs the Reminder scheduler every 10 seconds (#136). The due rows are in our own tables.
 - **Why:** it's the same rule as on the container diagram: shared support only starts work through the module. The module schedules work by saving rows, so nothing is lost when the app restarts.
 - **Trade-off:** the external API also carries job methods, not only business methods.
 

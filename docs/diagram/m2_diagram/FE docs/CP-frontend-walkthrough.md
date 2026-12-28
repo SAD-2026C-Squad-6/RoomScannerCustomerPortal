@@ -7,7 +7,7 @@
 
 The Customer Portal frontend is one **React 19 · Vite 8** single-page app, styled with Tailwind CSS. It's built in layers:
 - **The app shell:** the main file, Main component, Route config, Security config and Pages.
-- **13 feature modules** in `src/modules/`, one per feature: Auth, Profile, Search, Provider, Room, Booking, Payment, Membership, Event, Notification, Rating, Admin and Home (PR #147). A module never imports another one; the pages put them together.
+- **13 feature modules** in `src/modules/`, one per feature: Auth, Profile, Search, Provider, Room, Booking, Payment, Membership, Event, Notification, Rating, Admin and Home. A module never imports another one; the pages put them together.
 - **Shared parts** in `src/shared/`:
   - **Common UI and helpers**: fields, buttons, the result panel, polling, dates and money;
   - **URL configs**: the endpoint paths and page routes;
@@ -23,7 +23,7 @@ How to read it:
 - **Bold** = a box on a sheet. `code` = an endpoint or a state key.
 - "→ backend" = **service → HTTP library → Customer Portal backend** "HTTPS / JSON, JWE token, refresh cookie", unless it says *redirect* or *socket*.
 - 🟪 marks a read or write in **Shared state**.
-- **What is built (25 Dec):** sign-up, login, profile, search, provider, room, booking, payment and Premium pages are on `dev`. Sign-up, login and profile use the real backend; the others run on mock data until their backend is merged. The event, notification and review pages are #137, the admin page #134, the live socket #130, the home page PR #147.
+- **What is built (28 Dec):** every page is on `dev` and works with the real backend, except the admin page (#134) and the live notices (#130, PR #171). Two actions wait for their backend: cancelling a booking (PR #152) and writing a new review (PR #154).
 
 ---
 
@@ -111,7 +111,7 @@ How to read it:
 - **editing** → `PUT /admin/events/{id}` with the event's `version`. A 409 means someone else changed it, so the form reloads.
 
 **Liv browses and favourites** (**Event module**):
-1. 🟪 **Event** reads the membership. A Standard customer sees "Upgrade to Premium" on the same page. The backend checks Premium on every call.
+1. 🟪 **Event** asks for the events. The backend checks Premium on every call: a Standard customer gets `403` and sees "Upgrade to Premium" on the same page.
 2. `GET /events` (city and date filters) → the list → the detail page.
 3. ♥ → `POST /events/{id}/favorite` → backend → saved, with the reminder time. Un-♥ → `DELETE /events/{id}/favorite`.
 
@@ -195,7 +195,7 @@ On "my bookings" (**Booking module**, group *My Bookings → Booking Card*):
 
 The Provider Portal reads our statistics straight from the backend (over Kafka, `rating.stats.get`), with no frontend involved.
 
-Our own provider page shows **the same numbers** (§3). The **Provider** and **Rating** modules call `GET /providers/{providerId}/rating-stats` over REST with Liv's access token, and get the same response the Provider Portal gets.
+Our own provider page shows **the same numbers** (§3). The **Provider** module calls `GET /providers/{providerId}/rating-stats` over REST with Liv's access token, and get the same response the Provider Portal gets.
 
 ---
 
@@ -245,7 +245,7 @@ This part is planned (#130). Until then the bell shows the unread count from `GE
 | Booking module: BookingPanel · useBookingForm · useBookingQuote · useCountdown · bookingQuoteService · BookingTable · useMyBookings · myBookingsService · BookingCard · BookingDetail · useCancelBooking · useBookingDetails · bookingCancelService · bookingDetailService | §6, §7, §8 |
 | Payment module: PaymentCheckout · usePaymentCheckout · paymentAttempt · paymentCheckoutService · PaymentResult · usePaymentStatus · paymentStatusService | §4, §6 |
 | Membership module | §2, §4, §5 |
-| Home module | §0 (the first page; PR #147) |
+| Home module | §0 (the first page) |
 | Event module · Admin module | §5 |
 | Notification module · Socket client | §5, §6, §7, §11 |
 | Rating module | §9, §10 |

@@ -57,9 +57,9 @@ Each box has a tag for its state on 25 December 2026: **On dev**, **PR open / pa
 | **Membership** | Plans, my membership, Premium result, badge | Premium | `GET /subscriptions/me` |
 | **Event** (#137) | Browse events, favourites | Events & notifications | `GET /events`, `GET /events/favorites`, `POST /events/{id}/favorite`, `DELETE /events/{id}/favorite` |
 | **Notification** (list #137) | Bell with unread count, notification list | Events & notifications | `GET /notifications`, `POST /notifications/{id}/read`, and live pushes from `WS /ws/notifications` (via the Socket client) |
-| **Rating** (#137) | Review form, my reviews, rating stats | Review | `POST /reviews`, `GET /reviews/me`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`; rating stats from `GET /providers/{providerId}/rating-stats` |
+| **Rating** (#137) | Review form, my reviews | Review | `POST /reviews`, `GET /reviews/me`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`. The rating stats (`GET /providers/{providerId}/rating-stats`) are called by the Provider module |
 | **Admin** (#134) | Create and manage events | Events & notifications | `POST /admin/events`, `PUT /admin/events/{id}`, `GET /cities` |
-| **Home** (PR #147) | Hero, featured stays, how it works, Premium band | — | None of its own: it reads the session and the membership from Shared state, and the page adds the search box from the Search module |
+| **Home** (#144) | Hero, featured stays, how it works, Premium band | — | None of its own: it reads the session and the membership from Shared state, and the page adds the search box from the Search module |
 
 Three lines link modules to each other: **Search → Provider** "Open provider", **Provider → Room** "Open room", and **Membership → Payment** "Premium checkout". They show where the customer goes next. In the code, **a module never imports another module**: the pages put modules together and pass what is needed.
 
@@ -84,7 +84,7 @@ Three lines link modules to each other: **Search → Provider** "Open provider",
 | Booking | The session, booking notices | The booking draft |
 | Payment | The booking draft | Clears the draft after a successful payment; writes the Premium purchase |
 | Home (PR #147) | The session, the membership | — |
-| Event (planned) | The membership | — |
+| Event | Nothing: the backend answers `403` without Premium, and the page then shows the upgrade card | — |
 | Provider | The session | — |
 | App shell, Security config | The session and the role | — |
 | HTTP library | The access token | The new access token after a refresh |
@@ -283,7 +283,7 @@ Each step names the boxes it passes. "→ backend" always means **HTTP library �
 
 ### 3.4 Favouriting an event → live suggestion
 
-1. **Event module** reads the membership from Shared state. A Standard customer sees "Upgrade to Premium"; a Premium customer sees the events.
+1. **Event module** asks the backend for the events. A Standard customer gets `403` and sees "Upgrade to Premium"; a Premium customer sees the events.
 2. **Event module:** `GET /events`, then `POST /events/{id}/favorite` → backend.
 3. Two months before the event, the backend gets PP's top 2 providers. **Backend → Socket client → Notification module** shows the suggestion, which links to the providers (Provider module).
 

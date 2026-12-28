@@ -29,7 +29,7 @@ These tables are filled at setup and then mostly read.
 - **currency**: the currency codes with their decimals. Every price in the system is in **USD** (agreed with Team 11 on 22 Dec), and every money column points here, so `7000` is USD 70.00. VND and AUD are also in the reference data but unused.
 - **rating_category**: the three review sub-categories SERVICE, FRIENDLINESS, ROOM. Copied onto every review shard.
 - **feedback_option**: the 18 preset feedback phrases, 2 per star group (LOW, MID, HIGH) per category, e.g. `ROOM_HIGH_1` "Room was clean and comfortable". Also copied onto every shard.
-- **review_shard** and **review_bucket_map**: where the two review databases are, and which of the 128 buckets each one holds. The seed gives buckets 0–63 to shard 0 and 64–127 to shard 1 (see §9).
+- **review_shard** and **review_bucket_map**: where the two review databases are, and which of the 128 buckets each one holds. The backend writes both when it starts: buckets 0–63 to shard 0 and 64–127 to shard 1 (see §9).
 
 ---
 
@@ -90,7 +90,7 @@ CP writes almost nothing here. It passes Liv's search (city ID, keyword, dates, 
 
 "Is Liv Premium?" means "is there a PAID row covering today?". There is no flag to forget to switch off. Renewing adds a new row starting where the last one ends.
 
-When the year is over, a daily job finds the row and tells her once: → **notification** with `kind = SUBSCRIPTION`, one for the inbox and one by email (see §11), and `expiry_notified_at` is set in the same transaction.
+When the year is over, an hourly job finds the row and tells her once: → **notification** with `kind = SUBSCRIPTION`, one for the inbox and one by email (see §11), and `expiry_notified_at` is set in the same transaction.
 
 ---
 
@@ -104,7 +104,7 @@ When the year is over, a daily job finds the row and tells her once: → **notif
 - → **event_favorite**: her **customer** ID, the **regional_event** ID, and `notify_at`: "now" if the event is ongoing or the 2-month mark has passed, otherwise 00:00 city time on the day before the 2-month mark (start date − 2 calendar months − 1 day, so 12 April → 11 February as in the SRS example). Also `scheduled_event_version`, the event version that date was calculated from.
 - If the admin later moves the date, unsent favourites get a new `notify_at` and `scheduled_event_version`.
 
-**When notify_at arrives:**
+**When notify_at arrives** (steps 1 and 2 are built; the rest comes with #132)**:**
 1. A scheduler finds the favourite (not yet sent, time has come) and claims it for 5 minutes (→ **event_favorite** `claimed_until`), so no second scheduler sends it too.
 2. CP checks that Liv is still Premium, still has the favourite, and that the event is still published with the same version.
 3. CP sends `event.favorited` to PP (→ **kafka_request**, operation `event.favorited`, with the favourite and the event version in `aggregate_key`) asking for the two top-rated hotels in Viet Tri. Once Kafka has stored it, **event_favorite** gets `notified_at`, so it isn't sent again.
@@ -128,15 +128,15 @@ When the year is over, a daily job finds the row and tells her once: → **notif
 - `subtotal_minor`, `discount_minor`, `total_minor` in USD cents (the database checks total = subtotal − discount)
 - `room_snapshot`: hotel name, room name and photos as they were at order time
 
-**3. She pays on Stripe's checkout page:** → **payment_attempt** (`PENDING`) linked to the order, with the client's `Idempotency-Key` and `amount_minor = total_minor`. It saves Stripe's `checkout_session_id` and `checkout_expires_at` (the order's `expires_at`), so CP can give a retry the same page and close it at expiry. An attempt that never got a page is closed by a check that runs every 5 minutes.
+**3. She pays on Stripe's checkout page:** → **payment_attempt** (`PENDING`) linked to the order, with the client's `Idempotency-Key` and `amount_minor = total_minor`. It saves Stripe's `checkout_session_id` and `checkout_expires_at` (the order's `quote_expires_at`), so CP can give a retry the same page and close it at expiry. An attempt that never got a page is closed by a check that runs every 5 minutes.
 - **Card declined:** the attempt stays open, and she can try another card on the same page. If the page closes unpaid, `status = FAILED` and `failure_reason` keeps the exact cause; paying again is a new row with a new key.
 - **Success:** Stripe's signed webhook sets `SUCCEEDED`, with `gateway_payment_ref`. The order becomes `PAID` and its fields are frozen. The browser coming back from Stripe is never taken as proof.
 
 **4. CP sends the booking to PP:**
-- → **booking_command**, `kind = CREATE`, `status = QUEUED`. The database refuses this row unless the order has a successful payment.
-- The send is written to → **core_outbox** in the same transaction, so even after a crash a worker still sends it.
+- → **booking_command**, `kind = CREATE`, `status = SENT`, written in the transaction that records the payment; the order becomes `SENT` too. Only one CREATE per order is allowed.
+- The message is saved in → **kafka_request** in the same transaction, so even after a crash it is still sent.
 - It goes over Kafka and → **kafka_request** (operation `booking.create`), linked from `booking_command.request_id`.
-- If the reply times out, the command becomes `UNKNOWN` and is retried with the same `cp_order_id` (after 1, 3 and 9 seconds, then every 60 seconds for up to an hour). PP treats a repeat as the same booking, so no duplicate appears.
+- Without a reply it is sent again with the same IDs (after 1, 3 and 9 seconds, then every 60 seconds for up to an hour). Only when we give up, or can't use the answer, does the command become `UNKNOWN`. PP treats a repeat as the same booking, so no duplicate appears.
 
 **5. PP reserves the room:**
 - PP creates *pp_booking* and replies with a `booking_ref`. *pp_booking* keeps three of our IDs: `cpOrderId` (→ **booking_order**), `customerId` (→ **customer**) and `paymentRef` (Stripe's reference from **payment_attempt**).
@@ -159,8 +159,8 @@ When the year is over, a daily job finds the row and tells her once: → **notif
 ## 7. Cancellation and getting the money back
 
 **Liv cancels:**
-- → **booking_command**, `kind = CANCEL`. Only one open cancel per order is allowed.
-- Sent to PP via **core_outbox** and **kafka_request**, with the `booking_ref`, our `order_id` (as `cpOrderId`) and the customer id.
+- → **booking_command**, `kind = CANCEL` (PR #152). Only one open cancel per order is allowed.
+- Sent to PP via **kafka_request**, with the `booking_ref`, our `order_id` (as `cpOrderId`) and the customer id.
 - If PP refuses because the first stay day has started, **booking_command** becomes `REJECTED` with `failure_code = CANCELLATION_CLOSED`, and **booking_mirror** stays as it was. → **notification** tells her the cancellation was refused.
 - PP cancels *pp_booking*; **booking_mirror** becomes `CANCELLED`, with `cancelled_at` and `cancelled_by = CUSTOMER`.
 - If a receptionist cancels instead, PP pushes the outcome through **inbox_message** and the result is `cancelled_by = RECEPTIONIST`.
@@ -237,7 +237,7 @@ These keep CP reliable while talking to PP and the gateway.
 
 | Table | Job | Used in |
 |---|---|---|
-| **core_outbox** | Saves "do this next" (send to PP, send an email, push a notification) in the same transaction as the business change. A worker delivers it, so nothing is lost in a crash. | §5, §6, §7, §11 |
+| **core_outbox** | Saves "do this next" (send an email, push a notification) in the same transaction as the business change. A worker delivers it, so nothing is lost in a crash. Messages to PP are in **kafka_request**. | §2, §5, §6, §11 |
 | **inbox_message** | Records each incoming PP message once. A repeat is ignored; the same ID with different content is quarantined. | §5, §6, §7 |
 | **kafka_request** | Tracks each Kafka request CP sends: correlation ID, reply topic, retries, backoff. | §3, §5, §6, §7, §9 |
 | **review_outbox** | Same job as **core_outbox**, but on each review shard. | §9 |

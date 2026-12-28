@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * My Bookings (7f) and one order (7j), answered from CP's own tables with no call to PP; only Review is asked which
- * stays are reviewed. Status and group rules: docs/backend/79-orders-and-bookings.md §5.
+ * stays are reviewed. Status and group rules: docs/plans/backend/79-orders-and-bookings.md §5.
  */
 @Service
 class BookingReadService implements BookingReadInternalApi {

@@ -2,7 +2,7 @@
 
 **Card:** #33 ("`BookingPaymentApi.paySubscription` used by Premium"; first titled "payment port") · **Owner:** Ngọc Tài · **Reviewer:** Edward
 **Sources:** BE component diagram "BE - Booking and Payment" (`docs/diagram/m1_diagram/BE docs/BE-component-diagrams.md` §3:
-lines 4–16, decisions B3–B6, B10); Edward's Premium & events interface (`docs/backend/34-premium-events-interface.md`,
+lines 4–16, decisions B3–B6, B10); Edward's Premium & events interface (`docs/plans/backend/34-premium-events-interface.md`,
 PR #57: §4.3 `PremiumApi`, §4.4 what Premium needs); API contract Internal 5a (`POST /subscriptions`) and 7i (Stripe
 webhook); data dictionary `payment_attempt`, `premium_subscription`; backend skeleton (#26, PR #63).
 
@@ -124,7 +124,7 @@ The fields are the ones Edward's #34 §4.4 asked for, renamed to the diagram's n
    - the idempotency key (§4.2), so a retry after a crash gets the same session from Stripe;
    - `metadata.purpose = PREMIUM` and `metadata.subscriptionId` (how the webhook finds Premium, B10);
    - `success_url = {frontend}/premium/result`, `cancel_url = {frontend}/premium/result?cancelled=true` (contract 5a);
-   - a 30-minute expiry (Stripe's shortest; B6).
+   - an expiry: CP closes the page after 30 minutes and tells Stripe 34, because Stripe refuses less than 30 (B6).
 3. Save `checkout_session_id` and `checkout_expires_at`, set `status = PENDING`, return the page.
 
 ### 4.2 Idempotency: the same key never charges twice
@@ -249,7 +249,7 @@ refuses to start ("circular reference").
 **Rule:** the **Payment side** takes `PremiumApi` lazily:
 
 ```java
-public PaymentService(..., ObjectProvider<PremiumApi> premiumApi) { this.premiumApi = premiumApi; }
+public PaymentResults(..., ObjectProvider<PremiumApi> premiumApi) { this.premiumApi = premiumApi; }
 // at webhook time:
 premiumApi.getObject().activate(new PremiumPaymentSucceeded(...));
 ```
@@ -351,12 +351,12 @@ stub calls `PremiumApi`, so that PR either comes together with Edward's first `P
 
 ## 10. Follow-ups outside this card
 
-- **Contract (Minh, contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a (`POST /subscriptions`) and 7b
+- _(done)_ **Contract (Minh, contract sync):** add `502 PAYMENT_GATEWAY_UNAVAILABLE` to 5a (`POST /subscriptions`) and 7b
   (`POST /payments`).
-- **Data dictionary (Tài):** `payment_attempt.idempotency_key` note: write the Premium derivation from §4.2.
-- **Data dictionary (Tài):** `premium_subscription` has no `payment_ref` or `failure_reason` column (only
+- _(done)_ **Data dictionary (Tài):** `payment_attempt.idempotency_key` note: write the Premium derivation from §4.2.
+- _(done)_ **Data dictionary (Tài):** `premium_subscription` has no `payment_ref` or `failure_reason` column (only
   `payment_attempt` has them), but Premium receives both in `activate` / `recordFailure` and `GET /subscriptions/me`
   shows `paymentRef` and `lastPurchase.failureReason`. Add the two nullable columns to `premium_subscription` (a copy
   taken from the payment side, as `booking_order` copies prices), so Premium never reads Payment's table.
-- **Settings (Tài, with the code):** `cp.frontend-url`, `cp.payment.stub`, `cp.payment.stub-outcome` in
+- _(done)_ **Settings (Tài, with the code):** `cp.frontend-url`, `cp.payment.stub`, `cp.payment.stub-outcome` in
   `application.yml`.
