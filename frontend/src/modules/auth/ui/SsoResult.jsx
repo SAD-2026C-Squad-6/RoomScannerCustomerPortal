@@ -6,6 +6,7 @@ import { Button } from '../../../shared/ui'
 import { useSsoResult } from '../hooks/useSsoResult'
 import { EMPTY_PERSONAL } from '../utils/accountRules'
 import { AuthShell } from './AuthShell'
+import { FormBanner } from './FormBanner'
 import { SessionRetry } from './SessionRetry'
 import { GoogleButton } from './GoogleButton'
 import { PersonalFields } from './PersonalFields'
@@ -21,10 +22,10 @@ export function SsoResult() {
 
   return (
     <AuthShell eyebrow="Google account" title="Continue with Google">
-      {view === 'working' && <p role="status">Signing you in…</p>}
+      {view === 'working' && <p role="status" className="m-0 text-sm">Signing you in…</p>}
       {view === 'result' && (
         <>
-          <p role="alert" className="m-0">{result.message}</p>
+          <FormBanner>{result.message}</FormBanner>
           {result.action === 'open' && (
             <Link reloadDocument to={ROUTES.home} className="font-semibold text-primary">Open RoomScanner</Link>
           )}

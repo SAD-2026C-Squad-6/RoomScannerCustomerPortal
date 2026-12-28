@@ -135,7 +135,7 @@ The pages above do not change.
 | UI | **ActivationStatus** *(exists)* | **Activate account** button (off while the call runs) → "Your account is active. Sign in now." + **Sign in** · or the error (§3.3). Differs from wireframe §01 frame 2 (spinner on open): an email scanner or a second render must not use up the link |
 | UI (shared) | **PhoneInput** | Calling code + number; used by register, login, Google result, profile |
 | UI (shared) | **CountrySelect** | Country list from `useCountries`; used by register, Google result, profile |
-| UI | **GoogleButton** | "Continue with Google": sends the browser to `GET /auth/sso/google` (a page change, not an API call) |
+| UI | **GoogleButton** | Four states. Signed out: **Continue with Google** sends the browser to `GET /auth/sso/google` (a page change, not an API call). Signed in: **Sign out and continue with Google** (a normal sign-out first, §2.3). The previous session couldn't be confirmed, or a restart is asked for: **Restart Google sign-in**; if the tab can't save the restart mark, the red banner "Allow site storage in this tab to restart Google sign-in safely." and nothing is opened. While the session is still being restored: "Checking your session…"; if that restore failed: **SessionRetry** (§4.1) |
 | Hook | **useRegister** | Checks the fields (§3.2), calls the service, maps errors to fields |
 | Hook | **useActivate** | Reads `token` from the URL; calls the service when the button is pressed; then removes the token from the address bar (`navigate(…, { replace: true })`) |
 | Hook | **useCountries** | `GET /countries` once per visit and keeps the list in memory |
@@ -189,7 +189,8 @@ The form checks the same rules as the backend before sending, so most mistakes s
 | UI | **LoginForm** *(exists)* | The error banner (red outline) above the form; "Email or phone number" + hint "Phone login needs country code", password, **Sign in**, **Continue with Google**, **Create account** |
 | UI | **LockoutBanner** | "Too many failed attempts. Try again in [m:ss]." + a countdown from `retryAfterSeconds`; the **Sign in** button is off until 0:00 |
 | Hook | **useLogin** *(exists)* | Tells email from phone, calls the service, **writes the session** to `authStore`, maps errors (§4.3) and returns `retryAfterSeconds` for a 423; after sign in, returns to `location.state.from` (the guard's saved page) |
-| UI | **SsoResult** *(exists)* | Google result: signs in, or shows the short form (#41) |
+| UI | **SsoResult** *(exists)* | Google result: signs in, or shows the short form (#41). Its messages use the same red banner as the sign-in form (**FormBanner**) |
+| UI | **SessionRetry** | The session restore at page start failed: the red banner "We couldn't check your existing session." + **Check session again**; after a `429` the button reads "Check again in [n]s" and turns on at 0 (`Retry-After`). Used by **GoogleButton** and **SsoResult** |
 | Hook | **useLogout** | `POST /auth/logout`; on an expired token, one refresh and one retry; clears the session only when sign-out really happened (§2.3) |
 | Hook | **useSsoResult** | Google result page: reads and removes the query first; `next=LOGIN` → session; `next=REGISTER` → the short form; errors in §4.4 (#41) |
 | Service | **authService** *(exists)* | `login`, `logout`, `ssoSession`, `ssoRegister` |
@@ -233,6 +234,13 @@ is never kept in storage and never sent twice.
 Google?"). Only after **Sign out and continue** (a normal sign-out, §2.3) is the ticket sent. **Cancel** goes home and
 sends nothing.
 
+**While the session is restored** the page shows "Signing you in…" and sends nothing. **If that restore failed**, the
+ticket stays in memory and **SessionRetry** asks to check the session again; the ticket is sent only after a restore that
+worked. **If the restore answer was lost** (it may have signed someone in), the ticket is never sent: "Your previous
+session could not be confirmed. Start Google sign-in again." + **Restart Google sign-in**.
+
+All messages below are shown in the red banner (**FormBanner**), like the errors of the sign-in form.
+
 | Answer | Shown as |
 |---|---|
 | `?error=SSO_FAILED` | "Google sign-in didn't work or was cancelled." + **Continue with Google** |
@@ -245,6 +253,10 @@ sends nothing.
 | `400 VALIDATION_FAILED` (short form) | Under the fields; correct and send again with the **same** ticket |
 | `409 DUPLICATE_PHONE`, `phone/already_registered` | Under the phone; correct and send again with the **same** ticket |
 | `409 DUPLICATE_PHONE`, `phone/restart_sso` (or no hint) | "This phone number is already registered. Start Google sign-in again." |
+| `429 AUTH_RATE_LIMITED` (session or register) | "Too many attempts. Try again later." + **Try again in [n]s** from `Retry-After`; at 0 the button turns on, nothing is sent by itself. **Try again** sends the same ticket (LOGIN) or reopens the filled form (REGISTER) |
+| No CSRF token could be fetched before the call (`SsoBootstrapError`) | "Could not prepare sign-in. Check your connection and try again." + **Try again**; the ticket was not sent yet |
+| `409 SSO_ACCOUNT_CONFLICT` after **Restart Google sign-in** (`RESTART_CONFLICT`) | "You may already be signed in. Open RoomScanner to check your current account, or sign in with your existing password." + **Open RoomScanner** (a full page load) and **Sign in** |
+| The session restore answer was lost (`RESTORE_UNKNOWN`) | "Your previous session could not be confirmed. Start Google sign-in again." + **Restart Google sign-in**; the ticket is not sent |
 
 ---
 
