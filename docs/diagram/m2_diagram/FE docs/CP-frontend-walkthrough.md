@@ -23,7 +23,7 @@ How to read it:
 - **Bold** = a box on a sheet. `code` = an endpoint or a state key.
 - "→ backend" = **service → HTTP library → Customer Portal backend** "HTTPS / JSON, JWE token, refresh cookie", unless it says *redirect* or *socket*.
 - 🟪 marks a read or write in **Shared state**.
-- **What is built (28 Dec):** every page is on `dev` and works with the real backend, except the admin page (#134, in review) and the live notices (#130, PR #171). Two actions wait for their backend: cancelling a booking (PR #152) and writing a new review (PR #154).
+- **What is built (28 Dec):** every page is on `dev` and works with the real backend, except the live notices (#130, PR #171). Two actions wait for their backend: cancelling a booking (PR #152) and writing a new review (PR #154).
 
 ---
 
