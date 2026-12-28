@@ -75,8 +75,10 @@ send is retried after 1, 5, 15 and 60 seconds, then marked `FAILED`; the inbox r
   Without the login, `POST /auth/register` saves the account but answers `503 AUTH_DEPENDENCY_UNAVAILABLE`.
 - **Delivery timer:** until the job runner exists, a timer calls `deliverPending(50)` every 5 seconds. Switch it off
   with `CP_NOTIFICATIONS_DELIVERY_TIMER=false`.
-- **Still a stand-in:** `NotificationPusher` answers `OFFLINE` in every profile (no browser can be connected yet), so an
-  in-app notice is marked `SENT` and the customer sees it in the inbox. The WebSocket adapter (#42) deletes it.
+- **In-app delivery (#129).** The default stack keeps the REST inbox available. Its `InboxOnlyPusher` returns
+  `OFFLINE` and the worker completes the job. For live delivery use the [full stack](docs/setup/full-stack.md)
+  or [socket-only setup](docs/setup/live-notifications.md). With `live-notifications`, `NotificationSocket`
+  queues frames for connected customers. `SENT` records worker completion. Only the REST read action marks a notice read.
 - **No email address** for the customer means the email is marked `FAILED` at once; Account not answering is retried.
 - Nothing is logged with an email address or a notice's text; a failed send keeps only the error type.
 
