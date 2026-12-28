@@ -234,6 +234,14 @@ account, the first minute counted from the registration.
 | `503 AUTH_DEPENDENCY_UNAVAILABLE` | "We can't send emails right now. Your last link still works. Try again later." |
 | No answer | "Can't reach RoomScanner. Try again." |
 
+**The waits are kept for the tab, outside the form** (`useResendWaits`), so taking the form away and back (another
+sign-in, a new address) never ends them early:
+- after a `429`, every address waits: the limit counts per browser, not per account;
+- after a `202`, only that address waits its minute (the backend may answer `202` again in that minute without sending).
+
+On the sign-in page the form gets the address that was **submitted** with the refused sign-in, not what is in the field
+later. It stays during the next sign-in, and is only replaced when another address is refused.
+
 Mocks: any well-formed email → `202`; `rate-limited@example.com` → `429`, `Retry-After: 30`; `mail-down@example.com` → `503`.
 
 ### 4.4 Google result page (`/auth/sso/result`, #41)

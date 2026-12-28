@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from '../../../mocks/handlers/auth'
 import { useAuthStore } from '../../../shared/state/authStore'
+import { resetResendWaits } from '../hooks/useResendActivation'
 import { readSsoQuery } from '../hooks/useSsoResult'
 import { ActivationStatus, RegisterForm, SsoResult } from '..'
 import { ResendActivation } from './ResendActivation'
@@ -27,6 +28,7 @@ async function fillPersonal(number) {
 beforeEach(() => {
   window.history.replaceState({}, '', 'http://localhost:3000/')
   resetAuthMocks()
+  resetResendWaits()
   useAuthStore.getState().clearSession()
 })
 afterEach(cleanup)
@@ -128,6 +130,7 @@ describe('ResendActivation', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Too many attempts.')
     expect(screen.getByRole('button', { name: /^Send again in (30|29)s$/ }).disabled).toBe(true)
     cleanup()
+    resetResendWaits() // the 429 wait is for the whole browser; start again for the 503 case
 
     renderAt(<ResendActivation email="mail-down@example.com" />)
     press('Send the activation email again')

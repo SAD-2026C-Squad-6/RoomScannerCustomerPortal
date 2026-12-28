@@ -11,9 +11,9 @@ import { useSecondsLeft } from '../hooks/useSecondsLeft'
 //   notBefore   seconds before the first press (60 after registering, contract: the first minute counts from there)
 
 export function ResendActivation({ email: initialEmail = '', fixedEmail = false, notBefore = 0 }) {
-  const { send, status, errorMessage, emailError, wait } = useResendActivation({ notBefore })
-  const secondsLeft = useSecondsLeft(wait ?? undefined)
   const [email, setEmail] = useState(initialEmail)
+  const { send, status, errorMessage, emailError, wait } = useResendActivation({ email, notBefore })
+  const secondsLeft = useSecondsLeft(wait ?? undefined)
   const isSending = status === 'sending'
 
   const handleSubmit = (event) => {

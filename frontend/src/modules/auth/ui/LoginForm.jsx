@@ -14,7 +14,7 @@ import { ResendActivation } from './ResendActivation'
 // UI layer (FE-L02), wireframe §02: renders and handles input only. Data and behaviour come from useLogin.
 
 export function LoginForm() {
-  const { login, isSubmitting, errorMessage, callingCodeError, lockout, needsActivation } = useLogin()
+  const { login, isSubmitting, errorMessage, callingCodeError, lockout, activationEmail } = useLogin()
   const secondsLeft = useSecondsLeft(lockout ?? undefined)
   const navigate = useNavigate()
   // The page that sent the customer here, and the router state it had (for example a hotel's name). Both can be missing.
@@ -57,9 +57,10 @@ export function LoginForm() {
           New to RoomScanner? <Link to={ROUTES.register} className="font-semibold text-primary">Create account</Link>
         </p>
       </form>
-      {needsActivation && (
+      {activationEmail !== null && (
         // Its own form, under the sign-in form. A phone number can't receive the link: then the customer types the email.
-        <ResendActivation key={identifier} email={identifier.includes('@') ? identifier.trim() : ''} />
+        // A new form only for another refused address; the waits are kept outside it (useResendWaits).
+        <ResendActivation key={activationEmail} email={activationEmail} />
       )}
     </AuthShell>
   )
