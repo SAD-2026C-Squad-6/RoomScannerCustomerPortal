@@ -29,7 +29,7 @@ How to read it:
 | §1 Sign-up, login · §2 Profile | On `dev`, with real emails (Mailtrap). Google sign-in is draft PR #100 (#128) |
 | §3 Search | On `dev`, over Kafka or with the stub |
 | §4 Premium | On `dev`, with Stripe and the expiry job |
-| §5 Events | Events, favourites and the reminder on `dev`. Its Kafka messages are #132 |
+| §5 Events | Events, favourites and the reminder on `dev`. Its Kafka messages: #132 (`EventMessages`) |
 | §6 Booking and paying · §8 My bookings | Orders, Stripe, `booking.create` over Kafka and the lists on `dev`. Outcomes are PR #152 (#120), the review mark in the list PR #154 (#127) |
 | §7 Cancellation | PR #152 (#120) |
 | §9 Reviews · §10 Ratings | On `dev`, with the ratings for PP. Asking PP whether a customer may review is PR #154 (#127) |

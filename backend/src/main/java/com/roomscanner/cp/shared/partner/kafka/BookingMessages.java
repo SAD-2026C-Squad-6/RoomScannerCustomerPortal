@@ -78,7 +78,7 @@ class BookingMessages {
     /** Stops asking about one booking whose last send got no answer either. False when there is none (left). */
     @Transactional
     public boolean giveUpOne() {
-        Optional<SavedRequest> unanswered = requests.giveUpKept();
+        Optional<SavedRequest> unanswered = requests.giveUpKept(CREATE);
         unanswered.ifPresent(request -> replies.unclear(UUID.fromString(request.key()), "no answer from PP"));
         return unanswered.isPresent();
     }

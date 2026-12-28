@@ -2,7 +2,7 @@ package com.roomscanner.cp.eventnotification.api;
 
 /**
  * Asks the Provider Portal for places to stay near a favourited event. The Reminder scheduler (#136) calls it when a
- * reminder is due; the Kafka sender comes with #132.
+ * reminder is due. The Kafka sender is {@code shared.partner.kafka.EventMessages} (#132).
  */
 public interface EventFavoritedSender {
 

@@ -33,7 +33,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The 2-month reminder (#136) with the real Events code on a real PostgreSQL; the sender is a fake until #132. */
+/** The 2-month reminder (#136) with the real Events code on a real PostgreSQL; the sender is a fake here (the Kafka one is tested in KafkaEventTest, #132). */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")

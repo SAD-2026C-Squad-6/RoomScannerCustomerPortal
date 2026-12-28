@@ -11,13 +11,21 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Every request to PP, in {@code kafka_request}: saved before it is sent, so it can be sent again after a lost message
  * or a restart (#37 §7). There are two kinds. A question (search, rooms, cities, quote) that stays unanswered is sent
- * again 3 times and then dropped. A booking is kept: it is sent again for about an hour, and a late answer still counts.
+ * again 3 times and then dropped. A booking or an event.favorited is kept: it is sent again for about an hour, and a late
+ * answer still counts.
  */
 @Repository
 class SavedRequests {
 
     /** The operations that must not get lost (External contract, "Resend and repeats"). */
-    private static final List<String> KEPT = List.of(BookingMessages.CREATE);
+    private static final List<String> KEPT = List.of(BookingMessages.CREATE, EventMessages.FAVORITED);
+
+    /**
+     * The key a saved request goes out under: its aggregate_key, except for event.favorited. That one keeps the favourite
+     * and the event version in aggregate_key, for the answer, and is sent under its eventId (contract 5c).
+     */
+    private static final String SEND_KEY = "CASE WHEN operation = '" + EventMessages.FAVORITED
+            + "' THEN payload #>> '{data,eventId}' ELSE aggregate_key END";
 
     /** The first send and the 3 resends. */
     private static final int MAX_SENDS = 4;
@@ -60,6 +68,36 @@ class SavedRequests {
                 .param("key", requestId.toString())
                 .param("message", message)
                 .query(SavedRequest.class).single();
+    }
+
+    /**
+     * Saves a request that must not get lost and is sent right away by its caller, which waits for the broker. Counted as
+     * sent; if the broker doesn't take it, call {@link #forget}, so nothing goes out that the caller reported as failed.
+     *
+     * @param key the aggregate_key; the message goes out under {@code sendKey}
+     */
+    @Transactional(propagation = Propagation.NEVER)
+    public SavedRequest saveKeptForSending(UUID requestId, String operation, String aggregateType, String key,
+            String message) {
+        return jdbc.sql("""
+                INSERT INTO kafka_request (request_id, topic, reply_topic, operation, aggregate_type, aggregate_key,
+                                           payload, attempt_count, last_sent_at, next_retry_at)
+                VALUES (:id, :topic, :replyTopic, :operation, :type, :key, :message::jsonb, 1, now(),
+                        now() + interval '6 seconds')
+                RETURNING request_id, %s AS key, payload::text AS message""".formatted(SEND_KEY))
+                .param("id", requestId)
+                .param("topic", PartnerTopics.PP_REQUESTS)
+                .param("replyTopic", PartnerTopics.CP_EVENTS)
+                .param("operation", operation)
+                .param("type", aggregateType)
+                .param("key", key)
+                .param("message", message)
+                .query(SavedRequest.class).single();
+    }
+
+    /** Deletes a request whose first send the broker didn't take, so it is never sent. */
+    public void forget(UUID requestId) {
+        jdbc.sql("DELETE FROM kafka_request WHERE request_id = ? AND status = 'PENDING'").params(requestId).update();
     }
 
     /**
@@ -113,7 +151,7 @@ class SavedRequests {
                                     WHERE status = 'PENDING' AND next_retry_at <= now()
                                       AND attempt_count < CASE WHEN operation IN (:kept) THEN :maxKept ELSE :max END
                                     ORDER BY next_retry_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING request_id, aggregate_key AS key, payload::text AS message""")
+                RETURNING request_id, %s AS key, payload::text AS message""".formatted(SEND_KEY))
                 .param("kept", KEPT).param("maxKept", MAX_SENDS_KEPT).param("max", MAX_SENDS)
                 .query(SavedRequest.class).optional();
     }
@@ -167,15 +205,18 @@ class SavedRequests {
                 .param("kept", KEPT).update();
     }
 
-    /** Stops sending one kept request whose last send got no answer either. */
-    public Optional<SavedRequest> giveUpKept() {
+    /**
+     * Stops sending one kept request of this operation whose last send got no answer either. The key in the result is
+     * its aggregate_key.
+     */
+    public Optional<SavedRequest> giveUpKept(String operation) {
         return jdbc.sql("""
                 UPDATE kafka_request SET status = 'FAILED', next_retry_at = NULL, last_error = 'No reply'
                 WHERE request_id = (SELECT request_id FROM kafka_request
                                     WHERE status = 'PENDING' AND next_retry_at <= now() AND attempt_count >= :max
-                                      AND operation IN (:kept)
+                                      AND operation = :operation
                                     ORDER BY next_retry_at LIMIT 1 FOR UPDATE SKIP LOCKED)
                 RETURNING request_id, aggregate_key AS key, payload::text AS message""")
-                .param("max", MAX_SENDS_KEPT).param("kept", KEPT).query(SavedRequest.class).optional();
+                .param("max", MAX_SENDS_KEPT).param("operation", operation).query(SavedRequest.class).optional();
     }
 }

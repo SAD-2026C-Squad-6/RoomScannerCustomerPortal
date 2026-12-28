@@ -165,7 +165,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 4. **Provider Portal → Kafka (`cp.events`) → Partner client → Events & notifications** — `event.notification` with the top 2 providers, received by a dedicated consumer (CP-EVENT-U02).
 5. Inside the same module, the suggestion becomes an inbox notification → **Request handling → Frontend** ("Push to browser") · WebSocket. Right before the push, the module checks again that the favourite is still valid and the customer is still Premium.
 
-*Built so far (28 Dec):* on dev: steps 1–2, the reminder of step 3 (#136) and the inbox of step 5. The messages of steps 3 and 4 are #132, the socket of step 5 is draft PR #101.
+*Built so far (28 Dec):* on dev: steps 1–2, the reminder of step 3 (#136) and the inbox of step 5. The messages of steps 3 and 4: #132. The socket of step 5 is draft PR #101.
 
 ### 3.4 Writing a review, and PP reading rating statistics
 

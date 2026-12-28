@@ -372,7 +372,7 @@ The **Kafka messages** note on the sheet lists the operations and topics:
 | Data access | **Event repositories** [Spring JDBC · JdbcClient] | `RegionalEventRepository`, `EventFavoriteRepository`: `regional_event`, `event_favorite`; find and claim due favourites | Only the Event service uses them |
 | Data access | **Notification repository** [Spring JDBC · JdbcClient] | `notification`, `notification_suggestion`, and the outbox rows for the notices | Only the notification services use it |
 
-**Built so far (28 Dec):** on `dev`: events and favourites, the inbox with delivery and Mailtrap (PR #111), and the Reminder scheduler (#136, PR #177). The WebSocket is draft PR #101 (#129), the suggestion handler #132.
+**Built so far (28 Dec):** on `dev`: events and favourites, the inbox with delivery and Mailtrap (PR #111), and the Reminder scheduler (#136, PR #177). The WebSocket is draft PR #101 (#129). The `event.favorited` sender and the suggestion handler: #132 (`shared/partner/kafka/EventMessages`).
 
 ### 4.3 Design decisions
 

@@ -25,11 +25,13 @@ class PartnerResends {
     private final SavedRequests requests;
     private final PartnerSender sender;
     private final BookingMessages bookings;
+    private final EventMessages events;
 
-    PartnerResends(SavedRequests requests, PartnerSender sender, BookingMessages bookings) {
+    PartnerResends(SavedRequests requests, PartnerSender sender, BookingMessages bookings, EventMessages events) {
         this.requests = requests;
         this.sender = sender;
         this.bookings = bookings;
+        this.events = events;
     }
 
     @Scheduled(fixedDelay = 1000)
@@ -55,6 +57,9 @@ class PartnerResends {
         }
         while (bookings.giveUpOne()) {
             // the booking module logs which order needs a person
+        }
+        while (events.giveUpOne()) {
+            // logged there: that customer gets no notice for this favourite
         }
     }
 
