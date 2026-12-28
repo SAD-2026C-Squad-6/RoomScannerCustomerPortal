@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EVENTS, isMockPremium, resetEventMocks, setMockPremium } from '../../../mocks/handlers/events'
 import { resetNotificationMocks } from '../../../mocks/handlers/notifications'
 import { server } from '../../../mocks/server'
@@ -63,6 +63,44 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   act(() => useAuthStore.getState().clearSession())
+})
+
+// The customer is on another page, the token has expired and the service for a new one is busy (Minh, PR #171).
+describe.each([
+  [503, 'AUTH_DEPENDENCY_UNAVAILABLE', {}],
+  [429, 'AUTH_RATE_LIMITED', { 'Retry-After': '1' }],
+])('opened with the bell while the service for a new token is busy (%i)', (status, code, headers) => {
+  let refreshCalls
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] }) // only the clock: answers still come in real time
+    refreshCalls = 0
+    server.use(
+      http.get('*/api/notifications', () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 })),
+      http.post('*/api/auth/refresh', () => {
+        refreshCalls += 1
+        return HttpResponse.json({ code, message: 'Busy' }, { status, headers })
+      }),
+    )
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('does not ask for a new token again; only "Try again" does', async () => {
+    const router = createMemoryRouter([
+      { path: '/', element: <NotificationBell /> },
+      { path: '/notifications', element: <NotificationList onSync={checkMembership} /> },
+    ])
+    render(<RouterProvider router={router} />)
+    await waitFor(() => expect(refreshCalls).toBe(1)) // the number on the bell
+    await new Promise((resolve) => setTimeout(resolve, 50)) // its answer is in
+    vi.setSystemTime(Date.now() + 2_000) // Retry-After is over
+
+    fireEvent.click(await bell(0))
+    await screen.findByRole('button', { name: 'Try again' })
+    expect(refreshCalls).toBe(1)
+
+    await press('Try again')
+    await waitFor(() => expect(refreshCalls).toBe(2))
+  })
 })
 
 describe('the notices', () => {

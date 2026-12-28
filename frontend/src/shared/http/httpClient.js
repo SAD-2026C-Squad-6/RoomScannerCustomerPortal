@@ -25,7 +25,7 @@ axiosInstance.interceptors.request.use((config) => {
   if (accessToken && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${accessToken}`
     config._generation = generation // the session this request was sent for
-    config._retryOf = refusalToRetryNow() // sent by hand: may ask a busy service for a new token once more
+    config._retryOf = refusalToRetryNow(config.method) // sent by hand: may ask a busy service for a new token once more
   }
   return config
 })

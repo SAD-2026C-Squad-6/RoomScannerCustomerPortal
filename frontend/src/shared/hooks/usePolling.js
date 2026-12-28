@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { byHand } from '../http/session'
 
 // Common hook (FE-M01): asks the backend again and again until there is a final answer (payment pages, #43 §3.3).
 // Every 2 s for the first 30 s, then every 5 s, for at most 2 minutes. It pauses while the tab is hidden, and asks
@@ -68,9 +69,9 @@ export function usePolling({ ask, isPending, isEnabled = true }) {
     }
   }, [isEnabled, round])
 
-  const checkAgain = () => {
+  const checkAgain = byHand(() => {
     setState(NOTHING_YET)
     setRound((n) => n + 1)
-  }
+  })
   return { ...state, checkAgain }
 }

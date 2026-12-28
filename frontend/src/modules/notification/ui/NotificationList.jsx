@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
+import { byHand } from '../../../shared/http/session'
 import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useNotifications } from '../hooks/useNotifications'
 import { NotificationCard } from './notification-list/NotificationCard'
@@ -73,7 +74,7 @@ export function NotificationList({ onSync }) {
           </ul>
           {inbox.errorMessage && <p role="alert" className="m-0 text-center text-danger">{inbox.errorMessage}</p>}
           {inbox.hasMore && (
-            <Button variant="secondary" className="self-center" onClick={inbox.loadMore} disabled={inbox.isLoadingMore}>
+            <Button variant="secondary" className="self-center" onClick={byHand(inbox.loadMore)} disabled={inbox.isLoadingMore}>
               {inbox.isLoadingMore ? 'Loading more notifications…' : 'Load more'}
             </Button>
           )}

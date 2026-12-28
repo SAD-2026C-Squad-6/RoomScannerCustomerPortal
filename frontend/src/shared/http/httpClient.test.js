@@ -6,7 +6,7 @@ import { connectNotificationSocket } from '../socket/socketClient'
 import { useAuthStore } from '../state/authStore'
 import { ApiError, parseRetryAfter } from './ApiError'
 import { httpClient } from './httpClient'
-import { restoreSession } from './session'
+import { byHand, restoreSession } from './session'
 
 const ORIGIN = 'http://localhost:3000'
 const url = (path) => `${ORIGIN}${API_BASE_URL}${path}`
@@ -236,23 +236,39 @@ describe('cookie session (#40)', () => {
       expect(useAuthStore.getState().accessToken).toBe('old')
     })
 
-    // What the button does when the customer clicks it. Gives back the answers of the requests it sent.
-    const clickThatSends = async (...requests) => {
+    // What a button does when the customer clicks it. Gives back the answers of the requests it sent.
+    const clickThatSends = async (requests, wrap = (action) => action) => {
       let answers
-      button.onclick = (event) => {
-        event.stopPropagation() // like a dialog, which keeps its clicks to itself
+      button.onclick = wrap(() => {
         answers = Promise.allSettled(requests.map((request) => request()))
-      }
+      })
       button.click()
       return answers
     }
+    const tryAgain = (...requests) => clickThatSends(requests, byHand)
+    const save = () => httpClient.post('/private', {})
 
-    it('asks once more for a request that the customer sends by hand', async () => {
+    it('asks once more for "Try again"', async () => {
       waitOver()
-      const [answer] = await clickThatSends(ask)
+      const [answer] = await tryAgain(ask)
       expect(answer.reason).toMatchObject(isBusy)
       await expect(ask()).rejects.toMatchObject(isBusy)
       expect(refreshCalls).toBe(2)
+    })
+
+    it('asks once more when the customer saves something', async () => {
+      server.use(http.post(url('/private'), expired))
+      waitOver()
+      const [answer] = await clickThatSends([save])
+      expect(answer.reason).toMatchObject(isBusy)
+      expect(refreshCalls).toBe(2)
+    })
+
+    it('does not ask again for what a page reads after any other click', async () => {
+      waitOver()
+      const [answer] = await clickThatSends([ask])
+      expect(answer.reason).toMatchObject(isBusy)
+      expect(refreshCalls).toBe(1)
     })
 
     it('asks only once for one click, also when it sends two requests and the second answer comes late', async () => {
@@ -261,7 +277,7 @@ describe('cookie session (#40)', () => {
         return expired()
       }))
       waitOver()
-      await clickThatSends(ask, () => httpClient.get('/slow'))
+      await tryAgain(ask, () => httpClient.get('/slow'))
       expect(refreshCalls).toBe(2)
     })
 
@@ -272,7 +288,7 @@ describe('cookie session (#40)', () => {
         return writes === 1 ? HttpResponse.json({ code: 'CSRF_INVALID', message: 'csrf' }, { status: 403 }) : expired()
       }))
       waitOver()
-      await clickThatSends(() => httpClient.post('/private', {}))
+      await clickThatSends([save])
       expect(refreshCalls).toBe(2)
     })
 
@@ -327,7 +343,7 @@ describe('cookie session (#40)', () => {
         refreshCalls += 1
         return HttpResponse.json({ accessToken: 'new' })
       }))
-      const [answer] = await clickThatSends(ask)
+      const [answer] = await tryAgain(ask)
       expect(answer.value).toEqual({ ok: true })
       expect(refreshCalls).toBe(2)
       expect(sockets).toHaveLength(2)
@@ -335,19 +351,20 @@ describe('cookie session (#40)', () => {
     })
   })
 
-  it('after 429, a click before Retry-After is over does not ask again', async () => {
+  it('after 429, trying again or saving before Retry-After is over does not ask again', async () => {
     useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
     let refreshCalls = 0
     server.use(
       http.get(url('/private'), expired),
+      http.post(url('/private'), expired),
       http.post(url('/auth/refresh'), () => {
         refreshCalls += 1
         return HttpResponse.json({ code: 'AUTH_RATE_LIMITED', message: 'Busy' }, { status: 429, headers: { 'Retry-After': '60' } })
       }),
     )
     await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 429 })
-    document.body.click() // the request below is sent by this click
-    await expect(httpClient.get('/private')).rejects.toMatchObject({ status: 429 })
+    await expect(byHand(() => httpClient.get('/private'))()).rejects.toMatchObject({ status: 429 })
+    await expect(httpClient.post('/private', {})).rejects.toMatchObject({ status: 429 })
     expect(refreshCalls).toBe(1)
   })
 

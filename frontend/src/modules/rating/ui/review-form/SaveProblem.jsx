@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../../shared/config/routes'
+import { byHand } from '../../../../shared/http/session'
 import { Button } from '../../../../shared/ui'
 
 // Why the review can't be written or saved, and the way on. `problem` is { kind, message } from useSaveReview.
@@ -20,7 +21,7 @@ export function SaveProblem({ problem, onReload }) {
       <span>{problem.message}</span>
       {wayOn && <Button variant="secondary" size="sm" onClick={() => navigate(wayOn.to)}>{wayOn.label}</Button>}
       {problem.kind === 'conflict' && (
-        <Button variant="secondary" size="sm" onClick={onReload}>Load the latest version</Button>
+        <Button variant="secondary" size="sm" onClick={byHand(onReload)}>Load the latest version</Button>
       )}
     </div>
   )
