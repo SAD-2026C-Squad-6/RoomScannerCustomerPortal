@@ -297,7 +297,7 @@ class CancelServiceTest extends PaymentTestBase {
     @ParameterizedTest
     @ValueSource(strings = {"another number", "another payment", "not cancelled", "by a robot", "no time", "version 0",
             "older than ours", "payout in another currency", "payout returned without ref",
-            "payout pending with a reason"})
+            "payout with an empty ref", "payout pending with a reason"})
     void anAnswerThatDoesNotFitCancelsNothing(String problem, CapturedOutput log) {
         booked();
         give(outcome(2, "CONFIRMED", null));
@@ -313,6 +313,7 @@ class CancelServiceTest extends PaymentTestBase {
             case "payout in another currency" ->
                     answer(3, new ReturnPayout(null, "PENDING", new Money(12_600, "VND"), null));
             case "payout returned without ref" -> answer(3, new ReturnPayout(null, "SUCCEEDED", TOTAL, null));
+            case "payout with an empty ref" -> answer(3, new ReturnPayout("", "PENDING", TOTAL, null));
             case "payout pending with a reason" -> answer(3, new ReturnPayout(null, "PENDING", TOTAL, "bank_error"));
             default -> throw new AssertionError(problem);
         };
