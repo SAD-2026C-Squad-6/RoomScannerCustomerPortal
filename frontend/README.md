@@ -1,13 +1,13 @@
 # RoomScanner Customer Portal — Frontend
 
 React + Vite, **Medium: modularized components**. The folders follow the FE container diagram
-(`docs/diagram/FE docs/CP-frontend-container.md`).
+(`docs/diagram/m2_diagram/FE docs/CP-frontend-container.md`).
 
 ## Run
 
 ```bash
-npm install
-cp .env.example .env.local   # VITE_USE_MOCKS=true answers API calls from src/mocks
+npm ci
+cp .env.example .env.local   # VITE_USE_MOCKS=true answers API calls from src/mocks; false uses the real backend
 npm run dev                  # http://localhost:5173 · /api and /ws are proxied to http://localhost:8080
 npm test                     # Vitest
 npm run lint                 # oxlint

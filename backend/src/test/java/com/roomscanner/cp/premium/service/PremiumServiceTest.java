@@ -3,9 +3,13 @@ package com.roomscanner.cp.premium.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.BDDMockito.willDoNothing;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -15,6 +19,7 @@ import com.roomscanner.cp.bookingpayment.api.PremiumCheckout;
 import com.roomscanner.cp.eventnotification.api.NotificationApi;
 import com.roomscanner.cp.premium.api.ExpiredPeriod;
 import com.roomscanner.cp.premium.api.MembershipTier;
+import com.roomscanner.cp.premium.api.PremiumApi;
 import com.roomscanner.cp.premium.api.PremiumPaymentFailed;
 import com.roomscanner.cp.premium.api.PremiumPaymentSucceeded;
 import com.roomscanner.cp.premium.dto.PurchaseResponse;
@@ -31,6 +36,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -47,6 +53,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -69,6 +76,8 @@ class PremiumServiceTest {
     PlatformTransactionManager transactions;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    PremiumApi premiumBean;
 
     private final UUID customer = UUID.randomUUID();
     private final UUID other = UUID.randomUUID();
@@ -354,11 +363,107 @@ class PremiumServiceTest {
         clock.now = T0.plus(Duration.ofDays(300));
         buy(other, clock.now); // renewed
 
-        assertThat(premium.claimExpiredPeriods(END.minusMillis(1), 10)).isEmpty();
-        assertThat(premium.claimExpiredPeriods(END, 10))
-                .containsExactly(new ExpiredPeriod(ended, customer, LocalDate.of(2027, 12, 20)));
+        assertThat(claim(END.minusMillis(1))).isEmpty();
+        assertThat(claim(END)).containsExactly(new ExpiredPeriod(ended, customer, LocalDate.of(2027, 12, 20)));
         premium.markExpiryNotified(ended, END);
-        assertThat(premium.claimExpiredPeriods(END, 10)).isEmpty();
+        assertThat(claim(END)).isEmpty();
+    }
+
+    @Test
+    void theClaimNeedsTheCallersTransactionSoThePeriodsStayLocked() {
+        // The Spring bean, not this test's own PremiumService: only the bean applies @Transactional.
+        assertThatThrownBy(() -> premiumBean.claimExpiredPeriods(END, 10))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void aPeriodLockedByOneTransactionIsSkippedByAnother() throws Exception {
+        UUID ended = buy(customer, T0);
+        CountDownLatch claimed = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+            Future<List<ExpiredPeriod>> first = pool.submit(() -> new TransactionTemplate(transactions).execute(status -> {
+                List<ExpiredPeriod> mine = premium.claimExpiredPeriods(END, 10);
+                claimed.countDown();
+                await(release);
+                return mine;
+            }));
+            assertThat(claimed.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(claim(END)).extracting(ExpiredPeriod::subscriptionId).doesNotContain(ended);
+            release.countDown();
+            assertThat(first.get()).extracting(ExpiredPeriod::subscriptionId).contains(ended);
+        }
+    }
+
+    @Test
+    void theExpiryJobNotifiesEachEndedPeriodOnce() {
+        UUID ended = buy(customer, T0);
+        UUID renewedFirst = buy(other, T0);
+        clock.now = T0.plus(Duration.ofDays(300));
+        buy(other, clock.now); // renewed: no notice
+        clock.now = END;
+        PremiumExpiryJob job = new PremiumExpiryJob(premium, notifications, transactions, clock);
+
+        job.run();
+        job.run(); // the next day, or after a restart
+
+        verify(notifications, times(1)).notifyPremiumExpired(customer, ended, LocalDate.of(2027, 12, 20));
+        verify(notifications, never()).notifyPremiumExpired(any(), eq(renewedFirst), any());
+        assertThat(notifiedAt(ended)).isNotNull();
+    }
+
+    @Test
+    void aFailedNoticeIsLeftForTheNextRunAndTheOthersGoOn() {
+        UUID first = buy(customer, T0);
+        UUID second = buy(other, T0.plusSeconds(60)); // ends a minute later, so it comes after the failing one
+        clock.now = END.plusSeconds(60);
+        willThrow(new IllegalStateException("mail down")).given(notifications).notifyPremiumExpired(any(), eq(first), any());
+        PremiumExpiryJob job = new PremiumExpiryJob(premium, notifications, transactions, clock);
+
+        job.run();
+        assertThat(notifiedAt(first)).isNull(); // rolled back: sent on the next run
+        assertThat(notifiedAt(second)).isNotNull();
+
+        willDoNothing().given(notifications).notifyPremiumExpired(any(), eq(first), any());
+        job.run();
+        assertThat(notifiedAt(first)).isNotNull();
+        verify(notifications, times(1)).notifyPremiumExpired(any(), eq(second), any());
+    }
+
+    @Test
+    void twoJobsAtOnceNeverNotifyTheSamePeriod() throws Exception {
+        UUID a = buy(customer, T0);
+        UUID b = buy(other, T0);
+        clock.now = END;
+        List<UUID> notified = new CopyOnWriteArrayList<>();
+        willAnswer(call -> {
+            notified.add(call.getArgument(1));
+            Thread.sleep(300); // holds the lock, so the other job has to skip this period
+            return null;
+        }).given(notifications).notifyPremiumExpired(any(), any(), any());
+        PremiumExpiryJob job = new PremiumExpiryJob(premium, notifications, transactions, clock);
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            pool.invokeAll(List.of(job::run, job::run));
+        }
+        assertThat(notified.stream().filter(List.of(a, b)::contains)).containsExactlyInAnyOrder(a, b);
+    }
+
+    private List<ExpiredPeriod> claim(Instant now) {
+        return new TransactionTemplate(transactions).execute(status -> premium.claimExpiredPeriods(now, 10));
+    }
+
+    private Object notifiedAt(UUID subscriptionId) {
+        return jdbc.queryForObject("SELECT expiry_notified_at FROM premium_subscription WHERE subscription_id = ?",
+                Object.class, subscriptionId);
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private UUID buy(UUID who, Instant paidAt) {

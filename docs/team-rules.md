@@ -49,10 +49,10 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 - Docs and setup cards still pass through Deployment, with "Deployment check not applicable" and the reason on the card.
   That is only for docs or editor-only cards. Anything runnable (Docker, infra, code) needs real Docker evidence; for
   example, #28 shows `docker compose up` working.
-- **What Docker evidence can show before real login (20 Dec, #81).** The full stack runs the default profile, so the dev
-  customer and the dev stubs (payment, Premium, events) are off in Docker. Until #82 (real login) merges, evidence shows
-  the stack healthy, the card's migrations applied, and anything that works without signing in. Don't switch the stack
-  to the `dev` profile or fake a login to get signed-in evidence; show signed-in flows with the local `dev` run instead.
+- **What Docker evidence shows (20 Dec, #81; updated 28 Dec).** The full stack runs the default profile, so the dev
+  customer and the pretend payment are off in Docker. Since #82 (real login, 23 Dec) the evidence also shows signed-in flows,
+  with a real sign-in. For the test accounts, use [the full setup](setup/full-stack.md). Don't switch the stack to the `dev`
+  profile or fake a login.
 - The card's Definition of Done says "Merged to `dev`".
 - **Pull requests on the board (16 Dec)** have two columns of their own: **PR Review** (open) and **Archive** (merged).
   Cards never go into these two, and PRs never go into the card columns.
@@ -72,7 +72,7 @@ and the matching item in `docs/team-notes.md`. If your card moves and a file is 
 - CI runs `./mvnw -B verify` on Java 25 (`actions/setup-java`, `temurin`, `cache: maven`).
 
 **Package rule: follow the M1 design (15 Dec, PR #63, #26).** Our graded M1 backend design
-(`docs/diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events
+(`docs/diagram/m1_diagram/BE docs/CP-backend-container.md` §2.2, `BE-component-diagrams.md` §2.2) has Premium on its own, Events
 and notifications as one module, and controllers calling an internal API interface. We follow M1, so the code matches
 the diagrams.
 - **Modules (fixed; don't add or rename without changing card #26 first):** `account`, `search`, `bookingpayment`,
@@ -144,8 +144,8 @@ changes in Java: use the normal AWS S3 SDK with **path-style** addressing (`forc
 `http://localhost:9000`, keys `S3_ACCESS_KEY` / `S3_SECRET_KEY` from `infra/.env`, bucket `avatars`. Web console:
 http://localhost:9001/rustfs/console/.
 
-**Secrets (13 Dec).** The Kafka username and password from Team 11 and the `X-Service-Auth` secret live only in `.env`
-or environment variables: never in Git, never in logs.
+**Secrets (13 Dec).** The Kafka username and password from Team 11, the Stripe keys and the Mailtrap login live only in
+`.env` or environment variables: never in Git, never in logs.
 
 **Cross-site calls (13 Dec).** Browsers hide the `Retry-After` header on cross-site calls. Our setup is same-site (Vite
 proxy / nginx), so it works as is; if the backend is ever called cross-site, send
@@ -210,7 +210,7 @@ Decided in the review of the Premium & events interface (PR #57, #34), 13 Dec.
 - **Premium is checked on the server on every Premium-only call.** The token has no Premium claim. The frontend re-reads
   `GET /subscriptions/me` after Stripe, on reload, and after any `403 PREMIUM_REQUIRED`.
 - Edward builds the admin event endpoints (`POST/PUT /admin/events`) as well.
-- A daily job sends the **Premium expired** email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
+- An hourly job sends the **Premium expired** notice and email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
   → `NotificationApi.notifyPremiumExpired` → `markExpiryNotified`. A renewal is not an expiry. No earlier reminder.
   (Sprint 4.)
 
@@ -237,19 +237,26 @@ How the SRS rating rules ("two preset feedback options for each rating group") b
   Kafka and REST. If any review changes between two pages the answer is `COMMENTS_CHANGED` (409 on REST): load again from
   page one.
 - **Re-review after deletion is allowed:** "one review per booking" counts active reviews only.
-- A rating request names one `providerId` only, with no branch; all branches of a provider share one rating (#36).
+- A rating request names one `providerId`, or up to 50 `providerIds` for the overall rating only (agreed 28 Dec), with no branch; all branches of a provider share one rating (#36).
 
 ## 8. Kafka and Team 11
 
-From Squad Meeting 2 (11 / 12 Dec) and the Kafka plans (#37, #38).
-- **No shared broker during development** (Team 11, chat, 15 Dec): each team runs its own Kafka in Docker and we connect
-  to theirs only at the demo, over the local network (LAN). Develop against the local broker and fake PP (#39).
-- Team 11 hosts the broker for the demo. PP creates our Kafka username and password; we don't create Kafka users
-  ourselves. The login, and who writes and reads each topic, are agreed: see `docs/team11-agreements.md`, parts 1 and 2.
-- **Resend rule for all partner calls:** wait 5 s for a reply, then resend up to 3 times after 1, 3 and 9 s, with the
-  same `messageId` and `correlationId`. After the last resend, report the partner unavailable and ignore late replies.
-  Event requests are kept and retried later. **CP's own addition:** when a customer is waiting on screen (search, room
-  list), CP stops after the first 5 s and shows `504 PARTNER_TIMEOUT`; this doesn't change what PP does.
-- **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header.
-- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10. When they send
+From Squad Meeting 2 (11 / 12 Dec), the Kafka plans (#37, #38) and Team 11's answers of 21 Dec.
+- **Each team develops on its own broker.** Ours runs in Docker, with the fake Provider Portal next to it (#39). For the **joint
+  test and the demo** we connect to Team 11's broker over Tailscale (their answer of 28 Dec).
+- Team 11 creates our Kafka username and password; we don't create Kafka users ourselves. The login, and who writes and
+  reads each topic, are agreed: see `docs/team11-agreements.md`, parts 1 and 2.
+- **Resend rule for all partner calls:** wait 5 s for an answer, then send the same message again up to 3 times, after 1, 3
+  and 9 s, with the same `messageId` and `correlationId`. After the last resend:
+  - **Questions** (cities, search, rooms, quote, review check, ratings) are dropped. Report the partner as unavailable and
+    ignore a late answer.
+  - **Changes** (booking, cancel, outcome, payout, event request) are kept and sent again every 60 s for up to an hour. After
+    that, a person from each team settles it. A late answer still counts.
+  - **`event.notification` is accepted even after the hour,** because Team 11 may still be waiting for our ratings.
+  - **CP's own addition:** when a customer is waiting on screen (search, rooms, quote, review check), CP stops waiting after the first
+    5 s and shows `504 PARTNER_TIMEOUT` (the resends still go out). This doesn't change what Team 11 does.
+- **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header. Team 11's
+  Catalogue side agreed on 28 Dec; for booking outcomes their Booking side still has to confirm it.
+- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10; an answered one
+  moves to part 11. When they send
   us a new document, we answer it in its own short file. Answered files move to `docs/archive/team11/`.

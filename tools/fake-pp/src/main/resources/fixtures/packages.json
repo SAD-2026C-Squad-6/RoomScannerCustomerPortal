@@ -1,0 +1,6 @@
+[
+  { "packageId": "c0000000-0000-4000-8000-000000000004", "name": "Premium 10%", "type": "PERCENT", "value": 10,
+    "currency": null, "version": 1, "effectiveUntil": null },
+  { "packageId": "c0000000-0000-4000-8000-000000000012", "name": "Premium $5 off", "type": "FIXED", "value": 500,
+    "currency": "USD", "version": 1, "effectiveUntil": null }
+]

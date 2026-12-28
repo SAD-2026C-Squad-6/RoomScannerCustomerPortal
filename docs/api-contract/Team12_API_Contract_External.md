@@ -21,11 +21,10 @@ Everything else in this file is agreed. These points are marked **Open** where t
 
 | Where | What we asked for |
 |---|---|
-| Everywhere | No REST at all: no `X-Service-Auth` header, no booking outcomes by REST, no REST version of the rating statistics |
-| [`catalogue.provider.get`](#ep-provider-rooms) | An empty room list, not an error, when the city or provider type doesn't match the provider |
-| [`rating.stats.get`](#ep-rating-stats) | Several providers at once: at most 50, key `correlationId`, all or nothing |
+| Booking outcomes and payouts | Only over Kafka, never by REST. For everything of PP's Catalogue service, "no REST" is agreed (28 Dec) |
 | [`booking.quote.create`](#ep-booking-quote) | The provider and room names, the room type and images in the quote |
 | [`booking.eligibility.get`](#ep-review-eligibility) | Every field also when the answer is "not eligible" |
+| [`booking.outcome.record` and `payout.status.record`](#ep-booking-outcome) | Every field always there, `null` when empty |
 
 ---
 
@@ -141,8 +140,8 @@ PP-ROOM-U02
 
 Shows a provider's free rooms when the customer opens it, with prices, images, amenities and the Premium discount.
 
-- **Open:** for a `cityId` or provider type that doesn't match this provider, CP asked for an empty `rooms` list, not
-  an error.
+- **Another city or provider type** than the provider's own gives an empty `rooms` list, not an error.
+- **`NOT_FOUND`:** the provider doesn't exist, or it has no room on sale at the moment.
 
 **Schema**
 
@@ -172,9 +171,8 @@ Shows a provider's free rooms when the customer opens it, with prices, images, a
   ],
   "nextCursor": "string|null"   // always null for now (every matching room comes in one reply), as in search otherwise
 }
-// Errors (ok = false): NOT_FOUND for an unknown providerId; INVALID_REQUEST for a broken rule, as in search.
-// OPEN with Team 11: a cityId or provider type that doesn't match this provider gives an ok
-// reply with an empty rooms list, not an error.
+// Errors (ok = false): NOT_FOUND for an unknown providerId or a provider with no room on sale;
+// INVALID_REQUEST for a broken rule, as in search.
 ```
 
 **Example**
@@ -377,7 +375,7 @@ and version numbers stay private. There is no live push.
 
 - `providerId`, or `providerIds` for several at once (below).
 - `scope` (optional): any of `OVERALL`, `SERVICE`, `FRIENDLINESS`, `ROOM`. Left out means all; a value given twice
-  counts once.
+  counts once. With `providerIds` it is required (below).
 - `commentsLimit` (optional): 1–20, default 20. `commentsCursor` (optional): the one from the last reply; leave it out
   for the first page.
 - A field you don't use can be left out or sent as `null`: both mean the same, also in a resend.
@@ -407,11 +405,11 @@ result, and a new request includes the review.
 **Several providers at once,** to rank a city's providers for an event: `providerIds` (1–50 different ids) with
 `scope: ["OVERALL"]`. The reply has one short entry per provider, in the order asked, without comments.
 
-- Another `scope` → `INVALID_SCOPE`. Both `providerId` and `providerIds`, neither, or more than 50 →
-  `INVALID_REQUEST`.
+- Another `scope`, or none → `INVALID_SCOPE`. Both `providerId` and `providerIds`, neither, more than 50, the same id
+  twice, or a `commentsCursor` or `commentsLimit` with `providerIds` → `INVALID_REQUEST`.
 - **Message key:** the `correlationId`. CP also answers with another key, but no key → `INVALID_REQUEST`.
-- **Open:** the maximum of 50, the key (`correlationId`), and all or nothing: if CP can't read one provider's ratings,
-  the whole request gets `REVIEW_READ_UNAVAILABLE`.
+- **All or nothing:** if CP can't read one provider's ratings, the whole request gets `REVIEW_READ_UNAVAILABLE`. A
+  provider without reviews isn't a failure.
 
 **Schema**
 
@@ -522,7 +520,8 @@ Every category, no reviews yet (all feedback codes are listed):
 }
 ```
 
-If CP's rating service fails, a backup service answers instead (CP-RATING §3 / PP-RATING-U01).
+If CP can't read its review data, the answer is `REVIEW_READ_UNAVAILABLE`, and PP shows "Ratings are unavailable right
+now" (CP-RATING §3 / PP-RATING-U01).
 
 ### <a id="ep-review-eligibility"></a>6c. `booking.eligibility.get`: may this customer review?
 
@@ -550,7 +549,7 @@ that the first stay day has started. CP keeps the answer with the review as evid
   "eligible": "boolean",
   "eligibleFrom": "date",                 // first stay day (check-in), property-local
   "timeZone": "string",                   // IANA zone of the property, e.g. "Asia/Ho_Chi_Minh"
-  "reason": "STAY_NOT_STARTED|BOOKING_CANCELLED|NOT_CONFIRMED|NOT_OWNER|null",
+  "reason": "STAY_NOT_STARTED|BOOKING_CANCELLED|NOT_CONFIRMED|NOT_OWNER|null",  // null when eligible, never left out
   "checkedAt": "date-time"
 }
 ```
@@ -606,7 +605,8 @@ charges exactly `total` and sends the `quoteId` with the booking, so the paid an
 - CP stores `timeZone` with the order: it decides until when the customer can cancel.
 - PP finds its booking database from `providerId` here, and later from `quoteId` and `bookingRef`.
 - **Open:** `providerName`, `roomName`, `roomType` and `images`. CP keeps a copy of the room with the order, so My
-  Bookings still shows it if the room changes later, and the quote is the only answer it has at that moment.
+  Bookings still shows it if the room changes later. Without them in the quote, CP has to ask PP's search and room list
+  first: two or more extra messages for each order.
 
 **Schema**
 
@@ -630,8 +630,8 @@ charges exactly `total` and sends the `quoteId` with the booking, so the paid an
   "providerId": "string",
   "providerName": "string",               // OPEN with Team 11: the provider and room as shown,
   "roomName": "string",                   //   because CP keeps a copy of the room with the order (My Bookings shows it
-  "roomType": "BUNK|SINGLE_TWIN|DOUBLE",  //   even if the room changes later) and the quote is the only answer CP
-  "images": ["string"],                   //   has at that moment
+  "roomType": "BUNK|SINGLE_TWIN|DOUBLE",  //   even if the room changes later). Without them CP asks the search and
+  "images": ["string"],                   //   the room list first
   "timeZone": "string",                   // IANA zone of the property (its branch); CP stores it with the order
   "nights": "integer",
   "quantityAvailable": "integer",         // the same name as in search and the room list
@@ -818,6 +818,7 @@ successful payout. PP keeps both the original `paymentRef` and the `payoutRef`.
 }
 // Errors (ok = false): "CANCELLATION_CLOSED": the first stay day has started (property time zone).
 //   The booking is unchanged and PP sends no new version; CP records the refusal on its own cancel command.
+//   Also NOT_FOUND (PP doesn't know the booking) and INVALID_REQUEST (a field is missing or wrong).
 ```
 
 **Example**
@@ -881,6 +882,9 @@ always shown apart from completed.
 - **Order:** the two topics can arrive in any order. CP keeps the last `version` of the booking part and of the payout
   part separately, and ignores a message that isn't newer than its own part.
 - **A failed payout can be tried again:** it goes from `FAILED` back to `PENDING`, with a higher `version`.
+- **Every field in the table is always there.** One that has nothing to say is `null`, never left out. The same goes for
+  the four fields inside `returnPayout`. A field that is left out → `INVALID_REQUEST`.
+- **Open:** outcomes and payouts come only over Kafka, never by REST.
 
 **Schema**
 

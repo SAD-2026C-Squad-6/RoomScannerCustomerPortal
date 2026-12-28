@@ -132,7 +132,11 @@ public class PremiumSubscriptionRepository {
                 .param("upTo", utc(createdUpTo)).update();
     }
 
-    /** Ended periods without an expiry notice and without a later period (a renewal is not an expiry). */
+    /**
+     * Ended periods without an expiry notice and without a later period (a renewal is not an expiry), locked until the
+     * caller's transaction ends. Rows another transaction holds are skipped, so two instances of the job never take the
+     * same period.
+     */
     public List<PremiumSubscription> findExpiredToNotify(Instant now, int limit) {
         return jdbc.sql("""
                 SELECT * FROM premium_subscription p
@@ -141,6 +145,7 @@ public class PremiumSubscriptionRepository {
                                     WHERE later.customer_id = p.customer_id AND later.purchase_status = 'PAID'
                                       AND later.ends_at > p.ends_at)
                  ORDER BY p.ends_at LIMIT :limit
+                   FOR UPDATE OF p SKIP LOCKED
                 """)
                 .param("now", utc(now)).param("limit", limit)
                 .query(PremiumSubscriptionRepository::row).list();
