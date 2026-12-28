@@ -97,4 +97,16 @@ describe('notificationStore', () => {
     useNotificationStore.getState().removeEvents()
     expect(useNotificationStore.getState().items.map((n) => n.notificationId)).toEqual(['b'])
   })
+
+  it('takes the number away with the event notices, but not again after a failed membership check', () => {
+    const { removeEvents, setMembershipKnown, setUnreadCount } = useNotificationStore.getState()
+    setMembershipKnown(true)
+    setUnreadCount(2)
+    removeEvents()
+    expect(useNotificationStore.getState().unreadCount).toBe(0)
+    setMembershipKnown(false)
+    setUnreadCount(1) // a new booking notice
+    removeEvents()
+    expect(useNotificationStore.getState().unreadCount).toBe(1)
+  })
 })

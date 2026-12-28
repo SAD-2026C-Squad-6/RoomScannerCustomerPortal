@@ -413,6 +413,23 @@ describe('useLiveNotifications', () => {
       expect(bellNumber()).toBe(1)
     })
 
+    // After a failed check the bell counts only new notices of other kinds: there is nothing to take away a second time.
+    it.each([
+      ['the profile page reads that Premium has ended', async () => setPremium(false)],
+      ['the next check fails too', () => comeBackToTab()],
+    ])('leave a newer booking on the bell after a failed check, when %s', async (_, happens) => {
+      await startWithPremium()
+      onSync.mockResolvedValue(false)
+      await comeBackToTab()
+      expect(bellNumber()).toBe(0)
+      push(notice('booking-2'))
+      expect(bellNumber()).toBe(1)
+      await happens()
+      await act(wait)
+      expect(storeIds()).toEqual(['booking-2', 'booking'])
+      expect(bellNumber()).toBe(1)
+    })
+
     it('do not hold back the number on the bell before the first check has answered', async () => {
       answerInbox([], 2)
       onSync.mockReturnValue(new Promise(() => {}))

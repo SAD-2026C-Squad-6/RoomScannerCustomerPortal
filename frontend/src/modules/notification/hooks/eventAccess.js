@@ -53,7 +53,7 @@ export async function checkMembership(onSync) {
   latestAnswered = mine
   if (useAuthStore.getState().generation !== generation) return
   const { isMembershipKnown: before, setMembershipKnown, removeEvents } = useNotificationStore.getState()
+  if (!hasWorked) removeEvents() // before the next line: the first failed check in a row also takes the old number away
   setMembershipKnown(hasWorked)
-  if (!hasWorked) removeEvents()
-  else if (before === false) refreshUnreadCount()
+  if (hasWorked && before === false) refreshUnreadCount()
 }

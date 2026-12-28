@@ -47,11 +47,12 @@ export const useNotificationStore = create((set) => ({
       return keepRead([...byId.values()].sort(newestFirst), state.readTimes)
     }),
   // Premium has ended or can't be checked. The bell's number counted the event notices too, so it is gone until it has been
-  // asked again.
+  // asked again. After a failed check that has happened already: the number has only counted other new notices since then,
+  // so it stays.
   removeEvents: () =>
     set((state) => ({
       items: state.items.filter((n) => n.kind !== 'EVENT'),
-      unreadCount: 0,
+      unreadCount: state.isMembershipKnown === false ? state.unreadCount : 0,
       eventsRemoved: state.eventsRemoved + 1,
     })),
   // Lowers unreadCount only when the item exists and was still unread,
