@@ -5,6 +5,7 @@ import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from '../../../mocks/hand
 import { useAuthStore } from '../../../shared/state/authStore'
 import { readSsoQuery } from '../hooks/useSsoResult'
 import { ActivationStatus, RegisterForm, SsoResult } from '..'
+import { ResendActivation } from './ResendActivation'
 
 // Create account, the emailed link and the Google result page, down to the MSW mocks.
 
@@ -58,6 +59,9 @@ describe('RegisterForm', () => {
     await fillAll()
     press('Create account')
     expect((await screen.findByRole('status')).textContent).toContain('new@example.com')
+    // The backend sends one email a minute, counted from the registration: the button opens after that minute.
+    expect(screen.getByRole('button', { name: 'Send again in 60s' }).disabled).toBe(true)
+    expect(screen.queryByLabelText('Email for the activation link')).toBeNull()
   })
 
   it('shows a taken email or phone under its field', async () => {
@@ -106,6 +110,35 @@ describe('ActivationStatus', () => {
     cleanup()
     renderAt(<ActivationStatus />)
     expect(screen.getByRole('alert').textContent).toContain('invalid, expired, or already used')
+  })
+
+  it('asks for a new link after a bad one', async () => {
+    renderAt(<ActivationStatus />)
+    fill('Email for the activation link', 'pending@example.com')
+    press('Send the activation email again')
+    expect((await screen.findByRole('status')).textContent).toContain('a new link is on its way')
+    expect(screen.getByRole('button', { name: /^Send again in \d+s$/ }).disabled).toBe(true)
+  })
+})
+
+describe('ResendActivation', () => {
+  it('waits for Retry-After after 429, and keeps the old link after 503', async () => {
+    renderAt(<ResendActivation email={MOCK_ACCOUNTS.rateLimited} />)
+    press('Send the activation email again')
+    expect((await screen.findByRole('alert')).textContent).toBe('Too many attempts.')
+    expect(screen.getByRole('button', { name: /^Send again in (30|29)s$/ }).disabled).toBe(true)
+    cleanup()
+
+    renderAt(<ResendActivation email="mail-down@example.com" />)
+    press('Send the activation email again')
+    expect((await screen.findByRole('alert')).textContent).toContain('Your last link still works')
+    expect(screen.getByRole('button', { name: 'Send the activation email again' }).disabled).toBe(false)
+  })
+
+  it('shows a refused email under its field', async () => {
+    renderAt(<ResendActivation email="not-an-email@x" />)
+    press('Send the activation email again')
+    expect(await screen.findByText('Enter the email you registered with.')).toBeTruthy()
   })
 })
 

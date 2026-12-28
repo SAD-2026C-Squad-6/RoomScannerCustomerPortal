@@ -20,6 +20,9 @@ export const authService = {
   // GET /auth/activate?token=… → { customerId, status: 'ACTIVE' } · works once
   activate: (token) => httpClient.get(API_PATHS.auth.activate, { params: { token } }),
 
+  // POST /auth/activation/resend → 202, always: the answer never says whether the email has an account
+  resendActivation: (email) => httpClient.post(API_PATHS.auth.activationResend, { email }),
+
   // POST /auth/login → { accessToken, tokenType, expiresIn, role } + the refresh cookie
   login: ({ identifier, callingCode = null, password }) =>
     signInCall(API_PATHS.auth.login, { identifier, callingCode, password }),
