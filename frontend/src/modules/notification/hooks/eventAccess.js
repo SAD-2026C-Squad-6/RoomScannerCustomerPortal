@@ -16,22 +16,36 @@ export function hideEvents() {
   refreshUnreadCount()
 }
 
+const LONGEST_CHECK = 10_000 // in ms: a check without an answer by then has failed
+
 let latestCheck = 0
+let latestAnswered = 0
 let checkingFor = null // the session (generation) of the check that is running, or null
 
 // Is a membership check running for this customer? Then the 60-second timer doesn't start another one.
 export const isCheckingMembership = () => checkingFor === useAuthStore.getState().generation
 
+// The answer of the check, or false when the time is over. An answer after that is ignored.
+function withTimeLimit(answer) {
+  let timer
+  const timeIsOver = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(false), LONGEST_CHECK)
+  })
+  return Promise.race([answer, timeIsOver]).finally(() => clearTimeout(timer))
+}
+
 // Runs the membership check (onSync) and remembers whether it worked. If not, the event notices and the old number on
 // the bell go away. The number is not asked again here: it would still count the event notices that we just took away.
-// Only the newest check counts, and only for the customer it was started for.
+// Several checks can run at the same time. An answer counts unless a newer check has already answered, so a new check
+// never gives an older one more time. It only counts for the customer it was started for.
 export async function checkMembership(onSync) {
   const mine = ++latestCheck
   const { generation } = useAuthStore.getState()
   checkingFor = generation
-  const hasWorked = await onSync()
-  if (mine !== latestCheck) return
-  checkingFor = null
+  const hasWorked = await withTimeLimit(onSync())
+  if (mine === latestCheck) checkingFor = null
+  if (mine < latestAnswered) return
+  latestAnswered = mine
   if (useAuthStore.getState().generation !== generation) return
   useNotificationStore.getState().setMembershipKnown(hasWorked)
   if (!hasWorked) useNotificationStore.getState().removeEvents()

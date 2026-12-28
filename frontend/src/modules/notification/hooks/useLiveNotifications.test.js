@@ -400,7 +400,8 @@ describe('useLiveNotifications', () => {
     })
 
     describe('every 60 seconds', () => {
-      beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })) // answers still come in real time
+      // The clock runs by itself, so answers still come, and pass() moves it forward.
+      beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true }))
       afterEach(() => {
         vi.restoreAllMocks()
         vi.useRealTimers()
@@ -487,10 +488,11 @@ describe('useLiveNotifications', () => {
 
       it('are not checked again while a check is still running, but another customer is', async () => {
         await startWithPremium()
-        onSync.mockClear()
         const answers = []
-        onSync.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
-        await pass(180)
+        onSync.mockReset().mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+        await pass(55)
+        await comeBackToTab() // this check is still running when the 60 seconds are over
+        await pass(5)
         expect(onSync).toHaveBeenCalledTimes(1)
         await act(async () => answers[0](true))
         await pass(60)
@@ -501,6 +503,74 @@ describe('useLiveNotifications', () => {
         act(() => useNotificationStore.getState().setMembershipKnown(true))
         await pass(60)
         expect(onSync).toHaveBeenCalledTimes(3)
+      })
+
+      describe('when a check gets no answer', () => {
+        let answers // answers[0](true) is the late answer to the first check
+        beforeEach(() => {
+          answers = []
+        })
+        const giveNoAnswer = () =>
+          onSync.mockReset().mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+
+        it('go away after 10 seconds, and a late answer does not bring them back', async () => {
+          const hook = await startWithPremium()
+          giveNoAnswer()
+          answerInbox([notice('event', 'EVENT'), notice('booking')], 2)
+          await pass(60)
+          await pass(9)
+          expect(storeIds()).toEqual(['event', 'booking'])
+          await pass(1)
+          expect(storeIds()).toEqual(['booking'])
+          expect(toastIds(hook)).toEqual(['booking'])
+          expect(bellNumber()).toBe(0)
+
+          await act(async () => answers[0](true))
+          push(notice('late-event', 'EVENT'))
+          expect(storeIds()).toEqual(['booking'])
+          await pass(300)
+          expect(onSync).toHaveBeenCalledTimes(1) // the timer pauses, as after every failed check
+
+          onSync.mockResolvedValue(true)
+          await comeBackToTab()
+          expect(storeIds().toSorted()).toEqual(['booking', 'event'])
+        })
+
+        it('go away on time, also when the customer keeps coming back to the tab', async () => {
+          await startWithPremium()
+          giveNoAnswer()
+          await comeBackToTab()
+          await pass(6)
+          await comeBackToTab()
+          await pass(4)
+          expect(onSync).toHaveBeenCalledTimes(2)
+          expect(storeIds()).toEqual(['booking'])
+          await act(async () => answers[1](true)) // the newer check works, still in time
+          push(notice('new-event', 'EVENT'))
+          expect(storeIds()).toContain('new-event')
+        })
+
+        it('stay when a newer check has already worked', async () => {
+          await startWithPremium()
+          giveNoAnswer()
+          await comeBackToTab()
+          await comeBackToTab()
+          await act(async () => answers[1](true))
+          await pass(10)
+          expect(useNotificationStore.getState().isMembershipKnown).toBe(true)
+        })
+
+        it('do not hold back a booking notice for longer than that', async () => {
+          giveNoAnswer()
+          answerInbox([], 0)
+          const hook = start()
+          act(() => latest().onReady())
+          push(notice('booking'))
+          await pass(9)
+          expect(toastIds(hook)).toEqual([])
+          await pass(1)
+          expect(toastIds(hook)).toEqual(['booking'])
+        })
       })
 
       it('are not checked by the timer when only the older of two running checks has answered', async () => {
