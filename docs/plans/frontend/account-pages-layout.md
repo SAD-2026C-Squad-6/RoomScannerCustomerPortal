@@ -293,7 +293,7 @@ Axios would turn the form data into JSON text. With `multipart/form-data` the br
 | Avatar `415 UNSUPPORTED_FILE_TYPE` | Under the picture: "Use a JPEG or PNG image." (WebP comes later) |
 | Avatar `413 FILE_TOO_LARGE` | "The image must be 5 MiB or smaller." |
 | Avatar `422 INVALID_IMAGE` | "This image can't be used. Try another one." (broken, animated, or too many pixels) |
-| `503 PROFILE_DEPENDENCY_UNAVAILABLE` | "Can't save right now. Try again." The form keeps what the customer typed |
+| `503 PROFILE_DEPENDENCY_UNAVAILABLE`, another 5xx, or no answer | The change may be saved already, so `GET /customers/me` first (PR #97 review). Change there → "Profile saved". Not there → "Can't save right now. Try again." and the form keeps what the customer typed. That read fails too → "We can't tell if your change was saved. Reload your profile to check." with **Reload profile**; Save stays off until then |
 
 ---
 

@@ -7,6 +7,9 @@ import { profileService } from '../services/profileService'
 const formOf = ({ phone, countryOfResidence }) => ({ phone, countryOfResidence })
 const isSamePhone = (a, b) => a.callingCode === b.callingCode && a.number === b.number
 
+// No answer, or the server could not finish: the change may already be saved (contract: read before trying again).
+const mayHaveSaved = (error) => error.status === 0 || error.status >= 500
+
 const MESSAGES = {
   phone: 'Use digits only, up to 12.',
   countryOfResidence: 'Required.',
@@ -17,7 +20,7 @@ export function useProfile() {
   const [form, setForm] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const [saving, setSaving] = useState({ status: 'idle', errors: {}, errorMessage: null }) // idle | saving | saved
+  const [saving, setSaving] = useState({ status: 'idle', errors: {}, errorMessage: null }) // idle | saving | saved | unknown
 
   useEffect(() => {
     let ignore = false
@@ -50,6 +53,10 @@ export function useProfile() {
       setForm(formOf(saved))
       setSaving({ status: 'saved', errors: {}, errorMessage: null })
     } catch (error) {
+      if (mayHaveSaved(error)) {
+        await readAfterUnknownSave()
+        return
+      }
       // The form keeps what the customer typed.
       const errors = {}
       if (error.code === 'DUPLICATE_PHONE') errors.phone = 'This phone number is already registered.'
@@ -61,6 +68,26 @@ export function useProfile() {
     }
   }
 
+  // After a 503 or a lost answer, GET the profile before anything is sent again (PR #97 review). If the change is
+  // already there, it was saved; if not, the form keeps what the customer typed and is compared with what is saved now.
+  async function readAfterUnknownSave() {
+    const typed = form
+    try {
+      const current = await profileService.getMe()
+      setProfile(current)
+      const isSaved = isSamePhone(typed.phone, current.phone) && typed.countryOfResidence === current.countryOfResidence
+      if (isSaved) {
+        setForm(formOf(current))
+        setSaving({ status: 'saved', errors: {}, errorMessage: null })
+      } else {
+        setSaving({ status: 'idle', errors: {}, errorMessage: "Can't save right now. Try again." })
+      }
+    } catch {
+      // Not known whether it was saved: the button stays off until the profile can be read again.
+      setSaving({ status: 'unknown', errors: {}, errorMessage: "We can't tell if your change was saved. Reload your profile to check." })
+    }
+  }
+
   const resetSaving = () => setSaving({ status: 'idle', errors: {}, errorMessage: null })
   return {
     profile,
@@ -68,6 +95,7 @@ export function useProfile() {
     loadFailed,
     reload: () => {
       setLoadFailed(false)
+      resetSaving()
       setReloadKey((key) => key + 1)
     },
     change: (fields) => setForm((current) => ({ ...current, ...fields })),

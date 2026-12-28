@@ -40,10 +40,15 @@ export function ProfileForm() {
           />
           <ReadOnly label="Birthday" value={profile.birthday} />
           <ReadOnly label="Passport number" value={profile.passportNumberMasked ?? 'Not provided'} />
-          {errorMessage && <p role="alert" className="m-0 text-danger">{errorMessage}</p>}
+          {errorMessage && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-danger">
+              {errorMessage}
+              {status === 'unknown' && <Button variant="secondary" size="sm" onClick={reload}>Reload profile</Button>}
+            </div>
+          )}
           <div className="flex flex-wrap gap-3 border-t border-slate-200 pt-5">
-            <Button type="submit" disabled={!hasChanges || status === 'saving'}>{status === 'saving' ? 'Saving…' : 'Save changes'}</Button>
-            <Button variant="secondary" disabled={!hasChanges || status === 'saving'} onClick={cancel}>Cancel</Button>
+            <Button type="submit" disabled={!hasChanges || status === 'saving' || status === 'unknown'}>{status === 'saving' ? 'Saving…' : 'Save changes'}</Button>
+            <Button variant="secondary" disabled={!hasChanges || status === 'saving' || status === 'unknown'} onClick={cancel}>Cancel</Button>
           </div>
         </form>
       )}
