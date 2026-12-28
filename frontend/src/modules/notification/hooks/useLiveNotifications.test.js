@@ -387,6 +387,24 @@ describe('useLiveNotifications', () => {
         expect(onSync).toHaveBeenCalledTimes(1) // the timer goes on
       })
 
+      it('pauses while the connection waits for a new token, and hides the events until it is back', async () => {
+        const hook = await startWithPremium()
+        onSync.mockClear()
+        answerInbox([notice('event', 'EVENT'), notice('booking')], 2)
+        act(() => latest().onPause())
+        await act(wait)
+        expect(storeIds()).toEqual(['booking'])
+        expect(toastIds(hook)).toEqual(['booking'])
+        await pass(300)
+        expect(onSync).not.toHaveBeenCalled()
+
+        act(() => latest().onReady())
+        await act(wait)
+        expect(storeIds().toSorted()).toEqual(['booking', 'event'])
+        await pass(60)
+        expect(onSync).toHaveBeenCalledTimes(2) // after connecting, and by the timer
+      })
+
       it('checks only the membership, not the inbox', async () => {
         await startWithPremium()
         await act(wait) // the two live notices still ask for the bell's number

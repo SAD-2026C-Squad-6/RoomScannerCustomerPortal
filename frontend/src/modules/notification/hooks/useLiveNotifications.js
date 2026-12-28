@@ -89,6 +89,10 @@ export function useLiveNotifications({ onSync }) {
         refreshUnreadCount()
       },
       onNotification: handleNotification,
+      // Without a token the membership can't be checked, so this counts as a failed check. It also pauses the timer.
+      onPause: () => {
+        if (isCurrent()) checkMembership(async () => false)
+      },
     })
 
     // The bell asks for its number by itself then (useUnreadCount).

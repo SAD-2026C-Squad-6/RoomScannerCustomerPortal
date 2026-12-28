@@ -36,6 +36,7 @@ const setToken = (accessToken) => useAuthStore.setState({ accessToken })
 
 let onReady
 let onNotification
+let onPause
 let close
 
 beforeEach(() => {
@@ -47,7 +48,8 @@ beforeEach(() => {
   signIn()
   onReady = vi.fn()
   onNotification = vi.fn()
-  close = connectNotificationSocket({ onReady, onNotification })
+  onPause = vi.fn()
+  close = connectNotificationSocket({ onReady, onNotification, onPause })
 })
 afterEach(() => {
   close()
@@ -160,6 +162,7 @@ describe('socketClient, token not valid (4401)', () => {
     latest().onopen()
     expect(sockets).toHaveLength(2)
     expect(latest().sent).toEqual([{ type: 'auth', accessToken: 'token-2' }])
+    expect(onPause).not.toHaveBeenCalled()
   })
 
   it('uses the token that another request has already renewed', async () => {
@@ -206,6 +209,7 @@ describe('socketClient, token not valid (4401)', () => {
       window.dispatchEvent(new Event('online'))
       expect(refreshOnce).toHaveBeenCalledTimes(1)
       expect(sockets).toHaveLength(1)
+      expect(onPause).toHaveBeenCalledTimes(1)
     })
 
     it('connects again once when another request has got a new token', async () => {
@@ -265,7 +269,7 @@ describe('socketClient, closed by us', () => {
 
     let finish
     refreshOnce.mockReturnValue(new Promise((resolve) => (finish = resolve)))
-    close = connectNotificationSocket({ onReady, onNotification })
+    close = connectNotificationSocket({ onReady, onNotification, onPause })
     latest().accept()
     latest().onclose({ code: 4401 })
     close()
