@@ -60,8 +60,8 @@ command, reviews (`reviewId` is always `null` until the review module exists).
 5. **Names** (`RoomNames`): when the quote has all four fields of §2, nothing happens. Otherwise CP asks PP for them,
    with the dates of the order: the search gives the provider name and the room type, the room list gives the room name
    and the images. The quote has no city, only a time zone, so CP searches each of our cities in that time zone (two for
-   Vietnam) until a result has this provider **and** this room. Only missing fields are filled in. Limits: 5 pages of 50
-   providers per city, and no new call after 5 seconds → 504 `PARTNER_TIMEOUT`. The room list isn't asked when the quote
+   Vietnam) until a result has this provider **and** this room. Only missing fields are filled in. Limits: CP reads
+   every page of a city (50 providers each) until a cursor comes back, and makes no new call after 5 seconds → 504 `PARTNER_TIMEOUT`. The room list isn't asked when the quote
    has the room name and the images. Names still missing → 502
    `PARTNER_UNAVAILABLE`, nothing saved, a warning in the log.
 6. **Save**, if the quote still hasn't expired: the look-up can take seconds, so CP compares the expiry it will save with

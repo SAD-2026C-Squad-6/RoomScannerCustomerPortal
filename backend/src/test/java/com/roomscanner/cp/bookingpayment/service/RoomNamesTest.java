@@ -104,7 +104,7 @@ class RoomNamesTest {
     void aSlowLookUpIsStoppedAsATimeout() {
         given(partner.search(any())).willAnswer(call -> {
             now = now.plusSeconds(3);
-            return new SearchResult(List.of(), "again");
+            return new SearchResult(List.of(), "after " + now);
         });
         assertThatThrownBy(() -> names.complete(quote(null, null, null, null), IN, OUT))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
@@ -126,13 +126,34 @@ class RoomNamesTest {
         assertThat(names.complete(quote(null, null, null, null), IN, OUT).providerName()).isEqualTo("Saigon Garden");
     }
 
+    /** Team 11 limits the size of a page, not the number of providers in a city (Minh's review of #176). */
     @Test
-    void aSearchThatNeverEndsIsStopped() {
-        given(partner.search(any())).willReturn(new SearchResult(List.of(provider("other", "Other", "r9")), "again"));
+    void aRoomOnALaterPageIsFound() {
+        given(partner.search(any())).willAnswer(call -> {
+            now = now.plusMillis(100);
+            String cursor = call.<SearchQuery>getArgument(0).cursor();
+            int page = cursor == null ? 1 : Integer.parseInt(cursor);
+            return new SearchResult(List.of(page == 6 ? provider("p1", "Saigon Garden", "r1")
+                    : provider("other" + page, "Other", "r9")), String.valueOf(page + 1));
+        });
+        given(partner.providerRooms("p1", query("VN-HCM", null)))
+                .willReturn(new RoomList(List.of(room("r1", "Twin")), null));
 
+        assertThat(names.complete(quote(null, null, null, null), IN, OUT).providerName()).isEqualTo("Saigon Garden");
+        verify(partner, times(6)).search(any());
+    }
+
+    /** The same pages would come again and again. The other city is still asked. */
+    @Test
+    void aCursorThatComesBackEndsTheSearchInThatCity() {
+        for (String city : List.of("VN-HCM", "VN-VTR")) {
+            given(partner.search(query(city, null))).willReturn(new SearchResult(List.of(), "a"));
+            given(partner.search(query(city, "a"))).willReturn(new SearchResult(List.of(), "b"));
+            given(partner.search(query(city, "b"))).willReturn(new SearchResult(List.of(), "a"));
+        }
         Quote quote = quote(null, null, null, null);
         assertThat(names.complete(quote, IN, OUT)).isEqualTo(quote);
-        verify(partner, times(10)).search(any()); // five pages in each of the two cities
+        verify(partner, times(6)).search(any()); // three pages in each of the two cities
     }
 
     /** What the quote says about its own room counts more than the lists. */

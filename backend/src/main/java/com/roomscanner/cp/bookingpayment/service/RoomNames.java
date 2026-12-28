@@ -15,7 +15,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -30,8 +32,7 @@ import org.springframework.stereotype.Component;
 class RoomNames {
 
     private static final int PAGE_SIZE = 50; // the most PP allows
-    private static final int MAX_PAGES = 5;  // per city, so a cursor that never ends can't keep us here
-    /** No new call after this. The customer has already waited for the quote. */
+    /** No new call after this, however many pages a city has. The customer has already waited for the quote. */
     private static final Duration MAX_WAIT = Duration.ofSeconds(5);
 
     private static final Logger log = LoggerFactory.getLogger(RoomNames.class);
@@ -64,7 +65,8 @@ class RoomNames {
             // The quote doesn't name its city, only the time zone, and both Vietnamese cities have the same one.
             for (String city : search.citiesIn(ZoneId.of(quote.timeZone()))) {
                 String cursor = null;
-                for (int page = 0; page < MAX_PAGES; page++) {
+                Set<String> asked = new HashSet<>();
+                do {
                     checkTime(stopAt);
                     SearchResult result = partner.search(query(city, checkIn, checkOut, cursor));
                     for (ProviderSummary provider : result.providers()) {
@@ -74,10 +76,7 @@ class RoomNames {
                         }
                     }
                     cursor = result.nextCursor();
-                    if (cursor == null) {
-                        break;
-                    }
-                }
+                } while (cursor != null && asked.add(cursor)); // a cursor that comes back would only repeat its pages
             }
         } catch (ApiException e) {
             if (CommonErrorCodes.PARTNER_TIMEOUT.equals(e.code())) {
