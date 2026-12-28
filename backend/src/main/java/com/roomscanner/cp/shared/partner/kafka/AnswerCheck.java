@@ -3,6 +3,7 @@ package com.roomscanner.cp.shared.partner.kafka;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -20,6 +21,8 @@ final class AnswerCheck {
     private static final String CURRENCY = "USD";
     /** Capitals are the same id. Jackson also reads the 16 bytes as Base64. */
     private static final Pattern ID = Pattern.compile("\\p{XDigit}{8}(-\\p{XDigit}{4}){3}-\\p{XDigit}{12}");
+
+    private static final Pattern YEAR_FIRST = Pattern.compile("\\d{4}-");
 
     private AnswerCheck() {
     }
@@ -107,6 +110,7 @@ final class AnswerCheck {
         texts(data, "bookingRef", "timeZone");
         id(data, "customerId");
         id(data, "providerId");
+        require(ZoneId.getAvailableZoneIds().contains(data.path("timeZone").asString()), "timeZone");
         time(data, "eligibleFrom", LocalDate::parse);
         time(data, "checkedAt", Instant::parse);
         require(data.path("eligible").isBoolean(), "eligible");
@@ -152,11 +156,16 @@ final class AnswerCheck {
         require(value.isString() && ID.matcher(value.asString()).matches(), field);
     }
 
-    /** Exactly the form that {@code parse} reads: a date without a time, or a moment with its time zone. */
+    /**
+     * Exactly the form that {@code parse} reads: a date without a time, or a moment with its time zone. The year has four
+     * digits, although Java also reads "+10000".
+     */
     private static void time(JsonNode parent, String field, Function<String, ?> parse) {
         texts(parent, field);
+        String value = parent.path(field).asString();
+        require(YEAR_FIRST.matcher(value).lookingAt(), field);
         try {
-            parse.apply(parent.path(field).asString());
+            parse.apply(value);
         } catch (DateTimeException e) {
             require(false, field);
         }

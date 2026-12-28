@@ -286,6 +286,9 @@ class KafkaPartnerClientTest {
             eligibleFrom, 2027-04-12T03:00:00Z
             eligibleFrom, 2027-4-12
             eligibleFrom, 2027-02-30
+            eligibleFrom, +10000-04-12
+            eligibleFrom, -0001-04-12
+            checkedAt,    +10000-04-12T03:00:00Z
             checkedAt,    2027-04-12T03:00:00
             checkedAt,    2027-04-12
             checkedAt,    1807498800
@@ -495,6 +498,14 @@ class KafkaPartnerClientTest {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** Only an IANA name says when the first day starts. PostgreSQL can't even read the one with the zero character. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Asia/Ho_Chi_Minh\u0000", "Asia/Ho_Chi_Minh ", "Mars/Olympus", "+07:00"})
+    void anAnswerWithAnUnknownTimeZoneIsUnavailable(String timeZone) {
+        pp.answer = request -> eligibilityWhere(data -> data.put("timeZone", timeZone));
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
     }
 
     private static String ok(String data) {
