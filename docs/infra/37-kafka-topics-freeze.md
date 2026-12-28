@@ -3,7 +3,7 @@
 **Card:** #37 · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Updated:** 28 Dec 2026
 
 **Status: agreed.** Team 11 answered our questions in writing on 21 Dec, we replied on 24 Dec, and they answered the last Kafka
-details in chat on 28 Dec. One point still waits for their Booking service ([§9](#9-what-changed-and-what-is-still-open)). Nothing has been tested on their broker yet.
+details in chat on 28 Dec. Four points still wait for their Booking service ([§9](#9-what-changed-and-what-is-still-open)). Nothing has been tested on their broker yet.
 
 | Looking for | Read |
 |---|---|
@@ -29,7 +29,7 @@ If the other side can't ignore the change, `schemaVersion` goes up too (`"1.0"` 
 | **When** | Joint test as soon as both sides are ready, by **Thu 31 Dec** |
 | **What** | 7 topics with 1 partition each. Team 11 creates six, we create `cp.events` |
 | **Rules** | Fixed message keys, who may write and read, resends after 1, 3 and 9 s, saved answers for repeats |
-| **No REST** | Every call between the portals goes over Kafka, so there is no `X-Service-Auth` header |
+| **No REST** | Every call between the portals goes over Kafka, so there is no `X-Service-Auth` header. Team 11's Booking side still has to confirm it for booking outcomes (§9) |
 
 ---
 
@@ -37,8 +37,8 @@ If the other side can't ignore the change, `schemaVersion` goes up too (`"1.0"` 
 
 ### 1.1 Who and where
 
-- **Development:** each team runs its own broker in Docker. Ours is the `kafka` profile of `infra/docker-compose.yml`, with the fake
-  Provider Portal (#39) next to it.
+- **Development:** each team runs its own broker in Docker. Ours is in `infra/docker-compose.yml`: `--profile fake-pp` starts the
+  broker and the fake Provider Portal that answers us, `--profile kafka` only the broker.
 - **Joint test and demo:** Team 11 runs the broker. They create the logins, the permissions and six of the topics.
 - **Contact:** Team 11 hasn't told us yet who can restart the broker. Ask before the joint test (hosting plan §8).
 
@@ -77,6 +77,8 @@ The backend reads all of them from the environment (`cp.kafka.*` in `application
 
 | Variable | Our local broker (the default) | Team 11's broker |
 |---|---|---|
+| `CP_KAFKA_ENABLED` | `true` (off without it) | `true` |
+| `CP_PARTNER_CLIENT` | `kafka`; without it the backend asks its own stub | `kafka` |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:29092`, or `kafka-local:9092` in a container | `<Team 11's Tailscale address>:9092` |
 | `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT` | `SASL_PLAINTEXT` today, `SASL_SSL` with TLS |
 | `KAFKA_SASL_MECHANISM` | not used | `SCRAM-SHA-512` |
@@ -84,6 +86,8 @@ The backend reads all of them from the environment (`cp.kafka.*` in `application
 | `KAFKA_CA_FILE` | empty | path of Team 11's certificate, only with `SASL_SSL` |
 | `KAFKA_CONSUMER_GROUP` | `sea-cp-local` | `sea-cp`, or a name starting with `sea-cp.` |
 
+- **Rating answers also need the `reviews` profile** of the backend. [The full setup](../setup/full-stack.md) switches it on together with
+  Kafka.
 - Moving to TLS changes settings only, no code.
 - **The backend checks these at start-up** and stops with a clear message when they don't fit together: for example the shared group
   on the local broker, Team 11's address without a login, or the `dev` profile with an address that isn't local.
@@ -281,7 +285,9 @@ All fields and rules: [External contract](../api-contract/Team12_API_Contract_Ex
 
 **Still open with Team 11** (part 10 of the [agreements note](../team11-agreements.md#10-still-open)):
 
-- their "yes" to booking outcomes only over Kafka. Their Catalogue service already said yes to no REST;
+- from their Booking service: the names and dates in a quote answer (question 1), booking outcomes and payouts only over Kafka
+  (question 4), which fields come back when a customer may not review (question 5), and every field in the two outcome messages
+  (question 6). Their Catalogue service already said yes to no REST;
 - access to their Tailscale network, the broker's address, our login, the certificate for TLS, and who can restart the broker.
 
 ---
@@ -313,5 +319,5 @@ the hosting plan §6.
 - [x] Hosting record with Team 11's answers (#38 §8, PR #98).
 - [x] Backend: settings and start-up checks, `cp.events`, saved requests and resends (#117), rating answers (#125).
 - [ ] Outcomes, payouts and cancelling: PR #152. Event requests: #132.
-- [ ] Data dictionary §11: a booking message is saved only in `kafka_request`, not also in `core_outbox` (Tài).
+- [x] Data dictionary §11: a booking message is saved only in `kafka_request`, not also in `core_outbox` (28 Dec).
 - [ ] The joint test (§10), and the contact who can restart the broker (Tài and Minh, #139).
