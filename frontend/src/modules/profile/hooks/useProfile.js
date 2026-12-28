@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { profileService } from '../services/profileService'
 
 // Hook layer (FE-L03): loads the profile, keeps the form values and saves only what changed (#44 §5).
@@ -6,6 +6,10 @@ import { profileService } from '../services/profileService'
 
 const formOf = ({ phone, countryOfResidence }) => ({ phone, countryOfResidence })
 const isSamePhone = (a, b) => a.callingCode === b.callingCode && a.number === b.number
+// Is every field that was sent already saved like that?
+const isApplied = (sent, current) =>
+  (!sent.phone || isSamePhone(sent.phone, current.phone)) &&
+  (sent.countryOfResidence === undefined || sent.countryOfResidence === current.countryOfResidence)
 
 // No answer, or the server could not finish: the change may already be saved (contract: read before trying again).
 const mayHaveSaved = (error) => error.status === 0 || error.status >= 500
@@ -20,7 +24,10 @@ export function useProfile() {
   const [form, setForm] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const [saving, setSaving] = useState({ status: 'idle', errors: {}, errorMessage: null }) // idle | saving | saved | unknown
+  // idle | saving | saved | unknown (a save may have happened) | checking (reading the profile after unknown)
+  const [saving, setSaving] = useState({ status: 'idle', errors: {}, errorMessage: null })
+  const unsure = useRef(null) // the changes of a save whose answer was lost, until a read tells what happened
+  const isBlocked = ['saving', 'unknown', 'checking'].includes(saving.status)
 
   useEffect(() => {
     let ignore = false
@@ -42,6 +49,7 @@ export function useProfile() {
   if (form && form.countryOfResidence !== profile.countryOfResidence) changes.countryOfResidence = form.countryOfResidence
 
   const save = async () => {
+    if (isBlocked || unsure.current) return // never a second PUT before the first one is known
     if (changes.phone && !/^\d{1,12}$/.test(changes.phone.number)) {
       setSaving({ status: 'idle', errors: { phone: MESSAGES.phone }, errorMessage: null })
       return
@@ -54,6 +62,7 @@ export function useProfile() {
       setSaving({ status: 'saved', errors: {}, errorMessage: null })
     } catch (error) {
       if (mayHaveSaved(error)) {
+        unsure.current = changes
         await readAfterUnknownSave()
         return
       }
@@ -68,18 +77,20 @@ export function useProfile() {
     }
   }
 
-  // After a 503 or a lost answer, GET the profile before anything is sent again (PR #97 review). If the change is
-  // already there, it was saved; if not, the form keeps what the customer typed and is compared with what is saved now.
+  // After a 503 or a lost answer, GET the profile before anything is sent again (PR #97 review). Only the fields that
+  // were sent are compared: the others may have been changed elsewhere and are taken from this read, so a new Save
+  // can't put an old value back. Sent and there: saved. Sent and not there: the form keeps what was typed for them.
   async function readAfterUnknownSave() {
-    const typed = form
+    const sent = unsure.current
     try {
       const current = await profileService.getMe()
+      unsure.current = null
       setProfile(current)
-      const isSaved = isSamePhone(typed.phone, current.phone) && typed.countryOfResidence === current.countryOfResidence
-      if (isSaved) {
+      if (isApplied(sent, current)) {
         setForm(formOf(current))
         setSaving({ status: 'saved', errors: {}, errorMessage: null })
       } else {
+        setForm({ ...formOf(current), ...sent })
         setSaving({ status: 'idle', errors: {}, errorMessage: "Can't save right now. Try again." })
       }
     } catch {
@@ -94,6 +105,13 @@ export function useProfile() {
     form,
     loadFailed,
     reload: () => {
+      if (unsure.current) {
+        // Only a read that works leaves the unknown state; Save stays off while it runs and after it fails.
+        if (saving.status === 'checking') return
+        setSaving((current) => ({ ...current, status: 'checking' }))
+        readAfterUnknownSave()
+        return
+      }
       setLoadFailed(false)
       resetSaving()
       setReloadKey((key) => key + 1)
@@ -102,10 +120,12 @@ export function useProfile() {
     hasChanges: Object.keys(changes).length > 0,
     save,
     cancel: () => {
+      if (isBlocked) return
       setForm(formOf(profile))
       resetSaving()
     },
     dismiss: resetSaving,
     ...saving,
+    isBlocked,
   }
 }

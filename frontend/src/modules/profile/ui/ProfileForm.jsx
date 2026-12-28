@@ -8,7 +8,7 @@ const ReadOnly = ({ label, value }) => (
 )
 
 export function ProfileForm() {
-  const { profile, form, loadFailed, reload, change, hasChanges, save, cancel, dismiss, status, errors, errorMessage } = useProfile()
+  const { profile, form, loadFailed, reload, change, hasChanges, save, cancel, dismiss, status, errors, errorMessage, isBlocked } = useProfile()
 
   return (
     <Panel aria-label="Personal details">
@@ -43,12 +43,16 @@ export function ProfileForm() {
           {errorMessage && (
             <div role="alert" className="flex flex-wrap items-center gap-3 text-danger">
               {errorMessage}
-              {status === 'unknown' && <Button variant="secondary" size="sm" onClick={reload}>Reload profile</Button>}
+              {['unknown', 'checking'].includes(status) && (
+                <Button variant="secondary" size="sm" onClick={reload} disabled={status === 'checking'}>
+                  {status === 'checking' ? 'Reloading…' : 'Reload profile'}
+                </Button>
+              )}
             </div>
           )}
           <div className="flex flex-wrap gap-3 border-t border-slate-200 pt-5">
-            <Button type="submit" disabled={!hasChanges || status === 'saving' || status === 'unknown'}>{status === 'saving' ? 'Saving…' : 'Save changes'}</Button>
-            <Button variant="secondary" disabled={!hasChanges || status === 'saving' || status === 'unknown'} onClick={cancel}>Cancel</Button>
+            <Button type="submit" disabled={!hasChanges || isBlocked}>{status === 'saving' ? 'Saving…' : 'Save changes'}</Button>
+            <Button variant="secondary" disabled={!hasChanges || isBlocked} onClick={cancel}>Cancel</Button>
           </div>
         </form>
       )}
