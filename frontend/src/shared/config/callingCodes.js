@@ -1,4 +1,4 @@
-// Country calling codes offered by PhoneInput and the sign-in form: every region that has one (245).
+// Country calling codes offered by PhoneInput and the sign-in form: every region that has one (245), by country name.
 // Taken from libphonenumber's metadata (libphonenumber-js 1.13.19), the same source the backend checks the code with
 // (AccountValidation: PhoneNumberUtil.getSupportedCallingCodes). Only uninhabited places on the country list (AQ, BV,
 // GS, HM, PN, TF, UM) have no code. Some regions share a code (+1: US, CA and the Caribbean; +44: GB, GG, IM, JE; +7:
@@ -25,12 +25,17 @@ const REGIONS = `
 // For a code that several regions share: the region libphonenumber names first.
 const MAIN_REGION = new Set(['US', 'AU', 'FI', 'GP', 'CW', 'MA', 'GB', 'IT', 'RU', 'NO', 'RE', 'SH'])
 
+// The names come from the browser (the same English names as on the country list), so no list of names is kept here.
+const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' })
+
+// Sorted by name, shown as "Vietnam +84": typing the first letters in the list finds the country.
 export const CALLING_CODES = REGIONS.trim()
   .split(/\s+/)
   .map((entry) => {
     const [region, digits] = entry.split('+')
-    return { region, code: `+${digits}`, label: `${region} +${digits}` }
+    return { region, code: `+${digits}`, label: `${names.of(region)} +${digits}` }
   })
+  .sort((a, b) => a.label.localeCompare(b.label, 'en'))
 
 const byRegion = new Map(CALLING_CODES.map((entry) => [entry.region, entry]))
 const byCode = new Map()

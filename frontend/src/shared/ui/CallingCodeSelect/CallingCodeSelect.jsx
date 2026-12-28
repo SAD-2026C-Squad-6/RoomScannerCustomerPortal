@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CALLING_CODES, callingCodeOf, mainRegionOf } from '../../config/callingCodes'
 
 // Common UI (FE-M01): the country calling code picker of PhoneInput and the sign-in form. One entry per region, so
-// "CA +1" can be picked although it sends the same '+1' as "US +1". `value` and `onChange` use the code ('+84');
+// "Canada +1" can be picked although it sends the same '+1' as "United States +1". `value` and `onChange` use the code ('+84');
 // the region picked is remembered here, since the code alone can't tell CA from US.
 //   placeholder  text of an empty first entry (the sign-in form: no code chosen yet)
 //   …props       passed on to the <select> (id, aria-label, className, aria-invalid…)

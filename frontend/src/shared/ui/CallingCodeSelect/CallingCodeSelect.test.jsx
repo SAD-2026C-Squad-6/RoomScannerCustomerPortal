@@ -30,6 +30,15 @@ describe('CallingCodeSelect', () => {
     expect(callingCodeOf('AQ')).toBeUndefined() // Antarctica has none
   })
 
+  it('shows the country names in order, so typing the first letters finds the country', () => {
+    const labels = CALLING_CODES.map(({ label }) => label)
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, 'en')))
+    expect(labels).toContain('Vietnam +84')
+    expect(labels).toContain('Germany +49')
+    expect(labels).toContain('United Kingdom +44')
+    expect(labels[0]).toBe('Afghanistan +93')
+  })
+
   it('reads a shared code back as its main region', () => {
     expect(mainRegionOf('+1')).toBe('US')
     expect(mainRegionOf('+44')).toBe('GB')
@@ -48,6 +57,7 @@ describe('CallingCodeSelect', () => {
     fireEvent.change(picker(), { target: { value: 'CA' } })
     expect(sent()).toBe('+1')
     expect(picker().value).toBe('CA')
+    expect(picker().selectedOptions[0].textContent).toBe('Canada +1')
   })
 
   it('shows a saved +1 as US, and keeps a saved code that is not listed', () => {
