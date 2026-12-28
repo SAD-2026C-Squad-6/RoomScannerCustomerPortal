@@ -216,7 +216,7 @@ Email or phone: an identifier with only digits is a phone number, so the form sh
 | `423 ACCOUNT_LOCKED` (CP-LOGIN-M02) | **LockoutBanner**; the countdown length comes from the `Retry-After` header, which the HTTP library already parses into `ApiError.retryAfterSeconds` (seconds or a date; missing → "Please try again later.", no timer). 5 wrong passwords in 60 s lock the account for **15 minutes**; `Retry-After` is the time left. The countdown runs from a deadline (right after a tab comes back too); at 0:00 **Sign in** turns on again but nothing is sent by itself |
 | `429 LOGIN_RATE_LIMITED` (proposed in #40; added to the Internal contract by the contract sync, PR #59) | Too many attempts from this network, before any account is checked: "Too many sign-in attempts. Try again in [m:ss]." The same **LockoutBanner** countdown from `Retry-After`; it is not an account lock and does not count as a wrong password |
 | `503 AUTH_DEPENDENCY_UNAVAILABLE` | "Can't sign in right now. Try again in a moment." (not counted as a wrong password) |
-| `400 VALIDATION_FAILED` (`callingCode`) | Under the field: "Phone login needs country code." |
+| `400 VALIDATION_FAILED` (`phone`) | Under the calling-code field: "Phone login needs country code." when none was chosen, else "Check the country code and phone number." (a code the backend doesn't know, or more than 12 digits) |
 | `NETWORK_ERROR` / 5xx | "Can't reach RoomScanner. Try again." |
 
 ### 4.4 Google result page (`/auth/sso/result`, #41)
@@ -311,7 +311,7 @@ Turn on with `VITE_USE_MOCKS=true`. Every mock account's password is **`Str0ng!p
 | `locked@example.com` | 423 `ACCOUNT_LOCKED`, `Retry-After: 900` (just locked, 15:00) |
 | `lock-ending@example.com` | 423 `ACCOUNT_LOCKED`, `Retry-After: 60` (a lock that is almost over, to try the end of the countdown) |
 | any other, or a wrong password | 401 `INVALID_CREDENTIALS` |
-| digits without a calling code | 400 `VALIDATION_FAILED` (`callingCode`) |
+| digits without a calling code, or more than 12 digits | 400 `VALIDATION_FAILED` (`phone`), as the backend |
 | `rate-limited@example.com` | 429 `LOGIN_RATE_LIMITED`, `Retry-After: 30` (too many attempts from one network) |
 | `expired-session@example.com` | Signs in; **logout** → 401 `ACCESS_TOKEN_EXPIRED`, the refresh works, logout again → 204 |
 | `revoked-session@example.com` | Signs in; logout → 401 `ACCESS_TOKEN_EXPIRED`, then the refresh → 401 `REFRESH_TOKEN_INVALID` |

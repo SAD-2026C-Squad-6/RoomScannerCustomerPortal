@@ -59,4 +59,13 @@ describe('LoginForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText('Home page')).toBeTruthy()
   })
+
+  it('points at the phone, not at the connection, when the backend cannot read it', async () => {
+    renderLogin()
+    submit('1234567890123', 'Str0ng!pass') // 13 digits: longer than any phone number
+    fireEvent.change(await screen.findByLabelText('Country calling code'), { target: { value: '+84' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Check the country code and phone number.', { selector: '.text-danger' })).toBeTruthy()
+    expect(screen.queryByText("Can't reach RoomScanner. Try again.")).toBeNull()
+  })
 })
