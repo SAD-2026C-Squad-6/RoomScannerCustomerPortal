@@ -1,8 +1,8 @@
 # #38 — Connecting Customer Portal to Team 11's Kafka broker
 
-**23 December 2026 · Hosting decision.** Team 11 runs the shared Kafka container for the joint test and demo. CP connects to the address Team 11 advertises on TCP 9092. Use the LAN for the demo. Each team develops on a separate local broker. No joint connection has been verified.
+**23 December 2026 · Hosting decision.** Team 11 runs the shared Kafka container for the joint test and demo. CP connects to the address Team 11 advertises on TCP 9092. The connection goes over **Tailscale** (Team 11's answer of 28 Dec); one local network is the backup. Each team develops on a separate local broker. No joint connection has been verified.
 
-[Card #38](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/38) · Minh records the CP setup, Tài reviews. See [Team 11's answers and redacted Compose example, 21 Dec](../archive/team11/team11-qna-questions-note.md), [CP's replies, 22 Dec](../archive/team11/team11-qna-replies.md) and [Sprint 4 planning, 23 Dec](../meeting-minutes/sprint%20planning%20%234%20%2823-12%29.md). Section 8 separates those decisions from the details still needed on test day.
+[Card #38](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/38) · Minh records the CP setup, Tài reviews. See [Team 11's answers and redacted Compose example, 21 Dec](../../archive/team11/team11-qna-questions-note.md), [CP's replies, 22 Dec](../../archive/team11/team11-qna-replies.md) and [Sprint 4 planning, 23 Dec](../../meeting-minutes/sprint%20planning%20%234%20(23-12).md). Section 8 separates those decisions from the details still needed on test day.
 
 ## 1. Which environment to use
 
@@ -12,7 +12,7 @@
 | Sprint 4 development | CP → local Docker Kafka → [fake PP](39-fake-pp-responder-plan.md) | Local message handling and recovery |
 | Joint test and demo | CP and real PP → Team 11's Kafka, fake PP off | Only the exchanges actually observed on the shared broker |
 
-All calls **between portals** use Kafka in both directions (D1). No partner REST URL or `X-Service-Auth` is needed. The browser calls its own backend. Keep browser tokens out of Kafka. The Stripe webhook remains separate.
+All calls **between portals** use Kafka in both directions (D1). Team 11's Catalogue side agreed on 28 Dec; for booking outcomes and payouts their Booking side still has to say yes. No partner REST URL or `X-Service-Auth` is needed. The browser calls its own backend. Keep browser tokens out of Kafka. The Stripe webhook remains separate.
 
 ## 2. Broker and owners
 
@@ -32,7 +32,7 @@ Team 11's example uses `confluentinc/cp-kafka:8.3.3` with one KRaft broker/contr
 
 Team 11 sets `KAFKA_PUBLIC_HOST` to the reachable broker host. A default of `localhost` sends a remote client back to itself. From the actual CP container, connect to the bootstrap address, fetch broker metadata and use the returned address to send and read. A TCP probe alone misses a wrong `advertised.listeners` value.
 
-**Remote option proposed in chat.** If both teams try Tailscale, Team 11 must advertise a name or address reachable from the CP container on that private network. Confirm routing and port access there. For the LAN fallback, change the advertised address and bootstrap setting together and repeat the metadata and round-trip checks. No remote test or public endpoint is assumed.
+**Tailscale (Team 11's answer, 28 Dec).** We connect to their broker over Tailscale. Team 11 invites CP's machine to its network, or shares the broker machine, and sets `KAFKA_PUBLIC_HOST` to a Tailscale address that also works from the CP container. An IP address is safer than a name there. Check the metadata and one round trip first. If Tailscale fails on the day, use one local network and change the advertised address and the bootstrap setting together. Nothing has been tested yet.
 
 | Client property | Team 11 development broker today (A2–A3) | Planned TLS listener |
 | --- | --- | --- |
@@ -59,9 +59,9 @@ Auto-creation is off. Use **one partition per topic** through the interview (A5�
 
 CP's planned Partner client connects on behalf of CP modules and may use `sea-cp` or a group starting with `sea-cp.`. PP uses **two groups**, `sea-pp.catalogue` and `sea-pp.booking`, so both services receive the stream and can select the operations they handle. One shared group would distribute messages between them. Check topic and group ACLs with the actual application logins. The redacted appendix shows PP's existing setup before these shared resources were added.
 
-Use the Q&A (A7, A9–A12) and the [Lock 2 draft](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/116) when testing. Tài's Lock 2 follow-up should align [team rules §8](../team-rules.md#8-kafka-and-team-11) on access, timing, retries and transport, and #66 on groups, provisioning, quote retries and read replay. The dated answers above take precedence over the older setup notes for this handoff.
+Use the Q&A (A7, A9–A12) and the [contract](../../api-contract/Team12_API_Shared_Rules.md) when testing. [Team rules §8](../../team-rules.md#8-kafka-and-team-11) and #66 say the same (28 Dec). The dated answers above take precedence over the older setup notes for this handoff.
 
-- Key by `cpOrderId` for booking creation, cancellation, outcomes and payouts, `bookingRef` for eligibility, `eventId` for events and `providerId` for a single rating request. Use `correlationId` for quotes and other operations. **F3 is open** for the batch key and failure policy on requests for 1–50 providers. CP proposes `correlationId` and a whole-request failure if a provider cannot be read.
+- Key by `cpOrderId` for booking creation, cancellation, outcomes and payouts, `bookingRef` for eligibility, `eventId` for events and `providerId` for a single rating request. Use `correlationId` for quotes and other operations. For 1–50 providers in one rating request, the key is also `correlationId`, and the whole request fails if one provider cannot be read (F3, agreed 28 Dec).
 - Wait 5 s, then resend up to three times at 1, 3 and 9 s intervals with the same `messageId` and `correlationId`. The browser's 5 s search, rooms or quote deadline ends independently.
 - Drop unanswered catalogue, eligibility and rating reads after those retries and ignore late read replies. PP runs catalogue and eligibility reads again. CP returns its stored rating reply. A new read after a received answer uses fresh IDs.
 - Keep booking, cancel, outcome, payout and event messages. Retry every 60 s for up to one hour, then involve both teams. **Quote creation** is not in this window (corrected 25 Dec): CP stops after the three resends, because the customer has already been told to try again. PP still saves its quote replies (A11), so a resend gets the same quote. A late reply does not authorise a new purchase.
@@ -96,10 +96,10 @@ For the M2 deployment report, record which physical machines or VMs actually ran
 
 | Item | Decision and follow-up |
 | --- | --- |
-| Host and access (A1, A3, D1) | Team 11's Docker broker, LAN for demo, HOST TCP 9092. Internal DOCKER 29092 and controller 9093. Team 11 sends the advertised address before testing and any demo change. Tailscale is an untested option. |
+| Host and access (A1, A3, D1) | Team 11's Docker broker over Tailscale (28 Dec), HOST TCP 9092. Internal DOCKER 29092 and controller 9093. Team 11 sends the advertised address before testing and any demo change. One local network is the fallback. Neither is tested yet. |
 | Version and data (A2, appendix) | `confluentinc/cp-kafka:8.3.3`, combined KRaft, `kafka_data:/var/lib/kafka/data`, 168 h in the sample. Verify actual retention, machine placement, restart and operator availability. |
 | Login (A2, A3, A13) | SCRAM-SHA-512. Current development protocol SASL_PLAINTEXT. Planned SASL_SSL, CA pending. Team 11 supplies separate credentials privately. |
 | Provisioning and groups (A5–A7, A15) | Six topics by Team 11, one by CP. One partition each. §4 lists permissions and groups. Team 11 provides temporary bidirectional `test.cp-pp`. Check provisioned ACLs during §6. |
-| Delivery (A9–A12) | §4 records retries, per-operation replay, the late-event exception and separate versions. [#66](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/66) and [#116](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/116) are open proposals. F3 awaits Team 11. |
+| Delivery (A9–A12) | §4 records retries, per-operation replay, the late-event exception and separate versions. [#66](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/66) and [#116](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/116) record the details; #116 is merged. F3 agreed 28 Dec. |
 | Coordination (A4) | Tài and Minh coordinate CP. Team 11 tells us when it is ready, and who the operator is. Test as soon as both sides are ready, by 31 Dec as agreed in A4. No joint transport, TLS, application or restart results yet. |
 | Review | [PR #98](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/98) into `dev` for Tài's review. Record feedback there. |

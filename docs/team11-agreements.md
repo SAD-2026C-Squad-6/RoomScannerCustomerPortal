@@ -1,9 +1,9 @@
 # What Team 11 and Team 12 agreed
 
-**Updated:** 27 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+**Updated:** 28 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
 
-This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec and our replies of 24 Dec, in one
-place. You don't need those files any more.
+This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec, our replies of 24 Dec and your chat of
+28 Dec, in one place. You don't need those files any more.
 
 It adds to the agreement of 27 Nov between our teams. Where the two differ, this note is the newer one: room prices in USD,
 four amenities, and Kafka instead of REST.
@@ -21,20 +21,21 @@ four amenities, and Kafka instead of REST.
 | [7. Ratings](#7-ratings) | Statistics, comments, errors |
 | [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
 | [9. Contracts](#9-contracts) | Deadline and what you update |
-| [10. Still open](#10-still-open) | What each team still has to answer or send |
+| [10. Still open](#10-still-open) | Four questions for you, and what we still need from you |
+| [11. Answered](#11-answered) | The questions you already answered, and where the answer is |
 
 ---
 
 ## 1. Connection
 
-- **Every call between our portals goes over Kafka**, in both directions. Neither team needs the other's REST address. (This was
-  our reply of 24 Dec, and you haven't confirmed it yet: see [part 10](#10-still-open).)
-- **Development:** each team runs its own Kafka. **Joint test and demo:** we connect to your broker.
+- **Every call between our portals goes over Kafka**, in both directions. Neither team needs the other's REST address. (You
+  confirmed this on 28 Dec for your Catalogue service. For booking outcomes you are still checking: see [part 10](#10-still-open).)
+- **Development:** each team runs its own Kafka. **Joint test and demo:** we connect to your broker over **Tailscale**.
 
 | Setting | Agreed |
 |---|---|
 | Image | `confluentinc/cp-kafka:8.3.3`, KRaft mode |
-| Address | The broker machine's address on port `9092`. You send it before the joint test, and again if it changes for the demo |
+| Address | The broker machine's **Tailscale** address (your answer of 28 Dec) on port `9092`. You send it before the joint test, and again if it changes for the demo |
 | Login | SASL/SCRAM-SHA-512, with a username and password you create and send privately |
 | Encryption | `SASL_PLAINTEXT` today, `SASL_SSL` later with your CA certificate. We keep both in configuration, so the switch needs no code change |
 
@@ -72,6 +73,7 @@ One partition each until the interview. Automatic topic creation is off on your 
 | Review check | `bookingRef` |
 | Events | `eventId` |
 | Ratings of one provider | `providerId` |
+| Ratings of several providers | `correlationId` |
 | Everything else | `correlationId` |
 
 ## 3. Resends and repeats
@@ -116,6 +118,9 @@ second one also takes `providerId`:
 
 - **Answers use the same codes**, so a provider's `type` is `HOTEL`, not `Hotel`.
 - **Room list:** you send all matching rooms in one answer, with `nextCursor: null`. `cursor` and `pageSize` are ignored there.
+- **Another city or type:** if the `cityId` or the provider type doesn't match the provider, the room list is empty (`ok: true`), not an
+  error.
+- **`NOT_FOUND` for a room list:** the provider doesn't exist, or it has no room on sale at the moment.
 - **Number of free rooms:** `quantityAvailable`, in the room list and in the quote.
 - **Prices:** every room is priced in **USD**, in both countries, with no conversion. This covers search, quotes, payments and
   returns. Amounts are sent in cents, so 70.00 USD is `7000`. Our Premium membership stays USD 100.
@@ -153,7 +158,10 @@ You ask with `rating.stats.get`.
 - **Rounding:** we round half up to one decimal (4.25 → 4.3). You show our numbers exactly as we send them.
 - **Comments:** `commentsLimit` is 1 to 20, default 20. A `commentsCursor` is valid for 15 minutes.
 - **Several providers at once:** send `providerIds` (a list) with `scope: ["OVERALL"]`. You get one short entry per provider, with the
-  overall rating and the review count. We build this with our review service and put the exact shape in our contract.
+  overall rating and the review count. The exact shape is in our contract.
+  - At most 50 providers in one request. The message key is the `correlationId`.
+  - All or nothing: if we can't read the ratings of one provider, the whole request gets `REVIEW_READ_UNAVAILABLE`, and you ask
+    again later with new IDs. A provider without reviews isn't a failure.
 
 | Error | When | What you do |
 |---|---|---|
@@ -177,7 +185,7 @@ You ask with `rating.stats.get`.
 
 **Discount package:** `c0000000-0000-4000-8000-000000000004`, 10% off the Bondi Coast Suites room for Premium customers.
 
-**Test bookings:** we send you a list. You load the bookings with your own `bookingRef` and `quoteId` and send back a table: our
+**Test bookings:** you have our list (27 Dec). You load the bookings with your own `bookingRef` and `quoteId` and send back a table: our
 reference → your two values. We then use your values in our test data.
 
 ## 9. Contracts
@@ -190,34 +198,40 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-**Please answer these.** Points 1 to 4 were in our replies of 24 Dec; point 5 is new. If possible, answer with your contract draft.
+All four are about your Booking service. You are already checking questions 1, 4 and 5; question 6 is new. We kept the old numbers. The
+questions you answered are in [part 11](#11-answered).
 
-1. **Names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`, `roomType` and
-   `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My Bookings still
-   shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
-   (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
-2. **Room list for another city or type.** When we ask for a provider's rooms with a `cityId` or a provider type that doesn't match
-   that provider, could you answer with an empty list (`ok: true`, no rooms) instead of an error? An unknown `providerId` would
-   still be `NOT_FOUND`.
-3. **Ratings of several providers.** Is this OK?
-   - At most 50 providers per request.
-   - The message key is the `correlationId`, because there is no single `providerId`.
-   - All or nothing: if we can't read the ratings of one provider, the whole request gets `REVIEW_READ_UNAVAILABLE`, and you ask
-     again later with new IDs. A provider with no reviews isn't a failure.
-4. **No REST at all.** We build it this way now. It changes three things you had said yes to or written in your contract. Is that OK?
-   - The `X-Service-Auth` header is no longer needed.
-   - Booking outcomes no longer come by REST.
-   - The REST fallback for rating statistics (section 2.9 of your contract) is no longer needed.
-5. **The review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send every
-   field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we can't use
-   the answer, and the customer sees an error instead of the reason.
+- **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
+  `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
+  Bookings still shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
+  (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
+- **Question 4, no REST for booking outcomes.** We build it so that outcomes and payouts come only over Kafka, and never by REST. Your
+  Catalogue service said yes to no REST. Is it OK for your Booking service too?
+- **Question 5, the review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send
+  every field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we
+  can't use the answer, and the customer sees an error instead of the reason.
+- **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
+  there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
+  answer `INVALID_REQUEST`, and the customer's booking doesn't change.
 
 **Please send us:**
 
-- the broker address, and our username and password (privately). We need both to connect;
+- access to your Tailscale network (an invitation, or the broker machine shared with us), and the broker's address there;
+- our username and password (privately);
 - the CA certificate, when your broker moves to TLS;
 - a message when your side is ready for the joint test;
 - the table of your `bookingRef` and `quoteId` values, after you get our booking list;
 - your contract draft, before Fri 1 Jan, 18:00.
 
-**We send you:** the list of test bookings.
+## 11. Answered
+
+You answered these on 28 Dec. Nothing is left to do for them; each answer is also written in the part it belongs to.
+
+| Question | Your answer | Part |
+|---|---|---|
+| **2. Room list for another city or type.** An empty list when the `cityId` or the provider type doesn't match the provider? | Yes, an empty list. `NOT_FOUND` only when the provider doesn't exist or has no room on sale | [4](#4-search-rooms-and-quotes) |
+| **3. Ratings of several providers.** At most 50 per request, the message key is the `correlationId`, and all or nothing? | Yes to all three | [2](#2-topics), [7](#7-ratings) |
+| **4. No REST, for your Catalogue service.** No `X-Service-Auth` header, and no REST fallback for rating statistics? | Yes. Booking outcomes are still open, see [part 10](#10-still-open) | [1](#1-connection) |
+| **How we reach your broker** for the joint test and the demo | Over Tailscale | [1](#1-connection) |
+
+**Also done:** we sent you the list of test bookings on 27 Dec.

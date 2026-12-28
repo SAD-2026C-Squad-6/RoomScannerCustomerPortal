@@ -1,6 +1,8 @@
 # Google SSO build plan — issue #41
 
-Status: **revised 14 December 2026**. Tai accepted verified email and no automatic linking. [Edward approved the previous revision and raised four follow-ups](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/50#pullrequestreview-6319644963). This revision needs review by Tai and Edward, especially the pending-registration policy. Assignee: Minh. No implementation or live sandbox yet.
+Status: **revised 14 December 2026**. Tai accepted verified email and no automatic linking. [Edward approved the previous revision and raised four follow-ups](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/50#pullrequestreview-6319644963). This revision needs review by Tai and Edward, especially the pending-registration policy. Assignee: Minh.
+
+> **State on 28 Dec 2026:** built in draft PR #100 (#128), not on `dev` yet. The text below is the plan of 14 December.
 
 This document fulfils the design scope of [#41](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/41): code flow, one-time tickets, session/registration endpoints and a sandbox credentials plan. No Google project has been created, no credentials issued, and no SSO implementation or runtime test is claimed. [Security plan #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md) has backend acceptance of S1–S6 from Tai; the #49 follow-ups and #59 contract changes still need agreement before integration.
 
@@ -189,10 +191,10 @@ Review actions: Tai checks binding, validation, DB constraints and failure seman
 
 RoomScanner baseline rechecked against `origin/dev` at `10f89a7` on 13 December 2026, Tai's review at `aac3de9`, and the #49 revision `a8d6ff5`. SSO endpoints still have the older JSON refresh response until the coordinated contract PR is approved.
 
-- [CP SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), §2.1.3 and §2.2.3.
-- [Internal API contract](../api-contract/Team12_API_Contract_Internal.md), §1 Google flow/register and §2 SSO session.
-- [Data dictionary](../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md), §4 account/customer/sso_identity/refresh_token and Auth Redis.
-- [Backend container](../diagram/m1_diagram/BE%20docs/CP-backend-container.md), Account → Google and Security → Auth Redis.
+- [CP SRS v1.2](../../milestone%20requirement/CustomerPortalSRS_v1.2.md), §2.1.3 and §2.2.3.
+- [Internal API contract](../../api-contract/Team12_API_Contract_Internal.md), §1 Google flow/register and §2 SSO session.
+- [Data dictionary](../../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md), §4 account/customer/sso_identity/refresh_token and Auth Redis.
+- [Backend container](../../diagram/m1_diagram/BE%20docs/CP-backend-container.md), Account → Google and Security → Auth Redis.
 - [Draft #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md), especially browser-session proposal and revocation semantics; not an approved contract.
 - Frontend reference: current `dev` snapshot, `frontend/src/pages/SsoResultPage.jsx`, Auth services and shared auth/HTTP files. The skeleton is merged; cookie/SSO integration is not implemented by this plan.
 

@@ -37,15 +37,16 @@ array (empty when no field is involved). A code listed at an endpoint comes firs
 | Status and code | Meaning |
 |---|---|
 | 400 `VALIDATION_FAILED` | Invalid fields. Each detail names the field and the issue. |
-| 400 `MALFORMED_REQUEST` | The request can't be parsed (an id, date or query value of the wrong type). Can also come with another 4xx status, such as 415 for an unsupported media type. |
+| 400 `MALFORMED_REQUEST` | The request can't be parsed (an id, date or query value of the wrong type; search and the room list answer `VALIDATION_FAILED` for those). Can also come with another 4xx status, such as 415 for an unsupported media type. |
 | 401 `ACCESS_TOKEN_INVALID` | No access token on a call that needs one, or one that CP can't verify. Sign in again. |
 | 401 `ACCESS_TOKEN_EXPIRED` | Refresh the session (`POST /auth/refresh`), then try once more. |
 | 403 `CSRF_INVALID` | No valid CSRF token, or a missing or wrong `Origin`. Load a new CSRF cookie (`GET /auth/csrf`) and try once more. |
-| 403 `FORBIDDEN` | This role can't use the call (e.g. a CUSTOMER on an admin call). |
-| 404 `NOT_FOUND` | No such route or resource. |
+| 403 `FORBIDDEN` | This role can't use the call (e.g. a CUSTOMER on an admin call), or the route doesn't exist. Without a token, an unknown route gives `401 ACCESS_TOKEN_INVALID`. |
+| 404 `NOT_FOUND` | No such resource. |
 | 405 `METHOD_NOT_ALLOWED` | Unsupported method; the `Allow` header lists the right ones. |
 | 429 `SEARCH_RATE_LIMITED` | More than 60 calls a minute from one address on `GET /cities`, `GET /search` and the room list together. Wait `Retry-After` seconds. |
 | 500 `INTERNAL_ERROR` | Unexpected error, without internal details. |
+| 503 `AUTH_DEPENDENCY_UNAVAILABLE` | CP can't check the session, because Auth Redis or the database is down. Any signed-in call can return it. The customer stays signed in; try again. |
 | 502 `PARTNER_UNAVAILABLE` | PP is unavailable, refused CP's own login, or sent an answer CP can't safely use. Never makes the customer sign in again. The review check has its own code, `REVIEW_ELIGIBILITY_UNAVAILABLE` (6a). |
 | 504 `PARTNER_TIMEOUT` | PP didn't answer within 5 s while the customer waits (search, room list, quote, review check). |
 
@@ -151,8 +152,8 @@ For a customer whose email never came or whose link expired. Registering again w
 
 - **Always `202` with no body**, whatever the email belongs to, so the answer never tells who has an account.
 - Only a **pending local account** gets an email. Its unused tokens stop working, and a new one-use token is valid for
-  24 hours. Every other case sends nothing, including an account that the cleanup already removed (the customer
-  registers again).
+  24 hours. Every other case sends nothing, including an account that the daily cleanup already removed (the customer
+  registers again; the cleanup comes with Google sign-in).
 - **Order of work:** CP locks the account (the same lock as activation and the cleanup), checks the one-email-a-minute
   limit **before** cancelling anything, then replaces the token and saves the email request (`ACCOUNT_ACTIVATION`) in
   the same transaction. The email goes out after that.
@@ -181,7 +182,7 @@ For a customer whose email never came or whose link expired. Registering again w
 
 ```json
 // Request
-{ "email": "liv.parker@example.com" }
+{ "email": "liv-parker@example.com" }
 ```
 
 ### <a id="ep-countries"></a>`GET /countries`: countries of residence
@@ -369,7 +370,7 @@ The only sign-in call with its own recovery is [logout](#ep-logout).
 
 ### <a id="ep-csrf"></a>`GET /auth/csrf`: CSRF cookie
 
-**REST** · no sign-in · decisions S1 and S5 in the [security plan](../security/40-security-plan.md)
+**REST** · no sign-in · decisions S1 and S5 in the [security plan](../plans/security/40-security-plan.md)
 
 Sets the CSRF cookie before the first write. It doesn't sign anyone in.
 
@@ -408,7 +409,7 @@ sets the refresh cookie.
   "callingCode": "string|null",     // required when identifier is a phone (CP-LOGIN-S01)
   "password": "string"               // required
 }
-// Response 200 → { accessToken, tokenType, expiresIn, role } · S: JWS, M: JWE (CP-LOGIN-S02/M01)
+// Response 200 → { accessToken, tokenType, expiresIn, role } · the access token is a JWE (CP-LOGIN-S02/M01)
 //   accessToken: short-lived, valid expiresIn seconds (900)
 //   Set-Cookie: refresh credential, absolute family lifetime 7 days; rotated by POST /auth/refresh
 // Response 423 → account locked: 5 fails / 60s, email+phone combined (CP-LOGIN-M02)
@@ -691,7 +692,7 @@ CP's backend checks the request, asks PP over Kafka and returns PP's answer. The
 | Status and code | When |
 |---|---|
 | 400 `VALIDATION_FAILED` | A blank `cityId`, no `checkIn` or `checkOut`, or a `pageSize` other than 20. Also when PP answers `INVALID_REQUEST` (a past check-in, more than 30 nights, a bad cursor), with PP's field details. |
-| 404 `NOT_FOUND` | PP doesn't know the provider. |
+| 404 `NOT_FOUND` | PP doesn't know the provider, or it has no room on sale. |
 | 429 `SEARCH_RATE_LIMITED` | Over the limit; wait `Retry-After`. |
 | 502 `PARTNER_UNAVAILABLE` | PP is unavailable or refused CP's login. The customer isn't asked to sign in again. |
 | 504 `PARTNER_TIMEOUT` | PP didn't answer within 5 s. |
@@ -1000,10 +1001,10 @@ Deleting moves the review to the archive.
 **Schema**
 
 ```jsonc
-// POST /reviews — Request
+// POST /reviews — Request · a field that isn't listed here → 400 VALIDATION_FAILED
 {
-  "providerId": "string",
-  "bookingRef": "string",           // CP asks PP to verify this stay for the signed-in customer
+  "providerId": "string",           // UUID with hyphens
+  "bookingRef": "string",           // at most 64 characters, no line breaks or tabs; CP asks PP to verify this stay for the signed-in customer
   "overall": "integer",              // 1..5, entered independently, no presets (CP-RATING-S02)
   "comment": "string|null",          // optional, <= 1000 words (CP-RATING-S03)
   "subcategories": {                 // M: CP-RATING-M01/M02
@@ -1020,11 +1021,11 @@ Deleting moves the review to the archive.
 // Response 409 → Error "REVIEW_EXISTS" (one active review per booking)
 // Response 502 → Error "REVIEW_ELIGIBILITY_UNAVAILABLE" · 504 → "PARTNER_TIMEOUT" when PP's check fails or doesn't answer in 5 s
 
-// PUT /reviews/{reviewId} — Request · own review only; send the fields being changed, plus version
+// PUT /reviews/{reviewId} — Request · own review only; send version plus at least one field to change (else 400)
 {
   "version": "integer",              // required · the version you last read
   "overall": "integer",
-  "comment": "string|null",
+  "comment": "string|null",          // null removes the comment; left out, it stays
   "subcategories": {}                // same shape as POST; when sent, all three subcategories are replaced
 }
 // Response 200 → Review (version + 1) · 409 → Error "VERSION_CONFLICT" (edited elsewhere — reload and retry)
@@ -1033,7 +1034,7 @@ Deleting moves the review to the archive.
 // DELETE /reviews/{reviewId} — own review only · Response 204
 // The review moves to the archive: it leaves GET /reviews/me and the rating statistics (CP-RATING-S04)
 
-// GET /reviews/me?cursor= — Response 200 → Page of Review (active reviews only), newest first
+// GET /reviews/me?cursor= — Response 200 → Page of Review (active reviews only), newest first, 20 a page; total is always null
 // Response 400 → Error "INVALID_CURSOR": not a cursor of this customer, or older than 15 minutes. Start again from the first page.
 
 // All four calls → 503 "REVIEW_READ_UNAVAILABLE" when CP can't reach the database that holds the review. Never shown as an
@@ -1109,7 +1110,7 @@ Deleting moves the review to the archive.
       },
       "createdAt": "2027-04-13T10:00:00Z", "updatedAt": "2027-04-14T08:12:00Z" }
   ],
-  "nextCursor": null, "total": 1
+  "nextCursor": null, "total": null
 }
 ```
 
@@ -1131,7 +1132,10 @@ Shows a provider's ratings and newest comments. CP reads its own data; PP isn't 
 over Kafka ([6b](Team12_API_Contract_External.md#ep-rating-stats)).
 
 - **Same response, rules and errors as 6b for one provider,** with the optional query parameters `scope`,
-  `commentsLimit` (1–20, default 20) and `commentsCursor`. The schema and the full example are there.
+  `commentsLimit` (1–20, default 20) and `commentsCursor`. The schema and the full example are there. Here `scope` is a
+  list with commas (`scope=OVERALL,ROOM`).
+- **Status codes:** `INVALID_PROVIDER_ID`, `INVALID_SCOPE`, `INVALID_COMMENTS_LIMIT` and `INVALID_CURSOR` come with
+  `400`, `COMMENTS_CHANGED` with `409`.
 - Guests can search and see rooms, with a sign-in prompt instead of the ratings; the frontend doesn't make this call
   before sign-in.
 - **How CP reads it:** one read-only snapshot of the provider's shard. It reads `statistics_version`, then looks in
@@ -1139,7 +1143,7 @@ over Kafka ([6b](Team12_API_Contract_External.md#ep-rating-stats)).
   the same snapshot. Archived reviews don't count.
 - **When something is down:** without Redis, CP calculates on the shard. If the shard is down or its data can't be
   trusted → `503 REVIEW_READ_UNAVAILABLE`, even if an older result is in the cache. Details:
-  [rating read plan](../review/36-rating-read-plan.md).
+  [rating read plan](../plans/review/36-rating-read-plan.md).
 - The response stays as agreed with PP. If the page needs more per review, that becomes a separate internal endpoint.
 
 ---
@@ -1174,7 +1178,7 @@ Lists the bookings in three groups. Orders without a confirmed payment are never
 {
   "pendingActive": [],   // BookingSummary — paid and before the final booking date (check-out), incl. awaiting approval
   "notReviewed":   [],   // BookingSummary — confirmed, stay has started, no active review yet
-  "past":           []    // BookingSummary — reviewed and after the final booking date; cancelled/rejected orders also land here
+  "past":           []    // BookingSummary — reviewed and after the final booking date; cancelled/rejected orders, and ones never confirmed before check-out
 }
 // A booking can appear in both pendingActive and notReviewed (during the stay, before a review is written).
 // reviewId=null alone never proves review eligibility; a missing bookingRef cannot be used to create a review.
@@ -1284,7 +1288,8 @@ CP asks PP for the quote ([7a](Team12_API_Contract_External.md#ep-booking-quote)
 // Response 409 → Error "INSUFFICIENT_AVAILABILITY" (from PP's quote)
 // Response 502 → Error "PARTNER_UNAVAILABLE" (PP unavailable, or a quote CP can't safely save: for another provider or
 //   room, missing or mixed amounts, a total that isn't subtotal − discount, an unknown currency or time zone, a quote id
-//   already used, a discount for a Standard customer, missing room names). Nothing is saved; try again.
+//   already used, a discount for a Standard customer, missing room names, other nights than asked, fewer rooms than asked,
+//   an expiry that has already passed, a total of 0 or less). Nothing is saved; try again.
 // Response 504 → Error "PARTNER_TIMEOUT" (PP did not answer in time; no order was created — try again)
 ```
 
@@ -1461,7 +1466,7 @@ In the seed data, B11 was cancelled by the customer and B12 by the receptionist 
 
 ```jsonc
 // POST /orders/{orderId}/cancel — Request  ·  orderId is in the path
-{ "reason": "string|null" }            // optional note, at most 500 characters, passed to PP
+{ "reason": "string|null" }            // optional note, at most 500 characters, passed to PP; the whole body may be left out
 // Response 202
 {
   "orderId": "string",
@@ -1509,11 +1514,12 @@ the page's time is up (`checkoutExpiresAt`, checked every minute), and when the 
 **On your own computer** Stripe can't reach `localhost`: run
 `stripe listen --forward-to localhost:<port>/webhooks/stripe` and use the signing secret it prints.
 
-**Schema** (only the fields CP reads, with Stripe's names)
+**Schema** (the fields CP uses or sets, with Stripe's names). For a paid page CP also asks Stripe for the page itself, and
+takes the amount, the currency and the time of the charge from that answer.
 
 ```jsonc
 // POST /webhooks/stripe — Request (Stripe's event format)
-// Header: Stripe-Signature: t=…,v1=… — verified with the webhook signing secret; otherwise 400 and nothing changes
+// Header: Stripe-Signature: t=…,v1=… — verified with the webhook signing secret; otherwise 400 INVALID_SIGNATURE and nothing changes
 {
   "id": "string",                      // Stripe event id — an event already applied is acknowledged and ignored
   "type": "checkout.session.completed|checkout.session.expired|payment_intent.payment_failed",
@@ -1522,7 +1528,7 @@ the page's time is up (`checkoutExpiresAt`, checked every minute), and when the 
       "id": "string",                  // the session id (cs_…) or the PaymentIntent id (pi_…); a session id is matched to the stored checkout_session_id
       "payment_intent": "string|null", // session only — the PaymentIntent id = the paymentRef CP stores and passes to PP (7c)
       "payment_status": "paid|unpaid", // session only — CP records SUCCEEDED only on "paid"
-      "amount_total": "integer",       // session only, minor units — must equal the stored attempt's amount
+      "amount_total": "integer",       // session only, minor units — the charged amount must equal the stored attempt's amount, or CP answers 500
       "currency": "string",            // lower-case in Stripe, e.g. "usd"
       "metadata": {                    // set by CP on the checkout session and on its PaymentIntent
         "system": "cp",                // each team labels its own Stripe objects: cp or pp
@@ -1542,7 +1548,7 @@ the page's time is up (`checkoutExpiresAt`, checked every minute), and when the 
   }
 }
 // Response 200 — {} (also for an event already applied)
-// Response 400 — bad or missing signature
+// Response 400 — "INVALID_SIGNATURE": bad or missing signature · "MALFORMED_REQUEST": a message over 256 KB
 // Response 500 — CP could not apply the event (e.g. a database error): nothing is saved, and Stripe sends it again
 ```
 

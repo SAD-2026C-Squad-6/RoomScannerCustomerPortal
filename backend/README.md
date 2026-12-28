@@ -55,8 +55,8 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 
 - **Accounts:** for example `liv.parker@example.com` (bookings in every state), `premium@example.com`,
   `expired@example.com` and `admin@example.com`. Password: `Str0ng!pass`. The full list, with what each one is for, is in
-  the [seed-data plan](../docs/data/32-seed-data-plan.md) §1.
-- **In `dev` you are already signed in as `liv.parker@example.com`.** Real login comes with #82.
+  the [seed-data plan](../docs/plans/data/32-seed-data-plan.md) §1.
+- **In `dev` you are already signed in as `liv.parker@example.com`.** The real login works too: sign in on the login page.
 - **Dates count from the day of loading** and get old, and rows that already exist are never updated. To start fresh, run
   `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
 - **Reviews** are loaded too when the `reviews` profile is also on: 34 reviews on the two review shards
@@ -68,9 +68,9 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 
 ## Try search
 
-Guests may call these three, so no sign-in is needed (#80). Search and room lists come from the partner (PP) stub
-until the Kafka link in Sprint 4. The stub holds the seed providers, and it refuses a check-in in the past, so pick
-dates after today:
+Guests may call these three, so no sign-in is needed (#80). Search and room lists come from the partner (PP) stub,
+or over Kafka with `CP_PARTNER_CLIENT=kafka` ([below](#try-a-booking-over-kafka)). The stub holds the seed providers, and it
+refuses a check-in in the past, so pick dates after today:
 
 ```bash
 curl http://localhost:8080/cities
@@ -122,7 +122,7 @@ answer `502 PAYMENT_GATEWAY_UNAVAILABLE`.
 
 A page closes when the 15-minute price hold ends (Premium: 30 minutes). If `stripe listen` was off, the backend asks Stripe
 itself at that moment, so a paid booking is still recorded. How it works:
-[79-pr2-stripe-plan.md](../docs/backend/79-pr2-stripe-plan.md) §3.
+[79-pr2-stripe-plan.md](../docs/plans/backend/79-pr2-stripe-plan.md) §3.
 
 ## Try a booking over Kafka
 
@@ -136,12 +136,12 @@ message, so there is nothing to send again and the step for `UNKNOWN` below does
 Kafka (below), where the message is saved together with the payment or the request, so the joint test and the demo always run
 with Kafka.
 
-**With the local broker.** Our messages really go over Kafka, but until the fake PP (#118) is ready nobody answers them, not
-even the question for the price. So for now you can only watch them; `KafkaBookingTest` plays PP and shows the whole way.
+**With the local broker.** Our messages really go over Kafka, and the fake Provider Portal answers them
+([what it can do](../docs/setup/docker-guide.md#the-fake-provider-portal-118)).
 
-1. Start the data stores and the broker, in `infra/`:
+1. Start the data stores, the broker and the fake PP, in `infra/`:
    ```bash
-   docker compose --profile kafka up -d core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init kafka-local-init
+   docker compose --profile fake-pp up -d --build core-db review-shard-1 review-shard-2 auth-redis cache-redis object-store-init fake-pp
    ```
 2. Start the backend against it:
    ```powershell
@@ -192,8 +192,8 @@ WHERE operation = 'booking.cancel' AND status = 'FAILED'
                     WHERE order_id = '<order id>' AND kind = 'CANCEL' AND status = 'UNKNOWN');
 ```
 
-How it works: [117-pr3-booking-command-plan.md](../docs/backend/117-pr3-booking-command-plan.md) §3 and
-[120-booking-outcomes-plan.md](../docs/backend/120-booking-outcomes-plan.md).
+How it works: [117-pr3-booking-command-plan.md](../docs/plans/backend/117-pr3-booking-command-plan.md) §3 and
+[120-booking-outcomes-plan.md](../docs/plans/backend/120-booking-outcomes-plan.md).
 
 ## Build and test
 

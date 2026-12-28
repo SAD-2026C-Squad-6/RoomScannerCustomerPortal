@@ -17,7 +17,7 @@ short PR"). Java is shown as signatures only; the code comes with the backend sk
 |---|---|---|
 | **Premium module**: Premium status, buying the plan, activation after payment, the entitlement check other modules ask | Edward | ✅ all |
 | **Events** (in the Events & notifications module): regional event list, favourite / unfavourite, the favourites list | Edward | ✅ all |
-| Admin events: `POST /admin/events`, `PUT /admin/events/{eventId}` | not assigned yet | DTOs only (they share the `Event` shape); open question 1 |
+| Admin events: `POST /admin/events`, `PUT /admin/events/{eventId}` | Edward, built in #85 | DTOs only (they share the `Event` shape); open question 1 |
 | Payment: Stripe checkout and webhook, the Booking & payment API (`BookingPaymentApi.paySubscription`) Premium calls | Ngọc Tài | what Premium **needs** from it (§4.4); the interface itself is #33 |
 | The 2-month **Reminder scheduler** (M1 Events component, class `ReminderScheduler`: claim due favourites, send `event.favorited`) | Nhật Anh (#136); the Kafka sender is Edward's (#132) | what it **reads** (`notify_at`) and calls (§5.5) |
 | Notifications (inbox, push, Premium expiry email) | Nhật Anh (#35) | what Premium **needs** from it (§4.5) |
@@ -35,7 +35,7 @@ short PR"). Java is shown as signatures only; the code comes with the backend sk
    - **External DTOs** are what other modules see.
    - Entities never leave the repository layer and are never returned by a controller.
 4. **The customer comes from the token**, never from the request body or URL (`@AuthenticationPrincipal`). In the
-   dev profile, a fake signed-in user stands in until Security (#40) is built.
+   dev profile, a fake signed-in user stands in when no token is sent.
 5. **Errors** use the contract's `Error` shape `{ code, message, details[] }`, thrown as one `ApiException(status,
    code, message)` and turned into JSON by Request handling.
 6. **Java style:** DTOs are `record`s; money is the shared `Money(long amount, String currency)` record (minor
@@ -155,7 +155,7 @@ interface PremiumApi {
     // Called by Booking & payment when the checkout page expires unpaid → lastPurchase FAILED.
     void recordFailure(PremiumPaymentFailed payment);
 
-    // Tài's daily background job (open question 3, decided 13 Dec): PAID periods with ends_at <= now,
+    // The background job, every hour (#124; open question 3, decided 13 Dec): PAID periods with ends_at <= now,
     // expiry_notified_at null, and no later PAID period for the same customer (a renewal is not an expiry).
     List<ExpiredPeriod> claimExpiredPeriods(Instant now, int limit);
     void markExpiryNotified(UUID subscriptionId, Instant notifiedAt);
@@ -176,7 +176,7 @@ record ExpiredPeriod(UUID subscriptionId, UUID customerId, LocalDate activeTo) {
 ### 4.4 What Premium needs from Booking & payment: "Pay subscription" (#33)
 
 Card #33 (Ngọc Tài) defines it as the Booking & payment module's entry, named as on the M1 component diagram
-("Booking & payment API", line 15 "Pay subscription"; `docs/backend/33-payment-port.md`). What Premium needs from it:
+("Booking & payment API", line 15 "Pay subscription"; `docs/plans/backend/33-payment-port.md`). What Premium needs from it:
 
 ```java
 interface BookingPaymentApi {   // the Booking & payment module entry; Premium uses only this method
@@ -190,7 +190,7 @@ record PremiumCheckout(String checkoutUrl, Instant checkoutExpiresAt) {}
 - The same `purchaseKey` again must return the same open page (the idempotency rule of 5a).
 - The payment result comes back later through `PremiumApi.activate` / `recordFailure` (§4.3), never as the return
   value of `paySubscription`.
-- **Dev stub until #33 is built:** returns `checkoutUrl = {frontend}/premium/result` and, after a few seconds, calls
+- **Dev stub (removed when Premium was built, #84; the pretend payment is now in Booking & payment):** returns `checkoutUrl = {frontend}/premium/result` and, after a few seconds, calls
   `activate` itself, so the whole flow works locally (the same idea as the frontend mocks). The stub is a bean of the
   **dev profile only** (`@Profile("dev")`), so it can never grant Premium in the deployed build.
 
@@ -211,8 +211,8 @@ it at both calls: in `activate` (`PremiumPaymentSucceeded.subscriptionId`) and i
 (`ExpiredPeriod.subscriptionId`).
 
 **Decided 13 Dec (open question 3):** the SRS evidence for CP-SUB-S02 says "Expiry updates status/access and **sends
-configured emails**", so the expiry email is required. Ngọc Tài's daily background job (the same job runner as the
-2-month reminder) calls `PremiumApi.claimExpiredPeriods`, then `NotificationApi.notifyPremiumExpired`, then
+configured emails**", so the expiry email is required. A background job (#124, every hour)
+calls `PremiumApi.claimExpiredPeriods`, then `NotificationApi.notifyPremiumExpired`, then
 `markExpiryNotified`. It is sent **on the day Premium ends**; there is no earlier reminder. This needs one new column,
 `premium_subscription.expiry_notified_at timestamptz null` (data dictionary §6 and the ERD, so a restart never sends
 the email twice).
@@ -260,7 +260,7 @@ record EventResponse(
     Boolean isFavorite                // GET /events only; null in admin responses
 ) {}
 
-record PageResponse<T>(List<T> items, String nextCursor, Long total) {}   // the contract's Page shape (total may be null); not Spring Data's Page
+record EventPage(List<EventResponse> items, String nextCursor, Long total) {}   // the contract's Page shape (total is always null here); not Spring Data's Page
 
 // POST /events/{eventId}/favorite → 201 (200 when already a favourite)
 record FavoriteResponse(UUID favoriteId, UUID eventId, Instant favoritedAt, Instant notifyAt) {}
@@ -284,13 +284,13 @@ enum EventStatus { PUBLISHED, CANCELLED }
 
 ```java
 interface EventInternalApi {
-    PageResponse<EventResponse> listPublished(UUID customerId, String cityId, Instant from, String cursor);
-    PageResponse<EventResponse> listFavorites(UUID customerId, String cursor);
-    FavoriteResponse favorite(UUID customerId, UUID eventId);   // existing favourite → returned as is
+    EventPage listPublished(UUID customerId, String cityId, Instant from, String cursor);
+    EventPage listFavorites(UUID customerId, String cursor);
+    SavedFavorite favorite(UUID customerId, UUID eventId);      // the favourite, and whether it is new (201 or 200)
     void unfavorite(UUID customerId, UUID eventId);             // no favourite → still 204
 
     EventResponse create(UUID adminAccountId, CreateEventRequest request);
-    EventResponse update(UUID adminAccountId, UUID eventId, UpdateEventRequest request);
+    EventResponse update(UUID eventId, UpdateEventRequest request);
 }
 ```
 

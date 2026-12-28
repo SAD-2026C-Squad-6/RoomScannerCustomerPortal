@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Applies PP's news about a paid order (contract 7e) and tells the customer. Rules: docs/backend/120-booking-outcomes-plan.md
+ * Applies PP's news about a paid order (contract 7e) and tells the customer. Rules: docs/plans/backend/120-booking-outcomes-plan.md
  * §3. The booking and the money each keep PP's last version, because the two kinds of news arrive in no fixed order.
  */
 @Service

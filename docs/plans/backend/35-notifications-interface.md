@@ -93,7 +93,7 @@ enum BookingStatus { PENDING_APPROVAL, CONFIRMED, CANCELLED, REJECTED }
 enum PayoutStatus { PENDING, SUCCEEDED, FAILED }
 ```
 
-- The list uses the shared `PageResponse<NotificationView>` from #34 §5.1.
+- The list is a `NotificationPage` (`items`, `nextCursor`, `total`).
 - `NotificationView` is in `api/`, because the same object is sent by `GET /notifications` and by the socket (§5). A
   pushed notice and a listed notice can then never look different.
 - `Money`, `ProviderType` and `RoomType` are shared types with the codes of the contract.
@@ -103,7 +103,7 @@ enum PayoutStatus { PENDING, SUCCEEDED, FAILED }
 
 ```java
 interface NotificationInternalApi {
-    PageResponse<NotificationView> list(UUID customerId, boolean unreadOnly, String cursor);
+    NotificationPage list(UUID customerId, boolean unreadOnly, String cursor);
     void markRead(UUID customerId, UUID notificationId);
 }
 ```
@@ -233,7 +233,8 @@ enum EmailTemplate { BOOKING_CONFIRMED, PREMIUM_EXPIRED }
 - `MailtrapEmailSender` uses Spring Mail. Host, port, user and password come from environment variables, never from Git.
 - The address is read when the email is sent, through `AccountApi` (§8). It is not stored in our tables and never logged.
 - **No address:** the row is `FAILED` at once, because trying again doesn't help. **Account can't answer:** try again (§7).
-- **The activation email is not ours:** Account calls `EmailSender` itself and adds its own template (#40).
+- **The activation email:** Account puts it in our outbox through `ActivationQueueApi` (`ACCOUNT_ACTIVATION`, #159), and our worker sends it with
+  Account's own template.
 
 ---
 
