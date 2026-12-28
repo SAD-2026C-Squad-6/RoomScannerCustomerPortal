@@ -9,9 +9,10 @@ import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): live notices for a signed-in customer (Internal contract §9a.1). Use it once, in the layout.
 // It keeps the connection open, puts each new notice in the store, and gives back the ones to show as a toast.
-//   onSync()  reads the membership again and gives back whether that worked. Called after connecting, on return to
-//             this browser tab, and every 60 seconds while Premium is active. Must be the same function on every
-//             render: a new one would open a new connection.
+//   onSync(signal)  reads the membership again and gives back whether that worked. Once the signal is aborted, it must
+//                   not save its answer. Called after connecting, on return to this browser tab, and every 60 seconds
+//                   while Premium is active. Must be the same function on every render: a new one would open a new
+//                   connection.
 
 const MOST_TOASTS = 3
 const MOST_HELD = 100 // the server's queue is as long; anything older is in the inbox

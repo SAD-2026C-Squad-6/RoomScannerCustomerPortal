@@ -26,9 +26,9 @@ afterEach(() => {
   act(() => useAuthStore.getState().clearSession())
 })
 
-async function ask(reload) {
+async function ask(reload, signal) {
   const count = answers.length
-  const result = reload()
+  const result = reload(signal)
   await vi.waitFor(() => expect(answers).toHaveLength(count + 1))
   return { result }
 }
@@ -59,6 +59,20 @@ describe('useReloadMembership', () => {
     const { result } = await ask(hook.current)
     answers[0](null)
     expect(await result).toBe(false)
+    expect(isPremium()).toBe(true)
+  })
+
+  it('does not save the answer of a check that was stopped, but does save a newer one', async () => {
+    const { result: hook } = renderHook(() => useReloadMembership())
+    const check = new AbortController()
+    const stopped = await ask(hook.current, check.signal)
+    const newer = await ask(hook.current, new AbortController().signal)
+    check.abort()
+    answers[0]('PREMIUM')
+    await stopped.result
+    expect(isPremium()).toBe(false)
+    answers[1]('PREMIUM')
+    await newer.result
     expect(isPremium()).toBe(true)
   })
 

@@ -25,13 +25,18 @@ let checkingFor = null // the session (generation) of the check that is running,
 // Is a membership check running for this customer? Then the 60-second timer doesn't start another one.
 export const isCheckingMembership = () => checkingFor === useAuthStore.getState().generation
 
-// The answer of the check, or false when the time is over. An answer after that is ignored.
-function withTimeLimit(answer) {
+// The answer of the check, or false when the time is over. The signal then tells the check that its answer is too late and
+// must not be saved. Each check has its own signal, so a newer one goes on.
+function askWithTimeLimit(onSync) {
+  const check = new AbortController()
   let timer
   const timeIsOver = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(false), LONGEST_CHECK)
+    timer = setTimeout(() => {
+      check.abort()
+      resolve(false)
+    }, LONGEST_CHECK)
   })
-  return Promise.race([answer, timeIsOver]).finally(() => clearTimeout(timer))
+  return Promise.race([onSync(check.signal), timeIsOver]).finally(() => clearTimeout(timer))
 }
 
 // Runs the membership check (onSync) and remembers whether it worked. If not, the event notices and the old number on
@@ -42,7 +47,7 @@ export async function checkMembership(onSync) {
   const mine = ++latestCheck
   const { generation } = useAuthStore.getState()
   checkingFor = generation
-  const hasWorked = await withTimeLimit(onSync())
+  const hasWorked = await askWithTimeLimit(onSync)
   if (mine === latestCheck) checkingFor = null
   if (mine < latestAnswered) return
   latestAnswered = mine

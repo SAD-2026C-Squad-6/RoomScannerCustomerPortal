@@ -9,6 +9,7 @@ import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
+import { useReloadMembership } from '../../membership' // only in this test: the layout connects the two modules
 import { useLiveNotifications } from './useLiveNotifications'
 import { useNotifications } from './useNotifications'
 
@@ -569,6 +570,36 @@ describe('useLiveNotifications', () => {
           onSync.mockResolvedValue(true)
           await comeBackToTab()
           expect(storeIds().toSorted()).toEqual(['booking', 'event'])
+        })
+
+        // With the real membership check, because that one also saves the answer.
+        it.each(['STANDARD', 'PREMIUM'])('a late %s answer is not saved, and the bell keeps a newer booking', async (tier) => {
+          await startWithPremium()
+          let answer
+          server.use(
+            http.get('*/api/subscriptions/me', async () => {
+              const membershipTier = await new Promise((resolve) => (answer = resolve))
+              return HttpResponse.json({ membershipTier, activeTo: null })
+            }),
+          )
+          onSync.mockImplementation(renderHook(() => useReloadMembership()).result.current)
+          await pass(60)
+          await pass(10)
+          expect(bellNumber()).toBe(0)
+          push(notice('new-booking'))
+          expect(bellNumber()).toBe(1)
+
+          answer(tier)
+          await act(wait)
+          expect(bellNumber()).toBe(1)
+          expect(storeIds().toSorted()).toEqual(['booking', 'new-booking'])
+          expect(useMembershipStore.getState().isPremium).toBe(true) // as before the check
+
+          server.use(http.get('*/api/subscriptions/me', () => HttpResponse.json({ membershipTier: 'STANDARD', activeTo: null })))
+          answerInbox([], 3)
+          await comeBackToTab()
+          expect(useMembershipStore.getState().isPremium).toBe(false)
+          expect(bellNumber()).toBe(3)
         })
 
         it('go away on time, also when the customer keeps coming back to the tab', async () => {

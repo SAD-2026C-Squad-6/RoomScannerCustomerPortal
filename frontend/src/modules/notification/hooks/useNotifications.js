@@ -6,8 +6,9 @@ import { hasOldEvents, loadPage, noticesToShow } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): the inbox, page by page (`nextCursor` → loadMore() adds the next page).
-//   onSync()  reads the membership again and gives back whether that worked. Called each time the first page is loaded;
-//             event notices only show after a check that worked. Must be the same function on every render.
+//   onSync(signal)  reads the membership again and gives back whether that worked. Once the signal is aborted, it must
+//                   not save its answer. Called each time the first page is loaded; event notices only show after a check
+//                   that worked. Must be the same function on every render.
 // view: 'all' | 'unread'   status: 'loading' | 'success' | 'error'
 // The notices are in the shared notificationStore, because the bell and My bookings use them too. Only what this page
 // needs alone (loading, error, cursor) is kept here.

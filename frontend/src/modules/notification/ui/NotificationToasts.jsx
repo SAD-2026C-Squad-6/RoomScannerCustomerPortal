@@ -7,7 +7,7 @@ import { NOTICE_KINDS } from './notification-parts/noticeKinds'
 
 // Live notices at the top right (wireframe §09). The layout shows this component once: it also keeps the live connection.
 // A toast never marks its notice as read, not even when the customer closes it or follows its link.
-// onSync(): see useLiveNotifications.
+// onSync(signal): see useLiveNotifications.
 export function NotificationToasts({ onSync }) {
   const { toasts, closeToast } = useLiveNotifications({ onSync })
   return (
