@@ -1,5 +1,6 @@
 package com.roomscanner.cp.bookingpayment.repository;
 
+import com.roomscanner.cp.shared.partner.BookingOutcomes;
 import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
 import java.util.List;
 import java.util.Optional;
@@ -72,7 +73,7 @@ public class ReturnPayoutRepository {
                 INSERT INTO inbox_message (source_system, source_event_id, payload_hash, payload, status)
                 VALUES ('PP', :id, sha256(convert_to(:news, 'UTF8')), :news::jsonb, 'RECEIVED')
                 ON CONFLICT (source_system, source_event_id) DO UPDATE SET status = 'RECEIVED', processed_at = NULL""")
-                .param("id", outcomeId).param("news", newsJson).update();
+                .param("id", BookingOutcomes.inboxId(outcomeId)).param("news", newsJson).update();
     }
 
     /** As JSON, in the order PP sent them. */
@@ -92,6 +93,6 @@ public class ReturnPayoutRepository {
                    SET status = CASE WHEN :problem::text IS NULL THEN 'PROCESSED' ELSE 'QUARANTINED' END,
                        processed_at = CASE WHEN :problem::text IS NULL THEN now() END, last_error = :problem
                  WHERE source_system = 'PP' AND source_event_id = :id""")
-                .param("problem", problem).param("id", outcomeId).update();
+                .param("problem", problem).param("id", BookingOutcomes.inboxId(outcomeId)).update();
     }
 }

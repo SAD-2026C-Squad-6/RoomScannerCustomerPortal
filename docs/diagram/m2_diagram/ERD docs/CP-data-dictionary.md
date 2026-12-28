@@ -883,7 +883,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `source_system` | `text` | PK |  | 'PP' | 'GATEWAY' |
-| `source_event_id` | `text` | PK |  | PP outcomeId; a rating request: `rating:{messageId}`; a message set aside: `set-aside:{messageId}` |
+| `source_event_id` | `text` | PK |  | An outcome: `outcome:{outcomeId}`; a rating request: `rating:{messageId}`; a message set aside: `set-aside:{messageId}` |
 | `payload_hash` | `bytea` |  |  | same id + different hash → QUARANTINED |
 | `payload` | `jsonb` |  |  |  |
 | `status` | `text` |  |  | 'RECEIVED' | 'PROCESSED' | 'QUARANTINED' |

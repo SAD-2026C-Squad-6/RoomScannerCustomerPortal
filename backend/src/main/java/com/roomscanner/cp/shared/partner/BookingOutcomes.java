@@ -14,6 +14,14 @@ import java.util.UUID;
  */
 public interface BookingOutcomes {
 
+    /**
+     * Under which name an outcome is saved in {@code inbox_message}. PP chooses its ids freely and the same table has
+     * rows under names of our own ({@code set-aside:}, {@code rating:}), so PP's id never stands there without a prefix.
+     */
+    static String inboxId(String outcomeId) {
+        return "outcome:" + outcomeId;
+    }
+
     /** @return false when we don't have this order */
     boolean booking(BookingOutcome news);
 
