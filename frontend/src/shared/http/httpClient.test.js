@@ -303,6 +303,21 @@ describe('cookie session (#40)', () => {
     expect(refreshCalls).toBe(1)
   })
 
+  it('after 429, later requests get the time that is left, not the whole wait', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    server.use(
+      http.get(url('/private'), expired),
+      http.post(url('/auth/refresh'), () =>
+        HttpResponse.json({ code: 'AUTH_RATE_LIMITED', message: 'Busy' }, { status: 429, headers: { 'Retry-After': '60' } }),
+      ),
+    )
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ retryAfterSeconds: 60 })
+    vi.setSystemTime(Date.now() + 20_000)
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ code: 'AUTH_RATE_LIMITED', retryAfterSeconds: 40 })
+    vi.useRealTimers()
+  })
+
   it('does not refresh for a 401 that is not about an expired token', async () => {
     useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
     let refreshCalls = 0

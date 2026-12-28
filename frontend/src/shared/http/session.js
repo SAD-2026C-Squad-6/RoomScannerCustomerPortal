@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { API_BASE_URL, API_PATHS } from '../config/apiPaths'
 import { useAuthStore } from '../state/authStore'
-import { toApiError } from './ApiError'
+import { ApiError, toApiError } from './ApiError'
 
 // The browser session (#40, Internal contract §2): an HttpOnly refresh cookie plus a CSRF cookie.
 // Axios copies the XSRF-TOKEN cookie into the X-XSRF-TOKEN header by itself.
@@ -33,10 +33,45 @@ export function refreshOutcome(error) {
 // The session changed while the request was waiting: the request is not sent again under another account.
 export class StaleSessionError extends Error {}
 
+// The last refresh that was refused because the service was busy ('retry'). Until the customer does something, nothing
+// asks the busy service again: every caller gets the same error (contract §2).
+// It only counts for this session and this token: a new token or another session is never held back.
+let refused = null // { generation, accessToken, error, waitUntil }
+
+const isRefused = (generation) =>
+  refused?.generation === generation && refused.accessToken === useAuthStore.getState().accessToken
+
+function rememberRefusal(generation, error) {
+  const waitUntil = Date.now() + (error.retryAfterSeconds ?? 0) * 1000
+  refused = { generation, accessToken: useAuthStore.getState().accessToken, error, waitUntil }
+}
+
+// The same error, with the time that is left now.
+function refusedError() {
+  const { status, code, message, retryAfterSeconds } = refused.error
+  const secondsLeft = Math.max(0, Math.ceil((refused.waitUntil - Date.now()) / 1000))
+  return new ApiError({ status, code, message, retryAfterSeconds: retryAfterSeconds === null ? null : secondsLeft })
+}
+
+// For something the customer does by hand: the refusal they may try again after, or null while Retry-After still runs.
+// Give it to refreshNow as retryOf. If the service is busy again meanwhile, that is a new refusal and this one no longer fits.
+export const refusalToRetry = () => (refused && Date.now() >= refused.waitUntil ? refused : null)
+
 // One refresh from the cookie. Call it only inside the session queue.
-export async function refreshNow(generation) {
-  const { applyRefresh } = useAuthStore.getState()
+// The check for a busy service is here, where the refresh is sent, so a call that waited in the queue can't skip it.
+export async function refreshNow(generation, retryOf = null) {
   if (useAuthStore.getState().generation !== generation) throw new StaleSessionError()
+  if (isRefused(generation) && refused !== retryOf) throw refusedError()
+  try {
+    return await sendRefresh(generation)
+  } catch (error) {
+    if (refreshOutcome(error) === 'retry') rememberRefusal(generation, error)
+    throw error
+  }
+}
+
+async function sendRefresh(generation) {
+  const { applyRefresh } = useAuthStore.getState()
   // Plain axios, not httpClient: through httpClient a failed refresh could start another refresh.
   let response
   try {
@@ -56,14 +91,6 @@ export async function refreshNow(generation) {
   return response.data.accessToken
 }
 
-// The last refresh that was refused because the service was busy ('retry'). Until the customer does something, every
-// request and the live connection get the same error, so nothing asks the busy service again by itself (contract §2).
-// It only counts for this session and this token: a new token or another session is never held back.
-let refused = null // { generation, accessToken, error, waitUntil }
-
-const isRefused = (generation) =>
-  refused?.generation === generation && refused.accessToken === useAuthStore.getState().accessToken
-
 // A click on a link or a button, or the back button of the browser, allows one new try, but not before Retry-After is over.
 function allowNewTry(event) {
   if (event.type === 'click' && !event.target.closest('a, button')) return
@@ -75,18 +102,13 @@ window.addEventListener('popstate', allowNewTry)
 // Several requests can fail with 401 at the same moment; they all wait for one refresh of their session.
 let inFlight = null // { generation, promise }
 export function refreshOnce(generation) {
-  if (isRefused(generation)) return Promise.reject(refused.error)
   if (inFlight?.generation !== generation) {
     const flight = { generation }
     flight.promise = inSessionQueue(() => refreshNow(generation))
       .catch((error) => {
         if (error instanceof StaleSessionError) throw error
-        if (refreshOutcome(error) === 'retry') {
-          const waitUntil = Date.now() + (error.retryAfterSeconds ?? 0) * 1000
-          refused = { generation, accessToken: useAuthStore.getState().accessToken, error, waitUntil }
-        } else {
-          useAuthStore.getState().clearSessionIf(generation) // the customer has to sign in again
-        }
+        // Busy: the session is kept. Anything else: the customer has to sign in again.
+        if (refreshOutcome(error) !== 'retry') useAuthStore.getState().clearSessionIf(generation)
         throw error
       })
       .finally(() => {
@@ -100,6 +122,7 @@ export function refreshOnce(generation) {
 // On page load: is there still a session in the cookie? A 401 just means nobody is signed in.
 export function restoreSession() {
   const { generation, setRestoring } = useAuthStore.getState()
+  const retryOf = refusalToRetry() // "Try again" on the page
   setRestoring('pending')
   return inSessionQueue(async () => {
     try {
@@ -109,7 +132,7 @@ export function restoreSession() {
       return
     }
     try {
-      await refreshNow(generation)
+      await refreshNow(generation, retryOf)
       setRestoring('done')
     } catch (error) {
       setRestoring(refreshOutcome(toApiError(error)) === 'retry' ? 'failed' : 'done')

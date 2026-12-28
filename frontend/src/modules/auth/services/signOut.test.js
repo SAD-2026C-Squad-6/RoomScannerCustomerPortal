@@ -1,8 +1,9 @@
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOCK_ACCOUNTS, resetAuthMocks } from '../../../mocks/handlers/auth'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
+import { httpClient } from '../../../shared/http/httpClient'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { useBookingDraftStore } from '../../../shared/state/bookingDraftStore'
 import { authService } from './authService'
@@ -55,5 +56,52 @@ describe('signOut', () => {
     onRefresh(answer)
     await expect(signOut()).resolves.toBe(false)
     expect(useAuthStore.getState().signOut).toBe(expected)
+  })
+
+  // Another request found the token expired, and the service for a new one was busy (Internal contract §2).
+  describe('after a refresh was refused with 429 and a wait of 60 seconds', () => {
+    let refreshCalls
+    let isBusy
+
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ['Date'] }) // only the clock: answers still come in real time
+      await signInAs(MOCK_ACCOUNTS.expiredSession)
+      refreshCalls = 0
+      isBusy = true
+      server.use(
+        http.get(`${API_BASE_URL}/private`, () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED' }, { status: 401 })),
+      )
+      onRefresh(() => {
+        refreshCalls += 1
+        if (!isBusy) return undefined // the mock behind this one gives the new token
+        return HttpResponse.json({ code: 'AUTH_RATE_LIMITED' }, { status: 429, headers: { 'Retry-After': '60' } })
+      })
+    })
+    afterEach(() => vi.useRealTimers())
+    const otherRequest = () => httpClient.get('/private').catch((error) => error)
+
+    it('does not send a second refresh before the wait is over', async () => {
+      await otherRequest()
+      await expect(signOut()).resolves.toBe(false)
+      expect(refreshCalls).toBe(1)
+      expect(useAuthStore.getState().signOut).toBe('retry')
+    })
+
+    it('does not send a second refresh when it was waiting for the first one', async () => {
+      const first = otherRequest()
+      await vi.waitFor(() => expect(refreshCalls).toBe(1))
+      await expect(signOut()).resolves.toBe(false)
+      await first
+      expect(refreshCalls).toBe(1)
+      expect(useAuthStore.getState().signOut).toBe('retry')
+    })
+
+    it('sends one more when the wait is over, and signs out', async () => {
+      await otherRequest()
+      vi.setSystemTime(Date.now() + 60_000)
+      isBusy = false
+      await expect(signOut()).resolves.toBe(true)
+      expect(refreshCalls).toBe(2)
+    })
   })
 })
