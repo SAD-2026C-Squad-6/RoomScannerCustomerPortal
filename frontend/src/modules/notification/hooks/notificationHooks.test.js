@@ -243,6 +243,7 @@ describe('useMarkAsRead', () => {
     )
     const inbox = await openInbox()
     await waitFor(() => expect(bellNumber()).toBe(2))
+    server.use(http.get('*/api/notifications', () => HttpResponse.json({ items: [], nextCursor: null, total: 1 }))) // after it is read
     const { hook } = openButton()
     let saving
     act(() => {
@@ -267,6 +268,39 @@ describe('useMarkAsRead', () => {
     expect(ids(inbox)).toEqual([EVENT])
     await press(hook, BOOKING)
     expect(bellNumber()).toBe(1)
+  })
+
+  it('keeps the new number when an older count comes in after it', async () => {
+    await openInbox()
+    await waitFor(() => expect(bellNumber()).toBe(2))
+    const older = gate()
+    server.use(
+      http.get(
+        '*/api/notifications',
+        async () => {
+          await older.opened
+          return HttpResponse.json({ items: [], nextCursor: null, total: 2 }) // from before the notice was read
+        },
+        { once: true },
+      ),
+    )
+    const olderCount = refreshUnreadCount()
+    const { hook } = openButton()
+    await press(hook, BOOKING)
+    expect(bellNumber()).toBe(1)
+    older.open()
+    await act(() => olderCount)
+    await act(wait)
+    expect(bellNumber()).toBe(1)
+  })
+
+  it('asks for the number again, so it is right also when the list did not know every notice', async () => {
+    await openInbox()
+    await waitFor(() => expect(bellNumber()).toBe(2))
+    const { hook } = openButton()
+    server.use(http.get('*/api/notifications', () => HttpResponse.json({ items: [], nextCursor: null, total: 5 })))
+    await press(hook, BOOKING)
+    await waitFor(() => expect(bellNumber()).toBe(5))
   })
 
   it('reports a notice that is gone', async () => {
