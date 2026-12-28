@@ -337,11 +337,11 @@ their way, an older one never replaces a newer one.
 | No internet | Wait, and connect as soon as it is back |
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the tab | Reload the newest notices and the membership |
-| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, e.g. when the customer opens a page, then connect |
+| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. A new try needs a click on a link or button, or the back button, and after `429` also the end of `Retry-After` (`refreshOnce` in `session.js`, for all requests) |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
 | Premium ended | Take the event notices, the event toasts and the old unread number away, and ask for the unread number |
-| The membership check failed | Take the same away, but don't ask for the unread number: if the sign-in service was busy, that would ask it for a new token again. The event notices come back with the next check that works, the number the next time the bell asks (§5.2) |
+| The membership check failed | Take the same away, but don't ask for the unread number: it would still count the event notices that were just taken away. An unread number that was asked for before that moment is dropped too. The event notices come back with the next check that works, the number the next time the bell asks (§5.2) |
 | Sign out, or another account | Close the socket and the toasts, clear the store, ignore late answers from the old session. An open inbox starts again from the first page of the new customer |
 
 **Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML
