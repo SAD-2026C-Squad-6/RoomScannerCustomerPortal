@@ -173,6 +173,53 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(payouts()).containsExactly("bkg_t_1 po_t_1 SUCCEEDED - v4");
     }
 
+    /** A transfer is known by its number (7d). While one is on its way, news with another number can't be about it. */
+    @ParameterizedTest
+    @CsvSource({"PENDING,", "SUCCEEDED,", "FAILED, bank_error"})
+    void aSecondTransferIsSetAsideWhileTheFirstIsOnItsWay(String status, String failure) {
+        booked();
+        give(cancelled(2));
+        give(payout(3, "tr_A", "PENDING", null));
+        List<String> told = notices();
+
+        assertUnfit("returnPayout.payoutRef", payout(4, "tr_B", status, failure));
+
+        assertThat(payouts()).containsExactly("bkg_t_1 tr_A PENDING - v3");
+        assertThat(notices()).as("nobody hears about the second one").isEqualTo(told);
+
+        give(payout(5, "tr_A", "SUCCEEDED", null));
+        assertThat(payouts()).containsExactly("bkg_t_1 tr_A SUCCEEDED - v5");
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+    }
+
+    @Test
+    void aSecondTransferThatWaitedForTheBookingIsSetAsideToo(CapturedOutput log) {
+        pay();
+        give(payout(3, "tr_A", "PENDING", null));
+        PayoutOutcome second = payout(4, "tr_B", "SUCCEEDED", null);
+        give(second);
+
+        give(cancelled(2)); // names the booking, so both are looked at now
+
+        assertThat(payouts()).containsExactly("bkg_t_1 tr_A PENDING - v3");
+        assertThat(waiting()).containsExactly("PROCESSED v3", "QUARANTINED v4");
+        assertThat(notices()).noneMatch(notice -> notice.contains("Your money has been returned"));
+        assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(second.outcomeId()));
+    }
+
+    @Test
+    void aNewTransferMayStartAfterAFailedOne() {
+        booked();
+        give(cancelled(2));
+        give(payout(3, "tr_A", "PENDING", null));
+        give(payout(4, "tr_A", "FAILED", "bank_error"));
+        give(payout(5, "tr_B", "PENDING", null));
+        give(payout(6, "tr_B", "SUCCEEDED", null));
+
+        assertThat(payouts()).containsExactly("bkg_t_1 tr_A FAILED bank_error v4", "bkg_t_1 tr_B SUCCEEDED - v6");
+        assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+    }
+
     @Test
     void aRefusedOrderGetsItsMoneyBackWithoutABookingNumber() {
         pay();
@@ -880,7 +927,9 @@ class OutcomeServiceTest extends PaymentTestBase {
                 String.class, order);
     }
 
-    private static int errorsIn(CapturedOutput log) {
-        return (int) log.getOut().lines().filter(line -> line.contains(" ERROR ")).count();
+    /** Only the errors about this order: other test classes still run Kafka listeners that log their own. */
+    private int errorsIn(CapturedOutput log) {
+        return (int) log.getOut().lines().filter(line -> line.contains(" ERROR ") && line.contains(order.toString()))
+                .count();
     }
 }
