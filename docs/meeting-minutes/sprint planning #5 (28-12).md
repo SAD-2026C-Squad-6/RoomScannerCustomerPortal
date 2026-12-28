@@ -46,12 +46,12 @@ State of 28 Dec, evening. In this order; #152 and #154 are needed on `dev` for t
 
 | Card | PR | Waiting for | Then |
 |---|---|---|---|
-| #120 outcomes, cancelling, payouts (Tài) | #152 | Minh, for the last two fixes | merge before #154 |
-| #127 reviews in My Bookings (Tài) | #154 | Minh, for the last fix | merge after #152 |
+| #120 outcomes, cancelling, payouts (Tài) | #152 | Tài: one point from Minh, an empty transfer number in a payout message | merge before #154 |
+| #127 reviews in My Bookings (Tài) | #154 | #152; Minh has confirmed everything else | merge after #152 |
 | #132 event notices over Kafka (Edward) | #192 | Edward: one point from Tài's review, with `dev` merged in | merge after #154. #152 changes the same two classes (`BookingMessages`, `SavedRequests`) |
-| #130 live notices, pages (Nhật Anh) | #171, then #185 | Minh, for the last fixes; the conflict with #100 is solved | merge in this order |
-| #87 the button to send the activation email again (Edward) | #195 | Minh, for the last fixes | merge |
-| #87 profile follow-ups (Edward) | #197 | Minh, for the last fixes | merge |
+| #130 live notices, pages (Nhật Anh) | #171, then #185 | Nhật Anh: one new point from Minh on #171, two on #185 | merge in this order |
+| #87 the button to send the activation email again (Edward) | #195 | Edward: two new points from Minh, and a small one | merge |
+| #87 profile follow-ups (Edward) | #197 | Edward: two new points from Minh | merge |
 
 **Merged on 28 Dec, among others:** #101 and #190 (live notices, backend), #100 (Google sign-in; the card stays open for a real Google login), #176 (orders without names),
 #66 (Kafka topics), #183 (payment result page), #191 (phone login message), #194 (admin events page), #196 (payment follow-ups), #200 (look of the Google
@@ -85,7 +85,8 @@ Roles: **Assignee** = who does it · **Reviewer** = who checks it (never the sam
 | #2 | Two stand-ups a week with minutes (28 Dec – 3 Jan, and 4 – 6 Jan) | Tài | — | — | each week |
 | #13 | Sprint reviews and retros: the open one of Sprint 2, then Sprint 4 and Sprint 5 | Tài, Minh | — | — | Thu 31 Dec, Wed 6 Jan |
 
-**Everyone:** Docker evidence on your own cards in Staging (#87, #125, #129, #136, #137, #145, #161) by Mon 4 Jan. #134 has its evidence.
+**Everyone:** finish your own cards in Staging by Mon 4 Jan. No Docker evidence yet: #117 (Tài), #136 (Nhật Anh, after #132) and #145 (Edward). The rest of it after #152 and #154: #125 (Minh),
+#137 (Nhật Anh) and #161 (Tài). #87, #129 and #134 have theirs.
 
 ### Load
 
@@ -113,8 +114,8 @@ Details are in `docs/team-notes.md`. None of them blocks a merge. All by Mon 4 J
 
 - **Team 11:** their address, login and network access are still missing. Without them by Thu 31 Dec the joint test moves into this sprint, and
   the demo runs on the fake Provider Portal.
-- **Reviews wait on one person:** six open PRs need Minh (#152, #154, #171, #185, #195, #197). Everything after them waits too.
-- **Holidays and the lab test:** say which days you're away, so we can move a card early.
+- **Reviews wait on one person:** Minh reviews six of the seven open PRs (#152, #154, #171, #185, #195, #197). Minh looked at all six on 28 Dec, evening, so the authors go first now; each new fix needs Minh again.
+- **Holidays and the lab test:** say which days you're away, so we can move a card early. Nhật Anh is away on Tue 29 Dec and back on Wed 30 Dec, so #171 and #185 get their fixes from Wednesday on, one day before the joint test.
 - **Headless components change shared pages:** they are merged by Sat 2 Jan, so the UX checks see the final pages. Not merged by then: they stay out, and the
   frontend is shown at Medium, as planned.
 - **Google:** a real login needs keys. They work on `http://localhost:5173`, so this doesn't have to wait for an HTTPS address.
@@ -132,7 +133,7 @@ Details are in `docs/team-notes.md`. None of them blocks a merge. All by Mon 4 J
 | Edward | 1. #194 (#134) adds `GET /admin/events` to the contract, so it should merge before the contract freeze on Fri 1 Jan, 18:00, not on Sat 2 Jan | Merged on 28 Dec, so `GET /admin/events` is in the contract |
 | | 2. #192 (#132) will need `dev` merged in after #152 (conflicts in `BookingMessages` and `SavedRequests`); I fix it the same day #152 merges | Agreed. Please wait for #154 too: it merges right after #152, so `dev` only has to be merged in once |
 | | 3. #135: does "two business components" mean two business components built the headless way, or two business components that use the two common headless elements? | Two business components that are headless themselves. FE-U01 asks for headless parts in "at least two common UI elements from FE-M01 and two business components from FE-M02 that share templates or actions", so four in total. Example: the pop-up window and the "Load more" list as common elements, then the events list and My reviews, which share "Load more" |
-| Nhật Anh | _open_ | |
+| Nhật Anh | None, the plan is fine. Away on Tue 29 Dec, back on Wed 30 Dec | Noted under Risks |
 
 ## Next
 

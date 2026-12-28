@@ -94,7 +94,7 @@ Both are "related feature groups" (BE-M01). The container write-up gives the rea
 
 ### 2.4 WebSocket only in Request handling
 
-- **Choice:** the module never holds a socket. *Notification delivery* hands a saved notice to **Request handling** through the small interface `NotificationPusher`. Request handling owns `WS /ws/notifications` (draft PR #101).
+- **Choice:** the module never holds a socket. *Notification delivery* hands a saved notice to **Request handling** through the small interface `NotificationPusher`. Request handling owns `WS /ws/notifications` (PR #101, on `dev`).
 - **Why:**
   - one place handles socket sign-in and the customer's sessions: the browser proves its session within 5 seconds after the socket opens, and no token goes in the URL;
   - the module keeps no connection state;
