@@ -4,7 +4,7 @@ import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { checkMembership, hideEvents, maySee } from './eventAccess'
-import { loadPage } from './loadPage'
+import { loadPage, noticesToShow } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): live notices for a signed-in customer (Internal contract §9a.1). Use it once, in the layout.
@@ -64,7 +64,7 @@ export function useLiveNotifications({ onSync }) {
       held ??= []
       const [page] = await Promise.all([loadPage().catch(() => null), checkMembership(onSync)])
       if (!isCurrent() || mine !== latestLoad) return
-      if (page) useNotificationStore.getState().merge(page.items.filter(maySee))
+      if (page) useNotificationStore.getState().merge(noticesToShow(page))
       const waiting = held
       held = null
       waiting.forEach(show)

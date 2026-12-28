@@ -87,7 +87,7 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | Hook | **useUnreadCount** | The number on the bell (§5.2); **writes `notificationStore`** | NotificationBell |
 | Hook | **useLiveNotifications** | Opens the socket after sign in, puts live notices in the list (§5.3), closes it on sign out; **writes `notificationStore`** | NotificationToasts (mounted once) |
 | Helper | **eventAccess** | The membership check, and whether a notice may be shown (§5.3); **writes `notificationStore`** | useNotifications, useLiveNotifications |
-| Helper | **loadPage** | Loads one page of the inbox; leaves out the event notices if Premium ended meanwhile | useNotifications, useLiveNotifications |
+| Helper | **loadPage** | Loads one page of the inbox; leaves out its event notices if they were taken away meanwhile (§5.3) | useNotifications, useLiveNotifications |
 | Service | **notificationService** | The two notification calls | the hooks above |
 
 The connection itself is in `shared/socket/socketClient.js`. `AppLayout` gives `NotificationToasts`, and
@@ -324,6 +324,8 @@ their way, an older one never replaces a newer one.
 - The check runs after connecting, on return to the tab, and each time the inbox loads its first page.
 - When Premium ends or a check fails, the event notices that still wait are thrown away too, also if Premium starts again
   before the list is in. A fresh list can bring them back.
+- A list that was asked for before that moment never brings them back, also when it waited for the membership answer. This
+  is checked when the list goes into the store. Event notices from a newer list stay.
 
 **The toast** shows the label, title, text and link. An event toast also shows the hotels with their rating.
 - It closes after 8 s, with **Close**, or when its link is followed. It stays while the mouse or the keyboard focus is on
