@@ -16,7 +16,9 @@ This page puts the Kafka rules in one place and adds what our own backend does w
 note, the note counts.
 
 **Frozen** means: both teams build against these topics, keys, envelope and rules. A change needs both teams to agree in writing.
-If the other side can't ignore the change, `schemaVersion` goes up too (`"1.0"` → `"1.1"`). A new optional field doesn't need that.
+A new optional field needs no new `schemaVersion`. A change that the other side can't ignore gets the next main number (`"1.0"` →
+`"2.0"`), and both teams switch together. `"1.1"` would not be enough: our backend reads every version that starts with `1.`, so an
+older one would still take the message.
 
 ---
 
@@ -168,9 +170,12 @@ The backend reads all of them from the environment (`cp.kafka.*` in `application
 | `booking.quote.create` | `correlationId` (there is no order yet) |
 | `booking.eligibility.get` | `bookingRef` |
 | `event.favorited`, `event.notification` | `eventId` |
-| `rating.stats.get` for one provider | `providerId` |
-| `rating.stats.get` for several providers | `correlationId` |
+| `rating.stats.get` with `providerId` | that `providerId` |
+| `rating.stats.get` with the list `providerIds`, also when it has only one ID | `correlationId` |
 | `catalogue.*`, and every other answer on `pp.responses` and `cp.responses` | `correlationId` |
+
+**Ratings:** the field decides, not the number of providers. An event in a city with one matching provider still sends a list with one
+ID, so its key is the `correlationId`.
 
 **Order.** A key keeps the order inside one topic only. An outcome and a payout are on different topics, so they can arrive in either
 order. Each order has one version counter, and we keep the last number of the booking part and of the payout part separately. For
@@ -210,7 +215,14 @@ Team 11's broker allows exactly this for each login:
 | **Questions:** cities, search, rooms, quote, review check, ratings | Dropped, and a late answer is ignored. Asking again is a new request with new IDs |
 | **Changes:** booking, cancel, outcome, payout, event request | Kept, and sent again every **60 s** for up to **one hour** |
 
-After the hour, a person from each team settles it. Until then a booking stays `UNKNOWN`. We never book or charge again with new IDs.
+After the hour, a person from each team settles it. We never book or charge again with new IDs. **Our order in the meantime:**
+
+| Status | When | Customer sees |
+|---|---|---|
+| `SENT` | From the first send, during all resends | `AWAITING_PP` |
+| `UNKNOWN` | After the last send, or after an answer we can't use. A person checks it | `AWAITING_PP` |
+
+A correct answer that comes late is accepted in both. So a test of the resends must expect `SENT`, not `UNKNOWN`.
 
 - **Our hour is counted in sends** (64 in all), not by the clock. It pauses while our backend is off, so we don't give up on a paid
   booking just because we restarted.
@@ -227,7 +239,7 @@ same way with #132.
 
 | What is repeated | What the receiver does |
 |---|---|
-| A quote, booking, cancel or event request | Team 11 sends its saved answer |
+| A quote, booking, cancel or event request | Team 11 sends its saved answer. While it still works on an event request, it has none yet and ignores the repeat |
 | Cities, search, rooms, review check | Team 11 runs it again, with current prices and rooms and the same `correlationId` |
 | A rating request | We send our **first** answer again, also when it was an error. For new numbers, Team 11 asks with new IDs |
 | An outcome or payout with the same `outcomeId` and the same data | We answer `recorded: true, duplicate: true`. The first time it was `duplicate: false`. Both mean "stop sending" |
@@ -238,14 +250,15 @@ same way with #132.
 
 | Row | Saved under |
 |---|---|
-| An outcome or payout that we used | its `outcomeId` |
+| An outcome or payout that we used, or that waits for its booking | `outcome:<outcomeId>` (**pending:** comes with PR #152) |
 | A rating request, with the exact answer we sent | `rating:<messageId>` |
 | A message we can't use, set aside for a person | `set-aside:<messageId>` |
 
 - We save first and answer afterwards. If our backend stops in between, the resend gets the saved answer.
 - **We never delete these rows**, so a very late resend is still recognised after the 7 days. (Resends of up to an hour can stay on the
   broker for another 7 days.)
-- A message that is set aside never replaces the first one, and its ID can still come again with correct data.
+- A message that is set aside never replaces the first one, and its ID can still come again with correct data. That is why every row
+  has a prefix: Team 11 chooses its IDs freely, and one of them could look like a name of ours.
 - **New rating numbers:** a new rating request reads the provider's version number on the review shard first, then the cache under that
   version. So an old cached number is never sent to a new request (rating read plan, #36 §4).
 
@@ -285,8 +298,8 @@ All fields and rules: [External contract](../../api-contract/Team12_API_Contract
 
 **Still open with Team 11** (part 10 of the [agreements note](../../team11-agreements.md#10-still-open)):
 
-- from their Booking service: the names and dates in a quote answer (question 1), booking outcomes and payouts only over Kafka
-  (question 4), which fields come back when a customer may not review (question 5), and every field in the two outcome messages
+- from their Booking service: `providerName`, `roomName`, `roomType` and `images` in a quote answer (question 1), booking
+  outcomes and payouts only over Kafka (question 4), which fields come back when a customer may not review (question 5), and every field in the two outcome messages
   (question 6). Their Catalogue service already said yes to no REST;
 - access to their Tailscale network, the broker's address, our login, the certificate for TLS, and who can restart the broker.
 
@@ -317,7 +330,7 @@ the hosting plan §6.
   example has `ok` and `error` (lock 2, #116).
 - [x] Agreement in plain words for Team 11: `team11-agreements.md` (26 Dec).
 - [x] Hosting record with Team 11's answers (#38 §8, PR #98).
-- [x] Backend: settings and start-up checks, `cp.events`, saved requests and resends (#117), rating answers (#125).
-- [ ] Outcomes, payouts and cancelling: PR #152. Event requests: #132.
+- [x] Backend: settings and start-up checks, `cp.events`, saved requests and resends (#117), rating answers (#126, PR #155).
+- [ ] Outcomes, payouts and cancelling: PR #152. The review check (`booking.eligibility.get`): PR #154. Event requests: #132.
 - [x] Data dictionary §11: a booking message is saved only in `kafka_request`, not also in `core_outbox` (28 Dec).
 - [ ] The joint test (§10), and the contact who can restart the broker (Tài and Minh, #139).
