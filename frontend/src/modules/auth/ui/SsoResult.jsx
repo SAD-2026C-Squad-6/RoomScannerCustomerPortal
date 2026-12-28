@@ -27,7 +27,7 @@ export function SsoResult() {
         <>
           <FormBanner>{result.message}</FormBanner>
           {result.action === 'open' && (
-            <Link reloadDocument to={ROUTES.home} className="font-semibold text-primary">Open RoomScanner</Link>
+            <Link reloadDocument to={ROUTES.home} className="font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">Open RoomScanner</Link>
           )}
           {result.action === 'google' && <GoogleButton />}
           {result.action === 'retry' && (
@@ -35,7 +35,7 @@ export function SsoResult() {
               {secondsLeft > 0 ? `Try again in ${secondsLeft}s` : 'Try again'}
             </Button>
           )}
-          {result.action !== 'google' && <Link to={ROUTES.login} className="font-semibold text-primary">Sign in</Link>}
+          {result.action !== 'google' && <Link to={ROUTES.login} className="font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">Sign in</Link>}
         </>
       )}
       {view === 'restoreFailed' && <SessionRetry />}
@@ -44,7 +44,7 @@ export function SsoResult() {
           <p className="m-0">{`You are signed in${email ? ` as ${email}` : ''}. Sign out and continue with Google?`}</p>
           <div className="flex flex-wrap items-center gap-4">
             <Button onClick={switchAccount}>Sign out and continue</Button>
-            <Link to={ROUTES.home} className="font-semibold text-primary">Cancel</Link>
+            <Link to={ROUTES.home} className="font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">Cancel</Link>
           </div>
         </>
       )}

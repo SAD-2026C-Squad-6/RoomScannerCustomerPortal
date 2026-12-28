@@ -56,7 +56,7 @@ export function LoginForm() {
         <OrDivider />
         <GoogleButton />
         <p className="m-0 text-sm">
-          New to RoomScanner? <Link to={ROUTES.register} className="font-semibold text-primary">Create account</Link>
+          New to RoomScanner? <Link to={ROUTES.register} className="font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">Create account</Link>
         </p>
       </form>
     </AuthShell>

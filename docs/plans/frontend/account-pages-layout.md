@@ -273,7 +273,7 @@ All messages below are shown in the red banner (**FormBanner**), like the errors
 | Service | **profileService** | `getMe`, `updateMe`, `uploadAvatar` |
 
 The side panel's membership box is **`MembershipCard`** from the **Membership** module (exists): "Standard" or "Premium,
-valid until [date]"; **Upgrade to Premium** → `/premium`. `ProfilePage` puts it next to `ProfileForm` and
+valid until [date]"; for a Standard member a gold box with what Premium adds and the gold **Upgrade to Premium** button → `/premium` (the one thing to do there). `ProfilePage` puts it next to `ProfileForm` and
 `AvatarUpload` (two columns, like `RoomDetailPage`), so the Profile module never imports Membership and never calls
 `GET /subscriptions/me`.
 
