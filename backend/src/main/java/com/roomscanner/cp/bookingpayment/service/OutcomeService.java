@@ -259,6 +259,10 @@ class OutcomeService implements BookingOutcomes {
                 "returnPayout.status", "can't change: the money is already returned");
         check(before == null || !"SUCCEEDED".equals(before.status()) || before.amount() == payout.amount().amount(),
                 "returnPayout.amount", "can't change: the money is already returned");
+        // A transfer is known by its number (7d). While one is on its way, another number can't be about it.
+        check(before == null || !"PENDING".equals(before.status()) || before.payoutRef() == null
+                        || payout.payoutRef() == null || before.payoutRef().equals(payout.payoutRef()),
+                "returnPayout.payoutRef", "can't change: the first transfer is still on its way");
         check(payout.payoutRef() == null || !payouts.isRefTaken(payout.payoutRef(), same ? before.returnPayoutId() : null),
                 "returnPayout.payoutRef", "belongs to another payout");
         if (same) {
