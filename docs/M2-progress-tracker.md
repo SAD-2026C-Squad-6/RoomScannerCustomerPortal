@@ -58,7 +58,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 
 | Module | Plan | Mocks | Pages | Real backend | Mobile + desktop | Docker | Cards |
 |---|---|---|---|---|---|---|---|
-| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | ✓ #87 | ✓ #87 | … [#87](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/87#issuecomment-8119363088); the phone login message is fixed (PR #191) | S3 #87 · S4 theme and polish #145 ✓ (PRs #146, #165, #166, #174, #184), homepage #144 ✓ (PR #147) |
+| Layout and app shell | ✓ #44 | ✓ #27 (MSW set up) | ✓ #87 | ✓ #87 | ✓ #87 | … [#87](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/87#issuecomment-8119363088); the phone login message is fixed (PR #191) | S3 #87 · S4 theme and polish #145 ✓ (PRs #146, #165, #166, #174, #184; #201 and #202 in review), homepage #144 ✓ (PR #147) |
 | `auth`: register, activate, login | ✓ #44 | ✓ #44 (every account flow, Google tickets) | ✓ #87 (cookie + CSRF sessions) | ✓ #87 (register, activate, sign in, lock; phone login message ✓ PR #191) | ✓ #87 | … [#87](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/87#issuecomment-8119363088); still to come: the resend button (PR #195) and a real Google login | S3 #87 · S4 Google sign-in #128 ✓ ([PR #100](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/100), 28 Dec) |
 | `profile` | ✓ #44 | ✓ #44 | ✓ #87 | ✓ #87 | ✓ #87 | ✓ [#87](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/87#issuecomment-8119363088) | S3 #87 |
 | `search` | ✓ #45 | ✓ #45 | ✓ #89 | ✓ #89 | ✓ #89 | ✓ [#89](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/89#issuecomment-8115318723) | ✓ S3 #89 |
@@ -121,8 +121,9 @@ is still open, with its card.
 
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec and, for their Catalogue side, 28 Dec. Still needed: the broker
   address, access to their Tailscale network, logins and test slot (#139), three answers of their Booking side (names in the quote, no REST for outcomes, every field in a refused review check), and their contract draft before Fri 1 Jan.
-- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. **28 Dec: Minh checked #176, #152, #154, #66, #171 and #185 again.** #176 and #66 are merged. **In the evening Minh looked at all six open PRs,** so they are with their authors now: #152 (Tài, one point; #154 has the same one through #152), #171 and #185 (Nhật Anh, away on Tue 29 Dec), #195 and #197 (Edward). Still open with Minh: the feedback in the Sprint 5 plan.
+- **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. **28 Dec: Minh checked #176, #152, #154, #66, #171 and #185 again.** #176 and #66 are merged. **In the evening Minh looked at all six open PRs,** and Tài fixed the one point on #152 the same evening. **#152 and #154 wait for Minh again,** then the feedback in the Sprint 5 plan. With their authors: #171 and #185 (Nhật Anh, away on Tue 29 Dec), #195 and #197 (Edward).
 - **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156, #155, #173, #174, #175, #177, #178, #179, #180 and #172. #159, #181, #182, #184, #187, #188, #189, #101, #193, #66, #176, #100, #191, #183, #190, #198, #194, #196, #200 and #199 followed on 28 Dec.
+- **Tài and Nhật Anh:** review Edward's two new PRs for #145, #201 (phone calling codes) and #202 (UI review), opened 28 Dec.
 - **Edward (28 Dec):** Minh's new points on #195 and #197, Tài's one point on #192 (event notices), and Nhật Anh's three small points on the admin page (#194, merged).
 - **Still to come in Sprint 4:** booking outcomes, cancellation and payouts (PR #152), event suggestions (#132, PR #192), live
   notices in the browser (#171, #185): see the contribution tracker §3 "Sprint 4".

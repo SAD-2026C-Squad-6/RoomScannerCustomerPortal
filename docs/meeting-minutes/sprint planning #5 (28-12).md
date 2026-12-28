@@ -46,12 +46,13 @@ State of 28 Dec, evening. In this order; #152 and #154 are needed on `dev` for t
 
 | Card | PR | Waiting for | Then |
 |---|---|---|---|
-| #120 outcomes, cancelling, payouts (Tài) | #152 | Tài: one point from Minh, an empty transfer number in a payout message | merge before #154 |
-| #127 reviews in My Bookings (Tài) | #154 | #152; Minh has confirmed everything else | merge after #152 |
+| #120 outcomes, cancelling, payouts (Tài) | #152 | Minh, for the last fix (an empty transfer number in a payout message) | merge before #154 |
+| #127 reviews in My Bookings (Tài) | #154 | Minh: it takes over the last fix of #152, everything else is confirmed | merge after #152 |
 | #132 event notices over Kafka (Edward) | #192 | Edward: one point from Tài's review, with `dev` merged in | merge after #154. #152 changes the same two classes (`BookingMessages`, `SavedRequests`) |
 | #130 live notices, pages (Nhật Anh) | #171, then #185 | Nhật Anh: one new point from Minh on #171, two on #185 | merge in this order |
 | #87 the button to send the activation email again (Edward) | #195 | Edward: two new points from Minh, and a small one | merge |
 | #87 profile follow-ups (Edward) | #197 | Edward: two new points from Minh | merge |
+| #145 phone calling codes, and a UI review (Edward) | #201, #202 | Tài and Nhật Anh, for the first review | merge |
 
 **Merged on 28 Dec, among others:** #101 and #190 (live notices, backend), #100 (Google sign-in; the card stays open for a real Google login), #176 (orders without names),
 #66 (Kafka topics), #183 (payment result page), #191 (phone login message), #194 (admin events page), #196 (payment follow-ups), #200 (look of the Google
@@ -114,7 +115,7 @@ Details are in `docs/team-notes.md`. None of them blocks a merge. All by Mon 4 J
 
 - **Team 11:** their address, login and network access are still missing. Without them by Thu 31 Dec the joint test moves into this sprint, and
   the demo runs on the fake Provider Portal.
-- **Reviews wait on one person:** Minh reviews six of the seven open PRs (#152, #154, #171, #185, #195, #197). Minh looked at all six on 28 Dec, evening, so the authors go first now; each new fix needs Minh again.
+- **Reviews wait on one person:** Minh reviews six of the nine open PRs (#152, #154, #171, #185, #195, #197). #152 and #154 are ready for Minh and go first, because the joint test needs them. The other four wait for their authors.
 - **Holidays and the lab test:** say which days you're away, so we can move a card early. Nhật Anh is away on Tue 29 Dec and back on Wed 30 Dec, so #171 and #185 get their fixes from Wednesday on, one day before the joint test.
 - **Headless components change shared pages:** they are merged by Sat 2 Jan, so the UX checks see the final pages. Not merged by then: they stay out, and the
   frontend is shown at Medium, as planned.
