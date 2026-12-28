@@ -17,6 +17,10 @@ export function hideEvents() {
 }
 
 let latestCheck = 0
+let checkingFor = null // the session (generation) of the check that is running, or null
+
+// Is a membership check running for this customer? Then the 60-second timer doesn't start another one.
+export const isCheckingMembership = () => checkingFor === useAuthStore.getState().generation
 
 // Runs the membership check (onSync) and remembers whether it worked. If not, the event notices and the old number on
 // the bell go away. The number is not asked again here: it would still count the event notices that we just took away.
@@ -24,8 +28,11 @@ let latestCheck = 0
 export async function checkMembership(onSync) {
   const mine = ++latestCheck
   const { generation } = useAuthStore.getState()
+  checkingFor = generation
   const hasWorked = await onSync()
-  if (mine !== latestCheck || useAuthStore.getState().generation !== generation) return
+  if (mine !== latestCheck) return
+  checkingFor = null
+  if (useAuthStore.getState().generation !== generation) return
   useNotificationStore.getState().setMembershipKnown(hasWorked)
   if (!hasWorked) useNotificationStore.getState().removeEvents()
 }

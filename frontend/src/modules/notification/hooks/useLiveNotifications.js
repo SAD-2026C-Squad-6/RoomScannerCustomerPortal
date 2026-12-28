@@ -3,7 +3,7 @@ import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
-import { checkMembership, hideEvents, maySee } from './eventAccess'
+import { checkMembership, hideEvents, isCheckingMembership, maySee } from './eventAccess'
 import { loadPage } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
@@ -73,13 +73,14 @@ export function useLiveNotifications({ onSync }) {
       if (waiting.length > 0) refreshUnreadCount()
     }
 
-    // Premium can end while the page stays open. Only the membership is read, not the inbox. When it says that Premium has
-    // ended, stopWatchingPremium below takes the event notices away. After a failed check the timer pauses, so it never
-    // asks a busy service again and again: the next check comes after connecting, on return to the tab, or from the inbox.
+    // Premium can end while the page stays open. Only the membership is read, not the inbox, and a slow inbox doesn't
+    // hold it back. When it says that Premium has ended, stopWatchingPremium below takes the event notices away. After a
+    // failed check the timer pauses, so it never asks a busy service again and again: the next check comes after
+    // connecting, on return to the tab, or from the inbox.
     const checkPremium = () => {
       const { isMembershipKnown } = useNotificationStore.getState()
       if (!isMembershipKnown || !useMembershipStore.getState().isPremium) return
-      if (document.visibilityState === 'visible' && !held) checkMembership(onSync) // held: loadNewest is checking already
+      if (document.visibilityState === 'visible' && !isCheckingMembership()) checkMembership(onSync)
     }
     const timer = setInterval(checkPremium, CHECK_EVERY)
 

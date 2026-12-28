@@ -461,13 +461,101 @@ describe('useLiveNotifications', () => {
         expect(onSync).toHaveBeenCalledTimes(2) // after connecting, and by the timer
       })
 
+      it('go away on time when Premium ends, also while the inbox is still loading', async () => {
+        const hook = await startWithPremium()
+        let answerInboxLate
+        server.use(
+          http.get('*/api/notifications', async ({ request }) => {
+            if (new URL(request.url).searchParams.has('unreadOnly')) return HttpResponse.json({ items: [], nextCursor: null, total: 1 })
+            await new Promise((resolve) => (answerInboxLate = resolve))
+            return HttpResponse.json({ items: [notice('event', 'EVENT'), notice('booking')], nextCursor: null, total: 2 })
+          }),
+        )
+        await comeBackToTab() // the check says Premium at once, the inbox doesn't answer
+        expect(storeIds()).toEqual(['event', 'booking'])
+        onSync.mockImplementation(async () => {
+          setPremium(false)
+          return true
+        })
+        await pass(60)
+        expect(storeIds()).toEqual(['booking'])
+        expect(toastIds(hook)).toEqual(['booking'])
+        answerInboxLate()
+        await act(wait)
+        expect(storeIds()).toEqual(['booking'])
+      })
+
+      it('are not checked again while a check is still running, but another customer is', async () => {
+        await startWithPremium()
+        onSync.mockClear()
+        const answers = []
+        onSync.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+        await pass(180)
+        expect(onSync).toHaveBeenCalledTimes(1)
+        await act(async () => answers[0](true))
+        await pass(60)
+        expect(onSync).toHaveBeenCalledTimes(2) // it goes on after the answer
+
+        signIn('another-customer') // the check of the customer before is still running
+        setPremium(true)
+        act(() => useNotificationStore.getState().setMembershipKnown(true))
+        await pass(60)
+        expect(onSync).toHaveBeenCalledTimes(3)
+      })
+
+      it.each([
+        [429, 'AUTH_RATE_LIMITED'],
+        [503, 'AUTH_DEPENDENCY_UNAVAILABLE'],
+      ])('ask a busy sign-in service only once, also when the connection comes back after that (%i)', async (status, code) => {
+        const sockets = []
+        vi.stubGlobal('WebSocket', class {
+          constructor() {
+            sockets.push(this)
+          }
+          send() {}
+          close() {}
+        })
+        connectNotificationSocket.mockImplementation(realConnect)
+        answerInbox([], 0)
+        setPremium(true)
+        start()
+        act(() => {
+          sockets[0].onopen()
+          sockets[0].onmessage({ data: '{"type":"auth.ok"}' })
+        })
+        await act(wait)
+
+        let asked = 0
+        const expired = () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, { status: 401 })
+        server.use(
+          http.get('*/api/subscriptions/me', expired),
+          http.post('*/api/auth/refresh', () => {
+            asked += 1
+            return HttpResponse.json({ code, message: 'Busy' }, { status, headers: { 'Retry-After': '60' } })
+          }),
+        )
+        onSync.mockImplementation(() => httpClient.get('/subscriptions/me').then(() => true, () => false)) // like the real check
+        act(() => sockets[0].onclose({ code: 1006 })) // the connection drops, and comes back after about 1 second
+        await pass(60)
+        expect(asked).toBe(1)
+        await vi.waitFor(() => expect(sockets).toHaveLength(2), { timeout: 2000 })
+        act(() => {
+          sockets[1].onopen()
+          sockets[1].onclose({ code: 4401 })
+        })
+        await act(wait)
+        expect(asked).toBe(1)
+        vi.unstubAllGlobals()
+      })
+
       it('checks only the membership, not the inbox', async () => {
         await startWithPremium()
         await act(wait) // the two live notices still ask for the bell's number
         const asked = vi.fn()
         server.use(http.get('*/api/notifications', asked))
         onSync.mockClear()
-        await pass(120)
+        await pass(60)
+        await pass(60)
         expect(onSync).toHaveBeenCalledTimes(2)
         expect(asked).not.toHaveBeenCalled()
       })
