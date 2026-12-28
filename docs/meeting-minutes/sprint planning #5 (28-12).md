@@ -131,7 +131,9 @@ Details are in `docs/team-notes.md`. None of them blocks a merge. All by Mon 4 J
 | Who | Point | What we did |
 |---|---|---|
 | Kiếm Minh | _open_ | |
-| Edward | _open_ | |
+| Edward | 1. #194 (#134) adds `GET /admin/events` to the contract, so it should merge before the contract freeze on Fri 1 Jan, 18:00, not on Sat 2 Jan | |
+| | 2. #192 (#132) will need `dev` merged in after #152 (conflicts in `BookingMessages` and `SavedRequests`); I fix it the same day #152 merges | |
+| | 3. #135: does "two business components" mean two business components built the headless way, or two business components that use the two common headless elements? | |
 | Nhật Anh | _open_ | |
 
 ## Next
