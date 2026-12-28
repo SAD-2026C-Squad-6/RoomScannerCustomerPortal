@@ -624,7 +624,7 @@ Startup sequence is GET `/auth/csrf`, then one POST `/auth/refresh`. A **refresh
 
 **Protocol · direction:** REST GET · `[Internal]`, public, `Cache-Control: no-store`.
 **Purpose:** force issuance of the CSRF cookie before browser writes; this does not sign in a user.
-See the [#40 security plan](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/dev/docs/security/40-security-plan.md) for decisions S1 and S5 on session credentials and the same-origin proxy.
+See the [#40 security plan](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/dev/docs/plans/security/40-security-plan.md) for decisions S1 and S5 on session credentials and the same-origin proxy.
 
 ```jsonc
 // Response 200
@@ -2050,7 +2050,7 @@ use this path: it asks over Kafka with `rating.stats.get` (External §6b).
   before looking up aggregates in Cache Redis (`rating:{provider_id}:{statistics_version}`, 60 s TTL).
   Read requested comments and compute any missing aggregates on that same snapshot. Exclude archived reviews.
 - If Redis is unavailable, compute on the shard. If the shard is unavailable, or the stored data can't be trusted, the response is `503 REVIEW_READ_UNAVAILABLE`
-  even if an earlier result is cached. See [the rating read plan](../../review/36-rating-read-plan.md) for CP-RATING-U02 and CP-RATING-S04.
+  even if an earlier result is cached. See [the rating read plan](../../plans/review/36-rating-read-plan.md) for CP-RATING-U02 and CP-RATING-S04.
 - The response shape is the one agreed with PP and does not change for this caller. If the provider page ever needs
   more per review (for example each review's subcategory stars), that goes in a separate internal endpoint, not here.
 

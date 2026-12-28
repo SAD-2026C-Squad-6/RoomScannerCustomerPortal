@@ -10,6 +10,7 @@ RoomScannerCustomerPortal/
 ├─ backend/    Spring Boot modular monolith (Maven + Java 25), one package per module
 ├─ infra/      Compose for the apps and data stores, seed-data scripts
 ├─ docs/       design documents, API contract, meeting minutes, viva notes
+│  └─ plans/   one folder per area: backend, frontend, data, infra, review, security
 └─ .github/    CI workflows
 ```
 

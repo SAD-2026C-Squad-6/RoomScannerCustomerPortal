@@ -370,7 +370,7 @@ The only sign-in call with its own recovery is [logout](#ep-logout).
 
 ### <a id="ep-csrf"></a>`GET /auth/csrf`: CSRF cookie
 
-**REST** · no sign-in · decisions S1 and S5 in the [security plan](../security/40-security-plan.md)
+**REST** · no sign-in · decisions S1 and S5 in the [security plan](../plans/security/40-security-plan.md)
 
 Sets the CSRF cookie before the first write. It doesn't sign anyone in.
 
@@ -1143,7 +1143,7 @@ over Kafka ([6b](Team12_API_Contract_External.md#ep-rating-stats)).
   the same snapshot. Archived reviews don't count.
 - **When something is down:** without Redis, CP calculates on the shard. If the shard is down or its data can't be
   trusted → `503 REVIEW_READ_UNAVAILABLE`, even if an older result is in the cache. Details:
-  [rating read plan](../review/36-rating-read-plan.md).
+  [rating read plan](../plans/review/36-rating-read-plan.md).
 - The response stays as agreed with PP. If the page needs more per review, that becomes a separate internal endpoint.
 
 ---

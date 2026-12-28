@@ -1,11 +1,11 @@
 # Fake Provider Portal (fake PP) responder: plan (#39)
 
 **Card:** #39 · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Built in:** Sprint 3 (15 – 21 Dec)
-**Builds on:** `docs/infra/37-kafka-topics-freeze.md` (topics, envelope, keys, resends, permissions) and
-`docs/infra/38-kafka-hosting-plan.md` §4 and §6 (isolation rules). Message bodies: `docs/api-contract/Team12_API_Contract_External.md` §4–§7.
+**Builds on:** `docs/plans/infra/37-kafka-topics-freeze.md` (topics, envelope, keys, resends, permissions) and
+`docs/plans/infra/38-kafka-hosting-plan.md` §4 and §6 (isolation rules). Message bodies: `docs/api-contract/Team12_API_Contract_External.md` §4–§7.
 
 > **Built (28 Dec).** This page is the plan, kept to explain why the fake works this way. **To use it, read the
-> [Docker guide](../setup/docker-guide.md#the-fake-provider-portal-118).** Corrected on 28 Dec where the built app differs.
+> [Docker guide](../../setup/docker-guide.md#the-fake-provider-portal-118).** Corrected on 28 Dec where the built app differs.
 
 **Why:** Team 11's broker is only reachable at the joint test and the demo, so each of us develops against a local one;
 real messages with Team 11 wait for the joint test (by Thu 31 Dec). Our Kafka code (Partner
@@ -296,7 +296,7 @@ The #38 §6 isolation check ("fake profile rejects the integration endpoint …"
 
 ## 8. Test data
 
-The fixtures use **the same cities, providers and bookings as Nhật Anh's seed plan (#32, `docs/data/32-seed-data-plan.md`)**,
+The fixtures use **the same cities, providers and bookings as Nhật Anh's seed plan (#32, `docs/plans/data/32-seed-data-plan.md`)**,
 so CP's seeded orders and the fake's bookings match on a fresh start. The fake owns what is PP's data (rooms, stock,
 prices, discount packages, `bookingRef`s); #32 owns CP's data (customers, orders, reviews).
 

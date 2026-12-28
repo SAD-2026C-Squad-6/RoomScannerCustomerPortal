@@ -196,7 +196,7 @@ interface PaymentGateway {
 
 ### Task 6: Small leftovers, docs and the real check
 
-**Files:** `service/OrderService.java`, `repository/BookingReadRepository.java`, `backend/README.md`, `docs/backend/33-payment-port.md` §6 and §8.
+**Files:** `service/OrderService.java`, `repository/BookingReadRepository.java`, `backend/README.md`, `docs/plans/backend/33-payment-port.md` §6 and §8.
 
 - [x] From the PR #114 follow-ups, tests first: `expiresAt` cut to microseconds before saving; the latest payment and payout get the id as tiebreaker in `ORDER BY`.
 - [x] README, "Try a payment": the commands below and the test cards. (The two contract notes, the D2 sentence and the 201 answer with `FAILED`, go into lock 2, PR #116.)

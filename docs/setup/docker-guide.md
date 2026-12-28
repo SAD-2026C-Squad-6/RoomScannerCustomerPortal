@@ -395,7 +395,7 @@ curl http://127.0.0.1:8099/fake/state           # the modes and what it has save
   the producer or in `spring.kafka.properties`), any Kafka login setting or the
   consumer groups `sea-cp` / `sea-pp`.
 - **Its memory is lost on restart.** Restart the fake only together with a fresh broker (plan
-  [39-fake-pp-responder-plan.md](../infra/39-fake-pp-responder-plan.md) §1.2); restarting the CP backend is fine.
+  [39-fake-pp-responder-plan.md](../plans/infra/39-fake-pp-responder-plan.md) §1.2); restarting the CP backend is fine.
 
 ---
 

@@ -11,8 +11,8 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 
 **In other documents:**
 - Hotel ratings and "All reviews" (§08 frame 1): the Provider module, card #45, PR #61
-  (`docs/frontend/search-booking-pages.md` §3.2).
-- The header around the bell: card #44, PR #56 (`docs/frontend/account-pages-layout.md` §2).
+  (`docs/plans/frontend/search-booking-pages.md` §3.2).
+- The header around the bell: card #44, PR #56 (`docs/plans/frontend/account-pages-layout.md` §2).
 
 ---
 

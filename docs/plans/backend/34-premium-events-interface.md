@@ -176,7 +176,7 @@ record ExpiredPeriod(UUID subscriptionId, UUID customerId, LocalDate activeTo) {
 ### 4.4 What Premium needs from Booking & payment: "Pay subscription" (#33)
 
 Card #33 (Ngọc Tài) defines it as the Booking & payment module's entry, named as on the M1 component diagram
-("Booking & payment API", line 15 "Pay subscription"; `docs/backend/33-payment-port.md`). What Premium needs from it:
+("Booking & payment API", line 15 "Pay subscription"; `docs/plans/backend/33-payment-port.md`). What Premium needs from it:
 
 ```java
 interface BookingPaymentApi {   // the Booking & payment module entry; Premium uses only this method

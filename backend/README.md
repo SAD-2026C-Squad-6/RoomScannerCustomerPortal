@@ -55,7 +55,7 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 
 - **Accounts:** for example `liv.parker@example.com` (bookings in every state), `premium@example.com`,
   `expired@example.com` and `admin@example.com`. Password: `Str0ng!pass`. The full list, with what each one is for, is in
-  the [seed-data plan](../docs/data/32-seed-data-plan.md) §1.
+  the [seed-data plan](../docs/plans/data/32-seed-data-plan.md) §1.
 - **In `dev` you are already signed in as `liv.parker@example.com`.** The real login works too: sign in on the login page.
 - **Dates count from the day of loading** and get old, and rows that already exist are never updated. To start fresh, run
   `docker compose down -v` and `docker compose up -d` in `infra/`. This deletes all local data.
@@ -122,7 +122,7 @@ answer `502 PAYMENT_GATEWAY_UNAVAILABLE`.
 
 A page closes when the 15-minute price hold ends (Premium: 30 minutes). If `stripe listen` was off, the backend asks Stripe
 itself at that moment, so a paid booking is still recorded. How it works:
-[79-pr2-stripe-plan.md](../docs/backend/79-pr2-stripe-plan.md) §3.
+[79-pr2-stripe-plan.md](../docs/plans/backend/79-pr2-stripe-plan.md) §3.
 
 ## Try a booking over Kafka
 
@@ -172,7 +172,7 @@ WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status I
   AND EXISTS (SELECT 1 FROM booking_order WHERE order_id = aggregate_key::uuid AND status = 'UNKNOWN');
 ```
 
-How it works: [117-pr3-booking-command-plan.md](../docs/backend/117-pr3-booking-command-plan.md) §3.
+How it works: [117-pr3-booking-command-plan.md](../docs/plans/backend/117-pr3-booking-command-plan.md) §3.
 
 ## Build and test
 

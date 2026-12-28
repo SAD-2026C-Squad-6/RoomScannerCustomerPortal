@@ -11,7 +11,7 @@
 
 **Tech stack:** Spring Boot 4.2, Java 25, Spring Kafka, `JdbcClient`, PostgreSQL and Kafka in Testcontainers, JUnit 5.
 
-**Spec:** `Team12_API_Contract_External.md` "Resend and repeats", 7c and the error codes (contract lock 2, PR #116); `docs/infra/37-kafka-topics-freeze.md` §7 (PR #66).
+**Spec:** `Team12_API_Contract_External.md` "Resend and repeats", 7c and the error codes (contract lock 2, PR #116); `docs/plans/infra/37-kafka-topics-freeze.md` §7 (PR #66).
 
 **Built on:** PR #150 (Stripe) and PR #149 (Kafka questions). It merges after both.
 

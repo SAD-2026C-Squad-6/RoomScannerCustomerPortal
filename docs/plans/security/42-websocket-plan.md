@@ -204,10 +204,10 @@ Tai has accepted the publication column and same-core transaction boundary; Nhat
 
 Baseline rechecked: `origin/dev` at `10f89a7` on 13 December 2026, Tai's accepted changes at `a804cf4`, and #40 revision `a8d6ff5`. The frontend skeleton is now merged on `dev`; its native socket client still needs this protocol. No runtime verification is implied. Sources:
 
-- [Internal contract §9](../api-contract/Team12_API_Contract_Internal.md): endpoint, envelope, Notification fields and email policy.
-- [Component write-up §2.4/2.5 and Events & notifications](../diagram/m1_diagram/BE%20docs/BE-component-diagrams.md): transport ownership, committed outbox and existing M1 flow.
-- [Data dictionary §8](../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): channel, status, favorite reference, snapshots and recipient.
-- [CP SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), event eligibility/content and booking requirements; [Common v1.1](../milestone%20requirement/CommonRequirements_v1.1.md), BE-M01–M06 and DEP-M01/M02.
+- [Internal contract §9](../../api-contract/Team12_API_Contract_Internal.md): endpoint, envelope, Notification fields and email policy.
+- [Component write-up §2.4/2.5 and Events & notifications](../../diagram/m1_diagram/BE%20docs/BE-component-diagrams.md): transport ownership, committed outbox and existing M1 flow.
+- [Data dictionary §8](../../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): channel, status, favorite reference, snapshots and recipient.
+- [CP SRS v1.2](../../milestone%20requirement/CustomerPortalSRS_v1.2.md), event eligibility/content and booking requirements; [Common v1.1](../../milestone%20requirement/CommonRequirements_v1.1.md), BE-M01–M06 and DEP-M01/M02.
 - M2 rubric pasted by Minh in this conversation: 6/7/6/4/2/2/3 points; plan mapping above is interpretation, not lecturer approval.
 - [#35](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/35), [#42](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/42); frontend `shared/socket/socketClient.js`, `shared/config/apiPaths.js` and auth coordinator at the scaffold commit.
 - [E1 — MDN WebSocket constructor](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket): browser API boundary.

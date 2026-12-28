@@ -292,7 +292,7 @@ Checked on `dev` (27 Dec), Harborview Single/Twin:
 | Back from Stripe with `cancelled=true` | nothing asked | "Payment cancelled" |
 
 The normal stack, without `dev`, has no test accounts and sends payments to the real Stripe (keys in `infra/.env`). For test accounts
-together with the real Stripe, use the [full setup](../setup/full-stack.md).
+together with the real Stripe, use the [full setup](../../setup/full-stack.md).
 
 ---
 

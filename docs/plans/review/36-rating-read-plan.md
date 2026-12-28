@@ -2,7 +2,7 @@
 
 Status: **backend accepted by Tài**, 13 December 2026 (proposed 11 December). Decided: a customer may review again after deleting a review (the Booking lookup counts active reviews only); comment paging uses `commentsCursor` + `commentsLimit` (1–20, default 20), agreed with Team 11 in chat on 13 December, to be written into the External contract and CP–PP agreement in the contract-sync PR; routing follows `review_shard` as in the data dictionary. Waiting for Nhat Anh's frontend review. Assignee: Minh. Reviewers: Tai (Booking lookup and PP integration) and Nhat Anh (frontend response fit, #46). [Card #36](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/36) requires agreed interfaces/DTOs and matching REST/Kafka contracts, not a completed statistics engine.
 
-> **Built (28 Dec 2026):** the read interfaces are on `dev` (#125, PR #99) and Team 11's rating requests are answered over Kafka (#126). The rules are agreed with Team 11. Different from this plan: there is no REST between the portals; `RatingReadApi` also has `getOverallRatings` for up to 50 providers at once; the error codes are those of `ReviewReadErrorCode` in the code; a repeated `messageId` gets the first reply, which is kept in `inbox_message` ([kafka-ratings.md](../setup/kafka-ratings.md)).
+> **Built (28 Dec 2026):** the read interfaces are on `dev` (#125, PR #99) and Team 11's rating requests are answered over Kafka (#126). The rules are agreed with Team 11. Different from this plan: there is no REST between the portals; `RatingReadApi` also has `getOverallRatings` for up to 50 providers at once; the error codes are those of `ReviewReadErrorCode` in the code; a repeated `messageId` gets the first reply, which is kept in `inbox_message` ([kafka-ratings.md](../../setup/kafka-ratings.md)).
 
 This plan supplies concrete type signatures and semantic rules, written before the backend skeleton was merged.
 
@@ -187,11 +187,11 @@ As written on 13 December: tests are planned, not executed. Definition of Done s
 
 Source baseline: `5ad7c639cee79a1cd31650b80b3446b03ada9c12` on fetched origin/main, still docs-only at publication; routing rechecked against dev `ff51b9a` on 13 December (data dictionary §10 now has `review_shard`). Updated partner authentication to the 11 December agreement; stored-reply requirements remain applicable.
 
-- [Internal contract §6b](../api-contract/Team12_API_Contract_Internal.md): FE response and Booking reviewId.
-- [External contract §6b/catalogue](../api-contract/Team12_API_Contract_External.md): shared scope/fields, six codes per category, Kafka envelope.
-- [CP–PP agreement K3/E10](../api-contract/PP-Agreement/CP-PP-Agreement.md): correlation and same-reply obligations.
-- [Data dictionary §10](../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): routing, statistics_version, active/archive and locator fields.
-- [CP SRS v1.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md), [Common v1.1](../milestone%20requirement/CommonRequirements_v1.1.md): feature/architecture requirements. M2 rubric is the user's supplied assessment text.
+- [Internal contract §6b](../../api-contract/Team12_API_Contract_Internal.md): FE response and Booking reviewId.
+- [External contract §6b/catalogue](../../api-contract/Team12_API_Contract_External.md): shared scope/fields, six codes per category, Kafka envelope.
+- [CP–PP agreement K3/E10](../../api-contract/PP-Agreement/CP-PP-Agreement.md): correlation and same-reply obligations.
+- [Data dictionary §10](../../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): routing, statistics_version, active/archive and locator fields.
+- [CP SRS v1.2](../../milestone%20requirement/CustomerPortalSRS_v1.2.md), [Common v1.1](../../milestone%20requirement/CommonRequirements_v1.1.md): feature/architecture requirements. M2 rubric is the user's supplied assessment text.
 - [E1 — PostgreSQL isolation](https://www.postgresql.org/docs/current/transaction-iso.html): statement versus transaction snapshots.
 - [E2 — PostgreSQL aggregate functions](https://www.postgresql.org/docs/current/functions-aggregate.html): numeric averages/counts and null/empty behavior. Consulted 11 December 2026; use the deployed PostgreSQL version's equivalent semantics.
 

@@ -20,7 +20,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 | Who | What | Details |
 |---|---|---|
 | **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); agreements note, answers to their payment document and test-booking list (B2) sent on 27 Dec. **Their Catalogue side answered on 28 Dec** (room list, ratings, no REST, Tailscale); their Booking side still has to answer three points; contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
-| | **All documents checked against the code (28 Dec):** what it found is in [its own part](#full-check-of-the-documents-28-dec). Next: copy the final contract files to SharedDocumentation before Fri 1 Jan, 18:00 | [Contracts](#api-contract-lock) |
+| | **All documents checked against the code (28 Dec):** what it found is in [its own part](#full-check-of-the-documents-28-dec). The plans moved to `docs/plans/`: [what is left](#plans-moved-to-docsplans-28-dec). Next: copy the final contract files to SharedDocumentation before Fri 1 Jan, 18:00 | [Contracts](#api-contract-lock) |
 | | Open the `dev` → `main` PR with a teammate (overdue since 14 Dec); you approve | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). Still missing: the Sprint 2 review (card #13) and the second stand-up of 21 – 27 Dec (card #2) | [Sprint housekeeping](#sprint-housekeeping) |
 | | **Tailscale:** install it on the machine for the joint test, join Team 11's network, and try their broker from our backend container before the joint test | [Team 11](#team-11-and-kafka) |
@@ -115,7 +115,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   group by mistake: our question to Team 11 never listed them there. Corrected in #116 and the hosting plan. Team 11
   still saves its quote replies, so a resend gets the same quote.
 - [ ] **Minh (PR #66):** rewritten on 28 Dec with Team 11's answers and Minh's points of 16 Dec, and shorter (317 lines, was 421). Please check it again.
-- [x] **Minh (#38):** §8 of `docs/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
+- [x] **Minh (#38):** §8 of `docs/plans/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
   Card #38 is in Staging.
 - [ ] **Tài (#117, partner link):** the Kafka setup (PR #141, 26 Dec), the questions to Team 11 (PR #149: cities, search, rooms and quote, saved requests,
   resends) and the paid booking (PR #151) are merged (27 Dec), so #126, #118 and #132 can build on them. Open: #176, orders without names in the quote.
@@ -190,7 +190,7 @@ line extended (13 Dec paging, the open list).
     customer tries again after `Retry-After`. Both now say so. Described
     separately: the one automatic repeat after `CSRF_INVALID`, which never applies to the one-use Google ticket.
   - **#116:** the fields of a refused review check and the rating batch (F3) are marked as open until Team 11 confirms them.
-  - **#163, solved 27 Dec:** the conflict in `docs/security/40-security-plan.md` near line 231 keeps both links, to `../team-rules.md`
+  - **#163, solved 27 Dec:** the conflict in `docs/plans/security/40-security-plan.md` near line 231 keeps both links, to `../team-rules.md`
     **and** to `../archive/api-contract/Account-Profile-Addendum-Proposed.md`.
 - [x] **Tài (done in #70; the Premium wording again on 26 Dec):** answer Minh's four PR #70 points from 16 Dec (his 19 Dec recheck confirmed only the Kafka wording): (1) Premium
   checkout wording to match #112 (blocked until Stripe confirms unpaid; 35 minutes only without an opened page); (2) a
@@ -276,7 +276,7 @@ line extended (13 Dec paging, the open list).
   - `ReviewFlowTest` checks My Bookings with two real review databases, before and after a review and after archiving it.
   - Without Kafka a review can be written with the stub's answer. The sentence in `docs/setup/reviews.md` changed; Minh confirmed it (27 Dec).
 - [ ] **Everyone with a local database, before updating to #151:** look for paid orders that were never sent. The query and what to do with each one are in
-  `docs/backend/117-pr3-booking-command-plan.md` ("Before you update"). Never reset the database to get rid of a paid order.
+  `docs/plans/backend/117-pr3-booking-command-plan.md` ("Before you update"). Never reset the database to get rid of a paid order.
 - [x] **#142:** Nhật Anh kept both dependencies, Minh approved `7a73412` again after all seven module tests passed with `dev`. Merged 27 Dec (`cd5fc43`).
 - [x] **Minh, #111:** checked and approved (27 Dec, `d2931a0`). The fix for the favourite race is pushed (27 Dec, `189266e`) with two tests, one for each order, and `dev` is merged in (601 backend tests). Edward hasn't answered and can still object on the PR.
   **Merged 27 Dec. Tài:** take it into #152 and #154. Both sides change `CP_FRONTEND_URL` in `infra/docker-compose.yml`: keep our own value for it, with
@@ -289,7 +289,7 @@ line extended (13 Dec paging, the open list).
 - [x] **PR #170 (Tài, small fix in the shared Kafka code), approved by Minh and merged 27 Dec:** a request from Team 11 with `"ok": null` was refused without an answer, also a booking outcome. Now `null` counts
   as left out. Answers stay strict: `PartnerCalls` (#149) refuses one without `ok`. 579 backend tests pass, and 287 Kafka tests together with #154 and #155.
 - [ ] **Minh, PR #176 (Tài, 27 Dec): an order works when Team 11's quote has no names.** CP reads the provider name and room type from their search, and the room
-  name and images from their room list (rules: `docs/backend/79-orders-and-bookings.md` §4, step 5). No change to the contract, the database or the frontend.
+  name and images from their room list (rules: `docs/plans/backend/79-orders-and-bookings.md` §4, step 5). No change to the contract, the database or the frontend.
   634 backend tests pass, and 1002 together with #151, #152, #154, #170 and `dev`. Not tested with Team 11's broker. #149 is in (27 Dec), so it can merge once Minh approves.
 - [x] **Tài, small points from the reviews of 27 Dec:** the full-stack guide says "at least" instead of a fixed number of bookings (Minh; done after #173). Done after #175: the rows "notifications" (#88 ✓) and "review" (#126 ✓) in the progress tracker. Done with #152:
   `PAYOUT:{orderId}:{version}` in `dedupe_key` of `CP-data-dictionary.md` (Nhật Anh).
@@ -370,6 +370,17 @@ setup guides, the Kafka and fake-partner plans, the data dictionary, the diagram
 - [ ] **Everyone who tests emails:** Mailtrap's free plan takes about one email every 10 seconds; several at once are tried again later, so wait before you report a missing one.
 - The open question about the SRS's second (redundant) rating service is [below](#checks-and-reviews): Tài and Minh decide.
 
+### Plans moved to docs/plans, 28 Dec
+
+The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are now inside `docs/plans/`. File names are the same, and all links are updated.
+**A new plan goes to `docs/plans/<area>/`.** Older cards still name the old path, e.g. `docs/data/…`: read it as `docs/plans/data/…`.
+
+- [ ] **Tài, #152, #154 and #66:** they add plans to the old folders. Merge `dev` in, move the new files to `docs/plans/` and correct their links.
+- [ ] **Whoever merges #100 and #101:** one link each points to the old folder: `docs/setup/google-sign-in.md` and `docs/setup/live-notifications.md`, now `../plans/security/…`.
+- [ ] **Tài, small, after #152 and #154:** some comments in the code and in `infra/docker-compose.yml` still name the old path. Correct them together in one small PR.
+- **Don't correct the old path in the SQL files.** Flyway compares every migration with the one it already ran, comments included: a changed migration stops the
+  backend from starting, and a changed seed file is loaded again.
+
 ### Checks and reviews
 
 - [ ] **Full check of 26 Dec (Tài): board, cards, contracts, requirements and all open PRs together.** What it found:
@@ -449,7 +460,7 @@ setup guides, the Kafka and fake-partner plans, the data dictionary, the diagram
 - [x] **PRs #146 and #147 (Edward, opened 24 Dec; Tài and Nhật Anh reviewed; merged 26 Dec):** #146 (theme and shared parts, #145) merges
   first; #147 (homepage, #144) is based on its branch and then moves to `dev`. 26 Dec: Edward fixed Nhật Anh's three points on #146 and
   Tài's four on #147, and Nhật Anh approved both.
-- [x] **Edward (small, from Nhật Anh's PR #148 review):** `docs/frontend/payment-premium-pages.md` still said
+- [x] **Edward (small, from Nhật Anh's PR #148 review):** `docs/plans/frontend/payment-premium-pages.md` still said
   "USD 100 / year" and "total USD 100"; the pages now show "$100". Fixed in PR #164 (approved by Nhật Anh, merged 26 Dec).
 - [ ] **#145 (UI/UX polish, Edward; added 24 Dec with #144 homepage):** Tài agreed Edward's list on 24 Dec; the scope is on
   the card. First PR early: theme, shell and shared parts, so #137 and #134 can use them. **Deferred:** the night theme,
@@ -482,7 +493,7 @@ setup guides, the Kafka and fake-partner plans, the data dictionary, the diagram
   database check. **Done in PR #114** (all three refused with `502 PARTNER_UNAVAILABLE`, with tests); the named
   database check is not added (still optional).
 - [ ] **#79 part 1 (PR #114, merged 26 Dec):** `POST /orders`, `GET /orders/{orderId}`, `GET /bookings/me`. Design
-  `docs/backend/79-orders-and-bookings.md`. 2 and 3 below are done in #150.
+  `docs/plans/backend/79-orders-and-bookings.md`. 2 and 3 below are done in #150.
   **Small follow-ups (Tài), from the final review. Checked in the code on 28 Dec: only number 4 is open** (a sum past 2 billion guests, so it can wait):
   1. The quote's number of nights is not compared with the dates.
   2. `expiresAt` has nanoseconds in the `POST /orders` answer but microseconds when read back (PostgreSQL); cut it to
@@ -575,7 +586,7 @@ setup guides, the Kafka and fake-partner plans, the data dictionary, the diagram
   keep polling on `408` / `429`; `premiumPages.test.jsx` imports a payment file directly instead of through `index.js`;
   tests for a second customer on the same tab and for key reuse after a `5xx`.
 - **Decided 21 Dec (PR #109, CP-MONEY-M01):** lost, stolen and fraud declines show only `card_declined`, as Stripe
-  advises; every other decline shows its exact cause. Already written in `docs/frontend/payment-premium-pages.md` row 3.
+  advises; every other decline shows its exact cause. Already written in `docs/plans/frontend/payment-premium-pages.md` row 3.
 - [ ] **Tài (#79):** the Stripe test cards are in the backend README ("try a payment"); still to add to the demo script:
   `4242 4242 4242 4242` succeeds, `4000 0000 0000 9995` insufficient funds (the demo's "exact cause" example),
   `4000 0000 0000 0069` expired card, `4000 0000 0000 0127` wrong CVC, `4000 0000 0000 0002` declined without a reason,
@@ -619,7 +630,7 @@ Still to do:
   Event module doesn't read the membership store.
 - [ ] **Everyone with an open PR that changes a table:** the dictionary to edit is `docs/diagram/m2_diagram/ERD docs/CP-data-dictionary.md`, never the
   `m1_diagram/` copy (#152 and #154 follow this since 28 Dec).
-- [x] **Tài and Minh (#99), settled 25 Dec: `BookingPaymentApi.checkReviewEligibility`, in PR #154 and #99.** One name for the review check: `docs/backend/33-payment-port.md` puts it in
+- [x] **Tài and Minh (#99), settled 25 Dec: `BookingPaymentApi.checkReviewEligibility`, in PR #154 and #99.** One name for the review check: `docs/plans/backend/33-payment-port.md` puts it in
   `BookingPaymentApi`, draft PR #99 calls it `BookingEligibilityApi`. The sheets use `BookingPaymentApi`.
 
 ## Sprint housekeeping
@@ -765,7 +776,7 @@ _Newest first. Full wording of the old notes is in the git history before 16 Dec
 - **19 Dec — #44 account pages and layout plan** merged (PR #56): Tài's lead review (7 points, all answered), Nhật Anh
   approved. Tài merged `dev` in to fix one conflict in `mocks/handlers.js`. **For everyone using mocks:** only the fake
   accounts work now, password `Str0ng!pass` (`liv.parker@example.com`, `locked@…`, …; list in
-  `docs/frontend/account-pages-layout.md` §6). Card #44 waits in Staging for Deployment evidence (Docker, #81).
+  `docs/plans/frontend/account-pages-layout.md` §6). Card #44 waits in Staging for Deployment evidence (Docker, #81).
 - **18 Dec — #73 `PremiumApi` and `EventApi` with dev stubs** merged (PR #92): Tài reviewed and approved; the 4 small
   points go to #84. PR #93 (#72) now targets `dev`. Card #73 waits in Staging for Deployment evidence (Docker, #81).
 - **18 Dec — #45 search, booking and My Bookings plan** merged (PR #61): Edward re-reviewed and approved on 16 Dec; the plan,

@@ -2,7 +2,7 @@
 
 Status: **revised 14 December 2026** after [Edward’s review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/49#pullrequestreview-6319621437). Minh owns this design.
 
-> **Built (28 Dec 2026):** login, sessions, lockout, CSRF, rate limits and the access rules are on `dev` (#81–#83, #87, #96, #159); [account-security.md](../setup/account-security.md) describes them. Google sign-in (#128, PR #100) and the live socket (#129, PR #101) are still drafts. Changed since this plan: there is no REST between the portals (22 Dec), so the parts about `X-Service-Auth` are gone. The words "proposed" and "pending" below are from 14 December.
+> **Built (28 Dec 2026):** login, sessions, lockout, CSRF, rate limits and the access rules are on `dev` (#81–#83, #87, #96, #159); [account-security.md](../../setup/account-security.md) describes them. Google sign-in (#128, PR #100) and the live socket (#129, PR #101) are still drafts. Changed since this plan: there is no REST between the portals (22 Dec), so the parts about `X-Service-Auth` are gone. The words "proposed" and "pending" below are from 14 December.
 
 Card: [#40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/40). Related work: #26 backend skeleton, #29 dev identity, #41 Google SSO, #42 WebSocket, #27/#44 frontend authentication.
 
@@ -224,13 +224,13 @@ Before calling #40 Done: Tai/Edward review the decisions; record their actual fe
 
 RoomScanner source snapshot: fetched `origin/dev` at `10f89a7` on 13 December 2026, including squad meeting #3, the accepted #58 Account/Profile addendum and #53 hosting proposal. The canonical contracts still need the coordinated changes described above.
 
-- [CP SRS v1.2 §2.2](../milestone%20requirement/CustomerPortalSRS_v1.2.md): normative login requirements.
-- [Internal API contract §1–2 and endpoint index](../api-contract/Team12_API_Contract_Internal.md): wire behavior and lifetime defaults.
-- [Data dictionary §4, D9](../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): field names, storage and family lineage.
-- [Backend container](../diagram/m1_diagram/BE%20docs/CP-backend-container.md): Security/Account boundaries, Auth Redis and Premium separation.
-- [Sprint 2 re-plan](../meeting-minutes/sprint%20planning%20%232%20(05-12).md): scope, handoffs and refresh-storage question.
+- [CP SRS v1.2 §2.2](../../milestone%20requirement/CustomerPortalSRS_v1.2.md): normative login requirements.
+- [Internal API contract §1–2 and endpoint index](../../api-contract/Team12_API_Contract_Internal.md): wire behavior and lifetime defaults.
+- [Data dictionary §4, D9](../../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): field names, storage and family lineage.
+- [Backend container](../../diagram/m1_diagram/BE%20docs/CP-backend-container.md): Security/Account boundaries, Auth Redis and Premium separation.
+- [Sprint 2 re-plan](../../meeting-minutes/sprint%20planning%20%232%20(05-12).md): scope, handoffs and refresh-storage question.
 - Frontend sources rechecked on this `dev` snapshot: `frontend/src/shared/state/authStore.js` and `frontend/src/shared/http/httpClient.js`. They include generation-scoped refresh but still use the JSON refresh token. This inspection is not a fresh runtime test.
-- [Squad meeting #3](../meeting-minutes/squad%20meeting%20%233%20(11-12).md), [team decisions](../team-rules.md), and [accepted Account/Profile addendum](../archive/api-contract/Account-Profile-Addendum-Proposed.md).
+- [Squad meeting #3](../../meeting-minutes/squad%20meeting%20%233%20(11-12).md), [team decisions](../../team-rules.md), and [accepted Account/Profile addendum](../../archive/api-contract/Account-Profile-Addendum-Proposed.md).
 
 External sources consulted 11 December 2026; Spring CSRF and RFC 9700 rechecked 13 December. Recommendations above are CP design choices, not claims that these sources prescribe our exact schema:
 
