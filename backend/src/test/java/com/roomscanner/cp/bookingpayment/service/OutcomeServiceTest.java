@@ -455,6 +455,42 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(wrong.outcomeId()));
     }
 
+    /** After these two reasons the teams return the money by hand (contract 7c), so PP has no payout to report. */
+    @ParameterizedTest
+    @CsvSource({"NOT_FOUND, SUCCEEDED", "INVALID_REQUEST, SUCCEEDED", "NOT_FOUND, PENDING", "INVALID_REQUEST, FAILED"})
+    void aPayoutForMoneyReturnedByHandIsSetAside(String reason, String status) {
+        pay();
+        replies.refused(order, reason);
+        assertUnfit("returnPayout", moneyForTheRefusal(2, status, 12600));
+
+        give(rejected(1, reason));
+        assertUnfit("returnPayout", moneyForTheRefusal(2, status, 12600));
+
+        assertThat(shown()).isEqualTo("REJECTED -");
+        assertThat(payouts()).isEmpty();
+        assertThat(notices()).containsExactly("IN_APP Your booking was not accepted / - REJECTED -");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"NOT_FOUND, true", "NOT_FOUND, false", "INVALID_REQUEST, true", "INVALID_REQUEST, false"})
+    void aPayoutThatCameBeforeARefusalByHandIsSetAsideToo(String reason, boolean answerFirst, CapturedOutput log) {
+        pay();
+        PayoutOutcome money = moneyForTheRefusal(2, "SUCCEEDED", 12600);
+        assertThat(give(money)).as("we can't know the reason yet").isTrue();
+
+        if (answerFirst) {
+            replies.refused(order, reason);
+            assertThat(notices()).isEmpty();
+        }
+        give(rejected(1, reason));
+
+        assertThat(shown()).isEqualTo("REJECTED -");
+        assertThat(payouts()).isEmpty();
+        assertThat(waiting()).containsExactly("QUARANTINED v2");
+        assertThat(notices()).containsExactly("IN_APP Your booking was not accepted / - REJECTED -");
+        assertThat(log.getOut().lines()).anyMatch(line -> line.contains(" ERROR ") && line.contains(money.outcomeId()));
+    }
+
     /** What a cancelled booking gives back is the provider's own rule, so another amount than the price is fine there. */
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
