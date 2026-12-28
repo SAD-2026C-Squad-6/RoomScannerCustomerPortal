@@ -264,7 +264,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #132 | Event notices over Kafka (2) | Mon 28 Dec | Review | | **Do** | |
 | #133 | Booking payment pages on the real backend (1) (PR #178; the page after the back arrow in PR #183, in review) | Mon 28 Dec | Fixed the four points and approved the last version ✓ 27 Dec | | **Do** ✓ 27 Dec | Review ✓ 27 Dec (approved, four small points) |
 | #134 | Admin events page (1) | Mon 28 Dec | | | **Do** | Review |
-| #135 | Stretch: two headless components (Product Backlog, only if time) | — | | | **Do** | Review |
+| #135 | Headless components, planned here only if time was left: moved to Sprint 5 | — | | | **Do** | Review |
 | #144 | Homepage (1), added 24 Dec at Edward's request (PR #147, merged 26 Dec) | Mon 28 Dec | | | **Do** ✓ 26 Dec | Review ✓ 26 Dec (approved) |
 | #145 | UI/UX polish and missing feature UI (2), added 24 Dec at Edward's request (PR #146 theme, merged 26 Dec; PR #165 provider page and PR #166 polish, merged 27 Dec; PR #174 events, notifications and reviews pages, merged 27 Dec; PR #184 My bookings in fixed columns, merged 28 Dec) | Wed 30 Dec | Review ✓ 27 Dec (PR #166, approved) | | **Do** ✓ 27 Dec | Review ✓ 28 Dec (PRs #146, #165, #174 and #184, approved) |
 | #136 | 2-month reminder scheduler (2) (PR #177) | Mon 28 Dec | | | Review ✓ 27 Dec (approved) | **Do** ✓ 27 Dec |
@@ -272,7 +272,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) (PR #173) | Mon 28 Dec | Review ✓ 27 Dec (approved) | Second review ✓ 27 Dec (found the reload problem) | | **Do** ✓ 27 Dec |
 | #102 | Automatic check of the module rules (ArchUnit) (2) (PR #142, merged 27 Dec) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** ✓ 27 Dec |
 | #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, merged 27 Dec; [first Docker check](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/161#issuecomment-8119363719), the full one after #152, #154 and #100) | Mon 28 Dec | **Do** ✓ 27 Dec | Review ✓ 27 Dec | | |
-| #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** · Review of the checklist ✓ 28 Dec ([PR #189](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/189#pullrequestreview-6526989897), approved) | **Do** (checklist ✓ 28 Dec, PR #189) | | |
+| #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** · Review of the checklist ✓ 28 Dec ([PR #189](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/189#pullrequestreview-6526989897), approved) | **Do** (checklist ✓ 28 Dec, PR #189) | Review of the results | |
 | – | Release `dev` → `main`: Sprints 2 and 3 and the finished part of Sprint 4 (no points) ([PR #186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186), merged 28 Dec) | at sprint end | Wrote the text, tested it in Docker ✓, Review ✓ 28 Dec (approved) | | | Opened it ✓ 28 Dec |
 
 **Load:** Tài 10 + lead work, Minh 9, Edward 13 (+ the stretch; 10 before #144 and #145), Nhật Anh 10: 42 points. M1 diagram updates moved to
@@ -289,11 +289,26 @@ every card on the board is Done with its Deployment evidence.
 |---|---|
 | Finish anything that slipped from Sprint 4; bug fixes from testing on `dev` | each owner |
 | Deployment evidence: both portals in Docker calling each other; screenshots or a recording for each feature (on its card) | each owner; Tài collects |
-| Demo data: walk every demo flow on the seed, fix the gaps | Nhật Anh, with everyone |
-| UX: every page works on mobile and desktop; list the 7+ Nielsen heuristics we used, with the page for each | Edward, Nhật Anh |
-| Architecture: final component diagrams match the code (the test for the module rules is done, #102) | Tài, Minh |
 | Retro session with the lecturer (whole squad, week of 4 Jan) | everyone |
 | Final `dev` → `main` before the freeze | a teammate opens it, Tài approves |
+
+**Cards** (draft of 28 Dec, `docs/meeting-minutes/sprint planning #5 (28-12).md`; "New" = no card yet, points in brackets):
+
+| Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
+|---|---|---|---|---|---|---|
+| #135 | Headless components: at least two common elements and two business components (2) | Sat 2 Jan | | | **Do** | Review |
+| New | Backend check: every Simplex and Medium flow on the full setup, also with wrong input and a service down (2) | Mon 4 Jan | Review | **Do** | | |
+| New | UX check 1: account, payment, Premium, homepage and admin pages; Nielsen heuristics (1) | Mon 4 Jan | | | Review | **Do** |
+| New | UX check 2: search, provider, booking, My Bookings, reviews, events and notifications pages; Nielsen heuristics (1) | Mon 4 Jan | | **Do** | | Review |
+| New | Demo script, walked through on the test data (2) | Mon 4 Jan | | | Review | **Do** |
+| New | Final design files, backend, data models and dictionary (1) | Mon 4 Jan | **Do** | Review | | |
+| New | Final design files, frontend (1) | Mon 4 Jan | | | Review | **Do** |
+| New | Submission files 1: contribution sheet, Project Charter, squad ZIP (1) | Mon 11 Jan, ZIP Wed 13 Jan | **Do** | | | Review |
+| New | Submission files 2: GitHub proof of all four members, with full names (1) | Tue 12 Jan, after 18:00 | Review | | | **Do** |
+
+Carried over, with their rows in the tables above: #87 (1) in Sprint 3; #128 (1 left), #131 (1), #132 (2, built), #134 (1), #139 (3) and #161 (1 left) in Sprint 4.
+
+**Load:** Tài 5.5 + lead work, Minh 5.5, Edward 6 (2 of them built), Nhật Anh 5: 22 points.
 
 ### Every sprint
 
