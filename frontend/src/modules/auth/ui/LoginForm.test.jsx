@@ -39,6 +39,22 @@ describe('LoginForm', () => {
     expect(useAuthStore.getState()).toMatchObject({ accessToken: 'mock-access-token', role: 'CUSTOMER' })
   })
 
+  it('offers a new activation link to an account that is not activated yet', async () => {
+    renderLogin()
+    submit('pending@example.com', 'Str0ng!pass')
+    expect((await screen.findByRole('alert')).textContent).toContain('not activated')
+    expect(screen.getByLabelText('Email for the activation link').value).toBe('pending@example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Send the activation email again' }))
+    expect((await screen.findByRole('status')).textContent).toContain('a new link is on its way')
+  })
+
+  it('offers it only for that answer', async () => {
+    renderLogin()
+    submit('liv.parker@example.com', 'wrong-password')
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Send the activation email again' })).toBeNull()
+  })
+
   it('shows the lockout message on 423', async () => {
     renderLogin()
     submit('locked@example.com', 'whatever')
@@ -58,21 +74,5 @@ describe('LoginForm', () => {
     fireEvent.change(screen.getByLabelText('Country calling code'), { target: { value: '+84' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByText('Home page')).toBeTruthy()
-  })
-
-  it('offers a new activation link to an account that is not activated yet', async () => {
-    renderLogin()
-    submit('pending@example.com', 'Str0ng!pass')
-    expect((await screen.findByRole('alert')).textContent).toContain('not activated')
-    expect(screen.getByLabelText('Email for the activation link').value).toBe('pending@example.com')
-    fireEvent.click(screen.getByRole('button', { name: 'Send the activation email again' }))
-    expect((await screen.findByRole('status')).textContent).toContain('a new link is on its way')
-  })
-
-  it('offers it only for that answer', async () => {
-    renderLogin()
-    submit('liv.parker@example.com', 'wrong-password')
-    expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Send the activation email again' })).toBeNull()
   })
 })
