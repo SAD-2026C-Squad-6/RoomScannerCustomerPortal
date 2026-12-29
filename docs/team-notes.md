@@ -551,16 +551,8 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
 - [x] **Tài:** reply to Nhật Anh on his module-boundary findings (posted on card #102, 21 Dec): #74 goes ahead unchanged, option A with card #102
   (can he take it?), repositories stay in `repository/`, no Java Modules.
 - [x] **Account lookup for #88:** #96 provides one `AccountApi.emailOf` in every profile. A1 and A2 use their seeded addresses. The separate favourite race is still open.
-- [ ] **Minh (card #203, from the PR #91 review, 20 Dec):** five small points on the account tables; none blocked the
-  merge, so they must not get lost:
-  1. **Written by Tài in the Milestone 2 dictionary, 25 Dec; please check:** Data dictionary §4: one line saying no foreign key has `ON DELETE`, so an account is deleted only after its
-     customer, tokens and Google link (the Sprint 4 cleanup of unfinished registrations deletes children first).
-  2. Token renewal order: revoke the old refresh token, then insert the new one, then link them (inserting first hits
-     `uq_refresh_token_live_family`, error 23505). A comment next to the rotation columns, and a test in #82.
-  3. Tests to add (in #82 or a follow-up): `replaced_by_id` set while `revoked_at` is NULL, a token replacing itself, a
-     second `sso_identity` for one account, a non-GOOGLE provider, a wrong-length refresh digest.
-  4. **Written by Tài in the Milestone 2 dictionary, 25 Dec; please check:** Data dictionary §4: list the stricter checks and the `uq_refresh_token_live_family` index under `refresh_token`.
-  5. Small: name the CHECK constraints, so #82 can map 23514 errors to error codes.
+- [x] **Minh (#203, from the PR #91 review, 20 Dec)** checked [all five account-table points](setup/203-account-checks.md) on 29 Dec. Tài’s two dictionary updates match the migration. The rotation order, five invalid writes and named constraints are covered. Four account suites passed 92 tests on `b09f0b31`.
+- [ ] **Minh (#203)** still needs the full Docker run on fresh data after #152 and #154 merge into `dev`, including invalid input and recovery after each service outage.
 - [x] **Tài (#79, from Minh's PR #103 review):** the database accepts three wrong quote / order combinations on a
   STANDARD order: a changed currency, a discount with both package fields empty, and package fields on STANDARD. G4 and
   External §7a rule them out: reject all three when the quote comes in, add negative tests, and consider a named
