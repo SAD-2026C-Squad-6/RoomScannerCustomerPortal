@@ -9,7 +9,7 @@ import { EventEditor } from './admin-events/EventEditor'
 // The route lets only an admin in (RequireAdmin), and the backend checks the role again on every call.
 export function AdminDashboard() {
   const list = useAdminEvents()
-  const { cities, cityOf } = useAllCities()
+  const { cities, status: citiesStatus, cityOf } = useAllCities()
   const [editing, setEditing] = useState(null) // null: closed · 'new' · the event being edited
   const [notice, setNotice] = useState(null)
 
@@ -43,6 +43,7 @@ export function AdminDashboard() {
           key={editing === 'new' ? 'new' : `${editing.eventId}-${editing.version}`}
           event={editing === 'new' ? null : editing}
           cities={cities}
+          citiesFailed={citiesStatus === 'error'}
           cityOf={cityOf}
           onSaved={saved}
           onStale={stale}
