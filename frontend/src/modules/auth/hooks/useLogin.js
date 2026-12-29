@@ -42,7 +42,7 @@ export function useLogin() {
         password,
       })
       setSession(session)
-      return true
+      return session // truthy; the form reads the role from it (an admin goes to /admin, #134)
     } catch (error) {
       // Kept during the next sign-in, so the form (and its message) does not disappear while it is sent.
       setActivationEmail(error.code === 'ACCOUNT_NOT_ACTIVATED' ? (identifier.includes('@') ? identifier.trim() : '') : null)

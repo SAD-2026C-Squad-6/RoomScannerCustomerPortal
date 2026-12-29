@@ -54,7 +54,7 @@ export function NotificationCard({ notification, city, isCityLoading, onGone }) 
       <h2 className="m-0 text-lg font-bold">{title}</h2>
       <p className="m-0">{body}</p>
       {event && <EventSuggestion event={event} suggestions={suggestions} city={city} isCityLoading={isCityLoading} />}
-      {link && <Link to={link.to} className="self-start text-sm font-semibold text-primary">{link.text}</Link>}
+      {link && <Link to={link.to} className="self-start text-sm font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">{link.text}</Link>}
     </article>
   )
 }

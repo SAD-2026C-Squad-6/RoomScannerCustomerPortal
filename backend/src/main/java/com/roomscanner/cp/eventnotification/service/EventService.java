@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -76,6 +76,13 @@ class EventService implements EventInternalApi, EventApi {
                 EventCursor.decode(cursor), PAGE_SIZE + 1);
         Set<UUID> mine = favorites.favoritesAmong(customerId, found.stream().map(RegionalEvent::eventId).toList());
         return page(found, event -> mine.contains(event.eventId()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EventPage listForAdmin(String cursor) {
+        // null: admin answers have no isFavorite (contract 5b)
+        return page(events.findNotEnded(clock.instant(), EventCursor.decode(cursor), PAGE_SIZE + 1), event -> null);
     }
 
     @Override
@@ -197,12 +204,12 @@ class EventService implements EventInternalApi, EventApi {
     }
 
     // The repository was asked for one event more than a page: if it is there, there is a next page.
-    private EventPage page(List<RegionalEvent> found, Predicate<RegionalEvent> isFavorite) {
+    private EventPage page(List<RegionalEvent> found, Function<RegionalEvent, Boolean> isFavorite) {
         boolean hasMore = found.size() > PAGE_SIZE;
         List<RegionalEvent> shown = hasMore ? found.subList(0, PAGE_SIZE) : found;
         Map<String, ZoneId> zones = new HashMap<>(); // ask once per city, not once per event
         List<EventResponse> items = shown.stream()
-                .map(e -> toResponse(e, zones.computeIfAbsent(e.cityId(), search::timeZoneOf), isFavorite.test(e)))
+                .map(e -> toResponse(e, zones.computeIfAbsent(e.cityId(), search::timeZoneOf), isFavorite.apply(e)))
                 .toList();
         RegionalEvent last = hasMore ? shown.getLast() : null;
         return new EventPage(items, last == null ? null

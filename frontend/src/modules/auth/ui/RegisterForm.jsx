@@ -15,7 +15,7 @@ import { PersonalFields } from './PersonalFields'
 // UI layer (FE-L02), wireframe §01 frame 1. After success it shows "Check your email".
 
 const EMPTY_FORM = { email: '', ...EMPTY_PERSONAL, passportNumber: '', password: '', repeatPassword: '' }
-const signInLink = <Link to={ROUTES.login} className="font-semibold text-primary">Sign in</Link>
+const signInLink = <Link to={ROUTES.login} className="font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">Sign in</Link>
 
 export function RegisterForm() {
   const { register, isSubmitting, errors, isEmailTaken, errorMessage, wait, sentTo } = useRegister()

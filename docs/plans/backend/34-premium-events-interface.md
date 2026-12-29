@@ -76,7 +76,7 @@ same files; in the shared `api/` folder each interface is its own file.
 | `POST /events/{eventId}/favorite` | 5b | active Premium | Events |
 | `DELETE /events/{eventId}/favorite` | 5b | signed in | Events |
 | `GET /events/favorites` | **added 13 Dec** (open question 2); goes into the contract-sync | active Premium | Events |
-| `POST /admin/events`, `PUT /admin/events/{eventId}` | 5b | ADMIN | Events (builder: open question 1) |
+| `GET /admin/events` (#134), `POST /admin/events`, `PUT /admin/events/{eventId}` | 5b | ADMIN | Events (builder: open question 1) |
 
 ---
 

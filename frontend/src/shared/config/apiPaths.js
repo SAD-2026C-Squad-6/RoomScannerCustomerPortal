@@ -57,6 +57,10 @@ export const API_PATHS = {
     favorites: '/events/favorites',
     favorite: (eventId) => `/events/${encodeURIComponent(eventId)}/favorite`,
   },
+  admin: {
+    events: '/admin/events',
+    event: (eventId) => `/admin/events/${encodeURIComponent(eventId)}`,
+  },
   notifications: {
     list: '/notifications',
     read: (notificationId) => `/notifications/${encodeURIComponent(notificationId)}/read`,

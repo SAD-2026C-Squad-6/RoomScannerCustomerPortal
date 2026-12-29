@@ -2,6 +2,7 @@ import { Label } from '../../../shared/ui'
 
 // One plan with its features; `children` is the label or button for the customer's situation.
 // tone 'premium' is the dark emerald card with gold, the one dark block of the page (as Premium is everywhere).
+// Only a current Premium plan gets the gold ring: for a Standard member the gold must lead to Premium, not to Standard.
 
 const TONES = {
   standard: 'border-slate-200 bg-white',
@@ -13,7 +14,7 @@ export function PlanCard({ name, price, features, isCurrent, tone = 'standard', 
   return (
     <section
       aria-label={name}
-      className={`relative flex flex-col gap-5 rounded-2xl border p-6 shadow-[0_1px_3px_rgb(0_0_0/0.05)] md:p-8 ${TONES[tone]} ${isCurrent ? 'ring-2 ring-gold/70 ring-offset-2 ring-offset-[var(--rs-bg)]' : ''}`}
+      className={`relative flex flex-col gap-5 rounded-2xl border p-6 shadow-[0_1px_3px_rgb(0_0_0/0.05)] md:p-8 ${TONES[tone]} ${isCurrent && isPremium ? 'ring-2 ring-gold/70 ring-offset-2 ring-offset-[var(--rs-bg)]' : ''}`}
     >
       <div className="flex items-center justify-between gap-3">
         <h2 className="m-0">{name}</h2>

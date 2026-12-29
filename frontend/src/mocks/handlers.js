@@ -1,3 +1,4 @@
+import { adminEventHandlers } from './handlers/adminEvents'
 import { authHandlers } from './handlers/auth'
 import { bookingHandlers } from './handlers/booking'
 import { eventHandlers } from './handlers/events'
@@ -15,6 +16,7 @@ import { searchHandlers } from './handlers/search'
 
 export const handlers = [
   ...authHandlers,
+  ...adminEventHandlers,
   ...profileHandlers,
   ...searchHandlers,
   ...providerHandlers,
