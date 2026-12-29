@@ -85,7 +85,7 @@ Rows are the folders in `frontend/src/modules/`. Columns: **Plan** (page plan do
 | Dev profile with a fake signed-in user | ✓ | #29 | [Default Docker returned 401 without a session](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921). A separate loopback dev JAR verified the seeded A1 fixture. |
 | Seed-data plan | ✓ | #32 | |
 | Contracts synced (Internal, External, dictionary) | ✓ | PR #59 | |
-| Contract lock 1 (consistency, plain words for Team 11) | ✓ | PR #70 | merged 27 Dec, and so are lock 2 (#116) and the clean-up (#163); copy to `SharedDocumentation` next |
+| Contract lock 1 (consistency, plain words for Team 11) | ✓ | PR #70 | merged 27 Dec, and so are lock 2 (#116) and the clean-up (#163); copied to `SharedDocumentation` on 29 Dec, again after #152 |
 | Module rules checked by a test in every build | ✓ | #102 (PR #142) | five rules of `docs/team-rules.md` §2, seven tests; Docker check ✓ [#102](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/102#issuecomment-8106115770) |
 | Kafka topics and message rules with Team 11 | ✓ | #37 (PR #66) | merged 28 Dec, with Team 11's answers: `docs/plans/infra/37-kafka-topics-freeze.md` |
 | Kafka hosting, joint connection test | … | plan ✓ #38 (PR #98) · test #139, checklist ✓ (PR #189) | Team 11's broker for the joint test and demo, over Tailscale; waits for their address, logins and test slot |
