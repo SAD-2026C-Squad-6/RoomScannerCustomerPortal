@@ -299,7 +299,7 @@ every card on the board is Done with its Deployment evidence.
 | #135 | Headless components: two common elements and two business components (2) | Sat 2 Jan | | | **Do** | Review |
 | #203 | Backend check: every Simplex and Medium flow on the full setup, also with wrong input and a service down (2) | Mon 4 Jan | Review | **Do** | | |
 | #204 | UX check 1: account, payment, Premium, homepage and admin pages; Nielsen heuristics (1) | Mon 4 Jan | | | Review | **Do** |
-| #205 | UX check 2: search, provider, booking, My Bookings, reviews, events and notifications pages; Nielsen heuristics (1) | Mon 4 Jan | | **Do** | | Review |
+| #205 | UX check 2: search, provider, booking, My Bookings, reviews, events and notifications pages; Nielsen heuristics (1) | Mon 4 Jan | | **Do** … [preliminary UX checks](ui-ux/ux-checks.md) on 29 Dec, integrated retest pending | | Review |
 | #206 | Demo script, walked through on the test data (2) | Mon 4 Jan | | | Review | **Do** |
 | #207 | Final design files, backend, data models and dictionary (1) | Mon 4 Jan | **Do** | Review | | |
 | #208 | Final design files, frontend (1) | Mon 4 Jan | | | Review | **Do** |
