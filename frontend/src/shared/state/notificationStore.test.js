@@ -109,4 +109,20 @@ describe('notificationStore', () => {
     removeEvents()
     expect(useNotificationStore.getState().unreadCount).toBe(1)
   })
+
+  it('counts by itself after the number was taken away, until the backend gives a new one', () => {
+    const { removeEvents, addPushed, markRead, setUnreadCount } = useNotificationStore.getState()
+    const number = () => useNotificationStore.getState().unreadCount
+    removeEvents() // n1 is still in the list and unread
+    addPushed({ notificationId: 'n3', readAt: null })
+    addPushed({ notificationId: 'n4', readAt: '2026-12-12T09:00:00Z' })
+    expect(number()).toBe(1)
+    markRead('n1')
+    expect(number()).toBe(1)
+    markRead('n3')
+    expect(number()).toBe(0)
+    setUnreadCount(4)
+    addPushed({ notificationId: 'n5', readAt: null })
+    expect(number()).toBe(5)
+  })
 })

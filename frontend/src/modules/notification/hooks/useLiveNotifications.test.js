@@ -11,6 +11,7 @@ import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { useReloadMembership } from '../../membership' // only in this test: the layout connects the two modules
 import { useLiveNotifications } from './useLiveNotifications'
+import { useMarkAsRead } from './useMarkAsRead'
 import { useNotifications } from './useNotifications'
 
 // Most tests play the connection themselves; the first one uses the real one, with the mock socket.
@@ -428,6 +429,62 @@ describe('useLiveNotifications', () => {
       await act(wait)
       expect(storeIds()).toEqual(['booking-2', 'booking'])
       expect(bellNumber()).toBe(1)
+    })
+
+    describe('after a failed check the bell counts by itself', () => {
+      beforeEach(async () => {
+        await startWithPremium() // "booking" is unread, from before the failed check
+        onSync.mockResolvedValue(false)
+        await comeBackToTab()
+        expect(bellNumber()).toBe(0)
+      })
+      const markRead = async (notificationId) => {
+        const { result } = renderHook(() => useMarkAsRead({ onGone: vi.fn() }))
+        server.use(http.post('*/api/notifications/:id/read', () => new HttpResponse(null, { status: 204 })))
+        await act(() => result.current.markAsRead(notificationId))
+      }
+
+      it.each([
+        ['an older one, which it does not count', 'booking', 1],
+        ['the new one', 'booking-2', 0],
+      ])('and goes down only for a notice it counted, when the customer reads %s', async (_, notificationId, expected) => {
+        push(notice('booking-2'))
+        expect(bellNumber()).toBe(1)
+        await markRead(notificationId)
+        expect(bellNumber()).toBe(expected)
+
+        onSync.mockResolvedValue(true)
+        answerInbox([], 5) // the backend has the exact number again
+        await comeBackToTab()
+        expect(bellNumber()).toBe(5)
+      })
+
+      it('and counts a new notice that the inbox had too', async () => {
+        let answer
+        server.use(
+          http.get('*/api/notifications', async () => {
+            await new Promise((resolve) => (answer = resolve))
+            return HttpResponse.json({ items: [notice('booking-2'), notice('booking')], nextCursor: null, total: 2 })
+          }),
+        )
+        act(() => latest().onReady())
+        await vi.waitFor(() => expect(answer).toBeDefined())
+        push(notice('booking-2'))
+        push(notice('booking-2'))
+        await act(async () => answer())
+        await act(wait)
+        expect(storeIds().toSorted()).toEqual(['booking', 'booking-2'])
+        expect(bellNumber()).toBe(1)
+      })
+
+      it('and goes down when the inbox says that a notice was read somewhere else', async () => {
+        push(notice('booking-2'))
+        push(notice('booking-3'))
+        expect(bellNumber()).toBe(2)
+        answerInbox([{ ...notice('booking-2'), readAt: '2026-12-29T09:00:00Z' }, notice('booking-3')], 1)
+        await comeBackToTab()
+        expect(bellNumber()).toBe(1)
+      })
     })
 
     it('do not hold back the number on the bell before the first check has answered', async () => {
