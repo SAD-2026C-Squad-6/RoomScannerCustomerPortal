@@ -166,14 +166,12 @@ class OutcomeService implements BookingOutcomes {
         UUID payment = paymentOf(order, answer.originalPaymentRef());
 
         ReturnPayout payout = answer.returnPayout();
-        if (payout != null) {
-            checkPayout(order, payout);
-            Optional<Payout> latest = payouts.findLatest(payment);
-            boolean newer = latest.isEmpty() || answer.version() > latest.get().version();
-            // The notice about the cancellation also says what happens to the money, so only add one if it was told before.
-            if (newer && savePayout(order, payment, latest, payout, answer.version()) && known) {
-                tellPayout(order, answer.version(), order.bookingRef(), payout);
-            }
+        checkPayout(order, payout);
+        Optional<Payout> latest = payouts.findLatest(payment);
+        boolean newer = latest.isEmpty() || answer.version() > latest.get().version();
+        // The notice about the cancellation also says what happens to the money, so only add one if it was told before.
+        if (newer && savePayout(order, payment, latest, payout, answer.version()) && known) {
+            tellPayout(order, answer.version(), order.bookingRef(), payout);
         }
         cancelled(order, payment, answer.version(), answer.cancelledBy(), answer.cancelledAt());
     }

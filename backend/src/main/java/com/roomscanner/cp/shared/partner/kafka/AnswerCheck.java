@@ -87,12 +87,11 @@ final class AnswerCheck {
         texts(data, "bookingRef", "bookingStatus", "cancelledBy", "cancelledAt", "originalPaymentRef");
         wholeNumber(data, "version");
         JsonNode payout = data.path("returnPayout");
-        if (!isEmpty(payout)) {
-            texts(payout, "status");
-            optionalText(payout, "payoutRef");
-            optionalText(payout, "failureReason");
-            money(payout, "amount");
-        }
+        require(payout.isObject(), "returnPayout");
+        texts(payout, "status");
+        optionalText(payout, "payoutRef");
+        optionalText(payout, "failureReason");
+        money(payout, "amount");
     }
 
     private static void premiumDiscount(JsonNode discount) {

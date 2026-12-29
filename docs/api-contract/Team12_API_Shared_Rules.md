@@ -80,6 +80,11 @@ is asked.
 }
 ```
 
+- **Longest text:** every text field of the envelope (`messageId`, `correlationId`, …) has at most **512 characters**, and
+  so do `outcomeId` and `payoutRef` inside `data`. No text has a zero character (`U+0000`).
+- **If a field breaks this rule:** in the envelope, CP drops the message without an answer, because it can't trust the IDs
+  it would answer with. In `data` of a booking outcome or a payout status, CP answers `INVALID_REQUEST`.
+
 ## 3. Resends and repeats
 
 **No answer.** The requester waits **5 s**, then resends up to **3 times**, after **1 s, 3 s and 9 s**, with the same

@@ -329,13 +329,20 @@ class CancelServiceTest extends PaymentTestBase {
         assertThat(errorsAboutTheOrder(log)).isEqualTo(1);
     }
 
-    /** The cancellation is certain, even when PP says nothing about the money yet. */
+    /** 7d always says what happens to the money. Without it the request stays open, so the complete answer counts. */
     @Test
-    void anAnswerWithoutAPayoutStillCancels() {
+    void anAnswerWithoutThePayoutCancelsNothingUntilTheCompleteOneComes(CapturedOutput log) {
         asked();
         replies.cancelled(order, answer(2, null));
+        assertThat(shown()).isEqualTo("PENDING_APPROVAL REQUESTED");
+        assertThat(cancelCommands()).containsExactly("UNKNOWN");
+        assertThat(errorsAboutTheOrder(log)).isEqualTo(1);
+
+        replies.cancelled(order, answer(2, new ReturnPayout(null, "FAILED", TOTAL, "bank_error")));
         assertThat(shown()).isEqualTo("CANCELLED null");
-        assertThat(pages.order(LIV, order.toString()).returnPayoutStatus()).isNull();
+        assertThat(cancelCommands()).containsExactly("ACCEPTED done");
+        assertThat(pages.order(LIV, order.toString()).returnPayoutStatus()).isEqualTo("FAILED");
+        assertThat(notices()).containsExactly("Your booking was cancelled / CANCELLED FAILED -");
     }
 
     @Test
