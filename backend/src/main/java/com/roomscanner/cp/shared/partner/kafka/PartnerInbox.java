@@ -66,11 +66,27 @@ class PartnerInbox {
     @Transactional
     public void setAside(PartnerMessage message, String reason) {
         String text = sorted.writeValueAsString(message.data());
-        String payload = fieldWithZero(message.data()) == null ? text : sorted.writeValueAsString(Map.of("text", text));
+        setAside(message.messageId(), text, fieldWithZero(message.data()) == null ? text : asText(text), reason);
+    }
+
+    /**
+     * The same for a message with a field that is there twice. JSON data has room for one of the values only, so the whole
+     * message is kept as it came, also as {@code {"text": "…"}}.
+     */
+    @Transactional
+    public void setAsideAsItCame(String messageId, String text, String reason) {
+        setAside(messageId, text, asText(text), reason);
+    }
+
+    private String asText(String text) {
+        return sorted.writeValueAsString(Map.of("text", text));
+    }
+
+    private void setAside(String messageId, String text, String payload, String reason) {
         jdbc.sql("""
                 INSERT INTO inbox_message (source_system, source_event_id, payload_hash, payload, status, last_error)
                 VALUES ('PP', :id, :hash, :payload::jsonb, 'QUARANTINED', :reason) ON CONFLICT DO NOTHING""")
-                .param("id", "set-aside:" + message.messageId()).param("hash", sha256(text)).param("payload", payload)
+                .param("id", "set-aside:" + messageId).param("hash", sha256(text)).param("payload", payload)
                 .param("reason", reason).update();
     }
 

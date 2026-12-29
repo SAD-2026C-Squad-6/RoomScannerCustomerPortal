@@ -169,12 +169,18 @@ class PartnerMessagesTest {
     // ---- JSON allows a field twice, and Jackson would silently keep the last one (Minh, #154 review)
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"eligible\":false,\"eligible\":true,\"reason\":null}",
-        "{\"eligible\":true,\"eligible\":false,\"reason\":null}", "{\"eligible\":true,\"eligible\":true}",
-        "{\"providers\":[{\"name\":\"a\"},{\"name\":\"b\",\"name\":\"c\"}]}"})
-    void aFieldThatIsThereTwiceIsRefused(String data) {
-        BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
+    @CsvSource(delimiter = '|', textBlock = """
+            {"eligible":false,"eligible":true,"reason":null}    | eligible
+            {"eligible":true,"eligible":false,"reason":null}    | eligible
+            {"eligible":true,"eligible":true}                   | eligible
+            {"providers":[{"name":"a"},{"name":"b","name":"c"}]} | providers.name
+            {"a":[[],[{"b":{"c":[1]}},{"b":{"c":1,"c":[]}}]]}   | a.b.c
+            """)
+    void aFieldThatIsThereTwiceIsRefused(String data, String field) {
+        FieldTwiceException refused = catchThrowableOfType(FieldTwiceException.class,
                 () -> messages.read(reply(true, "data", data)));
+        assertThat(refused.field()).isEqualTo(field);
+        assertThat(refused.envelope().data().isNull()).as("nobody can use one of the values").isTrue();
         assertThat(refused).hasMessage("A field is there twice.").hasNoCause();
         assertThat(refused.correlationId()).as("its listener can stop waiting").isEqualTo("c");
         assertThat(refused.operation()).isEqualTo("catalogue.search");

@@ -161,6 +161,23 @@ class RatingListenerTest {
         assertThat(roundTrip(ID.toString(), "7", single)).contains("\"comments\":[]", "\"commentsCursor\":null");
     }
 
+    /** The envelope is fine, so PP gets an answer instead of silence, and the corrected request may keep its IDs. */
+    @Test
+    void aFieldThatIsThereTwiceIsRefusedAndCanBeCorrected() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String single = "{\"providerId\":\"" + provider + "\"}";
+        String twice = single.replace("{", "{\"providerId\":\"" + ID + "\",");
+        String refused = roundTrip(provider.toString(), "twice", twice);
+        assertThat(json.readTree(refused).at("/error/code").asString()).isEqualTo("INVALID_REQUEST");
+        assertThat(json.readTree(refused).at("/error/details/0/field").asString()).isEqualTo("providerId");
+
+        var query = new RatingStatsQuery(provider, null, null, null);
+        when(ratings.getRatingStats(query)).thenReturn(new RatingStatsDto(provider,
+                new RatingSummaryDto(null, 0), null, 0, List.of(), null));
+        assertThat(roundTrip(provider.toString(), "twice", single)).contains("\"ok\":true");
+        verify(ratings).getRatingStats(query);
+    }
+
     @Test
     void aMissingKeyIsAStableFailureEvenIfTheSenderChangesItLater() throws Exception {
         String invalid = roundTrip(null, "9", BATCH);

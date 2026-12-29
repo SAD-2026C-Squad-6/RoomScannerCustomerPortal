@@ -434,6 +434,69 @@ class KafkaOutcomeTest {
         assertThat(savedOutcome()).isEqualTo("PROCESSED v3");
     }
 
+    /** JSON allows a field twice. We can't know which value counts, but Team 11 can (29 Dec, Minh's review of #154). */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "version":2                 | "version":1,"version":2                                 | version
+            "version":2                 | "version":2,"version":2                                 | version
+            "outcomeId":"%s"            | "outcomeId":"other","outcomeId":"%s"                    | outcomeId
+            "bookingStatus":"CONFIRMED" | "bookingStatus":"REJECTED","bookingStatus":"CONFIRMED"  | bookingStatus
+            "version":2                 | "version":2,"new":[{"a":1},{"a":1,"a":"\\u0000"}]        | new.a
+            "version":2                 | "version":2,"n\\u0000":1,"n\\u0000":1                   | n?
+            """)
+    void newsWithAFieldTwiceIsSetAsideAndCanBeCorrected(String good, String bad, String field) {
+        doReturn(true).when(outcomes).booking(any());
+        assertThat(CONFIRMED).contains(good);
+        String wrong = CONFIRMED.replace(good, bad).formatted(outcomeId);
+
+        String message = booking(wrong);
+        assertRefused(message, "INVALID_REQUEST", field);
+        // Team 11 sends it again, because our answer got lost: the same answer, still one row.
+        team11.answers.clear();
+        team11.tell(PartnerTopics.BOOKING_OUTCOME, "booking.outcome.record", wrong, message);
+        assertRefused(message, "INVALID_REQUEST", field);
+        verify(outcomes, never()).booking(any());
+        Map<String, Object> aside = jdbc.sql("SELECT source_event_id, status, last_error, payload ->> 'text' AS text "
+                + "FROM inbox_message").query().singleRow();
+        assertThat(aside).containsEntry("source_event_id", "set-aside:" + message).containsEntry("status", "QUARANTINED")
+                .containsEntry("last_error", field + " is there twice");
+        assertThat((String) aside.get("text")).as("a person sees both values").contains(wrong);
+
+        String correct = CONFIRMED.formatted(outcomeId);
+        assertThat(dataOf(booking(correct))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertThat(dataOf(booking(correct))).isEqualTo("{\"recorded\":true,\"duplicate\":true}");
+        verify(outcomes).booking(any());
+        assertThat(savedOutcome()).isEqualTo("PROCESSED v2");
+    }
+
+    @Test
+    void aPayoutWithAFieldTwiceIsSetAsideToo() {
+        String message = payout("""
+                {"outcomeId":"%s","bookingRef":"17-b3","cpOrderId":"40000000-0000-4000-8000-000000000003","version":3,
+                 "originalPaymentRef":"pi_b3","returnPayout":{"payoutRef":"tr_1","status":"FAILED","status":"SUCCEEDED",
+                 "amount":{"amount":12600,"currency":"USD"},"failureReason":null},
+                 "occurredAt":"2027-03-21T09:00:00Z"}""".formatted(outcomeId));
+        assertRefused(message, "INVALID_REQUEST", "returnPayout.status");
+        assertThat(savedAside(message)).startsWith("QUARANTINED");
+        verify(outcomes, never()).payout(any());
+    }
+
+    /** With two correlationIds nobody knows which message we would answer, whatever else is wrong with it. */
+    @Test
+    void anEnvelopeFieldThatIsThereTwiceGetsNoAnswer() {
+        doReturn(true).when(outcomes).booking(any());
+        String twice = """
+                {"schemaVersion":"1.0","messageId":"m-%s","correlationId":"a","operation":"booking.outcome.record",
+                 "source":"sea:pp","target":"sea:cp","sentAt":"2027-01-10T09:00:01Z","data":%s,"correlationId":"b"}""";
+        String news = CONFIRMED.formatted(outcomeId);
+        team11.raw(PartnerTopics.BOOKING_OUTCOME, twice.formatted(1, news));
+        team11.raw(PartnerTopics.BOOKING_OUTCOME, twice.formatted(2, news.replace("\"version\":2", "\"version\":1,\"version\":2")));
+
+        assertThat(dataOf(booking(news))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertThat(team11.answers).hasSize(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM inbox_message").query(Integer.class).single()).isEqualTo(1);
+    }
+
     /** Our key is made of it, and PostgreSQL's keys have a limit. Random, because PostgreSQL shortens repeated text. */
     @Test
     void anOutcomeIdMayHave512Characters() {
