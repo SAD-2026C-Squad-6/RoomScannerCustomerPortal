@@ -23,7 +23,7 @@ How to read it:
 - **Bold** = a box on a sheet. `code` = an endpoint or a state key.
 - "→ backend" = **service → HTTP library → Customer Portal backend** "HTTPS / JSON, JWE token, refresh cookie", unless it says *redirect* or *socket*.
 - 🟪 marks a read or write in **Shared state**.
-- **What is built (28 Dec):** every page is on `dev` and works with the real backend, except the admin page (#134) and the live notices (#130, PR #171). Two actions wait for their backend: cancelling a booking (PR #152) and writing a new review (PR #154).
+- **What is built (28 Dec):** every page is on `dev` and works with the real backend, except the live notices (#130, PR #171). Two actions wait for their backend: cancelling a booking (PR #152) and writing a new review (PR #154).
 
 ---
 
@@ -106,9 +106,11 @@ How to read it:
 
 ## 5. Regional events (Premium only)
 
-**The admin creates the festival** (**Admin module**, guarded by the ADMIN role):
-- the form → `POST /admin/events` (city from `GET /cities`, location, start and end);
-- **editing** → `PUT /admin/events/{id}` with the event's `version`. A 409 means someone else changed it, so the form reloads.
+**The admin creates the festival** (**Admin module**, guarded by the ADMIN role; an admin goes to `/admin` after sign-in and from `/`):
+- the list → `GET /admin/events`: every event that hasn't ended, cancelled ones too;
+- the form → `POST /admin/events` (city from `GET /cities`, location, start and end typed in the **city's** time, sent in UTC);
+- **editing** → `PUT /admin/events/{id}` with the event's `version` and only the changed fields. A 409 means someone else changed it, so the form closes and the list reloads;
+- **cancelling** → the same `PUT` with `status: "CANCELLED"`, after a second press. Events are never deleted.
 
 **Liv browses and favourites** (**Event module**):
 1. 🟪 **Event** asks for the events. The backend checks Premium on every call: a Standard customer gets `403` and sees "Upgrade to Premium" on the same page.

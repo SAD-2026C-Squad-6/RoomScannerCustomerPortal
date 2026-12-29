@@ -48,7 +48,7 @@ Older versions are in [docs/archive/api-contract](../archive/api-contract/). The
 | [`GET /search`, `GET /providers/{providerId}/rooms`](Team12_API_Contract_Internal.md#ep-search-rooms) | Search and room list, answered by PP | CP-SEARCH-S01–S03, M01–M03 |
 | [`GET /cities`](Team12_API_Contract_Internal.md#ep-events) | CP's copy of PP's cities | CP-EVENT-S01, CP-SEARCH-S01 |
 | [`POST /subscriptions`, `GET /subscriptions/me`](Team12_API_Contract_Internal.md#ep-subscriptions) (5a) | Buy Premium, read the membership | CP-SUB-S01, S02 |
-| [`POST /admin/events`, `PUT /admin/events/{eventId}`](Team12_API_Contract_Internal.md#ep-events) (5b) | Admin: create, edit, cancel events | CP-EVENT-S01, U03 |
+| [`GET /admin/events`, `POST /admin/events`, `PUT /admin/events/{eventId}`](Team12_API_Contract_Internal.md#ep-events) (5b) | Admin: list, create, edit, cancel events | CP-EVENT-S01, U03 |
 | [`GET /events`, `GET /events/favorites`](Team12_API_Contract_Internal.md#ep-events) (5b) | Premium: events and favourites | CP-EVENT-S01, M01 |
 | [`POST` and `DELETE /events/{eventId}/favorite`](Team12_API_Contract_Internal.md#ep-events) (5b) | Save or remove a favourite | CP-EVENT-M01 |
 | [`POST /reviews`, `GET /reviews/me`, `PUT` and `DELETE /reviews/{reviewId}`](Team12_API_Contract_Internal.md#ep-reviews) (6a) | Own reviews | CP-RATING-S01–S04, M01, M02 |

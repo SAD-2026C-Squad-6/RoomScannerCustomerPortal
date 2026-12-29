@@ -78,7 +78,7 @@ describe('auth mocks', () => {
     })
 
     it('needs a calling code for a phone login', async () => {
-      await expect(login(MOCK_ACCOUNTS.activePhone.number)).rejects.toMatchObject({ status: 400, details: [{ field: 'callingCode' }] })
+      await expect(login(MOCK_ACCOUNTS.activePhone.number)).rejects.toMatchObject({ status: 400, details: [{ field: 'phone', issue: 'invalid' }] })
     })
 
     it('gives the ADMIN role to the admin account', async () => {

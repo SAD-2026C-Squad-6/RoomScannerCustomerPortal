@@ -96,6 +96,16 @@ class EventControllersTest {
     }
 
     @Test
+    void onlyAnAdminListsEveryEvent() throws Exception {
+        given(events.listForAdmin("next")).willReturn(new EventPage(List.of(event(null)), null, null));
+        mvc.perform(get("/admin/events").principal(USER)).andExpect(status().isForbidden());
+        mvc.perform(admin(get("/admin/events").param("cursor", "next")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].eventId").value(EVENT.toString()))
+                .andExpect(jsonPath("$.items[0].isFavorite").doesNotExist());
+    }
+
+    @Test
     void anAdminCreatesAnEventWithoutIsFavoriteInTheAnswer() throws Exception {
         given(events.create(eq(USER_ID), any())).willReturn(event(null));
         mvc.perform(admin(json(post("/admin/events"), NEW_EVENT)))

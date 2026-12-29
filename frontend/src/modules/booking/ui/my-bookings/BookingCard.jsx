@@ -24,7 +24,7 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
   return (
     <li className="list-none">
       {/* From lg up (1024 px), fixed columns so every row lines up: hotel | dates + rooms | status | buttons. */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-gold/60 lg:grid lg:grid-cols-[minmax(0,1fr)_13rem_12rem_12rem] lg:items-center lg:gap-5">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-gold/60 lg:grid lg:grid-cols-[minmax(0,1fr)_11rem_15rem_12rem] lg:items-center lg:gap-5">
         <div className="min-w-0">
           <p className="m-0 font-heading text-xl leading-tight font-bold text-[var(--rs-heading)]">{booking.providerName}</p>
           <p className="m-0 text-sm text-gray-600">{booking.roomName}</p>

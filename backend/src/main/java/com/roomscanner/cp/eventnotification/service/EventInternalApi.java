@@ -23,6 +23,9 @@ public interface EventInternalApi {
     /** Removes a favourite if there is one. Works without Premium, so a favourite never gets stuck. */
     void unfavorite(UUID customerId, UUID eventId);
 
+    /** Every event that hasn't ended, also cancelled ones, soonest first: the admin page (#134). Admins only. */
+    EventPage listForAdmin(String cursor);
+
     EventResponse create(UUID adminAccountId, CreateEventRequest request);
 
     EventResponse update(UUID eventId, UpdateEventRequest request);

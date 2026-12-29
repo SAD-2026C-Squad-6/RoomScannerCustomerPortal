@@ -109,6 +109,22 @@ function registerProblems(body, { sso = false } = {}) {
   return details
 }
 
+// The country codes of the backend's country table (V202612181500__reference_data.sql); the names come from the browser.
+const COUNTRY_CODES = `
+  AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY
+  BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK
+  FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR
+  IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK
+  ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM
+  PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF
+  TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
+`
+const countryName = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' })
+const MOCK_COUNTRIES = COUNTRY_CODES.trim()
+  .split(/\s+/)
+  .map((code) => ({ code, name: countryName.of(code) }))
+  .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+
 export function resetAuthMocks() {
   clearMockState(USED_TOKENS)
   clearMockState(COOKIE)
@@ -116,17 +132,8 @@ export function resetAuthMocks() {
 
 export const authHandlers = [
   // GET /countries — the country-of-residence list (register and profile)
-  http.get(url(API_PATHS.reference.countries), () =>
-    HttpResponse.json({
-      countries: [
-        { code: 'AU', name: 'Australia' },
-        { code: 'VN', name: 'Vietnam' },
-        { code: 'TW', name: 'Taiwan' },
-        { code: 'SG', name: 'Singapore' },
-        { code: 'US', name: 'United States' },
-      ],
-    }),
-  ),
+  // Like the backend: all 249 ISO 3166-1 countries (the reference data migration), sorted by name.
+  http.get(url(API_PATHS.reference.countries), () => HttpResponse.json({ countries: MOCK_COUNTRIES })),
 
   // POST /auth/register → 201 { customerId, status: PENDING_ACTIVATION }
   http.post(url(API_PATHS.auth.register), async ({ request }) => {
@@ -180,8 +187,9 @@ export const authHandlers = [
       ])
     }
     const isPhone = /^\d+$/.test(identifier)
-    if (isPhone && !callingCode) {
-      return error(400, 'VALIDATION_FAILED', 'Phone login needs a country code.', [{ field: 'callingCode', issue: 'required' }])
+    if (isPhone && (!callingCode || !/^[+][1-9]\d{0,2}$/.test(callingCode) || !PHONE_RULE.test(identifier))) {
+      // Like the backend (AuthService.login): a phone it can't read is reported on `phone`.
+      return error(400, 'VALIDATION_FAILED', 'Request is invalid.', [{ field: 'phone', issue: 'invalid' }])
     }
     // The lock is checked first; Retry-After is the time left, in seconds.
     if (identifier === MOCK_ACCOUNTS.locked || identifier === MOCK_ACCOUNTS.lockEnding) {

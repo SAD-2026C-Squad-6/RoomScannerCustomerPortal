@@ -61,7 +61,7 @@ Then open http://localhost:5173 and sign in. Every account has the password `Str
 | `liv.parker@example.com` | a booking in every state |
 | `premium@example.com` | a Premium customer, with saved events |
 | `reviewer@example.com` | many past stays |
-| `admin@example.com` | managing events (its page is still to come) |
+| `admin@example.com` | managing events: the admin page opens after signing in |
 
 To pay, leave `stripe listen` running, as described in the [backend README](../../backend/README.md#try-a-payment).
 

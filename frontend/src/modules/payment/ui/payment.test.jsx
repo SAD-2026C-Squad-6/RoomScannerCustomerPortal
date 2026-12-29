@@ -113,6 +113,24 @@ describe('PaymentCheckout', () => {
     expect(keys[1]).toBe(keys[0])
   })
 
+  it.each(['http://checkout.example.com/pay', 'javascript:alert(1)'])('does not open a checkout address that is not secure: %s', async (checkoutUrl) => {
+    server.use(http.post(`${API_BASE_URL}/payments`, () => HttpResponse.json({ checkoutUrl }, { status: 201 })))
+    saveDraft('o-1')
+    renderAt('/payment')
+    press('Pay with Stripe')
+    expect((await screen.findByRole('alert')).textContent).toContain("isn't secure")
+    expect(goToStripe).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Pay with Stripe' }).disabled).toBe(false)
+  })
+
+  it('opens a Stripe address on https', async () => {
+    server.use(http.post(`${API_BASE_URL}/payments`, () => HttpResponse.json({ checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_1' }, { status: 201 })))
+    saveDraft('o-1')
+    renderAt('/payment')
+    press('Pay with Stripe')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1'))
+  })
+
   it('continues the open payment when a new key is refused', async () => {
     saveDraft(MOCK_ORDER_IDS.success)
     renderAt('/payment')
@@ -174,21 +192,69 @@ describe('PaymentResult', () => {
     expect(screen.getByRole('link', { name: 'Back to room' })).toBeTruthy()
   })
 
-  it('asks nothing after "cancelled", goes back to the same payment, or drops the booking', async () => {
+  it('asks once after "cancelled": still PENDING goes back to the same payment, asks again, or drops the booking', async () => {
     const calls = answerWith({})
     saveDraft(MOCK_ORDER_IDS.success)
     sessionStorage.setItem(`payment.attempt.${MOCK_ORDER_IDS.success}`, 'key-1')
     const router = renderAt(resultOf(MOCK_ORDER_IDS.success, '&cancelled=true'))
-    await title('Payment cancelled')
+    await title('Checking your payment…')
+    await title('You left the payment page')
+    expect(screen.getByText("We haven't received a payment for this booking yet.")).toBeTruthy()
+    expect(screen.queryByText(/Nothing was charged/)).toBeNull()
     press('Back to payment')
     await vi.waitFor(() => expect(goToStripe).toHaveBeenCalled())
     expect(keyOf(MOCK_ORDER_IDS.success)).toBe('key-1')
-    expect(calls).toHaveLength(0)
+    expect(calls).toHaveLength(1)
+    press('Check again')
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    expect(screen.getByRole('link', { name: 'Back to room' })).toBeTruthy()
 
     press('Cancel booking')
     expect(await screen.findByText('Another page')).toBeTruthy()
     expect(router.state.location.pathname + router.state.location.search).toBe(ROOM_LINK)
     expect(useBookingDraftStore.getState().draft).toBeNull()
+  })
+
+  it('after "cancelled" no longer offers the payment page once the price hold is over', async () => {
+    answerWith({ expiresAt: '2020-01-01T00:00:00Z' })
+    renderAt(resultOf('o-5', '&cancelled=true'))
+    await title('You left the payment page')
+    expect(screen.getByText("We haven't received a payment for this booking yet. Your price hold has expired.")).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Back to payment' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Back to room' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeTruthy()
+  })
+
+  it('after "cancelled" shows an expired payment page, or a payment that went through meanwhile', async () => {
+    saveDraft('o-3')
+    answerWith({ paymentStatus: 'FAILED', failureReason: 'checkout_expired' })
+    renderAt(resultOf('o-3', '&cancelled=true'))
+    await title('Payment failed')
+    expect(screen.getByRole('alert').textContent).toContain('The payment page has expired. Please try again.')
+    expect(screen.queryByRole('heading', { name: 'You left the payment page' })).toBeNull()
+    cleanup()
+
+    answerWith({ paymentStatus: 'SUCCEEDED' })
+    renderAt(resultOf('o-3', '&cancelled=true'))
+    await title('Payment received')
+    expect(useBookingDraftStore.getState().draft).toBeNull()
+  })
+
+  it('after "cancelled" shows the usual panels for a booking never paid, a missing one, or no answer', async () => {
+    renderAt(resultOf('never-paid', '&cancelled=true'))
+    await title('This booking has not been paid yet')
+    cleanup()
+    renderAt(resultOf(MOCK_ORDER_IDS.missing, '&cancelled=true'))
+    await title("We couldn't find this booking")
+    cleanup()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    server.use(http.get(`${API_BASE_URL}/orders/:orderId`, () => HttpResponse.json({ code: 'INTERNAL' }, { status: 500 })))
+    renderAt(resultOf('o-4', '&cancelled=true'))
+    await title('Checking your payment…')
+    for (let second = 0; second < 130; second += 1) await pass(1_000)
+    await title("We're still confirming your payment")
+    expect(screen.queryByText(/Nothing was charged/)).toBeNull()
   })
 
   it('does not wait for a booking that was never paid, or that does not exist', async () => {
@@ -197,6 +263,24 @@ describe('PaymentResult', () => {
     cleanup()
     renderAt(resultOf(MOCK_ORDER_IDS.missing))
     await title("We couldn't find this booking")
+  })
+
+  it.each([408, 429])('keeps asking after a %s, which passes', async (status) => {
+    let calls = 0
+    server.use(
+      http.get(`${API_BASE_URL}/orders/:orderId`, ({ params }) => {
+        calls += 1
+        if (calls === 1) return HttpResponse.json({ code: 'TOO_MANY', message: 'Wait.' }, { status, headers: { 'Retry-After': '3' } })
+        return HttpResponse.json({ ...draftOf(params.orderId), paymentStatus: 'SUCCEEDED', failureReason: null })
+      }),
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    renderAt(resultOf('o-4'))
+    await title('Confirming your payment…')
+    await pass(2_100)
+    expect(calls).toBe(1) // waits the 3 s of Retry-After, not the usual 2 s
+    await pass(1_000)
+    await title('Payment received')
   })
 
   it('stops after 2 minutes, and "Check again" starts over', async () => {

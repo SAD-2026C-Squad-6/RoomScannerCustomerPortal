@@ -212,7 +212,9 @@ questions you answered are in [part 11](#11-answered).
   can't use the answer, and the customer sees an error instead of the reason.
 - **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
   there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
-  answer `INVALID_REQUEST`, and the customer's booking doesn't change.
+  answer `INVALID_REQUEST`, and the customer's booking doesn't change. **Added on 29 Dec:** the same for your answer to a
+  cancellation (`booking.cancel`). Please always send `returnPayout` in it, with status `PENDING` while the money is on its way.
+  Without it we can't use the answer, and the customer keeps seeing "Cancellation requested".
 
 **Please send us:**
 

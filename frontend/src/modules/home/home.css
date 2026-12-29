@@ -218,7 +218,7 @@
     animation: rs-bob 6s ease-in-out 1 both;
   }
   .rs-scene-card-key {
-    right: 0;
+    right: 8%; /* brought forward by translateZ, so it would pass the edge of the page at right: 0 */
     bottom: 14%;
     transform: translateZ(140px);
     animation: rs-bob 7s ease-in-out 1 -2s both;
