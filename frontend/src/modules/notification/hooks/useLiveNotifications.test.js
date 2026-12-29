@@ -509,6 +509,53 @@ describe('useLiveNotifications', () => {
       expect(toastIds(hook)).toEqual(['event'])
     })
 
+    // With the real membership check, because that one also saves the answer for the header.
+    describe('when two checks run at the same time', () => {
+      let answers // answers[0]('STANDARD'), or answers[0](null) to let that check fail
+      beforeEach(async () => {
+        await startWithPremium()
+        answers = []
+        server.use(
+          http.get('*/api/subscriptions/me', async () => {
+            const membershipTier = await new Promise((resolve) => answers.push(resolve))
+            return membershipTier ? HttpResponse.json({ membershipTier, activeTo: null }) : HttpResponse.json({}, { status: 503 })
+          }),
+        )
+        onSync.mockImplementation(renderHook(() => useReloadMembership()).result.current)
+        await comeBackToTab()
+        await comeBackToTab()
+        expect(answers).toHaveLength(2)
+      })
+      const answer = async (check, tier) => {
+        answers[check](tier)
+        await act(wait)
+      }
+      const isPremium = () => useMembershipStore.getState().isPremium
+
+      it.each([['STANDARD', true], ['PREMIUM', false]])(
+        'an older %s answer changes nothing after a newer check has failed',
+        async (tier, before) => {
+          await answer(1, null)
+          setPremium(before)
+          push(notice('booking-2'))
+          const { eventsRemoved } = useNotificationStore.getState()
+          await answer(0, tier)
+          expect(isPremium()).toBe(before)
+          expect(useNotificationStore.getState().eventsRemoved).toBe(eventsRemoved)
+          expect(useNotificationStore.getState().isMembershipKnown).toBe(false)
+          expect(bellNumber()).toBe(1)
+        },
+      )
+
+      it.each([['fails', null], ['works', 'PREMIUM']])('the newer one still counts when the older one %s first', async (_, tier) => {
+        await answer(0, tier)
+        expect(isPremium()).toBe(true)
+        await answer(1, 'STANDARD')
+        expect(isPremium()).toBe(false)
+        expect(useNotificationStore.getState().isMembershipKnown).toBe(true)
+      })
+    })
+
     describe('every 60 seconds', () => {
       // The clock runs by itself, so answers still come, and pass() moves it forward.
       beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true }))
