@@ -71,8 +71,12 @@ export const byHand = (action) => (...args) => {
 }
 
 // The same id for a request that is being sent now, or null when it goes out by itself. A request that changes something
-// (Save, Cancel booking) is only ever sent by the customer, so it always counts.
-export const refusalToRetryNow = (method) => (method !== 'get' || isTryingByHand ? refusalToRetry() : null)
+// (Save, Cancel booking) is sent by a button, so it counts. If a page sends one by itself, it must say so with the
+// request option isAutomatic: true (a Premium payment that resumes).
+export const refusalToRetryNow = ({ method, isAutomatic = false }) => {
+  const isByHand = method === 'get' ? isTryingByHand : !isAutomatic
+  return isByHand ? refusalToRetry() : null
+}
 
 // One refresh from the cookie. Call it only inside the session queue.
 // The check for a busy service is here, where the refresh is sent, so a call that waited in the queue can't skip it.
