@@ -20,6 +20,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.json.JsonMapper;
@@ -220,7 +221,6 @@ class PartnerAnswerChecksTest {
                 .isInstanceOf(BadPartnerMessageException.class);
     }
 
-    /** The money may also come later, in a message of its own. */
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource(delimiter = '|', textBlock = """
             "version":3         | "version":4
@@ -229,8 +229,15 @@ class PartnerAnswerChecksTest {
             """)
     void aGoodCancelAnswerIsFine(String good, String other) {
         AnswerCheck.cancellation(json.readTree(broken(CANCELLATION, good, other)));
-        AnswerCheck.cancellation(json.readTree(CANCELLATION.substring(0, CANCELLATION.indexOf("\"returnPayout\""))
-                + "\"returnPayout\":null}"));
+    }
+
+    /** Its number may be null until the transfer exists, but the payout itself is always there (7d). */
+    @ParameterizedTest
+    @ValueSource(strings = {"", ",\"returnPayout\":null", ",\"returnPayout\":\"PENDING\""})
+    void aCancelAnswerWithoutThePayoutIsRefused(String returnPayout) {
+        String withoutIt = CANCELLATION.substring(0, CANCELLATION.indexOf(",", CANCELLATION.indexOf("\"version\"")));
+        assertThatThrownBy(() -> AnswerCheck.cancellation(json.readTree(withoutIt + returnPayout + "}")))
+                .isInstanceOf(BadPartnerMessageException.class).hasMessageContaining("returnPayout");
     }
 
     @ParameterizedTest(name = "{0} -> {1}")

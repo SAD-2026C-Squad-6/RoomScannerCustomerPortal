@@ -97,12 +97,11 @@ final class AnswerCheck {
         texts(data, "bookingRef", "bookingStatus", "cancelledBy", "cancelledAt", "originalPaymentRef");
         wholeNumber(data, "version");
         JsonNode payout = data.path("returnPayout");
-        if (!isEmpty(payout)) {
-            texts(payout, "status");
-            optionalText(payout, "payoutRef");
-            optionalText(payout, "failureReason");
-            money(payout, "amount");
-        }
+        require(payout.isObject(), "returnPayout");
+        texts(payout, "status");
+        optionalText(payout, "payoutRef");
+        optionalText(payout, "failureReason");
+        money(payout, "amount");
     }
 
     /** The answer to {@code booking.eligibility.get} (6c). The review module checks what the values say. */

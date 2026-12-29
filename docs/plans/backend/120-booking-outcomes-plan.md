@@ -110,7 +110,8 @@ Only the first answer we can use counts for each request. So a repeated "refused
 - **News that says two things at once** (28 Dec, Minh's review), like `CONFIRMED` with a `rejectionReason` or a returned payout with a `failureReason`, is set aside. We never choose one of the two.
 - **A booking number** has at most 64 characters, counted like PostgreSQL does (an emoji is one), and no control character. The same rule holds for the answer to `booking.create`.
 - **Every field of contract 7e must be there** (28 Dec, Minh's review); one that has nothing to say is `null`. A field that is left out is a wrong message, also when it could be `null`.
-- **Known limit:** text with a zero character (`\u0000`) can't be stored in PostgreSQL. Such news is only logged as an error, and such a cancel reason gets a `500`. Nothing is saved in both cases.
+- **The answer to a cancellation always says what happens to the money** (29 Dec, Minh's review). Contract 7d always has `returnPayout`; only its `payoutRef` and `failureReason` can be `null`. An answer without it is unusable like the ones above: nothing is cancelled yet, and the complete answer under the same request still counts. Before, the half answer closed the request, and a failed payout in the complete one was never read.
+- **Known limit:** a cancel reason with a zero character (`\u0000`) gets a `500`, and nothing is saved. News with one is set aside and answered, see above.
 
 **Checked on 25 Dec:** all 693 backend tests pass, and a real run over the local broker with a script that plays Team 11: confirm; the same news twice; a refused cancellation, then a second one; money back; the provider cancels, the payout fails and a new one works; news that doesn't fit; the backend killed between the cancel request and its answer; a refused order with the money back.
 

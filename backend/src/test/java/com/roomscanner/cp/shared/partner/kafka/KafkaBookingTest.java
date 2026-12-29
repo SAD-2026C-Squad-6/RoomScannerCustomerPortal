@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
@@ -456,6 +457,32 @@ class KafkaBookingTest {
         pp.reply(message.toString(), "booking.cancel", fine); // Team 11 repaired it
         verify(replies, timeout(5_000)).cancelled(eq(order), any());
         await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+    }
+
+    /** 7d always has the money in it. If the half answer closed the request, the complete one would never be read. */
+    @ParameterizedTest
+    @ValueSource(strings = {"left out", "null"})
+    void aCancelAnswerWithoutTheMoneyIsUnclearAndTheCompleteOneStillCounts(String returnPayout) {
+        String complete = cancelled();
+        String start = complete.substring(0, complete.indexOf("\"version\":3")) + "\"version\":3";
+        pp.answer = request -> start + ("null".equals(returnPayout) ? ",\"returnPayout\":null" : "") + "},\"error\":null";
+        UUID message = sendCancel(null);
+        verify(replies, timeout(5_000)).cancelUnclear(eq(order), anyString());
+        await().atMost(Duration.ofSeconds(5)).until(() -> "FAILED".equals(status(message)));
+        verify(replies, never()).cancelled(any(), any());
+
+        pp.reply(message.toString(), "booking.cancel", complete); // Team 11 repaired it
+        verify(replies, timeout(5_000)).cancelled(eq(order), argThat(answer -> answer.returnPayout()
+                .equals(new ReturnPayout("po_01HQf3AB", "FAILED", new Money(12_600, "USD"),
+                        "payout_failed: recipient_account_invalid"))));
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
+
+        pp.reply(message.toString(), "booking.cancel", complete); // a repeat cancels nothing twice
+        pp.reply(UUID.randomUUID().toString(), "booking.cancel", complete);
+        UUID next = sendCancel(null);
+        pp.reply(next.toString(), "booking.cancel", failed("NOT_FOUND"));
+        verify(replies, timeout(5_000)).cancelRefused(order, "NOT_FOUND"); // everything before it was read
+        verify(replies).cancelled(any(), any());
     }
 
     /** The second step of backend/README.md: the customer's request goes out once more, and only while it is open. */
