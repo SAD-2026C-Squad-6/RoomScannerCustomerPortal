@@ -320,7 +320,8 @@ by `notificationId`: no notice shows twice, and the newest is on top.
 
 **Event notices need a confirmed Premium.** They are only added and shown when the last membership check worked and says
 Premium. This is checked when a notice goes into the list, not when it arrives. When several membership answers are on
-their way, an older one never replaces a newer one.
+their way, an older one never replaces a newer one. When a newer check has failed, the answer of an older one isn't saved
+either, so the header doesn't change.
 - The check runs after connecting, on return to the tab, each time the inbox loads its first page, and every 60 seconds
   while Premium is active and the tab is visible.
 - When Premium ends or a check fails, the event notices that still wait are thrown away too, also if Premium starts again
@@ -345,7 +346,7 @@ their way, an older one never replaces a newer one.
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
 | Premium ended | Take the event notices, the event toasts and the old unread number away, and ask for the unread number |
-| The membership check failed | Take the same away, but don't ask for the unread number until a check works: it would still count the hidden event notices. An unread number that was asked for before that moment is dropped too. A new booking notice still shows and adds 1 to the bell. That number stays, also when another check fails or Premium ends before a check works again. The event notices and the number come back with the next check that works |
+| The membership check failed | Take the same away, but don't ask for the unread number until a check works: it would still count the hidden event notices. An unread number that was asked for before that moment is dropped too. A new booking notice still shows and adds 1 to the bell. Until a check works, the bell counts only these new notices: reading an older one doesn't lower it. That number stays, also when another check fails or Premium ends before a check works again. The event notices and the number come back with the next check that works |
 | Sign out, or another account | Close the socket and the toasts, clear the store, ignore late answers from the old session. An open inbox starts again from the first page of the new customer |
 
 **Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML
