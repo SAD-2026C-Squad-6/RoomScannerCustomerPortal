@@ -25,7 +25,7 @@ axiosInstance.interceptors.request.use((config) => {
   if (accessToken && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${accessToken}`
     config._generation = generation // the session this request was sent for
-    config._retryOf = refusalToRetryNow(config.method) // sent by hand: may ask a busy service for a new token once more
+    config._retryOf = refusalToRetryNow(config) // sent by hand: may ask a busy service for a new token once more
   }
   return config
 })
@@ -80,7 +80,7 @@ axiosInstance.interceptors.response.use(
 )
 
 // Every method returns the response body. `options` takes axios options such as
-// headers (e.g. Idempotency-Key) and params (query string).
+// headers (e.g. Idempotency-Key) and params (query string), and isAutomatic (see refusalToRetryNow in session.js).
 export const httpClient = {
   get: (url, options) => axiosInstance.get(url, options).then((r) => r.data),
   post: (url, body, options) => axiosInstance.post(url, body, options).then((r) => r.data),
