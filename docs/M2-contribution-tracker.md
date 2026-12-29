@@ -297,7 +297,7 @@ every card on the board is Done with its Deployment evidence.
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
 | #135 | Headless components: two common elements and two business components (2) | Sat 2 Jan | | | **Do** | Review |
-| #203 | Backend check: every Simplex and Medium flow on the full setup, also with wrong input and a service down (2) | Mon 4 Jan | Review | **Do** | | |
+| #203 | Backend check: every Simplex and Medium flow on the full setup, also with wrong input and a service down (2) | Mon 4 Jan | Review | **Do** … [5 account checks](setup/203-account-checks.md) verified 29 Dec, full Docker pass pending | | |
 | #204 | UX check 1: account, payment, Premium, homepage and admin pages; Nielsen heuristics (1) | Mon 4 Jan | | | Review | **Do** |
 | #205 | UX check 2: search, provider, booking, My Bookings, reviews, events and notifications pages; Nielsen heuristics (1) | Mon 4 Jan | | **Do** | | Review |
 | #206 | Demo script, walked through on the test data (2) | Mon 4 Jan | | | Review | **Do** |
