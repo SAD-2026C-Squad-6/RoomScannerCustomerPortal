@@ -11,6 +11,7 @@ import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { useLiveNotifications } from './useLiveNotifications'
 import { useNotifications } from './useNotifications'
+import { useUnreadCount } from './useUnreadCount'
 
 // Most tests play the connection themselves; the first one uses the real one, with the mock socket.
 vi.mock('../../../shared/socket/socketClient', () => ({ connectNotificationSocket: vi.fn() }))
@@ -190,7 +191,37 @@ describe('useLiveNotifications', () => {
     expect(onSync).toHaveBeenCalledTimes(1)
   })
 
-  it('asks a busy service only once for a new token when the customer comes back with an expired one', async () => {
+  // Two windows side by side: the page was visible all the time, so only the window's focus says that the customer is back.
+  it('gets a missed notice when a visible window gets the focus, with one request for each thing', async () => {
+    const lists = { inbox: 0, unread: 0 }
+    server.use(
+      http.get('*/api/notifications', ({ request }) => {
+        const isForBell = new URL(request.url).searchParams.has('unreadOnly')
+        lists[isForBell ? 'unread' : 'inbox'] += 1
+        return HttpResponse.json({ items: isForBell ? [] : [notice('missed')], nextCursor: null, total: 1 })
+      }),
+    )
+    start()
+    renderHook(() => useUnreadCount())
+    await waitFor(() => expect(lists.unread).toBe(1)) // the bell, at the start
+
+    act(() => window.dispatchEvent(new Event('focus')))
+    await waitFor(() => expect(storeIds()).toEqual(['missed']))
+    await waitFor(() => expect(bellNumber()).toBe(1))
+    expect(lists).toEqual({ inbox: 1, unread: 2 })
+    expect(onSync).toHaveBeenCalledTimes(1)
+
+    act(() => useAuthStore.getState().clearSession())
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    act(() => window.dispatchEvent(new Event('focus')))
+    await act(wait)
+    expect(lists).toEqual({ inbox: 1, unread: 2 }) // signed out: nothing is asked
+  })
+
+  it.each([
+    ['tab', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['window', () => window.dispatchEvent(new Event('focus'))],
+  ])('asks a busy service only once for a new token when the customer comes back to the %s with an expired one', async (_, comeBack) => {
     let asked = 0
     const expired = () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, { status: 401 })
     server.use(
@@ -204,9 +235,10 @@ describe('useLiveNotifications', () => {
     setPremium(true)
     onSync.mockImplementation(() => httpClient.get('/subscriptions/me').then(() => true, () => false)) // like the real check
     start()
-    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    act(comeBack)
     await vi.waitFor(() => expect(asked).toBe(1))
     await act(wait)
+    act(comeBack)
     await act(wait)
     expect(asked).toBe(1)
     expect(useNotificationStore.getState().isMembershipKnown).toBe(false)

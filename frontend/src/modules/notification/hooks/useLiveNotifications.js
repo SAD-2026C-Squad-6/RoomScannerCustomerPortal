@@ -5,12 +5,13 @@ import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { checkMembership, hideEvents, maySee } from './eventAccess'
 import { loadPage, noticesToShow } from './loadPage'
+import { onReturn } from './onReturn'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): live notices for a signed-in customer (Internal contract §9a.1). Use it once, in the layout.
 // It keeps the connection open, puts each new notice in the store, and gives back the ones to show as a toast.
 //   onSync()  reads the membership again and gives back whether that worked. Called after connecting and on return to
-//             this browser tab. Must be the same function on every render: a new one would open a new connection.
+//             the page. Must be the same function on every render: a new one would open a new connection.
 
 const MOST_TOASTS = 3
 const MOST_HELD = 100 // the server's queue is as long; anything older is in the inbox
@@ -80,10 +81,7 @@ export function useLiveNotifications({ onSync }) {
     })
 
     // The bell asks for its number by itself then (useUnreadCount).
-    const loadWhenVisible = () => {
-      if (document.visibilityState === 'visible') loadNewest()
-    }
-    document.addEventListener('visibilitychange', loadWhenVisible)
+    const stopWatchingReturn = onReturn(loadNewest)
 
     // Premium has ended. Signing out empties the membership too, but then there is nothing to do.
     const stopWatchingPremium = useMembershipStore.subscribe((state, previous) => {
@@ -94,7 +92,7 @@ export function useLiveNotifications({ onSync }) {
     return () => {
       isOver = true
       close()
-      document.removeEventListener('visibilitychange', loadWhenVisible)
+      stopWatchingReturn()
       stopWatchingPremium()
       stopWatchingEvents()
       setToasts([])
