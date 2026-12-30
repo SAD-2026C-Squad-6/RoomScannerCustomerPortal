@@ -116,6 +116,24 @@ describe('PaymentCheckout', () => {
     expect(keys[1]).toBe(keys[0])
   })
 
+  it.each(['http://checkout.example.com/pay', 'javascript:alert(1)'])('does not open a checkout address that is not secure: %s', async (checkoutUrl) => {
+    server.use(http.post(`${API_BASE_URL}/payments`, () => HttpResponse.json({ checkoutUrl }, { status: 201 })))
+    saveDraft('o-1')
+    renderAt('/payment')
+    press('Pay with Stripe')
+    expect((await screen.findByRole('alert')).textContent).toContain("isn't secure")
+    expect(goToStripe).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Pay with Stripe' }).disabled).toBe(false)
+  })
+
+  it('opens a Stripe address on https', async () => {
+    server.use(http.post(`${API_BASE_URL}/payments`, () => HttpResponse.json({ checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_1' }, { status: 201 })))
+    saveDraft('o-1')
+    renderAt('/payment')
+    press('Pay with Stripe')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_test_1'))
+  })
+
   it('continues the open payment when a new key is refused', async () => {
     saveDraft(MOCK_ORDER_IDS.success)
     renderAt('/payment')
@@ -313,6 +331,24 @@ describe('PaymentResult', () => {
     cleanup()
     renderAt(resultOf(MOCK_ORDER_IDS.missing))
     await title("We couldn't find this booking")
+  })
+
+  it.each([408, 429])('keeps asking after a %s, which passes', async (status) => {
+    let calls = 0
+    server.use(
+      http.get(`${API_BASE_URL}/orders/:orderId`, ({ params }) => {
+        calls += 1
+        if (calls === 1) return HttpResponse.json({ code: 'TOO_MANY', message: 'Wait.' }, { status, headers: { 'Retry-After': '3' } })
+        return HttpResponse.json({ ...draftOf(params.orderId), paymentStatus: 'SUCCEEDED', failureReason: null })
+      }),
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    renderAt(resultOf('o-4'))
+    await title('Confirming your payment…')
+    await pass(2_100)
+    expect(calls).toBe(1) // waits the 3 s of Retry-After, not the usual 2 s
+    await pass(1_000)
+    await title('Payment received')
   })
 
   it('stops after 2 minutes, and "Check again" starts over', async () => {

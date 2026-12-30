@@ -11,7 +11,7 @@ import { BackLink, BrandMark, Label } from '../../shared/ui'
 
 const Bar = ({ children }) => (
   <header className="rs-header">
-    <div className="rs-container flex min-h-16 flex-wrap items-center gap-x-10 gap-y-2 py-3">
+    <div className="rs-container flex min-h-16 flex-wrap items-center gap-x-6 gap-y-2 py-3 md:gap-x-10">
       <Link to={ROUTES.home} className="rs-logo">
         <BrandMark />
         <span className="rs-logo-text">RoomScanner</span>
@@ -23,9 +23,12 @@ const Bar = ({ children }) => (
 
 const Tools = ({ children }) => <div className="ml-auto flex items-center gap-4">{children}</div>
 
+// On a phone the badge is left out, so the logo, the bell and the menu fit on one line (Premium is on the profile page).
 const CustomerTools = () => (
   <Tools>
-    <MembershipBadge />
+    <span className="hidden sm:inline-flex">
+      <MembershipBadge />
+    </span>
     <NotificationBell />
     <UserMenu />
   </Tools>
@@ -36,8 +39,8 @@ function MainHeader() {
   const isCustomer = isSignedIn && role === 'CUSTOMER'
   return (
     <Bar>
-      {/* On a phone the links take their own line under the logo. */}
-      <nav aria-label="Main" className="order-last flex w-full flex-wrap gap-x-7 gap-y-1 md:order-none md:w-auto">
+      {/* On a phone the links take one line under the logo, and slide sideways if they don't fit. */}
+      <nav aria-label="Main" className="order-last -mx-1 flex w-full gap-x-7 overflow-x-auto px-1 whitespace-nowrap md:order-none md:mx-0 md:w-auto md:overflow-visible md:px-0">
         <NavLink to={ROUTES.search} className="rs-nav-link">Search</NavLink>
         {isCustomer && <NavLink to={ROUTES.myBookings} className="rs-nav-link">My bookings</NavLink>}
         {isCustomer && <NavLink to={ROUTES.reviews} className="rs-nav-link">My reviews</NavLink>}

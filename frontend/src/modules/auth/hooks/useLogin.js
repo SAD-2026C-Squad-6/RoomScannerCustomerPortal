@@ -39,7 +39,7 @@ export function useLogin() {
         password,
       })
       setSession(session)
-      return true
+      return session // truthy; the form reads the role from it (an admin goes to /admin, #134)
     } catch (error) {
       if (WAIT_MESSAGES[error.code]) {
         setLockout({ message: WAIT_MESSAGES[error.code], ...waitFor(error.retryAfterSeconds) })

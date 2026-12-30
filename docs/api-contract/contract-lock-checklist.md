@@ -12,7 +12,7 @@ Files: External and Internal (`docs/api-contract/`; the old Endpoints copy is in
 **Lock 1 (#70), lock 2 (#116) and the clean-up (#163) are merged since 27 Dec.** Team 11's Catalogue side answered on 28 Dec: the empty
 room list, ratings of several providers, and no REST are agreed and written in. **Left:** three answers of their Booking side
 (names in the quote, no REST for outcomes, every field in a refused review check), comparing their draft with ours, and the
-copy in `SharedDocumentation`. The rest of this part is the state of 23 Dec:
+last copy to `SharedDocumentation` (the first one is from 29 Dec). The rest of this part is the state of 23 Dec:
 
 - **Lock 1 is done and pushed** (`33be57c` on PR #70); the reply to Minh is posted. Waiting for Minh's approval.
 - **#114 fixed** (`d7ee35b`): `cancellationStatus` in 7f and 7j; 253 tests pass. Waiting for Edward's re-approval and
@@ -241,6 +241,6 @@ Settle each one (keep with the final wording, or drop). Not built yet, but the c
 ### H. Before the freeze
 
 - [ ] Compare Team 11's contract draft (D3, before 1 Jan) with ours, line by line.
-- [ ] Minh reviewed lock 2 and the clean-up (PR #163), and both are merged (27 Dec). Still to do: copy `README.md`, the shared rules, External, Internal and
+- [x] Minh reviewed lock 2 and the clean-up (PR #163), and both are merged (27 Dec). Done 29 Dec (`cdfaca2`), and again after #152: copy `README.md`, the shared rules, External, Internal and
   the Agreement to `SharedDocumentation/API Contract/Team12/`, and take the old Endpoints copy and agreement notes out there.
 - [x] Code follow-ups from lock 2 went on the Sprint 4 cards (USD and amenities #121 and #122, `quantityAvailable` #149; an order without the 7a fields #176, in review).
