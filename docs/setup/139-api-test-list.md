@@ -14,7 +14,7 @@ whether it works. **PR #217 covers parts 1 and 2** (connection and catalogue). T
 | # | Topic | Function | API (operation) | Who asks | We start it with | Our code |
 |---|---|---|---|---|---|---|
 | 1 | [Connection](#connection) | Reach the broker, log in, permissions | none (`test.cp-pp`) | both | by hand, then the backend | on `dev` |
-| 2a | [Catalogue](#catalogue) | City list | `catalogue.cities.list` | CP | by hand ([why](#cities)) | on `dev` |
+| 2a | [Catalogue](#catalogue) | City list | `catalogue.cities.list` | CP | starting the backend ([log](#cities)) | PR #217 |
 | 2b | | Search | `catalogue.search` | CP | `GET /search` | on `dev` |
 | 2c | | Rooms of one provider | `catalogue.provider.get` | CP | `GET /providers/{providerId}/rooms` | on `dev` |
 | 3 | [Ratings](#ratings) | Rating statistics | `rating.stats.get` | **PP** | PP sends it | on `dev` |
@@ -59,14 +59,23 @@ Invoke-RestMethod "$api/search?cityId=VN-HCM&checkIn=2027-01-15&checkOut=2027-01
 
 ### <a id="cities"></a>2a. City list: `catalogue.cities.list`
 
-Our app keeps its own copy of the list, so nothing in it sends this request. `GET /cities` only shows our copy. For the test we
-send the request by hand on `pp.requests`, with the `correlationId` as the key and `"data": {}`.
+The backend sends this request once, each time it starts with Kafka, so nobody has to call anything. `GET /cities` shows our
+own copy, which has the 20 cities from the start. The result is in the backend's log, in `infra/` (`$stack` is from the
+[joint test sheet, part 3](139-joint-test.md)):
+
+```powershell
+docker compose @stack logs backend | Select-String "CityListFetch"
+```
+
+It asks 15 seconds after the start, so wait about half a minute. Without an answer it tries 4 more times, a minute apart. To
+ask again later, restart the backend: `docker compose @stack restart backend`.
 
 | ID | Function | Do this | Must come back | Result |
 |---|---|---|---|---|
-| L1 | Whole list | Send the request | `ok: true` with 20 cities, each with `cityId`, `name`, `countryCode` and `timeZone` | |
-| L2 | Same list | Compare it with `GET /cities` | The same 20 IDs and names | |
-| L3 | Time zones | Compare each `timeZone` with ours | The same. We filled ours in ourselves, so look closely at Brisbane, Gold Coast, Cairns and Canberra | |
+| L1 | Whole list | Start the backend | `PP's city list: 20 cities, …`. An answer without `cityId`, `name`, `countryCode` or `timeZone` in every city is refused, and the log names the field (`KafkaPartnerClient`) | |
+| L2 | Same list | Read the same line | `0 added, 0 changed, 0 skipped`, and no line `PP no longer lists` | |
+| L3 | Time zones | Look for `PP changed` | No such line. We filled our time zones in ourselves, so a difference is most likely in Brisbane, Gold Coast, Cairns or Canberra. Theirs is taken over | |
+| L4 | PP is off | Start the backend while PP's Catalogue service is stopped | `not fetched (try 1 of 5)`, the backend is up, and `GET /cities` still has 20 cities | |
 
 ### 2b. Search: `catalogue.search` (`GET /search`)
 
