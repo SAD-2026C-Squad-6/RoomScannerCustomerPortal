@@ -111,6 +111,21 @@ describe('BookingPanel', () => {
     expect(await screen.findByText('Payment page')).toBeTruthy()
   })
 
+  it('shows the time left every second, but tells a screen reader only once until when', async () => {
+    signIn()
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    const timer = await screen.findByRole('timer')
+    expect(timer.textContent).toBe('Price held for 15:00')
+    const status = screen.getByText(/^Price held until \d+:\d\d [AP]M$/)
+    expect(status.getAttribute('role')).toBe('status')
+    const spoken = status.textContent
+
+    await waitFor(() => expect(timer.textContent).toBe('Price held for 14:58'), { timeout: 4000 })
+    expect(screen.getByText(/^Price held until/)).toBe(status)
+    expect(status.textContent).toBe(spoken)
+  })
+
   it('drops the held price when the form changes afterwards', async () => {
     signIn()
     renderPanel()

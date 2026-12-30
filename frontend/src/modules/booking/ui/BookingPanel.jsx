@@ -2,7 +2,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
 import { useSession } from '../../../shared/state/authStore'
 import { Button } from '../../../shared/ui'
-import { formatCountdown, useCountdown } from '../hooks/useCountdown'
+import { formatCountdown, formatTime, useCountdown } from '../hooks/useCountdown'
 import { useBookingForm } from '../hooks/useBookingForm'
 import { useBookingQuote } from '../hooks/useBookingQuote'
 import { PriceSummary } from './booking-request/PriceSummary'
@@ -70,7 +70,9 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
 
       {hasHold && (
         <div className="flex flex-col gap-3 rounded-md border border-slate-300 p-3">
-          <p role="status" className="m-0 text-sm font-semibold">
+          {/* A timer isn't read out every second. The status is: once, as its text stays the same. */}
+          <p role="status" className="sr-only">{`Price held until ${formatTime(quote.order.expiresAt)}`}</p>
+          <p role="timer" className="m-0 text-sm font-semibold">
             Price held for {formatCountdown(secondsLeft)}
           </p>
           <Button onClick={() => navigate(ROUTES.payment)}>Continue to payment</Button>
