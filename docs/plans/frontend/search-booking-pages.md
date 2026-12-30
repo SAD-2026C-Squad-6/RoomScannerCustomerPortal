@@ -54,7 +54,7 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | UI | **Stepper**, **PriceSummary** | One − / + counter · the estimate, then the exact quote | BookingPanel |
 | UI | **BookingTable** | The three groups: Pending and Active, Not Reviewed, Past | MyBookingsPage |
 | UI | **BookingCard** | One booking with the actions of its group | BookingTable |
-| UI | **BookingDetail** | Details modal | BookingCard |
+| UI | **BookingDetail** | Details modal; **Try again** when the booking can't be loaded | BookingCard |
 | Hook | **useBookingForm** | Form values and input rules; no API call | BookingPanel |
 | Hook | **useBookingQuote** | Requests the quote; **writes the booking draft** | BookingPanel |
 | Hook | **useCountdown** | Seconds left of the price hold | BookingPanel |
