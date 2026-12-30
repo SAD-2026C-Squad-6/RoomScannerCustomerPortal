@@ -1,5 +1,8 @@
 # Orders and My Bookings (#79 PR 1) Implementation Plan
 
+> **Archived 30 Dec 2026.** Everything in this plan is built (PR #114). The design is still in
+> [79-orders-and-bookings.md](../../plans/backend/79-orders-and-bookings.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** `POST /orders` (quote → checked DRAFT order), `GET /orders/{orderId}` and `GET /bookings/me` in the `bookingpayment` module, against the partner stub.
@@ -8,7 +11,7 @@
 
 **Tech Stack:** Spring Boot 4, Java 25, Spring Data JPA, JdbcTemplate, PostgreSQL 17 (Testcontainers), JUnit 5, AssertJ, MockMvc.
 
-**Spec:** [79-orders-and-bookings.md](79-orders-and-bookings.md); contract Internal 7f, 7g, 7j (`docs/api-contract/Team12_API_Contract_Internal.md` l.1373–1708).
+**Spec:** [79-orders-and-bookings.md](../../plans/backend/79-orders-and-bookings.md); contract Internal 7f, 7g, 7j (`docs/api-contract/Team12_API_Contract_Internal.md` l.1373–1708).
 
 ## Global Constraints
 

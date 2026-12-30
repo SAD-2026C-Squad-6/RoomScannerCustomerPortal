@@ -381,10 +381,14 @@ class StubPartnerClient implements PartnerClient {
             return 0;
         }
         try {
-            return Math.max(0, Integer.parseInt(cursor));
+            int from = Integer.parseInt(cursor);
+            if (from >= 0) {
+                return from;
+            }
         } catch (NumberFormatException e) {
-            throw invalid("Unknown cursor.");
+            // not a number: refused below, like a negative one
         }
+        throw invalid("Unknown cursor.");
     }
 
     /** Half up to the cent, as the contract says. */

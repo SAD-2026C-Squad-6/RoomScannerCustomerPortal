@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { useAuthStore } from '../../../shared/state/authStore'
@@ -33,7 +33,10 @@ describe('BookingPanel', () => {
     useBookingDraftStore.getState().clearDraft()
     sessionStorage.clear()
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
 
   it('opens on a 3-night stay and estimates the total from the price per night', () => {
     renderPanel()
@@ -109,6 +112,62 @@ describe('BookingPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
     expect(await screen.findByText('Payment page')).toBeTruthy()
+  })
+
+  it('shows the time left every second, but tells a screen reader only once until when', async () => {
+    signIn()
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    const timer = await screen.findByRole('timer')
+    expect(timer.textContent).toBe('Price held for 15:00')
+    const status = screen.getByText(/^Price held until \d+:\d\d [AP]M$/)
+    expect(status.getAttribute('role')).toBe('status')
+    const spoken = status.textContent
+
+    await waitFor(() => expect(timer.textContent).toBe('Price held for 14:58'), { timeout: 4000 })
+    expect(screen.getByText(/^Price held until/)).toBe(status)
+    expect(status.textContent).toBe(spoken)
+  })
+
+  // A screen reader only announces a change inside a status it already knows.
+  it('has an empty status from the start, and writes the start and the end of the hold into that same one', async () => {
+    signIn()
+    renderPanel()
+    const holdStatus = () => document.querySelector('p[role="status"]') // the counters (rooms, adults) are an <output>, also a status
+    const status = holdStatus()
+    expect(status.textContent).toBe('')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    await screen.findByRole('timer')
+    expect(holdStatus()).toBe(status)
+    expect(status.textContent).toMatch(/^Price held until/)
+
+    const later = Date.now() + 16 * 60 * 1000 // the hold is 15 minutes
+    vi.spyOn(Date, 'now').mockReturnValue(later)
+    await waitFor(() => expect(status.textContent).toBe('The price hold has expired. Request your booking again.'), { timeout: 3000 })
+    expect(holdStatus()).toBe(status)
+    expect(screen.queryByRole('timer')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Continue to payment' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase adults' }))
+    expect(holdStatus()).toBe(status)
+    expect(status.textContent).toBe('')
+  })
+
+  // The new price is often held until the same minute: without the empty status in between, nothing would be read out.
+  it('empties the status while a new price is asked for, so the new hold is read out too', async () => {
+    signIn()
+    renderPanel()
+    const status = document.querySelector('p[role="status"]')
+    const request = screen.getByRole('button', { name: 'Request booking' })
+    fireEvent.click(request)
+    await screen.findByRole('timer')
+    expect(status.textContent).toMatch(/^Price held until/)
+
+    fireEvent.click(request)
+    expect(request.textContent).toBe('Requesting…')
+    expect(status.textContent).toBe('')
+    await waitFor(() => expect(status.textContent).toMatch(/^Price held until/))
   })
 
   it('drops the held price when the form changes afterwards', async () => {

@@ -2,14 +2,14 @@
 
 **Status on 28 Dec 2026 — preparation only.** Minh and Tài use this sheet with the Provider Portal (PP) operator. Start the connection check as soon as access arrives. Aim for business flows on 29–30 Dec and fixes, retests and minutes on 31 Dec. These are CP targets. Confirm the joint slot with PP.
 
-Use the [agreement](../team11-agreements.md), [external contract](../api-contract/Team12_API_Contract_External.md), [hosting plan §6](../plans/infra/38-kafka-hosting-plan.md) and [payment handoff](../team11-payment-replies.md). Record the actual builds at the start. A test with the fake PP belongs in local evidence only.
+Use the [agreement](../team11-agreements.md), [external contract](../api-contract/Team12_API_Contract_External.md), [hosting plan §6](../plans/infra/38-kafka-hosting-plan.md) and the [payment points](../team11-agreements.md#payments). Record the actual builds at the start. A test with the fake PP belongs in local evidence only.
 
 ## 1. Decide which checks can run
 
 | Check | What the team needs |
 |---|---|
 | Connection | PP shares the Tailscale machine, advertised address on 9092, CP login privately, group permissions, temporary topic and an operator. This check can run before seeding or enabling payments. |
-| Booking | Confirm agreement questions 1, 4 and 6. Verify quote names or the search fallback (#176), Kafka outcomes and explicit nulls. Use a build with #152 fixes for cancellations and payouts. For a new payment, confirm the shared Stripe **test** account, the return account and a local listener for that same account. For returns use the immediate-funds test card in the payment handoff. Point the listener to the actual backend host port. A temporary CP account cannot prove the joint return flow. |
+| Booking | Confirm agreement questions 1 and 6 (question 4, Kafka only, was answered on 30 Dec). Verify quote names or the search fallback (#176), Kafka outcomes and explicit nulls. Use a build with #152 fixes for cancellations and payouts. For a new payment, confirm the shared Stripe **test** account, the return account and a local listener for that same account. For returns use the immediate-funds test card in the payment points. Point the listener to the actual backend host port. A temporary CP account cannot prove the joint return flow. |
 | Ratings and reviews | Enable `reviews` with both shards. Ratings (#126) can run independently. To write a review, verify #154, PP's reference mapping and the complete denial fields in question 5. |
 | Events and live notices | Check #132 is in the running build for the event exchange. Check #101 and #130 for browser delivery. Record Kafka receipt, REST inbox and live UI separately. |
 | Restart | Agree the time and machine owner first. Only the PP operator restarts their broker. Keep its volume. |

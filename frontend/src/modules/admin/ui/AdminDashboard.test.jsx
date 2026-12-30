@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetAdminEventMocks } from '../../../mocks/handlers/adminEvents'
+import { EVENTS } from '../../../mocks/handlers/events'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL } from '../../../shared/config/apiPaths'
 import { useAuthStore } from '../../../shared/state/authStore'
@@ -136,6 +137,45 @@ describe('AdminDashboard (#134)', () => {
     render(<AdminDashboard />)
     expect(await screen.findByText('Only an administrator can do this.')).toBeTruthy()
     expect(screen.queryByText(/No upcoming events/)).toBeNull()
+  })
+
+  it('after Load more, an event that comes again is shown once, as it is now', async () => {
+    const [first, second, third] = EVENTS
+    const moved = { ...first, location: 'A new place', version: first.version + 1 }
+    server.use(http.get(url('/admin/events'), ({ request }) =>
+      new URL(request.url).searchParams.get('cursor')
+        ? HttpResponse.json({ items: [moved, third], nextCursor: null, total: null })
+        : HttpResponse.json({ items: [first, second], nextCursor: 'page-2', total: null })))
+    render(<AdminDashboard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(3))
+    expect(within(row(first.name)).getByText(/A new place/)).toBeTruthy()
+  })
+
+  it('puts the focus in the Name field, so the form is in view after Edit on a lower row', async () => {
+    await openPage()
+    await openForm(within(row('Melbourne Design Fair')).getByRole('button', { name: 'Edit' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'))
+  })
+
+  it('Edit again on the open event brings the form back, with what was typed', async () => {
+    await openPage()
+    const edit = within(row('Melbourne Design Fair')).getByRole('button', { name: 'Edit' })
+    await openForm(edit)
+    type('Name', 'Melbourne Design Week')
+    edit.focus()
+    fireEvent.click(edit)
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'))
+    expect(screen.getByLabelText('Name').value).toBe('Melbourne Design Week')
+  })
+
+  it("says so when the cities can't be loaded, as no event can be created without one", async () => {
+    server.use(http.get(url('/cities'), () =>
+      HttpResponse.json({ code: 'INTERNAL_ERROR', message: 'Something went wrong.', details: [] }, { status: 500 })))
+    await openPage()
+    fireEvent.click(screen.getByRole('button', { name: 'New event' }))
+    expect(await screen.findByText("The cities can't be loaded. Reload the page.")).toBeTruthy()
   })
 })
 

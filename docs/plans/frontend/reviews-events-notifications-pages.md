@@ -63,10 +63,10 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | Layer | Component | Does | Used by |
 |---|---|---|---|
 | UI | **EventList** | Puts the page together: the filters, the cards, **Load more** | EventsPage |
-| UI | **EventFilters** | **All** / **Favorites**, city and date | EventList |
+| UI | **EventFilters** | **All** / **Favourites**, city and date | EventList |
 | UI | **EventCard** | Dates, city, name, "Cancelled" label, favourite button; the name opens the details | EventList |
 | UI | **EventDetails** | Dates, location, description, favourite button, **Search stays in [city]** | EventDetailPage |
-| UI | **FavoriteButton** | **Favorite** / **Favorited**, with its own error message | EventCard, EventDetails |
+| UI | **FavoriteButton** | **Favourite** / **Favourited**, with its own error message | EventCard, EventDetails |
 | UI | **UpgradePrompt** | "Upgrade to Premium to view events" + a link to `/premium` | EventList, EventDetails |
 | Hook | **useEvents** | Loads events or favourites; reports `403 PREMIUM_REQUIRED` (§4.3) | EventList |
 | Hook | **useEventFilters** | Keeps the filters in the page's link (§4.1) | EventList |
@@ -218,16 +218,16 @@ GET /events/favorites?cursor=           only the customer's favourites (agreed i
   date-time compared with `endsAt`; without it, the backend uses the current time, so events that have started
   but not ended stay in the list and can be favourited (question 9, agreed in PR #64; #34 §5.3 is updated to match).
 - **The filters are in the page's link** (`/events?cityId=AU-SYD&from=2027-05-01`, `/events?view=favorites`) and work at
-  once, without a button. Under **Favorites**, city and date are hidden: that call has no filters.
+  once, without a button. Under **Favourites**, city and date are hidden: that call has no filters.
 - **The date** the customer picks means 00:00 of that day in their own time zone.
-- **Cancelled events** still come back in **Favorites**. They show a "Cancelled" label and can be removed.
+- **Cancelled events** still come back in **Favourites**. They show a "Cancelled" label and can be removed.
 
 **Favourites:**
 
 | Action | Call | Result |
 |---|---|---|
-| **Favorite** | `POST /events/{eventId}/favorite` → `201`, or `200` if it already was one | "Favorited" |
-| **Favorited** | `DELETE /events/{eventId}/favorite` → `204` | "Favorite"; the event leaves the Favorites list |
+| **Favourite** | `POST /events/{eventId}/favorite` → `201`, or `200` if it already was one | "Favourited" |
+| **Favourited** | `DELETE /events/{eventId}/favorite` → `204` | "Favourite"; the event leaves the Favourites list |
 | Event cancelled meanwhile | `404 EVENT_NOT_FOUND` | "This event is no longer available.", and the list reloads |
 
 The button is off while the call runs, and changes only after the answer.
@@ -253,6 +253,10 @@ The backend checks Premium on every call; the browser only decides what to show.
 3. The page shows **UpgradePrompt** instead of the events.
 
 A Standard customer who opens `/events` gets the same message.
+
+The line under the title says "included with your Premium membership" only when the list has loaded. While it loads, after an
+error and without Premium it says "Regional events are available with Premium." (#205). This is about the first page: if only
+**Load more** fails, the events and the member line stay, with the error under the list.
 
 ---
 
@@ -408,9 +412,9 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
   - the toast shows their rating too, not only the price.
 - **Feedback options:** the wireframe has older texts (e.g. "Beds are okay"). The form uses the 18 agreed labels.
 - **Field name:** the team notes write `feedback`, the contract `feedbackOptions`. The contract is used.
-- **All / Favorites on the event list** is not on the wireframe. It is the place for `GET /events/favorites`.
+- **All / Favourites on the event list** is not on the wireframe. It is the place for `GET /events/favorites`.
 - **Event details:** the way back to the list is a link in the page, not in the header, so it can keep the filters.
-- **Favourite button:** the words "Favorite" and "Favorited", without the heart icon.
+- **Favourite button:** the words "Favourite" and "Favourited", without the heart icon.
 - **Event dates** are written "Dec 4 – Dec 6, 2026", as on the other pages, not "4–6 Dec 2026".
 
 **Open questions.** None of them blocks this card; the mocks follow the proposals. Questions 1, 2, 7, 8 and 9 were
