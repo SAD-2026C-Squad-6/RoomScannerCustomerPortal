@@ -14,7 +14,7 @@ import { UpgradePrompt } from './event-parts/UpgradePrompt'
 
 const EMPTY = {
   all: 'No upcoming events match your filters.',
-  favorites: 'You have no favorite events yet.',
+  favorites: 'You have no Favourite events yet.',
 }
 
 export function EventList({ onPremiumRequired }) {
@@ -49,7 +49,7 @@ export function EventList({ onPremiumRequired }) {
       <PageHeader
         eyebrow="Premium"
         title="Regional events"
-        description="Upcoming regional events included with your Premium membership."
+        description={list.status === 'premiumRequired' ? 'Regional events are available with Premium.' : 'Upcoming regional events included with your Premium membership.'}
       />
 
       {list.status === 'premiumRequired' ? (

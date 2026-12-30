@@ -30,7 +30,7 @@ async function openEvents() {
   render(<RouterProvider router={createMemoryRouter([{ element: layout, children }], { initialEntries: ['/events'] })} />)
   await screen.findByRole('link', { name: 'Membership: Premium' })
 }
-const pressFavorite = async () => fireEvent.click(await screen.findByRole('button', { name: `Favorite: ${EVENTS[0].name}` }))
+const pressFavorite = async () => fireEvent.click(await screen.findByRole('button', { name: `Favourite: ${EVENTS[0].name}` }))
 
 beforeEach(() => {
   window.history.replaceState({}, '', 'http://localhost:3000/')
