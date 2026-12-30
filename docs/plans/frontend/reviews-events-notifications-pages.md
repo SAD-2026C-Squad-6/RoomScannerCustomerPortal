@@ -328,6 +328,8 @@ either, so the header doesn't change.
   before the list is in. A fresh list can bring them back.
 - A list that was asked for before that moment never brings them back, also when it waited for the membership answer. This
   is checked when the list goes into the store. Event notices from a newer list stay.
+- If a newer check has said Premium again by then, the same page is asked for once more, so its event notices aren't
+  missing. This is also so for **Load more**. Live notices don't wait for it. The timer itself never asks for the list.
 
 **The toast** shows the label, title, text and link. An event toast also shows the hotels with their rating.
 - It closes after 8 s, with **Close**, or when its link is followed. It stays while the mouse or the keyboard focus is on

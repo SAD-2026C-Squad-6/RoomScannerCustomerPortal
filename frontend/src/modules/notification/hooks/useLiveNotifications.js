@@ -4,7 +4,7 @@ import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { checkMembership, hideEvents, isCheckingMembership, maySee } from './eventAccess'
-import { loadPage, noticesToShow } from './loadPage'
+import { loadPage, noticesToShow, renewIfOld } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): live notices for a signed-in customer (Internal contract §9a.1). Use it once, in the layout.
@@ -77,6 +77,10 @@ export function useLiveNotifications({ onSync }) {
       held = null
       waiting.forEach(show)
       if (waiting.length > 0) refreshUnreadCount()
+      // Only the event notices can still be missing: the live notices above don't wait for them.
+      const newest = page && (await renewIfOld(page, loadPage).catch(() => page))
+      if (newest === page || !isCurrent() || mine !== latestLoad) return
+      useNotificationStore.getState().merge(noticesToShow(newest))
     }
 
     // Premium can end while the page stays open. Only the membership is read, not the inbox, and a slow inbox doesn't

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { checkMembership } from './eventAccess'
-import { hasOldEvents, loadPage, noticesToShow } from './loadPage'
+import { hasOldEvents, loadPage, noticesToShow, renewIfOld } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): the inbox, page by page (`nextCursor` → loadMore() adds the next page).
@@ -57,7 +57,9 @@ export function useNotifications({ view, onSync }) {
     refreshUnreadCount()
     const before = useNotificationStore.getState().items
     Promise.all([getPage(null), checkMembership(onSync)])
-      .then(([page]) => {
+      .then(async ([firstAnswer]) => {
+        if (!isCurrent(mine)) return
+        const page = await renewIfOld(firstAnswer, () => getPage(null))
         if (!isCurrent(mine)) return
         showNewList(page, before)
         setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
@@ -76,7 +78,10 @@ export function useNotifications({ view, onSync }) {
     setIsLoadingMore(true)
     setState((current) => ({ ...current, errorMessage: null }))
     try {
-      const page = await getPage(state.nextCursor)
+      const load = () => getPage(state.nextCursor)
+      const firstAnswer = await load()
+      if (!isCurrent(mine)) return
+      const page = await renewIfOld(firstAnswer, load)
       if (!isCurrent(mine)) return
       useNotificationStore.getState().merge(noticesToShow(page))
       setState((current) => ({ ...current, nextCursor: page.nextCursor ?? null }))

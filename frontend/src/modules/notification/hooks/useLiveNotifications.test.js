@@ -10,6 +10,7 @@ import { useAuthStore } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { useReloadMembership } from '../../membership' // only in this test: the layout connects the two modules
+import { checkMembership } from './eventAccess'
 import { useLiveNotifications } from './useLiveNotifications'
 import { useMarkAsRead } from './useMarkAsRead'
 import { useNotifications } from './useNotifications'
@@ -947,6 +948,96 @@ describe('useLiveNotifications', () => {
 
       await answerCheck(0, true)
       expect(storeIds().toSorted()).toEqual(['booking', 'new-event'])
+    })
+
+    // An older check fails after the inbox is in, then the newer one says Premium: the page is out of date, but the event
+    // notices may be shown again, so the list is asked for once more (Minh, PR #185).
+    describe('and an older check fails in between', () => {
+      const event = notice('event', 'EVENT')
+      const booking = notice('booking')
+      let pages // the pages that were asked for: the cursor of each, or null for the first page
+      let isBroken
+      beforeEach(() => {
+        pages = []
+        isBroken = false
+        server.use(
+          http.get('*/api/notifications', ({ request }) => {
+            const { searchParams } = new URL(request.url)
+            if (searchParams.has('unreadOnly')) return HttpResponse.json({ items: [], nextCursor: null, total: 1 })
+            if (isBroken) return HttpResponse.error()
+            pages.push(searchParams.get('cursor'))
+            return HttpResponse.json({ items: [event, booking], nextCursor: null, total: 2 })
+          }),
+        )
+        start()
+      })
+
+      it('shows the event notices in the inbox, with one more request', async () => {
+        const older = checkMembership(onSync) // check 0, without a list: the 60-second timer
+        const inbox = await openInbox()
+        expect(pages).toHaveLength(1)
+        await answerCheck(0, false)
+        await older
+        expect(storeIds()).toEqual([])
+        await answerCheck(1, true)
+        expect(inbox.result.current.status).toBe('success')
+        expect(storeIds().toSorted()).toEqual(['booking', 'event'])
+        expect(pages).toHaveLength(2)
+      })
+
+      it('shows them after connecting too, and the other notices also when the list fails then', async () => {
+        checkMembership(onSync)
+        await connect()
+        await answerCheck(0, false)
+        await answerCheck(1, true)
+        expect(storeIds().toSorted()).toEqual(['booking', 'event'])
+        expect(pages).toHaveLength(2)
+
+        act(() => useNotificationStore.getState().clear())
+        checkMembership(onSync)
+        await comeBackToTab()
+        isBroken = true
+        await answerCheck(2, false)
+        await answerCheck(3, true)
+        expect(storeIds()).toEqual(['booking'])
+      })
+
+      it('asks no second time when Premium has ended', async () => {
+        checkMembership(onSync)
+        await openInbox()
+        await answerCheck(0, false)
+        setPremium(false)
+        await answerCheck(1, true)
+        expect(storeIds()).toEqual(['booking'])
+        expect(pages).toHaveLength(1)
+      })
+    })
+
+    it('shows the event notices of an older page that was on its way while a check failed and the next one worked', async () => {
+      let letGo
+      let requests = 0
+      server.use(
+        http.get('*/api/notifications', async ({ request }) => {
+          const { searchParams } = new URL(request.url)
+          if (!searchParams.get('cursor')) return HttpResponse.json({ items: [notice('booking')], nextCursor: 'c2', total: 2 })
+          requests += 1
+          if (requests === 1) await new Promise((resolve) => (letGo = resolve))
+          return HttpResponse.json({ items: [notice('older-event', 'EVENT')], nextCursor: null, total: 2 })
+        }),
+      )
+      start()
+      const inbox = await openInbox()
+      await answerCheck(0, true)
+      act(() => { inbox.result.current.loadMore() })
+      await vi.waitFor(() => expect(letGo).toBeDefined())
+      checkMembership(onSync)
+      await answerCheck(1, false)
+      checkMembership(onSync)
+      await answerCheck(2, true)
+      letGo()
+      await act(wait)
+      expect(storeIds().toSorted()).toEqual(['booking', 'older-event'])
+      expect(requests).toBe(2)
     })
 
     it('keeps an event notice that a newer answer brought back, and what was read', async () => {
