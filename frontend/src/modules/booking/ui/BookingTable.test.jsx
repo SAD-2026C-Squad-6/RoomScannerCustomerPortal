@@ -125,6 +125,24 @@ describe('BookingTable', () => {
     expect(within(row('Refused Inn')).getByText('Confirmed')).toBeTruthy()
   })
 
+  it('loads the list again for each booking notice, also for an older one that arrives late', async () => {
+    let reads = 0
+    server.use(
+      http.get(`${API_BASE_URL}${API_PATHS.bookings.mine}`, () => {
+        reads += 1
+        return HttpResponse.json({ pendingActive: [], notReviewed: [], past: [] })
+      }),
+    )
+    const push = (notificationId, createdAt) =>
+      act(() => useNotificationStore.getState().addPushed({ notificationId, kind: 'BOOKING', createdAt, readAt: null }))
+    renderTable()
+    await waitFor(() => expect(reads).toBe(1))
+    push('newer', '2099-01-02T00:00:00Z')
+    await waitFor(() => expect(reads).toBe(2))
+    push('older', '2099-01-01T00:00:00Z')
+    await waitFor(() => expect(reads).toBe(3))
+  })
+
   it('opens the details modal and closes it', async () => {
     renderTable()
     await screen.findByText('Harborview Hostel')
@@ -136,6 +154,43 @@ describe('BookingTable', () => {
     expect(within(dialog).getByText('Paid')).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows the confirmation in the open details modal, not only in the row', async () => {
+    let status = 'PENDING_APPROVAL'
+    let reads = 0
+    const booking = () => ({ orderId: 'o-1', bookingRef: 'bkg_1', providerId: 'p', providerName: 'Open Inn', roomName: 'Double Bed',
+      checkIn: '2099-01-15', checkOut: '2099-01-18', quantity: 1, total: { amount: 1000, currency: 'USD' }, status,
+      paymentStatus: 'SUCCEEDED', returnPayoutStatus: null, reviewId: null, cancellationStatus: null })
+    server.use(
+      http.get(`${API_BASE_URL}${API_PATHS.bookings.mine}`, () =>
+        HttpResponse.json({ pendingActive: [booking()], notReviewed: [], past: [] }),
+      ),
+      http.get(`${API_BASE_URL}/orders/:orderId`, () => {
+        reads += 1
+        return HttpResponse.json(booking())
+      }),
+    )
+    const push = (notificationId, orderId) =>
+      act(() => useNotificationStore.getState().addPushed({
+        notificationId, kind: 'BOOKING', createdAt: '2099-01-01T00:00:00Z', readAt: null, booking: { orderId },
+      }))
+    renderTable()
+    await screen.findByText('Open Inn')
+    fireEvent.click(within(row('Open Inn')).getByRole('button', { name: /^View / }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Booking details' }))
+    expect(await dialog.findByText('Waiting for receptionist approval')).toBeTruthy()
+
+    status = 'CONFIRMED'
+    push('n-1', 'o-1')
+    expect(dialog.queryByRole('status')).toBeNull() // no "Loading booking…": the booking stays on screen
+    expect(await dialog.findByText('Confirmed')).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByText('Confirmed')).toHaveLength(2)) // the row and the modal
+    expect(reads).toBe(2)
+
+    push('n-2', 'another-booking')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(reads).toBe(2)
   })
 
   it('lets the customer view every booking, also cancelled and reviewed ones', async () => {

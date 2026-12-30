@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
+import { onReturn } from './onReturn'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
-// Hook layer (FE-L03): the number on the bell. Loaded after sign in, and again when the customer comes back to this
-// browser tab. The inbox lowers it when a notice is read. Live notices raise it (useLiveNotifications).
+// Hook layer (FE-L03): the number on the bell. Loaded after sign in, and again when the customer comes back to the
+// page. The inbox lowers it when a notice is read. Live notices raise it (useLiveNotifications).
 export function useUnreadCount() {
   const { isSignedIn, role } = useSession()
   const generation = useAuthStore((state) => state.generation)
@@ -12,12 +13,8 @@ export function useUnreadCount() {
 
   useEffect(() => {
     if (!isCustomer) return undefined
-    const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') refreshUnreadCount()
-    }
     refreshUnreadCount()
-    document.addEventListener('visibilitychange', refreshWhenVisible)
-    return () => document.removeEventListener('visibilitychange', refreshWhenVisible)
+    return onReturn(refreshUnreadCount)
   }, [isCustomer, generation]) // `generation`: another customer signed in
 
   return { isCustomer, unreadCount: useNotificationStore((state) => state.unreadCount) }

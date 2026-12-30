@@ -5,12 +5,13 @@ import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { checkMembership, hideEvents, isCheckingMembership, maySee } from './eventAccess'
 import { loadPage, noticesToShow, renewIfOld } from './loadPage'
+import { onReturn } from './onReturn'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): live notices for a signed-in customer (Internal contract §9a.1). Use it once, in the layout.
 // It keeps the connection open, puts each new notice in the store, and gives back the ones to show as a toast.
 //   onSync(signal)  reads the membership again and gives back whether that worked. Once the signal is aborted, it must
-//                   not save its answer. Called after connecting, on return to this browser tab, and every 60 seconds
+//                   not save its answer. Called after connecting, on return to the page, and every 60 seconds
 //                   while Premium is active. Must be the same function on every render: a new one would open a new
 //                   connection.
 
@@ -86,7 +87,7 @@ export function useLiveNotifications({ onSync }) {
     // Premium can end while the page stays open. Only the membership is read, not the inbox, and a slow inbox doesn't
     // hold it back. When it says that Premium has ended, stopWatchingPremium below takes the event notices away. After a
     // failed check the timer pauses, so it never asks a busy service again and again: the next check comes after
-    // connecting, on return to the tab, or from the inbox.
+    // connecting, on return to the page, or from the inbox.
     const checkPremium = () => {
       const { isMembershipKnown } = useNotificationStore.getState()
       if (!isMembershipKnown || !useMembershipStore.getState().isPremium) return
@@ -107,10 +108,7 @@ export function useLiveNotifications({ onSync }) {
     })
 
     // The bell asks for its number by itself then (useUnreadCount).
-    const loadWhenVisible = () => {
-      if (document.visibilityState === 'visible') loadNewest()
-    }
-    document.addEventListener('visibilitychange', loadWhenVisible)
+    const stopWatchingReturn = onReturn(loadNewest)
 
     // Premium has ended. Signing out empties the membership too, but then there is nothing to do.
     const stopWatchingPremium = useMembershipStore.subscribe((state, previous) => {
@@ -122,7 +120,7 @@ export function useLiveNotifications({ onSync }) {
       isOver = true
       close()
       clearInterval(timer)
-      document.removeEventListener('visibilitychange', loadWhenVisible)
+      stopWatchingReturn()
       stopWatchingPremium()
       stopWatchingEvents()
       setToasts([])
