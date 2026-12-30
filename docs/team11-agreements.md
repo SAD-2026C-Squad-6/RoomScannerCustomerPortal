@@ -8,7 +8,7 @@ This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat
 It adds to the agreement of 27 Nov between our teams. Where the two differ, this note is the newer one: room prices in USD,
 four amenities, and Kafka instead of REST.
 
-**Not in here:** your payment document of 26 Dec. We answer that in a separate file.
+Your payment document of 26 Dec is in here too: its six points are in [part 5](#payments).
 
 | Part | What it covers |
 |---|---|
@@ -16,7 +16,7 @@ four amenities, and Kafka instead of REST.
 | [2. Topics](#2-topics) | Who creates, writes and reads each one, message keys |
 | [3. Resends and repeats](#3-resends-and-repeats) | What happens when no answer comes, or the same message comes twice |
 | [4. Search, rooms and quotes](#4-search-rooms-and-quotes) | Fields and rules |
-| [5. Bookings and returns](#5-bookings-and-returns) | Outcomes and their order |
+| [5. Bookings and returns](#5-bookings-and-returns) | Outcomes and their order, payments with Stripe |
 | [6. Events](#6-events) | The answer to an event request |
 | [7. Ratings](#7-ratings) | Statistics, comments, errors |
 | [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
@@ -148,6 +148,22 @@ second one also takes `providerId`:
 - `bookingRef` and `quoteId` are in your format: a `bookingRef` starts with the number of your database (for example `17-…`), and a
   `quoteId` is a UUID that carries the same number.
 
+### <a id="payments"></a>Payments (your document of 26 Dec)
+
+We said yes to all six points.
+
+| Point | Agreed |
+|---|---|
+| **1. Shared Stripe account** | You manage it, turn on Stripe Connect and send us its test key (`sk_test_…`) privately. You don't register a webhook for us: we receive the events with `stripe listen` and the same key |
+| **2. Returns account** | One test account receives every return. You create it, we finish its setup through your link, and tell you when it can receive transfers |
+| **3. `paymentRef`** | The Stripe PaymentIntent ID (`pi_…`). `paidAt` is the time Stripe charged the card |
+| **4. Labels** | Each team sets `metadata.system` to `cp` or `pp` and ignores events with the other label. Our booking payments also carry `cpOrderId`, `customerId` and `quoteId`. You can ignore `purpose` and `idempotencyKey` |
+| **5. A failed return, tried again** | We accept `PENDING` after `FAILED` when the `version` is higher, and show the return as pending again |
+| **6. Only USD** | All prices, payments and returns are in USD, and the shared account settles in USD. We refuse to charge a quote in another currency |
+
+**In the joint tests:** we pay with `4000 0000 0000 0077`, so the money is available for the return at once. In your test 2 (declined card),
+the customer sees the reason on Stripe's page and can try another card. You receive nothing until a payment succeeds.
+
 ## 6. Events
 
 Your `event.notification` on `cp.events` is the only answer to our `event.favorited`, for success and for failure. It carries our
@@ -234,6 +250,7 @@ questions you answered are in [part 11](#11-answered).
 - access to your Tailscale network (an invitation, or the broker machine shared with us), and the broker's address there;
 - our username and password (privately);
 - the CA certificate, when your broker moves to TLS;
+- the Stripe test key and the setup link for the returns account (both privately);
 - a message when your side is ready for the joint test;
 - the table of your `bookingRef` and `quoteId` values, after you get our booking list;
 - your contract draft, before Fri 1 Jan, 18:00.

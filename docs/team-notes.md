@@ -122,7 +122,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
 - [ ] **City list, gap found 28 Dec:** the contract says that our cities are kept in step over Kafka (`catalogue.cities.list`), but nothing in the app sends that request. `GET /cities` reads our own four
   cities from a migration. Decide: build a small sync, or change the sentence in the Internal contract before Fri 1 Jan, 18:00.
   **30 Dec: Team 11 sent their list, 20 cities** (part 4 of `team11-agreements.md`). Our four IDs match. Only one name differs: theirs is "Viet Tri", ours "Viet Tri City". A provider in one of
-  the other 16 cities can't be found in our portal yet. **Decided by Tài, 30 Dec:** no sync, because their list only changes through a migration too. Tài adds the 16 cities with a migration and changes the sentence in both contracts; Team 11 tells us when their list changes.
+  the other 16 cities can't be found in our portal yet. **Decided by Tài, 30 Dec:** no sync, because their list only changes through a migration too. The 16 cities and the new sentence in both contracts are in [PR #217](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/217), a draft that also collects what we find in the first catalogue test. The contract part must be on `dev` before Fri 1 Jan, 18:00. Still to do: ask Team 11 to tell us when their list changes.
   - Their list has no time zones. Compare ours with their `catalogue.cities.list` answer at the joint test.
   - With 20 cities, a quote without names (question 1) costs more: `RoomNames` searches city by city in the quote's time zone, up to 10 in Vietnam instead of 2, and starts no new call after 5 s.
 - [x] **Minh (PR #66):** [Rechecked 28 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/66#pullrequestreview-6526341489). The seven topics match the agreement. Broker checks are separate (#139).
@@ -154,7 +154,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   (`39-fake-pp-responder-plan.md` §6, §8) still has the old names; its status line says that the fake uses Team 11's IDs.
 - [ ] **Minh + Tài (#139):** the joint test itself. Nothing has been tested on the shared broker yet; the steps and the
   evidence to keep are in §6 of the hosting plan.
-- [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points are in `docs/team11-payment-replies.md` (sent 27 Dec).
+- [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points (sent 27 Dec) are in part 5 of `docs/team11-agreements.md`; the file we sent is in the archive since 30 Dec.
   What it means for us:
   - **Tài (#150):** done 26 Dec (`c3f9f6f`), as contract 7i says: every payment of ours has `system=cp`; a booking also has `cpOrderId`
     (was `orderId`), `customerId` and `quoteId`. A Stripe message with `system=pp` is Team 11's: we answer 200 and change nothing. This
@@ -171,8 +171,9 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
     - The Stripe part (pay, a declined card, ignoring their events, one payment and return in USD) can be tested as soon as their key and link are here.
     - The names in the quote don't block it any more: without them CP reads them from Team 11's search and room list (PR #176, merged 28 Dec).
 - [x] **Tài, done 27 Dec:** Team 11 has the agreements note, the payment replies and the booking list.
-- [ ] **Tài, when they answer:** write the result into
-  `docs/team11-agreements.md` (their six payment points too) and move the payment replies to `docs/archive/team11/`.
+- [x] **Tài, 30 Dec:** the six payment points are in part 5 of `docs/team11-agreements.md`, and the payment replies are in `docs/archive/team11/`.
+- [ ] **Tài, more files for the archive later:** `team11-test-bookings.md` after the joint test; `contract-lock-checklist.md` after Fri 1 Jan; `docs/diagram/m1_diagram/` after #192 merges
+  (many documents link to it); `79-pr2-stripe-plan.md` and `117-pr3-booking-command-plan.md` after the code freeze (the README and a code comment link to them).
 - [x] **Tài, 28 Dec (PR #66):** `37-kafka-topics-freeze.md` links the agreements note, no longer the old questions file.
 
 ## API contract lock
