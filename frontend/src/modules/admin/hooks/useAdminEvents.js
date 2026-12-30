@@ -48,7 +48,8 @@ export function useAdminEvents() {
     setErrorMessage(null)
     try {
       const page = await adminEventService.list({ cursor: nextCursor })
-      setEvents((shown) => [...shown, ...page.items])
+      // An event edited to a later date can come again on the next page: the new copy replaces the one shown.
+      setEvents((shown) => [...shown.filter((old) => !page.items.some((event) => event.eventId === old.eventId)), ...page.items])
       setNextCursor(page.nextCursor)
     } catch (error) {
       setErrorMessage(error.message) // the events already shown stay

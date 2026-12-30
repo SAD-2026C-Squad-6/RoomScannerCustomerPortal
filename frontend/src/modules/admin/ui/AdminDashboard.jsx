@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
 import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useAdminEvents } from '../hooks/useAdminEvents'
@@ -9,13 +9,17 @@ import { EventEditor } from './admin-events/EventEditor'
 // The route lets only an admin in (RequireAdmin), and the backend checks the role again on every call.
 export function AdminDashboard() {
   const list = useAdminEvents()
-  const { cities, cityOf } = useAllCities()
+  const { cities, status: citiesStatus, cityOf } = useAllCities()
   const [editing, setEditing] = useState(null) // null: closed · 'new' · the event being edited
   const [notice, setNotice] = useState(null)
+  const nameField = useRef(null)
 
   const open = (target) => {
     setNotice(null)
-    setEditing(target)
+    // Edit again on the open event: the form stays as typed, and the focus brings it back into view.
+    const isOpen = target !== 'new' && editing?.eventId === target.eventId && editing.version === target.version
+    if (isOpen) nameField.current?.focus()
+    else setEditing(target)
   }
   const saved = (event, isNew) => {
     setEditing(null)
@@ -43,7 +47,9 @@ export function AdminDashboard() {
           key={editing === 'new' ? 'new' : `${editing.eventId}-${editing.version}`}
           event={editing === 'new' ? null : editing}
           cities={cities}
+          citiesFailed={citiesStatus === 'error'}
           cityOf={cityOf}
+          nameRef={nameField}
           onSaved={saved}
           onStale={stale}
           onClose={() => setEditing(null)}
