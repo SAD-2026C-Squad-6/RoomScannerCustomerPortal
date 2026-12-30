@@ -43,7 +43,7 @@ export function BookingDetail({ orderId, canCancel, cancellation, onClose }) {
           Booking details
         </h2>
 
-        {status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading booking…</p>}
+        {status === 'loading' && !booking && <p role="status" className="m-0 text-gray-600">Loading booking…</p>}
         {status === 'error' && <ErrorBox message={errorMessage} onRetry={reload} />}
         {booking && (
           <dl className="m-0 flex flex-col gap-2">
