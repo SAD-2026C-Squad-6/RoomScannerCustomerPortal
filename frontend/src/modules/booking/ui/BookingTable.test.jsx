@@ -127,7 +127,7 @@ describe('BookingTable', () => {
   it('opens the details modal and closes it', async () => {
     renderTable()
     await screen.findByText('Harborview Hostel')
-    fireEvent.click(within(row('Harborview Hostel')).getByRole('button', { name: 'View' }))
+    fireEvent.click(within(row('Harborview Hostel')).getByRole('button', { name: /^View / }))
     const dialog = await screen.findByRole('dialog', { name: 'Booking details' })
     expect(await within(dialog).findByText('Single/Twin Bed')).toBeTruthy()
     expect(within(dialog).getByText('Total paid')).toBeTruthy()
@@ -140,9 +140,11 @@ describe('BookingTable', () => {
   it('lets the customer view every booking, also cancelled and reviewed ones', async () => {
     renderTable()
     await screen.findByText('Harborview Hostel')
-    expect(screen.getAllByRole('button', { name: 'View' })).toHaveLength(6) // one per booking
+    const names = screen.getAllByRole('button', { name: /^View / }).map((button) => button.getAttribute('aria-label'))
+    expect(new Set(names).size).toBe(6) // one per booking, and each name says which stay
+    expect(names[0]).toMatch(/^View Harborview Hostel, \w+ \d+ – /)
 
-    fireEvent.click(within(row('Ben Thanh Guesthouse')).getByRole('button', { name: 'View' }))
+    fireEvent.click(within(row('Ben Thanh Guesthouse')).getByRole('button', { name: /^View / }))
     const dialog = await screen.findByRole('dialog', { name: 'Booking details' })
     expect(await within(dialog).findByText('Cancelled')).toBeTruthy()
     expect(within(dialog).queryByRole('button', { name: 'Request cancellation' })).toBeNull()
