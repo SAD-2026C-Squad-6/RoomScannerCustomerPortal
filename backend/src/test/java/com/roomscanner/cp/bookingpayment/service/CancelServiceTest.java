@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -342,6 +343,27 @@ class CancelServiceTest extends PaymentTestBase {
         assertThat(shown()).isEqualTo("CANCELLED null");
         assertThat(cancelCommands()).containsExactly("ACCEPTED done");
         assertThat(pages.order(LIV, order.toString()).returnPayoutStatus()).isEqualTo("FAILED");
+        assertThat(notices()).containsExactly("Your booking was cancelled / CANCELLED FAILED -");
+    }
+
+    /** A failed payout says why (7d). Once saved without a reason, the corrected answer would be ignored. */
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "  "})
+    void anAnswerWithAFailedPayoutAndNoReasonCancelsNothingUntilItIsCorrected(String reason, CapturedOutput log) {
+        asked();
+        replies.cancelled(order, answer(2, new ReturnPayout(null, "FAILED", TOTAL, reason)));
+        assertThat(shown()).isEqualTo("PENDING_APPROVAL REQUESTED");
+        assertThat(cancelCommands()).containsExactly("UNKNOWN");
+        assertThat(notices()).isEmpty();
+        assertThat(errorsAboutTheOrder(log)).isEqualTo(1);
+
+        replies.cancelled(order, answer(2, new ReturnPayout(null, "FAILED", TOTAL, "bank_error")));
+        assertThat(shown()).isEqualTo("CANCELLED null");
+        assertThat(cancelCommands()).containsExactly("ACCEPTED done");
+        assertThat(jdbc.queryForObject("SELECT concat(r.status, ' ', r.failure_reason) FROM return_payout r "
+                + "JOIN payment_attempt USING (payment_id) WHERE order_id = ?", String.class, order))
+                .isEqualTo("FAILED bank_error");
         assertThat(notices()).containsExactly("Your booking was cancelled / CANCELLED FAILED -");
     }
 

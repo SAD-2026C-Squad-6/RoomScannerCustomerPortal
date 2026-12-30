@@ -316,8 +316,12 @@ class OutcomeService implements BookingOutcomes {
         check(ref == null || !ref.isBlank() && !BookingOutcomes.isTooLong(ref)
                 && ref.codePoints().noneMatch(Character::isISOControl),
                 "returnPayout.payoutRef", "is empty, too long or has a control character");
-        check("FAILED".equals(status) || payout.failureReason() == null, "returnPayout.failureReason",
+        String reason = payout.failureReason();
+        check("FAILED".equals(status) || reason == null, "returnPayout.failureReason",
                 "must be null when the payout is " + status);
+        // A failed payout says why (G10). Once saved without it, a corrected message with the same version is ignored.
+        check(!"FAILED".equals(status) || reason != null && !reason.isBlank(), "returnPayout.failureReason",
+                "is missing or empty: a failed payout needs the gateway's cause");
     }
 
     private static void check(boolean fits, String field, String issue) {

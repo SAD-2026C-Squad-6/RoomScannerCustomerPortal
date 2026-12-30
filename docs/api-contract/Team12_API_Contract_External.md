@@ -795,8 +795,9 @@ cancellation and the return payout are reported **separately**: a cancelled book
 successful payout. PP keeps both the original `paymentRef` and the `payoutRef`.
 
 **An ok reply always has `returnPayout` with all four fields**, and `status` is `PENDING` while the money is on its way.
-Only `payoutRef` and `failureReason` can be `null`, and they are never left out (the same rule as in 7e). CP can't use a
-reply where one is missing: the cancellation stays open until PP sends the complete reply with the same `correlationId`.
+Only `payoutRef` and `failureReason` can be `null`, and they are never left out (the same rule as in 7e). When `status` is
+`FAILED`, `failureReason` says why and is never `null` or empty. CP can't use a reply that breaks these rules: the
+cancellation stays open until PP sends the complete reply with the same `correlationId`.
 
 **Schema**
 
@@ -820,7 +821,7 @@ reply where one is missing: the cancellation stays open until PP sends the compl
     "payoutRef": "string|null",        // Stripe's transfer id (tr_…); null until the transfer exists
     "status": "PENDING|SUCCEEDED|FAILED",
     "amount": {},                       // Money returned
-    "failureReason": "string|null"     // gateway cause when FAILED (PP-MONEY-M03)
+    "failureReason": "string|null"     // the gateway's cause when FAILED (PP-MONEY-M03), otherwise null
   }
 }
 // Errors (ok = false): "CANCELLATION_CLOSED": the first stay day has started (property time zone).
@@ -889,6 +890,8 @@ always shown apart from completed.
 - **Order:** the two topics can arrive in any order. CP keeps the last `version` of the booking part and of the payout
   part separately, and ignores a message that isn't newer than its own part.
 - **A failed payout can be tried again:** it goes from `FAILED` back to `PENDING`, with a higher `version`.
+- **A failed payout says why:** with `FAILED`, `failureReason` is the gateway's cause, and `null` or an empty text →
+  `INVALID_REQUEST`. With `PENDING` or `SUCCEEDED` it is `null`.
 - **Every field in the table is always there.** One that has nothing to say is `null`, never left out. The same goes for
   the four fields inside `returnPayout`. A field that is left out → `INVALID_REQUEST`.
 - **Open:** outcomes and payouts come only over Kafka, never by REST.
@@ -910,7 +913,7 @@ always shown apart from completed.
     "payoutRef": "string|null",
     "status": "PENDING|SUCCEEDED|FAILED",
     "amount": {},                       // Money
-    "failureReason": "string|null"
+    "failureReason": "string|null"      // the gateway's cause when FAILED, otherwise null
   },
   "occurredAt": "date-time"
 }
