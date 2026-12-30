@@ -450,7 +450,7 @@ setup guides, the Kafka and fake-partner plans, the data dictionary, the diagram
 - [ ] **Tài, small (from Edward's note on #133):** when a card was declined and the page then runs out, the order keeps `card_declined: insufficient_funds` instead of `checkout_expired`. Decide
   whether that is fine; the customer sees the real reason either way.
 - [ ] **Edward, small:** the fake Provider Portal answers `NOT_FOUND` for an unknown city; Team 11 answers an empty list (28 Dec). No effect on us, because we never ask for a city we don't know.
-- [ ] **Edward or Nhật Anh, small:** `infra/.env.example` says the app runs without the Mailtrap login. True, but registering then answers `503`.
+- [x] **Edward or Nhật Anh, small, done 30 Dec (Nhật Anh):** `infra/.env.example` says now that registering answers `503` without the Mailtrap login: the account is saved, its email is not sent.
 - [ ] **Everyone who tests emails:** Mailtrap's free plan takes about one email every 10 seconds; several at once are tried again later, so wait before you report a missing one.
 - The open question about the SRS's second (redundant) rating service is [below](#checks-and-reviews): Tài and Minh decide.
 
@@ -521,7 +521,7 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
   #99 and #152. Still open after the merge: the Docker evidence for #127, with a review written from My Bookings, and `BookingReviewReadApi`
   becomes required once reviews run in every profile.
 - [x] **PR #153 (#83 follow-up, Minh; Edward approved, lead check Tài; merged 26 Dec):** the two small points from the PR #97 review below.
-- [ ] **Minh's small point on #110 (Nhật Anh, not blocking):** the stub accepts a negative cursor and answers with page one.
+- [x] **Minh's small point on #110 (Nhật Anh), done 30 Dec:** the stub refuses a negative cursor like any other bad one. Cursors from the real PP are still passed on as they are.
 - [x] **Minh (small follow-up from the PR #97 review, 24 Dec; done in PR #153):** (1) give `S3Client` a call timeout, so a
   stuck RustFS can't hold an upload for long (only the delete has one); (2) `MultipartException` always answers 400
   "Expected one file": our own read or disk errors should be a 5xx.
@@ -604,7 +604,7 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
 - [x] **Nhật Anh (#88, Sprint 4, from the PR #113 review):** `claimDueFavorites` only reads, with no claim, so two
   scheduler copies could send the same reminder. Claim the rows (for example `FOR UPDATE SKIP LOCKED` or a claimed-at
   column) when the reminder sender is built. Done in #136: a claim of 5 minutes (`claimed_until`).
-- [ ] **Nhật Anh (#88, from Minh's PR #104 and #105 reviews):** use a real lower-case UUID for `providerId` in
+- [x] **Nhật Anh (#88, from Minh's PR #104 and #105 reviews), done in #88, checked in the code 30 Dec:** use a real lower-case UUID for `providerId` in
   `NotificationViewJsonTest` and check the partner's values before saving suggestions; save the suggestions and the
   outbox row only when the notice was really inserted (not skipped by `dedupe_key`); check in the service that the notice
   belongs to the customer.
@@ -628,8 +628,9 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
   list `{ "rooms": [] }`, not an error; `404 NOT_FOUND` stays for an unknown provider id. **Nhật Anh** adds the check
   and a mismatch test to `StubPartnerClient.providerRooms` in #110 (asked on card #72). Not asked to Team 11 yet:
   check it at contract lock 2.
-- [ ] **Nhật Anh (#88, Sprint 4):** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
+- [x] **Nhật Anh (#88, Sprint 4), measured 30 Dec, no index needed:** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
   NULL` per customer; add a partial index for it in #88's own migration if the query plan needs it.
+  With 500,000 notices, 2,000 of them one customer's, the count uses `ix_notification_customer_newest` and takes 2 to 6 ms.
 - [x] **#101 (#129) deletes `NotificationLoggingPusher` itself** (checked 28 Dec); the rest is done in #88. From the first note: the #74 stubs run in **every** profile with no switch, so the real
   classes must delete them in the same PR or the app finds two beans and won't start: #88 deletes `NotificationApiStub`
   and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean
