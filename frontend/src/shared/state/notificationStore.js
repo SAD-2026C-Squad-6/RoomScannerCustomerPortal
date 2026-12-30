@@ -30,11 +30,13 @@ export const useNotificationStore = create((set) => ({
   setMembershipKnown: (isMembershipKnown) => set({ isMembershipKnown }),
   clear: () => set({ items: [], readTimes: {}, unreadCount: 0, isMembershipKnown: false }),
   replaceAll: (notices, unreadCount) => set((state) => ({ ...keepRead(notices, state.readTimes), unreadCount })),
+  // Live notices can arrive in another order than they were made.
   addPushed: (notification) =>
     set((state) => {
-      if (state.items.some((n) => n.notificationId === notification.notificationId)) return state
-      const { items, readTimes } = keepRead([notification, ...state.items], state.readTimes)
-      return { items, readTimes, unreadCount: state.unreadCount + (isUnread(items[0]) ? 1 : 0) }
+      const id = notification.notificationId
+      if (state.items.some((n) => n.notificationId === id)) return state
+      const list = keepRead([notification, ...state.items].sort(newestFirst), state.readTimes)
+      return { ...list, unreadCount: state.unreadCount + (list.readTimes[id] == null ? 1 : 0) }
     }),
   // Adds a page of the inbox to the notices we have: no notice twice, newest first. The page has the newer data. The
   // bell's number stays: the page doesn't say how many are unread in total.

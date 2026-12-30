@@ -53,6 +53,18 @@ describe('notificationStore', () => {
     expect(unreadCount).toBe(2)
   })
 
+  it('puts a live notice in its place, newest first, also when it arrives late', () => {
+    const { clear, addPushed } = useNotificationStore.getState()
+    const notice = (notificationId, hour) => ({ notificationId, readAt: null, createdAt: `2026-12-12T${hour}:00:00Z` })
+    clear()
+    addPushed(notice('newer', 12))
+    addPushed({ ...notice('late', 10), readAt: '2026-12-12T11:00:00Z' })
+    addPushed(notice('middle', 11))
+    const { items, unreadCount } = useNotificationStore.getState()
+    expect(items.map((n) => n.notificationId)).toEqual(['newer', 'middle', 'late'])
+    expect(unreadCount).toBe(2) // the late one was already read
+  })
+
   it('merges the read time: a read notice stays read, and one read in another tab becomes read', () => {
     useNotificationStore.getState().merge([
       { notificationId: 'n1', readAt: '2026-12-12T09:00:00Z' },

@@ -125,6 +125,24 @@ describe('BookingTable', () => {
     expect(within(row('Refused Inn')).getByText('Confirmed')).toBeTruthy()
   })
 
+  it('loads the list again for each booking notice, also for an older one that arrives late', async () => {
+    let reads = 0
+    server.use(
+      http.get(`${API_BASE_URL}${API_PATHS.bookings.mine}`, () => {
+        reads += 1
+        return HttpResponse.json({ pendingActive: [], notReviewed: [], past: [] })
+      }),
+    )
+    const push = (notificationId, createdAt) =>
+      act(() => useNotificationStore.getState().addPushed({ notificationId, kind: 'BOOKING', createdAt, readAt: null }))
+    renderTable()
+    await waitFor(() => expect(reads).toBe(1))
+    push('newer', '2099-01-02T00:00:00Z')
+    await waitFor(() => expect(reads).toBe(2))
+    push('older', '2099-01-01T00:00:00Z')
+    await waitFor(() => expect(reads).toBe(3))
+  })
+
   it('opens the details modal and closes it', async () => {
     renderTable()
     await screen.findByText('Harborview Hostel')
