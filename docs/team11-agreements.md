@@ -125,7 +125,8 @@ second one also takes `providerId`:
 - **Prices:** every room is priced in **USD**, in both countries, with no conversion. This covers search, quotes, payments and
   returns. Amounts are sent in cents, so 70.00 USD is `7000`. Our Premium membership stays USD 100.
 - **Cities (your list of 30 Dec):** you own the list. An ID is always `{country}-{code}`, and both portals use the same ones in search
-  and events. The name is only for display.
+  and events. The name is only for display. We keep a copy, and we ask for your list (`catalogue.cities.list`) once each time our
+  backend starts. Your new cities, names and time zones are taken over then.
 
 | Vietnam | Name | Australia | Name |
 |---|---|---|---|
