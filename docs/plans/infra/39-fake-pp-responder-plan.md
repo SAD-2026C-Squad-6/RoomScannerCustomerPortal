@@ -149,7 +149,7 @@ the code shown.
 
 | Operation | Normal reply | Errors it can give |
 |---|---|---|
-| `catalogue.cities.list` | The 4 cities of §8 (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL`) with time zones | — |
+| `catalogue.cities.list` | Team 11's 20 cities (§8) with time zones | — |
 | `catalogue.search` | Providers from the fixtures that match, filtered and ordered by the 11 Dec rules (city and provider type narrow; keyword words, room types and amenities score one point each; best room's score, then name). `quantityAvailable` per room: see "Rooms left" below the table. Pages of `pageSize` with an opaque `nextCursor`. | `INVALID_REQUEST`: no `cityId`, check-out not after check-in, more than 30 nights, check-in before today in the city's time zone, a code the contract doesn't have, a wrong `pageSize` or `cursor`. `NOT_FOUND`: unknown city (Team 11 answers an empty list, agreed 28 Dec; CP never sends a city it doesn't know) |
 | `catalogue.provider.get` | That provider's rooms with `premiumDiscount` (or `null`), rooms left as below | `NOT_FOUND`: unknown `providerId` or city; `INVALID_REQUEST`: wrong dates |
 | `booking.quote.create` | `quoteId`, `nights`, `quantityAvailable`, `price` (as in External 7a): `price.subtotal` = nightly price × nights × quantity, `price.discount` (a **zero** Money value, with `discountPolicy: null`, for a Standard customer or a room without a package; otherwise only when `membershipTier` is `PREMIUM` and the room has a package; percent or fixed; rounded as in Conventions: AUD/USD to the cent, VND to 1,000 ₫), `price.total`; `discountPolicy` (package id + version, `null` for Standard or no package), `timeZone`, `expiresAt` = now + 15 min | `INSUFFICIENT_AVAILABILITY` (quantity above rooms left), `INVALID_REQUEST` (quantity > adults + children, wrong dates, unknown `membershipTier`), `NOT_FOUND` (unknown provider or room) |
@@ -300,8 +300,8 @@ The fixtures use **the same cities, providers and bookings as Nhật Anh's seed 
 so CP's seeded orders and the fake's bookings match on a fresh start. The fake owns what is PP's data (rooms, stock,
 prices, discount packages, `bookingRef`s); #32 owns CP's data (customers, orders, reviews).
 
-- **Cities:** `VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL` with their time zones, as in #32. Every city has at least one
-  provider; the "no providers" case uses the mode `empty-results` (§6), not a special city.
+- **Cities:** Team 11's 20 cities with their time zones (30 Dec). The providers are in `VN-HCM`, `VN-VTR`, `AU-SYD` and
+  `AU-MEL`, as in #32; a search in another city finds nothing. The mode `empty-results` (§6) empties those four too.
 - **Providers:** P1 – P6 of #32, with **#32's `providerId`s**, types and cities, and the room ids and USD prices of the
   backend stub (`b0000000-0000-4000-8000-0000000000NN`; Team 11's answer B1). P5 is in `AU-MEL`. The fake adds what #32 doesn't have: stock, amenities, more rooms per provider, and
   Premium discount packages (`c0000000-0000-4000-8000-000000000004`: 10 % `PERCENT` on P4, as in #32; plus one `FIXED` package of

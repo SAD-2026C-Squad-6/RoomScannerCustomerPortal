@@ -203,9 +203,27 @@ Shows a provider's free rooms when the customer opens it, with prices, images, a
 **CP asks PP** · `pp.requests` → `pp.responses` · key `correlationId` · **SRS** CP-SEARCH-S01, CP-EVENT-S01 /
 PP-ROOM-S01, PP-EVENT-S01
 
-PP sends every city it has branches in. It owns the list, because its providers add branches in new cities. City ids
-are `{country}-{code}`, and both portals use the same ones in search, events and branches. CP starts from the four
-seed cities below, keeps its own copy in step with this operation, and serves it to its frontend (`GET /cities`).
+PP answers with its city list. It owns the list, because its providers add branches in new cities. City ids are
+`{country}-{code}`, and both portals use the same ones in search, events and branches.
+
+CP keeps the same list in its own database and serves it to its frontend (`GET /cities`). It doesn't update this copy by
+itself: when PP adds a city, PP tells CP, and CP adds it. This operation shows whether the two lists are still the same.
+
+**The list (PP, 30 Dec): 20 cities.** The names are only for display. PP's list came without time zones, so CP filled them
+in. PP checks them against its own.
+
+| Vietnam | Name | Time zone | Australia | Name | Time zone |
+|---|---|---|---|---|---|
+| `VN-HAN` | Hanoi | Asia/Ho_Chi_Minh | `AU-SYD` | Sydney | Australia/Sydney |
+| `VN-HCM` | Ho Chi Minh City | Asia/Ho_Chi_Minh | `AU-MEL` | Melbourne | Australia/Melbourne |
+| `VN-DAD` | Da Nang | Asia/Ho_Chi_Minh | `AU-BNE` | Brisbane | Australia/Brisbane |
+| `VN-HOI` | Hoi An | Asia/Ho_Chi_Minh | `AU-OOL` | Gold Coast | Australia/Brisbane |
+| `VN-HUE` | Hue | Asia/Ho_Chi_Minh | `AU-CNS` | Cairns | Australia/Brisbane |
+| `VN-NHA` | Nha Trang | Asia/Ho_Chi_Minh | `AU-PER` | Perth | Australia/Perth |
+| `VN-HLG` | Ha Long | Asia/Ho_Chi_Minh | `AU-ADL` | Adelaide | Australia/Adelaide |
+| `VN-DLI` | Da Lat | Asia/Ho_Chi_Minh | `AU-CBR` | Canberra | Australia/Sydney |
+| `VN-PQC` | Phu Quoc | Asia/Ho_Chi_Minh | `AU-HBA` | Hobart | Australia/Hobart |
+| `VN-VTR` | Viet Tri | Asia/Ho_Chi_Minh | `AU-DRW` | Darwin | Australia/Darwin |
 
 **Schema**
 
@@ -217,13 +235,13 @@ seed cities below, keeps its own copy in step with this operation, and serves it
                 "timeZone": "string" } ] } // IANA zone
 ```
 
-**Example**
+**Example** (the first four)
 
 ```json
 {
   "cities": [
     { "cityId": "VN-HCM", "name": "Ho Chi Minh City", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
-    { "cityId": "VN-VTR", "name": "Viet Tri City",    "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+    { "cityId": "VN-VTR", "name": "Viet Tri",         "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
     { "cityId": "AU-SYD", "name": "Sydney",           "countryCode": "AU", "timeZone": "Australia/Sydney" },
     { "cityId": "AU-MEL", "name": "Melbourne",        "countryCode": "AU", "timeZone": "Australia/Melbourne" }
   ]

@@ -25,7 +25,7 @@ The code that records booking outcomes and returned money (#120) is still in rev
 These tables are filled at setup and then mostly read.
 
 - **country**: every country a customer can pick as residence (VN, AU, TW…). The registration dropdown reads it through `GET /countries`.
-- **city**: CP's copy of PP's city list, *pp_city* (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL` …), fetched from PP because providers can add branches (*pp_branch*) in new cities. Each city belongs to a **country** and has a time zone such as `Asia/Ho_Chi_Minh`. Events and search use these IDs.
+- **city**: CP's copy of PP's city list, *pp_city* (`VN-HCM`, `VN-VTR`, `AU-SYD`, `AU-MEL` …), 20 cities loaded by our migrations. PP owns the list, because providers can add branches (*pp_branch*) in new cities, and tells us when it adds one. Each city belongs to a **country** and has a time zone such as `Asia/Ho_Chi_Minh`. Events and search use these IDs.
 - **currency**: the currency codes with their decimals. Every price in the system is in **USD** (agreed with Team 11 on 22 Dec), and every money column points here, so `7000` is USD 70.00. VND and AUD are also in the reference data but unused.
 - **rating_category**: the three review sub-categories SERVICE, FRIENDLINESS, ROOM. Copied onto every review shard.
 - **feedback_option**: the 18 preset feedback phrases, 2 per star group (LOW, MID, HIGH) per category, e.g. `ROOM_HIGH_1` "Room was clean and comfortable". Also copied onto every shard.

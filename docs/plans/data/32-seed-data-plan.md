@@ -184,12 +184,13 @@ The lock is in the Auth Redis (`login-fail:{account_id}`, `login-lock:{account_i
 | `feedback_option` (both shards) | The 18 codes and labels of the External contract §6. `SERVICE_HIGH_1` = category SERVICE, group HIGH, slot 1 |
 | `review_bucket_map` | 128 rows: buckets 0–63 → shard 0, 64–127 → shard 1, `map_version` 1 |
 
-`city` is our copy of Team 11's list. These are the four city IDs named in the squad agreement:
+`city` is our copy of Team 11's list. These are the four city IDs named in the squad agreement, and the only ones with test data. The other 16
+of Team 11's 20 cities came on 30 Dec, in `V202612301200__city_list.sql`:
 
 | `city_id` | `country_code` | `name` | `time_zone` |
 |---|---|---|---|
 | `VN-HCM` | VN | Ho Chi Minh City | Asia/Ho_Chi_Minh |
-| `VN-VTR` | VN | Viet Tri City | Asia/Ho_Chi_Minh |
+| `VN-VTR` | VN | Viet Tri | Asia/Ho_Chi_Minh |
 | `AU-SYD` | AU | Sydney | Australia/Sydney |
 | `AU-MEL` | AU | Melbourne | Australia/Melbourne |
 
