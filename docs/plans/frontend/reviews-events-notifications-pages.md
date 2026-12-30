@@ -334,10 +334,11 @@ either, so the header doesn't change.
   before the list is in. A fresh list can bring them back.
 - A list that was asked for before that moment never brings them back, also when it waited for the membership answer. This
   is checked when the list goes into the store. Event notices from a newer list stay.
-- If a newer check has said Premium again by then, the same page is asked for once more, so its event notices aren't
-  missing. Live notices don't wait for it. The timer itself never asks for the list.
-- An open inbox tab is loaded once more, from its first page, when Premium starts again after it had ended, or when a check
-  works again after a failed one. An older page that is still on its way is dropped then: **Load more** brings it.
+- If a newer check has said Premium again by then, the live connection asks for its list once more, so the event notices
+  aren't missing. Live notices don't wait for it. The timer itself never asks for the list.
+- An open inbox tab is loaded once more, from its first page, in two cases: a check works again after a failed one, with or
+  without Premium, or Premium starts while the checks work. This also counts while the tab is still loading: the answer
+  that is on its way is dropped then. The same goes for an older page: **Load more** brings it.
 
 **The toast** shows the label, title, text and link. An event toast also shows the hotels with their rating.
 - It closes after 8 s, with **Close**, or when its link is followed. It stays while the mouse or the keyboard focus is on

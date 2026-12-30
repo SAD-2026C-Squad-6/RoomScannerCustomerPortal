@@ -1012,7 +1012,8 @@ describe('useLiveNotifications', () => {
         await answerCheck(0, false)
         await older
         expect(storeIds()).toEqual([])
-        await answerCheck(1, true)
+        await answerCheck(1, true) // the list is asked for again, with its own check
+        await answerCheck(2, true)
         expect(inbox.result.current.status).toBe('success')
         expect(storeIds().toSorted()).toEqual(['booking', 'event'])
         expect(pages).toHaveLength(2)
@@ -1035,14 +1036,15 @@ describe('useLiveNotifications', () => {
         expect(storeIds()).toEqual(['booking'])
       })
 
-      it('asks no second time when Premium has ended', async () => {
+      it('shows none when Premium has ended, also with one more request', async () => {
         checkMembership(onSync)
         await openInbox()
         await answerCheck(0, false)
         setPremium(false)
         await answerCheck(1, true)
+        await answerCheck(2, true)
         expect(storeIds()).toEqual(['booking'])
-        expect(pages).toHaveLength(1)
+        expect(pages).toHaveLength(2)
       })
     })
 
@@ -1343,19 +1345,96 @@ describe('useLiveNotifications', () => {
       expect(shownIds(inbox)).toContain('event')
     })
 
-    it('does not load the tab again when the check says that Premium has ended', async () => {
-      const inbox = await openTab('unread', [...readBookings(20), event])
+    // Nobody knows what changed while the checks failed: here an old booking notice was read on another device.
+    it('also loads the tab again when the check says that Premium has ended', async () => {
+      const others = readBookings(20)
+      const old = { ...notice('old'), createdAt: at(900) }
+      const inbox = await openTab('unread', [...others, old, event])
+      expect(shownIds(inbox)).toEqual(['old', 'event'])
       await failCheck()
+      expect(shownIds(inbox)).toEqual(['old'])
+
+      answerInbox([...others, { ...old, readAt: at(0) }])
       onSync.mockImplementation(async () => {
         setPremium(false)
         return true
       })
       await comeBackToTab()
       expect(shownIds(inbox)).toEqual([])
-      expect(tabRequests).toBe(0)
+      expect(bellNumber()).toBe(0)
+      expect(tabRequests).toBe(1)
+      await pass(120)
+      expect(tabRequests).toBe(1)
     })
 
-    it('does not start a second time while the tab is still loading', async () => {
+    // Premium lapses while the checks fail, so the page still believes in the old Premium. The tab is opened: its list comes
+    // without event notices, and then Premium starts again before its membership check is answered.
+    describe('opened after a failed check, when Premium starts before its own check is answered', () => {
+      async function openInTheMiddle(others) {
+        answerInbox(others)
+        setPremium(true)
+        start()
+        onSync.mockResolvedValue(false)
+        act(() => latest().onReady())
+        await act(wait)
+        let answerCheck
+        onSync.mockImplementation(() => new Promise((resolve) => (answerCheck = resolve)))
+        const shownStates = [] // each state that was on screen
+        const inbox = renderHook(() => {
+          const tab = useNotifications({ view: 'unread', onSync })
+          shownStates.push(tab.status)
+          return tab
+        })
+        await act(wait) // the list is answered, the check isn't
+        expect(tabRequests).toBe(1)
+        return { inbox, shownStates, answerCheck: () => answerCheck(true) }
+      }
+      const finish = async (answerCheck) => {
+        onSync.mockResolvedValue(true)
+        answerCheck()
+        await act(wait) // the list is asked for again
+        await act(wait) // and answered
+      }
+
+      it.each([19, 20, 21])('shows the unread event notice behind %i newer ones', async (count) => {
+        const others = readBookings(count)
+        const { inbox, answerCheck } = await openInTheMiddle(others)
+        answerInbox([...others, event])
+        await finish(answerCheck)
+        expect(shownIds(inbox)).toEqual(['event'])
+        expect(bellNumber()).toBe(1)
+        expect(tabRequests).toBe(2)
+        await pass(60)
+        await pass(60)
+        expect(tabRequests).toBe(2) // it doesn't go on loading
+      })
+
+      it('shows it next to the live notice about the membership', async () => {
+        const others = readBookings(20)
+        const { inbox, answerCheck } = await openInTheMiddle(others)
+        const renewed = notice('renewed', 'SUBSCRIPTION')
+        answerInbox([renewed, ...others, event])
+        push(renewed)
+        await finish(answerCheck)
+        expect(shownIds(inbox)).toEqual(['renewed', 'event'])
+        expect(bellNumber()).toBe(2)
+      })
+
+      it('never shows the old empty list in between', async () => {
+        const others = readBookings(20)
+        const { inbox, shownStates, answerCheck } = await openInTheMiddle(others)
+        answerInbox([...others, event])
+        let letGo
+        hold = new Promise((resolve) => (letGo = resolve))
+        await finish(answerCheck)
+        expect(new Set(shownStates)).toEqual(new Set(['loading']))
+        letGo()
+        await act(wait)
+        expect(shownIds(inbox)).toEqual(['event'])
+      })
+    })
+
+    it('starts again when a check fails and works while the tab is still loading', async () => {
       const inbox = await openTab('unread', [...readBookings(20), event])
       await failCheck()
       let letGo
@@ -1366,12 +1445,13 @@ describe('useLiveNotifications', () => {
       await comeBackToTab()
       onSync.mockResolvedValue(true)
       await comeBackToTab()
-      expect(tabRequests).toBe(1)
+      expect(tabRequests).toBe(2) // the first page is out of date, so it was asked for once more
+      expect(inbox.result.current.status).toBe('loading')
 
       hold = null
       letGo()
       await act(wait)
-      expect(shownIds(inbox)).toEqual(['event']) // that page was out of date, so it was asked for once more
+      expect(shownIds(inbox)).toEqual(['event'])
       expect(tabRequests).toBe(2)
     })
 

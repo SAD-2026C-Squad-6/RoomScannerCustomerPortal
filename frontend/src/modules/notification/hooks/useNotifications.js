@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
-import { checkMembership, maySee } from './eventAccess'
-import { hasOldEvents, loadPage, noticesToShow, renewIfOld } from './loadPage'
+import { checkMembership } from './eventAccess'
+import { hasOldEvents, loadPage, noticesToShow } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): the inbox, page by page (`nextCursor` → loadMore() adds the next page).
@@ -50,40 +50,31 @@ export function useNotifications({ view, onSync }) {
 
   // Another view or another customer starts a new list from the first page. The bell's number is asked again, so the two
   // agree.
-  // The list is also loaded once more when the customer may see event notices again, because the live connection only
-  // brings the newest notices of All. There are two cases:
-  //   1. A membership check works again after a failed one. While the list is still loading, renewIfOld does this.
-  //   2. Premium starts again after it had ended. Also while the list is still loading: the backend may have left the
-  //      event notices out. Not before the first check after signing in: that one only tells us what the customer has.
+  // The list is also loaded once more in two cases, because the live connection only brings the newest notices of All:
+  //   1. A membership check works again after a failed one: nobody knows what changed meanwhile.
+  //   2. Premium starts while the checks work: the backend had left the event notices out.
   useEffect(() => {
     const mine = ++listId.current
-    let isLoaded = false
-    let isAskedAgain = false // both cases can come together, but the list is loaded only once
     setState(INITIAL)
     setIsLoadingMore(false)
     if (!isSignedIn) return undefined
     refreshUnreadCount()
     const before = useNotificationStore.getState().items
     const loadAgain = () => {
-      if (isAskedAgain) return
-      isAskedAgain = true
+      listId.current += 1 // an answer that is still on its way is out of date
       setReloadKey((key) => key + 1)
     }
     const stopWatchingChecks = useNotificationStore.subscribe((now, previous) => {
-      const worksAgain = previous.isMembershipKnown === false && now.isMembershipKnown
-      if (isLoaded && worksAgain && maySee({ kind: 'EVENT' })) loadAgain()
+      if (previous.isMembershipKnown === false && now.isMembershipKnown) loadAgain()
     })
     const stopWatchingPremium = useMembershipStore.subscribe((now, previous) => {
-      const hasStarted = !previous.isPremium && now.isPremium
-      if (hasStarted && useNotificationStore.getState().isMembershipKnown !== null) loadAgain()
+      const { isMembershipKnown } = useNotificationStore.getState()
+      if (isMembershipKnown && !previous.isPremium && now.isPremium) loadAgain()
     })
     Promise.all([getPage(null), checkMembership(onSync)])
-      .then(async ([firstAnswer]) => {
-        if (!isCurrent(mine)) return
-        const page = await renewIfOld(firstAnswer, () => getPage(null))
+      .then(([page]) => {
         if (!isCurrent(mine)) return
         showNewList(page, before)
-        isLoaded = true
         setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
       })
       .catch((error) => isCurrent(mine) && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
