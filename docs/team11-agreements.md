@@ -21,7 +21,7 @@ Your payment document of 26 Dec is in here too: its six points are in [part 5](#
 | [7. Ratings](#7-ratings) | Statistics, comments, errors |
 | [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
 | [9. Contracts](#9-contracts) | Deadline and what you update |
-| [10. Still open](#10-still-open) | Three questions for you, and what we still need from you |
+| [10. Still open](#10-still-open) | Everything we still need from you, in one list: three questions, what to send us, what to check before the joint test, and new rules for your contract |
 | [11. Answered](#11-answered) | The questions you already answered, and where the answer is |
 
 ---
@@ -230,8 +230,11 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-All three are about your Booking service. You are already checking questions 1 and 5; question 6 is new. We kept the old numbers. The
-questions you answered are in [part 11](#11-answered).
+This is everything we still need from you, in one list (30 Dec). What you already answered is in [part 11](#11-answered).
+
+### Please answer
+
+All three questions are about your Booking service. You are already checking questions 1 and 5; question 6 is new. We kept the old numbers.
 
 - **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
   `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
@@ -243,18 +246,54 @@ questions you answered are in [part 11](#11-answered).
 - **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
   there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
   answer `INVALID_REQUEST`, and the customer's booking doesn't change. **Added on 29 Dec:** the same for your answer to a
-  cancellation (`booking.cancel`). Please always send `returnPayout` in it, with status `PENDING` while the money is on its way.
+  cancellation (`booking.cancel`). Please always send `returnPayout` in it with all four fields: `payoutRef`, `status`, `amount` and
+  `failureReason`. While the money is on its way, `status` is `PENDING`, and `payoutRef` and `failureReason` can be `null` (not an empty text).
   Without it we can't use the answer, and the customer keeps seeing "Cancellation requested".
 
-**Please send us:**
+### Please send us
+
+**For the connection test:**
 
 - access to your Tailscale network (an invitation, or the broker machine shared with us), and the broker's address there;
 - our username and password (privately);
-- the CA certificate, when your broker moves to TLS;
-- the Stripe test key and the setup link for the returns account (both privately);
-- a message when your side is ready for the joint test;
-- the table of your `bookingRef` and `quoteId` values, after you get our booking list;
-- your contract draft, before Fri 1 Jan, 18:00.
+- the day and time when your side is ready, and which part you want to test first;
+- who can restart the broker during the test.
+
+**For bookings and payments:**
+
+- the table of your `bookingRef` and `quoteId` values for our 42 test bookings;
+- the Stripe test key and the setup link for the returns account (both privately).
+
+**Before Fri 1 Jan, 18:00:** your contract draft.
+
+**Later:** the CA certificate, when your broker moves to TLS.
+
+### Please check before the joint test
+
+- **Broker address:** the address your broker gives back to clients (`advertised.listeners`) is its Tailscale address, not `localhost` or
+  a Docker name. Otherwise we can log in, but not send or read.
+- **Topics:** the six topics you create and `test.cp-pp` exist, and our login has the permissions from [part 2](#2-topics), also the
+  one to create `cp.events`.
+- **Test providers:** the six providers in [part 8](#8-test-data) are loaded with these IDs and prices, and their rooms are on sale.
+- **Time zones:** every city in your answer to `catalogue.cities.list` has a `timeZone`. If one is missing, we can't use the list. We
+  filled in these ourselves; if yours are different, we take yours over:
+  - all ten cities in Vietnam: `Asia/Ho_Chi_Minh`
+  - Sydney and Canberra: `Australia/Sydney`
+  - Brisbane, Gold Coast and Cairns: `Australia/Brisbane`
+  - Melbourne, Perth, Adelaide, Hobart and Darwin: `Australia/` and the name of the city
+- **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
+- **A failed payout says why:** when `status` is `FAILED`, `failureReason` is never `null` or empty, in the payout message and in your answer
+  to a cancellation. Without the reason we can't use the message.
+
+### New rules, please add them to your contract too
+
+- **Longest text:** `messageId`, `correlationId` and every other text field around `data`, and also `outcomeId` and `payoutRef`, have at most
+  512 characters.
+- **Each field once:** a message never has the same field twice, and no text has a zero character (`U+0000`).
+- **If a message to us breaks one of these two rules,** we answer `INVALID_REQUEST`, or nothing at all when the problem is in the fields
+  around `data`.
+- **Correcting a rating request:** if we refuse `rating.stats.get` because a field in `data` is there twice, you can send it again,
+  corrected. Please keep the same `messageId`, `correlationId` and message key; with others we refuse it again.
 
 ## 11. Answered
 
