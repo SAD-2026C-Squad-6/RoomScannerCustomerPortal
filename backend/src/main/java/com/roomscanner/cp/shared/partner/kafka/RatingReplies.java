@@ -36,10 +36,21 @@ class RatingReplies {
 
     private record Saved(byte[] hash, String reply) {}
 
-    // Each SQL statement commits independently. The unique inbox key elects the winner even across CP replicas.
     Optional<String> first(PartnerMessage request, String key, Supplier<String> calculate) {
-        String id = "rating:" + request.messageId();
-        byte[] hash = fingerprint(request, key);
+        return first("rating:" + request.messageId(), fingerprint(request, key, canonical(request.data())), calculate);
+    }
+
+    /**
+     * The same for a request with a field twice, under a name of its own: a resend gets the saved refusal, and the
+     * corrected request may still use its IDs. Empty when this ID was refused before for another field.
+     */
+    Optional<String> firstRefusal(FieldTwiceException twice, String key, Supplier<String> refusal) {
+        PartnerMessage request = twice.envelope();
+        return first("rating-twice:" + request.messageId(), fingerprint(request, key, twice.field()), refusal);
+    }
+
+    // Each SQL statement commits independently. The unique inbox key elects the winner even across CP replicas.
+    private Optional<String> first(String id, byte[] hash, Supplier<String> calculate) {
         var saved = find(id);
         if (saved.isEmpty()) {
             String reply = calculate.get();
@@ -63,7 +74,7 @@ class RatingReplies {
                 """, (rs, i) -> new Saved(rs.getBytes(1), rs.getString(2)), id).stream().findFirst();
     }
 
-    private byte[] fingerprint(PartnerMessage request, String key) {
+    private byte[] fingerprint(PartnerMessage request, String key, String content) {
         try {
             var digest = MessageDigest.getInstance("SHA-256");
             for (var part : new String[] {request.operation(), request.correlationId(), key}) {
@@ -71,7 +82,7 @@ class RatingReplies {
                 digest.update(ByteBuffer.allocate(4).putInt(bytes == null ? -1 : bytes.length).array());
                 if (bytes != null) digest.update(bytes);
             }
-            return digest.digest(canonical(request.data()).getBytes(StandardCharsets.UTF_8));
+            return digest.digest(content.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }

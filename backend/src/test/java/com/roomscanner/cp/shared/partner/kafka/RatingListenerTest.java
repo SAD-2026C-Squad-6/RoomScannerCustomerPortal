@@ -170,12 +170,48 @@ class RatingListenerTest {
         String refused = roundTrip(provider.toString(), "twice", twice);
         assertThat(json.readTree(refused).at("/error/code").asString()).isEqualTo("INVALID_REQUEST");
         assertThat(json.readTree(refused).at("/error/details/0/field").asString()).isEqualTo("providerId");
+        assertThat(roundTrip(provider.toString(), "twice", twice)).isEqualTo(refused);
 
         var query = new RatingStatsQuery(provider, null, null, null);
         when(ratings.getRatingStats(query)).thenReturn(new RatingStatsDto(provider,
                 new RatingSummaryDto(null, 0), null, 0, List.of(), null));
-        assertThat(roundTrip(provider.toString(), "twice", single)).contains("\"ok\":true");
+        String corrected = roundTrip(provider.toString(), "twice", single);
+        assertThat(corrected).contains("\"ok\":true");
+        // Each of the two keeps its own answer, whichever PP sends again.
+        assertThat(roundTrip(provider.toString(), "twice", twice)).isEqualTo(refused);
+        assertThat(roundTrip(provider.toString(), "twice", single)).isEqualTo(corrected);
         verify(ratings).getRatingStats(query);
+    }
+
+    /** A resend by hand can have a new sentAt. Another field that is there twice is another mistake, so it is named. */
+    @Test
+    void aRefusalIsSavedForTheFieldThatIsThereTwice() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String key = provider.toString();
+        String twice = "{\"providerId\":\"" + key + "\",\"providerId\":\"" + key + "\"}";
+        String refused = roundTrip(key, "named", twice);
+        sender.send(PartnerTopics.CP_REQUESTS, key,
+                request("named", twice).replace("2026-12-25T00:00:00Z", "2026-12-25T00:01:00Z")).get(10, TimeUnit.SECONDS);
+        var later = partner.replies.poll(20, TimeUnit.SECONDS);
+        assertThat(later).isNotNull();
+        assertThat(later.value()).isEqualTo(refused);
+
+        String other = roundTrip(key, "named", "{\"providerId\":\"" + key + "\",\"scope\":null,\"scope\":null}");
+        assertThat(json.readTree(other).at("/error/code").asString()).isEqualTo("INVALID_REQUEST");
+        assertThat(json.readTree(other).at("/error/details/0/field").asString()).isEqualTo("scope");
+        verify(ratings, never()).getRatingStats(new RatingStatsQuery(provider, null, null, null));
+    }
+
+    /** The field's name is in the reply we save, and PostgreSQL can't save a zero character. */
+    @Test
+    void aRefusalIsSavedWhateverTheNameOfTheField() throws Exception {
+        int id = 0;
+        for (String name : List.of("zero\\u0000", "x".repeat(5000))) {
+            String twice = "{\"" + name + "\":1,\"" + name + "\":1}";
+            String refused = roundTrip(ID.toString(), "name" + ++id, twice);
+            assertThat(refused).contains("INVALID_REQUEST");
+            assertThat(roundTrip(ID.toString(), "name" + id, twice)).isEqualTo(refused);
+        }
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.roomscanner.cp.shared.partner.kafka;
 
 import com.roomscanner.cp.review.api.*;
 import java.util.concurrent.CompletionException;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -61,14 +62,15 @@ class RatingListener {
         publish(record, request, reply);
     }
 
-    /** Not saved like the other replies: nothing was read, so the corrected request may keep its IDs. */
+    /** Saved like the other replies, but the corrected request may keep its IDs, because nothing was read. */
     private void refuse(ConsumerRecord<String, String> record, FieldTwiceException twice) {
         if (!isRatingRequest(twice.envelope())) {
             dropped(record, "Expected a rating request.");
             return;
         }
-        publish(record, twice.envelope(), messages.failure(twice.envelope(), "INVALID_REQUEST",
-                "A field is there twice.", twice.field(), "is there twice"));
+        Supplier<String> refusal = () -> messages.failure(twice.envelope(), "INVALID_REQUEST",
+                "A field is there twice.", twice.field(), "is there twice");
+        publish(record, twice.envelope(), replies.firstRefusal(twice, record.key(), refusal).orElseGet(refusal));
     }
 
     private static boolean isRatingRequest(PartnerMessage message) {
