@@ -142,12 +142,23 @@ describe('BookingTable', () => {
     await screen.findByText('Harborview Hostel')
     const names = screen.getAllByRole('button', { name: /^View / }).map((button) => button.getAttribute('aria-label'))
     expect(new Set(names).size).toBe(6) // one per booking, and each name says which stay
-    expect(names[0]).toMatch(/^View Harborview Hostel, \w+ \d+ – /)
+    expect(names[0]).toMatch(/^View Harborview Hostel, Single\/Twin Bed, \w+ \d+ – /)
 
     fireEvent.click(within(row('Ben Thanh Guesthouse')).getByRole('button', { name: /^View / }))
     const dialog = await screen.findByRole('dialog', { name: 'Booking details' })
     expect(await within(dialog).findByText('Cancelled')).toBeTruthy()
     expect(within(dialog).queryByRole('button', { name: 'Request cancellation' })).toBeNull()
+  })
+
+  it('names the View buttons apart for two rooms in the same hotel on the same dates', async () => {
+    const booking = { orderId: 'o-1', bookingRef: 'bkg_1', providerId: 'p', providerName: 'Harborview Hostel', roomName: 'Double Bed',
+      checkIn: '2099-01-15', checkOut: '2099-01-18', quantity: 1, total: { amount: 1000, currency: 'USD' }, status: 'CONFIRMED',
+      returnPayoutStatus: null, cancellationStatus: null, reviewId: null }
+    const other = { ...booking, orderId: 'o-2', bookingRef: 'bkg_2', roomName: 'Bunk Bed' }
+    server.use(http.get(`${API_BASE_URL}${API_PATHS.bookings.mine}`, () => HttpResponse.json({ pendingActive: [booking, other], notReviewed: [], past: [] })))
+    renderTable()
+    expect(await screen.findByRole('button', { name: /^View Harborview Hostel, Double Bed, / })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^View Harborview Hostel, Bunk Bed, / })).toBeTruthy()
   })
 
   it('"Write review" opens the review form for that booking', async () => {

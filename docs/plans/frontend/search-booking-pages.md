@@ -259,7 +259,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 
 | Group | Actions |
 |---|---|
-| Pending and Active | **View**, and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
+| Pending and Active | **View** (its name for a screen reader has the hotel, room and dates, #205), and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
 | Not Reviewed | **View** + **Write review** (opens `/reviews/new?bookingRef=…`, #46) |
 | Past | **View**; a reviewed booking also has a "Reviewed" label |
 

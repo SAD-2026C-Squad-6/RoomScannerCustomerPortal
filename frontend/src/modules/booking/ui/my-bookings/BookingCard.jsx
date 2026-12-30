@@ -45,7 +45,7 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
 
         <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
           {/* The name says which stay: read out one after another, "View" alone doesn't. */}
-          <Button variant="secondary" size="sm" aria-label={`View ${booking.providerName}, ${dates}`} onClick={() => setDetailOpen(true)}>View</Button>
+          <Button variant="secondary" size="sm" aria-label={`View ${booking.providerName}, ${booking.roomName}, ${dates}`} onClick={() => setDetailOpen(true)}>View</Button>
           {group === 'notReviewed' && <Button size="sm" onClick={() => onWriteReview(booking)}>Write review</Button>}
           {cancellation.isRequested && <Button variant="secondary" size="sm" disabled>Pending</Button>}
           {canCancel && !cancellation.isRequested && (
