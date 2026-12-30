@@ -11,7 +11,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 - When you've done your part, tick it `[x]`. When a whole topic is finished, move it to **Done** with the date.
 - A new rule or decision goes into `docs/team-rules.md`, not here.
 
-**Last updated:** 29 Dec 2026
+**Last updated:** 30 Dec 2026
 
 ---
 
@@ -19,8 +19,8 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 
 | Who | What | Details |
 |---|---|---|
-| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); agreements note, answers to their payment document and test-booking list (B2) sent on 27 Dec. **Their Catalogue side answered on 28 Dec** (room list, ratings, no REST, Tailscale); their Booking side still has to answer three points; contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
-| | **All documents checked against the code (28 Dec):** what it found is in [its own part](#full-check-of-the-documents-28-dec). The plans moved to `docs/plans/`: [what is left](#plans-moved-to-docsplans-28-dec). The contract is copied to SharedDocumentation (29 Dec, from `bbab5b5`). **Next: copy it again after #152 merges, and after every later change, before Fri 1 Jan, 18:00** | [Contracts](#api-contract-lock) |
+| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); agreements note, answers to their payment document and test-booking list (B2) sent on 27 Dec. **Their Catalogue side answered on 28 Dec** (room list, ratings, no REST, Tailscale); their Booking side agreed to no REST on 30 Dec and still has to answer three points; contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
+| | **All documents checked against the code (28 Dec):** what it found is in [its own part](#full-check-of-the-documents-28-dec). The plans moved to `docs/plans/`: [what is left](#plans-moved-to-docsplans-28-dec). The contract is copied to SharedDocumentation (29 Dec, and again on 30 Dec). **Next: copy it again after #152 merges, and after every later change, before Fri 1 Jan, 18:00** | [Contracts](#api-contract-lock) |
 | | **Release done (28 Dec, [PR #186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186)):** `main` has everything that was on `dev` that morning. The next one is at the end of Sprint 4; ask a teammate to open it | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). The second stand-up of 21 – 27 Dec is internal meeting #10. Still missing: the Sprint 2 review (card #13) | [Sprint housekeeping](#sprint-housekeeping) |
 | | **We speed up (decided 27 Dec),** to have more time for the lab test on **Fri 8 Jan**: Tài does the sprint planning and the rest of what is left on Mon 28 Dec | [Sprint housekeeping](#sprint-housekeeping) |
@@ -61,8 +61,8 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   send our test bookings (B2); yes to ratings for several providers at once (E1, up to 50).
 - **Decided by Tài, 22 Dec: Kafka (Ultimo) for every call between CP and PP, both directions** (Team 11's contract v2.1
   already works this way; their Catalogue has no REST for us). No partner REST and no `X-Service-Auth`. Team 11
-  hasn't confirmed dropping the header, the REST outcomes and their REST fallback for ratings yet (asked in the replies of
-  24 Dec, and again in part 10 of the agreements note).
+  confirmed it: their Catalogue side on 28 Dec (no header, no REST fallback for ratings), their Booking side on 30 Dec (booking
+  outcomes and payouts only over Kafka).
 - [x] **Tài (contract lock 2, done in #116 and #163):** remove the partner REST rows from the External contract and the Endpoints file (search,
   rooms, cities, quotes, bookings, cancel, review eligibility, `POST /booking-outcomes`, rating stats) and the
   `X-Service-Auth` rule; Kafka becomes the only transport. Check #110 and #114 (partner stub only, no REST client yet).
@@ -105,10 +105,10 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
 - [x] **Team 11's answers in chat, 28 Dec** (their Catalogue side), all in `team11-agreements.md` and in our contract:
   - **Room list** for another city or provider type: an empty list, as we asked. `NOT_FOUND` when the provider doesn't exist **or has no room on sale**.
   - **Ratings of several providers:** yes to all three points (at most 50, key `correlationId`, all or nothing).
-  - **No REST:** yes for their Catalogue service.
+  - **No REST:** yes for their Catalogue service. Their Booking service followed on 30 Dec.
   - **Connection:** over Tailscale, not only the local network.
   - Our code already works this way, so nothing had to be built. Only the comment "F3 is still open" in `RatingListener.java` is old (Minh, with the next change there; done in #154, 29 Dec).
-- [ ] **Team 11's Booking side still has to answer** (they are asking): the names in the quote (question 1), no REST for booking outcomes (question 4), every field in a
+- [ ] **Team 11's Booking side still has to answer** (they are asking): the names in the quote (question 1), every field in a
   refused review check (question 5), and, new on 28 Dec, every field of the booking and payout messages (question 6). Question 1 doesn't block us once #176 is merged (approved 28 Dec). Question 6 matters most:
   if they leave out a field that is empty, we refuse the message and the booking stays "waiting". Without question 5, a customer who may not review sees an error instead of the reason.
 - [ ] **Tài, before the joint test: Tailscale.** Installed on 29 Dec. Join Team 11's network, then check from inside our backend container that the broker's Tailscale address works and that the broker gives the same address back
@@ -120,7 +120,11 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   permissions we agreed, and the fake Provider Portal: login, `cp.events` created, search, room list, and ratings for one and for 50 providers. A wrong password is refused.
   Missing: access to Team 11's Tailscale network, the broker's address, our login, and their "ready". It needs no open PR and none of the test bookings.
 - [ ] **City list, gap found 28 Dec:** the contract says that our cities are kept in step over Kafka (`catalogue.cities.list`), but nothing in the app sends that request. `GET /cities` reads our own four
-  cities from a migration. Decide: build a small sync, or change the sentence in the Internal contract before Fri 1 Jan, 18:00. At the joint test, compare the four `cityId`s with Team 11's by hand.
+  cities from a migration. Decide: build a small sync, or change the sentence in the Internal contract before Fri 1 Jan, 18:00.
+  **30 Dec: Team 11 sent their list, 20 cities** (part 4 of `team11-agreements.md`). Our four IDs match. Only one name differs: theirs is "Viet Tri", ours "Viet Tri City". A provider in one of
+  the other 16 cities can't be found in our portal yet. **Decided by Tài, 30 Dec:** no sync, because their list only changes through a migration too. Tài adds the 16 cities with a migration and changes the sentence in both contracts; Team 11 tells us when their list changes.
+  - Their list has no time zones. Compare ours with their `catalogue.cities.list` answer at the joint test.
+  - With 20 cities, a quote without names (question 1) costs more: `RoomNames` searches city by city in the quote's time zone, up to 10 in Vietnam instead of 2, and starts no new call after 5 s.
 - [x] **Minh (PR #66):** [Rechecked 28 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/66#pullrequestreview-6526341489). The seven topics match the agreement. Broker checks are separate (#139).
 - [x] **Minh (#38):** §8 of `docs/plans/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
   Card #38 is in Staging.

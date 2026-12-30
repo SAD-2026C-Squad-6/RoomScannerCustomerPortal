@@ -1,9 +1,9 @@
 # Kafka with Team 11: broker, topics and message rules (#37)
 
-**Card:** #37 · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Updated:** 28 Dec 2026
+**Card:** #37 · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Updated:** 30 Dec 2026
 
 **Status: agreed.** Team 11 answered our questions in writing on 21 Dec, we replied on 24 Dec, and they answered the last Kafka
-details in chat on 28 Dec. Four points still wait for their Booking service ([§9](#9-what-changed-and-what-is-still-open)). Nothing has been tested on their broker yet.
+details in chat on 28 Dec. Three points still wait for their Booking service ([§9](#9-what-changed-and-what-is-still-open)). Nothing has been tested on their broker yet.
 
 | Looking for | Read |
 |---|---|
@@ -31,7 +31,7 @@ older one would still take the message.
 | **When** | Joint test as soon as both sides are ready, by **Thu 31 Dec** |
 | **What** | 7 topics with 1 partition each. Team 11 creates six, we create `cp.events` |
 | **Rules** | Fixed message keys, who may write and read, resends after 1, 3 and 9 s, saved answers for repeats |
-| **No REST** | Every call between the portals goes over Kafka, so there is no `X-Service-Auth` header. Team 11's Booking side still has to confirm it for booking outcomes (§9) |
+| **No REST** | Every call between the portals goes over Kafka, so there is no `X-Service-Auth` header. Team 11 confirmed it: Catalogue on 28 Dec, Booking on 30 Dec |
 
 ---
 
@@ -293,14 +293,14 @@ All fields and rules: [External contract](../../api-contract/Team12_API_Contract
 | One consumer group for each team | Team 11 uses two. Ours may also start with `sea-cp.` |
 | Every repeat gets the saved answer | Team 11 runs repeated reads again |
 | Event answers within the hour | A late `event.notification` is accepted |
-| REST stays possible, with the shared header | No REST between the portals (booking outcomes: not confirmed yet) |
+| REST stays possible, with the shared header | No REST between the portals, booking outcomes and payouts included (30 Dec) |
 | Connect over the local network | Connect over Tailscale (28 Dec) |
 
 **Still open with Team 11** (part 10 of the [agreements note](../../team11-agreements.md#10-still-open)):
 
-- from their Booking service: `providerName`, `roomName`, `roomType` and `images` in a quote answer (question 1), booking
-  outcomes and payouts only over Kafka (question 4), which fields come back when a customer may not review (question 5), and every field in the two outcome messages
-  (question 6). Their Catalogue service already said yes to no REST;
+- from their Booking service: `providerName`, `roomName`, `roomType` and `images` in a quote answer (question 1),
+  which fields come back when a customer may not review (question 5), and every field in the two outcome messages
+  (question 6);
 - access to their Tailscale network, the broker's address, our login, the certificate for TLS, and who can restart the broker.
 
 ---

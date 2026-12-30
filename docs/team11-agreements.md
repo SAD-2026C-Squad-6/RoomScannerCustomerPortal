@@ -1,9 +1,9 @@
 # What Team 11 and Team 12 agreed
 
-**Updated:** 28 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+**Updated:** 30 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
 
-This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec, our replies of 24 Dec and your chat of
-28 Dec, in one place. You don't need those files any more.
+This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec, our replies of 24 Dec and your answers of
+28 and 30 Dec, in one place. You don't need those files any more.
 
 It adds to the agreement of 27 Nov between our teams. Where the two differ, this note is the newer one: room prices in USD,
 four amenities, and Kafka instead of REST.
@@ -21,7 +21,7 @@ four amenities, and Kafka instead of REST.
 | [7. Ratings](#7-ratings) | Statistics, comments, errors |
 | [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
 | [9. Contracts](#9-contracts) | Deadline and what you update |
-| [10. Still open](#10-still-open) | Four questions for you, and what we still need from you |
+| [10. Still open](#10-still-open) | Three questions for you, and what we still need from you |
 | [11. Answered](#11-answered) | The questions you already answered, and where the answer is |
 
 ---
@@ -29,7 +29,7 @@ four amenities, and Kafka instead of REST.
 ## 1. Connection
 
 - **Every call between our portals goes over Kafka**, in both directions. Neither team needs the other's REST address. (You
-  confirmed this on 28 Dec for your Catalogue service. For booking outcomes you are still checking: see [part 10](#10-still-open).)
+  confirmed this on 28 Dec for your Catalogue service, and on 30 Dec for your Booking service: booking outcomes and payouts.)
 - **Development:** each team runs its own Kafka. **Joint test and demo:** we connect to your broker over **Tailscale**.
 
 | Setting | Agreed |
@@ -124,6 +124,21 @@ second one also takes `providerId`:
 - **Number of free rooms:** `quantityAvailable`, in the room list and in the quote.
 - **Prices:** every room is priced in **USD**, in both countries, with no conversion. This covers search, quotes, payments and
   returns. Amounts are sent in cents, so 70.00 USD is `7000`. Our Premium membership stays USD 100.
+- **Cities (your list of 30 Dec):** you own the list. An ID is always `{country}-{code}`, and both portals use the same ones in search
+  and events. The name is only for display.
+
+| Vietnam | Name | Australia | Name |
+|---|---|---|---|
+| `VN-HAN` | Hanoi | `AU-SYD` | Sydney |
+| `VN-HCM` | Ho Chi Minh City | `AU-MEL` | Melbourne |
+| `VN-DAD` | Da Nang | `AU-BNE` | Brisbane |
+| `VN-HOI` | Hoi An | `AU-OOL` | Gold Coast |
+| `VN-HUE` | Hue | `AU-CNS` | Cairns |
+| `VN-NHA` | Nha Trang | `AU-PER` | Perth |
+| `VN-HLG` | Ha Long | `AU-ADL` | Adelaide |
+| `VN-DLI` | Da Lat | `AU-CBR` | Canberra |
+| `VN-PQC` | Phu Quoc | `AU-HBA` | Hobart |
+| `VN-VTR` | Viet Tri | `AU-DRW` | Darwin |
 
 ## 5. Bookings and returns
 
@@ -198,15 +213,13 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-All four are about your Booking service. You are already checking questions 1, 4 and 5; question 6 is new. We kept the old numbers. The
+All three are about your Booking service. You are already checking questions 1 and 5; question 6 is new. We kept the old numbers. The
 questions you answered are in [part 11](#11-answered).
 
 - **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
   `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
   Bookings still shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
   (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
-- **Question 4, no REST for booking outcomes.** We build it so that outcomes and payouts come only over Kafka, and never by REST. Your
-  Catalogue service said yes to no REST. Is it OK for your Booking service too?
 - **Question 5, the review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send
   every field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we
   can't use the answer, and the customer sees an error instead of the reason.
@@ -227,13 +240,13 @@ questions you answered are in [part 11](#11-answered).
 
 ## 11. Answered
 
-You answered these on 28 Dec. Nothing is left to do for them; each answer is also written in the part it belongs to.
+You answered these on 28 Dec, and question 4 for your Booking service on 30 Dec. Nothing is left to do for them; each answer is also written in the part it belongs to.
 
 | Question | Your answer | Part |
 |---|---|---|
 | **2. Room list for another city or type.** An empty list when the `cityId` or the provider type doesn't match the provider? | Yes, an empty list. `NOT_FOUND` only when the provider doesn't exist or has no room on sale | [4](#4-search-rooms-and-quotes) |
 | **3. Ratings of several providers.** At most 50 per request, the message key is the `correlationId`, and all or nothing? | Yes to all three | [2](#2-topics), [7](#7-ratings) |
-| **4. No REST, for your Catalogue service.** No `X-Service-Auth` header, and no REST fallback for rating statistics? | Yes. Booking outcomes are still open, see [part 10](#10-still-open) | [1](#1-connection) |
+| **4. No REST.** No `X-Service-Auth` header, no REST fallback for rating statistics, and booking outcomes and payouts only over Kafka? | Yes, for your Catalogue service (28 Dec) and your Booking service (30 Dec) | [1](#1-connection) |
 | **How we reach your broker** for the joint test and the demo | Over Tailscale | [1](#1-connection) |
 
 **Also done:** we sent you the list of test bookings on 27 Dec.

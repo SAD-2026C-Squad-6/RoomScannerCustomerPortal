@@ -21,7 +21,6 @@ Everything else in this file is agreed. These points are marked **Open** where t
 
 | Where | What we asked for |
 |---|---|
-| Booking outcomes and payouts | Only over Kafka, never by REST. For everything of PP's Catalogue service, "no REST" is agreed (28 Dec) |
 | [`booking.quote.create`](#ep-booking-quote) | The provider and room names, the room type and images in the quote |
 | [`booking.eligibility.get`](#ep-review-eligibility) | Every field also when the answer is "not eligible" |
 | [`booking.outcome.record` and `payout.status.record`](#ep-booking-outcome) | Every field always there, `null` when empty |
@@ -884,7 +883,7 @@ always shown apart from completed.
 - **A failed payout can be tried again:** it goes from `FAILED` back to `PENDING`, with a higher `version`.
 - **Every field in the table is always there.** One that has nothing to say is `null`, never left out. The same goes for
   the four fields inside `returnPayout`. A field that is left out → `INVALID_REQUEST`.
-- **Open:** outcomes and payouts come only over Kafka, never by REST.
+- **Only over Kafka:** outcomes and payouts never come by REST (agreed 30 Dec).
 
 **Schema**
 
