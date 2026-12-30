@@ -105,6 +105,15 @@ class PartnerMessagesTest {
                 .hasMessage("The field messageId is longer than 512 characters.");
     }
 
+    /** Java counts an emoji as two. The rule counts characters, as Team 11's database does (Minh, #152 review). */
+    @Test
+    void anEmojiInAnIdIsOneCharacter() {
+        String longest = "\uD83D\uDE00".repeat(512);
+        assertThat(messages.read(reply(true, "messageId", "\"" + longest + "\"")).messageId()).isEqualTo(longest);
+        assertThatThrownBy(() -> messages.read(reply(true, "messageId", "\"m" + longest + "\"")))
+                .isInstanceOf(BadPartnerMessageException.class);
+    }
+
     // ---- sentAt, and a reply whose ok, data and error contradict each other (Minh, #141 review)
 
     /** A good reply with one part replaced, or removed when {@code value} is empty. */

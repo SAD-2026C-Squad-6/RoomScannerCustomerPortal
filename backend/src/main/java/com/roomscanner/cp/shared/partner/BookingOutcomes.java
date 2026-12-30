@@ -17,6 +17,11 @@ public interface BookingOutcomes {
     /** PP's ids become part of a key or an index in our database, and PostgreSQL has a limit for those. */
     int LONGEST_ID = 512;
 
+    /** Counts characters. Java's {@code length()} counts an emoji and other rare characters as two. */
+    static boolean isTooLong(String id) {
+        return id.codePointCount(0, id.length()) > LONGEST_ID;
+    }
+
     /**
      * Under which name an outcome is saved in {@code inbox_message}. PP chooses its ids freely and the same table has
      * rows under names of our own ({@code set-aside:}, {@code rating:}), so PP's id never stands there without a prefix.

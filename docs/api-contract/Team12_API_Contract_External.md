@@ -791,9 +791,9 @@ Possible until the first stay day starts in the property's time zone; after that
 cancellation and the return payout are reported **separately**: a cancelled booking can have a pending, failed or
 successful payout. PP keeps both the original `paymentRef` and the `payoutRef`.
 
-**An ok reply always has `returnPayout`**, with `status` `PENDING` while the money is on its way. Only its `payoutRef` and
-`failureReason` can be `null`. CP can't use a reply without it: the cancellation stays open until PP sends the complete
-reply with the same `correlationId`.
+**An ok reply always has `returnPayout` with all four fields**, and `status` is `PENDING` while the money is on its way.
+Only `payoutRef` and `failureReason` can be `null`, and they are never left out (the same rule as in 7e). CP can't use a
+reply where one is missing: the cancellation stays open until PP sends the complete reply with the same `correlationId`.
 
 **Schema**
 
