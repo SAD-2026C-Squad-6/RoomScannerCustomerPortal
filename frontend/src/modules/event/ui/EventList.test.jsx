@@ -149,6 +149,24 @@ describe('when something goes wrong', () => {
     expect(screen.queryByText(/included with your Premium membership/)).toBeNull()
   })
 
+  it('mentions the membership only after the list has loaded, not while loading or after a network error', async () => {
+    const neutral = 'Regional events are available with Premium.'
+    const member = 'Upcoming regional events included with your Premium membership.'
+    server.use(http.get('*/api/events', () => HttpResponse.error(), { once: true }))
+    renderEvents()
+    expect(screen.getByText('Loading events…')).toBeTruthy()
+    expect(screen.getByText(neutral)).toBeTruthy()
+
+    const retry = await button('Try again')
+    expect(screen.getByText(neutral)).toBeTruthy()
+    expect(screen.queryByText(member)).toBeNull()
+
+    fireEvent.click(retry)
+    await cardOf(JAZZ.name)
+    expect(screen.getByText(member)).toBeTruthy()
+    expect(screen.queryByText(neutral)).toBeNull()
+  })
+
   it('asks to upgrade when Premium ends while the page is open', async () => {
     renderEvents()
     const favorite = await button(`Favourite: ${JAZZ.name}`)

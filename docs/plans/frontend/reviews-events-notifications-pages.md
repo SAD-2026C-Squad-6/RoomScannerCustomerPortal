@@ -250,6 +250,9 @@ The backend checks Premium on every call; the browser only decides what to show.
 
 A Standard customer who opens `/events` gets the same message.
 
+The line under the title says "included with your Premium membership" only when the list has loaded. While it loads, after an
+error and without Premium it says "Regional events are available with Premium." (#205).
+
 ---
 
 ## 5. Notifications
