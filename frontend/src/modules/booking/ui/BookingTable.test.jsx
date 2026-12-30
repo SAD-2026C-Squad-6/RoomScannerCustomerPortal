@@ -197,7 +197,7 @@ describe.each([
   })
 
   const openDetails = async () => {
-    fireEvent.click(within(row('Ben Thanh Guesthouse')).getByRole('button', { name: 'View' }))
+    fireEvent.click(within(row('Ben Thanh Guesthouse')).getByRole('button', { name: /^View(?: |$)/ }))
     return within(await screen.findByRole('dialog', { name: 'Booking details' }))
   }
   const waitForAnswer = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)))
