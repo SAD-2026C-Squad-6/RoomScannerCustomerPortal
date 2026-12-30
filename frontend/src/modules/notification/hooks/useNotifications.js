@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
-import { checkMembership } from './eventAccess'
+import { checkMembership, maySee } from './eventAccess'
 import { hasOldEvents, loadPage, noticesToShow, renewIfOld } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
@@ -49,23 +49,33 @@ export function useNotifications({ view, onSync }) {
 
   // Another view or another customer starts a new list from the first page. The bell's number is asked again, so the two
   // agree.
+  // A failed membership check takes the event notices out of a loaded list. When a check works again and the customer has
+  // Premium, the list is loaded once more: the live connection only brings the newest notices of All. While the list is
+  // still loading, renewIfOld does this.
   useEffect(() => {
     const mine = ++listId.current
+    let isLoaded = false
     setState(INITIAL)
     setIsLoadingMore(false)
     if (!isSignedIn) return undefined
     refreshUnreadCount()
     const before = useNotificationStore.getState().items
+    const stopWatching = useNotificationStore.subscribe((now, previous) => {
+      const worksAgain = previous.isMembershipKnown === false && now.isMembershipKnown
+      if (isLoaded && worksAgain && maySee({ kind: 'EVENT' })) setReloadKey((key) => key + 1)
+    })
     Promise.all([getPage(null), checkMembership(onSync)])
       .then(async ([firstAnswer]) => {
         if (!isCurrent(mine)) return
         const page = await renewIfOld(firstAnswer, () => getPage(null))
         if (!isCurrent(mine)) return
         showNewList(page, before)
+        isLoaded = true
         setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
       })
       .catch((error) => isCurrent(mine) && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
     return () => {
+      stopWatching()
       listId.current += 1 // leaving the page: drop any answer still on its way
     }
   }, [getPage, reloadKey, isCurrent, isSignedIn, onSync])

@@ -10,6 +10,7 @@ import { useAuthStore } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
 import { useReloadMembership } from '../../membership' // only in this test: the layout connects the two modules
+import { notificationService } from '../services/notificationService'
 import { checkMembership } from './eventAccess'
 import { useLiveNotifications } from './useLiveNotifications'
 import { useMarkAsRead } from './useMarkAsRead'
@@ -1013,7 +1014,7 @@ describe('useLiveNotifications', () => {
       })
     })
 
-    it('shows the event notices of an older page that was on its way while a check failed and the next one worked', async () => {
+    it('shows the event notices of an older page that was on its way while Premium ended and started again', async () => {
       let letGo
       let requests = 0
       server.use(
@@ -1030,10 +1031,8 @@ describe('useLiveNotifications', () => {
       await answerCheck(0, true)
       act(() => { inbox.result.current.loadMore() })
       await vi.waitFor(() => expect(letGo).toBeDefined())
-      checkMembership(onSync)
-      await answerCheck(1, false)
-      checkMembership(onSync)
-      await answerCheck(2, true)
+      setPremium(false)
+      setPremium(true)
       letGo()
       await act(wait)
       expect(storeIds().toSorted()).toEqual(['booking', 'older-event'])
@@ -1057,6 +1056,171 @@ describe('useLiveNotifications', () => {
       expect(storeIds().toSorted()).toEqual(['booking', 'event'])
       const booking = useNotificationStore.getState().items.find((item) => item.notificationId === 'booking')
       expect(booking.readAt).toBe('2026-12-28T09:00:00Z')
+    })
+  })
+
+  // The inbox is open and loaded, the membership check fails, and a later one works. The live connection only gets the
+  // newest 20 notices of All, so the open tab has to load its own list again (Minh, PR #185).
+  describe('an open inbox tab, after a failed check and one that works', () => {
+    const PAGE = 20 // notices on one page, like the backend
+    const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
+    const event = { ...notice('event', 'EVENT'), createdAt: at(1000) } // the oldest one, and the only unread one
+    const readBookings = (count) =>
+      Array.from({ length: count }, (_, i) => ({ ...notice(`read-${i}`), readAt: at(0), createdAt: at(i + 1) }))
+    let tabRequests // how often the open tab asked for a page: not the bell, and not the live connection
+    let hold // when set, the answer for the open tab waits for it
+
+    // The timer of 60 seconds is played by pass(); answers still come by themselves.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+      tabRequests = 0
+      hold = null
+      const { getNotifications } = notificationService
+      vi.spyOn(notificationService, 'getNotifications').mockImplementation(async (filter, page) => {
+        const isForTab = page !== undefined // only the tab says which page it wants
+        const waitFor = hold
+        if (isForTab) tabRequests += 1
+        const answer = await getNotifications(filter, page)
+        if (isForTab) await waitFor
+        return answer
+      })
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    const answerInbox = (notices) =>
+      server.use(
+        http.get('*/api/notifications', ({ request }) => {
+          const { searchParams } = new URL(request.url)
+          const list = searchParams.has('unreadOnly') ? notices.filter((item) => item.readAt === null) : notices
+          const from = Number(searchParams.get('cursor') ?? 0)
+          const next = from + PAGE
+          return HttpResponse.json({ items: list.slice(from, next), nextCursor: next < list.length ? String(next) : null, total: list.length })
+        }),
+      )
+    const pass = async (seconds) => {
+      act(() => vi.advanceTimersByTime(seconds * 1000))
+      await act(wait)
+    }
+    const comeBackToTab = async () => {
+      act(() => document.dispatchEvent(new Event('visibilitychange')))
+      await act(wait)
+    }
+    const shownIds = (inbox) => inbox.result.current.notifications.map((item) => item.notificationId)
+    async function openTab(view, notices) {
+      answerInbox(notices)
+      setPremium(true)
+      start()
+      const inbox = renderHook(() => useNotifications({ view, onSync }))
+      act(() => latest().onReady())
+      await act(wait)
+      expect(inbox.result.current.status).toBe('success')
+      return inbox
+    }
+    const failCheck = async () => {
+      onSync.mockResolvedValue(false)
+      await pass(60)
+      expect(storeIds()).not.toContain('event')
+      expect(bellNumber()).toBe(0)
+      onSync.mockResolvedValue(true)
+      tabRequests = 0
+    }
+
+    it.each([19, 20, 21])('shows the unread event notice again behind %i newer ones, with one more request', async (count) => {
+      const inbox = await openTab('unread', [...readBookings(count), event])
+      expect(shownIds(inbox)).toEqual(['event'])
+      await failCheck()
+      expect(shownIds(inbox)).toEqual([])
+
+      await comeBackToTab()
+      expect(shownIds(inbox)).toEqual(['event'])
+      expect(bellNumber()).toBe(1)
+      expect(tabRequests).toBe(1)
+      await pass(60)
+      await pass(60)
+      expect(tabRequests).toBe(1) // the timer never asks for the list
+    })
+
+    it('brings the event notice of an older page back with Load more', async () => {
+      const inbox = await openTab('all', [...readBookings(25), event])
+      await act(() => inbox.result.current.loadMore())
+      expect(shownIds(inbox)).toContain('event')
+      await failCheck()
+
+      await comeBackToTab()
+      expect(inbox.result.current.hasMore).toBe(true)
+      await act(() => inbox.result.current.loadMore())
+      expect(shownIds(inbox)).toHaveLength(26)
+      expect(shownIds(inbox)).toContain('event')
+    })
+
+    it('drops an older page that was on its way, and Load more brings it', async () => {
+      const inbox = await openTab('all', [...readBookings(25), event])
+      let letGo
+      hold = new Promise((resolve) => (letGo = resolve))
+      act(() => { inbox.result.current.loadMore() })
+      hold = null
+      await failCheck()
+      await comeBackToTab()
+      letGo()
+      await act(wait)
+      expect(shownIds(inbox)).toHaveLength(20)
+      expect(inbox.result.current.isLoadingMore).toBe(false)
+      await act(() => inbox.result.current.loadMore())
+      expect(shownIds(inbox)).toHaveLength(26)
+      expect(shownIds(inbox)).toContain('event')
+    })
+
+    it('does not load the tab again when the check says that Premium has ended', async () => {
+      const inbox = await openTab('unread', [...readBookings(20), event])
+      await failCheck()
+      onSync.mockImplementation(async () => {
+        setPremium(false)
+        return true
+      })
+      await comeBackToTab()
+      expect(shownIds(inbox)).toEqual([])
+      expect(tabRequests).toBe(0)
+    })
+
+    it('does not start a second time while the tab is still loading', async () => {
+      const inbox = await openTab('unread', [...readBookings(20), event])
+      await failCheck()
+      let letGo
+      hold = new Promise((resolve) => (letGo = resolve))
+      await comeBackToTab()
+      expect(inbox.result.current.status).toBe('loading')
+      onSync.mockResolvedValue(false)
+      await comeBackToTab()
+      onSync.mockResolvedValue(true)
+      await comeBackToTab()
+      expect(tabRequests).toBe(1)
+
+      hold = null
+      letGo()
+      await act(wait)
+      expect(shownIds(inbox)).toEqual(['event']) // that page was out of date, so it was asked for once more
+      expect(tabRequests).toBe(2)
+    })
+
+    it('drops its late answer when another customer signs in', async () => {
+      const inbox = await openTab('unread', [...readBookings(20), event])
+      await failCheck()
+      let letGo
+      hold = new Promise((resolve) => (letGo = resolve))
+      await comeBackToTab()
+      expect(tabRequests).toBe(1)
+
+      hold = null
+      signIn('another-token')
+      setPremium(true)
+      answerInbox([notice('of-the-new-customer')])
+      await act(wait)
+      letGo()
+      await act(wait)
+      expect(shownIds(inbox)).toEqual(['of-the-new-customer'])
     })
   })
 
