@@ -75,6 +75,15 @@ class StubPartnerClientTest {
     }
 
     @Test
+    void aNegativeCursorIsRefusedLikeAnyOtherBadOne() {
+        for (String wrong : List.of("abc", "-1")) {
+            assertCode("INVALID_REQUEST", () -> partner.search(query("VN-HCM", null, List.of(), 20, wrong)));
+            assertCode("INVALID_REQUEST",
+                    () -> partner.providerRooms(BONDI, query("AU-SYD", null, List.of(), 20, wrong)));
+        }
+    }
+
+    @Test
     void onlyTheFourAgreedAmenitiesAppear() {
         assertThat(partner.cities().stream()
                 .flatMap(c -> partner.search(query(c.cityId(), null, List.of(), 20, null)).providers().stream())
