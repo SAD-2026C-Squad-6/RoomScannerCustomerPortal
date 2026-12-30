@@ -88,6 +88,7 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | Hook | **useLiveNotifications** | Opens the socket after sign in, puts live notices in the list (§5.3), closes it on sign out; **writes `notificationStore`** | NotificationToasts (mounted once) |
 | Helper | **eventAccess** | The membership check, and whether a notice may be shown (§5.3); **writes `notificationStore`** | useNotifications, useLiveNotifications |
 | Helper | **loadPage** | Loads one page of the inbox; leaves out its event notices if they were taken away meanwhile (§5.3) | useNotifications, useLiveNotifications |
+| Helper | **onReturn** | Says when the customer comes back to the page: the tab is shown again, or the window gets the focus (§5.3) | useLiveNotifications, useUnreadCount |
 | Service | **notificationService** | The two notification calls | the hooks above |
 
 The connection itself is in `shared/socket/socketClient.js`. `AppLayout` gives `NotificationToasts`, and
@@ -301,7 +302,7 @@ The number is `total` of `GET /notifications?unreadOnly=true` (question 4). It g
 with each **Mark as read**. After both, the page also asks for the exact number. Only the newest answer counts, so an older
 one never raises the number again.
 
-The bell asks for it after sign in, when the inbox opens, and when the customer comes back to the browser tab. If the
+The bell asks for it after sign in, when the inbox opens, and when the customer comes back to the page (§5.3). If the
 call fails, the bell keeps the number it had.
 
 ### 5.3 Live messages (`useLiveNotifications`, contract 9a.1)
@@ -317,7 +318,8 @@ Built with card #130. The rules follow `docs/security/42-websocket-plan.md` §5.
    Answer `{ "type": "ping" }` with `{ "type": "pong" }`.
 
 **Two sources, one list.** Notices come from the inbox (we ask) and from the socket (the server sends). Both are matched
-by `notificationId`: no notice shows twice, and the newest is on top.
+by `notificationId`: no notice shows twice, and the newest is on top, also when a live
+notice arrives late.
 - A notice we know as read stays read, also when an older answer or a live notice still says unread.
 - If the list is asked for again before it is in, only the newest answer counts, and the live notices keep waiting for it.
 - If the list can't be loaded, the waiting notices are shown without it, so none is lost.
@@ -325,7 +327,7 @@ by `notificationId`: no notice shows twice, and the newest is on top.
 **Event notices need a confirmed Premium.** They are only added and shown when the last membership check worked and says
 Premium. This is checked when a notice goes into the list, not when it arrives. When several membership answers are on
 their way, an older one never replaces a newer one.
-- The check runs after connecting, on return to the tab, and each time the inbox loads its first page.
+- The check runs after connecting, on return to the page, and each time the inbox loads its first page.
 - When Premium ends or a check fails, the event notices that still wait are thrown away too, also if Premium starts again
   before the list is in. A fresh list can bring them back.
 - A list that was asked for before that moment never brings them back, also when it waited for the membership answer. This
@@ -342,7 +344,8 @@ their way, an older one never replaces a newer one.
 | Connection lost, or any close code not in this table (e.g. `1011`, `4410`) | Connect again after 1, 2, 4, 8, 16, then every 30 s, each a little shorter at random. Then repeat steps 1 and 2 |
 | No internet | Wait, and connect as soon as it is back |
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
-| The customer comes back to the tab | Reload the newest notices and the membership |
+| The customer comes back to the page: the tab is shown again, or the window gets the focus (two windows side by side) | Reload the newest notices, the unread number and the membership. Switching tabs fires both events: they count as one return |
+| A booking notice comes in, live or with a reload | My bookings loads again. Open booking details load again when the notice is about that booking |
 | Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. Only a request that the customer sends by hand (**Try again**, **Save**) may ask the busy service again, after `429` once `Retry-After` is over; the live connection itself never does (`refreshNow` in `session.js`, for all requests) |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
@@ -392,7 +395,7 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 **Decided**
 - **Membership after `403 PREMIUM_REQUIRED`:** reload it, then show the upgrade message (PR #57).
 - **Live notices:** wait for `auth.ok`, then load the list and merge (PR #51).
-- **No reload of the list every 60 seconds** in the first version: it reloads on reconnect and on return to the tab.
+- **No reload of the list every 60 seconds** in the first version: it reloads on reconnect and on return to the page.
   Checking only the *membership* every 60 seconds (contract 9a.1) is not built. *Open with Kiếm Minh.*
 
 **Differences from the wireframe or the team notes**
