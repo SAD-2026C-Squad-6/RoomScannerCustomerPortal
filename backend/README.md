@@ -63,6 +63,9 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
   ([seed/review-shard/](src/main/resources/db/seed/review-shard/)). How to start it: [reviews setup](../docs/setup/reviews.md).
 - **Changing a seed file:** give every row a fixed id and end every `INSERT` with `ON CONFLICT DO NOTHING`. Then change the
   numbers in `SeedDataTest` too (`ReviewSeedTest` for the reviews).
+- **Cities with the real partner** (`CP_PARTNER_CLIENT=kafka`): the backend also asks PP for its list once at every start, and
+  takes over new cities, names and time zones. See the result in the log: look for `CityListFetch`. Without an answer it
+  tries 5 times in about 5 minutes and keeps our copy.
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 

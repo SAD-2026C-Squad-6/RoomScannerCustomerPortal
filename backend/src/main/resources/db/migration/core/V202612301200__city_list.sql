@@ -1,5 +1,5 @@
 -- Team 11 owns the city list. On 30 Dec they sent the whole list: 20 cities. We had four of them; these are the other 16.
--- There is no automatic update: when they add a city they tell us, and we add it with a new migration.
+-- With these the pages have the whole list before the backend asks Team 11 for it at the start (CityListFetch).
 -- Queensland (Brisbane, Gold Coast, Cairns) has no summer time, so its zone is not Sydney's. Canberra uses Sydney's.
 UPDATE city SET name = 'Viet Tri' WHERE city_id = 'VN-VTR';
 

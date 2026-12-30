@@ -64,7 +64,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /** Paid bookings over a real broker, with a small pretend Provider Portal (#117 part 3). */
 @Testcontainers
-@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka", "cp.payment.timers=false"})
+@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka", "cp.payment.timers=false",
+        "cp.search.city-fetch=false"})
 @ActiveProfiles("dev")
 @Import({TestcontainersConfiguration.class, PretendPp.class})
 class KafkaBookingTest {

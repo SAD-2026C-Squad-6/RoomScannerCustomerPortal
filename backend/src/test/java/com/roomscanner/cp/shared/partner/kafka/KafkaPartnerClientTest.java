@@ -61,7 +61,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /** The whole app with Kafka switched on, asking a small pretend Provider Portal over a real broker. */
 @Testcontainers
-@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka"})
+@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka", "cp.search.city-fetch=false"})
 @Import({TestcontainersConfiguration.class, KafkaPartnerClientTest.PretendPp.class})
 class KafkaPartnerClientTest {
 
