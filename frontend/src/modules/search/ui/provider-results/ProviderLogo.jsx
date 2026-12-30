@@ -1,6 +1,6 @@
 import { useState } from 'react'
+import { initialsOf } from '../../../../shared/format/initials'
 import { ArchFrame, HotelArt } from '../../../../shared/ui'
-import { initialsOf } from '../../utils/providerSummary'
 
 // Presentation only: the provider's picture in the gold hotel frame, or a drawn hotel front with its
 // initials when there is no logoUrl or the image fails to load. Cards never show a broken-image icon.

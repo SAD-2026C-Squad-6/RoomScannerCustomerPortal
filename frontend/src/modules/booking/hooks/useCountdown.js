@@ -19,3 +19,7 @@ export function useCountdown(expiresAt) {
 // 900 → "15:00"
 export const formatCountdown = (seconds) =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+
+// "2:35 PM", in the browser's time zone
+export const formatTime = (instant) =>
+  new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(instant))

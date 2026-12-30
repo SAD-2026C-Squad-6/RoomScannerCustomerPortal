@@ -67,7 +67,7 @@ export function useEvents({ view, cityId, fromDate }) {
     }
   }
 
-  // Only changes the list on the screen; useFavorite has already saved it. Under Favorites a removed event leaves.
+  // Only changes the list on the screen; useFavorite has already saved it. Under Favourites a removed event leaves.
   const updateFavoriteInList = (eventId, isFavorite) =>
     setState((current) => ({
       ...current,
