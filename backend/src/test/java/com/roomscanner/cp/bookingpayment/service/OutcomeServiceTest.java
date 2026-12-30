@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -247,6 +248,40 @@ class OutcomeServiceTest extends PaymentTestBase {
         give(cancelled(2));
         assertThat(payouts()).containsExactly("bkg_t_1 tr_A SUCCEEDED - v4");
         assertThat(shown()).isEqualTo("CANCELLED SUCCEEDED");
+    }
+
+    /** Contract 7e and G10: a failed payout says why. The corrected message has the same id. */
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "  "})
+    void aFailedPayoutWithoutAReasonIsRefusedUntilItIsCorrected(String reason) {
+        booked();
+        give(cancelled(2));
+        List<String> told = notices();
+        PayoutOutcome wrong = payout(3, null, "FAILED", reason);
+
+        assertUnfit("returnPayout.failureReason", wrong);
+
+        assertThat(payouts()).isEmpty();
+        assertThat(notices()).isEqualTo(told);
+        give(corrected(wrong));
+        assertThat(payouts()).containsExactly("bkg_t_1 - FAILED bank_error v3");
+        assertThat(shown()).isEqualTo("CANCELLED FAILED");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "  "})
+    void aFailedPayoutWithoutAReasonDoesNotWaitForTheBooking(String reason) {
+        pay();
+        PayoutOutcome wrong = payout(3, null, "FAILED", reason);
+
+        assertUnfit("returnPayout.failureReason", wrong);
+
+        assertThat(waiting()).isEmpty();
+        give(corrected(wrong));
+        give(cancelled(2));
+        assertThat(payouts()).containsExactly("bkg_t_1 - FAILED bank_error v3");
     }
 
     /** Java knows years that PostgreSQL can't save. */
@@ -952,10 +987,16 @@ class OutcomeServiceTest extends PaymentTestBase {
                 new ReturnPayout(payoutRef, status, TOTAL, failure), AT);
     }
 
+    private PayoutOutcome corrected(PayoutOutcome wrong) {
+        return new PayoutOutcome(wrong.outcomeId(), REF, order, wrong.version(), PAID_WITH,
+                new ReturnPayout(null, "FAILED", TOTAL, "bank_error"), AT);
+    }
+
     /** For a refused order, so without a booking number. */
     private PayoutOutcome moneyForTheRefusal(long version, String status, long cents) {
         return new PayoutOutcome(id(), null, order, version, PAID_WITH,
-                new ReturnPayout("SUCCEEDED".equals(status) ? "tr_t_1" : null, status, new Money(cents, "USD"), null), AT);
+                new ReturnPayout("SUCCEEDED".equals(status) ? "tr_t_1" : null, status, new Money(cents, "USD"),
+                        "FAILED".equals(status) ? "bank_error" : null), AT);
     }
 
     private static String id() {
