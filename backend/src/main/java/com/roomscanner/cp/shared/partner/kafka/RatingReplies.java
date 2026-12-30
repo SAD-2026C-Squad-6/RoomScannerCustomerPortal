@@ -37,16 +37,27 @@ class RatingReplies {
     private record Saved(byte[] hash, String reply) {}
 
     Optional<String> first(PartnerMessage request, String key, Supplier<String> calculate) {
+        if (!hasItsFirstIds(request, key)) return Optional.empty();
         return first("rating:" + request.messageId(), fingerprint(request, key, canonical(request.data())), calculate);
     }
 
     /**
      * The same for a request with a field twice, under a name of its own: a resend gets the saved refusal, and the
-     * corrected request may still use its IDs. Empty when this ID was refused before for another field.
+     * corrected request may still use its IDs. Empty when this ID was refused before for another field, or came with
+     * another correlation ID or key.
      */
     Optional<String> firstRefusal(FieldTwiceException twice, String key, Supplier<String> refusal) {
         PartnerMessage request = twice.envelope();
+        if (!hasItsFirstIds(request, key)) return Optional.empty();
         return first("rating-twice:" + request.messageId(), fingerprint(request, key, twice.field()), refusal);
+    }
+
+    /**
+     * A message ID belongs to the correlation ID and key it first came with, refused or answered. They have a row of
+     * their own, because the two replies above can't see each other, and another key can reach another CP replica.
+     */
+    private boolean hasItsFirstIds(PartnerMessage request, String key) {
+        return first("rating-ids:" + request.messageId(), fingerprint(request, key, ""), () -> "").isPresent();
     }
 
     // Each SQL statement commits independently. The unique inbox key elects the winner even across CP replicas.

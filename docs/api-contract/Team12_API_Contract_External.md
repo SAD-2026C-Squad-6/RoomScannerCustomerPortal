@@ -401,7 +401,9 @@ and version numbers stay private. There is no live push.
 **A resend** keeps its IDs, data and key and gets the saved reply, even if a review changed since. For current
 numbers, send a new request: if a review is added after `msg_r201` below, resending `msg_r201` still returns the empty
 result, and a new request includes the review. Different data under the same IDs → `INVALID_REQUEST`, with one exception:
-a request that CP refused because a field is there twice in `data` may be sent again, corrected, with the same IDs.
+a request that CP refused because a field is there twice in `data` may be sent again, corrected, with the same
+`messageId`, `correlationId` and key. With another `correlationId` or key → `INVALID_REQUEST`, and PP can still send
+the correction with the first ones.
 
 **Several providers at once,** to rank a city's providers for an event: `providerIds` (1–50 different ids) with
 `scope: ["OVERALL"]`. The reply has one short entry per provider, in the order asked, without comments.
