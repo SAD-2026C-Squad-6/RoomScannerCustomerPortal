@@ -27,6 +27,10 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
   const secondsLeft = useCountdown(quote.order?.expiresAt)
   const hasHold = quote.order && secondsLeft > 0
   const holdExpired = quote.order && secondsLeft === 0
+  // What a screen reader hears: once when the hold starts and once when it ends, not every second.
+  let holdStatus = ''
+  if (hasHold) holdStatus = `Price held until ${formatTime(quote.order.expiresAt)}`
+  if (holdExpired) holdStatus = 'The price hold has expired. Request your booking again.'
 
   const handleRequest = () => {
     // A booking needs an account: send guests to sign in and bring them back here afterwards, with the hotel's name.
@@ -70,19 +74,16 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
 
       {hasHold && (
         <div className="flex flex-col gap-3 rounded-md border border-slate-300 p-3">
-          {/* A timer isn't read out every second. The status is: once, as its text stays the same. */}
-          <p role="status" className="sr-only">{`Price held until ${formatTime(quote.order.expiresAt)}`}</p>
           <p role="timer" className="m-0 text-sm font-semibold">
             Price held for {formatCountdown(secondsLeft)}
           </p>
           <Button onClick={() => navigate(ROUTES.payment)}>Continue to payment</Button>
         </div>
       )}
-      {holdExpired && (
-        <p role="status" className="m-0 rounded-md border border-slate-300 p-3 text-sm">
-          The price hold has expired. Request your booking again.
-        </p>
-      )}
+      {/* Always on the page, also when empty: only a change inside a known status is read out. Visible after the hold. */}
+      <p role="status" className={holdExpired ? 'm-0 rounded-md border border-slate-300 p-3 text-sm' : 'sr-only'}>
+        {holdStatus}
+      </p>
 
       {quote.errorMessage && (
         <p role="alert" className="m-0 rounded-md border-2 border-danger bg-red-50 p-3 text-sm font-semibold text-danger">

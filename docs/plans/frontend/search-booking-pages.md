@@ -221,7 +221,8 @@ POST /orders
 ```
 
 3. The panel shows the exact price (with the Premium discount, if any) and "Price held for 15:00", counting down to
-   `expiresAt`. A screen reader hears "Price held until [time]" once, not every second (#205). Nothing is reserved yet.
+   `expiresAt`. Nothing is reserved yet. A screen reader hears "Price held until [time]" once, not every second, and once
+   that the hold has expired: both are written into one status that is on the page from the start, empty (#205).
 4. **useBookingQuote** saves the booking draft for the Payment module:
 
 | Fields | For |
