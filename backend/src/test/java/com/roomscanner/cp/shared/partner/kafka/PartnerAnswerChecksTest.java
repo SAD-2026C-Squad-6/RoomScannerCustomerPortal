@@ -225,10 +225,25 @@ class PartnerAnswerChecksTest {
     @CsvSource(delimiter = '|', textBlock = """
             "version":3         | "version":4
             "payoutRef":null    | "payoutRef":"tr_1"
-            "payoutRef":null,   |
+            "status":"PENDING"  | "status":"FAILED"
             """)
     void aGoodCancelAnswerIsFine(String good, String other) {
         AnswerCheck.cancellation(json.readTree(broken(CANCELLATION, good, other)));
+    }
+
+    /**
+     * Null says "nothing to tell". Left out says nothing, and once this answer counts, the complete one is too late
+     * (Minh, #152 review).
+     */
+    @ParameterizedTest(name = "without {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            "payoutRef":null,      | payoutRef
+            ,"failureReason":null  | failureReason
+            """)
+    void aCancelAnswerThatLeavesOutAFieldOfThePayoutIsRefused(String field, String name) {
+        String withoutIt = CANCELLATION.replaceAll("\\s*\n\\s*", "").replace(field, "");
+        assertThatThrownBy(() -> AnswerCheck.cancellation(json.readTree(withoutIt)))
+                .isInstanceOf(BadPartnerMessageException.class).hasMessageContaining("returnPayout." + name);
     }
 
     /** Its number may be null until the transfer exists, but the payout itself is always there (7d). */

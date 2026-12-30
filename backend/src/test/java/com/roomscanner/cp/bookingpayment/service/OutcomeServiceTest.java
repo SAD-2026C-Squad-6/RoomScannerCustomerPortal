@@ -1,5 +1,6 @@
 package com.roomscanner.cp.bookingpayment.service;
 
+import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,6 +17,7 @@ import com.roomscanner.cp.shared.partner.PartnerClient.Inventory;
 import com.roomscanner.cp.shared.partner.UnfitOutcomeException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -269,6 +271,18 @@ class OutcomeServiceTest extends PaymentTestBase {
         assertThat(payouts()).isEmpty();
 
         give(payout(4, "t".repeat(512), "PENDING", null));
+        assertThat(payouts()).hasSize(1);
+    }
+
+    @Test
+    void aTransferNumberOf512RareCharactersIsSaved() {
+        booked();
+        give(cancelled(2));
+        String rare = new Random().ints(512, 0x20000, 0x2A6DF).mapToObj(Character::toString).collect(joining());
+
+        assertUnfit("returnPayout.payoutRef", payout(3, "x" + rare, "PENDING", null));
+        give(payout(4, rare, "PENDING", null));
+
         assertThat(payouts()).hasSize(1);
     }
 

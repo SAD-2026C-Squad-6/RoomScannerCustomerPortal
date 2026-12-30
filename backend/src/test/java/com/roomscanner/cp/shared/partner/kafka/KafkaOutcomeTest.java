@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -509,6 +510,16 @@ class KafkaOutcomeTest {
 
         assertThat(dataOf(booking(CONFIRMED.formatted(longest.substring(0, 512)))))
                 .isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+    }
+
+    /** The longest key we can get: 512 characters of 4 bytes each. */
+    @Test
+    void anOutcomeIdOf512RareCharactersIsSaved() {
+        doReturn(true).when(outcomes).booking(any());
+        String rare = new Random().ints(512, 0x20000, 0x2A6DF).mapToObj(Character::toString).collect(joining());
+
+        assertThat(dataOf(booking(CONFIRMED.formatted(rare)))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertRefused(booking(CONFIRMED.formatted("x" + rare)), "INVALID_REQUEST", "outcomeId");
     }
 
     /** Set aside for another reason, and still it has to be saved. */

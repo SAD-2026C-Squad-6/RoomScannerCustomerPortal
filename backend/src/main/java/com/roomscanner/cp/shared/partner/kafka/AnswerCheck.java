@@ -4,6 +4,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -99,8 +100,11 @@ final class AnswerCheck {
         JsonNode payout = data.path("returnPayout");
         require(payout.isObject(), "returnPayout");
         texts(payout, "status");
-        optionalText(payout, "payoutRef");
-        optionalText(payout, "failureReason");
+        // May be null, but not left out: this answer counts once, so a value that is missing now would never come.
+        for (String field : List.of("payoutRef", "failureReason")) {
+            require(payout.has(field), "returnPayout." + field);
+            optionalText(payout, field);
+        }
         money(payout, "amount");
     }
 

@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
@@ -483,6 +484,26 @@ class KafkaBookingTest {
         pp.reply(next.toString(), "booking.cancel", failed("NOT_FOUND"));
         verify(replies, timeout(5_000)).cancelRefused(order, "NOT_FOUND"); // everything before it was read
         verify(replies).cancelled(any(), any());
+    }
+
+    /** The same for a field inside it: a payout that failed without its reason would never get one (Minh, #152 review). */
+    @ParameterizedTest
+    @ValueSource(strings = {"payoutRef", "failureReason"})
+    void aCancelAnswerThatLeavesOutAFieldOfTheMoneyIsUnclearAndTheCompleteOneStillCounts(String field) {
+        String complete = cancelled();
+        String half = complete.replaceAll("\\s*\n\\s*", "").replaceFirst(",?\"" + field + "\":\"[^\"]*\"", "")
+                .replace("{,", "{");
+        pp.answer = request -> half;
+        UUID message = sendCancel(null);
+        verify(replies, timeout(5_000)).cancelUnclear(eq(order), contains("returnPayout." + field));
+        await().atMost(Duration.ofSeconds(5)).until(() -> "FAILED".equals(status(message)));
+        verify(replies, never()).cancelled(any(), any());
+
+        pp.reply(message.toString(), "booking.cancel", complete); // Team 11 repaired it, with the same correlationId
+        verify(replies, timeout(5_000)).cancelled(eq(order), argThat(answer -> answer.returnPayout()
+                .equals(new ReturnPayout("po_01HQf3AB", "FAILED", new Money(12_600, "USD"),
+                        "payout_failed: recipient_account_invalid"))));
+        await().atMost(Duration.ofSeconds(5)).until(() -> "REPLIED".equals(status(message)));
     }
 
     /** The second step of backend/README.md: the customer's request goes out once more, and only while it is open. */

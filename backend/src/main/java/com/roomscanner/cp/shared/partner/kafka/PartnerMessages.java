@@ -248,7 +248,7 @@ public class PartnerMessages {
         if (PartnerInbox.hasZero(text)) {
             throw new BadPartnerMessageException("The field " + field + " has a zero character.");
         }
-        if (text.length() > BookingOutcomes.LONGEST_ID) {
+        if (BookingOutcomes.isTooLong(text)) {
             throw new BadPartnerMessageException(
                     "The field " + field + " is longer than " + BookingOutcomes.LONGEST_ID + " characters.");
         }

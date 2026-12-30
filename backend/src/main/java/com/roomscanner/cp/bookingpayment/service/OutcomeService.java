@@ -313,7 +313,7 @@ class OutcomeService implements BookingOutcomes {
         String ref = payout.payoutRef();
         check(ref != null || !"SUCCEEDED".equals(status), "returnPayout.payoutRef", "is missing");
         // No transfer yet is null (7d). Saved as a number, an empty text would make the real one look like a second transfer.
-        check(ref == null || !ref.isBlank() && ref.length() <= BookingOutcomes.LONGEST_ID
+        check(ref == null || !ref.isBlank() && !BookingOutcomes.isTooLong(ref)
                 && ref.codePoints().noneMatch(Character::isISOControl),
                 "returnPayout.payoutRef", "is empty, too long or has a control character");
         check("FAILED".equals(status) || payout.failureReason() == null, "returnPayout.failureReason",
