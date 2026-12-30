@@ -43,8 +43,13 @@ export function useLiveNotifications({ onSync }) {
 
     const show = (notification) => {
       if (!maySee(notification)) return
-      useNotificationStore.getState().addPushed(notification) // the bell goes up at once
-      if (shown.has(notification.notificationId)) return
+      const { addPushed, merge } = useNotificationStore.getState()
+      // Sent a second time: it is in the list, but the bell doesn't count it again.
+      if (shown.has(notification.notificationId)) {
+        merge([notification])
+        return
+      }
+      addPushed(notification) // the bell goes up at once
       shown.add(notification.notificationId)
       setToasts((current) => [notification, ...current].slice(0, MOST_TOASTS))
     }

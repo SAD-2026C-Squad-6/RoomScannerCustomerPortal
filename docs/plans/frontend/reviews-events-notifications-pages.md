@@ -333,7 +333,8 @@ either, so the header doesn't change.
 - It closes after 8 s, with **Close**, or when its link is followed. It stays while the mouse or the keyboard focus is on
   it; after that, the 8 s start again.
 - At most 3 show at once, on a phone only the newest.
-- Each notice gives one toast. Notices missed while offline are in the list, without a toast.
+- Each notice gives one toast. If the server sends it a second time, the bell doesn't go up again. Notices missed while
+  offline are in the list, without a toast.
 
 | When | Then |
 |---|---|

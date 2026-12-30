@@ -477,6 +477,16 @@ describe('useLiveNotifications', () => {
         expect(bellNumber()).toBe(1)
       })
 
+      it('and does not count a notice from before that is sent a second time', async () => {
+        push(notice('booking')) // it already gave a toast while the check still worked
+        await act(wait)
+        expect(storeIds()).toEqual(['booking'])
+        expect(bellNumber()).toBe(0)
+        push(notice('booking-2'))
+        push(notice('booking-2'))
+        expect(bellNumber()).toBe(1)
+      })
+
       it('and goes down when the inbox says that a notice was read somewhere else', async () => {
         push(notice('booking-2'))
         push(notice('booking-3'))
