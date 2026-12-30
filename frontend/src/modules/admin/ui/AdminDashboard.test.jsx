@@ -158,6 +158,17 @@ describe('AdminDashboard (#134)', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Name'))
   })
 
+  it('Edit again on the open event brings the form back, with what was typed', async () => {
+    await openPage()
+    const edit = within(row('Melbourne Design Fair')).getByRole('button', { name: 'Edit' })
+    await openForm(edit)
+    type('Name', 'Melbourne Design Week')
+    edit.focus()
+    fireEvent.click(edit)
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'))
+    expect(screen.getByLabelText('Name').value).toBe('Melbourne Design Week')
+  })
+
   it("says so when the cities can't be loaded, as no event can be created without one", async () => {
     server.use(http.get(url('/cities'), () =>
       HttpResponse.json({ code: 'INTERNAL_ERROR', message: 'Something went wrong.', details: [] }, { status: 500 })))
