@@ -1,6 +1,6 @@
-# Google sign-in integration (#128, sandbox pending)
+# Google sign-in integration (#128)
 
-Use the [#41 design](../plans/security/41-google-sso-plan.md) and [internal contract](../api-contract/Team12_API_Contract_Internal.md). The `google` Spring profile enables the provider exchange. Without it, the browser returns to SSO_UNAVAILABLE and both ticket endpoints return 503 after the browser security checks. Sandbox ownership, the web client and the HTTPS callback still need team confirmation.
+Use the [#41 design](../plans/security/41-google-sso-plan.md) and [internal contract](../api-contract/Team12_API_Contract_Internal.md). The `google` Spring profile enables the provider exchange. Without it, the browser returns to SSO_UNAVAILABLE and both ticket endpoints return 503 after the browser security checks. The team has a Google web client for testing: a real sign-up, returning sign-ins and logout passed on local Docker on 28 Dec ([evidence](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/128#issuecomment-8156962837)). The HTTPS callback of a deployed address still needs team confirmation.
 
 ## Verify locally without Google
 
@@ -8,7 +8,7 @@ Run `./mvnw "-Dtest=Google*Test,AuthFlowTest" test` in backend with JDK 25 and D
 
 With activation resend enabled, a guest requesting a link for a Google customer gets the same empty 202 as for an unknown address. The request creates neither an activation token nor an email job. Only a pending local registration can receive a local link. When delivery is disabled, resend returns 503 before looking up the address. These cases are independent of the Google profile.
 
-## When the team has a sandbox
+## With the team's Google web client
 
 The callback distinguishes a signed-out browser from an uncertain session. A refresh 401 allows the ordinary guest flow. A retryable dependency error or source limit keeps the unused ticket in memory for a manual retry, subject to Retry-After and ticket expiry. A lost response, REFRESH_OUTCOME_UNKNOWN or another unclassified 503 ends automatic recovery. The result page asks for a fresh Google sign-in, sends no ticket exchange and hides the registration form. The backend still makes the final decision about a live session.
 

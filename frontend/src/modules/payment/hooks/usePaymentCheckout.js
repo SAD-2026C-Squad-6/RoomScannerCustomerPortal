@@ -21,6 +21,16 @@ const ERRORS = {
   ORDER_NOT_FOUND: { message: "We couldn't find this booking.", action: 'search' },
   PAYMENT_GATEWAY_UNAVAILABLE: { message: 'The payment service is not responding. Try again.', action: 'retry' },
 }
+// Only a secure page, or our own site (the mocks skip Stripe), is opened: never a plain http: or javascript: address.
+const NOT_SAFE = { message: "The payment page address isn't secure, so we didn't open it. Try again later.", action: null }
+export function isSafeCheckoutUrl(checkoutUrl) {
+  try {
+    const target = new URL(checkoutUrl, window.location.origin)
+    return target.protocol === 'https:' || target.origin === window.location.origin
+  } catch {
+    return false
+  }
+}
 const UNREACHABLE = { message: "Can't reach the payment service. Try again.", action: 'retry' }
 const inProgress = (what) => ({ message: `A ${what} is already in progress. Try again in a few minutes.`, action: null })
 
@@ -72,6 +82,11 @@ export function usePaymentCheckout(orderId) {
     try {
       const checkout = await startAttempt(orderId, isSameAttempt, isAutomatic)
       if (!orderId) setSubscriptionId(checkout.subscriptionId)
+      if (checkout.checkoutUrl && !isSafeCheckoutUrl(checkout.checkoutUrl)) {
+        setIsStarting(false)
+        setError(NOT_SAFE)
+        return
+      }
       if (checkout.checkoutUrl) {
         paymentCheckoutService.goToStripe(checkout.checkoutUrl) // the button stays off until the page is left
         return

@@ -1,6 +1,7 @@
 package com.roomscanner.cp.eventnotification.controller;
 
 import com.roomscanner.cp.eventnotification.dto.CreateEventRequest;
+import com.roomscanner.cp.eventnotification.dto.EventPage;
 import com.roomscanner.cp.eventnotification.dto.EventResponse;
 import com.roomscanner.cp.eventnotification.dto.UpdateEventRequest;
 import com.roomscanner.cp.eventnotification.service.EventInternalApi;
@@ -11,14 +12,16 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admins create, edit and cancel events (contract 5b). The role is checked here as well as in Security (#82), so these
+ * Admins list, create, edit and cancel events (contract 5b). The role is checked here as well as in Security (#82), so these
  * calls are never open, not even while Security is not merged yet.
  */
 @RestController
@@ -28,6 +31,13 @@ class AdminEventController {
 
     AdminEventController(EventInternalApi events) {
         this.events = events;
+    }
+
+    /** Every event that hasn't ended, published or cancelled, 20 a page (#134: the admin page lists what it can edit). */
+    @GetMapping("/admin/events")
+    EventPage list(HttpServletRequest http, @RequestParam(name = "cursor", required = false) String cursor) {
+        requireAdmin(http);
+        return events.listForAdmin(cursor);
     }
 
     @PostMapping("/admin/events")

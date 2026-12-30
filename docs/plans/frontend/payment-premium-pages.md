@@ -113,8 +113,10 @@ Idempotency-Key: <uuid, new for this attempt>
 → 201 { orderId, paymentStatus: "PENDING", amount, checkoutUrl, checkoutExpiresAt }
 ```
 
-4. The service sends the browser to `checkoutUrl` (`window.location.assign`). The card is entered only on Stripe's
-   page.
+4. The service sends the browser to `checkoutUrl` (`browserNavigation.leaveTo`, which calls `window.location.assign`).
+   The card is entered only on Stripe's page. The hook first checks the address: only `https:` (or our own site, which
+   the mocks use) is opened. Anything else (`http:`, `javascript:`) shows "The payment page address isn't secure, so we
+   didn't open it. Try again later." and the button works again (PR #109 review).
 
 | Error | Shown as |
 |---|---|
@@ -140,7 +142,9 @@ GET /orders/{orderId}
 ### 3.3 Polling schedule (`usePaymentStatus`, contract 7b)
 
 - Every **2 s** for the first 30 s, then every **5 s**, for at most **2 minutes**.
-- Stops as soon as `paymentStatus` is `SUCCEEDED` or `FAILED`.
+- Stops as soon as `paymentStatus` is `SUCCEEDED` or `FAILED`, or on a 4xx that will not change (e.g. 404).
+- Keeps asking after a server or network error, and after `408` or `429`, which pass. After a `429` it waits at least
+  the `Retry-After` seconds (PR #109 review).
 - **Pauses while the tab is hidden** (`visibilitychange`), and asks **once** when the tab is shown again.
 - With `cancelled=true` it asks **once** (no schedule): the customer left Stripe's page, so nothing is on its way. While it
   waits the page says "Checking your payment…". `SUCCEEDED`, `FAILED`, `NOT_STARTED` and `404` show their usual
