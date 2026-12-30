@@ -62,7 +62,7 @@ class RoomNames {
         }
         try {
             Instant stopAt = clock.instant().plus(MAX_WAIT);
-            // The quote doesn't name its city, only the time zone, and both Vietnamese cities have the same one.
+            // The quote doesn't name its city, only the time zone, and all Vietnamese cities have the same one.
             for (String city : search.citiesIn(ZoneId.of(quote.timeZone()))) {
                 String cursor = null;
                 Set<String> asked = new HashSet<>();

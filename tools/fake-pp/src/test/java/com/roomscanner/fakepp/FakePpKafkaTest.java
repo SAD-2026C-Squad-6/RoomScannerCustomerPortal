@@ -103,7 +103,7 @@ class FakePpKafkaTest {
         assertThat(reply.key()).isEqualTo(correlationId);
         JsonNode body = TestData.JSON.readTree(reply.value());
         assertThat(body.path("correlationId").asString()).isEqualTo(correlationId);
-        assertThat(body.path("data").path("cities")).hasSize(4);
+        assertThat(body.path("data").path("cities")).hasSize(20);
         // A read is not saved: the resend gets a new reply (new messageId) with the same data.
         JsonNode second = TestData.JSON.readTree(again.value());
         assertThat(again.key()).isEqualTo(correlationId);

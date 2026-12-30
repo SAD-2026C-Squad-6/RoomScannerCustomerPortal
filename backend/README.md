@@ -46,7 +46,7 @@ In the `dev` profile, Flyway also loads the test data in
 [src/main/resources/db/seed/core/](src/main/resources/db/seed/core/): accounts, bookings, events, notifications.
 The `test-data` profile loads the same data without the rest of `dev`, for the joint test and the demo
 ([the full setup](../docs/setup/full-stack.md)). Any other profile loads only the tables and the lists that every profile needs: countries, currencies and cities
-(migration `V202612181500__reference_data.sql`).
+(migrations `V202612181500__reference_data.sql` and `V202612301200__city_list.sql`).
 
 ```bash
 SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run

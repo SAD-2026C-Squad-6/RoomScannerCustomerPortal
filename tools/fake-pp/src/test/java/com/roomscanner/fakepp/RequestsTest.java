@@ -40,7 +40,7 @@ class RequestsTest {
         assertThat(reply.path("messageId").asString()).startsWith("fake-");
         assertThat(reply.path("ok").asBoolean()).isTrue();
         assertThat(reply.path("error").isNull()).isTrue();
-        assertThat(reply.path("data").path("cities")).hasSize(4);
+        assertThat(reply.path("data").path("cities")).hasSize(20);
     }
 
     @Test

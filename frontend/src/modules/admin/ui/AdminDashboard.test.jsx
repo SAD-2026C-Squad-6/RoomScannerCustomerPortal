@@ -21,7 +21,7 @@ async function openPage() {
 // Opens the form and waits for the cities (GET /cities), which fill the City list.
 async function openForm(button) {
   fireEvent.click(button)
-  await screen.findByRole('option', { name: 'Viet Tri City' })
+  await screen.findByRole('option', { name: 'Viet Tri' })
 }
 
 describe('AdminDashboard (#134)', () => {

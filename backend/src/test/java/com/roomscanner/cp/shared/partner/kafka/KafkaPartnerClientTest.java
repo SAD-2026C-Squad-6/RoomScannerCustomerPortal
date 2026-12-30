@@ -320,7 +320,9 @@ class KafkaPartnerClientTest {
                 {"providerName":"Hung Temple Hotel","roomName":"Garden Double","roomType":"DOUBLE",
                  "images":["https://x/r12.jpg"]}"""));
         assertThat(pp.received).extracting(sent -> json.readTree(sent.value()).path("operation").asString())
-                .containsExactly("booking.quote.create", "catalogue.search", "catalogue.search", "catalogue.provider.get");
+                .startsWith("booking.quote.create").endsWith("catalogue.provider.get")
+                // The quote only gives the time zone, so every Vietnamese city is searched. Viet Tri is the last by name.
+                .filteredOn("catalogue.search"::equals).hasSize(10);
     }
 
     @Test

@@ -50,11 +50,28 @@ class StubPartnerClient implements PartnerClient {
     private static final String PACKAGE_ID = "c0000000-0000-4000-8000-000000000004";
     private static final int PACKAGE_PERCENT = 10;
 
+    /** Team 11's whole list, the same as our city table. Only the first four have stays here. */
     private static final List<City> CITIES = List.of(
             new City("VN-HCM", "Ho Chi Minh City", "VN", "Asia/Ho_Chi_Minh"),
-            new City("VN-VTR", "Viet Tri City", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-VTR", "Viet Tri", "VN", "Asia/Ho_Chi_Minh"),
             new City("AU-SYD", "Sydney", "AU", "Australia/Sydney"),
-            new City("AU-MEL", "Melbourne", "AU", "Australia/Melbourne"));
+            new City("AU-MEL", "Melbourne", "AU", "Australia/Melbourne"),
+            new City("VN-HAN", "Hanoi", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-DAD", "Da Nang", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-HOI", "Hoi An", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-HUE", "Hue", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-NHA", "Nha Trang", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-HLG", "Ha Long", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-DLI", "Da Lat", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-PQC", "Phu Quoc", "VN", "Asia/Ho_Chi_Minh"),
+            new City("AU-BNE", "Brisbane", "AU", "Australia/Brisbane"),
+            new City("AU-OOL", "Gold Coast", "AU", "Australia/Brisbane"),
+            new City("AU-CNS", "Cairns", "AU", "Australia/Brisbane"),
+            new City("AU-PER", "Perth", "AU", "Australia/Perth"),
+            new City("AU-ADL", "Adelaide", "AU", "Australia/Adelaide"),
+            new City("AU-CBR", "Canberra", "AU", "Australia/Sydney"),
+            new City("AU-HBA", "Hobart", "AU", "Australia/Hobart"),
+            new City("AU-DRW", "Darwin", "AU", "Australia/Darwin"));
 
     private record StubRoom(String roomId, String name, String roomType, int stock, Money pricePerNight,
             List<String> amenities, boolean discounted) {
