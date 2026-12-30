@@ -918,14 +918,14 @@ describe('useLiveNotifications', () => {
       answerInbox(notice('old-event', 'EVENT'), notice('booking'))
       await connect() // check 0 waits
       push(notice('live-booking'))
-      const inbox = await openInbox()
+      await openInbox()
       setPremium(false)
       await answerCheck(1, true)
       expect(storeIds()).toEqual(['booking'])
 
       answerInbox(notice('new-event', 'EVENT'), notice('booking'))
-      setPremium(true)
-      act(() => inbox.result.current.reload())
+      setPremium(true) // the inbox loads again by itself
+      await act(wait)
       await answerCheck(2, true)
       expect(storeIds().toSorted()).toEqual(['booking', 'new-event'])
 
@@ -1014,31 +1014,6 @@ describe('useLiveNotifications', () => {
       })
     })
 
-    it('shows the event notices of an older page that was on its way while Premium ended and started again', async () => {
-      let letGo
-      let requests = 0
-      server.use(
-        http.get('*/api/notifications', async ({ request }) => {
-          const { searchParams } = new URL(request.url)
-          if (!searchParams.get('cursor')) return HttpResponse.json({ items: [notice('booking')], nextCursor: 'c2', total: 2 })
-          requests += 1
-          if (requests === 1) await new Promise((resolve) => (letGo = resolve))
-          return HttpResponse.json({ items: [notice('older-event', 'EVENT')], nextCursor: null, total: 2 })
-        }),
-      )
-      start()
-      const inbox = await openInbox()
-      await answerCheck(0, true)
-      act(() => { inbox.result.current.loadMore() })
-      await vi.waitFor(() => expect(letGo).toBeDefined())
-      setPremium(false)
-      setPremium(true)
-      letGo()
-      await act(wait)
-      expect(storeIds().toSorted()).toEqual(['booking', 'older-event'])
-      expect(requests).toBe(2)
-    })
-
     it('keeps an event notice that a newer answer brought back, and what was read', async () => {
       start()
       answerInbox(notice('event', 'EVENT'), notice('booking'))
@@ -1061,7 +1036,8 @@ describe('useLiveNotifications', () => {
 
   // The inbox is open and loaded, the membership check fails, and a later one works. The live connection only gets the
   // newest 20 notices of All, so the open tab has to load its own list again (Minh, PR #185).
-  describe('an open inbox tab, after a failed check and one that works', () => {
+  // The same when Premium ends and starts again: then both checks work.
+  describe('an open inbox tab, when the customer may see event notices again', () => {
     const PAGE = 20 // notices on one page, like the backend
     const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
     const event = { ...notice('event', 'EVENT'), createdAt: at(1000) } // the oldest one, and the only unread one
@@ -1141,6 +1117,168 @@ describe('useLiveNotifications', () => {
       await pass(60)
       await pass(60)
       expect(tabRequests).toBe(1) // the timer never asks for the list
+    })
+
+    describe('after Premium ended and started again', () => {
+      // Both checks work: the first one says Standard, and the backend leaves the event notices out.
+      const answerTier = (isPremium) =>
+        onSync.mockImplementation(async () => {
+          setPremium(isPremium)
+          return true
+        })
+      const endPremium = async (others) => {
+        answerInbox(others)
+        answerTier(false)
+        await pass(60)
+        expect(storeIds()).not.toContain('event')
+        tabRequests = 0
+      }
+
+      it.each([19, 20, 21])('shows the unread event notice again behind %i newer ones, with one more request', async (count) => {
+        const others = readBookings(count)
+        const inbox = await openTab('unread', [...others, event])
+        await endPremium(others)
+        expect(shownIds(inbox)).toEqual([])
+        expect(bellNumber()).toBe(0)
+
+        answerInbox([...others, event])
+        answerTier(true)
+        await comeBackToTab()
+        expect(shownIds(inbox)).toEqual(['event'])
+        expect(bellNumber()).toBe(1)
+        expect(tabRequests).toBe(1)
+        await pass(60)
+        await pass(60)
+        expect(tabRequests).toBe(1) // Premium goes on: the timer never asks for the list
+      })
+
+      it('shows it next to a new unread notice about the membership', async () => {
+        const others = readBookings(20)
+        const inbox = await openTab('unread', [...others, event])
+        await endPremium(others)
+
+        const renewed = notice('renewed', 'SUBSCRIPTION')
+        answerInbox([renewed, ...others, event])
+        answerTier(true)
+        await comeBackToTab()
+        expect(shownIds(inbox)).toEqual(['renewed', 'event'])
+        expect(bellNumber()).toBe(2)
+        expect(tabRequests).toBe(1)
+      })
+
+      it('shows it when Premium starts while the tab is still loading', async () => {
+        const others = readBookings(20)
+        const inbox = await openTab('unread', [...others, event])
+        await endPremium(others)
+        let letGo
+        hold = new Promise((resolve) => (letGo = resolve))
+        act(() => inbox.result.current.reload()) // this page is still without event notices
+        await act(wait)
+        expect(inbox.result.current.status).toBe('loading')
+
+        hold = null
+        answerInbox([...others, event])
+        answerTier(true)
+        await comeBackToTab()
+        letGo()
+        await act(wait)
+        expect(shownIds(inbox)).toEqual(['event'])
+        expect(tabRequests).toBe(2)
+      })
+
+      it('drops an older page that was on its way, and Load more brings it', async () => {
+        const others = readBookings(25)
+        const inbox = await openTab('all', [...others, event])
+        let letGo
+        hold = new Promise((resolve) => (letGo = resolve))
+        act(() => { inbox.result.current.loadMore() })
+        hold = null
+        await act(wait) // the backend has answered with the event notice, but the answer is still on its way
+        await endPremium(others)
+        answerInbox([...others, event])
+        answerTier(true)
+        await comeBackToTab()
+        letGo()
+        await act(wait)
+        expect(shownIds(inbox)).toHaveLength(20)
+        expect(inbox.result.current.isLoadingMore).toBe(false)
+        await act(() => inbox.result.current.loadMore())
+        expect(shownIds(inbox)).toHaveLength(26)
+        expect(shownIds(inbox)).toContain('event')
+      })
+
+      it('loads once when a check failed in between', async () => {
+        const others = readBookings(20)
+        const inbox = await openTab('unread', [...others, event])
+        await endPremium(others)
+        onSync.mockImplementation(async () => false)
+        await comeBackToTab()
+        expect(tabRequests).toBe(0)
+
+        answerInbox([...others, event])
+        answerTier(true)
+        await comeBackToTab()
+        expect(shownIds(inbox)).toEqual(['event'])
+        expect(bellNumber()).toBe(1)
+        expect(tabRequests).toBe(1)
+      })
+
+      it('shows it when that failed check was followed by Try again, and Premium starts while the tab is loading', async () => {
+        const others = readBookings(20)
+        const inbox = await openTab('unread', [...others, event])
+        await endPremium(others)
+        onSync.mockImplementation(async () => false)
+        await comeBackToTab()
+
+        // The list is answered before Premium starts, the membership after it.
+        let answerCheck
+        onSync.mockImplementation(async () => {
+          await new Promise((resolve) => (answerCheck = resolve))
+          setPremium(true)
+          return true
+        })
+        act(() => inbox.result.current.reload())
+        await act(wait)
+        answerInbox([...others, event])
+        answerTier(true)
+        answerCheck()
+        await act(wait)
+        expect(shownIds(inbox)).toEqual(['event'])
+        expect(tabRequests).toBe(2)
+      })
+
+      it('drops the late answer when another customer signs in', async () => {
+        const others = readBookings(20)
+        const inbox = await openTab('unread', [...others, event])
+        await endPremium(others)
+        let letGo
+        hold = new Promise((resolve) => (letGo = resolve))
+        answerInbox([...others, event])
+        answerTier(true)
+        await comeBackToTab()
+        expect(tabRequests).toBe(1)
+
+        hold = null
+        signIn('another-token')
+        answerInbox([notice('of-the-new-customer')])
+        await act(wait)
+        letGo()
+        await act(wait)
+        expect(shownIds(inbox)).toEqual(['of-the-new-customer'])
+      })
+    })
+
+    it('loads only once when it is opened right after signing in', async () => {
+      answerInbox([event])
+      onSync.mockImplementation(async () => {
+        setPremium(true)
+        return true
+      })
+      start()
+      const inbox = renderHook(() => useNotifications({ view: 'unread', onSync }))
+      await act(wait)
+      expect(shownIds(inbox)).toEqual(['event'])
+      expect(tabRequests).toBe(1)
     })
 
     it('brings the event notice of an older page back with Load more', async () => {
