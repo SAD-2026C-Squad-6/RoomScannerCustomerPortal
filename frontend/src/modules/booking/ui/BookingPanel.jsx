@@ -28,8 +28,9 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
   const hasHold = quote.order && secondsLeft > 0
   const holdExpired = quote.order && secondsLeft === 0
   // What a screen reader hears: once when the hold starts and once when it ends, not every second.
+  // Empty while a new price is asked for: a new hold until the same minute would be the same text, and stay silent.
   let holdStatus = ''
-  if (hasHold) holdStatus = `Price held until ${formatTime(quote.order.expiresAt)}`
+  if (hasHold && !quote.isRequesting) holdStatus = `Price held until ${formatTime(quote.order.expiresAt)}`
   if (holdExpired) holdStatus = 'The price hold has expired. Request your booking again.'
 
   const handleRequest = () => {

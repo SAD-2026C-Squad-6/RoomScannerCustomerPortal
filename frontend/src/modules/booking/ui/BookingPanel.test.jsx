@@ -154,6 +154,22 @@ describe('BookingPanel', () => {
     expect(status.textContent).toBe('')
   })
 
+  // The new price is often held until the same minute: without the empty status in between, nothing would be read out.
+  it('empties the status while a new price is asked for, so the new hold is read out too', async () => {
+    signIn()
+    renderPanel()
+    const status = document.querySelector('p[role="status"]')
+    const request = screen.getByRole('button', { name: 'Request booking' })
+    fireEvent.click(request)
+    await screen.findByRole('timer')
+    expect(status.textContent).toMatch(/^Price held until/)
+
+    fireEvent.click(request)
+    expect(request.textContent).toBe('Requesting…')
+    expect(status.textContent).toBe('')
+    await waitFor(() => expect(status.textContent).toMatch(/^Price held until/))
+  })
+
   it('drops the held price when the form changes afterwards', async () => {
     signIn()
     renderPanel()
