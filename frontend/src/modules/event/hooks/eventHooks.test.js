@@ -98,7 +98,7 @@ describe('useEvents', () => {
     expect(hook.result.current).toMatchObject({ status: 'premiumRequired', events: [], errorMessage: null })
   })
 
-  it('shows a favourite in the list, and takes a removed one out of Favorites', async () => {
+  it('shows a favourite in the list, and takes a removed one out of Favourites', async () => {
     const all = await openList()
     act(() => all.result.current.updateFavoriteInList(JAZZ.eventId, true))
     expect(all.result.current.events[0].isFavorite).toBe(true)

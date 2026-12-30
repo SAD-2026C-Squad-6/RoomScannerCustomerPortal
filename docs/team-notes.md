@@ -11,7 +11,7 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 - When you've done your part, tick it `[x]`. When a whole topic is finished, move it to **Done** with the date.
 - A new rule or decision goes into `docs/team-rules.md`, not here.
 
-**Last updated:** 29 Dec 2026
+**Last updated:** 30 Dec 2026
 
 ---
 
@@ -19,8 +19,8 @@ Reorganised on 16 Dec 2026: the old dated notes were sorted into the rules file,
 
 | Who | What | Details |
 |---|---|---|
-| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); agreements note, answers to their payment document and test-booking list (B2) sent on 27 Dec. **Their Catalogue side answered on 28 Dec** (room list, ratings, no REST, Tailscale); their Booking side still has to answer three points; contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
-| | **All documents checked against the code (28 Dec):** what it found is in [its own part](#full-check-of-the-documents-28-dec). The plans moved to `docs/plans/`: [what is left](#plans-moved-to-docsplans-28-dec). The contract is copied to SharedDocumentation (29 Dec, from `bbab5b5`). **Next: copy it again after #152 merges, and after every later change, before Fri 1 Jan, 18:00** | [Contracts](#api-contract-lock) |
+| **Ngọc Tài** | Team 11 answered (21 Dec), recorded with our replies (22 Dec). Replies file sent to Team 11 (24 Dec); agreements note, answers to their payment document and test-booking list (B2) sent on 27 Dec. **Their Catalogue side answered on 28 Dec** (room list, ratings, no REST, Tailscale); their Booking side agreed to no REST on 30 Dec and still has to answer three points; contract lock 2: Kafka for every partner call; USD, UUID ids and four amenities in the stub, seed and contract | [Team 11](#team-11-and-kafka) |
+| | **All documents checked against the code (28 Dec):** what it found is in [its own part](#full-check-of-the-documents-28-dec). The plans moved to `docs/plans/`: [what is left](#plans-moved-to-docsplans-28-dec). The contract is copied to SharedDocumentation (29 Dec, and again on 30 Dec). **Next: copy it again after #152 merges, and after every later change, before Fri 1 Jan, 18:00** | [Contracts](#api-contract-lock) |
 | | **Release done (28 Dec, [PR #186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186)):** `main` has everything that was on `dev` that morning. The next one is at the end of Sprint 4; ask a teammate to open it | [Sprint housekeeping](#sprint-housekeeping) |
 | | Minutes: Sprint 3 review + retro written (internal meeting #9, 22 Dec). The second stand-up of 21 – 27 Dec is internal meeting #10. Still missing: the Sprint 2 review (card #13) | [Sprint housekeeping](#sprint-housekeeping) |
 | | **We speed up (decided 27 Dec),** to have more time for the lab test on **Fri 8 Jan**: Tài does the sprint planning and the rest of what is left on Mon 28 Dec | [Sprint housekeeping](#sprint-housekeeping) |
@@ -61,8 +61,8 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   send our test bookings (B2); yes to ratings for several providers at once (E1, up to 50).
 - **Decided by Tài, 22 Dec: Kafka (Ultimo) for every call between CP and PP, both directions** (Team 11's contract v2.1
   already works this way; their Catalogue has no REST for us). No partner REST and no `X-Service-Auth`. Team 11
-  hasn't confirmed dropping the header, the REST outcomes and their REST fallback for ratings yet (asked in the replies of
-  24 Dec, and again in part 10 of the agreements note).
+  confirmed it: their Catalogue side on 28 Dec (no header, no REST fallback for ratings), their Booking side on 30 Dec (booking
+  outcomes and payouts only over Kafka).
 - [x] **Tài (contract lock 2, done in #116 and #163):** remove the partner REST rows from the External contract and the Endpoints file (search,
   rooms, cities, quotes, bookings, cancel, review eligibility, `POST /booking-outcomes`, rating stats) and the
   `X-Service-Auth` rule; Kafka becomes the only transport. Check #110 and #114 (partner stub only, no REST client yet).
@@ -105,10 +105,10 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
 - [x] **Team 11's answers in chat, 28 Dec** (their Catalogue side), all in `team11-agreements.md` and in our contract:
   - **Room list** for another city or provider type: an empty list, as we asked. `NOT_FOUND` when the provider doesn't exist **or has no room on sale**.
   - **Ratings of several providers:** yes to all three points (at most 50, key `correlationId`, all or nothing).
-  - **No REST:** yes for their Catalogue service.
+  - **No REST:** yes for their Catalogue service. Their Booking service followed on 30 Dec.
   - **Connection:** over Tailscale, not only the local network.
   - Our code already works this way, so nothing had to be built. Only the comment "F3 is still open" in `RatingListener.java` is old (Minh, with the next change there; done in #154, 29 Dec).
-- [ ] **Team 11's Booking side still has to answer** (they are asking): the names in the quote (question 1), no REST for booking outcomes (question 4), every field in a
+- [ ] **Team 11's Booking side still has to answer** (they are asking): the names in the quote (question 1), every field in a
   refused review check (question 5), and, new on 28 Dec, every field of the booking and payout messages (question 6). Question 1 doesn't block us once #176 is merged (approved 28 Dec). Question 6 matters most:
   if they leave out a field that is empty, we refuse the message and the booking stays "waiting". Without question 5, a customer who may not review sees an error instead of the reason.
 - [ ] **Tài, before the joint test: Tailscale.** Installed on 29 Dec. Join Team 11's network, then check from inside our backend container that the broker's Tailscale address works and that the broker gives the same address back
@@ -120,7 +120,12 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   permissions we agreed, and the fake Provider Portal: login, `cp.events` created, search, room list, and ratings for one and for 50 providers. A wrong password is refused.
   Missing: access to Team 11's Tailscale network, the broker's address, our login, and their "ready". It needs no open PR and none of the test bookings.
 - [ ] **City list, gap found 28 Dec:** the contract says that our cities are kept in step over Kafka (`catalogue.cities.list`), but nothing in the app sends that request. `GET /cities` reads our own four
-  cities from a migration. Decide: build a small sync, or change the sentence in the Internal contract before Fri 1 Jan, 18:00. At the joint test, compare the four `cityId`s with Team 11's by hand.
+  cities from a migration. Decide: build a small sync, or change the sentence in the Internal contract before Fri 1 Jan, 18:00.
+  **30 Dec: Team 11 sent their list, 20 cities** (part 4 of `team11-agreements.md`). Our four IDs match. Only one name differs: theirs is "Viet Tri", ours "Viet Tri City". A provider in one of
+  the other 16 cities can't be found in our portal yet. **Decided by Tài, 30 Dec:** both. A migration adds the 16 cities, so our pages have the whole list also when Team 11 is off. The backend also fetches their list once at every start (`CityListFetch`), as agreed with them: new cities, names and time zones are taken over, nothing is deleted. The code and the contract text are in [PR #217](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/217), a draft that also collects what we find in the first catalogue test. The contract part must be on `dev` before Fri 1 Jan, 18:00.
+  - Their list has no time zones, so we filled them in. The backend's log shows any difference at the first start with their broker (`docs/setup/139-api-test-list.md` in the PR, part 2a).
+  - A city that they add while our backend runs shows up after our next restart. Accepted: their list only changes through a migration.
+  - With 20 cities, a quote without names (question 1) costs more: `RoomNames` searches city by city in the quote's time zone, up to 10 in Vietnam instead of 2, and starts no new call after 5 s.
 - [x] **Minh (PR #66):** [Rechecked 28 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/66#pullrequestreview-6526341489). The seven topics match the agreement. Broker checks are separate (#139).
 - [x] **Minh (#38):** §8 of `docs/plans/infra/38-kafka-hosting-plan.md` filled with Team 11's answers (PR #98, merged 24 Dec).
   Card #38 is in Staging.
@@ -150,7 +155,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
   (`39-fake-pp-responder-plan.md` §6, §8) still has the old names; its status line says that the fake uses Team 11's IDs.
 - [ ] **Minh + Tài (#139):** the joint test itself. Nothing has been tested on the shared broker yet; the steps and the
   evidence to keep are in §6 of the hosting plan.
-- [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points are in `docs/team11-payment-replies.md` (sent 27 Dec).
+- [ ] **Team 11's payment document (26 Dec).** It fits what we built. Our answers to its six points (sent 27 Dec) are in part 5 of `docs/team11-agreements.md`; the file we sent is in the archive since 30 Dec.
   What it means for us:
   - **Tài (#150):** done 26 Dec (`c3f9f6f`), as contract 7i says: every payment of ours has `system=cp`; a booking also has `cpOrderId`
     (was `orderId`), `customerId` and `quoteId`. A Stripe message with `system=pp` is Team 11's: we answer 200 and change nothing. This
@@ -167,8 +172,9 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
     - The Stripe part (pay, a declined card, ignoring their events, one payment and return in USD) can be tested as soon as their key and link are here.
     - The names in the quote don't block it any more: without them CP reads them from Team 11's search and room list (PR #176, merged 28 Dec).
 - [x] **Tài, done 27 Dec:** Team 11 has the agreements note, the payment replies and the booking list.
-- [ ] **Tài, when they answer:** write the result into
-  `docs/team11-agreements.md` (their six payment points too) and move the payment replies to `docs/archive/team11/`.
+- [x] **Tài, 30 Dec:** the six payment points are in part 5 of `docs/team11-agreements.md`, and the payment replies are in `docs/archive/team11/`.
+- [ ] **Tài, more files for the archive later:** `team11-test-bookings.md` after the joint test; `contract-lock-checklist.md` after Fri 1 Jan; `docs/diagram/m1_diagram/` after #192 merges
+  (many documents link to it); `79-pr2-stripe-plan.md` and `117-pr3-booking-command-plan.md` after the code freeze (the README and a code comment link to them).
 - [x] **Tài, 28 Dec (PR #66):** `37-kafka-topics-freeze.md` links the agreements note, no longer the old questions file.
 
 ## API contract lock
@@ -416,11 +422,12 @@ line extended (13 Dec paging, the open list).
   - **#196 (#86, payment follow-ups), merged 28 Dec:** [approved by Nhật Anh](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/196#pullrequestreview-6527803308), [tried by Tài](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/196#issuecomment-8146763270). Only a secure payment address is opened, and the result page keeps asking after a 408 or 429. Not tried with a real Stripe payment.
   - **[#201](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/201) (#145, phone calling codes), merged 28 Dec:** the list had only 8 countries, now it has all 245 regions with a code, by country name. [Approved by Tài](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/201#pullrequestreview-6533414806): every code matches the backend's library. Tài pushed one small fix: on a phone only about five digits of the number were visible, so in a narrow form the number goes under the code.
   - **[#202](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/202) (#145, UI review), merged 28 Dec, small points left** (by Mon 4 Jan): a gold button to upgrade on the profile page, a shorter header on a phone, links that look like links. [Approved by Tài](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/202#pullrequestreview-6533391204) with two small points: on a phone the menu doesn't slide to the current page, and the page plan (`account-pages-layout.md` §2.1) should say that the membership badge isn't in the header on a phone. In #195, Edward also underlines the "Back to sign in" link.
-- [ ] **Nhật Anh, three small points from Edward about your pages** ([comment](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/202#issuecomment-8154634412), 28 Dec), for the UX check (on card #205): the text a Standard member sees on the events page; "favorites" or "favourites", one spelling for the whole site; the titles in My bookings in title case or not.
+- [x] **Nhật Anh, three small points from Edward about your pages, decided 30 Dec** ([comment](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/202#issuecomment-8154634412), 28 Dec), for the UX check (on card #205): the text a Standard member sees on the events page; "favorites" or "favourites", one spelling for the whole site; the titles in My bookings in title case or not.
+  Decided: without Premium the page says "Regional events are available with Premium."; "Favourites" everywhere, the Australian spelling, with a capital F; the titles stay as in the SRS, "Pending and Active" and "Not Reviewed".
   - **#200 (#87, Google sign-in messages), merged 28 Dec:** the messages get the red error banner, and the page plan lists them. These are the two small points of the #100 review.
 - [ ] **Minh (#205)** to repeat the [UX and keyboard checks](ui-ux/ux-checks.md) after #135 and the live inbox changes. Proposed follow-ups for Nhật Anh cover three dialogs, image fallbacks, booking action names and the quote timer. First list merged on 29 Dec (PR #213). [Tài's answers](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/213#pullrequestreview-6544825079):
   - **Edward, by Mon 4 Jan, ratings in the fake Provider Portal:** the details page is right, it counts our test reviews. Search shows fixed numbers from `tools/fake-pp/src/main/resources/fixtures/providers.json`. Set them to our numbers: Saigon River Boutique 4.0 (24 reviews), Ben Thanh Guesthouse 4.3 (4), Harborview Hostel 3.7 (3), Bondi Coast Suites 4.3 (3), Yarra Laneway Inn `null` (0). The order of the event suggestions changes with them, so `EventSuggestionsTest` changes too.
-  - **Nhật Anh and Edward, stars:** 4.0 shows five gold stars, because the column in `RatingGrid.jsx` stretches the star row. `items-start` on that column should fix it (not tried yet).
+  - **Nhật Anh, done 30 Dec:** the stars (`items-start` in `RatingGrid.jsx`), pictures that can't load, the names of the View buttons, and the quote timer. The timer still needs a check with a real screen reader. The three dialogs are open.
   - **Edward (#135) and Nhật Anh, three dialogs:** Tab leaves the dialog, and the focus doesn't go back to the button that opened it. One shared headless dialog could fix all three.
 - [x] **#199, Edward's feedback on the Sprint 5 plan, merged 28 Dec.** Tài's answers are in the plan's table. For #135 we need four headless parts: two common elements, and two business components that are headless themselves (FE-U01).
 - [ ] **#136 event reminders (after PR #177):** no reminder goes out until #132 (PR #192) adds the sender, and none is lost before that. Docker evidence for #136 comes after #132.
@@ -450,7 +457,7 @@ setup guides, the Kafka and fake-partner plans, the data dictionary, the diagram
 - [ ] **Tài, small (from Edward's note on #133):** when a card was declined and the page then runs out, the order keeps `card_declined: insufficient_funds` instead of `checkout_expired`. Decide
   whether that is fine; the customer sees the real reason either way.
 - [ ] **Edward, small:** the fake Provider Portal answers `NOT_FOUND` for an unknown city; Team 11 answers an empty list (28 Dec). No effect on us, because we never ask for a city we don't know.
-- [ ] **Edward or Nhật Anh, small:** `infra/.env.example` says the app runs without the Mailtrap login. True, but registering then answers `503`.
+- [x] **Edward or Nhật Anh, small, done 30 Dec (Nhật Anh):** `infra/.env.example` says now that registering answers `503` without the Mailtrap login: the account is saved, its email is not sent.
 - [ ] **Everyone who tests emails:** Mailtrap's free plan takes about one email every 10 seconds; several at once are tried again later, so wait before you report a missing one.
 - The open question about the SRS's second (redundant) rating service is [below](#checks-and-reviews): Tài and Minh decide.
 
@@ -521,7 +528,7 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
   #99 and #152. Still open after the merge: the Docker evidence for #127, with a review written from My Bookings, and `BookingReviewReadApi`
   becomes required once reviews run in every profile.
 - [x] **PR #153 (#83 follow-up, Minh; Edward approved, lead check Tài; merged 26 Dec):** the two small points from the PR #97 review below.
-- [ ] **Minh's small point on #110 (Nhật Anh, not blocking):** the stub accepts a negative cursor and answers with page one.
+- [x] **Minh's small point on #110 (Nhật Anh), done 30 Dec:** the stub refuses a negative cursor like any other bad one. Cursors from the real PP are still passed on as they are.
 - [x] **Minh (small follow-up from the PR #97 review, 24 Dec; done in PR #153):** (1) give `S3Client` a call timeout, so a
   stuck RustFS can't hold an upload for long (only the delete has one); (2) `MultipartException` always answers 400
   "Expected one file": our own read or disk errors should be a 5xx.
@@ -604,7 +611,7 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
 - [x] **Nhật Anh (#88, Sprint 4, from the PR #113 review):** `claimDueFavorites` only reads, with no claim, so two
   scheduler copies could send the same reminder. Claim the rows (for example `FOR UPDATE SKIP LOCKED` or a claimed-at
   column) when the reminder sender is built. Done in #136: a claim of 5 minutes (`claimed_until`).
-- [ ] **Nhật Anh (#88, from Minh's PR #104 and #105 reviews):** use a real lower-case UUID for `providerId` in
+- [x] **Nhật Anh (#88, from Minh's PR #104 and #105 reviews), done in #88, checked in the code 30 Dec:** use a real lower-case UUID for `providerId` in
   `NotificationViewJsonTest` and check the partner's values before saving suggestions; save the suggestions and the
   outbox row only when the notice was really inserted (not skipped by `dedupe_key`); check in the service that the notice
   belongs to the customer.
@@ -628,8 +635,9 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
   list `{ "rooms": [] }`, not an error; `404 NOT_FOUND` stays for an unknown provider id. **Nhật Anh** adds the check
   and a mismatch test to `StubPartnerClient.providerRooms` in #110 (asked on card #72). Not asked to Team 11 yet:
   check it at contract lock 2.
-- [ ] **Nhật Anh (#88, Sprint 4):** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
+- [x] **Nhật Anh (#88, Sprint 4), measured 30 Dec, no index needed:** the unread count and "mark all read" will read `channel = 'IN_APP' AND read_at IS
   NULL` per customer; add a partial index for it in #88's own migration if the query plan needs it.
+  With 500,000 notices, 2,000 of them one customer's, the count uses `ix_notification_customer_newest` and takes 2 to 6 ms.
 - [x] **#101 (#129) deletes `NotificationLoggingPusher` itself** (checked 28 Dec); the rest is done in #88. From the first note: the #74 stubs run in **every** profile with no switch, so the real
   classes must delete them in the same PR or the app finds two beans and won't start: #88 deletes `NotificationApiStub`
   and `LoggingEmailSender` (Mailtrap), #42 deletes `NotificationLoggingPusher`. `NotificationPushEligibility` has no bean

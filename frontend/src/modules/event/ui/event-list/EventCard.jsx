@@ -7,7 +7,7 @@ import { FavoriteButton } from '../event-parts/FavoriteButton'
 // One event of the list (wireframe §09): dates, name, city and the favourite button. The name opens the details, which
 // get the event and the list's filters (`listQuery`) along with the link.
 // `favoriteActions` are the three reports of useFavorite; the list decides what they do.
-// A cancelled event only comes back under Favorites; the customer can still remove it there.
+// A cancelled event only comes back under Favourites; the customer can still remove it there.
 export function EventCard({ event, cityName, listQuery, favoriteActions }) {
   return (
     <Panel as="article" padded="sm" className="flex w-full flex-col gap-2">

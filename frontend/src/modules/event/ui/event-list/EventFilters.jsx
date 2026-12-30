@@ -1,7 +1,7 @@
 import { Button } from '../../../../shared/ui'
 
-// Presentation only: All / Favorites, and the city and date. Each change is reported at once with onChange(name, value).
-// Favorites has no city or date filter in the contract, so the two fields are hidden there.
+// Presentation only: All / Favourites, and the city and date. Each change is reported at once with onChange(name, value).
+// Favourites has no city or date filter in the contract, so the two fields are hidden there.
 
 const FIELD = 'flex flex-col gap-1 text-sm font-semibold'
 const INPUT = 'rounded-md border border-slate-300 bg-white p-2 text-base font-normal'
@@ -16,7 +16,7 @@ export function EventFilters({ view, cityId, from, today, cities, onChange }) {
           All
         </Button>
         <Button variant={isFavorites ? 'primary' : 'secondary'} aria-pressed={isFavorites} onClick={() => onChange('view', 'favorites')}>
-          Favorites
+          Favourites
         </Button>
       </div>
 

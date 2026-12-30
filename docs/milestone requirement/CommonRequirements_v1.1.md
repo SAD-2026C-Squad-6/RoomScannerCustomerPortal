@@ -2,7 +2,7 @@
 
 > **Auto-converted from `CommonRequirements_v1.1.pdf`** for AI/text access (15 pages). The PDF remains the source of truth; tables/layout are flattened to text here.
 >
-> **Changes since v1.0** (the old version is in `Old SRS/CommonRequirements_v1.0.md`):
+> **Changes since v1.0** (the old version is in `docs/archive/old-srs/CommonRequirements_v1.0.md`):
 > - The **Project Charter** is submitted **with** Milestone 1, inside the squad's final deliverable ZIP on GitHub, not before it (amendment on the cover page; TW-E04). M1-D02 and penalty P4 still say "before Milestone 1"; the amendment overrides them.
 > - TW-E02/E03 renumbered: the Contribution Declaration includes proof of GitHub contribution, and the full name of any member whose GitHub username lacks their first and last name.
 > - DEP-U06 (Kubernetes) marked as bonus; the single-machine example now names CP and PP.

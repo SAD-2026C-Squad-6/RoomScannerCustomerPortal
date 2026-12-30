@@ -38,7 +38,7 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 - [~] **Implementation** in GitHub: frontend + backend in one repo (`frontend/`, `backend/`, `infra/`)
 - [~] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature (every Sprint 3 card has it except #87; 7 cards are in Staging, 28 Dec)
 - [x] **Seed data** loads on a fresh start (up to 2 points lost per team without it): #32 plan, #30 loader, #138 reviews; checked in Docker on empty databases (27 Dec)
-- [~] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (ours is complete since 27 Dec; the copy in `SharedDocumentation` is from 29 Dec and is made again after #152 merges; three answers of Team 11 are open)
+- [~] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (ours is complete since 27 Dec; the copy in `SharedDocumentation` is from 30 Dec and is made again after #152 merges; three answers of Team 11 are open)
 - [ ] **Updated design materials:** the final component diagrams match the code (team notes, "Diagram updates")
 - [~] **Teamwork records:** stand-up minutes, sprint review/retro minutes, the board
 - [ ] **Contribution declaration** (§3 copied into the xlsx), with **GitHub contribution proof** and each member's full name next to their GitHub username (missing it: 3 points)
@@ -272,7 +272,7 @@ broker with the fake PP, the joint test on Team 11's broker passes (by 31 Dec), 
 | #138 | Review seed on both shards; seed fixes from Sprint 3 (1) (PR #173) | Mon 28 Dec | Review ✓ 27 Dec (approved) | Second review ✓ 27 Dec (found the reload problem) | | **Do** ✓ 27 Dec |
 | #102 | Automatic check of the module rules (ArchUnit) (2) (PR #142, merged 27 Dec) | Mon 28 Dec | | Review ✓ 26 Dec (approved [#142](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/142#pullrequestreview-6515740913) after sync) | | **Do** ✓ 27 Dec |
 | #161 | "Everything on" Docker setup with test data, for the joint test; added 26 Dec (PR #169, merged 27 Dec; [first Docker check](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/161#issuecomment-8119363719), the full one after #152 and #154) | Mon 28 Dec | **Do** ✓ 27 Dec | Review ✓ 27 Dec | | |
-| #139 | Joint test with Team 11 (no points) | Thu 31 Dec | **Do** · Review of the checklist ✓ 28 Dec ([PR #189](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/189#pullrequestreview-6526989897), approved) | **Do** (checklist ✓ 28 Dec, PR #189) | Review of the results | |
+| #139 | Joint test with Team 11 (no points) (PR #217, draft: first catalogue test, Team 11's 20 cities) | Thu 31 Dec | **Do** · Review of the checklist ✓ 28 Dec ([PR #189](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/189#pullrequestreview-6526989897), approved) | **Do** (checklist ✓ 28 Dec, PR #189) | Review of the results | |
 | – | Release `dev` → `main`: Sprints 2 and 3 and the finished part of Sprint 4 (no points) ([PR #186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186), merged 28 Dec) | at sprint end | Wrote the text, tested it in Docker ✓, Review ✓ 28 Dec (approved) | | | Opened it ✓ 28 Dec |
 
 **Load:** Tài 10 + lead work, Minh 9, Edward 13 (+ the stretch; 10 before #144 and #145), Nhật Anh 10: 42 points. M1 diagram updates moved to

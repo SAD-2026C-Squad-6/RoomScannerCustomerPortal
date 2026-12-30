@@ -12,7 +12,7 @@
 | Sprint 4 development | CP → local Docker Kafka → [fake PP](39-fake-pp-responder-plan.md) | Local message handling and recovery |
 | Joint test and demo | CP and real PP → Team 11's Kafka, fake PP off | Only the exchanges actually observed on the shared broker |
 
-All calls **between portals** use Kafka in both directions (D1). Team 11's Catalogue side agreed on 28 Dec; for booking outcomes and payouts their Booking side still has to say yes. No partner REST URL or `X-Service-Auth` is needed. The browser calls its own backend. Keep browser tokens out of Kafka. The Stripe webhook remains separate.
+All calls **between portals** use Kafka in both directions (D1). Team 11's Catalogue side agreed on 28 Dec, and their Booking side on 30 Dec (booking outcomes and payouts). No partner REST URL or `X-Service-Auth` is needed. The browser calls its own backend. Keep browser tokens out of Kafka. The Stripe webhook remains separate.
 
 ## 2. Broker and owners
 

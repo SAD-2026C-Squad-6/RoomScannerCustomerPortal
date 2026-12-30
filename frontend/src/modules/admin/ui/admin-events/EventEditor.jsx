@@ -2,7 +2,7 @@ import { Button, FormField, Panel } from '../../../../shared/ui'
 import { LIMITS, useEventEditor } from '../../hooks/useEventEditor'
 
 // UI layer (FE-L02): the form for a new event, or for editing one. Times are typed as they are in the event's city.
-export function EventEditor({ event, cities, cityOf, onSaved, onStale, onClose }) {
+export function EventEditor({ event, cities, citiesFailed, cityOf, nameRef, onSaved, onStale, onClose }) {
   const { form, change, errors, errorMessage, isSaving, save, timeZone } = useEventEditor({ event, cityOf, onSaved, onStale })
   const input = (field) => ({ value: form[field], onChange: (e) => change(field, e.target.value) })
   const cityTime = timeZone ? `Time in ${cityOf(form.cityId)?.name ?? 'the city'} (${timeZone}).` : 'Choose the city first.'
@@ -17,11 +17,12 @@ export function EventEditor({ event, cities, cityOf, onSaved, onStale, onClose }
       <form aria-label={event ? `Edit ${event.name}` : 'New event'} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <h2 className="m-0">{event ? 'Edit event' : 'New event'}</h2>
         {errorMessage && <p role="alert" className="m-0 text-danger">{errorMessage}</p>}
+        {/* The form opens above the list: the focus brings it into view after Edit on a lower row. */}
         <FormField label="Name" error={errors.name} hint={`At most ${LIMITS.name} characters.`}>
-          {(field) => <input {...field} {...input('name')} />}
+          {(field) => <input {...field} {...input('name')} ref={nameRef} autoFocus />}
         </FormField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="City" error={errors.cityId}>
+          <FormField label="City" error={errors.cityId ?? (citiesFailed ? "The cities can't be loaded. Reload the page." : undefined)}>
             {(field) => (
               <select {...field} {...input('cityId')}>
                 <option value="">Choose a city</option>
