@@ -206,11 +206,12 @@ PP-ROOM-S01, PP-EVENT-S01
 PP answers with its city list. It owns the list, because its providers add branches in new cities. City ids are
 `{country}-{code}`, and both portals use the same ones in search, events and branches.
 
-CP keeps the same list in its own database and serves it to its frontend (`GET /cities`). It doesn't update this copy by
-itself: when PP adds a city, PP tells CP, and CP adds it. This operation shows whether the two lists are still the same.
+CP keeps a copy in its own database and serves it to its frontend (`GET /cities`). The copy starts with the 20 cities below.
+CP asks for the list once, each time its backend starts, and takes over what PP changed: new cities, names and time zones. A
+city that PP no longer lists stays in the copy, because events can use it. Without an answer, CP keeps using its copy.
 
 **The list (PP, 30 Dec): 20 cities.** The names are only for display. PP's list came without time zones, so CP filled them
-in. PP checks them against its own.
+in. When PP's answer has another one, PP's counts.
 
 | Vietnam | Name | Time zone | Australia | Name | Time zone |
 |---|---|---|---|---|---|

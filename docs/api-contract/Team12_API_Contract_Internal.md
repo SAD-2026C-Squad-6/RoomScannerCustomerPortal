@@ -814,7 +814,7 @@ Sells the yearly membership for USD 100. The customer pays on **Stripe's page**,
 | `GET /events/favorites` | active Premium | All the customer's favourites in every city, by `startsAt`, with cancelled and ended events and their `status`. Only `cursor`; no city or date filter. `isFavorite` is always true. |
 | `POST /events/{eventId}/favorite` | active Premium | Saves an **event** (not a city) as a favourite. A second time returns the same favourite. |
 | `DELETE /events/{eventId}/favorite` | signed-in CUSTOMER, also without Premium | Removes the customer's own favourite. **204**, also when there is none. Notifications already sent stay. |
-| `GET /cities` | no sign-in | CP's copy of PP's [city list](Team12_API_Contract_External.md#ep-pp-cities), 20 cities, sorted by name. It is kept in CP's own database; a new city is added when PP tells CP. Used by the search and to pick an event's city; the same ids go to PP. |
+| `GET /cities` | no sign-in | CP's copy of PP's [city list](Team12_API_Contract_External.md#ep-pp-cities), sorted by name: 20 cities now. It is kept in CP's own database, and CP fetches PP's list over Kafka each time the backend starts. Used by the search and to pick an event's city; the same ids go to PP. |
 
 - **Events are never deleted**, only cancelled, so favourites and sent notifications keep their event. A new
   `startsAt` moves the favourites' notification.
