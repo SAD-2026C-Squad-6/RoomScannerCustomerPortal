@@ -1,4 +1,5 @@
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { UserMenu } from '../../modules/auth'
 import { MembershipBadge } from '../../modules/membership'
 import { NotificationBell } from '../../modules/notification'
@@ -34,13 +35,27 @@ const CustomerTools = () => (
   </Tools>
 )
 
+// On a phone the links slide sideways: the open page's link is brought into view, in the middle when it can be.
+// links: what the menu shows; after a reload the links of a customer only come once the session is back.
+function useOpenLinkInView(links) {
+  const nav = useRef(null)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const link = nav.current?.querySelector('[aria-current="page"]')
+    if (!link || nav.current.scrollWidth <= nav.current.clientWidth) return
+    nav.current.scrollLeft = link.offsetLeft - (nav.current.clientWidth - link.offsetWidth) / 2
+  }, [pathname, links])
+  return nav
+}
+
 function MainHeader() {
   const { isSignedIn, role } = useSession()
   const isCustomer = isSignedIn && role === 'CUSTOMER'
+  const nav = useOpenLinkInView(isCustomer ? 'customer' : role)
   return (
     <Bar>
       {/* On a phone the links take one line under the logo, and slide sideways if they don't fit. */}
-      <nav aria-label="Main" className="order-last -mx-1 flex w-full gap-x-7 overflow-x-auto px-1 whitespace-nowrap md:order-none md:mx-0 md:w-auto md:overflow-visible md:px-0">
+      <nav ref={nav} aria-label="Main" className="relative order-last -mx-1 flex w-full gap-x-7 overflow-x-auto px-1 whitespace-nowrap md:order-none md:mx-0 md:w-auto md:overflow-visible md:px-0">
         <NavLink to={ROUTES.search} className="rs-nav-link">Search</NavLink>
         {isCustomer && <NavLink to={ROUTES.myBookings} className="rs-nav-link">My bookings</NavLink>}
         {isCustomer && <NavLink to={ROUTES.reviews} className="rs-nav-link">My reviews</NavLink>}

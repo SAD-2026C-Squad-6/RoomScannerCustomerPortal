@@ -19,6 +19,7 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
   const { text, tone } = statusLabel(booking.status)
   const payout = returnPayoutLabel(booking.returnPayoutStatus)
   const canCancel = group === 'pendingActive' && isCancellable(booking)
+  const dates = formatDateRange(booking.checkIn, booking.checkOut)
   const rooms = `${booking.quantity} ${booking.quantity === 1 ? 'room' : 'rooms'}`
 
   return (
@@ -33,7 +34,7 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
         </div>
 
         <div>
-          <p className="m-0 text-sm font-semibold whitespace-nowrap">{formatDateRange(booking.checkIn, booking.checkOut)}</p>
+          <p className="m-0 text-sm font-semibold whitespace-nowrap">{dates}</p>
           <p className="m-0 text-sm text-gray-600">{rooms}</p>
         </div>
 
@@ -43,7 +44,8 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
         </div>
 
         <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
-          <Button variant="secondary" size="sm" onClick={() => setDetailOpen(true)}>View</Button>
+          {/* The name says which stay: read out one after another, "View" alone doesn't. */}
+          <Button variant="secondary" size="sm" aria-label={`View ${booking.providerName}, ${booking.roomName}, ${dates}`} onClick={() => setDetailOpen(true)}>View</Button>
           {group === 'notReviewed' && <Button size="sm" onClick={() => onWriteReview(booking)}>Write review</Button>}
           {cancellation.isRequested && <Button variant="secondary" size="sm" disabled>Pending</Button>}
           {canCancel && !cancellation.isRequested && (

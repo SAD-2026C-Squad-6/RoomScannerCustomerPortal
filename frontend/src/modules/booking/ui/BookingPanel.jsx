@@ -2,7 +2,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
 import { useSession } from '../../../shared/state/authStore'
 import { Button } from '../../../shared/ui'
-import { formatCountdown, useCountdown } from '../hooks/useCountdown'
+import { formatCountdown, formatTime, useCountdown } from '../hooks/useCountdown'
 import { useBookingForm } from '../hooks/useBookingForm'
 import { useBookingQuote } from '../hooks/useBookingQuote'
 import { PriceSummary } from './booking-request/PriceSummary'
@@ -27,6 +27,11 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
   const secondsLeft = useCountdown(quote.order?.expiresAt)
   const hasHold = quote.order && secondsLeft > 0
   const holdExpired = quote.order && secondsLeft === 0
+  // What a screen reader hears: once when the hold starts and once when it ends, not every second.
+  // Empty while a new price is asked for: a new hold until the same minute would be the same text, and stay silent.
+  let holdStatus = ''
+  if (hasHold && !quote.isRequesting) holdStatus = `Price held until ${formatTime(quote.order.expiresAt)}`
+  if (holdExpired) holdStatus = 'The price hold has expired. Request your booking again.'
 
   const handleRequest = () => {
     // A booking needs an account: send guests to sign in and bring them back here afterwards, with the hotel's name.
@@ -70,17 +75,16 @@ export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRoom
 
       {hasHold && (
         <div className="flex flex-col gap-3 rounded-md border border-slate-300 p-3">
-          <p role="status" className="m-0 text-sm font-semibold">
+          <p role="timer" className="m-0 text-sm font-semibold">
             Price held for {formatCountdown(secondsLeft)}
           </p>
           <Button onClick={() => navigate(ROUTES.payment)}>Continue to payment</Button>
         </div>
       )}
-      {holdExpired && (
-        <p role="status" className="m-0 rounded-md border border-slate-300 p-3 text-sm">
-          The price hold has expired. Request your booking again.
-        </p>
-      )}
+      {/* Always on the page, also when empty: only a change inside a known status is read out. Visible after the hold. */}
+      <p role="status" className={holdExpired ? 'm-0 rounded-md border border-slate-300 p-3 text-sm' : 'sr-only'}>
+        {holdStatus}
+      </p>
 
       {quote.errorMessage && (
         <p role="alert" className="m-0 rounded-md border-2 border-danger bg-red-50 p-3 text-sm font-semibold text-danger">

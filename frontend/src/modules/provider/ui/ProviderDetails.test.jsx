@@ -48,6 +48,15 @@ describe('ProviderDetails', () => {
     signOut()
   })
 
+  it("shows the drawn hotel with the initials when the hotel's picture can't be loaded", async () => {
+    renderProvider('mock-harborview-hostel', { state: { name: 'Harborview Hostel', logoUrl: 'https://cdn.example/gone.png' } })
+    const header = within((await screen.findByRole('heading', { level: 1 })).closest('header'))
+    expect(header.queryByText('HH')).toBeNull()
+    fireEvent.error(header.getByRole('presentation'))
+    expect(header.getByText('HH')).toBeTruthy()
+    expect(header.queryByRole('presentation')).toBeNull()
+  })
+
   it('shows a guest the rooms and a sign-in link, without asking for the ratings', async () => {
     signOut()
     let ratingCalls = 0

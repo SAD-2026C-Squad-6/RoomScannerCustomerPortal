@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cityLabel, toSupportedCities } from './cityLabels'
-import { initialsOf, lowestPricePerNight } from './providerSummary'
+import { initialsOf } from '../../../shared/format/initials'
+import { lowestPricePerNight } from './providerSummary'
 
 describe('providerSummary', () => {
   it('picks the cheapest room summary', () => {

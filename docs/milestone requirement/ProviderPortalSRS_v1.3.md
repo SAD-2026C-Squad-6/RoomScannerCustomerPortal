@@ -2,7 +2,7 @@
 
 > **Auto-converted from `ProviderPortalSRS_v1.3.pdf`** for AI/text access (16 pages). The PDF remains the source of truth; tables/layout are flattened to text here.
 >
-> **Changes since v1.0** (the old version is in `Old SRS/ProviderPortalSRS_v1.0.md`):
+> **Changes since v1.0** (the old version is in `docs/archive/old-srs/ProviderPortalSRS_v1.0.md`):
 > - PP-SEARCH-S02/S03 split: for **CP's** room search, PP returns quantity, provider icon, services and offered room types. Rating and comments are required only for searches by Accommodation Providers.
 > - Marked as bonus for PP: publishing the regional-event notification on the topic CP creates (PP-EVENT-U01/U02), the escrow release step, and the full-text search example.
 > - No other requirement text changed.

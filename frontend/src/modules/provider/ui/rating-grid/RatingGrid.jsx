@@ -42,7 +42,8 @@ export function RatingGrid({ ratings, status, errorMessage, onRetry }) {
       {status === 'success' && ratings.totalReviews === 0 && <p className="m-0 text-gray-600">No ratings yet</p>}
       {status === 'success' && ratings.totalReviews > 0 && (
         <>
-          <div className="mb-5 flex flex-col gap-1.5 border-b border-slate-200 pb-5">
+          {/* items-start: stretched to the panel, the gold part would cover more stars than it should. */}
+          <div className="mb-5 flex flex-col items-start gap-1.5 border-b border-slate-200 pb-5">
             <span className="text-xs font-semibold tracking-[0.16em] text-gray-600 uppercase">Overall</span>
             <strong className="font-heading text-3xl">{`${ratings.overall.average.toFixed(1)} / 5`}</strong>
             <RatingStars value={ratings.overall.average} size={20} />

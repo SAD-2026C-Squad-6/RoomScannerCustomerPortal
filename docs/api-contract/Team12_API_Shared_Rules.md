@@ -22,7 +22,7 @@ The operations themselves: [External](Team12_API_Contract_External.md) (CP ↔ P
 ## 1. Topics and keys
 
 **Kafka is the only way the two portals talk** (INT-U01–U03). There are no REST calls between them, so there is no
-shared header (`X-Service-Auth`) either ([open](Team12_API_Contract_External.md#open-points)). REST is only used
+shared header (`X-Service-Auth`) either (agreed, 30 Dec). REST is only used
 inside CP and between CP and Stripe, and a WebSocket only for CP's live notifications. The `operation` field says what
 is asked.
 
