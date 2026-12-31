@@ -221,7 +221,9 @@ POST /orders
 ```
 
 3. The panel shows the exact price (with the Premium discount, if any) and "Price held for 15:00", counting down to
-   `expiresAt`. Nothing is reserved yet.
+   `expiresAt`. Nothing is reserved yet. A screen reader hears "Price held until [time]" once, not every second, and once
+   that the hold has expired: both are written into one status that is on the page from the start, empty (#205). It is empty
+   again while a new price is asked for, so the new hold is read out too.
 4. **useBookingQuote** saves the booking draft for the Payment module:
 
 | Fields | For |
@@ -258,7 +260,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 
 | Group | Actions |
 |---|---|
-| Pending and Active | **View**, and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
+| Pending and Active | **View** (its name for a screen reader has the hotel, room and dates, #205), and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
 | Not Reviewed | **View** + **Write review** (opens `/reviews/new?bookingRef=…`, #46) |
 | Past | **View**; a reviewed booking also has a "Reviewed" label |
 
@@ -295,6 +297,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Room | Partner unavailable | `504 PARTNER_TIMEOUT` | The search page's message + **Try again** |
 | Room | No search in the link | `cityId` or a date is missing | "Choose a city and dates in Search to see this room" (link) |
 | Room | No photos | `images: []` | "No photos yet" |
+| Room | A photo can't be loaded | its link fails | "This photo can't be loaded" in its place; the other photos still open (#205) |
 | Booking step | Input error | A rule in §4.1 is broken | The rule, in red; **Request booking** is disabled |
 | Booking step | Price held | `201` | "Price held for [mm:ss]" + **Continue to payment** |
 | Booking step | Hold expired | `expiresAt` has passed | "The price hold has expired. Request your booking again." |

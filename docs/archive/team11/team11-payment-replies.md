@@ -1,5 +1,8 @@
 # Team 12 (Customer Portal): our replies to your payment document
 
+> **Archived 30 Dec 2026.** Kept as the record of what each team wrote. The result is in part 5 of
+> [`team11-agreements.md`](../../team11-agreements.md#payments): use that one.
+
 **Replied:** 26 Dec 2026 · **To:** Team 11's "RoomScanner payment specification" of 26 Dec
 
 Thanks for the document. It matches how we built our side, and our answer to all six points is **yes**. Each one repeats what

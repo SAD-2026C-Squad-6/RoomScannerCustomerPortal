@@ -1,14 +1,14 @@
 # What Team 11 and Team 12 agreed
 
-**Updated:** 28 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+**Updated:** 31 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
 
-This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec, our replies of 24 Dec and your chat of
-28 Dec, in one place. You don't need those files any more.
+This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec, our replies of 24 Dec and your answers of
+28 and 30 Dec, in one place. You don't need those files any more.
 
 It adds to the agreement of 27 Nov between our teams. Where the two differ, this note is the newer one: room prices in USD,
 four amenities, and Kafka instead of REST.
 
-**Not in here:** your payment document of 26 Dec. We answer that in a separate file.
+Your payment document of 26 Dec is in here too: its six points are in [part 5](#payments).
 
 | Part | What it covers |
 |---|---|
@@ -16,12 +16,12 @@ four amenities, and Kafka instead of REST.
 | [2. Topics](#2-topics) | Who creates, writes and reads each one, message keys |
 | [3. Resends and repeats](#3-resends-and-repeats) | What happens when no answer comes, or the same message comes twice |
 | [4. Search, rooms and quotes](#4-search-rooms-and-quotes) | Fields and rules |
-| [5. Bookings and returns](#5-bookings-and-returns) | Outcomes and their order |
+| [5. Bookings and returns](#5-bookings-and-returns) | Outcomes and their order, payments with Stripe |
 | [6. Events](#6-events) | The answer to an event request |
 | [7. Ratings](#7-ratings) | Statistics, comments, errors |
 | [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
 | [9. Contracts](#9-contracts) | Deadline and what you update |
-| [10. Still open](#10-still-open) | Four questions for you, and what we still need from you |
+| [10. Still open](#10-still-open) | Everything we still need from you, in one list: three questions, what to send us, what to check before the joint test, and new rules for your contract |
 | [11. Answered](#11-answered) | The questions you already answered, and where the answer is |
 
 ---
@@ -29,7 +29,7 @@ four amenities, and Kafka instead of REST.
 ## 1. Connection
 
 - **Every call between our portals goes over Kafka**, in both directions. Neither team needs the other's REST address. (You
-  confirmed this on 28 Dec for your Catalogue service. For booking outcomes you are still checking: see [part 10](#10-still-open).)
+  confirmed this on 28 Dec for your Catalogue service, and on 30 Dec for your Booking service: booking outcomes and payouts.)
 - **Development:** each team runs its own Kafka. **Joint test and demo:** we connect to your broker over **Tailscale**.
 
 | Setting | Agreed |
@@ -92,7 +92,7 @@ One partition each until the interview. Automatic topic creation is off on your 
 | A read (city list, search, rooms, review check) | You run it again, with current prices and availability and the same `correlationId` |
 | A rating request | We send the saved first answer, also when it was an error |
 | A booking outcome or payout status | We answer `recorded: true, duplicate: true`. The first time it is `duplicate: false`. Both mean you can stop resending |
-| The same `messageId` with a different body | `INVALID_REQUEST`. The first one stays |
+| The same `messageId` with a different body | `INVALID_REQUEST`. The first one stays. One exception: correcting a rating request, see [part 10](#10-still-open) |
 | The same outcome ID with different data | `INVALID_REQUEST`. We keep the first one, and a person checks the new one |
 
 **Errors** always look like `{ code, message, details }`. `retryable` and `recoveryCpOrderId` are dropped.
@@ -124,6 +124,22 @@ second one also takes `providerId`:
 - **Number of free rooms:** `quantityAvailable`, in the room list and in the quote.
 - **Prices:** every room is priced in **USD**, in both countries, with no conversion. This covers search, quotes, payments and
   returns. Amounts are sent in cents, so 70.00 USD is `7000`. Our Premium membership stays USD 100.
+- **Cities (your list of 30 Dec):** you own the list. An ID is always `{country}-{code}`, and both portals use the same ones in search
+  and events. The name is only for display. We keep a copy, and we ask for your list (`catalogue.cities.list`) once each time our
+  backend starts. Your new cities, names and time zones are taken over then.
+
+| Vietnam | Name | Australia | Name |
+|---|---|---|---|
+| `VN-HAN` | Hanoi | `AU-SYD` | Sydney |
+| `VN-HCM` | Ho Chi Minh City | `AU-MEL` | Melbourne |
+| `VN-DAD` | Da Nang | `AU-BNE` | Brisbane |
+| `VN-HOI` | Hoi An | `AU-OOL` | Gold Coast |
+| `VN-HUE` | Hue | `AU-CNS` | Cairns |
+| `VN-NHA` | Nha Trang | `AU-PER` | Perth |
+| `VN-HLG` | Ha Long | `AU-ADL` | Adelaide |
+| `VN-DLI` | Da Lat | `AU-CBR` | Canberra |
+| `VN-PQC` | Phu Quoc | `AU-HBA` | Hobart |
+| `VN-VTR` | Viet Tri | `AU-DRW` | Darwin |
 
 ## 5. Bookings and returns
 
@@ -132,6 +148,22 @@ second one also takes `providerId`:
   of the payout part separately.
 - `bookingRef` and `quoteId` are in your format: a `bookingRef` starts with the number of your database (for example `17-…`), and a
   `quoteId` is a UUID that carries the same number.
+
+### <a id="payments"></a>Payments (your document of 26 Dec)
+
+We said yes to all six points.
+
+| Point | Agreed |
+|---|---|
+| **1. Shared Stripe account** | You manage it, turn on Stripe Connect and send us its test key (`sk_test_…`) privately. You don't register a webhook for us: we receive the events with `stripe listen` and the same key |
+| **2. Returns account** | One test account receives every return. You create it, we finish its setup through your link, and tell you when it can receive transfers |
+| **3. `paymentRef`** | The Stripe PaymentIntent ID (`pi_…`). `paidAt` is the time Stripe charged the card |
+| **4. Labels** | Each team sets `metadata.system` to `cp` or `pp` and ignores events with the other label. Our booking payments also carry `cpOrderId`, `customerId` and `quoteId`. You can ignore `purpose` and `idempotencyKey` |
+| **5. A failed return, tried again** | We accept `PENDING` after `FAILED` when the `version` is higher, and show the return as pending again |
+| **6. Only USD** | All prices, payments and returns are in USD, and the shared account settles in USD. We refuse to charge a quote in another currency |
+
+**In the joint tests:** we pay with `4000 0000 0000 0077`, so the money is available for the return at once. In your test 2 (declined card),
+the customer sees the reason on Stripe's page and can try another card. You receive nothing until a payment succeeds.
 
 ## 6. Events
 
@@ -198,42 +230,83 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-All four are about your Booking service. You are already checking questions 1, 4 and 5; question 6 is new. We kept the old numbers. The
-questions you answered are in [part 11](#11-answered).
+This is everything we still need from you, in one list (31 Dec). What you already answered is in [part 11](#11-answered).
+
+### Please answer
+
+All three questions are about your Booking service. You are already checking questions 1 and 5; question 6 is new. We kept the old numbers.
 
 - **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
   `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
   Bookings still shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
   (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
-- **Question 4, no REST for booking outcomes.** We build it so that outcomes and payouts come only over Kafka, and never by REST. Your
-  Catalogue service said yes to no REST. Is it OK for your Booking service too?
 - **Question 5, the review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send
-  every field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we
-  can't use the answer, and the customer sees an error instead of the reason.
+  every field: `bookingRef`, `customerId`, `providerId`, `eligibleFrom`, `timeZone`, `reason` and `checkedAt`? We check your answer
+  with them. If one is missing, we can't use the answer, and the customer sees an error instead of the reason.
 - **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
   there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
   answer `INVALID_REQUEST`, and the customer's booking doesn't change. **Added on 29 Dec:** the same for your answer to a
-  cancellation (`booking.cancel`). Please always send `returnPayout` in it, with status `PENDING` while the money is on its way.
+  cancellation (`booking.cancel`). Please always send `returnPayout` in it with all four fields: `payoutRef`, `status`, `amount` and
+  `failureReason`. While the money is on its way, `status` is `PENDING`, and `payoutRef` and `failureReason` can be `null` (not an empty text).
   Without it we can't use the answer, and the customer keeps seeing "Cancellation requested".
 
-**Please send us:**
+### Please send us
+
+**For the connection test:**
 
 - access to your Tailscale network (an invitation, or the broker machine shared with us), and the broker's address there;
 - our username and password (privately);
-- the CA certificate, when your broker moves to TLS;
-- a message when your side is ready for the joint test;
-- the table of your `bookingRef` and `quoteId` values, after you get our booking list;
-- your contract draft, before Fri 1 Jan, 18:00.
+- the day and time when your side is ready, and which part you want to test first;
+- who can restart the broker during the test.
+
+**For bookings and payments:**
+
+- the table of your `bookingRef` and `quoteId` values for our 42 test bookings;
+- the Stripe test key and the setup link for the returns account (both privately).
+
+**Before Fri 1 Jan, 18:00:** your contract draft.
+
+**Later:** the CA certificate, when your broker moves to TLS.
+
+### Please check before the joint test
+
+- **Broker address:** the address your broker gives back to clients (`advertised.listeners`) is its Tailscale address, not `localhost` or
+  a Docker name. Otherwise we can log in, but not send or read.
+- **Topics:** the six topics you create and `test.cp-pp` exist, and our login has the permissions from [part 2](#2-topics), also the
+  one to create `cp.events`.
+- **Test providers:** the six providers in [part 8](#8-test-data) are loaded with these IDs and prices, and their rooms are on sale.
+- **Time zones:** every city in your answer to `catalogue.cities.list` has a `timeZone`. If one is missing, we can't use the list. We
+  filled in these ourselves; if yours are different, we take yours over:
+  - all ten cities in Vietnam: `Asia/Ho_Chi_Minh`
+  - Sydney and Canberra: `Australia/Sydney`
+  - Brisbane, Gold Coast and Cairns: `Australia/Brisbane`
+  - Melbourne, Perth, Adelaide, Hobart and Darwin: `Australia/` and the name of the city
+- **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
+- **Booking outcomes and payouts are requests:** `booking.outcome.record` and `payout.status.record` have no `ok` and no `error`. If `ok` is
+  `true` or `false`, we ignore the message and send no answer.
+- **A failed payout says why:** when `status` is `FAILED`, `failureReason` is never `null` or empty, in the payout message and in your answer
+  to a cancellation. Without the reason we can't use the message. `SUCCEEDED` always has a `payoutRef`, and `failureReason` is `null`
+  unless the status is `FAILED`.
+
+### New rules, please add them to your contract too
+
+- **Longest text:** `messageId`, `correlationId` and every other text field around `data`, and also `outcomeId` and `payoutRef`, have at most
+  512 characters.
+- **Each field once:** a message never has the same field twice, and no text has a zero character (`U+0000`).
+- **If a message to us breaks one of these two rules,** we answer `INVALID_REQUEST`, or nothing at all when the problem is in the fields
+  around `data`.
+- **Correcting a rating request:** if we refuse `rating.stats.get` because a field in `data` is there twice, you can send it again,
+  corrected. Please keep the same `messageId`, `correlationId` and message key; with others we refuse it again.
 
 ## 11. Answered
 
-You answered these on 28 Dec. Nothing is left to do for them; each answer is also written in the part it belongs to.
+You answered these on 28 Dec, and question 4 for your Booking service on 30 Dec. Nothing is left to do for them; each answer is also written in the part it belongs to.
 
 | Question | Your answer | Part |
 |---|---|---|
 | **2. Room list for another city or type.** An empty list when the `cityId` or the provider type doesn't match the provider? | Yes, an empty list. `NOT_FOUND` only when the provider doesn't exist or has no room on sale | [4](#4-search-rooms-and-quotes) |
 | **3. Ratings of several providers.** At most 50 per request, the message key is the `correlationId`, and all or nothing? | Yes to all three | [2](#2-topics), [7](#7-ratings) |
-| **4. No REST, for your Catalogue service.** No `X-Service-Auth` header, and no REST fallback for rating statistics? | Yes. Booking outcomes are still open, see [part 10](#10-still-open) | [1](#1-connection) |
+| **4. No REST.** No `X-Service-Auth` header, no REST fallback for rating statistics, and booking outcomes and payouts only over Kafka? | Yes, for your Catalogue service (28 Dec) and your Booking service (30 Dec) | [1](#1-connection) |
 | **How we reach your broker** for the joint test and the demo | Over Tailscale | [1](#1-connection) |
 
 **Also done:** we sent you the list of test bookings on 27 Dec.

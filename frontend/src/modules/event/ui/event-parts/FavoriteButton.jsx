@@ -1,11 +1,11 @@
 import { Button } from '../../../../shared/ui'
 import { useFavorite } from '../../hooks/useFavorite'
 
-// "Favorite" / "Favorited" for one event, with its own error message. Used by the list and the details page.
+// "Favourite" / "Favourited" for one event, with its own error message. Used by the list and the details page.
 // It is off while the backend is saving, and changes only when the page passes the new `event.isFavorite`.
 export function FavoriteButton({ event, onChange, onGone, onPremiumRequired }) {
   const { toggle, isSaving, errorMessage } = useFavorite({ onChange, onGone, onPremiumRequired })
-  const text = event.isFavorite ? 'Favorited' : 'Favorite'
+  const text = event.isFavorite ? 'Favourited' : 'Favourite'
 
   return (
     <div className="flex flex-col gap-1">

@@ -42,7 +42,7 @@ A module exports components, never pages, and never imports another module (FE-M
 
 | Frame type | Where | Header |
 |---|---|---|
-| **Main** | Search, My bookings, My reviews, Events, Profile, Notifications | Logo + **RoomScanner**; nav **Search · My bookings · My reviews · Events · Profile**; membership badge **[Premium]** / **[Standard]** (§09); **bell** with unread count; **user avatar** |
+| **Main** | Search, My bookings, My reviews, Events, Profile, Notifications | Logo + **RoomScanner**; nav **Search · My bookings · My reviews · Events · Profile**; membership badge **[Premium]** / **[Standard]** (§09, not on a phone: the line is too short, and the profile page shows the membership); **bell** with unread count; **user avatar** |
 | **Task** | Room, Payment, Premium checkout, event detail | **RoomScanner**, a **Back to …** link (e.g. "Back to Search", "Back to Profile"), bell, avatar |
 | **Account** | Sign up, activate, sign in, Google result | Logo + **RoomScanner** only: no nav, no bell (the customer is not signed in) |
 | **Admin** | Admin pages | **RoomScanner [Admin Portal]**, its own nav (§11) |
