@@ -32,11 +32,12 @@ export function ProfileForm() {
             </div>
           )}
           <ReadOnly label="Email" value={profile.email} />
-          <PhoneInput value={form.phone} onChange={(phone) => change({ phone })} error={errors.phone} />
+          <PhoneInput value={form.phone} onChange={(phone) => change({ phone })} error={errors.phone} disabled={isBlocked} />
           <CountrySelect
             value={form.countryOfResidence}
             onChange={(countryOfResidence) => change({ countryOfResidence })}
             error={errors.countryOfResidence}
+            disabled={isBlocked}
           />
           <ReadOnly label="Birthday" value={profile.birthday} />
           <ReadOnly label="Passport number" value={profile.passportNumberMasked ?? 'Not provided'} />

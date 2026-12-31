@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resetProfileMocks } from '../../../mocks/handlers/profile'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
+import { useAuthStore } from '../../../shared/state/authStore'
 import { ProfileForm } from './ProfileForm'
 
 // The profile form (#87, wireframe §04) through UI → useProfile → profileService → the MSW mocks.
@@ -11,6 +12,7 @@ import { ProfileForm } from './ProfileForm'
 // (PR #97 review).
 
 const ME = `${API_BASE_URL}${API_PATHS.customers.me}`
+const REFRESH = `${API_BASE_URL}${API_PATHS.auth.refresh}`
 const phoneNumber = () => screen.getByLabelText('Phone number')
 const profileWith = ({ number = '912345678', country = 'VN' } = {}) => ({
   email: 'liv.parker@example.com',
@@ -30,6 +32,7 @@ describe('ProfileForm', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', 'http://localhost:3000/')
     resetProfileMocks()
+    useAuthStore.getState().clearSession()
   })
   afterEach(cleanup)
 
@@ -162,5 +165,79 @@ describe('ProfileForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('Profile saved')).toBeTruthy()
     expect(sent[1]).toEqual({ phone: { callingCode: '+84', number: '912345699' } })
+  })
+
+  // Minh's review of 30 Dec on PR #197.
+  it('keeps the fields locked while the save is not known, so a reload cannot drop what is typed', async () => {
+    let gets = 0
+    server.use(
+      http.put(ME, () => HttpResponse.error()),
+      http.get(ME, () => {
+        gets += 1
+        return gets === 2 ? HttpResponse.error() : HttpResponse.json(profileWith())
+      }),
+    )
+    render(<ProfileForm />)
+    await screen.findByDisplayValue('912345678')
+    fireEvent.change(await screen.findByLabelText('Country of residence'), { target: { value: 'AU' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText(/We can't tell if your change was saved/)).toBeTruthy()
+
+    expect(phoneNumber().disabled).toBe(true)
+    expect(screen.getByLabelText('Country of residence').disabled).toBe(true)
+    fireEvent.change(phoneNumber(), { target: { value: '912345699' } }) // refused by the hook as well
+    expect(phoneNumber().value).toBe('912345678')
+    expect(screen.getByRole('button', { name: 'Reload profile' }).disabled).toBe(false)
+  })
+
+  it('does nothing with a late answer once the page is closed or another account signed in', async () => {
+    let gets = 0
+    let release
+    server.use(
+      http.put(ME, async () => {
+        await new Promise((resolve) => (release = resolve))
+        return HttpResponse.error()
+      }),
+      http.get(ME, () => {
+        gets += 1
+        return HttpResponse.json(profileWith())
+      }),
+    )
+    const { unmount } = render(<ProfileForm />)
+    await screen.findByDisplayValue('912345678')
+    fireEvent.change(phoneNumber(), { target: { value: '912345699' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+
+    unmount()
+    useAuthStore.getState().setSession({ accessToken: 'other', role: 'CUSTOMER' })
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(gets).toBe(1) // only the first load: no read for a page that is gone
+  })
+
+  it('says "try again" without a read when the save was refused because its sign-in could not be renewed', async () => {
+    useAuthStore.getState().setSession({ accessToken: 'expired', role: 'CUSTOMER' })
+    let gets = 0
+    let puts = 0
+    let refreshes = 0
+    server.use(
+      http.get(ME, () => {
+        gets += 1
+        return HttpResponse.json(profileWith())
+      }),
+      http.put(ME, () => {
+        puts += 1
+        return HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired.' }, { status: 401 })
+      }),
+      http.post(REFRESH, () => {
+        refreshes += 1
+        return HttpResponse.json({ code: 'AUTH_DEPENDENCY_UNAVAILABLE', message: 'Try later.' }, { status: 503 })
+      }),
+    )
+    await changePhoneTo('912345699')
+    expect(await screen.findByText("Can't save right now. Try again.")).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(false)
+    expect({ gets, puts, refreshes }).toEqual({ gets: 1, puts: 1, refreshes: 1 })
   })
 })

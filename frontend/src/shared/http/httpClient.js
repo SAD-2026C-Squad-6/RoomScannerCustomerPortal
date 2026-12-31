@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { API_BASE_URL } from '../config/apiPaths'
 import { useAuthStore } from '../state/authStore'
-import { toApiError } from './ApiError'
+import { ApiError, toApiError } from './ApiError'
 import { loadCsrf, refreshOnce, StaleSessionError } from './session'
 
 // HTTP library (FE-S03): the only place that talks HTTP to the backend.
@@ -73,7 +73,10 @@ axiosInstance.interceptors.response.use(
       return axiosInstance(original)
     } catch (refreshError) {
       // A stale session keeps the original 401; a failed refresh reports its own error (e.g. 503, not 401).
-      return Promise.reject(refreshError instanceof StaleSessionError ? apiError : toApiError(refreshError))
+      // Either way the request itself was refused with its 401, so it changed nothing.
+      if (refreshError instanceof StaleSessionError) return Promise.reject(apiError)
+      const failure = toApiError(refreshError)
+      return Promise.reject(new ApiError({ ...failure, message: failure.message, notApplied: true }))
     }
   },
 )

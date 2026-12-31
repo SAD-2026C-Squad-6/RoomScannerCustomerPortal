@@ -2,7 +2,7 @@ import { CallingCodeSelect } from '../CallingCodeSelect/CallingCodeSelect'
 import { FormField } from '../FormField/FormField'
 
 // Common UI (FE-M01): country calling code + number. `value` is the contract's { callingCode, number }.
-export function PhoneInput({ value, onChange, error }) {
+export function PhoneInput({ value, onChange, error, disabled = false }) {
   return (
     <FormField label="Phone number" error={error}>
       {(field) => (
@@ -14,6 +14,7 @@ export function PhoneInput({ value, onChange, error }) {
               // A fixed width: a long name ("British Indian Ocean Territory +246") must not push the number field away.
               className="min-h-11 w-full shrink-0 truncate rounded-lg border border-slate-300 bg-white px-2 text-gray-900 @sm:w-56"
               value={value.callingCode}
+              disabled={disabled}
               onChange={(callingCode) => onChange({ ...value, callingCode })}
             />
             <input
@@ -21,6 +22,7 @@ export function PhoneInput({ value, onChange, error }) {
               type="tel"
               autoComplete="tel-national"
               value={value.number}
+              disabled={disabled}
               onChange={(e) => onChange({ ...value, number: e.target.value.trim() })}
             />
           </div>
