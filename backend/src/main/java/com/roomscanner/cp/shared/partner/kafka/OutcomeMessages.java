@@ -69,6 +69,9 @@ class OutcomeMessages {
             log.warn("Ignored a message about a booking outcome: {}", e.getMessage()); // no envelope to answer to
             return;
         }
+        if (isAnswer(message)) {
+            return;
+        }
         String answer;
         try {
             answer = transaction.execute(open -> apply(news.topic(), message, open));
@@ -85,6 +88,15 @@ class OutcomeMessages {
                 log.warn("The answer to PP's message {} could not be sent; PP will ask again", message.messageId());
             }
         });
+    }
+
+    /** News is a request. An answer, which has {@code ok}, must not use up the {@code outcomeId} of the real news. */
+    private static boolean isAnswer(PartnerMessage message) {
+        if (message.ok() == null) {
+            return false;
+        }
+        log.warn("Ignored PP's message {}: it is an answer, not news about a booking", message.messageId());
+        return true;
     }
 
     private String apply(String topic, PartnerMessage message, TransactionStatus open) {

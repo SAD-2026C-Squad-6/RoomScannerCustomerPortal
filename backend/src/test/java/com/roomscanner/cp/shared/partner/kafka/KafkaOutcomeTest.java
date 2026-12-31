@@ -374,6 +374,30 @@ class KafkaOutcomeTest {
         assertThat(dataOf(team11.tell(rightTopic, operation, news))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
     }
 
+    /** News is a request, so it has no ok. An answer must not use up the id of the real news (Minh, 30 Dec). */
+    @ParameterizedTest
+    @CsvSource({"booking.outcome, booking.outcome.record", "payout.status, payout.status.record"})
+    void anAnswerIsNoNewsAndDoesNotTakeItsId(String topic, String operation) {
+        doReturn(true).when(outcomes).booking(any());
+        doReturn(true).when(outcomes).payout(any());
+        String news = topic.startsWith("booking") ? CONFIRMED.formatted(outcomeId) : """
+                {"outcomeId":"%s","bookingRef":null,"cpOrderId":"%s","version":2,"originalPaymentRef":"p",
+                 "returnPayout":{"payoutRef":null,"status":"PENDING","amount":{"amount":12600,"currency":"USD"},
+                                 "failureReason":null},"occurredAt":"2027-03-21T09:00:00Z"}""".formatted(outcomeId, EXAMPLE);
+        String answer = """
+                {"schemaVersion":"1.0","messageId":"%s","correlationId":"c","operation":"%s","source":"sea:pp",
+                 "target":"sea:cp","sentAt":"2027-01-10T09:00:01Z","ok":%s,"data":%s,"error":%s}""";
+
+        team11.raw(topic, answer.formatted("yes", operation, true, news.replace("\"version\":2", "\"version\":3"), null));
+        team11.raw(topic, answer.formatted("no", operation, false, null,
+                "{\"code\":\"NOT_FOUND\",\"message\":\"\",\"details\":[]}"));
+
+        assertThat(dataOf(team11.tell(topic, operation, news))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
+        assertThat(team11.answers).as("nobody waits for an answer to an answer").hasSize(1);
+        assertThat(jdbc.sql("SELECT source_event_id FROM inbox_message").query(String.class).list())
+                .containsExactly("outcome:" + outcomeId);
+    }
+
     /** What the booking module finds wrong is answered the same way, and a corrected message may use the same id. */
     @Test
     void newsThatDoesNotFitTheOrderIsSetAsideAndCanBeCorrected() {
