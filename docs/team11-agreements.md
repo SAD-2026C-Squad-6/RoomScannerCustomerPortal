@@ -1,6 +1,6 @@
 # What Team 11 and Team 12 agreed
 
-**Updated:** 30 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+**Updated:** 31 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
 
 This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec, our replies of 24 Dec and your answers of
 28 and 30 Dec, in one place. You don't need those files any more.
@@ -230,7 +230,7 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-This is everything we still need from you, in one list (30 Dec). What you already answered is in [part 11](#11-answered).
+This is everything we still need from you, in one list (31 Dec). What you already answered is in [part 11](#11-answered).
 
 ### Please answer
 
@@ -282,6 +282,8 @@ All three questions are about your Booking service. You are already checking que
   - Brisbane, Gold Coast and Cairns: `Australia/Brisbane`
   - Melbourne, Perth, Adelaide, Hobart and Darwin: `Australia/` and the name of the city
 - **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
+- **Booking outcomes and payouts are requests:** `booking.outcome.record` and `payout.status.record` have no `ok` and no `error`. If `ok` is
+  `true` or `false`, we ignore the message and send no answer.
 - **A failed payout says why:** when `status` is `FAILED`, `failureReason` is never `null` or empty, in the payout message and in your answer
   to a cancellation. Without the reason we can't use the message. `SUCCEEDED` always has a `payoutRef`, and `failureReason` is `null`
   unless the status is `FAILED`.
