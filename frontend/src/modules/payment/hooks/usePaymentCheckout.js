@@ -36,6 +36,9 @@ const inProgress = (what) => ({ message: `A ${what} is already in progress. Try 
 const start = (orderId, key) =>
   orderId ? paymentCheckoutService.startBooking(orderId, key) : paymentCheckoutService.startPremium(key)
 
+const startedNothing = (error) =>
+  (error.status >= 400 && error.status < 500) || error.code === 'AUTH_DEPENDENCY_UNAVAILABLE'
+
 // Starts the attempt. If an earlier one can still be paid, the backend refuses the new key: go on with the old one.
 async function startAttempt(orderId, isSameAttempt) {
   const purchase = orderId ?? PREMIUM
@@ -45,8 +48,10 @@ async function startAttempt(orderId, isSameAttempt) {
   try {
     return await start(orderId, key)
   } catch (error) {
-    // A 4xx means that this key started nothing, so the key from before counts again (if there was one).
-    if (error.status >= 400 && error.status < 500 && key !== oldKey) {
+    // A 4xx means that this key started nothing, so the key from before counts again (if there was one). So does
+    // 503 AUTH_DEPENDENCY_UNAVAILABLE: the sign-in service was busy and the request was refused before anything began.
+    // Any other 5xx or a lost answer keeps the new key: that payment may have started.
+    if (startedNothing(error) && key !== oldKey) {
       if (oldKey) paymentAttempt.save(purchase, oldKey)
       else paymentAttempt.forget(purchase)
       if (error.code === 'PAYMENT_IN_PROGRESS' && oldKey) return start(orderId, oldKey)
