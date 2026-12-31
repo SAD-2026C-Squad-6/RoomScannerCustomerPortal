@@ -10,7 +10,7 @@ export function CheckEmailPanel({ email }) {
     <AuthShell eyebrow="One more step" title="Check your email">
       <p role="status" className="m-0">We sent an activation link to <strong>{email}</strong>. It works for 24 hours.</p>
       <p className="m-0 text-sm text-gray-600">No email? Check your spam folder, or ask for a new link.</p>
-      <ResendActivation email={email} fixedEmail notBefore={60} />
+      <ResendActivation email={email} fixedEmail />
       <Link to={ROUTES.login} className="font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">Back to sign in</Link>
     </AuthShell>
   )

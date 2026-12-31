@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '../../../shared/state/authStore'
-import { resetResendWaits } from '../hooks/useResendActivation'
+import { resetResendWaits, startResendWait } from '../hooks/useResendActivation'
 import { LoginForm } from './LoginForm'
 
 // Goes through all three layers: LoginForm (UI) → useLogin (hook) → authService (service)
@@ -109,6 +109,15 @@ describe('LoginForm', () => {
       expect(screen.getByLabelText('Email for the activation link')).toBeTruthy() // not taken away while signing in
       await screen.findByRole('button', { name: 'Sign in' })
       expect(resendButton().textContent).toBe('Send again in 60s')
+      expect(resendButton().disabled).toBe(true)
+    })
+
+    it('keeps the first minute after registering when the customer goes back to sign in', async () => {
+      startResendWait('Pending@Example.com ') // what a successful registration records
+      renderLogin()
+      submit('pending@example.com', 'Str0ng!pass')
+      await screen.findByLabelText('Email for the activation link')
+      expect(resendButton().textContent).toMatch(/^Send again in (60|59)s$/)
       expect(resendButton().disabled).toBe(true)
     })
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { authService } from '../services/authService'
 import { formErrors, PHONE_TAKEN, serverErrors } from '../utils/accountRules'
+import { startResendWait } from './useResendActivation'
 import { waitFor } from './useSecondsLeft'
 
 // Hook layer (FE-L03): checks the form, creates the account and maps the errors to the fields (#44 §3).
@@ -26,6 +27,8 @@ export function useRegister() {
     setIsSubmitting(true)
     try {
       await authService.register({ ...form, passportNumber: form.passportNumber.trim() || null })
+      // The backend counts the first minute for a new link from here, wherever the customer goes next.
+      startResendWait(form.email)
       setSentTo(form.email)
     } catch (error) {
       if (error.code === 'VALIDATION_FAILED') setErrors(serverErrors(error.details))

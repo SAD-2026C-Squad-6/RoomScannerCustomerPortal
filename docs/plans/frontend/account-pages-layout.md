@@ -240,6 +240,12 @@ account, the first minute counted from the registration.
 sign-in, a new address) never ends them early:
 - after a `429`, every address waits: the limit counts per browser, not per account;
 - after a `202`, only that address waits its minute (the backend may answer `202` again in that minute without sending).
+- after **registering**, that address waits its first minute too (`useRegister` records it), also when the customer goes
+  **Back to sign in** and is told the account is not activated.
+
+The remaining time is counted from the clock when the form opens, so a wait that ended while the form was away shows
+as over at once. An answer (sent, refused email, error) is shown only while the field holds the address it was for;
+another address in the field shows none, and the `429` wait stays for every address.
 
 On the sign-in page the form gets the address that was **submitted** with the refused sign-in, not what is in the field
 later. It stays during the next sign-in, and is only replaced when another address is refused.

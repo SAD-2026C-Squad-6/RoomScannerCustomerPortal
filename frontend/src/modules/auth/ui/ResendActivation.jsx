@@ -8,13 +8,11 @@ import { useSecondsLeft } from '../hooks/useSecondsLeft'
 // form, never inside one.
 //   email       the email to start with ('' when unknown)
 //   fixedEmail  true when the email is known for sure (right after registering): no field, only the button
-//   notBefore   seconds before the first press (60 after registering, contract: the first minute counts from there)
 
-export function ResendActivation({ email: initialEmail = '', fixedEmail = false, notBefore = 0 }) {
+export function ResendActivation({ email: initialEmail = '', fixedEmail = false }) {
   const [email, setEmail] = useState(initialEmail)
-  const { send, status, errorMessage, emailError, wait } = useResendActivation({ email, notBefore })
+  const { send, status, isSending, errorMessage, emailError, wait } = useResendActivation({ email })
   const secondsLeft = useSecondsLeft(wait ?? undefined)
-  const isSending = status === 'sending'
 
   const handleSubmit = (event) => {
     event.preventDefault()
