@@ -85,6 +85,8 @@ is asked.
   PostgreSQL's `char_length`). No text has a zero character (`U+0000`).
 - **If a field breaks this rule:** in the envelope, CP drops the message without an answer, because it can't trust the IDs
   it would answer with. In `data` of a booking outcome or a payout status, CP answers `INVALID_REQUEST`.
+- **`ok` belongs only in a response.** A rating request, a booking outcome and a payout status are requests. CP drops one that has
+  `ok: true` or `ok: false`, without an answer.
 
 ## 3. Resends and repeats
 
