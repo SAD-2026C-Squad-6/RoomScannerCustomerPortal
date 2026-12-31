@@ -67,13 +67,14 @@ describe('useNotifications', () => {
 
   it('adds the next page, and keeps the notices when that page fails', async () => {
     let isDown = true
+    const notice = (notificationId, hour) => ({ notificationId, readAt: null, createdAt: `2026-12-12T${hour}:00:00Z` })
     server.use(
       http.get('*/api/notifications', ({ request }) => {
         const params = new URL(request.url).searchParams
         if (params.has('unreadOnly')) return HttpResponse.json({ items: [], nextCursor: null, total: 2 })
-        if (!params.has('cursor')) return HttpResponse.json({ items: [{ notificationId: 'n1', readAt: null }], nextCursor: 'page-2', total: 2 })
+        if (!params.has('cursor')) return HttpResponse.json({ items: [notice('n1', 12)], nextCursor: 'page-2', total: 2 })
         if (isDown) return HttpResponse.error()
-        return HttpResponse.json({ items: [{ notificationId: 'n2', readAt: null }], nextCursor: null, total: 2 })
+        return HttpResponse.json({ items: [notice('n2', 11)], nextCursor: null, total: 2 })
       }),
     )
     const hook = await openInbox()

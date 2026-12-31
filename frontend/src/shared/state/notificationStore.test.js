@@ -65,6 +65,20 @@ describe('notificationStore', () => {
     expect(unreadCount).toBe(2) // the late one was already read
   })
 
+  it('sorts notices of the same millisecond like the inbox (9a): by microseconds, then by notificationId', () => {
+    const { clear, addPushed, merge } = useNotificationStore.getState()
+    const notice = (notificationId, time) => ({ notificationId, readAt: null, createdAt: `2026-12-12T10:00:00${time}Z` })
+    const ids = () => useNotificationStore.getState().items.map((n) => n.notificationId)
+    clear()
+    addPushed(notice('02', '.123456'))
+    addPushed(notice('01', '.123456'))
+    addPushed(notice('00', '.123457'))
+    addPushed(notice('09', '.123'))
+    expect(ids()).toEqual(['00', '02', '01', '09'])
+    merge([notice('03', '.123456')])
+    expect(ids()).toEqual(['00', '03', '02', '01', '09'])
+  })
+
   it('merges the read time: a read notice stays read, and one read in another tab becomes read', () => {
     useNotificationStore.getState().merge([
       { notificationId: 'n1', readAt: '2026-12-12T09:00:00Z' },

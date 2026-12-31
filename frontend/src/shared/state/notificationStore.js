@@ -7,7 +7,11 @@ import { resetOnSessionChange } from './resetOnSessionChange'
 //
 // Items keep the contract's Notification shape (Internal §9): `readAt` is a date-time, or null while unread.
 const isUnread = (notification) => notification.readAt == null
-const newestFirst = (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+// The same order as the inbox (9a): createdAt, then notificationId. Date.parse only knows milliseconds, the backend sends
+// microseconds, so the digits after the second are compared too.
+const orderInSecond = (n) => `${(/\.(\d+)/.exec(n.createdAt)?.[1] ?? '').padEnd(9, '0')} ${n.notificationId}`
+const newestFirst = (a, b) =>
+  Date.parse(b.createdAt) - Date.parse(a.createdAt) || (orderInSecond(a) < orderInSecond(b) ? 1 : -1)
 
 // Once we know that a notice was read, it stays read: an answer or a live notice from before that moment may still say
 // "unread". The times are kept apart from the list, because a read notice can leave the list (Unread) and come back.
