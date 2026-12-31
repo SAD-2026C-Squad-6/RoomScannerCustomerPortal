@@ -66,6 +66,9 @@ class OutcomeMessages {
         try {
             message = messages.read(news.value());
         } catch (FieldTwiceException e) {
+            if (isAnswer(e.envelope())) {
+                return;
+            }
             UnfitOutcomeException problem = new UnfitOutcomeException(e.field(), "is there twice");
             inbox.setAsideAsItCame(e.envelope().messageId(), news.value(), problem.getMessage());
             answer(e.envelope(), refusal(e.envelope(), problem));

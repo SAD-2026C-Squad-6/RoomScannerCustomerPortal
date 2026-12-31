@@ -391,6 +391,8 @@ class KafkaOutcomeTest {
         team11.raw(topic, answer.formatted("yes", operation, true, news.replace("\"version\":2", "\"version\":3"), null));
         team11.raw(topic, answer.formatted("no", operation, false, null,
                 "{\"code\":\"NOT_FOUND\",\"message\":\"\",\"details\":[]}"));
+        team11.raw(topic, answer.formatted("twice", operation, true,
+                news.replace("\"version\":2", "\"version\":2,\"version\":2"), null));
 
         assertThat(dataOf(team11.tell(topic, operation, news))).isEqualTo("{\"recorded\":true,\"duplicate\":false}");
         assertThat(team11.answers).as("nobody waits for an answer to an answer").hasSize(1);

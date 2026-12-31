@@ -10,6 +10,8 @@ import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -271,6 +273,25 @@ class RatingListenerTest {
         String refused = roundTrip("ctaken", "taken", twice);
         assertThat(json.readTree(refused).at("/error/details/0/field").asString()).isEqualTo("scope");
         assertThat(roundTrip("ctaken", "taken", twice)).isEqualTo(refused);
+        verify(ratings).getOverallRatings(List.of(provider));
+    }
+
+    /** A reply saved before #127 has no row for its IDs. It still counts, whatever comes first after the update (Minh, 30 Dec). */
+    @ParameterizedTest
+    @CsvSource({"another, cold, false", "cold, another-key, false", "another, cold, true", "cold, another-key, true"})
+    void aReplyFromBeforeTheUpdateStaysTheAnswer(String correlation, String key, boolean isTwice) throws Exception {
+        UUID provider = UUID.randomUUID();
+        String batch = BATCH.replace(ID.toString(), provider.toString());
+        when(ratings.getOverallRatings(List.of(provider))).thenReturn(List.of(new ProviderRatingDto(provider,
+                new RatingSummaryDto(null, 0))));
+        core.update("DELETE FROM inbox_message WHERE source_event_id LIKE 'rating%:old'");
+        String saved = roundTrip("cold", "old", batch);
+        assertThat(core.update("DELETE FROM inbox_message WHERE source_event_id = 'rating-ids:old'")).isOne();
+
+        String wrong = request("old", isTwice ? batch.replace("}", ",\"scope\":[\"OVERALL\"]}") : batch);
+        assertThat(send(key, wrong.replace("\"cold\"", "\"" + correlation + "\""))).contains("INVALID_REQUEST");
+
+        assertThat(roundTrip("cold", "old", batch)).isEqualTo(saved);
         verify(ratings).getOverallRatings(List.of(provider));
     }
 

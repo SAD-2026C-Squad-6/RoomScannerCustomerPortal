@@ -37,8 +37,12 @@ class RatingReplies {
     private record Saved(byte[] hash, String reply) {}
 
     Optional<String> first(PartnerMessage request, String key, Supplier<String> calculate) {
-        if (!hasItsFirstIds(request, key)) return Optional.empty();
-        return first("rating:" + request.messageId(), fingerprint(request, key, canonical(request.data())), calculate);
+        String id = "rating:" + request.messageId();
+        byte[] hash = fingerprint(request, key, canonical(request.data()));
+        // A saved answer decides alone: it knows its own IDs and key, and one from before #127 has no row for them.
+        var saved = find(id);
+        if (saved.isPresent()) return replay(saved.get(), hash);
+        return hasItsFirstIds(request, key) ? first(id, hash, calculate) : Optional.empty();
     }
 
     /**
@@ -73,7 +77,10 @@ class RatingReplies {
             if (inserted == 1) return Optional.of(reply);
             saved = find(id);
         }
-        var row = saved.orElseThrow();
+        return replay(saved.orElseThrow(), hash);
+    }
+
+    private static Optional<String> replay(Saved row, byte[] hash) {
         if (row.reply() == null) throw new IllegalStateException("Missing saved rating reply");
         return Arrays.equals(row.hash(), hash) ? Optional.of(row.reply()) : Optional.empty();
     }
