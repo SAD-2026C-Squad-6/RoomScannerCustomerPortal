@@ -92,7 +92,7 @@ One partition each until the interview. Automatic topic creation is off on your 
 | A read (city list, search, rooms, review check) | You run it again, with current prices and availability and the same `correlationId` |
 | A rating request | We send the saved first answer, also when it was an error |
 | A booking outcome or payout status | We answer `recorded: true, duplicate: true`. The first time it is `duplicate: false`. Both mean you can stop resending |
-| The same `messageId` with a different body | `INVALID_REQUEST`. The first one stays |
+| The same `messageId` with a different body | `INVALID_REQUEST`. The first one stays. One exception: correcting a rating request, see [part 10](#10-still-open) |
 | The same outcome ID with different data | `INVALID_REQUEST`. We keep the first one, and a person checks the new one |
 
 **Errors** always look like `{ code, message, details }`. `retryable` and `recoveryCpOrderId` are dropped.
@@ -241,8 +241,8 @@ All three questions are about your Booking service. You are already checking que
   Bookings still shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
   (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
 - **Question 5, the review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send
-  every field: `providerId`, `eligibleFrom`, `timeZone` and `checkedAt`? We check your answer with them. If one is missing, we
-  can't use the answer, and the customer sees an error instead of the reason.
+  every field: `bookingRef`, `customerId`, `providerId`, `eligibleFrom`, `timeZone`, `reason` and `checkedAt`? We check your answer
+  with them. If one is missing, we can't use the answer, and the customer sees an error instead of the reason.
 - **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
   there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
   answer `INVALID_REQUEST`, and the customer's booking doesn't change. **Added on 29 Dec:** the same for your answer to a
@@ -283,7 +283,8 @@ All three questions are about your Booking service. You are already checking que
   - Melbourne, Perth, Adelaide, Hobart and Darwin: `Australia/` and the name of the city
 - **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
 - **A failed payout says why:** when `status` is `FAILED`, `failureReason` is never `null` or empty, in the payout message and in your answer
-  to a cancellation. Without the reason we can't use the message.
+  to a cancellation. Without the reason we can't use the message. `SUCCEEDED` always has a `payoutRef`, and `failureReason` is `null`
+  unless the status is `FAILED`.
 
 ### New rules, please add them to your contract too
 
