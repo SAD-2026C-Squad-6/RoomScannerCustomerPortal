@@ -25,7 +25,6 @@ Everything else in this file is agreed. These points are marked **Open** where t
 | [`booking.eligibility.get`](#ep-review-eligibility) | Every field also when the answer is "not eligible" |
 | [`booking.outcome.record` and `payout.status.record`](#ep-booking-outcome) | Every field always there, `null` when empty |
 | [`booking.cancel`](#ep-booking-cancel) | `returnPayout` with all four fields in every ok reply, `null` when empty |
-| [`booking.cancel`](#ep-booking-cancel), booking already cancelled | PP's question, CP agrees: the reply shows the existing cancellation with its own `cancelledBy` and `version`, and nothing changes |
 | [`catalogue.search`](#ep-search), [`catalogue.provider.get`](#ep-provider-rooms) and [`event.notification`](#ep-event-suggestions) | A room whose price PP doesn't know at the moment is left out, never sent without a price or quantity |
 | [`catalogue.provider.get`](#ep-provider-rooms) | `premiumDiscount.effectiveUntil` as a date, without a time |
 
@@ -815,7 +814,7 @@ code as `rejectionReason`:
 
 **CP asks PP** · `pp.requests` → `pp.responses` · key `cpOrderId` · **SRS** CP-MONEY-M02, M03, U03 / PP-MONEY-M02, M03
 
-**Open:** `returnPayout` in every ok reply, and the reply for a booking that is already cancelled ([list](#open-points)).
+**Open:** `returnPayout` with all four fields in every ok reply ([list](#open-points)).
 
 Possible until the first stay day starts in the property's time zone; after that PP answers `CANCELLATION_CLOSED`. The
 cancellation and the return payout are reported **separately**: a cancelled booking can have a pending, failed or
@@ -825,6 +824,9 @@ successful payout. PP keeps both the original `paymentRef` and the `payoutRef`.
 Only `payoutRef` and `failureReason` can be `null`, and they are never left out (the same rule as in 7e). When `status` is
 `FAILED`, `failureReason` says why and is never `null` or empty. CP can't use a reply that breaks these rules: the
 cancellation stays open until PP sends the complete reply with the same `correlationId`.
+
+**A booking that is already cancelled:** PP answers with the existing cancellation, with its own `cancelledBy` and `version`, and
+nothing changes.
 
 **Schema**
 

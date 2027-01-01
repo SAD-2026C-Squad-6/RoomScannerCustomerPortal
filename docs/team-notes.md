@@ -257,7 +257,7 @@ line extended (13 Dec paging, the open list).
 ### Checks of 1 Jan
 
 - **Team 11's public code, compared with our contract** (Tài, 1 Jan, only read, their `dev`). It fits for the city list (20 IDs, names and time zones), the message format, the filter codes, the answer to the
-  review check (all eight fields), the booking outcome (all nine) and the answer to a cancellation (in their open pull request). Not compared yet: the event suggestion in detail and their rating request.
+  review check (all eight fields), the booking outcome (all nine) and the answer to a cancellation (on their `dev` since 1 Jan, 16:34). Not compared yet: the event suggestion in detail and their rating request.
 - [ ] **Tài, with the next message to Team 11:** the new points are in [part 10 of `team11-agreements.md`](team11-agreements.md#10-still-open): a room without a price, the end date of a discount, our username `sea-cp`, the topic
   `test.cp-pp`, and `KAFKA_PUBLIC_HOST`. The answer to their question about a booking that is already cancelled is there too; our code from #152 takes that answer as it is.
 - [ ] **What a joint test can show now:** the connection, cities, search, room list, ratings, event suggestions and the review check. **Not a whole booking:** their quote and booking answers aren't connected yet, and paying
