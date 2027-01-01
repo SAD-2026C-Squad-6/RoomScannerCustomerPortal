@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { byHand } from '../../../../shared/http/session'
 import { Button, ErrorBox } from '../../../../shared/ui'
 import { ReviewCard } from './ReviewCard'
 
@@ -41,7 +42,7 @@ export function AllReviews({ reviews, totalReviews, hasMore, isLoadingMore, erro
           </ul>
           {errorMessage && <ErrorBox message={errorMessage} onRetry={onLoadMore} />}
           {hasMore && !errorMessage && (
-            <Button variant="secondary" className="shrink-0" onClick={onLoadMore} disabled={isLoadingMore}>
+            <Button variant="secondary" className="shrink-0" onClick={byHand(onLoadMore)} disabled={isLoadingMore}>
               {isLoadingMore ? 'Loading more reviews…' : 'Load more reviews'}
             </Button>
           )}

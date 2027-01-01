@@ -11,6 +11,7 @@ import { paymentCheckoutService } from '../services/paymentCheckoutService'
 //
 //   pay()                        a new attempt, with a new key
 //   pay({ isSameAttempt: true }) the attempt that was already started: the same key opens the same Stripe page
+//   isAutomatic: true            the page starts it, not a button: a busy sign-in service is not asked again (contract §2)
 
 const PREMIUM = 'premium'
 
@@ -33,23 +34,25 @@ export function isSafeCheckoutUrl(checkoutUrl) {
 const UNREACHABLE = { message: "Can't reach the payment service. Try again.", action: 'retry' }
 const inProgress = (what) => ({ message: `A ${what} is already in progress. Try again in a few minutes.`, action: null })
 
-const start = (orderId, key) =>
-  orderId ? paymentCheckoutService.startBooking(orderId, key) : paymentCheckoutService.startPremium(key)
+const start = (orderId, key, isAutomatic) =>
+  orderId
+    ? paymentCheckoutService.startBooking(orderId, key, isAutomatic)
+    : paymentCheckoutService.startPremium(key, isAutomatic)
 
 // Starts the attempt. If an earlier one can still be paid, the backend refuses the new key: go on with the old one.
-async function startAttempt(orderId, isSameAttempt) {
+async function startAttempt(orderId, isSameAttempt, isAutomatic) {
   const purchase = orderId ?? PREMIUM
   const oldKey = paymentAttempt.read(purchase)
   const key = (isSameAttempt && oldKey) || crypto.randomUUID()
   paymentAttempt.save(purchase, key) // before the call: when the answer is lost, the same key must be sent again
   try {
-    return await start(orderId, key)
+    return await start(orderId, key, isAutomatic)
   } catch (error) {
     // A 4xx means that this key started nothing, so the key from before counts again (if there was one).
     if (error.status >= 400 && error.status < 500 && key !== oldKey) {
       if (oldKey) paymentAttempt.save(purchase, oldKey)
       else paymentAttempt.forget(purchase)
-      if (error.code === 'PAYMENT_IN_PROGRESS' && oldKey) return start(orderId, oldKey)
+      if (error.code === 'PAYMENT_IN_PROGRESS' && oldKey) return start(orderId, oldKey, isAutomatic)
     }
     // The old key belongs to another account that used this tab.
     if (error.status === 400) paymentAttempt.forget(purchase)
@@ -73,11 +76,11 @@ export function usePaymentCheckout(orderId) {
 
   const goToResult = () => navigate(orderId ? toPaymentResult(orderId) : ROUTES.premiumResult)
 
-  const pay = async ({ isSameAttempt = false } = {}) => {
+  const pay = async ({ isSameAttempt = false, isAutomatic = false } = {}) => {
     setIsStarting(true)
     setError(null)
     try {
-      const checkout = await startAttempt(orderId, isSameAttempt)
+      const checkout = await startAttempt(orderId, isSameAttempt, isAutomatic)
       if (!orderId) setSubscriptionId(checkout.subscriptionId)
       if (checkout.checkoutUrl && !isSafeCheckoutUrl(checkout.checkoutUrl)) {
         setIsStarting(false)

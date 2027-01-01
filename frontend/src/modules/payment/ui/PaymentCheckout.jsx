@@ -21,7 +21,7 @@ export function PaymentCheckout({ mode = 'booking', plan, isResuming = false }) 
   useEffect(() => {
     if (!isResuming || hasResumed.current) return
     hasResumed.current = true
-    pay({ isSameAttempt: true })
+    pay({ isSameAttempt: true, isAutomatic: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isResuming])
 

@@ -54,13 +54,13 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | UI | **Stepper**, **PriceSummary** | One − / + counter · the estimate, then the exact quote | BookingPanel |
 | UI | **BookingTable** | The three groups: Pending and Active, Not Reviewed, Past | MyBookingsPage |
 | UI | **BookingCard** | One booking with the actions of its group | BookingTable |
-| UI | **BookingDetail** | Details modal | BookingCard |
+| UI | **BookingDetail** | Details modal; **Try again** when the booking can't be loaded | BookingCard |
 | Hook | **useBookingForm** | Form values and input rules; no API call | BookingPanel |
 | Hook | **useBookingQuote** | Requests the quote; **writes the booking draft** | BookingPanel |
 | Hook | **useCountdown** | Seconds left of the price hold | BookingPanel |
-| Hook | **useMyBookings** | Loads the groups; will reload on a booking notification once live notices are merged (#130, PR #171) | BookingTable |
+| Hook | **useMyBookings** | Loads the groups, and again when a booking notice arrives | BookingTable |
 | Hook | **useCancelBooking** | Sends the cancellation, keeps the exact error | BookingCard |
-| Hook | **useBookingDetails** | Loads one booking | BookingDetail |
+| Hook | **useBookingDetails** | Loads one booking, and again when a notice about it arrives | BookingDetail |
 | Service | **bookingQuoteService** | `POST /orders` | useBookingQuote |
 | Service | **myBookingsService** | `GET /bookings/me` | useMyBookings |
 | Service | **bookingCancelService** | `POST /orders/{orderId}/cancel` | useCancelBooking |

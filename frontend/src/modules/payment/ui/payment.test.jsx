@@ -5,12 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOCK_ORDER_IDS, resetPaymentMocks } from '../../../mocks/handlers/payment'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL } from '../../../shared/config/apiPaths'
+import { httpClient } from '../../../shared/http/httpClient'
+import { useAuthStore } from '../../../shared/state/authStore'
 import { useBookingDraftStore } from '../../../shared/state/bookingDraftStore'
 import { PaymentCheckout, PaymentResult } from '..'
 import { paymentCheckoutService } from '../services/paymentCheckoutService'
 
 // The booking payment (#43 §3 – §4): UI → hook → service → the MSW mocks. Only the trip to Stripe is replaced.
 
+const PLAN = { name: 'Premium membership', price: { amount: 10000, currency: 'USD' }, priceLabel: '$100 / year', validityMonths: 12 }
 const ROOM_LINK = '/providers/p/rooms/r?cityId=AU-SYD'
 const draftOf = (orderId) => ({
   orderId, providerName: 'Harborview Hostel', roomName: 'Single/Twin Bed', checkIn: '2099-01-15', checkOut: '2099-01-18',
@@ -142,6 +145,71 @@ describe('PaymentCheckout', () => {
     press('Pay with Stripe')
     await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledTimes(2))
     expect(keyOf(MOCK_ORDER_IDS.success)).toBe(key)
+  })
+})
+
+// The page that starts the Premium payment by itself (?resume=true) is not the customer trying again (contract §2).
+describe.each([
+  [503, 'AUTH_DEPENDENCY_UNAVAILABLE', {}],
+  [429, 'AUTH_RATE_LIMITED', { 'Retry-After': '1' }],
+])('PaymentCheckout for Premium, after the service for a new token was busy (%i)', (status, code, headers) => {
+  const expired = () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired' }, { status: 401 })
+  let refreshCalls
+  let purchases
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }) // only the clock: answers still come in real time
+    refreshCalls = 0
+    purchases = 0
+    server.use(
+      http.get(`${API_BASE_URL}/private`, expired),
+      http.post(`${API_BASE_URL}/subscriptions`, () => {
+        purchases += 1
+        return expired()
+      }),
+      http.post(`${API_BASE_URL}/auth/refresh`, () => {
+        refreshCalls += 1
+        return HttpResponse.json({ code, message: 'Busy' }, { status, headers })
+      }),
+    )
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    await expect(httpClient.get('/private')).rejects.toMatchObject({ status })
+    vi.setSystemTime(Date.now() + 2_000) // Retry-After is over
+    expect(refreshCalls).toBe(1)
+  })
+  afterEach(() => useAuthStore.getState().clearSession())
+
+  const checkout = (isResuming) => <PaymentCheckout mode="premium" plan={PLAN} isResuming={isResuming} />
+  const open = (initialEntries, initialIndex) => {
+    const router = createMemoryRouter(
+      [
+        { path: '/premium/checkout', element: checkout(false) },
+        { path: '/premium/resume', element: checkout(true) },
+        { path: '/other', element: <p>Another page</p> },
+      ],
+      { initialEntries, initialIndex },
+    )
+    render(<RouterProvider router={router} />)
+    return router
+  }
+
+  it('does not ask again when going back resumes the payment, but does for "Try again"', async () => {
+    const router = open(['/premium/resume', '/other'], 1)
+    await act(() => router.navigate(-1))
+    expect((await screen.findByRole('alert')).textContent).toContain("Can't reach the payment service")
+    expect(purchases).toBe(1)
+    expect(refreshCalls).toBe(1)
+    press('Try again')
+    await vi.waitFor(() => expect(refreshCalls).toBe(2))
+    expect(purchases).toBe(2)
+  })
+
+  it('asks once more for "Pay with Stripe"', async () => {
+    open(['/premium/checkout'])
+    press('Pay with Stripe')
+    await screen.findByRole('alert')
+    expect(purchases).toBe(1)
+    expect(refreshCalls).toBe(2)
   })
 })
 

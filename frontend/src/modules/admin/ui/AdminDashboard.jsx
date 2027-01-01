@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { byHand } from '../../../shared/http/session'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
 import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useAdminEvents } from '../hooks/useAdminEvents'
@@ -82,7 +83,7 @@ export function AdminDashboard() {
           </ul>
           {list.errorMessage && <p role="alert" className="m-0 text-center text-danger">{list.errorMessage}</p>}
           {list.hasMore && (
-            <Button variant="secondary" className="self-center" onClick={list.loadMore} disabled={list.isLoadingMore}>
+            <Button variant="secondary" className="self-center" onClick={byHand(list.loadMore)} disabled={list.isLoadingMore}>
               {list.isLoadingMore ? 'Loading more events…' : 'Load more'}
             </Button>
           )}

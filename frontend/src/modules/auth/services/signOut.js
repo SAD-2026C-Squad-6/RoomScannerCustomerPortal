@@ -1,4 +1,6 @@
-import { inSessionQueue, loadCsrf, refreshNow, refreshOutcome, StaleSessionError } from '../../../shared/http/session'
+import {
+  inSessionQueue, loadCsrf, refreshNow, refreshOutcome, refusalToRetry, StaleSessionError,
+} from '../../../shared/http/session'
 import { useAuthStore } from '../../../shared/state/authStore'
 import { authService } from './authService'
 
@@ -9,11 +11,12 @@ import { authService } from './authService'
 export async function signOut(target = null) {
   const { generation, signOut: before, signOutWait, setSignOut } = useAuthStore.getState()
   if (before === 'working' || signOutWait?.until > Date.now()) return false
+  const retryOf = refusalToRetry() // read at the click, before waiting in the queue
   const destination = target === 'google' ? 'google' : null
   setSignOut('working', destination) // the layout hides the customer's data from here on
   const { outcome, retryAfterSeconds } = await inSessionQueue(async () => {
     if (before === 'retry') await loadCsrf().catch(() => {}) // the failed try may have used up the CSRF cookie
-    const result = await tryLogout(generation)
+    const result = await tryLogout(generation, retryOf)
     // Finish this cookie write before the Google result page can start its own CSRF bootstrap.
     if (result.outcome === 'done') await loadCsrf().catch(() => {})
     return result
@@ -27,7 +30,7 @@ export async function signOut(target = null) {
   return true
 }
 
-async function tryLogout(generation) {
+async function tryLogout(generation, retryOf) {
   try {
     await authService.logout()
     return { outcome: 'done' }
@@ -36,8 +39,9 @@ async function tryLogout(generation) {
   }
 
   // Only an expired access token may refresh, once, and then log out once more with the new token.
+  // Not when the service was just busy: the customer can try again when the wait is over (retryOf).
   try {
-    await refreshNow(generation)
+    await refreshNow(generation, retryOf)
   } catch (error) {
     if (error instanceof StaleSessionError) return { outcome: 'signInAgain' }
     const outcome = refreshOutcome(error)

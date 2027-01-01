@@ -2,7 +2,7 @@ import axios from 'axios'
 import { API_BASE_URL } from '../config/apiPaths'
 import { useAuthStore } from '../state/authStore'
 import { toApiError } from './ApiError'
-import { loadCsrf, refreshOnce, StaleSessionError } from './session'
+import { loadCsrf, refreshOnce, refusalToRetryNow, StaleSessionError } from './session'
 
 // HTTP library (FE-S03): the only place that talks HTTP to the backend.
 // - adds 'Authorization: Bearer <token>' to every request;
@@ -25,6 +25,7 @@ axiosInstance.interceptors.request.use((config) => {
   if (accessToken && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${accessToken}`
     config._generation = generation // the session this request was sent for
+    config._retryOf = refusalToRetryNow(config) // sent by hand: may ask a busy service for a new token once more
   }
   return config
 })
@@ -67,7 +68,7 @@ axiosInstance.interceptors.response.use(
 
     original._retried = true
     try {
-      const accessToken = await refreshOnce(generation)
+      const accessToken = await refreshOnce(generation, original._retryOf)
       if (!isCurrent(generation)) throw new StaleSessionError()
       original.headers.Authorization = `Bearer ${accessToken}`
       return axiosInstance(original)
@@ -79,7 +80,7 @@ axiosInstance.interceptors.response.use(
 )
 
 // Every method returns the response body. `options` takes axios options such as
-// headers (e.g. Idempotency-Key) and params (query string).
+// headers (e.g. Idempotency-Key) and params (query string), and isAutomatic (see refusalToRetryNow in session.js).
 export const httpClient = {
   get: (url, options) => axiosInstance.get(url, options).then((r) => r.data),
   post: (url, body, options) => axiosInstance.post(url, body, options).then((r) => r.data),

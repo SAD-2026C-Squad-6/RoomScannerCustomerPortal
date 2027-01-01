@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { byHand } from '../../../../shared/http/session'
 import { Button } from '../../../../shared/ui'
 
 // Presentation only: the non-happy states of the results area (wireframe: loading more, empty state).
@@ -33,7 +34,7 @@ export function LoadMore({ onLoadMore, isLoading }) {
 
   return (
     <div ref={endOfList} className="mt-4 text-center">
-      <Button variant="secondary" onClick={onLoadMore} disabled={isLoading}>
+      <Button variant="secondary" onClick={byHand(onLoadMore)} disabled={isLoading}>
         {isLoading ? 'Loading more providers…' : 'Load more providers'}
       </Button>
     </div>

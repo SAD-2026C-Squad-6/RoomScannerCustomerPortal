@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { formatDateRange } from '../../../../shared/format/formatDate'
 import { formatMoney } from '../../../../shared/format/formatMoney'
-import { Button, Label } from '../../../../shared/ui'
+import { Button, ErrorBox, Label } from '../../../../shared/ui'
 import { useBookingDetails } from '../../hooks/useBookingDetails'
 import { paymentLabel, returnPayoutLabel, statusLabel } from '../../constants/BookingStatus'
 
@@ -18,7 +18,7 @@ function Row({ label, children }) {
 }
 
 export function BookingDetail({ orderId, canCancel, cancellation, onClose }) {
-  const { booking, status, errorMessage } = useBookingDetails(orderId)
+  const { booking, status, errorMessage, reload } = useBookingDetails(orderId)
 
   useEffect(() => {
     const onKey = (event) => event.key === 'Escape' && onClose()
@@ -43,8 +43,8 @@ export function BookingDetail({ orderId, canCancel, cancellation, onClose }) {
           Booking details
         </h2>
 
-        {status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading booking…</p>}
-        {status === 'error' && <p role="alert" className="m-0 text-danger">{errorMessage}</p>}
+        {status === 'loading' && !booking && <p role="status" className="m-0 text-gray-600">Loading booking…</p>}
+        {status === 'error' && <ErrorBox message={errorMessage} onRetry={reload} />}
         {booking && (
           <dl className="m-0 flex flex-col gap-2">
             <Row label="Hotel">{booking.providerName}</Row>

@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetAdminEventMocks } from '../../../mocks/handlers/adminEvents'
 import { EVENTS } from '../../../mocks/handlers/events'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL } from '../../../shared/config/apiPaths'
+import { useAuthStore } from '../../../shared/state/authStore'
 import { AdminDashboard } from './AdminDashboard'
 
 // Card #134: the admin page through all three layers (UI → hooks → adminEventService) against the MSW mocks of
@@ -175,5 +176,70 @@ describe('AdminDashboard (#134)', () => {
     await openPage()
     fireEvent.click(screen.getByRole('button', { name: 'New event' }))
     expect(await screen.findByText("The cities can't be loaded. Reload the page.")).toBeTruthy()
+  })
+})
+
+// The token has expired and the service for a new one is busy (Minh, PR #171).
+describe.each([
+  [503, 'AUTH_DEPENDENCY_UNAVAILABLE', {}],
+  [429, 'AUTH_RATE_LIMITED', { 'Retry-After': '1' }],
+])('Load more while the service for a new token is busy (%i)', (status, code, headers) => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] }) // only the clock: answers still come in real time
+    useAuthStore.getState().setSession({ accessToken: 'old-token', role: 'ADMIN' })
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    useAuthStore.getState().clearSession()
+  })
+
+  it('asks for a new token again when the admin clicks it again, and only then', async () => {
+    const event = (eventId, name) => ({
+      eventId, name, cityId: 'AU-SYD', location: 'Park', description: null, status: 'PUBLISHED', version: 1,
+      startsAt: '2030-01-02T10:00:00Z', endsAt: '2030-01-03T10:00:00Z',
+    })
+    let refreshCalls = 0
+    let isBusy = true
+    server.use(
+      http.get(url('/admin/events'), ({ request }) => {
+        if (!new URL(request.url).searchParams.get('cursor')) return HttpResponse.json({ items: [event('e1', 'First')], nextCursor: 'c2' })
+        if (request.headers.get('Authorization') === 'Bearer new-token') return HttpResponse.json({ items: [event('e2', 'Second')], nextCursor: null })
+        return HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 })
+      }),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        if (isBusy) return HttpResponse.json({ code, message: 'Busy' }, { status, headers })
+        return HttpResponse.json({ accessToken: 'new-token', user: { userId: 'a1', role: 'ADMIN' } })
+      }),
+    )
+    render(<AdminDashboard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+    await screen.findByRole('alert')
+    expect(refreshCalls).toBe(1)
+
+    vi.setSystemTime(Date.now() + 2_000) // Retry-After is over, and the service works again
+    isBusy = false
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+    expect(await screen.findByRole('article', { name: 'Second' })).toBeTruthy()
+    expect(refreshCalls).toBe(2)
+  })
+
+  it('opening the page does not ask again by itself', async () => {
+    let refreshCalls = 0
+    server.use(
+      http.get(url('/admin/events'), () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 })),
+      http.post(url('/auth/refresh'), () => {
+        refreshCalls += 1
+        return HttpResponse.json({ code, message: 'Busy' }, { status, headers })
+      }),
+    )
+    render(<AdminDashboard />)
+    await screen.findByRole('button', { name: 'Try again' })
+    cleanup()
+    vi.setSystemTime(Date.now() + 2_000)
+    render(<AdminDashboard />)
+    await screen.findByRole('button', { name: 'Try again' })
+    expect(refreshCalls).toBe(1)
   })
 })

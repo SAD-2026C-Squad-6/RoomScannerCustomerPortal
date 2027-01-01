@@ -1,68 +1,89 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
-import { notificationService } from '../services/notificationService'
+import { checkMembership } from './eventAccess'
+import { hasOldEvents, loadPage, noticesToShow } from './loadPage'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): the inbox, page by page (`nextCursor` → loadMore() adds the next page).
+//   onSync()  reads the membership again and gives back whether that worked. Called each time the first page is loaded;
+//             event notices only show after a check that worked. Must be the same function on every render.
 // view: 'all' | 'unread'   status: 'loading' | 'success' | 'error'
 // The notices are in the shared notificationStore, because the bell and My bookings use them too. Only what this page
 // needs alone (loading, error, cursor) is kept here.
 
 const INITIAL = { nextCursor: null, status: 'loading', errorMessage: null }
 
-// Puts a list in the store and leaves the number on the bell as it is.
-const showNotices = (items) => {
-  const { replaceAll, unreadCount } = useNotificationStore.getState()
-  replaceAll(items, unreadCount)
+// Puts a new list in the store and leaves the number on the bell as it is. `before` are the notices from when the list
+// was asked for: a live notice that came in since then may be missing in the answer, so it is kept. So is an event notice
+// that was taken away meanwhile and brought back by a newer answer.
+const showNewList = (page, before) => {
+  const { items: now, replaceAll, merge, unreadCount } = useNotificationStore.getState()
+  const isKept = (notice) => notice.kind === 'EVENT' && hasOldEvents(page)
+  const known = new Set(before.filter((notice) => !isKept(notice)).map((notice) => notice.notificationId))
+  replaceAll(noticesToShow(page), unreadCount)
+  merge(now.filter((notice) => !known.has(notice.notificationId)))
 }
 
-export function useNotifications({ view }) {
+export function useNotifications({ view, onSync }) {
   const items = useNotificationStore((store) => store.items)
   const [state, setState] = useState(INITIAL)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [reloadKey, setReloadKey] = useState(0) // bump to load the same list again ("Try again")
   const listId = useRef(0) // changes with every new list: a late answer for an older one is dropped
+  const { isSignedIn } = useSession()
+  const generation = useAuthStore((store) => store.generation) // changes when another customer signs in
 
   const getPage = useCallback(
-    (cursor) => notificationService.getNotifications({ unreadOnly: view === 'unread' }, { cursor }),
+    (cursor) => loadPage({ unreadOnly: view === 'unread' }, { cursor }),
     [view],
   )
 
-  // Another view starts a new list from the first page. The bell's number is asked again, so the two agree.
+  // Is an answer still for the list on screen? The session is read from the store, because it changes a moment before
+  // React starts the new list.
+  const isCurrent = useCallback(
+    (mine) => mine === listId.current && useAuthStore.getState().generation === generation,
+    [generation],
+  )
+
+  // Another view or another customer starts a new list from the first page. The bell's number is asked again, so the two
+  // agree.
   useEffect(() => {
     const mine = ++listId.current
     setState(INITIAL)
     setIsLoadingMore(false)
+    if (!isSignedIn) return undefined
     refreshUnreadCount()
-    getPage(null)
-      .then((page) => {
-        if (mine !== listId.current) return
-        showNotices(page.items)
+    const before = useNotificationStore.getState().items
+    Promise.all([getPage(null), checkMembership(onSync)])
+      .then(([page]) => {
+        if (!isCurrent(mine)) return
+        showNewList(page, before)
         setState({ ...INITIAL, nextCursor: page.nextCursor ?? null, status: 'success' })
       })
-      .catch((error) => mine === listId.current && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
+      .catch((error) => isCurrent(mine) && setState({ ...INITIAL, status: 'error', errorMessage: error.message }))
     return () => {
       listId.current += 1 // leaving the page: drop any answer still on its way
     }
-  }, [getPage, reloadKey])
+  }, [getPage, reloadKey, isCurrent, isSignedIn, onSync])
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), [])
 
   const loadMore = async () => {
-    if (!state.nextCursor || isLoadingMore) return
     const mine = listId.current
+    if (!state.nextCursor || isLoadingMore || !isCurrent(mine)) return
     setIsLoadingMore(true)
     setState((current) => ({ ...current, errorMessage: null }))
     try {
       const page = await getPage(state.nextCursor)
-      if (mine !== listId.current) return
-      showNotices([...useNotificationStore.getState().items, ...page.items])
+      if (!isCurrent(mine)) return
+      useNotificationStore.getState().merge(noticesToShow(page))
       setState((current) => ({ ...current, nextCursor: page.nextCursor ?? null }))
     } catch (error) {
       // The notices already on screen stay.
-      if (mine === listId.current) setState((current) => ({ ...current, errorMessage: error.message }))
+      if (isCurrent(mine)) setState((current) => ({ ...current, errorMessage: error.message }))
     } finally {
-      if (mine === listId.current) setIsLoadingMore(false)
+      if (isCurrent(mine)) setIsLoadingMore(false)
     }
   }
 
