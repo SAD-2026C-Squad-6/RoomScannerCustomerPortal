@@ -33,13 +33,13 @@ interview **Wed 13 Jan, 18:00**
 | Who | What, in this order | By | Part |
 |---|---|---|---|
 | **Ngọc Tài** | 1. Send Team 11 the open points and agree a new day for the joint test | now | [2](#2-team-11-and-the-joint-test) |
-| | 2. Read PR #222 (UX check 1); approve #192 after its fix | 2 Jan | [3](#3-open-prs-and-code) |
+| | 2. Read PR #222 (UX check 1) and Minh's result on #203; approve #192 after its fix | 2 Jan | [3](#3-open-prs-and-code) |
 | | 3. Small PR for the catalogue (a room without a price, Edward's three points) | 4 Jan | [3](#3-open-prs-and-code) |
 | | 4. Design files, backend (#207) | 4 Jan | [5](#5-design-files-and-documents) |
 | | 5. Minutes (#13), two stand-up records (#2), the next iteration on the board, the day of the retro | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 6. Tidy up the long documents, one at a time | – | [5](#5-design-files-and-documents) |
 | **Kiếm Minh** | 1. Check PR #197 after Edward's last fix | 2 Jan | [3](#3-open-prs-and-code) |
-| | 2. Full Docker run with wrong input and a service down (#203) | 4 Jan | [3](#3-open-prs-and-code) |
+| | 2. #203: the full Docker run is done; only the event suggestions are left, after #192 | 4 Jan | [3](#3-open-prs-and-code) |
 | | 3. Last pass of UX check 2 (#205), after #135 | 4 Jan | [4](#4-ux-checks) |
 | | 4. With Edward: confirm the joint browser check of the Google sign-in (#128) | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 5. With Tài: the joint test (#139) and the minutes (#13) | new day | [2](#2-team-11-and-the-joint-test) |
@@ -106,12 +106,16 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
   planned reminders.
 - **Tài, small clean-up PR:** old plan paths (`docs/backend/…` instead of `docs/plans/backend/…`) in 13 Java files, `infra/docker-compose.yml` and the fake Provider Portal; and more time for
   `KafkaPartnerClientTest.anAnswerThatComesAfterTheCustomerLeftClosesTheRequest`, which failed once on a busy machine.
-- **Minh (#203):** the full Docker run on fresh data, with wrong input and after each service was down.
+- **#203, backend check:** Minh's [full Docker run of 1 Jan](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/203#issuecomment-8279925196) passed: no 500 in 194 requests, and five services recovered after a stop. Left: the event
+  suggestions after #192 (Minh), and Tài reads the result.
 - **Edward (#31), two points on the CI:** after a `dev` → `main` merge the run on `main` skips all test jobs (set `base: ${{ github.ref }}`); and a missing `package.json` or `mvnw`
   skips its job instead of failing it.
 - **Edward, tests that are still missing** (#87, #86): `useAvatarUpload` with the file name, `useRegister`, a signed-in customer who opens `/login`, and a second customer on the
   payment page in the same tab. Also a comment that cookies and CSRF only work while `VITE_API_BASE_URL` is the same-origin `/api`.
 - **Edward, small:** the fake Provider Portal answers `NOT_FOUND` for an unknown city, Team 11 an empty list. No effect on us.
+- **Edward and Tài, searching for a hotel by name** ([Minh, #203](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/203#issuecomment-8279925196)): our fake Provider Portal and our stub only know room types, amenities and provider types in
+  the typed text, as the contract says, so "river" doesn't put Saigon River first. Team 11 also scores names (Minh read their query). In the joint test (#139), try a name and a second page; then decide
+  whether the contract and the fake get it too.
 
 **Decisions (Tài)**
 
@@ -131,8 +135,8 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 - **UX check 1 (#204, Nhật Anh):** [12 findings](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/204#issuecomment-8272255319), number 11 is fixed (PR #223), the other 11 are with Edward. Most important: pressing Enter twice on
   **Cancel event** cancels the event for good.
-- **UX check 2 (#205, Minh):** [retest of 31 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/205#issuecomment-8251953108). Still to do after #135: the three dialogs, a live notice, the timer of the price hold with a real
-  screen reader, and the last screenshots. The list is in [`ux-checks.md`](ui-ux/ux-checks.md).
+- **UX check 2 (#205, Minh):** [retest of 1 Jan](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/205#issuecomment-8279927272): loading, errors, ratings and live notices are fine at both sizes. Still to do after #135: the three
+  dialogs, one complete pass with the keyboard, a real screen reader, and the last screenshots. The list is in [`ux-checks.md`](ui-ux/ux-checks.md).
 - **Three dialogs (Edward with #135, Nhật Anh):** in All reviews, booking details and Delete review, Tab leaves the dialog, and after closing, the focus doesn't go back to the
   button that opened it. One shared headless dialog can fix all three.
 - **Headless components (#135, Edward; Nhật Anh reviews):** four parts: two common elements, and two business components that are headless themselves (FE-U01). Merged by
@@ -157,12 +161,11 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 **Documents to tidy up (Tài), one at a time, in this order.** Nothing is deleted: old text goes to `docs/archive/`.
 
-1. [`M2-progress-tracker.md`](M2-progress-tracker.md) (3,600): "Last updated" is one line of 2,500 characters, and part 6 repeats these notes.
-2. The joint test is described four times: `139-joint-test.md`, `139-api-test-list.md`, part 6 of the hosting plan (#38) and part 10 of the topics page (#37). One sheet for the day. With Minh.
-3. Four design plans of mid-December (17,500 together: #36, #40, #41, #42), written as proposals, but all built. A short "how it works now" for each. With Minh.
-4. How to run the project: `README.md`, `backend/README.md`, `docker-guide.md` and `full-stack.md` explain partly the same. One start page.
-5. Finished build plans (`79-pr2`, `117-pr3`, `120`, `127`, part 9 of the fake Provider Portal plan): to the archive after the code freeze, because comments in the code name them.
-6. [`CP-PP-Agreement.md`](api-contract/CP-PP-Agreement.md) (4,600): after the submission, because it is part of the final contract.
+1. The joint test is described four times: `139-joint-test.md`, `139-api-test-list.md`, part 6 of the hosting plan (#38) and part 10 of the topics page (#37). One sheet for the day. With Minh.
+2. Four design plans of mid-December (17,500 together: #36, #40, #41, #42), written as proposals, but all built. A short "how it works now" for each. With Minh.
+3. How to run the project: `README.md`, `backend/README.md`, `docker-guide.md` and `full-stack.md` explain partly the same. One start page.
+4. Finished build plans (`79-pr2`, `117-pr3`, `120`, `127`, part 9 of the fake Provider Portal plan): to the archive after the code freeze, because comments in the code name them.
+5. [`CP-PP-Agreement.md`](api-contract/CP-PP-Agreement.md) (4,600): after the submission, because it is part of the final contract.
 
 ---
 
@@ -225,7 +228,7 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 _This sprint, newest first. Everything before 1 Jan is in the [archive](archive/team-notes-december.md)._
 
-- **1 Jan, shorter documents:** these notes and the contribution tracker. The old versions are in `docs/archive/`, the tracker's with a link to every review.
+- **1 Jan, shorter documents:** these notes, the contribution tracker and the progress tracker. The old versions are in `docs/archive/`; the contribution tracker's has a link to every review.
 - **1 Jan, the API contract is final** in both repositories (`3c3851a3` and SharedDocumentation `40f9a56`), checked by Minh. The contract lock checklist is finished and removed.
 - **1 Jan, eight cards Done** after a full Docker check on `dev` (`344da505`) with our own Kafka and the fake Provider Portal: #117, #120, #125, #127, #129, #130, #137 and #161. The evidence is on each card.
 - **1 Jan, eleven PRs merged:** booking outcomes, cancelling and money back (#152), reviewed stays (#154), live notices in the browser (#171, #185), Team 11's 20 cities (#217), the resend button (#195),
