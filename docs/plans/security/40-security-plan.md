@@ -2,7 +2,7 @@
 
 Status: **revised 14 December 2026** after [Edward’s review](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/49#pullrequestreview-6319621437). Minh owns this design.
 
-> **Built (28 Dec 2026):** login, sessions, lockout, CSRF, rate limits and the access rules are on `dev` (#81–#83, #87, #96, #159); [account-security.md](../../setup/account-security.md) describes them. Google sign-in (#128, PR #100) and the live socket (#129, PR #101) are still drafts. Changed since this plan: there is no REST between the portals (22 Dec), so the parts about `X-Service-Auth` are gone. The words "proposed" and "pending" below are from 14 December.
+> **Built (1 Jan 2027):** login, sessions, lockout, CSRF, rate limits and the access rules are on `dev` (#81–#83, #87, #96, #159); [account-security.md](../../setup/account-security.md) describes them. Google sign-in (#128, PR #100) and the live socket (#129, PR #101) are on `dev` too, since 28 Dec. Changed since this plan: there is no REST between the portals (22 Dec), so the parts about `X-Service-Auth` are gone. The words "proposed" and "pending" below are from 14 December.
 
 Card: [#40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/40). Related work: #26 backend skeleton, #29 dev identity, #41 Google SSO, #42 WebSocket, #27/#44 frontend authentication.
 
@@ -175,7 +175,7 @@ These are backend routes, without the browser proxy's `/api` prefix. Policy defa
 | `POST /subscriptions`, `GET /subscriptions/me` | CUSTOMER; own subscription/purchase. Buying Premium must not require existing Premium. |
 | `GET /events`, `GET /events/favorites`, `POST /events/{id}/favorite` | CUSTOMER plus current Premium eligibility from the module interface. Favourites-list route accepted in #57; pending coordinated contract sync. |
 | `DELETE /events/{id}/favorite` | CUSTOMER; remove only the caller's favourite, including after Premium expires. Absent favourite returns 204. No current-Premium gate, per #57. |
-| `POST /admin/events`, `PUT /admin/events/{id}` | ADMIN only, no customer profile assumed. |
+| `GET`, `POST /admin/events`, `PUT /admin/events/{id}` | ADMIN only, no customer profile assumed. |
 | `POST /reviews`, `GET /reviews/me`, `PUT/DELETE /reviews/{id}` | CUSTOMER plus ownership and booking eligibility where required. |
 | `GET /bookings/me`, `POST /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`, `POST /payments` | CUSTOMER plus own-resource checks; preserve contract idempotency and cancellation rules. |
 | `GET /notifications`, `POST /notifications/{id}/read` | CUSTOMER, own inbox/notification only. |

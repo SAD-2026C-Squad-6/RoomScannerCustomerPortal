@@ -1,17 +1,9 @@
 import { Link } from 'react-router-dom'
-import { ROUTES } from '../../../../shared/config/routes'
 import { formatTimeAgo } from '../../../../shared/format/formatDate'
 import { Button } from '../../../../shared/ui'
 import { useMarkAsRead } from '../../hooks/useMarkAsRead'
 import { EventSuggestion } from '../notification-parts/EventSuggestion'
-
-// What each kind of notice is called and where its link goes. An event notice has its link in EventSuggestion.
-// A kind that is not here (added to the backend later) shows its title and text only.
-const KINDS = {
-  BOOKING: { label: 'Booking', link: { to: ROUTES.myBookings, text: 'View my bookings' } },
-  EVENT: { label: 'Event' },
-  SUBSCRIPTION: { label: 'Membership', link: { to: ROUTES.premium, text: 'View Premium' } },
-}
+import { NOTICE_KINDS } from '../notification-parts/noticeKinds'
 
 // One notice of the inbox (wireframe §05), with its own "Mark as read" button and error message.
 // `city` and `isCityLoading` are for the date of an event notice. onGone(): the notice is not there any more.
@@ -20,7 +12,7 @@ export function NotificationCard({ notification, city, isCityLoading, onGone }) 
   const { markAsRead, isSaving, errorMessage } = useMarkAsRead({ onGone })
   const { notificationId, kind, title, body, createdAt, readAt, event, suggestions } = notification
   const isUnread = readAt == null
-  const { label, link } = KINDS[kind] ?? {}
+  const { label, link } = NOTICE_KINDS[kind] ?? {}
 
   return (
     <article
@@ -54,7 +46,7 @@ export function NotificationCard({ notification, city, isCityLoading, onGone }) 
       <h2 className="m-0 text-lg font-bold">{title}</h2>
       <p className="m-0">{body}</p>
       {event && <EventSuggestion event={event} suggestions={suggestions} city={city} isCityLoading={isCityLoading} />}
-      {link && <Link to={link.to} className="self-start text-sm font-semibold text-primary">{link.text}</Link>}
+      {link && <Link to={link.to} className="self-start text-sm font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">{link.text}</Link>}
     </article>
   )
 }

@@ -4,12 +4,20 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.roomscanner.cp.TestcontainersConfiguration;
+import com.roomscanner.cp.review.api.BookingReviewLookupDto;
+import com.roomscanner.cp.review.api.BookingReviewQuery;
+import com.roomscanner.cp.review.api.BookingReviewReadApi;
+import com.roomscanner.cp.review.api.ReviewReadErrorCode;
+import com.roomscanner.cp.review.api.ReviewReadException;
 import com.roomscanner.cp.shared.config.RedisConfig;
 import com.roomscanner.cp.shared.security.SeedBrowser;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +29,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +64,10 @@ class BookingReadFlowTest {
     @Autowired
     ObjectMapper json;
 
+    // Knows no reviews, unless a test says so.
+    @MockitoBean
+    BookingReviewReadApi reviews;
+
     private SeedBrowser liv;
 
     @BeforeEach
@@ -67,7 +80,7 @@ class BookingReadFlowTest {
         mvc.perform(liv.get("/bookings/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pendingActive[*].orderId").value(containsInAnyOrder(b(2), b(3), b(4), b(6), b(7))))
-                // No review module yet, so every finished confirmed stay waits for a review.
+                // Review knows no review here, so every finished confirmed stay waits for one.
                 .andExpect(jsonPath("$.notReviewed[*].orderId").value(containsInAnyOrder(b(8), b(9), b(10))))
                 .andExpect(jsonPath("$.past[*].orderId").value(containsInAnyOrder(b(5), b(11), b(12))))
                 .andExpect(jsonPath("$.pendingActive[?(@.orderId == '%s')].status".formatted(b(2)))
@@ -82,6 +95,36 @@ class BookingReadFlowTest {
                         .value("FAILED"))
                 .andExpect(jsonPath("$.past[?(@.orderId == '%s')].status".formatted(b(12))).value("CANCELLED"))
                 .andExpect(jsonPath("$..reviewId").value(everyItem(nullValue())));
+    }
+
+    @Test
+    void aReviewedStayIsInPastWithItsReview() throws Exception {
+        UUID review = UUID.fromString("70000000-0000-4000-8000-000000000001");
+        given(reviews.findActiveReviews(any())).willAnswer(call -> call.<BookingReviewQuery>getArgument(0).bookings()
+                .stream().map(b -> new BookingReviewLookupDto(b.providerId(), b.bookingRef(),
+                        "bkg_seed_b09".equals(b.bookingRef()) ? review : null)).toList());
+
+        mvc.perform(liv.get("/bookings/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notReviewed[*].orderId").value(containsInAnyOrder(b(8), b(10))))
+                .andExpect(jsonPath("$.past[*].orderId").value(containsInAnyOrder(b(5), b(9), b(11), b(12))))
+                .andExpect(jsonPath("$.past[?(@.orderId == '%s')].reviewId".formatted(b(9)))
+                        .value(review.toString()));
+        mvc.perform(liv.get("/orders/" + b(9)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewId").value(review.toString()));
+    }
+
+    @Test
+    void unreadableReviewsStopMyBookingsButNotAnOrderBeforeItsStay() throws Exception {
+        given(reviews.findActiveReviews(any()))
+                .willThrow(new ReviewReadException(ReviewReadErrorCode.REVIEW_READ_UNAVAILABLE));
+
+        mvc.perform(liv.get("/bookings/me"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("REVIEW_READ_UNAVAILABLE"));
+        mvc.perform(liv.get("/orders/" + b(7)))
+                .andExpect(status().isOk());
     }
 
     @Test

@@ -35,6 +35,10 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
   their own PR, and only Tài approves into `main`). Then `main` is merged back into `dev`.
 - **Small fixes** (13 Dec): for a change of a line or two, Tài pushes the fix to the PR branch, comments what changed,
   and merges. The author runs `git pull` afterwards. Bigger changes go back to the author as review comments.
+- **Approvals that GitHub drops (26 Dec).** A push removes the approval, and so does the merge of another PR that yours is built on. Look at the
+  approval right before you merge. Tài may merge such a PR with admin rights when its reviewers had approved it and since then nothing changed, or
+  only something small did, like a small conflict with `dev`. The checks must be green, and a comment on the PR gives the reason. Not when the
+  code changed after the approval, and not while a reviewer's point is open.
 - **Branches stay until the sprint ends** (13 Dec). Don't delete merged branches; they are cleaned up after the sprint.
 - **After a merge:** `git checkout dev && git pull`. If `frontend/` changed, run `npm ci` in `frontend/` again.
 
@@ -59,6 +63,8 @@ card branch ──PR, 1 teammate approves──▶ dev ──PR at the end of ea
 
 **Tracking docs (16 Dec).** After a PR merges, update `docs/M2-progress-tracker.md`, `docs/M2-contribution-tracker.md`
 and the matching item in `docs/team-notes.md`. If your card moves and a file is behind, fix your own cells.
+- New plans go into `docs/plans/<area>/` (28 Dec): `backend`, `frontend`, `data`, `infra`, `review` or `security`.
+- When a PR changes a table, the dictionary to edit is `docs/diagram/m2_diagram/ERD docs/CP-data-dictionary.md`, never the copy in `m1_diagram/`.
 
 ---
 
@@ -110,7 +116,8 @@ the diagrams.
 **Code rules (14 Dec).**
 - Errors: throw `ApiException(status, CODE, message)`; never write your own exception handler.
 - Tables only by Flyway files in `backend/src/main/resources/db/migration/core/`, named
-  `V<yyyyMMddHHmm>__<module>_<what>.sql`. Never edit a migration once it is on `dev`.
+  `V<yyyyMMddHHmm>__<module>_<what>.sql`. Never edit a migration once it is on `dev`, not even a comment in it: Flyway then refuses to start.
+- Don't edit the seed files (`db/seed/`) for small corrections either: a changed file loads again and moves all dates, which count from the day of loading.
 - **Migration order (17 Dec, Minh's review of the Sprint 3 plan):** a migration's version must be later than every
   migration that creates a table it points to, whichever PR merges first. Sprint 3 uses these slots:
 
@@ -126,8 +133,8 @@ the diagrams.
   | `V202612181400__eventnotification_notifications` | `notification`, `notification_suggestion` | #78 | `booking_order`, `premium_subscription`, `regional_event` |
 
   A card may use more files than shown, but each version stays inside its slot. A local database that already ran a
-  later version refuses an earlier one: run `docker compose down -v` after pulling. `inbox_message` comes with the Kafka
-  link in Sprint 4; the review tables with the review module.
+  later version refuses an earlier one: run `docker compose down -v` after pulling. `inbox_message` came with the Kafka
+  link (`V202612251200`), the review tables with the review module.
 - Redis: inject by name, `@Qualifier(RedisConfig.AUTH)` (tokens, lockout) or `RedisConfig.CACHE` (rating stats).
 - The review shards are not in `application.yml`; the review module opens them from the `review_shard` table (BE-M07).
 - The payment side takes `PremiumApi` through `ObjectProvider` to avoid a startup loop; Premium takes
@@ -177,6 +184,9 @@ desktop (a UX/UI rubric point).
 - Amenities (4): `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`.
 - Provider types: `RESORT`, `HOTEL`, `MOTEL_HOSTEL`, `HOMESTAY` (not "Hotel" or "Motel/Hostel").
 
+**Wording (30 Dec).** "Favourites" everywhere, the Australian spelling. Without Premium, the events page says "Regional events are available with
+Premium." The titles in My bookings stay as in the SRS: "Pending and Active", "Not Reviewed".
+
 **Pages.**
 - Search: show providers in the order PP returns them; never re-sort, or paging repeats or skips providers.
 - Search → booking: search sends no room or guest count. The customer picks a room first, then enters rooms, adults and
@@ -212,7 +222,6 @@ Decided in the review of the Premium & events interface (PR #57, #34), 13 Dec.
 - Edward builds the admin event endpoints (`POST/PUT /admin/events`) as well.
 - An hourly job sends the **Premium expired** notice and email on the day Premium ends (CP-SUB-S02): `PremiumApi.claimExpiredPeriods`
   → `NotificationApi.notifyPremiumExpired` → `markExpiryNotified`. A renewal is not an expiry. No earlier reminder.
-  (Sprint 4.)
 
 ## 6. Decisions: search and booking
 
@@ -256,7 +265,7 @@ From Squad Meeting 2 (11 / 12 Dec), the Kafka plans (#37, #38) and Team 11's ans
   - **CP's own addition:** when a customer is waiting on screen (search, rooms, quote, review check), CP stops waiting after the first
     5 s and shows `504 PARTNER_TIMEOUT` (the resends still go out). This doesn't change what Team 11 does.
 - **No REST between the portals** (22 Dec): every call goes over Kafka, so there is no `X-Service-Auth` header. Team 11's
-  Catalogue side agreed on 28 Dec; for booking outcomes their Booking side still has to confirm it.
-- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions for them go into its part 10; an answered one
+  Catalogue side agreed on 28 Dec, and their Booking side on 30 Dec (booking outcomes and payouts).
+- **What we agreed with Team 11 is in `docs/team11-agreements.md`.** New questions and reminders for them go into its part 10, the one list we send them; an answered one
   moves to part 11. When they send
   us a new document, we answer it in its own short file. Answered files move to `docs/archive/team11/`.

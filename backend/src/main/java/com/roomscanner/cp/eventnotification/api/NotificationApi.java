@@ -13,6 +13,9 @@ public interface NotificationApi {
     /** A booking has news. In-app; {@code CONFIRMED} also sends an email. Called by Booking &amp; payment. */
     void notifyBookingOutcome(BookingNotice notice);
 
+    /** The partner refused to cancel a booking. In-app only. Called by Booking &amp; payment. */
+    void notifyCancellationRefused(CancellationRefusedNotice notice);
+
     /** Places to stay for a favourited event. In-app only. Called by the {@code cp.events} consumer. */
     void notifyEventSuggestion(EventSuggestionNotice notice);
 

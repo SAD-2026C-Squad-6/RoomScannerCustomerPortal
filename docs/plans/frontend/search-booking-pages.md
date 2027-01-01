@@ -36,7 +36,7 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
 | UI | **SearchResults** | Connects the hooks to the presentation components below; opens the provider page | SearchPage |
-| UI | **SearchBar**, **CitySelect** | City, keyword, check-in, check-out, **Search** button | SearchResults |
+| UI | **SearchBar**, **CitySelect** | City, keyword, check-in, check-out, **Search** button. When the cities can't be loaded, the field says "City list unavailable", and a search still uses the chosen city (#204) | SearchResults |
 | UI | **FilterSidebar**, **CheckboxGroup** | Filter groups and **Apply filters**; folded behind a **Filters** button on small screens | SearchResults |
 | UI | **ProviderGrid**, **ProviderCard**, **ProviderLogo** | Result cards in 1, 2 or 3 columns, in PP's order; **View rooms** opens the provider page with the same search. The rating uses `RatingLabel` | SearchResults |
 | UI | **ResultsLoading**, **ResultsEmpty**, **LoadMore** | The states in §5 | SearchResults |
@@ -54,13 +54,13 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | UI | **Stepper**, **PriceSummary** | One − / + counter · the estimate, then the exact quote | BookingPanel |
 | UI | **BookingTable** | The three groups: Pending and Active, Not Reviewed, Past | MyBookingsPage |
 | UI | **BookingCard** | One booking with the actions of its group | BookingTable |
-| UI | **BookingDetail** | Details modal | BookingCard |
+| UI | **BookingDetail** | Details modal; **Try again** when the booking can't be loaded | BookingCard |
 | Hook | **useBookingForm** | Form values and input rules; no API call | BookingPanel |
 | Hook | **useBookingQuote** | Requests the quote; **writes the booking draft** | BookingPanel |
 | Hook | **useCountdown** | Seconds left of the price hold | BookingPanel |
-| Hook | **useMyBookings** | Loads the groups; will reload on a booking notification once live notices are merged (#130, PR #171) | BookingTable |
+| Hook | **useMyBookings** | Loads the groups, and again when a booking notice arrives | BookingTable |
 | Hook | **useCancelBooking** | Sends the cancellation, keeps the exact error | BookingCard |
-| Hook | **useBookingDetails** | Loads one booking | BookingDetail |
+| Hook | **useBookingDetails** | Loads one booking, and again when a notice about it arrives | BookingDetail |
 | Service | **bookingQuoteService** | `POST /orders` | useBookingQuote |
 | Service | **myBookingsService** | `GET /bookings/me` | useMyBookings |
 | Service | **bookingCancelService** | `POST /orders/{orderId}/cancel` | useCancelBooking |
@@ -176,7 +176,9 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
   **Show all rooms** takes the keyword, room types and services out of the link. **Back to Search** still has them: the
   original search travels in the router's `state`.
 - **Name, logo and type** are not in the room list. The search page passes them in the router's `state`, which survives a
-  reload but not a shared link: the title is then "Accommodation provider" (§7, question 3).
+  reload but not a shared link: the title is then "Accommodation provider" (§7, question 3). When a guest signs in with a
+  password from this page or the room page, the login page gives the `state` back (`fromState`, next to `from`), so the
+  name, logo and type stay.
 - **Ratings and reviews are one call.** It brings the 20 newest reviews: 4 are on the page, the others in the window.
   `commentsCursor` gets the next 20.
 - **Layout** (agreed with Nhat Anh on #145): rooms come first and the ratings sit beside them, like the booking panel on
@@ -185,7 +187,8 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
   call it for a guest. The rating panel shows "Sign in to see ratings" with a link to `/login`, which brings the customer back
   to the same page. The header has no rating and the reviews box is hidden.
 - **Reviews that change while loading more:** `409 COMMENTS_CHANGED`. The list starts again from the first 20, so old and new
-  reviews never mix (agreed with Team 11, team notes 13 Dec). A short message explains the jump.
+  reviews never mix (agreed with Team 11, team notes 13 Dec). A short message explains the jump, until the next
+  **Load more reviews** or until the window closes.
 - The two calls are independent: if one fails, the rest of the page still shows.
 
 ### 3.3 Room detail — `/providers/:providerId/rooms/:roomId`
@@ -218,7 +221,9 @@ POST /orders
 ```
 
 3. The panel shows the exact price (with the Premium discount, if any) and "Price held for 15:00", counting down to
-   `expiresAt`. Nothing is reserved yet.
+   `expiresAt`. Nothing is reserved yet. A screen reader hears "Price held until [time]" once, not every second, and once
+   that the hold has expired: both are written into one status that is on the page from the start, empty (#205). It is empty
+   again while a new price is asked for, so the new hold is read out too.
 4. **useBookingQuote** saves the booking draft for the Payment module:
 
 | Fields | For |
@@ -255,7 +260,7 @@ POST /orders/{orderId}/cancel      { reason: null }
 
 | Group | Actions |
 |---|---|
-| Pending and Active | **View**, and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
+| Pending and Active | **View** (its name for a screen reader has the hotel, room and dates, #205), and **Request cancellation** for `PENDING_APPROVAL` and `CONFIRMED` |
 | Not Reviewed | **View** + **Write review** (opens `/reviews/new?bookingRef=…`, #46) |
 | Past | **View**; a reviewed booking also has a "Reviewed" label |
 
@@ -285,13 +290,14 @@ POST /orders/{orderId}/cancel      { reason: null }
 | Provider | Guest | Not signed in | "Sign in to see ratings" (link) in the rating box; the rooms as usual, no reviews box |
 | Provider | Ratings failed | Any error on `rating-stats` | The message + **Try again** in the rating box; the reviews box is hidden |
 | Provider | Not rated | `totalReviews: 0` | "No ratings yet", "No reviews yet" |
-| Provider | Reviews changed | `409 COMMENTS_CHANGED` on the next 20 | The newest 20 reviews again, with the message "The reviews have changed. Showing the newest ones." |
+| Provider | Reviews changed | `409 COMMENTS_CHANGED` on the next 20 | The newest 20 reviews again, with the message "The reviews have changed. Showing the newest ones." until the next **Load more reviews** or until the window closes |
 | Provider | Next reviews failed | Any other error on the next 20 | The loaded reviews stay; the message + **Try again** |
 | Room | Loading | Waiting for `GET /providers/{id}/rooms` | "Loading room…" |
 | Room | Not available | The room is not in the list | "This room is not available for your dates.", no booking panel |
 | Room | Partner unavailable | `504 PARTNER_TIMEOUT` | The search page's message + **Try again** |
 | Room | No search in the link | `cityId` or a date is missing | "Choose a city and dates in Search to see this room" (link) |
 | Room | No photos | `images: []` | "No photos yet" |
+| Room | A photo can't be loaded | its link fails | "This photo can't be loaded" in its place; the other photos still open (#205) |
 | Booking step | Input error | A rule in §4.1 is broken | The rule, in red; **Request booking** is disabled |
 | Booking step | Price held | `201` | "Price held for [mm:ss]" + **Continue to payment** |
 | Booking step | Hold expired | `expiresAt` has passed | "The price hold has expired. Request your booking again." |
@@ -315,7 +321,7 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 |---|---|---|
 | Search in Ho Chi Minh City, no filters | 24 providers in two pages: 20 and 4 | Results, next page |
 | Search in Brisbane | `providers: []` | Empty |
-| Open `/search?cityId=VN-VTR` | 1 provider in Viet Tri City | Link of an event notification |
+| Open `/search?cityId=VN-VTR` | 1 provider in Viet Tri | Link of an event notification |
 | Search for `timeout` | `504 PARTNER_TIMEOUT` | Partner unavailable |
 | Open **Harborview Hostel** (Sydney) | Two rooms, 128 reviews | Provider page, next reviews |
 | Tick Kitchen, then open **Mai House** (Ho Chi Minh City) | Only the double room | Filtered, **Show all rooms** |
@@ -373,7 +379,7 @@ and the states above.
 |---|---|---|
 | 1 | Is it fine that the link carries the whole search? (built this way, §3.2) | The room list requires `cityId`. **Yes**, confirmed by Edward (PR #61) |
 | 2 | Can guests see the rating statistics? | **No** (PR #49): guests see the rooms and "Sign in to see ratings" (§3.2) |
-| 3 | Can the room list also return the provider's name, logo and type? | Today they come from the search page, so a shared link has no name (§3.2), and neither has the room page after signing in from it |
+| 3 | Can the room list also return the provider's name, logo and type? | Today they come from the search page, so a shared link has no name (§3.2) |
 | 4 | Where does the room description come from? | It is on the wireframe, not in the contract. The page shows it only when the answer has a `description` |
 | 5 | How do we reach rooms after the first 20? | The room list accepts `cursor` but returns no `nextCursor`, and there is no call for one room |
 | 6 | Can `GET /orders/{orderId}` return `adults` and `children`? | The details modal on the wireframe shows the guests. The row is hidden until the backend sends them |
@@ -420,7 +426,7 @@ The link sends `state: { from: location.pathname + location.search }`, the same 
 
 | File | Before | After |
 |---|---|---|
-| `modules/provider/hooks/useProviderRatings.js` | `loadMoreReviews` starts again on `COMMENTS_CHANGED` without a message | Also returns that the reviews changed, until the next **Load more reviews** |
+| `modules/provider/hooks/useProviderRatings.js` | `loadMoreReviews` starts again on `COMMENTS_CHANGED` without a message | Also returns that the reviews changed, until the next **Load more reviews** or until the window closes |
 | `modules/provider/ui/ProviderDetails.jsx`, `provider-reviews/ReviewList.jsx` | – | Pass it on to `AllReviews` |
 | `modules/provider/ui/provider-reviews/AllReviews.jsx` | Shows only the list or an error | Shows "The reviews have changed. Showing the newest ones." above the list |
 

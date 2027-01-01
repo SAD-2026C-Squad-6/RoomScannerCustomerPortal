@@ -25,8 +25,9 @@ class BookingPaymentService implements BookingPaymentApi {
 
     @Override
     public ReviewEligibility checkReviewEligibility(UUID customerId, String bookingRef) {
-        // PostgreSQL varchar(64) counts code points. Invalid references must never reach the partner.
-        if (bookingRef == null || bookingRef.isBlank() || bookingRef.indexOf('\0') >= 0
+        // PostgreSQL varchar(64) counts code points. Invalid references must never reach the partner: this one
+        // becomes the Kafka key of the question.
+        if (bookingRef == null || bookingRef.isBlank() || bookingRef.codePoints().anyMatch(Character::isISOControl)
                 || bookingRef.codePointCount(0, bookingRef.length()) > 64) {
             throw new ApiException(HttpStatus.NOT_FOUND, CommonErrorCodes.NOT_FOUND, "Unknown booking.");
         }

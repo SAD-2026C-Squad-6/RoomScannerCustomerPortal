@@ -1,0 +1,5 @@
+# Optional single-process WebSocket adapter on the normal /ws proxy path.
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: live-notifications

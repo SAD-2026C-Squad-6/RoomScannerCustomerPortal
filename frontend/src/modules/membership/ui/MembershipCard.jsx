@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../shared/config/routes'
 import { formatDay } from '../../../shared/format/formatDate'
-import { ErrorBox, Label } from '../../../shared/ui'
+import { buttonClass, ErrorBox, Label } from '../../../shared/ui'
 import { useMembership } from '../hooks/useMembership'
 
 // UI layer (FE-L02), wireframe §04: the membership box on the profile page, next to the Profile module's form.
@@ -23,7 +23,13 @@ export function MembershipCard() {
       {membership && (
         <p className="m-0">{isPremium ? `Valid until ${formatDay(membership.activeTo)}` : 'Free plan: search, book and review your stays.'}</p>
       )}
-      {membership && !isPremium && <Link to={ROUTES.premium} className="font-semibold text-primary">Upgrade to Premium</Link>}
+      {membership && !isPremium && (
+        // The one thing to do here for a Standard member: a gold button, with what Premium adds.
+        <div className="mt-1 flex flex-col items-start gap-3 rounded-xl border border-gold/50 bg-gold/10 p-4">
+          <p className="m-0 text-sm">Premium adds regional events, and places to stay suggested for the ones you save.</p>
+          <Link to={ROUTES.premium} className={buttonClass('primary')}>Upgrade to Premium</Link>
+        </div>
+      )}
     </aside>
   )
 }

@@ -27,7 +27,7 @@ function renderApp(entry) {
 // Opens the details the way a card does.
 const openDetails = (event = JAZZ) =>
   renderApp({ pathname: toEvent(event.eventId), state: { event, listQuery: '?cityId=AU-SYD' } })
-const favorite = () => screen.getByRole('button', { name: `Favorite: ${JAZZ.name}` })
+const favorite = () => screen.getByRole('button', { name: `Favourite: ${JAZZ.name}` })
 
 beforeEach(() => {
   window.history.replaceState({}, '', 'http://localhost:3000/')
@@ -63,7 +63,7 @@ describe('event details', () => {
   it('keep a new favourite with the link, for a reload', async () => {
     const router = openDetails()
     fireEvent.click(favorite())
-    expect(await screen.findByRole('button', { name: `Favorited: ${JAZZ.name}` })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: `Favourited: ${JAZZ.name}` })).toBeTruthy()
     expect(router.state.location.state).toEqual({ event: { ...JAZZ, isFavorite: true }, listQuery: '?cityId=AU-SYD' })
   })
 

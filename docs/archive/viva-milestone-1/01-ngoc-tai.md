@@ -160,7 +160,7 @@ Deep dive: [data dictionary](../../diagram/m1_diagram/ERD%20docs/CP-data-diction
 - **"Why is the Premium discount not its own call?"** PP returns it inside the room details for display only. The charged price always comes from the quote. That removed the old REST line from the container (v1 → v2).
 - **"What's SharedDocumentation?"** It's the squad's shared repo. Changes go into our repo first, then SharedDocumentation, then to Team 11. That is a rule in the charter.
 
-Deep dive: [CP-PP agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md) · [external](../../api-contract/Team12_API_Contract_External.md) · [internal](../../api-contract/Team12_API_Contract_Internal.md) · [frontend alignment record](../FE-diagram-conflicts.md)
+Deep dive: [CP-PP agreement](../../api-contract/CP-PP-Agreement.md) · [external](../../api-contract/Team12_API_Contract_External.md) · [internal](../../api-contract/Team12_API_Contract_Internal.md) · [frontend alignment record](../FE-diagram-conflicts.md)
 
 ---
 

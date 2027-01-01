@@ -36,10 +36,36 @@ class RatingReplies {
 
     private record Saved(byte[] hash, String reply) {}
 
-    // Each SQL statement commits independently. The unique inbox key elects the winner even across CP replicas.
     Optional<String> first(PartnerMessage request, String key, Supplier<String> calculate) {
         String id = "rating:" + request.messageId();
-        byte[] hash = fingerprint(request, key);
+        byte[] hash = fingerprint(request, key, canonical(request.data()));
+        // A saved answer decides alone: it knows its own IDs and key, and one from before #127 has no row for them.
+        var saved = find(id);
+        if (saved.isPresent()) return replay(saved.get(), hash);
+        return hasItsFirstIds(request, key) ? first(id, hash, calculate) : Optional.empty();
+    }
+
+    /**
+     * The same for a request with a field twice, under a name of its own: a resend gets the saved refusal, and the
+     * corrected request may still use its IDs. Empty when this ID was refused before for another field, or came with
+     * another correlation ID or key.
+     */
+    Optional<String> firstRefusal(FieldTwiceException twice, String key, Supplier<String> refusal) {
+        PartnerMessage request = twice.envelope();
+        if (!hasItsFirstIds(request, key)) return Optional.empty();
+        return first("rating-twice:" + request.messageId(), fingerprint(request, key, twice.field()), refusal);
+    }
+
+    /**
+     * A message ID belongs to the correlation ID and key it first came with, refused or answered. They have a row of
+     * their own, because the two replies above can't see each other, and another key can reach another CP replica.
+     */
+    private boolean hasItsFirstIds(PartnerMessage request, String key) {
+        return first("rating-ids:" + request.messageId(), fingerprint(request, key, ""), () -> "").isPresent();
+    }
+
+    // Each SQL statement commits independently. The unique inbox key elects the winner even across CP replicas.
+    private Optional<String> first(String id, byte[] hash, Supplier<String> calculate) {
         var saved = find(id);
         if (saved.isEmpty()) {
             String reply = calculate.get();
@@ -51,7 +77,10 @@ class RatingReplies {
             if (inserted == 1) return Optional.of(reply);
             saved = find(id);
         }
-        var row = saved.orElseThrow();
+        return replay(saved.orElseThrow(), hash);
+    }
+
+    private static Optional<String> replay(Saved row, byte[] hash) {
         if (row.reply() == null) throw new IllegalStateException("Missing saved rating reply");
         return Arrays.equals(row.hash(), hash) ? Optional.of(row.reply()) : Optional.empty();
     }
@@ -63,7 +92,7 @@ class RatingReplies {
                 """, (rs, i) -> new Saved(rs.getBytes(1), rs.getString(2)), id).stream().findFirst();
     }
 
-    private byte[] fingerprint(PartnerMessage request, String key) {
+    private byte[] fingerprint(PartnerMessage request, String key, String content) {
         try {
             var digest = MessageDigest.getInstance("SHA-256");
             for (var part : new String[] {request.operation(), request.correlationId(), key}) {
@@ -71,7 +100,7 @@ class RatingReplies {
                 digest.update(ByteBuffer.allocate(4).putInt(bytes == null ? -1 : bytes.length).array());
                 if (bytes != null) digest.update(bytes);
             }
-            return digest.digest(canonical(request.data()).getBytes(StandardCharsets.UTF_8));
+            return digest.digest(content.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }

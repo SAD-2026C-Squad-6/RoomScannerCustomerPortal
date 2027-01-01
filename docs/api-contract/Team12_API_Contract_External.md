@@ -6,7 +6,7 @@ What **CP** (Customer Portal, Team 12) and **PP** (Provider Portal, Team 11) ask
 - **Read first:** [Shared rules](Team12_API_Shared_Rules.md) (envelope, topics, resends, IDs, money, error codes).
 - Each operation shows its topics and message key, the rules, a typed schema and an example. Schemas and short
   examples show the `data` inside the envelope.
-- The rules both teams agreed, with their item numbers: [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
+- The rules both teams agreed, with their item numbers: [CP–PP Agreement](CP-PP-Agreement.md).
 
 | Part | Operations |
 |---|---|
@@ -21,10 +21,12 @@ Everything else in this file is agreed. These points are marked **Open** where t
 
 | Where | What we asked for |
 |---|---|
-| Booking outcomes and payouts | Only over Kafka, never by REST. For everything of PP's Catalogue service, "no REST" is agreed (28 Dec) |
 | [`booking.quote.create`](#ep-booking-quote) | The provider and room names, the room type and images in the quote |
 | [`booking.eligibility.get`](#ep-review-eligibility) | Every field also when the answer is "not eligible" |
 | [`booking.outcome.record` and `payout.status.record`](#ep-booking-outcome) | Every field always there, `null` when empty |
+| [`booking.cancel`](#ep-booking-cancel) | `returnPayout` with all four fields in every ok reply, `null` when empty |
+| [`catalogue.search`](#ep-search), [`catalogue.provider.get`](#ep-provider-rooms) and [`event.notification`](#ep-event-suggestions) | A room whose price PP doesn't know at the moment is left out, never sent without a price or quantity |
+| [`catalogue.provider.get`](#ep-provider-rooms) | `premiumDiscount.effectiveUntil` as a date, without a time |
 
 ---
 
@@ -49,6 +51,7 @@ Finds the providers with free rooms in a city, page by page. CP's own `GET /sear
   again at the quote (7a) and the booking (7c), so a number shown in search never causes a double booking.
 - **No room or guest count here:** the customer picks a room first; the numbers go into the quote (7a).
 - PP leaves private provider and account data out of the results (PP-SEARCH-S02).
+- **Open:** `quantityAvailable` and `pricePerNight` always have a value. PP leaves out a room whose price it doesn't know.
 
 Example: "single bed free wifi" with `providerTypes: ["HOMESTAY"]` in `VN-HCM` returns only Ho Chi Minh City
 homestays. Those with single beds and Wi-Fi come first, those with only one of the two follow.
@@ -142,6 +145,7 @@ Shows a provider's free rooms when the customer opens it, with prices, images, a
 
 - **Another city or provider type** than the provider's own gives an empty `rooms` list, not an error.
 - **`NOT_FOUND`:** the provider doesn't exist, or it has no room on sale at the moment.
+- **Open:** a room whose price PP doesn't know is left out, as in search. `effectiveUntil` is a date without a time.
 
 **Schema**
 
@@ -204,9 +208,28 @@ Shows a provider's free rooms when the customer opens it, with prices, images, a
 **CP asks PP** · `pp.requests` → `pp.responses` · key `correlationId` · **SRS** CP-SEARCH-S01, CP-EVENT-S01 /
 PP-ROOM-S01, PP-EVENT-S01
 
-PP sends every city it has branches in. It owns the list, because its providers add branches in new cities. City ids
-are `{country}-{code}`, and both portals use the same ones in search, events and branches. CP starts from the four
-seed cities below, keeps its own copy in step with this operation, and serves it to its frontend (`GET /cities`).
+PP answers with its city list. It owns the list, because its providers add branches in new cities. City ids are
+`{country}-{code}`, and both portals use the same ones in search, events and branches.
+
+CP keeps a copy in its own database and serves it to its frontend (`GET /cities`). The copy starts with the 20 cities below.
+CP asks for the list once, each time its backend starts, and takes over what PP changed: new cities, names and time zones. A
+city that PP no longer lists stays in the copy, because events can use it. Without an answer, CP keeps using its copy.
+
+**The list (PP, 30 Dec): 20 cities.** The names are only for display. PP's list came without time zones, so CP filled them
+in. When PP's answer has another one, PP's counts.
+
+| Vietnam | Name | Time zone | Australia | Name | Time zone |
+|---|---|---|---|---|---|
+| `VN-HAN` | Hanoi | Asia/Ho_Chi_Minh | `AU-SYD` | Sydney | Australia/Sydney |
+| `VN-HCM` | Ho Chi Minh City | Asia/Ho_Chi_Minh | `AU-MEL` | Melbourne | Australia/Melbourne |
+| `VN-DAD` | Da Nang | Asia/Ho_Chi_Minh | `AU-BNE` | Brisbane | Australia/Brisbane |
+| `VN-HOI` | Hoi An | Asia/Ho_Chi_Minh | `AU-OOL` | Gold Coast | Australia/Brisbane |
+| `VN-HUE` | Hue | Asia/Ho_Chi_Minh | `AU-CNS` | Cairns | Australia/Brisbane |
+| `VN-NHA` | Nha Trang | Asia/Ho_Chi_Minh | `AU-PER` | Perth | Australia/Perth |
+| `VN-HLG` | Ha Long | Asia/Ho_Chi_Minh | `AU-ADL` | Adelaide | Australia/Adelaide |
+| `VN-DLI` | Da Lat | Asia/Ho_Chi_Minh | `AU-CBR` | Canberra | Australia/Sydney |
+| `VN-PQC` | Phu Quoc | Asia/Ho_Chi_Minh | `AU-HBA` | Hobart | Australia/Hobart |
+| `VN-VTR` | Viet Tri | Asia/Ho_Chi_Minh | `AU-DRW` | Darwin | Australia/Darwin |
 
 **Schema**
 
@@ -218,13 +241,13 @@ seed cities below, keeps its own copy in step with this operation, and serves it
                 "timeZone": "string" } ] } // IANA zone
 ```
 
-**Example**
+**Example** (the first four)
 
 ```json
 {
   "cities": [
     { "cityId": "VN-HCM", "name": "Ho Chi Minh City", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
-    { "cityId": "VN-VTR", "name": "Viet Tri City",    "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+    { "cityId": "VN-VTR", "name": "Viet Tri",         "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
     { "cityId": "AU-SYD", "name": "Sydney",           "countryCode": "AU", "timeZone": "Australia/Sydney" },
     { "cityId": "AU-MEL", "name": "Melbourne",        "countryCode": "AU", "timeZone": "Australia/Melbourne" }
   ]
@@ -250,6 +273,7 @@ scheduler and publishes straight away.
 **Which providers (PP decides).** The highest `overallRating` in the city, then the most reviews, then the name. If
 fewer than two have ratings, unrated providers fill the places. The price is each provider's lowest **base** nightly
 price, without discount, with the name and type of that room; discounts are checked at booking.
+**Open:** a room whose price PP doesn't know doesn't count here, so the price is never `null`.
 
 **The answer.** `event.notification` is the only one, with no separate acknowledgement on `pp.responses`. It repeats
 the request's `correlationId`.
@@ -400,7 +424,10 @@ and version numbers stay private. There is no live push.
 
 **A resend** keeps its IDs, data and key and gets the saved reply, even if a review changed since. For current
 numbers, send a new request: if a review is added after `msg_r201` below, resending `msg_r201` still returns the empty
-result, and a new request includes the review.
+result, and a new request includes the review. Different data under the same IDs → `INVALID_REQUEST`, with one exception:
+a request that CP refused because a field is there twice in `data` may be sent again, corrected, with the same
+`messageId`, `correlationId` and key. With another `correlationId` or key → `INVALID_REQUEST`, and PP can still send
+the correction with the first ones.
 
 **Several providers at once,** to rank a city's providers for an event: `providerIds` (1–50 different ids) with
 `scope: ["OVERALL"]`. The reply has one short entry per provider, in the order asked, without comments.
@@ -787,9 +814,19 @@ code as `rejectionReason`:
 
 **CP asks PP** · `pp.requests` → `pp.responses` · key `cpOrderId` · **SRS** CP-MONEY-M02, M03, U03 / PP-MONEY-M02, M03
 
+**Open:** `returnPayout` with all four fields in every ok reply ([list](#open-points)).
+
 Possible until the first stay day starts in the property's time zone; after that PP answers `CANCELLATION_CLOSED`. The
 cancellation and the return payout are reported **separately**: a cancelled booking can have a pending, failed or
 successful payout. PP keeps both the original `paymentRef` and the `payoutRef`.
+
+**An ok reply always has `returnPayout` with all four fields**, and `status` is `PENDING` while the money is on its way.
+Only `payoutRef` and `failureReason` can be `null`, and they are never left out (the same rule as in 7e). When `status` is
+`FAILED`, `failureReason` says why and is never `null` or empty. CP can't use a reply that breaks these rules: the
+cancellation stays open until PP sends the complete reply with the same `correlationId`.
+
+**A booking that is already cancelled:** PP answers with the existing cancellation, with its own `cancelledBy` and `version`, and
+nothing changes.
 
 **Schema**
 
@@ -813,7 +850,7 @@ successful payout. PP keeps both the original `paymentRef` and the `payoutRef`.
     "payoutRef": "string|null",        // Stripe's transfer id (tr_…); null until the transfer exists
     "status": "PENDING|SUCCEEDED|FAILED",
     "amount": {},                       // Money returned
-    "failureReason": "string|null"     // gateway cause when FAILED (PP-MONEY-M03)
+    "failureReason": "string|null"     // the gateway's cause when FAILED (PP-MONEY-M03), otherwise null
   }
 }
 // Errors (ok = false): "CANCELLATION_CLOSED": the first stay day has started (property time zone).
@@ -882,9 +919,11 @@ always shown apart from completed.
 - **Order:** the two topics can arrive in any order. CP keeps the last `version` of the booking part and of the payout
   part separately, and ignores a message that isn't newer than its own part.
 - **A failed payout can be tried again:** it goes from `FAILED` back to `PENDING`, with a higher `version`.
+- **A failed payout says why:** with `FAILED`, `failureReason` is the gateway's cause, and `null` or an empty text →
+  `INVALID_REQUEST`. With `PENDING` or `SUCCEEDED` it is `null`.
 - **Every field in the table is always there.** One that has nothing to say is `null`, never left out. The same goes for
   the four fields inside `returnPayout`. A field that is left out → `INVALID_REQUEST`.
-- **Open:** outcomes and payouts come only over Kafka, never by REST.
+- **Only over Kafka:** outcomes and payouts never come by REST (agreed 30 Dec).
 
 **Schema**
 
@@ -903,7 +942,7 @@ always shown apart from completed.
     "payoutRef": "string|null",
     "status": "PENDING|SUCCEEDED|FAILED",
     "amount": {},                       // Money
-    "failureReason": "string|null"
+    "failureReason": "string|null"      // the gateway's cause when FAILED, otherwise null
   },
   "occurredAt": "date-time"
 }

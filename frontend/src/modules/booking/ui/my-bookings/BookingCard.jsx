@@ -19,12 +19,13 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
   const { text, tone } = statusLabel(booking.status)
   const payout = returnPayoutLabel(booking.returnPayoutStatus)
   const canCancel = group === 'pendingActive' && isCancellable(booking)
+  const dates = formatDateRange(booking.checkIn, booking.checkOut)
   const rooms = `${booking.quantity} ${booking.quantity === 1 ? 'room' : 'rooms'}`
 
   return (
     <li className="list-none">
       {/* From lg up (1024 px), fixed columns so every row lines up: hotel | dates + rooms | status | buttons. */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-gold/60 lg:grid lg:grid-cols-[minmax(0,1fr)_13rem_12rem_12rem] lg:items-center lg:gap-5">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-gold/60 lg:grid lg:grid-cols-[minmax(0,1fr)_11rem_15rem_12rem] lg:items-center lg:gap-5">
         <div className="min-w-0">
           <p className="m-0 font-heading text-xl leading-tight font-bold text-[var(--rs-heading)]">{booking.providerName}</p>
           <p className="m-0 text-sm text-gray-600">{booking.roomName}</p>
@@ -33,7 +34,7 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
         </div>
 
         <div>
-          <p className="m-0 text-sm font-semibold whitespace-nowrap">{formatDateRange(booking.checkIn, booking.checkOut)}</p>
+          <p className="m-0 text-sm font-semibold whitespace-nowrap">{dates}</p>
           <p className="m-0 text-sm text-gray-600">{rooms}</p>
         </div>
 
@@ -43,7 +44,8 @@ export function BookingCard({ booking, group, onWriteReview, onCancelRequested }
         </div>
 
         <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch">
-          <Button variant="secondary" size="sm" onClick={() => setDetailOpen(true)}>View</Button>
+          {/* The name says which stay: read out one after another, "View" alone doesn't. */}
+          <Button variant="secondary" size="sm" aria-label={`View ${booking.providerName}, ${booking.roomName}, ${dates}`} onClick={() => setDetailOpen(true)}>View</Button>
           {group === 'notReviewed' && <Button size="sm" onClick={() => onWriteReview(booking)}>Write review</Button>}
           {cancellation.isRequested && <Button variant="secondary" size="sm" disabled>Pending</Button>}
           {canCancel && !cancellation.isRequested && (

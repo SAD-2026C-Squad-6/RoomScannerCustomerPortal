@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
+import { byHand } from '../../../shared/http/session'
 import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useEventFilters } from '../hooks/useEventFilters'
 import { useEvents } from '../hooks/useEvents'
@@ -14,7 +15,7 @@ import { UpgradePrompt } from './event-parts/UpgradePrompt'
 
 const EMPTY = {
   all: 'No upcoming events match your filters.',
-  favorites: 'You have no favorite events yet.',
+  favorites: 'You have no Favourite events yet.',
 }
 
 export function EventList({ onPremiumRequired }) {
@@ -49,7 +50,8 @@ export function EventList({ onPremiumRequired }) {
       <PageHeader
         eyebrow="Premium"
         title="Regional events"
-        description="Upcoming regional events included with your Premium membership."
+        // Only a loaded list tells us that the customer has Premium.
+        description={list.status === 'success' ? 'Upcoming regional events included with your Premium membership.' : 'Regional events are available with Premium.'}
       />
 
       {list.status === 'premiumRequired' ? (
@@ -81,7 +83,7 @@ export function EventList({ onPremiumRequired }) {
               </ul>
               {list.errorMessage && <p role="alert" className="m-0 text-center text-danger">{list.errorMessage}</p>}
               {list.hasMore && (
-                <Button variant="secondary" className="self-center" onClick={list.loadMore} disabled={list.isLoadingMore}>
+                <Button variant="secondary" className="self-center" onClick={byHand(list.loadMore)} disabled={list.isLoadingMore}>
                   {list.isLoadingMore ? 'Loading more events…' : 'Load more'}
                 </Button>
               )}

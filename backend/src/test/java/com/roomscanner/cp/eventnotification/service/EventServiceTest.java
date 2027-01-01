@@ -91,6 +91,21 @@ class EventServiceTest {
         assertThat(events.listPublished(PREMIUM, null, NOW.plusSeconds(1), null).items()).extracting(EventResponse::name).containsExactly("Later");
     }
 
+    /** The admin page (#134): what can still be edited, cancelled ones too, and no isFavorite. No Premium involved. */
+    @Test
+    void theAdminListHasEveryEventThatHasNotEndedAlsoCancelledOnes() {
+        create("Later", "VN-HCM", NOW.plus(Duration.ofDays(30)), NOW.plus(Duration.ofDays(31)));
+        create("Just ended", "AU-SYD", NOW.minus(Duration.ofHours(1)), NOW);
+        UUID cancelled = create("Cancelled", "AU-SYD", NOW.plusSeconds(1), NOW.plusSeconds(2)).eventId();
+        events.update(cancelled, edit(1, null, null, EventStatus.CANCELLED));
+
+        EventPage all = events.listForAdmin(null);
+        assertThat(all.items()).extracting(EventResponse::name).containsExactly("Cancelled", "Later");
+        assertThat(all.items()).extracting(EventResponse::status).containsExactly(EventStatus.CANCELLED, EventStatus.PUBLISHED);
+        assertThat(all.items()).extracting(EventResponse::isFavorite).containsOnlyNulls();
+        assertError(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", () -> events.listForAdmin("changed"));
+    }
+
     @Test
     void theCursorContinuesWithoutRepeatingOrMissingEventsThatStartTogether() {
         for (int i = 0; i < EventService.PAGE_SIZE + 3; i++) {

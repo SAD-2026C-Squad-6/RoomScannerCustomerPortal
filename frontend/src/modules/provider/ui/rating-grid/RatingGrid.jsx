@@ -7,7 +7,7 @@ import { RatingGroup } from './RatingGroup'
 // Presentation only: the "Rating statistics" side panel. The overall average, then the three groups one under the other,
 // each with its top 3 feedback options. "See all feedback" shows the rest in every group.
 // Customers give the overall stars on their own, so it is not the average of the three groups.
-// A guest gets a link to sign in, which brings them back to this page afterwards.
+// A guest gets a link to sign in, which brings them back to this page afterwards. `fromState` holds the provider's name and logo.
 
 const TOP_FEEDBACK = 3
 
@@ -21,7 +21,7 @@ const GROUPS = [
 const chosenOptions = (group) => group.feedback.filter((option) => option.count > 0).sort((a, b) => b.percent - a.percent)
 
 export function RatingGrid({ ratings, status, errorMessage, onRetry }) {
-  const { pathname, search } = useLocation()
+  const { pathname, search, state } = useLocation()
   const [showAll, setShowAll] = useState(false)
 
   const groups = status === 'success' ? GROUPS.map(([key, title]) => ({ key, title, ...ratings.subcategories[key] })) : []
@@ -34,7 +34,7 @@ export function RatingGrid({ ratings, status, errorMessage, onRetry }) {
       {status === 'guest' && (
         <div className="flex flex-col items-start gap-3">
           <p className="m-0 text-sm text-gray-600">Guests rate the service, the friendliness and the rooms.</p>
-          <Link to={ROUTES.login} state={{ from: pathname + search }} className={buttonClass('primary', 'sm')}>Sign in to see ratings</Link>
+          <Link to={ROUTES.login} state={{ from: pathname + search, fromState: state }} className={buttonClass('primary', 'sm')}>Sign in to see ratings</Link>
         </div>
       )}
       {status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading ratings…</p>}
@@ -42,7 +42,8 @@ export function RatingGrid({ ratings, status, errorMessage, onRetry }) {
       {status === 'success' && ratings.totalReviews === 0 && <p className="m-0 text-gray-600">No ratings yet</p>}
       {status === 'success' && ratings.totalReviews > 0 && (
         <>
-          <div className="mb-5 flex flex-col gap-1.5 border-b border-slate-200 pb-5">
+          {/* items-start: stretched to the panel, the gold part would cover more stars than it should. */}
+          <div className="mb-5 flex flex-col items-start gap-1.5 border-b border-slate-200 pb-5">
             <span className="text-xs font-semibold tracking-[0.16em] text-gray-600 uppercase">Overall</span>
             <strong className="font-heading text-3xl">{`${ratings.overall.average.toFixed(1)} / 5`}</strong>
             <RatingStars value={ratings.overall.average} size={20} />

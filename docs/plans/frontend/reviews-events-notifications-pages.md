@@ -25,8 +25,8 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | **ReviewFormPage** *(new)* | `/reviews/:reviewId/edit` | `ReviewForm` (Rating), edit mode | §08: edit review | `GET /reviews/me`, `GET /bookings/me`, `PUT /reviews/{reviewId}` |
 | **EventsPage** | `/events` | `EventList` (Event) | §09: list, upgrade message | `GET /events`, `GET /events/favorites`, `GET /cities`, `POST` / `DELETE /events/{eventId}/favorite` |
 | **EventDetailPage** *(new)* | `/events/:eventId` | `EventDetails` (Event) | §09: event details | `GET /cities`, `POST` / `DELETE /events/{eventId}/favorite` |
-| **NotificationsPage** | `/notifications` | `NotificationList` (Notification) | §05 | `GET /notifications`, `POST /notifications/{notificationId}/read`, `GET /cities` |
-| *(every page)* | — | `NotificationBell`, `NotificationToasts` *(card #130)* (Notification), in `AppLayout` | §09: live message | `GET /notifications`, `WS /ws/notifications` |
+| **NotificationsPage** | `/notifications` | `NotificationList` (Notification) | §05 | `GET /notifications`, `POST /notifications/{notificationId}/read`, `GET /subscriptions/me`, `GET /cities` |
+| *(every page)* | — | `NotificationBell`, `NotificationToasts` (Notification), in `AppLayout` | §09: live message | `GET /notifications`, `WS /ws/notifications` |
 
 - All these pages need a signed-in customer (`RequireSignedIn`). `/events` is inside that guard since card #137.
 - The *(new)* routes are in `routes.js` and `routeConfig.jsx` since card #137, with the pages.
@@ -63,17 +63,17 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | Layer | Component | Does | Used by |
 |---|---|---|---|
 | UI | **EventList** | Puts the page together: the filters, the cards, **Load more** | EventsPage |
-| UI | **EventFilters** | **All** / **Favorites**, city and date | EventList |
+| UI | **EventFilters** | **All** / **Favourites**, city and date | EventList |
 | UI | **EventCard** | Dates, city, name, "Cancelled" label, favourite button; the name opens the details | EventList |
 | UI | **EventDetails** | Dates, location, description, favourite button, **Search stays in [city]** | EventDetailPage |
-| UI | **FavoriteButton** | **Favorite** / **Favorited**, with its own error message | EventCard, EventDetails |
+| UI | **FavoriteButton** | **Favourite** / **Favourited**, with its own error message | EventCard, EventDetails |
 | UI | **UpgradePrompt** | "Upgrade to Premium to view events" + a link to `/premium` | EventList, EventDetails |
 | Hook | **useEvents** | Loads events or favourites; reports `403 PREMIUM_REQUIRED` (§4.3) | EventList |
 | Hook | **useEventFilters** | Keeps the filters in the page's link (§4.1) | EventList |
 | Hook | **useFavorite** | Adds or removes one favourite | FavoriteButton |
 | Service | **eventService** | The event calls | useEvents, useFavorite |
 
-### 2.3 Notification module (exports `NotificationList`, `NotificationBell`; `NotificationToasts` comes with card #130)
+### 2.3 Notification module (exports `NotificationList`, `NotificationBell`, `NotificationToasts`)
 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
@@ -81,14 +81,19 @@ makes, what it reads or writes in Shared state, and the states the wireframe sho
 | UI | **NotificationCard** | Label (Booking, Event, Membership), time, text, link, **Mark as read** with its own error message | NotificationList |
 | UI | **EventSuggestion** | Date and place, up to 2 hotels, search link | NotificationCard, NotificationToasts |
 | UI | **NotificationBell** | The bell with the unread number; opens `/notifications` | `AppLayout` (#44) |
-| UI | **NotificationToasts** *(card #130)* | The live message at the top right; closes by itself after 8 s | `AppLayout` (#44) |
+| UI | **NotificationToasts** | The live messages at the top right (§5.3) | `AppLayout` (#44) |
 | Hook | **useNotifications** | Loads the list, page by page; **writes `notificationStore`** | NotificationList |
 | Hook | **useMarkAsRead** | Marks one notice as read; **writes `notificationStore`** | NotificationCard |
 | Hook | **useUnreadCount** | The number on the bell (§5.2); **writes `notificationStore`** | NotificationBell |
-| Hook | **useLiveNotifications** *(card #130)* | Opens the socket after sign in, merges live notices (§5.3), closes it on sign out | NotificationToasts (mounted once) |
+| Hook | **useLiveNotifications** | Opens the socket after sign in, puts live notices in the list (§5.3), closes it on sign out; **writes `notificationStore`** | NotificationToasts (mounted once) |
+| Helper | **eventAccess** | The membership check, and whether a notice may be shown (§5.3); **writes `notificationStore`** | useNotifications, useLiveNotifications |
+| Helper | **loadPage** | Loads one page of the inbox; leaves out its event notices if they were taken away meanwhile (§5.3) | useNotifications, useLiveNotifications |
+| Helper | **onReturn** | Says when the customer comes back to the page: the tab is shown again, or the window gets the focus (§5.3) | useLiveNotifications, useUnreadCount |
 | Service | **notificationService** | The two notification calls | the hooks above |
 
-The socket itself stays in `shared/socket/socketClient.js`.
+The connection itself is in `shared/socket/socketClient.js`. `AppLayout` gives `NotificationToasts`, and
+`NotificationsPage` gives `NotificationList`, the function that reads the membership again (`onSync`), because a module
+can't import another one.
 
 ### 2.4 Shared parts
 
@@ -214,16 +219,16 @@ GET /events/favorites?cursor=           only the customer's favourites (agreed i
   date-time compared with `endsAt`; without it, the backend uses the current time, so events that have started
   but not ended stay in the list and can be favourited (question 9, agreed in PR #64; #34 §5.3 is updated to match).
 - **The filters are in the page's link** (`/events?cityId=AU-SYD&from=2027-05-01`, `/events?view=favorites`) and work at
-  once, without a button. Under **Favorites**, city and date are hidden: that call has no filters.
+  once, without a button. Under **Favourites**, city and date are hidden: that call has no filters.
 - **The date** the customer picks means 00:00 of that day in their own time zone.
-- **Cancelled events** still come back in **Favorites**. They show a "Cancelled" label and can be removed.
+- **Cancelled events** still come back in **Favourites**. They show a "Cancelled" label and can be removed.
 
 **Favourites:**
 
 | Action | Call | Result |
 |---|---|---|
-| **Favorite** | `POST /events/{eventId}/favorite` → `201`, or `200` if it already was one | "Favorited" |
-| **Favorited** | `DELETE /events/{eventId}/favorite` → `204` | "Favorite"; the event leaves the Favorites list |
+| **Favourite** | `POST /events/{eventId}/favorite` → `201`, or `200` if it already was one | "Favourited" |
+| **Favourited** | `DELETE /events/{eventId}/favorite` → `204` | "Favourite"; the event leaves the Favourites list |
 | Event cancelled meanwhile | `404 EVENT_NOT_FOUND` | "This event is no longer available.", and the list reloads |
 
 The button is off while the call runs, and changes only after the answer.
@@ -250,6 +255,10 @@ The backend checks Premium on every call; the browser only decides what to show.
 
 A Standard customer who opens `/events` gets the same message.
 
+The line under the title says "included with your Premium membership" only when the list has loaded. While it loads, after an
+error and without Premium it says "Regional events are available with Premium." (#205). This is about the first page: if only
+**Load more** fails, the events and the member line stay, with the error under the list.
+
 ---
 
 ## 5. Notifications
@@ -273,6 +282,8 @@ POST /notifications/{notificationId}/read
 - **All / Unread** is in the page's link (`/notifications?view=unread`). There are 20 notices per page.
 - **No hotels** (`suggestions: []`): only the event and the search link. **No rating** (`overallRating: null`): "No
   ratings yet".
+- **Membership:** each time the first page is loaded, the page also reads `GET /subscriptions/me`. If that fails, the
+  other notices still show, without the event notices (§5.3).
 - **Mark as read** is for one notice, and changes it after the `204`. Under **Unread** the notice then leaves the list. If
   the call fails, the message is on that notice. Nothing else marks a notice as read: not opening the page, not
   following its link, not seeing a live message.
@@ -288,34 +299,68 @@ POST /notifications/{notificationId}/read
 ### 5.2 The bell
 
 The number is `total` of `GET /notifications?unreadOnly=true` (question 4). It goes up with each live notice and down
-with each **Mark as read**.
+with each **Mark as read**. After both, the page also asks for the exact number. Only the newest answer counts, so an older
+one never raises the number again.
 
-The bell asks for it after sign in, when the inbox opens, and when the customer comes back to the browser tab. If the
-call fails, the bell keeps the number it had.
+The bell asks for it after sign in, when the inbox opens, and when the customer comes back to the page (§5.3). If the
+call fails, the bell keeps the number it had. After a failed membership check it waits until a check works (§5.3).
 
 ### 5.3 Live messages (`useLiveNotifications`, contract 9a.1)
 
-**Not built yet:** card #130.
+Built with card #130. The rules follow `docs/plans/security/42-websocket-plan.md` §5.
 
 1. After sign in, open `/ws/notifications` and send `{ "type": "auth", "accessToken": "…" }` as the first message.
-   The token is never in the URL.
-2. Wait for `{ "type": "auth.ok" }`. Keep live notices that arrive from now on aside.
-3. Load `GET /notifications`, then merge both by `notificationId`, so no notice shows twice. A notice already marked as
-   read stays read.
-4. Each later `{ "type": "notification.created", "notification": { … } }` is added on top and shown as a toast.
+   The token is never in the URL. Guests and admins get no connection.
+2. Wait for `{ "type": "auth.ok" }`. Then load `GET /notifications`, the unread number and the membership. Live notices
+   that arrive meanwhile wait (at most the 100 newest).
+3. When the list and the membership are in: add the list first, then the waiting notices. From then on, each
+   `{ "type": "notification.created", "notification": { … } }` goes into the list and is shown as a toast at once.
    Answer `{ "type": "ping" }` with `{ "type": "pong" }`.
+
+**Two sources, one list.** Notices come from the inbox (we ask) and from the socket (the server sends). Both are matched
+by `notificationId`: no notice shows twice, and the newest is on top, also when a live
+notice arrives late.
+- A notice we know as read stays read, also when an older answer or a live notice still says unread.
+- If the list is asked for again before it is in, only the newest answer counts, and the live notices keep waiting for it.
+- If the list can't be loaded, the waiting notices are shown without it, so none is lost.
+
+**Event notices need a confirmed Premium.** They are only added and shown when the last membership check worked and says
+Premium. This is checked when a notice goes into the list, not when it arrives. When several membership answers are on
+their way, an older one never replaces a newer one. When a newer check has failed, the answer of an older one isn't saved
+either, so the header doesn't change.
+- The check runs after connecting, on return to the page, each time the inbox loads its first page, and every 60 seconds
+  while Premium is active and the tab is visible.
+- When Premium ends or a check fails, the event notices that still wait are thrown away too, also if Premium starts again
+  before the list is in. A fresh list can bring them back.
+- A list that was asked for before that moment never brings them back, also when it waited for the membership answer. This
+  is checked when the list goes into the store. Event notices from a newer list stay.
+- If a newer check has said Premium again by then, the live connection asks for its list once more, so the event notices
+  aren't missing. Live notices don't wait for it. The timer itself never asks for the list.
+- An open inbox tab is loaded once more, from its first page, in two cases: a check works again after a failed one, with or
+  without Premium, or Premium starts while the checks work. This also counts while the tab is still loading: the answer
+  that is on its way is dropped then. The same goes for an older page: **Load more** brings it.
+
+**The toast** shows the label, title, text and link. An event toast also shows the hotels with their rating.
+- It closes after 8 s, with **Close**, or when its link is followed. It stays while the mouse or the keyboard focus is on
+  it; after that, the 8 s start again.
+- At most 3 show at once, on a phone only the newest.
+- Each notice gives one toast. If the server sends it a second time, the bell doesn't go up again. Notices missed while
+  offline are in the list, without a toast.
 
 | When | Then |
 |---|---|
-| Connection lost | Connect again after 1 s, then wait longer each time, up to 30 s. Then repeat steps 1–3 |
-| The customer comes back to the tab | Reload the list and the membership |
-| Closed with `4401` (token not valid) | Refresh the token **once** and connect again; if that fails, ask to sign in |
-| Closed with `4403` (wrong role) | Stop |
-| Premium ended | Hide the event notices |
-| Sign out, or another account | Close the socket, clear the store, ignore late answers from the old session |
-
-`socketClient.js` does not do this yet: it treats an open connection as ready, sends no token and waits 1, 3, 9 and
-15 s. It changes with card #130.
+| Connection lost, or any close code not in this table (e.g. `1011`, `4410`) | Connect again after 1, 2, 4, 8, 16, then every 30 s, each a little shorter at random. Then repeat steps 1 and 2 |
+| No internet | Wait, and connect as soon as it is back |
+| The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
+| The customer comes back to the page: the tab is shown again, or the window gets the focus (two windows side by side) | Reload the newest notices, the unread number and the membership. Switching tabs fires both events: they count as one return |
+| A booking notice comes in, live or with a reload | My bookings loads again. Open booking details load again when the notice is about that booking |
+| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. A list that is still loading doesn't hold the check back; only a membership check that is still running does. A check without an answer after 10 s has failed, and a later answer is ignored and not saved, so the header and the bell stay as they are. After a failed check this pauses until a check works again: after connecting, on return to the page, or when the inbox opens |
+| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. Only a request that the customer sends by hand (**Try again**, **Save**) may ask the busy service again, after `429` once `Retry-After` is over; the live connection itself never does (`refreshNow` in `session.js`, for all requests). Until then the membership can't be checked, so it counts as a failed check |
+| `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
+| Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
+| Premium ended | Take the event notices, the event toasts and the old unread number away, and ask for the unread number |
+| The membership check failed | Take the same away, but don't ask for the unread number until a check works: it would still count the hidden event notices. An unread number that was asked for before that moment is dropped too. A new booking notice still shows and adds 1 to the bell. Until a check works, the bell counts only these new notices: reading an older one doesn't lower it. That number stays, also when another check fails or Premium ends before a check works again. The event notices and the number come back with the next check that works; an open inbox tab is then loaded once more, from its first page |
+| Sign out, or another account | Close the socket and the toasts, clear the store, ignore late answers from the old session. An open inbox starts again from the first page of the new customer |
 
 **Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML
 (no `dangerouslySetInnerHTML`). `searchLink` is not followed as received: the page builds `/search?cityId=…` from
@@ -359,8 +404,8 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 **Decided**
 - **Membership after `403 PREMIUM_REQUIRED`:** reload it, then show the upgrade message (PR #57).
 - **Live notices:** wait for `auth.ok`, then load the list and merge (PR #51).
-- **No reload every 60 seconds** in the first version: the list reloads on reconnect and on return to the tab. PR #51
-  proposes the 60 seconds. *Waiting for Kiếm Minh.*
+- **No reload of the list every 60 seconds** in the first version: it reloads on reconnect and on return to the page.
+  Only the *membership* is checked every 60 seconds, for Premium customers (contract §9a.1; card #130, 27 Dec).
 
 **Differences from the wireframe or the team notes**
 - **Wireframe fixes carried to Milestone 2** (review on card #20), all included here:
@@ -371,9 +416,9 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
   - the toast shows their rating too, not only the price.
 - **Feedback options:** the wireframe has older texts (e.g. "Beds are okay"). The form uses the 18 agreed labels.
 - **Field name:** the team notes write `feedback`, the contract `feedbackOptions`. The contract is used.
-- **All / Favorites on the event list** is not on the wireframe. It is the place for `GET /events/favorites`.
+- **All / Favourites on the event list** is not on the wireframe. It is the place for `GET /events/favorites`.
 - **Event details:** the way back to the list is a link in the page, not in the header, so it can keep the filters.
-- **Favourite button:** the words "Favorite" and "Favorited", without the heart icon.
+- **Favourite button:** the words "Favourite" and "Favourited", without the heart icon.
 - **Event dates** are written "Dec 4 – Dec 6, 2026", as on the other pages, not "4–6 Dec 2026".
 
 **Open questions.** None of them blocks this card; the mocks follow the proposals. Questions 1, 2, 7, 8 and 9 were

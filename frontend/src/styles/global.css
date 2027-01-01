@@ -192,6 +192,13 @@
     color: var(--rs-gold-ink);
     text-decoration: none;
   }
+  /* A phone: a smaller logo, so the bell and the menu stay on the logo's line. */
+  @media (max-width: 480px) {
+    .rs-logo {
+      font-size: 0.9rem;
+      letter-spacing: 0.14em;
+    }
+  }
 
   .rs-nav-link {
     position: relative;

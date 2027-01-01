@@ -94,7 +94,7 @@ Both are "related feature groups" (BE-M01). The container write-up gives the rea
 
 ### 2.4 WebSocket only in Request handling
 
-- **Choice:** the module never holds a socket. *Notification delivery* hands a saved notice to **Request handling** through the small interface `NotificationPusher`. Request handling owns `WS /ws/notifications` (draft PR #101).
+- **Choice:** the module never holds a socket. *Notification delivery* hands a saved notice to **Request handling** through the small interface `NotificationPusher`. Request handling owns `WS /ws/notifications` (PR #101, on `dev`).
 - **Why:**
   - one place handles socket sign-in and the customer's sessions: the browser proves its session within 5 seconds after the socket opens, and no token goes in the URL;
   - the module keeps no connection state;
@@ -164,7 +164,7 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 | Module entry | **Booking & payment API** (`BookingPaymentApi`) [Java interface · external] | For other modules: Premium pays the USD 100 fee; Review checks whether a booking may be reviewed. External DTOs only | The only door into this module (BE-M03/M04) |
 | Shared support | **Background jobs** | Every 5 minutes: a payment that never got its Stripe page after 35 minutes becomes FAILED (`checkout_not_opened`), and Premium is told once. Every minute: a page that is past its end is checked at Stripe and closed | A crash between "save the attempt" and "open the page" must not leave a payment open for ever |
 
-**Built so far (28 Dec):** on `dev`: orders and My Bookings (PR #114), Stripe (PR #150), `booking.create` over Kafka (#117) and the review check (#125). In review: outcomes, cancellation and payouts (#120, PR #152), and the `reviewId` in My Bookings (#127, PR #154).
+**Built so far (1 Jan):** everything in this part is on `dev`: orders and My Bookings (PR #114), Stripe (PR #150), `booking.create` over Kafka (#117), the review check (#125), outcomes, cancellation and payouts (#120, PR #152), and the `reviewId` in My Bookings (#127, PR #154).
 
 ### 3.3 Design decisions
 
@@ -357,7 +357,7 @@ The **Kafka messages** note on the sheet lists the operations and topics:
 
 | Group · band | Component [technology] | Does | Why it exists |
 |---|---|---|---|
-| Events · Presentation | **Admin event controller** [Spring @RestController] | `POST /admin/events`, `PUT /admin/events/{eventId}`; admin only; a stale version → 409 `VERSION_CONFLICT`; a new start date gives unsent favourites a new reminder time, and a cancelled event stops its reminders | Admin screens are kept apart from customer screens (different role check) |
+| Events · Presentation | **Admin event controller** [Spring @RestController] | `GET /admin/events` (every event not ended, cancelled too), `POST /admin/events`, `PUT /admin/events/{eventId}`; admin only; a stale version → 409 `VERSION_CONFLICT`; a new start date gives unsent favourites a new reminder time, and a cancelled event stops its reminders | Admin screens are kept apart from customer screens (different role check) |
 | Events · Presentation | **Event controller** [Spring @RestController] | `GET /events`, `GET /events/favorites`, `POST /events/{eventId}/favorite`, `DELETE /events/{eventId}/favorite`; active Premium only | The customer's event screens |
 | Notifications · Presentation | **Notification controller** [Spring @RestController] | `GET /notifications` (cursor, unread filter), `POST /notifications/{notificationId}/read`; own notices only | The inbox; the frontend reloads it after a reconnect |
 | Notifications · Presentation | **Event suggestion handler** [Spring @Component] | Receives `event.notification` from the Partner client's dedicated consumer and calls `NotificationApi.notifyEventSuggestion`. An empty list is a normal answer | The receiving element for PP's suggestions, without Kafka code (§2.3) |

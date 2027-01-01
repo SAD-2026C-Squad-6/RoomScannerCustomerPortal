@@ -8,7 +8,7 @@ export function CheckoutError({ error }) {
   return (
     <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border border-danger/40 bg-red-50 p-4 text-danger">
       <span>{message}</span>
-      {action?.to && <Link to={action.to} className="font-semibold text-primary">{action.label}</Link>}
+      {action?.to && <Link to={action.to} className="font-semibold text-primary underline decoration-gold/70 underline-offset-4 hover:decoration-primary">{action.label}</Link>}
       {action?.onClick && <Button variant="secondary" size="sm" onClick={action.onClick}>{action.label}</Button>}
     </div>
   )

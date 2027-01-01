@@ -42,7 +42,7 @@ A module exports components, never pages, and never imports another module (FE-M
 
 | Frame type | Where | Header |
 |---|---|---|
-| **Main** | Search, My bookings, My reviews, Events, Profile, Notifications | Logo + **RoomScanner**; nav **Search · My bookings · My reviews · Events · Profile**; membership badge **[Premium]** / **[Standard]** (§09); **bell** with unread count; **user avatar** |
+| **Main** | Search, My bookings, My reviews, Events, Profile, Notifications | Logo + **RoomScanner**; nav **Search · My bookings · My reviews · Events · Profile**; membership badge **[Premium]** / **[Standard]** (§09, not on a phone: the line is too short, and the profile page shows the membership); **bell** with unread count; **user avatar** |
 | **Task** | Room, Payment, Premium checkout, event detail | **RoomScanner**, a **Back to …** link (e.g. "Back to Search", "Back to Profile"), bell, avatar |
 | **Account** | Sign up, activate, sign in, Google result | Logo + **RoomScanner** only: no nav, no bell (the customer is not signed in) |
 | **Admin** | Admin pages | **RoomScanner [Admin Portal]**, its own nav (§11) |
@@ -73,7 +73,7 @@ The layout does not call the backend itself. Each value has one writer (FE-M03):
 |---|---|---|---|
 | Signed in, role | **useLogin** / **useSsoResult** (Auth) | sign in | `POST /auth/login`, `/auth/sso/*` |
 | Membership tier | **useMembership** (Membership) | after sign in, on app start, after a Premium purchase | `GET /subscriptions/me` |
-| Unread count | **useUnreadCount** (Notification) | after sign in; each live notice comes with #130 (PR #171) | `GET /notifications?unreadOnly=true`, later `WS /ws/notifications` |
+| Unread count | **useUnreadCount** (Notification) | after sign in, and with each live notice (#130) | `GET /notifications?unreadOnly=true`, `WS /ws/notifications` |
 | Email and avatar for the header | **useProfileSummary** (Profile) into `profileStore` (`email`, `avatarUrl` only) | after a CUSTOMER signs in or the app starts signed in; after an avatar upload; once again when the avatar image fails to load | `GET /customers/me` |
 
 **`profileStore` is a fifth global store, on purpose:** the header shows the avatar on every page. The M1 FE container
@@ -118,7 +118,7 @@ and the return from Stripe. Built in Sprint 3 (#82, #87):
   header is added by itself. `GET /auth/csrf` again after sign in, Google sign in and sign out.
 - Login, logout, Google sign in and refresh go through **one queue**, so they never overlap. One browser tab is
   supported in Sprint 3.
-- A refresh with no answer (network error) means "sign in again" instead of a retry; `503 AUTH_DEPENDENCY_UNAVAILABLE` and `429 AUTH_RATE_LIMITED` (#82: refused before the cookie is used) keep the session. Neither is sent again by itself.
+- A refresh with no answer (network error) means "sign in again" instead of a retry; `503 AUTH_DEPENDENCY_UNAVAILABLE` and `429 AUTH_RATE_LIMITED` (#82: refused before the cookie is used) keep the session. Neither is sent again by itself: every request, sign-out and the live connection get the same error with the time that is left, until there is a new token or another session. Only the customer may try again, after `429` once `Retry-After` is over: with **Sign out**, with a request that changes something (**Save**), or with a button that reads again (**Try again**, **Check again**, **Load more**; `byHand` in `session.js`). Any other click, such as opening another page, doesn't count, and neither does a Premium payment that resumes by itself (`?resume=true`; request option `isAutomatic`).
 
 The pages above do not change.
 
@@ -131,11 +131,14 @@ The pages above do not change.
 | Layer | Component | Does |
 |---|---|---|
 | UI | **RegisterForm** *(exists)* | After success it shows **CheckEmailPanel** (frame 5). Email, phone (**PhoneInput**), country (**CountrySelect**), birthday, password + rule hint, repeat password, passport (optional), **Create account**, **Continue with Google**, "Already have an account? Sign in" |
-| UI | **CheckEmailPanel** | "Check your email. We sent an activation link to [email]." + **Back to sign in** |
+| UI | **CheckEmailPanel** | "Check your email. We sent an activation link to [email]." + **ResendActivation** (opens after 60 s) + **Back to sign in** |
+| UI | **ResendActivation** | "Send the activation email again" (`POST /auth/activation/resend`, §4.5). On the sign-in page after `403 ACCOUNT_NOT_ACTIVATED`, on an invalid activation link, and in **CheckEmailPanel** |
+| Hook | **useResendActivation** | Sends it; after `202` the button waits a minute (the backend sends one email a minute); `429` waits `Retry-After` |
 | UI | **ActivationStatus** *(exists)* | **Activate account** button (off while the call runs) → "Your account is active. Sign in now." + **Sign in** · or the error (§3.3). Differs from wireframe §01 frame 2 (spinner on open): an email scanner or a second render must not use up the link |
 | UI (shared) | **PhoneInput** | Calling code + number; used by register, login, Google result, profile |
+| UI (shared) | **CallingCodeSelect** | The calling code picker of **PhoneInput** and the sign-in form: every region with a code (245, from libphonenumber's metadata, the same source the backend checks with), shown by country name and sorted by it ("Vietnam +84"; the names come from the browser, `Intl.DisplayNames`), so typing the first letters finds the country. A fixed width keeps long names from pushing the number field away; in a narrow form (a phone) the number goes under it. Regions that share a code each have an entry ("Canada +1", "United States +1"); a saved `+1` shows as US. A saved code that isn't listed stays selectable. `shared/config/callingCodes.js` |
 | UI (shared) | **CountrySelect** | Country list from `useCountries`; used by register, Google result, profile |
-| UI | **GoogleButton** | "Continue with Google": sends the browser to `GET /auth/sso/google` (a page change, not an API call) |
+| UI | **GoogleButton** | Four states. Signed out: **Continue with Google** sends the browser to `GET /auth/sso/google` (a page change, not an API call). Signed in: **Sign out and continue with Google** (a normal sign-out first, §2.3). The previous session couldn't be confirmed, or a restart is asked for: **Restart Google sign-in**; if the tab can't save the restart mark, the red banner "Allow site storage in this tab to restart Google sign-in safely." and nothing is opened. While the session is still being restored: "Checking your session…"; if that restore failed: **SessionRetry** (§4.1) |
 | Hook | **useRegister** | Checks the fields (§3.2), calls the service, maps errors to fields |
 | Hook | **useActivate** | Reads `token` from the URL; calls the service when the button is pressed; then removes the token from the address bar (`navigate(…, { replace: true })`) |
 | Hook | **useCountries** | `GET /countries` once per visit and keeps the list in memory |
@@ -174,7 +177,7 @@ The form checks the same rules as the backend before sending, so most mistakes s
 | `400 VALIDATION_FAILED` + `details` | Each `details[].field` → the message under that field |
 | `409 DUPLICATE_EMAIL` | Under Email: "This email is already registered." + **Sign in** link |
 | `409 DUPLICATE_PHONE` | Under Phone: "This phone number is already registered." If both are taken, the email error comes first |
-| Activate: `400 ACTIVATION_TOKEN_INVALID` | "This activation link is invalid, expired, or already used. If you have already activated your account, sign in." + **Sign in**. Links last 24 h and work once. No **Resend** button yet: the backend has `POST /auth/activation/resend` since 28 Dec (#159), the button is still to do |
+| Activate: `400 ACTIVATION_TOKEN_INVALID` | "This activation link is invalid, expired, or already used. If you have already activated your account, sign in." + **Sign in**. Links last 24 h and work once. Under it: **ResendActivation** with an empty email field (§4.5) |
 | Activate: `503` or no answer | "We couldn't confirm the activation. It may have worked: try signing in." Never says it failed |
 | Register or activate: `429 AUTH_RATE_LIMITED` (#82, before anything is checked or used) | **LockoutBanner** "Too many attempts. Try again in [m:ss]." from `Retry-After`; the form or the link is kept and the button turns on again at 0:00. Nothing is sent by itself |
 
@@ -189,7 +192,8 @@ The form checks the same rules as the backend before sending, so most mistakes s
 | UI | **LoginForm** *(exists)* | The error banner (red outline) above the form; "Email or phone number" + hint "Phone login needs country code", password, **Sign in**, **Continue with Google**, **Create account** |
 | UI | **LockoutBanner** | "Too many failed attempts. Try again in [m:ss]." + a countdown from `retryAfterSeconds`; the **Sign in** button is off until 0:00 |
 | Hook | **useLogin** *(exists)* | Tells email from phone, calls the service, **writes the session** to `authStore`, maps errors (§4.3) and returns `retryAfterSeconds` for a 423; after sign in, returns to `location.state.from` (the guard's saved page) |
-| UI | **SsoResult** *(exists)* | Google result: signs in, or shows the short form (#41) |
+| UI | **SsoResult** *(exists)* | Google result: signs in, or shows the short form (#41). Its messages use the same red banner as the sign-in form (**FormBanner**) |
+| UI | **SessionRetry** | The session restore at page start failed: the red banner "We couldn't check your existing session." + **Check session again**; after a `429` the button reads "Check again in [n]s" and turns on at 0 (`Retry-After`). Used by **GoogleButton** and **SsoResult** |
 | Hook | **useLogout** | `POST /auth/logout`; on an expired token, one refresh and one retry; clears the session only when sign-out really happened (§2.3) |
 | Hook | **useSsoResult** | Google result page: reads and removes the query first; `next=LOGIN` → session; `next=REGISTER` → the short form; errors in §4.4 (#41) |
 | Service | **authService** *(exists)* | `login`, `logout`, `ssoSession`, `ssoRegister` |
@@ -212,12 +216,41 @@ Email or phone: an identifier with only digits is a phone number, so the form sh
 | Response | Banner |
 |---|---|
 | `401 INVALID_CREDENTIALS` | "Email/phone or password is incorrect." (also for an unknown account, so the page never says which accounts exist) |
-| `403 ACCOUNT_NOT_ACTIVATED` (only after the right password) | "Your account is not activated. Check your email for the activation link." |
+| `403 ACCOUNT_NOT_ACTIVATED` (only after the right password) | "Your account is not activated. Check your email for the activation link." Under the form: **ResendActivation**, with the email filled in when the customer signed in with an email (§4.5) |
 | `423 ACCOUNT_LOCKED` (CP-LOGIN-M02) | **LockoutBanner**; the countdown length comes from the `Retry-After` header, which the HTTP library already parses into `ApiError.retryAfterSeconds` (seconds or a date; missing → "Please try again later.", no timer). 5 wrong passwords in 60 s lock the account for **15 minutes**; `Retry-After` is the time left. The countdown runs from a deadline (right after a tab comes back too); at 0:00 **Sign in** turns on again but nothing is sent by itself |
 | `429 LOGIN_RATE_LIMITED` (proposed in #40; added to the Internal contract by the contract sync, PR #59) | Too many attempts from this network, before any account is checked: "Too many sign-in attempts. Try again in [m:ss]." The same **LockoutBanner** countdown from `Retry-After`; it is not an account lock and does not count as a wrong password |
 | `503 AUTH_DEPENDENCY_UNAVAILABLE` | "Can't sign in right now. Try again in a moment." (not counted as a wrong password) |
-| `400 VALIDATION_FAILED` (`callingCode`) | Under the field: "Phone login needs country code." |
+| `400 VALIDATION_FAILED` (`phone`) | Under the calling-code field: "Phone login needs country code." when none was chosen, else "Check the country code and phone number." (a code the backend doesn't know, or more than 12 digits) |
 | `NETWORK_ERROR` / 5xx | "Can't reach RoomScanner. Try again." |
+
+### 4.5 Send the activation email again (`POST /auth/activation/resend`, #87)
+
+The backend always answers `202`, so the page never says whether the email has an account. It sends one email a minute per
+account, the first minute counted from the registration.
+
+| Answer | Shown |
+|---|---|
+| `202` | "If this email has an account waiting for activation, a new link is on its way. It works for 24 hours, and the older links stop working." The button shows "Send again in 60s" for a minute |
+| `429 AUTH_RATE_LIMITED` | "Too many attempts." The button counts down `Retry-After` |
+| `400 VALIDATION_FAILED` | Under the email field: "Enter the email you registered with." |
+| `503 AUTH_DEPENDENCY_UNAVAILABLE` | "We can't send emails right now. Your last link still works. Try again later." |
+| No answer | "Can't reach RoomScanner. Try again." |
+
+**The waits are kept for the tab, outside the form** (`useResendWaits`), so taking the form away and back (another
+sign-in, a new address) never ends them early:
+- after a `429`, every address waits: the limit counts per browser, not per account;
+- after a `202`, only that address waits its minute (the backend may answer `202` again in that minute without sending).
+- after **registering**, that address waits its first minute too (`useRegister` records it), also when the customer goes
+  **Back to sign in** and is told the account is not activated.
+
+The remaining time is counted from the clock when the form opens, so a wait that ended while the form was away shows
+as over at once. An answer (sent, refused email, error) is shown only while the field holds the address it was for;
+another address in the field shows none, and the `429` wait stays for every address.
+
+On the sign-in page the form gets the address that was **submitted** with the refused sign-in, not what is in the field
+later. It stays during the next sign-in, and is only replaced when another address is refused.
+
+Mocks: any well-formed email → `202`; `rate-limited@example.com` → `429`, `Retry-After: 30`; `mail-down@example.com` → `503`.
 
 ### 4.4 Google result page (`/auth/sso/result`, #41)
 
@@ -233,6 +266,13 @@ is never kept in storage and never sent twice.
 Google?"). Only after **Sign out and continue** (a normal sign-out, §2.3) is the ticket sent. **Cancel** goes home and
 sends nothing.
 
+**While the session is restored** the page shows "Signing you in…" and sends nothing. **If that restore failed**, the
+ticket stays in memory and **SessionRetry** asks to check the session again; the ticket is sent only after a restore that
+worked. **If the restore answer was lost** (it may have signed someone in), the ticket is never sent: "Your previous
+session could not be confirmed. Start Google sign-in again." + **Restart Google sign-in**.
+
+All messages below are shown in the red banner (**FormBanner**), like the errors of the sign-in form.
+
 | Answer | Shown as |
 |---|---|
 | `?error=SSO_FAILED` | "Google sign-in didn't work or was cancelled." + **Continue with Google** |
@@ -245,6 +285,10 @@ sends nothing.
 | `400 VALIDATION_FAILED` (short form) | Under the fields; correct and send again with the **same** ticket |
 | `409 DUPLICATE_PHONE`, `phone/already_registered` | Under the phone; correct and send again with the **same** ticket |
 | `409 DUPLICATE_PHONE`, `phone/restart_sso` (or no hint) | "This phone number is already registered. Start Google sign-in again." |
+| `429 AUTH_RATE_LIMITED` (session or register) | "Too many attempts. Try again later." + **Try again in [n]s** from `Retry-After`; at 0 the button turns on, nothing is sent by itself. **Try again** sends the same ticket (LOGIN) or reopens the filled form (REGISTER) |
+| No CSRF token could be fetched before the call (`SsoBootstrapError`) | "Could not prepare sign-in. Check your connection and try again." + **Try again**; the ticket was not sent yet |
+| `409 SSO_ACCOUNT_CONFLICT` after **Restart Google sign-in** (`RESTART_CONFLICT`) | "You may already be signed in. Open RoomScanner to check your current account, or sign in with your existing password." + **Open RoomScanner** (a full page load) and **Sign in** |
+| The session restore answer was lost (`RESTORE_UNKNOWN`) | "Your previous session could not be confirmed. Start Google sign-in again." + **Restart Google sign-in**; the ticket is not sent |
 
 ---
 
@@ -261,7 +305,7 @@ sends nothing.
 | Service | **profileService** | `getMe`, `updateMe`, `uploadAvatar` |
 
 The side panel's membership box is **`MembershipCard`** from the **Membership** module (exists): "Standard" or "Premium,
-valid until [date]"; **Upgrade to Premium** → `/premium`. `ProfilePage` puts it next to `ProfileForm` and
+valid until [date]"; for a Standard member a gold box with what Premium adds and the gold **Upgrade to Premium** button → `/premium` (the one thing to do there). `ProfilePage` puts it next to `ProfileForm` and
 `AvatarUpload` (two columns, like `RoomDetailPage`), so the Profile module never imports Membership and never calls
 `GET /subscriptions/me`.
 
@@ -311,7 +355,7 @@ Turn on with `VITE_USE_MOCKS=true`. Every mock account's password is **`Str0ng!p
 | `locked@example.com` | 423 `ACCOUNT_LOCKED`, `Retry-After: 900` (just locked, 15:00) |
 | `lock-ending@example.com` | 423 `ACCOUNT_LOCKED`, `Retry-After: 60` (a lock that is almost over, to try the end of the countdown) |
 | any other, or a wrong password | 401 `INVALID_CREDENTIALS` |
-| digits without a calling code | 400 `VALIDATION_FAILED` (`callingCode`) |
+| digits without a calling code, or more than 12 digits | 400 `VALIDATION_FAILED` (`phone`), as the backend |
 | `rate-limited@example.com` | 429 `LOGIN_RATE_LIMITED`, `Retry-After: 30` (too many attempts from one network) |
 | `expired-session@example.com` | Signs in; **logout** → 401 `ACCESS_TOKEN_EXPIRED`, the refresh works, logout again → 204 |
 | `revoked-session@example.com` | Signs in; logout → 401 `ACCESS_TOKEN_EXPIRED`, then the refresh → 401 `REFRESH_TOKEN_INVALID` |
@@ -374,4 +418,4 @@ JPEG/PNG only). The codes are no longer "proposed"; they reach the Internal cont
 | 9 | Too many sign-in attempts from one network | `429 LOGIN_RATE_LIMITED` with `Retry-After`, 20 per minute per source: proposed in #40 (PR #49), in the Internal contract since the contract sync (PR #59; a proposed staging limit) (§4.3) |
 | 10 | Errors on the Google result page | Only `?error=SSO_FAILED`, `SSO_UNAVAILABLE` or `SSO_ACCOUNT_CONFLICT`; the page removes the whole query first and rejects anything else; a reload or a wrong ticket means "start Google sign-in again"; an account switch is asked first. Every answer of the two ticket calls is in §4.4 (#41, PR #50) |
 
-Still open, outside this card: a button for `POST /auth/activation/resend` (the backend is ready since 28 Dec, #159).
+The button for `POST /auth/activation/resend` is §4.5 (#87, 28 Dec).

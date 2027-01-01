@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
-import { ROUTES, toRoom } from '../shared/config/routes'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ROUTES, toProvider, toRoom } from '../shared/config/routes'
+import { useAuthStore } from '../shared/state/authStore'
+import { LoginPage } from './LoginPage'
+import { ProviderPage } from './ProviderPage'
 import { RoomDetailPage } from './RoomDetailPage'
 
 // Pages compose modules: each page reads the ids from the URL and passes them down as props.
@@ -32,5 +35,57 @@ describe('pages that compose two modules', () => {
     const panel = await screen.findByRole('complementary', { name: 'Booking panel' })
     expect(panel.textContent).toContain('$82.50 / night')
     expect(panel.textContent).toContain('$247.50')
+  })
+})
+
+// The hotel name is not in the link: the search page sends it along in the router's state (see ProviderDetails).
+describe('signing in from a page that shows a hotel', () => {
+  const SEARCH = '?cityId=AU-SYD&checkIn=2099-01-15&checkOut=2099-01-18'
+  const HOTEL = { name: 'Harborview Hostel', subtitle: 'Motel/Hostel · Sydney, Australia' }
+
+  // Opens the page as a guest who comes from the search page.
+  function renderAsGuest(pathname) {
+    const router = createMemoryRouter(
+      [
+        { path: ROUTES.provider, element: <ProviderPage /> },
+        { path: ROUTES.room, element: <RoomDetailPage /> },
+        { path: ROUTES.login, element: <LoginPage /> },
+      ],
+      { initialEntries: [{ pathname, search: SEARCH, state: HOTEL }] },
+    )
+    render(<RouterProvider router={router} />)
+  }
+
+  function submitLogin() {
+    fireEvent.change(screen.getByLabelText('Email or phone number'), { target: { value: 'liv.parker@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Str0ng!pass' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  }
+
+  const signOut = () => useAuthStore.getState().clearSession()
+  beforeEach(signOut)
+  afterEach(() => {
+    cleanup()
+    signOut()
+  })
+
+  it('provider page: still shows the hotel afterwards, now with its ratings', async () => {
+    renderAsGuest(toProvider('mock-harborview-hostel'))
+    fireEvent.click(screen.getByRole('link', { name: 'Sign in to see ratings' }))
+    submitLogin()
+
+    expect(await screen.findByText('(128 reviews)')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HOTEL.name)
+    expect(screen.getByText(HOTEL.subtitle)).toBeTruthy()
+  })
+
+  it('room page: still shows the hotel afterwards, and so does the provider page behind it', async () => {
+    renderAsGuest(toRoom('mock-harborview-hostel', 'mock-harborview-hostel-2'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Request booking' }))
+    submitLogin()
+
+    expect(await screen.findByText(`${HOTEL.name} · ${HOTEL.subtitle}`)).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: /Back to Provider/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: HOTEL.name })).toBeTruthy()
   })
 })

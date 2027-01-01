@@ -42,7 +42,7 @@ class EventMessagesTest {
     void whenTheBrokerDoesNotTakeItTheRequestIsDeletedAndTheSchedulerTriesAgainLater() {
         when(events.findNotifiable(eq(favorite), any())).thenReturn(Optional.of(notifiable(2)));
         when(requests.saveKeptForSending(any(), anyString(), anyString(), anyString(), anyString()))
-                .thenAnswer(call -> new SavedRequests.SavedRequest(call.getArgument(0), "event", "{}"));
+                .thenAnswer(call -> new SavedRequests.SavedRequest(call.getArgument(0), EventMessages.FAVORITED, "event", "{}"));
         when(sender.send(anyString(), anyString(), anyString()))
                 .thenReturn(CompletableFuture.failedFuture(new KafkaException("down")));
 

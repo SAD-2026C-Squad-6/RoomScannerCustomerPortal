@@ -62,13 +62,16 @@ class PartnerCalls {
      * that got no reply stays saved, and the resend job sends it again.
      *
      * <p>Not allowed inside a transaction: the caller would hold a database connection while it waits for PP.
+     *
+     * @param key the message key (#37 §5), or null for a question that stands on its own: then it is the question's id
      */
-    JsonNode ask(String operation, String aggregateType, Object data) {
+    JsonNode ask(String operation, String aggregateType, String key, Object data) {
         // Checked here, because the save runs on another thread and can't see the caller's transaction.
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalTransactionStateException("Ask PP before or after the transaction, not inside it.");
         }
         UUID id = UUID.randomUUID();
+        String messageKey = key == null ? id.toString() : key;
         String message = messages.request(UUID.randomUUID().toString(), id.toString(), operation, data);
 
         // In the map before we send, or a very fast reply would find nobody waiting.
@@ -76,7 +79,7 @@ class PartnerCalls {
         waiting.put(id, new Waiting(operation, reply));
         try {
             // On its own thread, so a slow database or broker can't keep the customer longer than the 5 s.
-            Thread.startVirtualThread(() -> saveAndSend(id, operation, aggregateType, message, reply));
+            Thread.startVirtualThread(() -> saveAndSend(id, operation, aggregateType, messageKey, message, reply));
             PartnerMessage answer = reply.get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
             if (answer.isFailure()) {
                 throw refusal(operation, answer.error());
@@ -100,10 +103,10 @@ class PartnerCalls {
     }
 
     /** Also when the save took so long that the customer has left: the answer then only closes the request. */
-    private void saveAndSend(UUID id, String operation, String aggregateType, String message,
+    private void saveAndSend(UUID id, String operation, String aggregateType, String key, String message,
             CompletableFuture<PartnerMessage> reply) {
         try {
-            SavedRequest request = requests.save(id, operation, aggregateType, message);
+            SavedRequest request = requests.save(id, operation, aggregateType, key, message);
             sender.send(PartnerTopics.PP_REQUESTS, request.key(), request.message()).whenComplete((sent, failure) -> {
                 if (failure != null) {
                     reply.completeExceptionally(failure);
@@ -135,8 +138,8 @@ class PartnerCalls {
             onUnusable(new BadPartnerMessageException("ok is missing.", reply.correlationId(), reply.operation()));
             return;
         }
-        if (BookingMessages.CREATE.equals(reply.operation())) {
-            bookings.onReply(id, reply); // nobody waits for this one
+        if (BookingMessages.OPERATIONS.contains(reply.operation())) {
+            bookings.onReply(id, reply); // nobody waits for these
             return;
         }
         // First the customer, then the table: if the database fails here, Kafka gives us the reply again.
@@ -157,8 +160,8 @@ class PartnerCalls {
         } catch (IllegalArgumentException notOurs) {
             return;
         }
-        if (BookingMessages.CREATE.equals(e.operation())) {
-            bookings.onUnusable(id); // nobody waits for this one
+        if (BookingMessages.OPERATIONS.contains(e.operation())) {
+            bookings.onUnusable(id, e.operation()); // nobody waits for these
             return;
         }
         Waiting customer = waiting.get(id);

@@ -20,3 +20,19 @@ describe('events and review pages', () => {
     expect(router.state.location.state).toEqual({ from: url })
   })
 })
+
+describe('the admin page (#134)', () => {
+  it('an admin who opens the home page goes to the admin page', async () => {
+    useAuthStore.setState({ accessToken: 'token', role: 'ADMIN' })
+    render(<RouterProvider router={router} />)
+    await act(() => router.navigate('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'))
+  })
+
+  it('a customer cannot open it', async () => {
+    useAuthStore.setState({ accessToken: 'token', role: 'CUSTOMER' })
+    render(<RouterProvider router={router} />)
+    await act(() => router.navigate('/admin'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+})

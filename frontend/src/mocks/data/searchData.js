@@ -15,15 +15,30 @@
 //     reviews    number of reviews
 //
 // toProvider() at the bottom turns each one into the shape the API sends (GET /search in the contract).
-// Ho Chi Minh City has 24 providers, so a search there has two pages (20 + 4). Brisbane has none: the empty state.
+// Ho Chi Minh City has 24 providers, so a search there has two pages (20 + 4). A city without providers
+// below, such as Brisbane, shows the empty state. The city list is the same 20 cities as the backend's.
 
 export const MOCK_CITIES = [
   { cityId: 'VN-HCM', name: 'Ho Chi Minh City', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
-  { cityId: 'VN-VTR', name: 'Viet Tri City', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
+  { cityId: 'VN-VTR', name: 'Viet Tri', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
   { cityId: 'VN-HAN', name: 'Hanoi', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
   { cityId: 'AU-SYD', name: 'Sydney', countryCode: 'AU', timeZone: 'Australia/Sydney' },
   { cityId: 'AU-MEL', name: 'Melbourne', countryCode: 'AU', timeZone: 'Australia/Melbourne' },
   { cityId: 'AU-BNE', name: 'Brisbane', countryCode: 'AU', timeZone: 'Australia/Brisbane' },
+  { cityId: 'VN-DAD', name: 'Da Nang', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
+  { cityId: 'VN-HOI', name: 'Hoi An', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
+  { cityId: 'VN-HUE', name: 'Hue', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
+  { cityId: 'VN-NHA', name: 'Nha Trang', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
+  { cityId: 'VN-HLG', name: 'Ha Long', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
+  { cityId: 'VN-DLI', name: 'Da Lat', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
+  { cityId: 'VN-PQC', name: 'Phu Quoc', countryCode: 'VN', timeZone: 'Asia/Ho_Chi_Minh' },
+  { cityId: 'AU-OOL', name: 'Gold Coast', countryCode: 'AU', timeZone: 'Australia/Brisbane' },
+  { cityId: 'AU-CNS', name: 'Cairns', countryCode: 'AU', timeZone: 'Australia/Brisbane' },
+  { cityId: 'AU-PER', name: 'Perth', countryCode: 'AU', timeZone: 'Australia/Perth' },
+  { cityId: 'AU-ADL', name: 'Adelaide', countryCode: 'AU', timeZone: 'Australia/Adelaide' },
+  { cityId: 'AU-CBR', name: 'Canberra', countryCode: 'AU', timeZone: 'Australia/Sydney' },
+  { cityId: 'AU-HBA', name: 'Hobart', countryCode: 'AU', timeZone: 'Australia/Hobart' },
+  { cityId: 'AU-DRW', name: 'Darwin', countryCode: 'AU', timeZone: 'Australia/Darwin' },
 ]
 
 export const ROOM_NAMES = { BUNK: 'Bunk Bed', SINGLE_TWIN: 'Single/Twin Bed', DOUBLE: 'Double Bed' }
@@ -216,7 +231,7 @@ const PROVIDERS = {
     },
   ],
 
-  // Viet Tri City
+  // Viet Tri
   'VN-VTR': [
     {
       name: 'Hung Temple Hotel', type: 'HOTEL',

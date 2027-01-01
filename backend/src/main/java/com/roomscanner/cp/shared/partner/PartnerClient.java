@@ -1,6 +1,7 @@
 package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -13,8 +14,8 @@ import java.util.UUID;
  * Kafka). Business modules call this; they never know whether a stub or the real partner answers. Call it outside a
  * transaction: an answer can take 5 s.
  *
- * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 7a and 7c. Cancel, review eligibility and
- * event suggestions are added with the Kafka link in Sprint 4.
+ * <p>Record fields follow {@code Team12_API_Contract_External.md} §4, 6c, 7a, 7c and 7d. Event
+ * suggestions are added later in Sprint 4 (#132).
  *
  * <p>Every question reports a partner error as an {@code ApiException} with the contract's code, for example 404
  * {@code NOT_FOUND} or 409 {@code INSUFFICIENT_AVAILABILITY}.
@@ -23,21 +24,15 @@ public interface PartnerClient {
 
     List<City> cities();
 
-    /** An in-process booking stub cannot certify a stay. The Kafka adapter implements External §6. */
-    default Eligibility reviewEligibility(UUID customerId, String bookingRef) {
-        throw new com.roomscanner.cp.shared.error.ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY,
-                "REVIEW_ELIGIBILITY_UNAVAILABLE", "Cannot confirm eligibility.");
-    }
-
-    record Eligibility(String bookingRef, UUID customerId, UUID providerId, Boolean eligible,
-                       LocalDate eligibleFrom, String timeZone, String reason, Instant checkedAt) {}
-
     SearchResult search(SearchQuery query);
 
     /** The rooms of one provider that fit the same filters as the search. */
     RoomList providerRooms(String providerId, SearchQuery query);
 
     Quote quote(QuoteRequest request);
+
+    /** May this customer review this booking? PP decides (6c). */
+    Eligibility reviewEligibility(UUID customerId, String bookingRef);
 
     /**
      * Hands a paid booking over, inside the caller's transaction: it is saved with the payment or not at all, and leaves
@@ -46,6 +41,9 @@ public interface PartnerClient {
      * @return the id of the saved message ({@code kafka_request}); empty with the stub, which saves none
      */
     Optional<UUID> sendBooking(BookingRequest request);
+
+    /** Asks PP to cancel a booking, with the same rules as {@link #sendBooking}. */
+    Optional<UUID> sendCancel(CancelRequest request);
 
     record City(String cityId, String name, String countryCode, String timeZone) {
     }
@@ -98,6 +96,11 @@ public interface PartnerClient {
     record DiscountPolicy(String packageId, int version) {
     }
 
+    /** {@code reason} is null when {@code eligible}; {@code eligibleFrom} is a date in {@code timeZone}. */
+    record Eligibility(String bookingRef, UUID customerId, UUID providerId, Boolean eligible,
+            LocalDate eligibleFrom, String timeZone, String reason, Instant checkedAt) {
+    }
+
     record BookingRequest(UUID cpOrderId, String quoteId, UUID customerId, Tier membershipTier, String roomId,
             int quantity, int adults, int children, LocalDate checkIn, LocalDate checkOut, PaymentProof payment) {
     }
@@ -111,5 +114,14 @@ public interface PartnerClient {
 
     /** The rooms PP holds for the booking. */
     record Inventory(int reserved) {
+    }
+
+    /** {@code reason} is what the customer typed, or null. It goes to PP only, never into our log. */
+    record CancelRequest(String bookingRef, UUID cpOrderId, UUID customerId, String reason) {
+    }
+
+    /** {@code returnPayout} is the first news about the money; more comes to {@link BookingOutcomes#payout}. */
+    record CancelConfirmation(String bookingRef, String bookingStatus, String cancelledBy, Instant cancelledAt,
+            String originalPaymentRef, long version, ReturnPayout returnPayout) {
     }
 }

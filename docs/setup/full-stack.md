@@ -3,6 +3,8 @@
 Card #161. For the joint test with Team 11 and the demo. One command starts the whole Customer Portal in Docker with reviews and Kafka
 on (live notices too, once they are merged), and with test accounts and bookings in the database.
 
+For the Team 11 session, follow the [joint test checklist and seed checks](139-joint-test.md) before starting the stack.
+
 For daily work you don't need this: use the normal stack from the [Docker guide](docker-guide.md).
 
 | | Normal stack | Full setup |
@@ -32,15 +34,7 @@ Make the random key in PowerShell and paste the result after `CP_REVIEW_CURSOR_K
 $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 ```
 
-**Not everything is on `dev` yet.** These parts start by themselves, or with one more setting, once their PR is merged:
-
-| Part | Card | What to add then |
-|---|---|---|
-| The hotel's answer, cancelling and money back | #120 (PR #152) | nothing; until then a paid booking keeps waiting for approval |
-| Writing a review | #127 (PR #154) | nothing; until then CP can't check the stay and answers `502` |
-| An order when Team 11's quote has no names | #117 (PR #176) | nothing; until then such an order fails |
-| Live notices | #129, #130 | nothing, they are already in the list of `compose.full.yml`; until then a notice shows after a reload |
-| Google sign-in | #128 | its two keys, and `-f compose.google.yml` after `-f compose.full.yml` |
+**Google sign-in isn't on by itself:** it needs its two keys, and `-f compose.google.yml` after `-f compose.full.yml` ([Google setup guide](google-sign-in.md)). Notices about saved events aren't on `dev` yet; they come with #132 (PR #192).
 
 ## 2. Start it with our own Kafka
 
@@ -59,7 +53,7 @@ Then open http://localhost:5173 and sign in. Every account has the password `Str
 | `liv.parker@example.com` | a booking in every state |
 | `premium@example.com` | a Premium customer, with saved events |
 | `reviewer@example.com` | many past stays |
-| `admin@example.com` | managing events (its page is still to come) |
+| `admin@example.com` | managing events: the admin page opens after signing in |
 
 To pay, leave `stripe listen` running, as described in the [backend README](../../backend/README.md#try-a-payment).
 

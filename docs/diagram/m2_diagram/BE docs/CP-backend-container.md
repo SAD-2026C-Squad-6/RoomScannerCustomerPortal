@@ -1,7 +1,7 @@
 # Customer Portal — Backend Container Diagram (Milestone 2)
 
 **Team 12 · Milestone 2 (ARCH-D01, ARCH-D05, ARCH-D06)** · Last updated: 2026-12-25
-**Diagram:** [`BE-Container.drawio`](../BE-Container.drawio) · **Traces:** [`Traces/`](../Traces/) · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../../api-contract/PP-Agreement/CP-PP-Agreement.md)
+**Diagram:** [`BE-Container.drawio`](../BE-Container.drawio) · **Traces:** [`Traces/`](../Traces/) · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../../api-contract/CP-PP-Agreement.md)
 
 This page does three things:
 1. **What changed since Milestone 1** and why.
@@ -41,13 +41,13 @@ The shape is the same: one modular monolith, the same six modules, the same stor
 | 10 | **Review shards** | "Routed by `provider_id`" | `provider_id` → one of 128 buckets → `review_bucket_map` → `review_shard` | A shard can be added later by moving buckets, without changing the code |
 | 11 | **Message broker** | "Request / response topic pair per portal + CP events topic" | 7 topics; a local broker for development, Team 11's broker for the joint test and the demo | Nobody needs Team 11's broker to develop |
 
-### Build status on 25 December 2026
+### Build status on 28 December 2026
 
 | State | Parts |
 |---|---|
-| **On dev** | Security, Account, Search, orders and My Bookings, Stripe payments, Premium with its expiry job, events, favourites and the 2-month reminder, inbox and emails (Mailtrap), reviews on two shards with ratings for the Provider Portal, the Kafka client for cities, search, rooms, quotes and bookings, the fake Provider Portal, and a stub for work without Kafka |
-| **PR open** | Outcomes, cancellation and payouts (#152), reviewed stays in My Bookings and the review check with PP (#154), draft PRs for Google sign-in (#100) and the live socket (#101) |
-| **Still to do, Sprint 4** | Event messages with the Provider Portal (#132), the joint test (#139) |
+| **On dev** | Security, Account with Google sign-in, Search, orders and My Bookings, Stripe payments, Premium with its expiry job, events, favourites and the 2-month reminder, inbox and emails (Mailtrap), the live socket, reviews on two shards with ratings for the Provider Portal, the Kafka client for cities, search, rooms, quotes and bookings, the fake Provider Portal, and a stub for work without Kafka |
+| **PR open** | Outcomes, cancellation and payouts (#152), reviewed stays in My Bookings and the review check with PP (#154), event suggestions (#192) |
+| **Still to do, Sprint 4** | The joint test (#139) |
 
 ---
 
@@ -140,7 +140,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 1. **Frontend → Request handling** — `POST /auth/login` · REST / HTTPS. The call carries a CSRF token.
 2. **Request handling → Security → Auth Redis** — is this source over its request limit, and is this account locked (15 minutes after 5 failures in 60 s)?
 3. **Account module** checks the email or phone and the password against the core database.
-   - *Google (#128, draft PR #100):* the browser opens `GET /auth/sso/google` and signs in on Google's page; Google sends it back to `GET /auth/sso/google/callback` in **Request handling**. **Account module → Google Identity** — swap the code for Google's tokens and verify the ID token · HTTPS (OIDC). The backend sends the browser to the frontend's sign-in result page with a one-time ticket (kept in **Auth Redis** for 10 minutes, like the sign-in state). The frontend exchanges it with `POST /auth/sso/session` (existing account) or `POST /auth/sso/register` (new account).
+   - *Google (#128, PR #100, on `dev`):* the browser opens `GET /auth/sso/google` and signs in on Google's page; Google sends it back to `GET /auth/sso/google/callback` in **Request handling**. **Account module → Google Identity** — swap the code for Google's tokens and verify the ID token · HTTPS (OIDC). The backend sends the browser to the frontend's sign-in result page with a one-time ticket (kept in **Auth Redis** for 10 minutes, like the sign-in state). The frontend exchanges it with `POST /auth/sso/session` (existing account) or `POST /auth/sso/register` (new account).
 4. **Account module** creates the session. The JWE access token goes back in the answer, the refresh token in an HttpOnly cookie.
 5. On every later request, **Security** decrypts the JWE, rejects it if it is listed as ended in **Auth Redis** (logout, CP-LOGIN-M03), and asks **Account** ("Check session") if the session is still valid.
 
@@ -155,7 +155,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 7. If PP does not answer, **Background jobs** resend the request through the **Partner client** with the same `correlationId`.
 8. Every 5 minutes, **Background jobs** also ask the module to close payments that never got their Stripe page (`FAILED` after 35 minutes, cause `checkout_not_opened`).
 
-*Built so far (28 Dec):* on dev, except step 5 (#120, PR #152) and the live push of step 6 (draft PR #101).
+*Built so far (1 Jan):* every step is on dev: step 5 since 1 Jan (#120, PR #152), the live push of step 6 in the backend (PR #101) and in the pages (PR #171).
 
 ### 3.3 Event reminder with provider suggestions
 

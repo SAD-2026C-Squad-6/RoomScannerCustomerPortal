@@ -31,7 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Kafka is switched on, but no broker answers. */
 @SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka",
-        "cp.kafka.bootstrap-servers=localhost:1"})
+        "cp.kafka.bootstrap-servers=localhost:1", "cp.search.city-fetch=false"})
 @Import(TestcontainersConfiguration.class)
 class PartnerCallsDownTest {
 

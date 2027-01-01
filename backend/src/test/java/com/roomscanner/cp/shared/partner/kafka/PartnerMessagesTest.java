@@ -84,12 +84,34 @@ class PartnerMessagesTest {
         "messageId     | ''          | The field messageId is missing.",
         "correlationId | ''          | The field correlationId is missing.",
         "operation     | \" \"       | The field operation is missing.",
+        "messageId     | \"m\\u0000\" | The field messageId has a zero character.",
+        "correlationId | \"c\\u0000\" | The field correlationId has a zero character.",
+        "operation     | \"o\\u0000\" | The field operation has a zero character.",
         "source        | \"sea:cp\"  | The message is not from PP to CP.", // our own message coming back
         "target        | \"sea:pp\"  | The message is not from PP to CP.",
         "schemaVersion | \"2.0\"     | Unknown schemaVersion."})
     void aBrokenEnvelopeIsRefused(String field, String value, String why) {
         assertThatThrownBy(() -> messages.read(reply(true, field, value)))
                 .isInstanceOf(BadPartnerMessageException.class).hasMessage(why);
+    }
+
+    /** We save it as part of a key, which has a limit. */
+    @Test
+    void anIdMayHave512Characters() {
+        String longest = "m".repeat(512);
+        assertThat(messages.read(reply(true, "messageId", "\"" + longest + "\"")).messageId()).isEqualTo(longest);
+        assertThatThrownBy(() -> messages.read(reply(true, "messageId", "\"m" + longest + "\"")))
+                .isInstanceOf(BadPartnerMessageException.class)
+                .hasMessage("The field messageId is longer than 512 characters.");
+    }
+
+    /** Java counts an emoji as two. The rule counts characters, as Team 11's database does (Minh, #152 review). */
+    @Test
+    void anEmojiInAnIdIsOneCharacter() {
+        String longest = "\uD83D\uDE00".repeat(512);
+        assertThat(messages.read(reply(true, "messageId", "\"" + longest + "\"")).messageId()).isEqualTo(longest);
+        assertThatThrownBy(() -> messages.read(reply(true, "messageId", "\"m" + longest + "\"")))
+                .isInstanceOf(BadPartnerMessageException.class);
     }
 
     // ---- sentAt, and a reply whose ok, data and error contradict each other (Minh, #141 review)
@@ -151,6 +173,43 @@ class PartnerMessagesTest {
                 () -> messages.read(reply(true, field, value)));
         assertThat(refused.correlationId()).isEqualTo("c");
         assertThat(refused.operation()).isEqualTo("catalogue.search");
+    }
+
+    // ---- JSON allows a field twice, and Jackson would silently keep the last one (Minh, #154 review)
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            {"eligible":false,"eligible":true,"reason":null}    | eligible
+            {"eligible":true,"eligible":false,"reason":null}    | eligible
+            {"eligible":true,"eligible":true}                   | eligible
+            {"providers":[{"name":"a"},{"name":"b","name":"c"}]} | providers.name
+            {"a":[[],[{"b":{"c":[1]}},{"b":{"c":1,"c":[]}}]]}   | a.b.c
+            """)
+    void aFieldThatIsThereTwiceIsRefused(String data, String field) {
+        FieldTwiceException refused = catchThrowableOfType(FieldTwiceException.class,
+                () -> messages.read(reply(true, "data", data)));
+        assertThat(refused.field()).isEqualTo(field);
+        assertThat(refused.envelope().data().isNull()).as("nobody can use one of the values").isTrue();
+        assertThat(refused).hasMessage("A field is there twice.").hasNoCause();
+        assertThat(refused.correlationId()).as("its listener can stop waiting").isEqualTo("c");
+        assertThat(refused.operation()).isEqualTo("catalogue.search");
+    }
+
+    /** With two correlationIds nobody knows which request it answers, so it must not close one of them. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"correlationId\":\"other\"", "\"operation\":\"booking.create\"", "\"ok\":false"})
+    void anEnvelopeFieldThatIsThereTwiceNamesNoRequest(String second) {
+        String reply = reply(true, "ok", "true");
+        BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
+                () -> messages.read(reply.substring(0, reply.length() - 1) + "," + second + "}"));
+        assertThat(refused).hasMessage("A field of the envelope is there twice.").hasNoCause();
+        assertThat(refused.correlationId()).isNull();
+    }
+
+    @Test
+    void theSameNameInDifferentObjectsIsFine() {
+        assertThat(messages.read(reply(true, "data", "{\"ok\":1,\"providers\":[{\"name\":\"a\"},{\"name\":\"a\"}]}")).data()
+                .path("providers").size()).isEqualTo(2);
     }
 
     @Test

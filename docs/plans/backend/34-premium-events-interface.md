@@ -76,7 +76,7 @@ same files; in the shared `api/` folder each interface is its own file.
 | `POST /events/{eventId}/favorite` | 5b | active Premium | Events |
 | `DELETE /events/{eventId}/favorite` | 5b | signed in | Events |
 | `GET /events/favorites` | **added 13 Dec** (open question 2); goes into the contract-sync | active Premium | Events |
-| `POST /admin/events`, `PUT /admin/events/{eventId}` | 5b | ADMIN | Events (builder: open question 1) |
+| `GET /admin/events` (#134), `POST /admin/events`, `PUT /admin/events/{eventId}` | 5b | ADMIN | Events (builder: open question 1) |
 
 ---
 
@@ -373,7 +373,7 @@ interface EventFavoritedSender {
   it saves the request in `kafka_request` (kept, sent again for about an hour), waits for the broker and closes the
   request when PP's `event.notification` comes on `cp.events`, which it hands to `NotificationApi.notifyEventSuggestion`.
 - A customer whose Premium has ended gets no reminder. The favourite stays unsent, so it goes out if they buy Premium
-  again before the event is over.
+  again before the event is over. Until then the job claims it again every 5 minutes, on purpose.
 - `cp.events.reminders=false` switches the job off.
 
 **For Notifications (#35, PR #62, open question 3):** PP's event suggestion comes back later, and the notice is pushed

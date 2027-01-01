@@ -2,7 +2,7 @@
   {
     "providerId": "a0000000-0000-4000-8000-000000000001", "name": "Saigon River Boutique", "type": "HOTEL",
     "cityId": "VN-HCM",
-    "overallRating": 4.5, "reviewCount": 12,
+    "overallRating": 4.0, "reviewCount": 24,
     "rooms": [
       { "roomId": "b0000000-0000-4000-8000-000000000001", "name": "Single/Twin Bed", "roomType": "SINGLE_TWIN",
         "stock": 3, "priceCents": 7000, "amenities": ["FREE_WIFI"], "packageId": null },
@@ -13,7 +13,7 @@
   {
     "providerId": "a0000000-0000-4000-8000-000000000002", "name": "Ben Thanh Guesthouse", "type": "HOMESTAY",
     "cityId": "VN-HCM",
-    "overallRating": 4.2, "reviewCount": 8,
+    "overallRating": 4.3, "reviewCount": 4,
     "rooms": [
       { "roomId": "b0000000-0000-4000-8000-000000000002", "name": "Bunk Bed", "roomType": "BUNK",
         "stock": 6, "priceCents": 3700, "amenities": ["FREE_WIFI", "KITCHEN", "WASHING_MACHINE"], "packageId": null }
@@ -22,7 +22,7 @@
   {
     "providerId": "a0000000-0000-4000-8000-000000000003", "name": "Harborview Hostel", "type": "MOTEL_HOSTEL",
     "cityId": "AU-SYD",
-    "overallRating": null, "reviewCount": 0,
+    "overallRating": 3.7, "reviewCount": 3,
     "rooms": [
       { "roomId": "b0000000-0000-4000-8000-000000000003", "name": "Single/Twin Bed", "roomType": "SINGLE_TWIN",
         "stock": 4, "priceCents": 7800, "amenities": ["FREE_WIFI", "KITCHEN"], "packageId": null }
@@ -31,7 +31,7 @@
   {
     "providerId": "a0000000-0000-4000-8000-000000000004", "name": "Bondi Coast Suites", "type": "RESORT",
     "cityId": "AU-SYD",
-    "overallRating": 4.8, "reviewCount": 20,
+    "overallRating": 4.3, "reviewCount": 3,
     "rooms": [
       { "roomId": "b0000000-0000-4000-8000-000000000004", "name": "Double Bed", "roomType": "DOUBLE",
         "stock": 2, "priceCents": 16000, "amenities": ["FREE_WIFI", "PETS_ALLOWED"],
@@ -41,7 +41,7 @@
   {
     "providerId": "a0000000-0000-4000-8000-000000000005", "name": "Yarra Laneway Inn", "type": "HOTEL",
     "cityId": "AU-MEL",
-    "overallRating": 4.1, "reviewCount": 5,
+    "overallRating": null, "reviewCount": 0,
     "rooms": [
       { "roomId": "b0000000-0000-4000-8000-000000000005", "name": "Double Bed", "roomType": "DOUBLE",
         "stock": 2, "priceCents": 12300, "amenities": ["FREE_WIFI"], "packageId": null }

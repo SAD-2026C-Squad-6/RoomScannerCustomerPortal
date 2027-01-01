@@ -23,17 +23,17 @@ How to read it:
 - Every request from the frontend starts the same way: **Frontend → Request handling → Security** (checks the JWE access token, that the session is still valid, and the role) **→ the module**. This is written "**RH → Sec →**" below.
 - **What is built:** the story describes the finished system. The table shows how far each part is.
 
-| Section | State on 25 Dec 2026 |
+| Section | State on 28 Dec 2026 |
 |---|---|
 | §0 Reference data | On `dev` |
-| §1 Sign-up, login · §2 Profile | On `dev`, with real emails (Mailtrap). Google sign-in is draft PR #100 (#128) |
+| §1 Sign-up, login · §2 Profile | On `dev`, with real emails (Mailtrap) and Google sign-in (#128, PR #100); a real Google login isn't tried yet |
 | §3 Search | On `dev`, over Kafka or with the stub |
 | §4 Premium | On `dev`, with Stripe and the expiry job |
 | §5 Events | Events, favourites and the reminder on `dev`. Its Kafka messages: #132 (`EventMessages`) |
 | §6 Booking and paying · §8 My bookings | Orders, Stripe, `booking.create` over Kafka and the lists on `dev`. Outcomes are PR #152 (#120), the review mark in the list PR #154 (#127) |
 | §7 Cancellation | PR #152 (#120) |
 | §9 Reviews · §10 Ratings | On `dev`, with the ratings for PP. Asking PP whether a customer may review is PR #154 (#127) |
-| §11 Notifications | On `dev`; the live socket is draft PR #101 (#129) |
+| §11 Notifications | On `dev`, with the live socket (#129, PR #101); the pages use it after PR #171 (#130) |
 | §12 Kafka | Setup and client on `dev`; joint test with Team 11 #139 |
 
 ---
@@ -42,8 +42,8 @@ How to read it:
 
 - **Countries, currencies, rating categories and feedback options** are loaded at setup (Flyway migrations and seed data). Rating categories and feedback options are copied onto both **review shards**, so a review never needs the core database to check them.
 - **Cities:**
-  1. The **Search module** asks PP for its city list: **Search → Partner client → Message broker → Provider Portal**, `catalogue.cities.list` · Kafka.
-  2. Search keeps the copy in `city`, with each city's time zone.
+  1. PP owns the list. Our migrations load its 20 cities into `city`, with each city's time zone, so there is a list from the first start.
+  2. Each time the backend starts, the **Search module** asks PP for the current list: **Search → Partner client → Message broker → Provider Portal**, `catalogue.cities.list` · Kafka. New cities, names and time zones go into `city`; nothing is deleted.
   3. `GET /cities` (**RH → Search**) serves this copy. Events, search and the reminder time all use the same city IDs.
 
 ---
@@ -118,6 +118,7 @@ Inside **Events & notifications** ([sheet](../BE-Events-Notifications.drawio)).
 
 **The admin creates the festival:**
 - `POST /admin/events` → **RH → Sec** (ADMIN role) **→ Admin event controller → Event internal API → Event service → Event repositories → Core database** (`regional_event`, `version = 1`).
+- **Listing for the admin page (#134):** `GET /admin/events` takes the same path and returns every event that hasn't ended, cancelled ones too, 20 a page.
 - **Editing:** `PUT /admin/events/{eventId}` carries the version; a stale version gets 409. With a new start date, the **Event service** works out a new `notify_at` for the favourites that were not notified yet.
 
 **Liv favourites it:** `POST /events/{eventId}/favorite` → **RH → Sec → Event controller → Event internal API → Event service**.

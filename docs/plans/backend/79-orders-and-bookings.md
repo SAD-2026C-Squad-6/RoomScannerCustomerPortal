@@ -17,7 +17,7 @@ PR 1 needs no Stripe account, so it can start now. It lets the search pages (#89
 My Bookings page show the seed's bookings from the real backend.
 
 **Not in PR 1:** cancel (`POST /orders/{id}/cancel`, needs the partner link in Sprint 4), payments, the booking
-command, reviews (`reviewId` is always `null` until the review module exists).
+command, reviews (`reviewId` and the Not Reviewed group: #127, `127-reviews-in-my-bookings-plan.md`).
 
 ## 2. Contract
 
@@ -25,8 +25,9 @@ command, reviews (`reviewId` is always `null` until the review module exists).
 - The quote CP asks PP for: External 7a, through `PartnerClient.quote` (the stub until Sprint 4).
 - **Contract change (decided 21 Dec):** PP's quote reply (External 7a) also returns `providerName`, `roomName`,
   `roomType` and `images`. The order keeps a copy of them in `booking_order.room_snapshot`, and nothing else in the
-  request or the quote has them. Our stub returns them now; Team 11 is asked in contract lock 2. Fallback if they
-  refuse: the frontend sends the names in `POST /orders`.
+  request or the quote has them. Our stub returns them now; Team 11 is asked in contract lock 2. If their quote comes
+  without them, CP looks them up itself (§4, step 5). _(Changed 27 Dec: the first idea was that the frontend sends the
+  names in `POST /orders`. That would let a customer write any name into the order, and it changes the contract.)_
 - **Contract change:** `POST /orders` also returns `502 PARTNER_UNAVAILABLE` (PP refused CP's credentials, failed, or
   sent a quote that breaks the rules in §4), next to `504 PARTNER_TIMEOUT`. Goes into contract lock 2.
   _(built)_ The stub answers at once. The Kafka client (#117) waits 5 seconds and then answers `504`.
@@ -53,12 +54,20 @@ command, reviews (`reviewId` is always `null` until the review module exists).
 4. **Quote checks** (Minh's PR #103 review; any failure → 502 `PARTNER_UNAVAILABLE`, nothing saved, a warning in the
    log): the quote is for the requested provider and room; subtotal, discount and total have one currency, which is
    in our `currency` table; total = subtotal − discount and total > 0; a discount > 0 has a `discountPolicy`; a
-   `STANDARD` customer gets no discount and no `discountPolicy`; the names in §2 are present.
+   `STANDARD` customer gets no discount and no `discountPolicy`.
    _(built, from the final review)_ Also refused: a negative discount; a missing price amount; a missing expiry; an
    unknown time zone; a quote id that is blank, longer than 64 characters or already saved.
-5. **Save** one `booking_order` row: `status` `DRAFT`, new `order_id`, the quote's id, expiry, time zone, prices and
+5. **Names** (`RoomNames`): when the quote has all four fields of §2, nothing happens. Otherwise CP asks PP for them,
+   with the dates of the order: the search gives the provider name and the room type, the room list gives the room name
+   and the images. The quote has no city, only a time zone, so CP searches each of our cities in that time zone (two for
+   Vietnam) until a result has this provider **and** this room. Only missing fields are filled in. Limits: CP reads
+   every page of a city (50 providers each) until a cursor comes back, and makes no new call after 5 seconds → 504 `PARTNER_TIMEOUT`. The room list isn't asked when the quote
+   has the room name and the images. Names still missing → 502
+   `PARTNER_UNAVAILABLE`, nothing saved, a warning in the log.
+6. **Save**, if the quote still hasn't expired: the look-up can take seconds, so CP compares the expiry it will save with
+   the clock once more. Expired → 502 `PARTNER_UNAVAILABLE`, nothing saved. One `booking_order` row: `status` `DRAFT`, new `order_id`, the quote's id, expiry, time zone, prices and
    policy, `membership_at_quote` = the tier, `room_snapshot` = the four fields.
-6. **Answer** 201 with the 7g order; `expiresAt` = the quote's expiry (15 minutes).
+7. **Answer** 201 with the 7g order; `expiresAt` = the quote's expiry (15 minutes).
 
 No retry key: a second `POST /orders` makes a second draft, as the contract says (a draft reserves no rooms).
 

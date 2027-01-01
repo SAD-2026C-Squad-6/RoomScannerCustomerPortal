@@ -1,4 +1,5 @@
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { UserMenu } from '../../modules/auth'
 import { MembershipBadge } from '../../modules/membership'
 import { NotificationBell } from '../../modules/notification'
@@ -11,7 +12,7 @@ import { BackLink, BrandMark, Label } from '../../shared/ui'
 
 const Bar = ({ children }) => (
   <header className="rs-header">
-    <div className="rs-container flex min-h-16 flex-wrap items-center gap-x-10 gap-y-2 py-3">
+    <div className="rs-container flex min-h-16 flex-wrap items-center gap-x-6 gap-y-2 py-3 md:gap-x-10">
       <Link to={ROUTES.home} className="rs-logo">
         <BrandMark />
         <span className="rs-logo-text">RoomScanner</span>
@@ -23,21 +24,38 @@ const Bar = ({ children }) => (
 
 const Tools = ({ children }) => <div className="ml-auto flex items-center gap-4">{children}</div>
 
+// On a phone the badge is left out, so the logo, the bell and the menu fit on one line (Premium is on the profile page).
 const CustomerTools = () => (
   <Tools>
-    <MembershipBadge />
+    <span className="hidden sm:inline-flex">
+      <MembershipBadge />
+    </span>
     <NotificationBell />
     <UserMenu />
   </Tools>
 )
 
+// On a phone the links slide sideways: the open page's link is brought into view, in the middle when it can be.
+// links: what the menu shows; after a reload the links of a customer only come once the session is back.
+function useOpenLinkInView(links) {
+  const nav = useRef(null)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const link = nav.current?.querySelector('[aria-current="page"]')
+    if (!link || nav.current.scrollWidth <= nav.current.clientWidth) return
+    nav.current.scrollLeft = link.offsetLeft - (nav.current.clientWidth - link.offsetWidth) / 2
+  }, [pathname, links])
+  return nav
+}
+
 function MainHeader() {
   const { isSignedIn, role } = useSession()
   const isCustomer = isSignedIn && role === 'CUSTOMER'
+  const nav = useOpenLinkInView(isCustomer ? 'customer' : role)
   return (
     <Bar>
-      {/* On a phone the links take their own line under the logo. */}
-      <nav aria-label="Main" className="order-last flex w-full flex-wrap gap-x-7 gap-y-1 md:order-none md:w-auto">
+      {/* On a phone the links take one line under the logo, and slide sideways if they don't fit. */}
+      <nav ref={nav} aria-label="Main" className="relative order-last -mx-1 flex w-full gap-x-7 overflow-x-auto px-1 whitespace-nowrap md:order-none md:mx-0 md:w-auto md:overflow-visible md:px-0">
         <NavLink to={ROUTES.search} className="rs-nav-link">Search</NavLink>
         {isCustomer && <NavLink to={ROUTES.myBookings} className="rs-nav-link">My bookings</NavLink>}
         {isCustomer && <NavLink to={ROUTES.reviews} className="rs-nav-link">My reviews</NavLink>}

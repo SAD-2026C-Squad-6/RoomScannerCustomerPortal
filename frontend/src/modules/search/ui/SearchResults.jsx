@@ -53,7 +53,7 @@ export function SearchResults() {
 
       <SearchBar
         cities={cities}
-        citiesLoading={citiesStatus === 'loading'}
+        citiesStatus={citiesStatus}
         cityId={search.searchDraft.cityId}
         keyword={search.searchDraft.keyword}
         checkIn={search.searchDraft.checkIn}

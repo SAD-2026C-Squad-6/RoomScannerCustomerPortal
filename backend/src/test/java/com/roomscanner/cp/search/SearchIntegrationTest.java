@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.search.api.SearchApi;
 import com.roomscanner.cp.shared.error.ApiException;
+import com.roomscanner.cp.shared.partner.PartnerClient;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Search on a real PostgreSQL: the cities come from the reference-data migration, in every profile. */
@@ -30,21 +32,48 @@ class SearchIntegrationTest {
     @Autowired
     SearchApi search;
 
+    @Autowired
+    PartnerClient partner;
+
+    @Autowired
+    JdbcClient jdbc;
+
     @Test
     void citiesComeFromTheDatabaseSortedByName() throws Exception {
         mvc.perform(get("/cities"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.cities.length()").value(4))
-                .andExpect(jsonPath("$.cities[0].cityId").value("VN-HCM"))
-                .andExpect(jsonPath("$.cities[0].name").value("Ho Chi Minh City"))
-                .andExpect(jsonPath("$.cities[0].countryCode").value("VN"))
-                .andExpect(jsonPath("$.cities[0].timeZone").value("Asia/Ho_Chi_Minh"))
-                .andExpect(jsonPath("$.cities[3].cityId").value("VN-VTR"));
+                .andExpect(jsonPath("$.cities.length()").value(20))
+                .andExpect(jsonPath("$.cities[0].cityId").value("AU-ADL"))
+                .andExpect(jsonPath("$.cities[0].name").value("Adelaide"))
+                .andExpect(jsonPath("$.cities[0].countryCode").value("AU"))
+                .andExpect(jsonPath("$.cities[0].timeZone").value("Australia/Adelaide"))
+                .andExpect(jsonPath("$.cities[19].cityId").value("VN-VTR"))
+                .andExpect(jsonPath("$.cities[19].name").value("Viet Tri"));
+    }
+
+    /** A city that only one of the two knows is offered on the search page and then refused by the stub. */
+    @Test
+    void theStubKnowsTheSameCitiesAsTheDatabase() {
+        assertThat(partner.cities()).containsExactlyInAnyOrderElementsOf(
+                jdbc.sql("SELECT city_id, name, country_code, time_zone FROM city")
+                        .query((row, n) -> new PartnerClient.City(row.getString("city_id"), row.getString("name"),
+                                row.getString("country_code"), row.getString("time_zone")))
+                        .list());
     }
 
     @Test
     void givesTheTimeZoneOfAKnownCity() {
         assertThat(search.timeZoneOf("AU-SYD")).isEqualTo(ZoneId.of("Australia/Sydney"));
+    }
+
+    @Test
+    void givesTheCitiesOfATimeZone() {
+        assertThat(search.citiesIn(ZoneId.of("Asia/Ho_Chi_Minh"))).containsExactly("VN-DLI", "VN-DAD",
+                "VN-HLG", "VN-HAN", "VN-HCM", "VN-HOI", "VN-HUE", "VN-NHA", "VN-PQC", "VN-VTR");
+        assertThat(search.citiesIn(ZoneId.of("Australia/Brisbane"))).containsExactly("AU-BNE", "AU-CNS", "AU-OOL");
+        assertThat(search.citiesIn(ZoneId.of("Australia/Sydney"))).containsExactly("AU-CBR", "AU-SYD");
+        assertThat(search.citiesIn(ZoneId.of("Australia/Melbourne"))).containsExactly("AU-MEL");
+        assertThat(search.citiesIn(ZoneId.of("Europe/Paris"))).isEmpty();
     }
 
     @Test

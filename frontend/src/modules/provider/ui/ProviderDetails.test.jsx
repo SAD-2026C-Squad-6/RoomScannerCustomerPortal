@@ -48,6 +48,15 @@ describe('ProviderDetails', () => {
     signOut()
   })
 
+  it("shows the drawn hotel with the initials when the hotel's picture can't be loaded", async () => {
+    renderProvider('mock-harborview-hostel', { state: { name: 'Harborview Hostel', logoUrl: 'https://cdn.example/gone.png' } })
+    const header = within((await screen.findByRole('heading', { level: 1 })).closest('header'))
+    expect(header.queryByText('HH')).toBeNull()
+    fireEvent.error(header.getByRole('presentation'))
+    expect(header.getByText('HH')).toBeTruthy()
+    expect(header.queryByRole('presentation')).toBeNull()
+  })
+
   it('shows a guest the rooms and a sign-in link, without asking for the ratings', async () => {
     signOut()
     let ratingCalls = 0
@@ -269,5 +278,20 @@ describe('ProviderDetails', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Load more reviews' }))
     expect(await dialog.findByText('Showing 40 of 128 reviews, newest first')).toBeTruthy()
     expect(dialog.queryByText(/reviews have changed/)).toBeNull()
+  })
+
+  it('no longer says that the reviews changed when the window is closed and opened again', async () => {
+    // This hotel's mock answers COMMENTS_CHANGED after 40 reviews.
+    renderProvider('mock-circular-quay-hotel')
+    fireEvent.click(await screen.findByRole('button', { name: 'See all reviews' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Load more reviews' }))
+    expect(await screen.findByText(/^Showing 40 of/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Load more reviews' }))
+    expect(await screen.findByText(/reviews have changed/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'See all reviews' }))
+    expect(screen.getByText(/^Showing 20 of/)).toBeTruthy()
+    expect(screen.queryByText(/reviews have changed/)).toBeNull()
   })
 })

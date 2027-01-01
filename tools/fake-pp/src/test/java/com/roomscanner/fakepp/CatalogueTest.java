@@ -31,14 +31,16 @@ class CatalogueTest {
     private final Catalogue catalogue = new Catalogue(fixtures, stock, modes, TestData.CLOCK);
 
     @Test
-    void theFourCitiesWithTheirTimeZones() {
-        assertThat(catalogue.cities().cities())
+    void team11sTwentyCitiesWithTheirTimeZones() {
+        assertThat(catalogue.cities().cities()).hasSize(20)
                 .extracting(Fixtures.City::cityId, Fixtures.City::timeZone)
-                .containsExactly(
+                .contains(
                         org.assertj.core.groups.Tuple.tuple("VN-HCM", "Asia/Ho_Chi_Minh"),
                         org.assertj.core.groups.Tuple.tuple("VN-VTR", "Asia/Ho_Chi_Minh"),
                         org.assertj.core.groups.Tuple.tuple("AU-SYD", "Australia/Sydney"),
-                        org.assertj.core.groups.Tuple.tuple("AU-MEL", "Australia/Melbourne"));
+                        org.assertj.core.groups.Tuple.tuple("AU-MEL", "Australia/Melbourne"),
+                        org.assertj.core.groups.Tuple.tuple("AU-OOL", "Australia/Brisbane"),
+                        org.assertj.core.groups.Tuple.tuple("AU-CBR", "Australia/Sydney"));
     }
 
     @Test

@@ -7,10 +7,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.roomscanner.cp.TestcontainersConfiguration;
 import com.roomscanner.cp.account.api.SessionLookup;
+import com.roomscanner.cp.bookingpayment.dto.BookingSummary;
+import com.roomscanner.cp.bookingpayment.service.BookingReadInternalApi;
 import com.roomscanner.cp.review.api.*;
 import com.roomscanner.cp.review.dto.ReviewData.*;
 import com.roomscanner.cp.review.repository.*;
 import com.roomscanner.cp.shared.partner.PartnerClient;
+import com.roomscanner.cp.shared.partner.SavedBookings;
+import com.roomscanner.cp.shared.partner.StubAnswers;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import com.roomscanner.cp.shared.config.RedisConfig;
 import com.roomscanner.cp.shared.error.ApiException;
@@ -73,6 +77,7 @@ class ReviewFlowTest {
     @Autowired ReviewInternalApi reviews;
     @Autowired RatingReadApi ratings;
     @Autowired BookingReviewReadApi bookings;
+    @Autowired BookingReadInternalApi pages;
     @MockitoSpyBean ReviewIndex index;
     @Autowired ShardDirectory shards;
     @Autowired JdbcTemplate core;
@@ -462,6 +467,66 @@ class ReviewFlowTest {
             assertThatThrownBy(() -> ratings.getRatingStats(invalid)).isInstanceOfSatisfying(ReviewReadException.class,
                     ex -> assertThat(ex.code()).isEqualTo(ReviewReadErrorCode.INVALID_CURSOR));
         }
+    }
+
+    /** My Bookings (#127) reads the shards themselves, so a review counts at once, and an archived one no longer does. */
+    @Test
+    void aStayLeavesNotReviewedWithItsReviewAndComesBackWhenThatIsArchived() {
+        core.update("TRUNCATE booking_order CASCADE"); // setup leaves the orders of earlier tests, and those are in Past
+        allow(A, "stay-a");
+        allow(B, "stay-b"); // on the other shard
+        assertThat(refs(pages.myBookings(OWNER).notReviewed())).containsExactlyInAnyOrder("stay-a", "stay-b");
+        assertThat(refs(pages.myBookings(OWNER).past())).isEmpty();
+
+        var a = reviews.create(OWNER, request(A, "stay-a", 5, null, 4));
+        var b = reviews.create(OWNER, request(B, "stay-b", 3, null, 4));
+        assertThat(pages.myBookings(OWNER).notReviewed()).isEmpty();
+        assertThat(pages.myBookings(OWNER).past())
+                .extracting(BookingSummary::bookingRef, booking -> String.valueOf(booking.reviewId()))
+                .containsExactlyInAnyOrder(tuple("stay-a", a.reviewId().toString()), tuple("stay-b", b.reviewId().toString()));
+
+        reviews.archive(OWNER, a.reviewId());
+        assertThat(refs(pages.myBookings(OWNER).notReviewed())).containsExactly("stay-a");
+        assertThat(refs(pages.myBookings(OWNER).past())).containsExactly("stay-b");
+    }
+
+    /** Without Kafka the stub answers from our own bookings (#127 D6), so the check against them passes too. */
+    @Test
+    void withoutKafkaAStartedStayCanBeReviewedAndAFutureOneCannot(@Autowired SavedBookings saved,
+            @Autowired Clock clock) {
+        var stub = StubAnswers.from(saved, clock);
+        when(eligibility.reviewEligibility(any(), any())).thenAnswer(
+                call -> stub.reviewEligibility(call.getArgument(0), call.getArgument(1)));
+        saveBooking(A, "stub-started");
+        saveBooking(A, "stub-future");
+        core.update("""
+                UPDATE booking_order SET check_in = CURRENT_DATE + 30, check_out = CURRENT_DATE + 31 WHERE order_id IN
+                    (SELECT order_id FROM booking_mirror WHERE booking_ref = 'stub-future')
+                """);
+
+        assertThat(reviews.create(OWNER, request(A, "stub-started", 4, null, 4)).bookingRef()).isEqualTo("stub-started");
+        assertThatThrownBy(() -> reviews.create(OWNER, request(A, "stub-future", 4, null, 4)))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("REVIEW_NOT_ELIGIBLE"));
+        assertThatThrownBy(() -> reviews.create(OWNER, request(A, "stub-unknown", 4, null, 4)))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code()).isEqualTo("NOT_FOUND"));
+    }
+
+    /** What the Kafka adapter throws for an answer it can't use, like an id or a date in another form (contract 6a). */
+    @Test
+    void anUnusablePartnerAnswerIsReviewEligibilityUnavailable() {
+        doThrow(new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "PARTNER_UNAVAILABLE", "eligible"))
+                .when(eligibility).reviewEligibility(OWNER, "unusable");
+        saveBooking(A, "unusable");
+        assertThatThrownBy(() -> reviews.create(OWNER, request(A, "unusable", 4, null, 4)))
+                .isInstanceOfSatisfying(ApiException.class, ex -> {
+                    assertThat(ex.status().value()).isEqualTo(502);
+                    assertThat(ex.code()).isEqualTo("REVIEW_ELIGIBILITY_UNAVAILABLE");
+                });
+        assertThat(stats(null).totalReviews()).isZero();
+    }
+
+    private static List<String> refs(List<BookingSummary> bookings) {
+        return bookings.stream().map(BookingSummary::bookingRef).toList();
     }
 
     @Test
