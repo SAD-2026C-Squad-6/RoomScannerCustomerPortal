@@ -8,15 +8,23 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 
 /**
  * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 6c, 7a, 7c and 7d, so a customer never sees half
  * a room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0, 70.5 into 70
  * and a date with a time into a date. What only the order can know (does the quote fit what was asked, does the total
  * add up, are these the paid rooms) stays in the booking module.
+ *
+ * <p>An answer that breaks the contract is refused as a whole. Only a room whose price PP doesn't know is taken out of the
+ * answer, and the rest counts.
  */
 final class AnswerCheck {
+
+    private static final Logger log = LoggerFactory.getLogger(AnswerCheck.class);
 
     /** Every price is in US cents (CP and Team 11 agreed on one currency). */
     private static final String CURRENCY = "USD";
@@ -33,6 +41,11 @@ final class AnswerCheck {
     }
 
     static void search(JsonNode data) {
+        data.path("providers").forEach(provider -> leaveOutRoomsWithoutPrice(provider, "roomSummaries"));
+        if (data.path("providers") instanceof ArrayNode providers) {
+            // Nobody can book a hotel without rooms, and its card would have no price.
+            providers.removeIf(provider -> provider.path("roomSummaries") instanceof ArrayNode rooms && rooms.isEmpty());
+        }
         each(data, "providers", provider -> {
             texts(provider, "providerId", "name", "type");
             optionalText(provider, "logoUrl");
@@ -50,6 +63,7 @@ final class AnswerCheck {
     }
 
     static void rooms(JsonNode data) {
+        leaveOutRoomsWithoutPrice(data, "rooms");
         each(data, "rooms", room -> {
             texts(room, "roomId", "branchId", "name");
             wholeNumber(room, "quantityAvailable");
@@ -119,6 +133,21 @@ final class AnswerCheck {
         require(data.path("eligible").isBoolean(), "eligible");
         require(data.has("reason"), "reason"); // null for a yes, but never left out
         optionalText(data, "reason");
+    }
+
+    /**
+     * PP sends the price and the number of free rooms as null while it doesn't know them, and nobody can book such a
+     * room. A field that isn't there at all still breaks the contract.
+     */
+    private static void leaveOutRoomsWithoutPrice(JsonNode parent, String field) {
+        if (parent.path(field) instanceof ArrayNode rooms) {
+            int sent = rooms.size();
+            rooms.removeIf(room -> room.path("pricePerNight").isNull() || room.path("quantityAvailable").isNull());
+            if (rooms.size() < sent) {
+                log.info("Left out {} of {} rooms in PP's answer: no price or no number of free rooms", sent - rooms.size(),
+                        sent);
+            }
+        }
     }
 
     private static void premiumDiscount(JsonNode discount) {

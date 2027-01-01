@@ -74,7 +74,7 @@ ask again later, restart the backend: `docker compose @stack restart backend`.
 |---|---|---|---|---|
 | L1 | Whole list | Start the backend | `PP's city list: 20 cities, …`. An answer without `cityId`, `name`, `countryCode` or `timeZone` in every city is refused, and the log names the field (`KafkaPartnerClient`) | |
 | L2 | Same list | Read the same line | `0 added, 0 changed, 0 skipped`, and no line `PP no longer lists` | |
-| L3 | Time zones | Look for `PP changed` | No such line. We filled our time zones in ourselves, so a difference is most likely in Brisbane, Gold Coast, Cairns or Canberra. Theirs is taken over | |
+| L3 | Time zones | Look for `PP changed` | No such line. We filled our time zones in ourselves, so a difference is most likely in Brisbane, Gold Coast, Cairns or Canberra. Theirs is taken over. Reminders already planned keep their time until the event is edited | |
 | L4 | PP is off | Start the backend while PP's Catalogue service is stopped | `not fetched (try 1 of 5)`, the backend is up, and `GET /cities` still has 20 cities | |
 
 ### 2b. Search: `catalogue.search` (`GET /search`)
@@ -97,6 +97,7 @@ The dates are `checkIn=2027-01-15&checkOut=2027-01-18`, unless the row says some
 | S12 | Past date | `checkIn` yesterday | 400 `VALIDATION_FAILED`, with PP's field details | |
 | S13 | Long stay | 31 nights | 400 `VALIDATION_FAILED` | |
 | S14 | Broken cursor | `cursor=abc` | 400 `VALIDATION_FAILED` | |
+| S15 | Room without a price | only if PP has a room whose price it doesn't know (sent as `null`) | That room is left out, here and in the room list, and so is a provider with no other room. The log says `Left out 1 of …` (`AnswerCheck`) | |
 
 ### 2c. Rooms of one provider: `catalogue.provider.get` (`GET /providers/{providerId}/rooms`)
 

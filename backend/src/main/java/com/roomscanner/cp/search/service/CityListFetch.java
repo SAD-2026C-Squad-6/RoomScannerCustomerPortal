@@ -5,8 +5,10 @@ import com.roomscanner.cp.search.repository.CityRepository;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import java.time.Duration;
 import java.time.ZoneId;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -22,6 +24,9 @@ import org.springframework.stereotype.Component;
  * Asks PP for its city list once after every start, in the background, and brings our copy up to date (agreement G9: PP
  * owns the list, CP fetches it and keeps a copy). Our migrations already load PP's cities, so the pages have a list
  * before the answer comes, and also when none comes.
+ *
+ * <p>A new time zone counts from the next calculation on. Reminders that are already planned keep their time until the
+ * event is edited.
  *
  * <p>Only with the real partner: the stub's list is our own. Tests switch it off with {@code cp.search.city-fetch=false}.
  */
@@ -90,26 +95,34 @@ class CityListFetch implements SmartLifecycle {
     private void update(List<PartnerClient.City> theirs) {
         Map<String, City> notListed = cities.findAll().stream()
                 .collect(Collectors.toMap(City::getCityId, Function.identity(), (one, other) -> one, TreeMap::new));
+        Set<String> seen = new HashSet<>();
         int added = 0;
         int changed = 0;
         int skipped = 0;
         for (PartnerClient.City city : theirs) {
             City ours = notListed.remove(city.cityId());
-            if (!isUsable(city)) {
+            if (!seen.add(city.cityId())) {
+                log.warn("Skipped a city of PP's list: this ID is already in it. {}", city);
+                skipped++;
+            } else if (!isUsable(city)) {
                 log.warn("Skipped a city of PP's list: its ID, country and time zone don't fit. {}", city);
                 skipped++;
             } else if (ours == null) {
-                if (add(city)) {
+                if (save(new City(city.cityId(), city.countryCode(), city.name(), city.timeZone()), city)) {
+                    log.info("PP has a new city: {}", city);
                     added++;
                 } else {
                     skipped++;
                 }
             } else if (!ours.getName().equals(city.name()) || !ours.getTimeZone().equals(city.timeZone())) {
-                log.info("PP changed {}: from {}, {} to {}, {}", city.cityId(), ours.getName(), ours.getTimeZone(),
-                        city.name(), city.timeZone());
+                String before = ours.getName() + ", " + ours.getTimeZone();
                 ours.update(city.name(), city.timeZone());
-                cities.save(ours);
-                changed++;
+                if (save(ours, city)) {
+                    log.info("PP changed {}: from {} to {}, {}", city.cityId(), before, city.name(), city.timeZone());
+                    changed++;
+                } else {
+                    skipped++;
+                }
             }
         }
         if (!notListed.isEmpty()) {
@@ -125,14 +138,14 @@ class CityListFetch implements SmartLifecycle {
                 && ZoneId.getAvailableZoneIds().contains(city.timeZone());
     }
 
-    /** Each new city is saved on its own, so one that the database refuses doesn't stop the others. */
-    private boolean add(PartnerClient.City city) {
+    /** Each city is saved on its own, so one that the database refuses (an unknown country) doesn't stop the others. */
+    private boolean save(City ours, PartnerClient.City theirs) {
         try {
-            cities.save(new City(city.cityId(), city.countryCode(), city.name(), city.timeZone()));
-            log.info("PP has a new city: {}", city);
+            cities.save(ours);
             return true;
         } catch (DataIntegrityViolationException e) {
-            log.warn("Skipped a city of PP's list: we don't know its country. {}", city);
+            log.warn("Skipped a city of PP's list: our database refuses it. {} Cause: {}", theirs,
+                    e.getMostSpecificCause().getMessage());
             return false;
         }
     }

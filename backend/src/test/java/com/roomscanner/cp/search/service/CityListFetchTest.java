@@ -118,6 +118,27 @@ class CityListFetchTest {
         assertThat(log).contains("0 added, 0 changed, 1 skipped").doesNotContain("no longer lists");
     }
 
+    /** PostgreSQL can't save a zero character. Asking PP again would bring the same list. */
+    @Test
+    void aChangeThatTheDatabaseRefusesIsSkippedAndTheRestStillCounts(CapturedOutput log) {
+        fetchOnce(with(replaced(before, new City("VN-DAD", "Da\0Nang", "VN", "Asia/Ho_Chi_Minh")),
+                new City("VN-VCA", "Can\0Tho", "VN", "Asia/Ho_Chi_Minh"),
+                new City("VN-VII", "Vinh", "VN", "Asia/Ho_Chi_Minh")));
+
+        assertThat(table()).hasSize(21).containsAll(before)
+                .contains(new City("VN-VII", "Vinh", "VN", "Asia/Ho_Chi_Minh"));
+        assertThat(log).contains("1 added, 0 changed, 2 skipped").doesNotContain("we don't know its country");
+    }
+
+    @Test
+    void aCityThatIsListedTwiceCountsOnce(CapturedOutput log) {
+        fetchOnce(with(before, CAN_THO, new City("VN-VCA", "Can Tho again", "VN", "Asia/Ho_Chi_Minh"),
+                new City("VN-DAD", "Da Nang again", "VN", "Asia/Ho_Chi_Minh")));
+
+        assertThat(table()).hasSize(21).containsAll(before).contains(CAN_THO);
+        assertThat(log).contains("1 added, 0 changed, 2 skipped").contains("VN-DAD").doesNotContain("no longer lists");
+    }
+
     @Test
     void noAnswerIsTriedAgain() {
         when(pp.cities()).thenThrow(noAnswer()).thenThrow(noAnswer()).thenReturn(with(before, CAN_THO));

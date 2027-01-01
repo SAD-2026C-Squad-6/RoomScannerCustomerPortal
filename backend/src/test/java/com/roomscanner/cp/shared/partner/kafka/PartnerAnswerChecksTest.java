@@ -9,9 +9,13 @@ import static org.mockito.Mockito.mock;
 
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.PartnerClient.ProviderSummary;
 import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
 import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.Room;
+import com.roomscanner.cp.shared.partner.PartnerClient.RoomSummary;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
+import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import java.time.LocalDate;
 import java.util.List;
@@ -101,6 +105,39 @@ class PartnerAnswerChecksTest {
         assertThat(partner.providerRooms("p1", QUERY).rooms()).isEmpty();
     }
 
+    /** PP sends both as null when it doesn't know a room's price. The other rooms of the answer still count. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "\"quantityAvailable\":null,\"pricePerNight\":null",
+            "\"quantityAvailable\":3,\"pricePerNight\":null",
+            "\"quantityAvailable\":null,\"pricePerNight\":{\"amount\":7000,\"currency\":\"USD\"}"})
+    void aRoomWithoutAPriceOrANumberIsLeftOut(String unknown) {
+        String summary = "{\"roomId\":\"r0\",\"roomType\":\"SUITE\"," + unknown + "},";
+        answer(broken(SEARCH, "\"roomSummaries\":[", "\"roomSummaries\":[" + summary));
+        assertThat(partner.search(QUERY).providers().getFirst().roomSummaries())
+                .extracting(RoomSummary::roomId).containsExactly("r1");
+
+        String room = "{\"roomId\":\"r0\",\"branchId\":\"b1\",\"name\":\"Suite\",\"images\":[],\"amenities\":[],"
+                + unknown + "},";
+        answer(broken(ROOMS, "\"rooms\":[", "\"rooms\":[" + room));
+        assertThat(partner.providerRooms("p1", QUERY).rooms()).extracting(Room::roomId).containsExactly("r1");
+    }
+
+    /** Nobody can book there, and its card would have no price. The next page is still PP's. */
+    @Test
+    void aHotelWithoutAnyPriceIsLeftOutOfTheSearch() {
+        String hotel = """
+                {"providerId":"p0","name":"No Price Inn","type":"HOTEL","amenities":[],"roomTypes":["SUITE"],"roomSummaries":
+                 [{"roomId":"r0","roomType":"SUITE","quantityAvailable":null,"pricePerNight":null}]},""";
+        answer(broken(broken(SEARCH, "\"providers\":[", "\"providers\":[" + hotel),
+                "\"nextCursor\":null", "\"nextCursor\":\"page2\""));
+
+        SearchResult result = partner.search(QUERY);
+
+        assertThat(result.providers()).extracting(ProviderSummary::providerId).containsExactly("p1");
+        assertThat(result.nextCursor()).isEqualTo("page2");
+    }
+
     /** The names are still open with Team 11: the order refuses a quote without them, not this check. */
     @Test
     void aQuoteWithoutTheOpenFieldsIsPassedOnToTheOrder() {
@@ -117,7 +154,7 @@ class PartnerAnswerChecksTest {
             "amount":7000              | "amount":70.5
             "amount":7000              | "amount":"7000"
             "amount":7000,             |
-            {"amount":7000,"currency":"USD"} | null
+            ,"pricePerNight":{"amount":7000,"currency":"USD"} |
             "providerId":"p1",         |
             "providerId":"p1"          | "providerId":" "
             "name":"Saigon Garden"     | "name":null
@@ -125,7 +162,7 @@ class PartnerAnswerChecksTest {
             "amenities":["FREE_WIFI"], |
             "roomTypes":["DOUBLE"]     | "roomTypes":[null]
             "roomId":"r1",             |
-            "quantityAvailable":3      | "quantityAvailable":null
+            "quantityAvailable":3,     |
             "quantityAvailable":3      | "quantityAvailable":-1
             "overallRating":4.5        | "overallRating":"4.5"
             "nextCursor":null          | "nextCursor":5
