@@ -23,7 +23,7 @@ export function HomeSearch() {
   return (
     <SearchBar
       cities={cities}
-      citiesLoading={status === 'loading'}
+      citiesStatus={status}
       cityId={search.searchDraft.cityId}
       keyword={search.searchDraft.keyword}
       checkIn={search.searchDraft.checkIn}

@@ -36,7 +36,7 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
 | UI | **SearchResults** | Connects the hooks to the presentation components below; opens the provider page | SearchPage |
-| UI | **SearchBar**, **CitySelect** | City, keyword, check-in, check-out, **Search** button | SearchResults |
+| UI | **SearchBar**, **CitySelect** | City, keyword, check-in, check-out, **Search** button. When the cities can't be loaded, the field says "City list unavailable", and a search still uses the chosen city (#204) | SearchResults |
 | UI | **FilterSidebar**, **CheckboxGroup** | Filter groups and **Apply filters**; folded behind a **Filters** button on small screens | SearchResults |
 | UI | **ProviderGrid**, **ProviderCard**, **ProviderLogo** | Result cards in 1, 2 or 3 columns, in PP's order; **View rooms** opens the provider page with the same search. The rating uses `RatingLabel` | SearchResults |
 | UI | **ResultsLoading**, **ResultsEmpty**, **LoadMore** | The states in §5 | SearchResults |
