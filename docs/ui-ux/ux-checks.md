@@ -74,6 +74,8 @@ No page scrolled sideways, every field had a label, and the measured text had en
 
 ### Findings of #204
 
+**Checked again on 1 January 2027** on `dev e171062e`, with the open PRs #171, #185, #195, #197 and #221 merged in locally. Findings 1 to 4 and 6 to 10 are still there, in Chrome with the mocks. Findings 5 and 12 are unchanged in the code. Number 11 is fixed in its own PR for #204.
+
 | # | Page | What is wrong | Who |
 |---|---|---|---|
 | 1 | Admin events | **Pressing Enter twice on Cancel event, or holding it, cancels the event.** The focus lands on [**Yes, cancel event**](204-preflight/390-admin-cancel.png), and the page can’t undo a cancellation. A double click with the mouse doesn’t do it. The focus could go to **Keep it**. | Edward |
@@ -86,7 +88,7 @@ No page scrolled sideways, every field had a label, and the measured text had en
 | 8 | Admin events | **Edit** on another event throws away typed text without asking. | Edward |
 | 9 | Admin events | The **Edit** and **Cancel event** buttons don’t name their event for screen readers, like **View** in My Bookings (#205). | Edward |
 | 10 | Payment and Premium results | The waiting circle is squeezed to an oval on a phone (18 × 24 px). | Edward |
-| 11 | Homepage, search box | When the cities can’t be loaded, the City field shows the code `VN-HCM`, without a message. | Nhật Anh |
+| 11 | Homepage, search box | When the cities can’t be loaded, the City field shows the code `VN-HCM`, without a message. Fixed: it says “City list unavailable” and asks to reload the page. | Nhật Anh |
 | 12 | All pages | There is no error page of our own: when a page crashes, React Router’s page with technical text shows. Seen only with a wrong date in our simulated answer, never with the real backend. | Edward |
 
-**Still open for #204.** Nhật Anh repeats the check on `dev` after #135 and adds the Docker screenshots to the card.
+**Still open for #204.** Edward fixes the eleven other findings by 4 January, or they go into [team notes](../team-notes.md) with a name. Nhật Anh repeats the check on `dev` after #135 and adds the Docker screenshots to the card.
