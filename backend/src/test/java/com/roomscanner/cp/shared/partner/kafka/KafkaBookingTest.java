@@ -205,7 +205,8 @@ class KafkaBookingTest {
 
     private UUID payForABooking() {
         LocalDate checkIn = LocalDate.now().plusDays(30);
-        UUID id = orders.create(LIV, new CreateOrderRequest("p1", "r1", checkIn, checkIn.plusDays(2), 1, 2, 0)).orderId();
+        UUID id = orders.create(LIV, new CreateOrderRequest("p1", "r1", checkIn, checkIn.plusDays(2), 1, 2, 0,
+                "Lan Tran")).orderId();
         payments.payOrder(LIV, id.toString(), UUID.randomUUID());
         return id;
     }
@@ -233,7 +234,7 @@ class KafkaBookingTest {
     @Test
     void theMessageIsTheOneInTheContractAndIsSentOnce() {
         BookingRequest example = new BookingRequest(order, "e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c",
-                UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99"), Tier.PREMIUM,
+                UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99"), Tier.PREMIUM, "Lan Tran",
                 "9daf4ec4-f022-5c60-857c-7075316d9512", "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", 1, 2, 0,
                 LocalDate.of(2027, 4, 12), LocalDate.of(2027, 4, 14),
                 new PaymentProof("pay_01HQd90X", new Money(12_600, "USD"), Instant.parse("2027-03-05T03:59:12Z")));
@@ -253,7 +254,7 @@ class KafkaBookingTest {
         assertThat(envelope.path("data")).isEqualTo(json.readTree("""
                 {"cpOrderId":"%s","quoteId":"e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c",
                  "customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99","membershipTier":"PREMIUM",
-                 "providerId":"9daf4ec4-f022-5c60-857c-7075316d9512",
+                 "guestName":"Lan Tran","providerId":"9daf4ec4-f022-5c60-857c-7075316d9512",
                  "roomId":"5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d","quantity":1,"adults":2,"children":0,
                  "checkIn":"2027-04-12","checkOut":"2027-04-14",
                  "payment":{"paymentRef":"pay_01HQd90X","amount":{"amount":12600,"currency":"USD"},
@@ -584,7 +585,7 @@ class KafkaBookingTest {
     }
 
     private BookingRequest booking() {
-        return new BookingRequest(order, "q1", LIV, Tier.STANDARD, "p1", "r1", 1, 2, 0, LocalDate.of(2027, 4, 12),
+        return new BookingRequest(order, "q1", LIV, Tier.STANDARD, "Lan Tran", "p1", "r1", 1, 2, 0, LocalDate.of(2027, 4, 12),
                 LocalDate.of(2027, 4, 14), new PaymentProof("pi_1", new Money(12_600, "USD"), Instant.now()));
     }
 

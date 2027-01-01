@@ -46,13 +46,14 @@ public class BookingCommandRepository {
     /** The order as PP wants it (contract 7c): what the quote was for, plus the proof of payment. */
     public BookingRequest paidBooking(UUID orderId, PaymentProof payment) {
         return jdbc.sql("""
-                SELECT quote_id, customer_id, membership_at_quote, provider_id, room_id, quantity, adults, children,
-                       check_in, check_out
+                SELECT quote_id, customer_id, membership_at_quote, guest_name, provider_id, room_id, quantity, adults,
+                       children, check_in, check_out
                   FROM booking_order WHERE order_id = :id
                 """)
                 .param("id", orderId)
                 .query((rs, n) -> new BookingRequest(orderId, rs.getString("quote_id"),
                         rs.getObject("customer_id", UUID.class), Tier.valueOf(rs.getString("membership_at_quote")),
+                        rs.getString("guest_name"),
                         rs.getString("provider_id"), rs.getString("room_id"), rs.getInt("quantity"),
                         rs.getInt("adults"), rs.getInt("children"),
                         rs.getObject("check_in", LocalDate.class), rs.getObject("check_out", LocalDate.class), payment))

@@ -38,7 +38,7 @@ class Bookings {
     record Payment(String paymentRef, Money amount, Instant paidAt) {
     }
 
-    record CreateRequest(String cpOrderId, String quoteId, String customerId, String membershipTier,
+    record CreateRequest(String cpOrderId, String quoteId, String customerId, String membershipTier, String guestName,
             String providerId, String roomId, Integer quantity, Integer adults, Integer children,
             LocalDate checkIn, LocalDate checkOut, Payment payment) {
     }
@@ -192,6 +192,7 @@ class Bookings {
             throw PartnerFailure.invalid(different.get(), "does_not_match_quote",
                     "The booking does not match its quote.");
         }
+        text(request.guestName(), "guestName"); // the receptionist sees it and searches by it
         Payment payment = request.payment();
         if (payment == null) {
             throw PartnerFailure.invalid("payment", "required", "payment is required.");

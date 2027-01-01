@@ -55,6 +55,10 @@ public class BookingOrder {
     @Column(name = "children", nullable = false)
     private int children;
 
+    /** Who checks in. PP shows it to the receptionist. */
+    @Column(name = "guest_name", nullable = false, length = 100)
+    private String guestName;
+
     @Column(name = "membership_at_quote", nullable = false)
     private String membershipAtQuote;
 
@@ -99,7 +103,7 @@ public class BookingOrder {
     /** A new DRAFT order with a fresh id. The amounts are in minor units of {@code currency}. */
     public static BookingOrder draft(UUID customerId, String providerId, String roomId, String quoteId,
             Instant quoteExpiresAt, LocalDate checkIn, LocalDate checkOut, String propertyTimeZone, int quantity,
-            int adults, int children, String membershipAtQuote, String discountPackageId,
+            int adults, int children, String guestName, String membershipAtQuote, String discountPackageId,
             Integer discountPackageVersion, long subtotalMinor, long discountMinor, long totalMinor, String currency,
             String roomSnapshot) {
         BookingOrder order = new BookingOrder();
@@ -115,6 +119,7 @@ public class BookingOrder {
         order.quantity = quantity;
         order.adults = adults;
         order.children = children;
+        order.guestName = guestName;
         order.membershipAtQuote = membershipAtQuote;
         order.discountPackageId = discountPackageId;
         order.discountPackageVersion = discountPackageVersion;
@@ -173,6 +178,10 @@ public class BookingOrder {
 
     public int getChildren() {
         return children;
+    }
+
+    public String getGuestName() {
+        return guestName;
     }
 
     public String getMembershipAtQuote() {

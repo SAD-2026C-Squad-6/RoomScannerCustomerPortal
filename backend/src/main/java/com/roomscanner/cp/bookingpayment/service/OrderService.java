@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -42,6 +43,7 @@ class OrderService implements OrderInternalApi {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private static final int MAX_QUOTE_ID = 64; // booking_order.quote_id is varchar(64)
+    private static final Pattern A_NAME = Pattern.compile("\\P{Cntrl}*\\p{L}\\P{Cntrl}*"); // a letter in any language
 
     private final PartnerClient partner;
     // ObjectProvider: Premium also calls this module, and before #84 there may be no PremiumApi at all (#33 §5.1).
@@ -79,7 +81,7 @@ class OrderService implements OrderInternalApi {
         Instant expiresAt = quote.expiresAt().truncatedTo(ChronoUnit.MICROS);
         BookingOrder draft = BookingOrder.draft(customerId, quote.providerId(), quote.roomId(),
                 quote.quoteId(), expiresAt, request.checkIn(), request.checkOut(), quote.timeZone(),
-                request.quantity(), request.adults(), request.children(), tier.name(),
+                request.quantity(), request.adults(), request.children(), request.guestName().strip(), tier.name(),
                 quote.discountPolicy() == null ? null : quote.discountPolicy().packageId(),
                 quote.discountPolicy() == null ? null : quote.discountPolicy().version(),
                 price.subtotal().amount(), price.discount().amount(), price.total().amount(),
@@ -129,13 +131,17 @@ class OrderService implements OrderInternalApi {
         }
     }
 
-    /** The two rules that compare fields; the single-field ones are on {@link CreateOrderRequest}. */
+    /** The rules that need more than one field or a closer look; the others are on {@link CreateOrderRequest}. */
     private static void checkRequest(CreateOrderRequest request) {
         if (!request.checkOut().isAfter(request.checkIn())) {
             throw invalid("checkOut", "must be after checkIn");
         }
         if (request.quantity() > request.adults() + request.children()) {
             throw invalid("quantity", "must be at most adults + children");
+        }
+        // Also keeps out the zero character, which PostgreSQL can't save.
+        if (!A_NAME.matcher(request.guestName()).matches()) {
+            throw invalid("guestName", "must have a letter and be on one line");
         }
     }
 

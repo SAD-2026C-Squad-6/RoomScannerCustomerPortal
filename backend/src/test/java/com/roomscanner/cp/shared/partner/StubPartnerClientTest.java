@@ -333,7 +333,7 @@ class StubPartnerClientTest {
 
     /** A booking for {@code quote} that repeats what {@code asked} contains (the quote's own request, or a wrong one). */
     private static BookingRequest booking(UUID orderId, QuoteRequest asked, Quote quote, Money amount, Instant paidAt) {
-        return new BookingRequest(orderId, quote.quoteId(), asked.customerId(), asked.membershipTier(),
+        return new BookingRequest(orderId, quote.quoteId(), asked.customerId(), asked.membershipTier(), "Lan Tran",
                 asked.providerId(), asked.roomId(), asked.quantity(), asked.adults(), asked.children(),
                 asked.checkIn(), asked.checkOut(),
                 new PaymentProof("pi_test", amount, paidAt));

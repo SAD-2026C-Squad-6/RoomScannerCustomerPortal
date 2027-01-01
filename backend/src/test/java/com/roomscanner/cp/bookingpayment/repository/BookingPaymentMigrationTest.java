@@ -88,6 +88,19 @@ class BookingPaymentMigrationTest {
         reject("23505", orderInsert(), A1, "qte_test_1");
     }
 
+    /** The orders from before the column, and the test data: Team 11 refuses a booking without a name. */
+    @Test
+    void anOrderAlwaysHasTheNameOfAGuest() {
+        assertThat(jdbc.queryForObject("SELECT guest_name FROM booking_order WHERE order_id = ?", String.class, order))
+                .isEqualTo("Guest");
+        reject("23514", "UPDATE booking_order SET guest_name = '  ' WHERE order_id = ?", order);
+    }
+
+    @Test
+    void theNameOfTheGuestCantBeTakenAway() {
+        reject("23502", "UPDATE booking_order SET guest_name = NULL WHERE order_id = ?", order);
+    }
+
     @Test
     void moneyNeedsAKnownCurrency() {
         reject("23503", "UPDATE booking_order SET currency = 'EUR' WHERE order_id = ?", order);

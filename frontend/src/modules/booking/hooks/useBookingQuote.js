@@ -32,6 +32,7 @@ export function useBookingQuote({ providerId, roomId, roomLink, values }) {
         quantity: values.rooms,
         adults: values.adults,
         children: values.children,
+        guestName: values.guestName.trim(),
       })
       setDraft({
         orderId: order.orderId,

@@ -57,7 +57,7 @@ class PartnerCallsDownTest {
     @Test
     void aBookingKeepsItsLastTryWhileTheBrokerIsDown() {
         UUID id = new TransactionTemplate(transactions).execute(payment -> partner.sendBooking(new BookingRequest(
-                UUID.randomUUID(), "q1", UUID.randomUUID(), Tier.STANDARD, "p1", "r1", 1, 2, 0,
+                UUID.randomUUID(), "q1", UUID.randomUUID(), Tier.STANDARD, "Lan Tran", "p1", "r1", 1, 2, 0,
                 LocalDate.of(2027, 4, 12), LocalDate.of(2027, 4, 14),
                 new PaymentProof("pi_1", new Money(12_600, "USD"), Instant.now()))))
                 .orElseThrow();
