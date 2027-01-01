@@ -1,4 +1,5 @@
 import { Button, CountrySelect, ErrorBox, FormField, Panel, PhoneInput } from '../../../shared/ui'
+import { byHand } from '../../../shared/http/session'
 import { useProfile } from '../hooks/useProfile'
 
 // UI layer (FE-L02), wireframe §04: only phone and country can be changed.
@@ -45,7 +46,7 @@ export function ProfileForm() {
             <div role="alert" className="flex flex-wrap items-center gap-3 text-danger">
               {errorMessage}
               {['unknown', 'checking'].includes(status) && (
-                <Button variant="secondary" size="sm" onClick={reload} disabled={status === 'checking'}>
+                <Button variant="secondary" size="sm" onClick={byHand(reload)} disabled={status === 'checking'}>
                   {status === 'checking' ? 'Reloading…' : 'Reload profile'}
                 </Button>
               )}

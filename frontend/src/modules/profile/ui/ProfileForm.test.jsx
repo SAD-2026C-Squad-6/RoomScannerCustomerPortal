@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetProfileMocks } from '../../../mocks/handlers/profile'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
@@ -34,7 +34,10 @@ describe('ProfileForm', () => {
     resetProfileMocks()
     useAuthStore.getState().clearSession()
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   it('saves only what changed', async () => {
     let sent
@@ -239,5 +242,43 @@ describe('ProfileForm', () => {
     expect(await screen.findByText("Can't save right now. Try again.")).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(false)
     expect({ gets, puts, refreshes }).toEqual({ gets: 1, puts: 1, refreshes: 1 })
+  })
+
+  // #171 keeps a refused refresh for requests that go out by themselves. Reload profile is the customer trying again.
+  it.each([
+    [503, 'AUTH_DEPENDENCY_UNAVAILABLE', {}],
+    [429, 'AUTH_RATE_LIMITED', { 'Retry-After': '1' }],
+  ])('after a refresh refused with %i, Reload profile asks for a new token again', async (busy, code, headers) => {
+    vi.useFakeTimers({ toFake: ['Date'] }) // only the clock: answers still come in real time
+    useAuthStore.getState().setSession({ accessToken: 'old', role: 'CUSTOMER' })
+    let isExpired = false
+    let puts = 0
+    let refreshes = 0
+    server.use(
+      http.put(ME, () => {
+        puts += 1
+        isExpired = true // saved, but the answer is lost, and the token has expired meanwhile
+        return HttpResponse.error()
+      }),
+      http.get(ME, ({ request }) => {
+        if (isExpired && request.headers.get('Authorization') !== 'Bearer new') {
+          return HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Expired.' }, { status: 401 })
+        }
+        return HttpResponse.json(profileWith({ number: isExpired ? '912345699' : '912345678' }))
+      }),
+      http.post(REFRESH, () => {
+        refreshes += 1
+        if (refreshes === 1) return HttpResponse.json({ code, message: 'Busy.' }, { status: busy, headers })
+        return HttpResponse.json({ accessToken: 'new', role: 'CUSTOMER' })
+      }),
+    )
+    await changePhoneTo('912345699')
+    const reload = await screen.findByRole('button', { name: 'Reload profile' })
+    expect(refreshes).toBe(1) // by the read that goes out by itself
+
+    vi.setSystemTime(Date.now() + 2_000) // Retry-After is over
+    fireEvent.click(reload)
+    expect(await screen.findByText('Profile saved')).toBeTruthy()
+    expect({ puts, refreshes }).toEqual({ puts: 1, refreshes: 2 })
   })
 })
