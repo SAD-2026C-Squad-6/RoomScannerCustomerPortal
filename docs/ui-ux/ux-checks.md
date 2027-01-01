@@ -53,7 +53,6 @@ Minh’s AI-assisted check ran the production frontend and backend from [dev e17
 ### Outstanding checks before 4 January
 
 - **Edward (#135) and Nhật Anh.** Open All reviews, booking details and Delete review separately. Start on Close or Cancel. Tab and Shift+Tab both left each dialog at both widths (12 of 12 traversals). In six separate checks, pressing Escape immediately closed the dialog but never restored focus to its opener. Keep focus inside the dialog and return it to the invoking control on close. No deletion or cancellation was submitted.
-- **Edward.** Search still shows 4.5 for Saigon River Boutique while details show 4.0. Align [the fake PP data](../../tools/fake-pp/src/main/resources/fixtures/providers.json) and event suggestion tests as agreed in [team notes](../team-notes.md).
 - **Minh.** Repeat #205 on integrated `dev` after #135, #171 and #185, including a new live notice. Listen to both holds with a screen reader to verify the deadline is announced once per hold. This run checked status text only. Record the final build, Docker evidence and any remaining issues on the card. #204 has its own review.
 
 ## What ran for #204 on 30 December 2026
