@@ -24,6 +24,10 @@ Everything else in this file is agreed. These points are marked **Open** where t
 | [`booking.quote.create`](#ep-booking-quote) | The provider and room names, the room type and images in the quote |
 | [`booking.eligibility.get`](#ep-review-eligibility) | Every field also when the answer is "not eligible" |
 | [`booking.outcome.record` and `payout.status.record`](#ep-booking-outcome) | Every field always there, `null` when empty |
+| [`booking.cancel`](#ep-booking-cancel) | `returnPayout` with all four fields in every ok reply, `null` when empty |
+| [`booking.cancel`](#ep-booking-cancel), booking already cancelled | PP's question, CP agrees: the reply shows the existing cancellation with its own `cancelledBy` and `version`, and nothing changes |
+| [`catalogue.search`](#ep-search), [`catalogue.provider.get`](#ep-provider-rooms) and [`event.notification`](#ep-event-suggestions) | A room whose price PP doesn't know at the moment is left out, never sent without a price or quantity |
+| [`catalogue.provider.get`](#ep-provider-rooms) | `premiumDiscount.effectiveUntil` as a date, without a time |
 
 ---
 
@@ -48,6 +52,7 @@ Finds the providers with free rooms in a city, page by page. CP's own `GET /sear
   again at the quote (7a) and the booking (7c), so a number shown in search never causes a double booking.
 - **No room or guest count here:** the customer picks a room first; the numbers go into the quote (7a).
 - PP leaves private provider and account data out of the results (PP-SEARCH-S02).
+- **Open:** `quantityAvailable` and `pricePerNight` always have a value. PP leaves out a room whose price it doesn't know.
 
 Example: "single bed free wifi" with `providerTypes: ["HOMESTAY"]` in `VN-HCM` returns only Ho Chi Minh City
 homestays. Those with single beds and Wi-Fi come first, those with only one of the two follow.
@@ -141,6 +146,7 @@ Shows a provider's free rooms when the customer opens it, with prices, images, a
 
 - **Another city or provider type** than the provider's own gives an empty `rooms` list, not an error.
 - **`NOT_FOUND`:** the provider doesn't exist, or it has no room on sale at the moment.
+- **Open:** a room whose price PP doesn't know is left out, as in search. `effectiveUntil` is a date without a time.
 
 **Schema**
 
@@ -268,6 +274,7 @@ scheduler and publishes straight away.
 **Which providers (PP decides).** The highest `overallRating` in the city, then the most reviews, then the name. If
 fewer than two have ratings, unrated providers fill the places. The price is each provider's lowest **base** nightly
 price, without discount, with the name and type of that room; discounts are checked at booking.
+**Open:** a room whose price PP doesn't know doesn't count here, so the price is never `null`.
 
 **The answer.** `event.notification` is the only one, with no separate acknowledgement on `pp.responses`. It repeats
 the request's `correlationId`.
@@ -807,6 +814,8 @@ code as `rejectionReason`:
 ### <a id="ep-booking-cancel"></a>7d. `booking.cancel`: the customer cancels
 
 **CP asks PP** · `pp.requests` → `pp.responses` · key `cpOrderId` · **SRS** CP-MONEY-M02, M03, U03 / PP-MONEY-M02, M03
+
+**Open:** `returnPayout` in every ok reply, and the reply for a booking that is already cancelled ([list](#open-points)).
 
 Possible until the first stay day starts in the property's time zone; after that PP answers `CANCELLATION_CLOSED`. The
 cancellation and the return payout are reported **separately**: a cancelled booking can have a pending, failed or

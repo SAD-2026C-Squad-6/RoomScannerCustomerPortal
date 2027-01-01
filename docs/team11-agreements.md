@@ -21,7 +21,7 @@ Your payment document of 26 Dec is in here too: its six points are in [part 5](#
 | [7. Ratings](#7-ratings) | Statistics, comments, errors |
 | [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
 | [9. Contracts](#9-contracts) | Deadline and what you update |
-| [10. Still open](#10-still-open) | Everything we still need from you, in one list: three questions, what to send us, what to check before the joint test, and new rules for your contract |
+| [10. Still open](#10-still-open) | Everything we still need from you, in one list: four questions, what to send us, what to check before the joint test, and new rules for your contract |
 | [11. Answered](#11-answered) | The questions you already answered, and where the answer is |
 
 ---
@@ -230,11 +230,12 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-This is everything we still need from you, in one list (31 Dec). What you already answered is in [part 11](#11-answered).
+This is everything we still need from you, in one list (1 Jan). What you already answered is in [part 11](#11-answered).
 
 ### Please answer
 
-All three questions are about your Booking service. You are already checking questions 1 and 5; question 6 is new. We kept the old numbers.
+Questions 1, 5 and 6 are about your Booking service, and question 7 is about your Catalogue service. We kept the old numbers. On 1 Jan we
+read your public code to see what already fits, so for questions 5 and 6 a short "yes" is enough.
 
 - **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
   `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
@@ -242,25 +243,39 @@ All three questions are about your Booking service. You are already checking que
   (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
 - **Question 5, the review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send
   every field: `bookingRef`, `customerId`, `providerId`, `eligibleFrom`, `timeZone`, `reason` and `checkedAt`? We check your answer
-  with them. If one is missing, we can't use the answer, and the customer sees an error instead of the reason.
+  with them. If one is missing, we can't use the answer, and the customer sees an error instead of the reason. **Your code already sends
+  all of them (1 Jan).** Please confirm that it stays like this.
 - **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
   there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
   answer `INVALID_REQUEST`, and the customer's booking doesn't change. **Added on 29 Dec:** the same for your answer to a
   cancellation (`booking.cancel`). Please always send `returnPayout` in it with all four fields: `payoutRef`, `status`, `amount` and
   `failureReason`. While the money is on its way, `status` is `PENDING`, and `payoutRef` and `failureReason` can be `null` (not an empty text).
-  Without it we can't use the answer, and the customer keeps seeing "Cancellation requested".
+  Without it we can't use the answer, and the customer keeps seeing "Cancellation requested". **Your booking message and your answer to a
+  cancellation already have every field (1 Jan).** We couldn't find the payout message yet, so please keep this rule for it.
+- **Question 7 (new, 1 Jan), a room without a price.** When you don't know a room's price, your search and your room list send the room with
+  `quantityAvailable` and `pricePerNight` as `null`, and your event suggestions can have a `null` price too. Our contract says that they
+  always have a value, and today one `null` makes us refuse the whole answer, with all the other rooms in it. Could you leave such a room
+  out instead?
+
+### Our answer to your question
+
+- **Cancelling a booking that is already cancelled:** yes, your way is fine. You answer with the existing cancellation, with its own
+  `cancelledBy` and `version`, and nothing changes. `cancelledBy` is `CUSTOMER` or `RECEPTIONIST`, as in the contract.
 
 ### Please send us
 
 **For the connection test:**
 
 - access to your Tailscale network (an invitation, or the broker machine shared with us), and the broker's address there;
-- our username and password (privately);
+- our username and password (privately). Please name the user `sea-cp`: your broker only allows a consumer group that starts with the
+  username, and ours is `sea-cp`;
 - the day and time when your side is ready, and which part you want to test first;
 - who can restart the broker during the test.
 
 **For bookings and payments:**
 
+- the day when your answers to `booking.quote.create` and `booking.create` are connected. Your document says "not connected yet", and we can't
+  test a booking without them;
 - the table of your `bookingRef` and `quoteId` values for our 42 test bookings;
 - the Stripe test key and the setup link for the returns account (both privately).
 
@@ -271,16 +286,15 @@ All three questions are about your Booking service. You are already checking que
 ### Please check before the joint test
 
 - **Broker address:** the address your broker gives back to clients (`advertised.listeners`) is its Tailscale address, not `localhost` or
-  a Docker name. Otherwise we can log in, but not send or read.
+  a Docker name. Otherwise we can log in, but not send or read. In your setup this is `KAFKA_PUBLIC_HOST`, which is `localhost` if nobody
+  sets it.
 - **Topics:** the six topics you create and `test.cp-pp` exist, and our login has the permissions from [part 2](#2-topics), also the
-  one to create `cp.events`.
+  one to create `cp.events`. Your setup script doesn't create `test.cp-pp` yet.
 - **Test providers:** the six providers in [part 8](#8-test-data) are loaded with these IDs and prices, and their rooms are on sale.
-- **Time zones:** every city in your answer to `catalogue.cities.list` has a `timeZone`. If one is missing, we can't use the list. We
-  filled in these ourselves; if yours are different, we take yours over:
-  - all ten cities in Vietnam: `Asia/Ho_Chi_Minh`
-  - Sydney and Canberra: `Australia/Sydney`
-  - Brisbane, Gold Coast and Cairns: `Australia/Brisbane`
-  - Melbourne, Perth, Adelaide, Hobart and Darwin: `Australia/` and the name of the city
+- **Cities:** nothing to do. The 20 cities in your code have the same IDs, names and time zones as ours (1 Jan). Every city keeps its
+  `timeZone`; if one is missing, we can't use the list.
+- **End of a discount:** `effectiveUntil` in `premiumDiscount` is a date, for example `2027-06-30`. Your code has a date with a time. With a
+  time in UTC we can show the day before, and with another time zone we can't read the room list.
 - **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
 - **Booking outcomes and payouts are requests:** `booking.outcome.record` and `payout.status.record` have no `ok` and no `error`. If `ok` is
   `true` or `false`, we ignore the message and send no answer.
