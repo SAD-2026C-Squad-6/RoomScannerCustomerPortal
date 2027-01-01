@@ -925,7 +925,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 ## <a id="g-pp"></a>12. Provider Portal tables (Team 11)
 
-**SRS:** The agreed API contract: operations E1–E11, all over Kafka, in [`CP-PP-Agreement.md`](../../../api-contract/PP-Agreement/CP-PP-Agreement.md)  
+**SRS:** The agreed API contract: operations E1–E11, all over Kafka, in [`CP-PP-Agreement.md`](../../../api-contract/CP-PP-Agreement.md)  
 **ERD colour:** each PP table has its component's colour · **Decisions:** [D2](#2-decision-log), [D14](#2-decision-log)
 
 **Tables:** [PP `City`](#tbl-pp_city) · [PP `Branch`](#tbl-pp_branch) · [PP `Provider Account`](#tbl-pp_provider) · [PP `Room Identity`](#tbl-pp_room) · [PP `Discount Package`](#tbl-pp_discount_package) · [PP `Quote`](#tbl-pp_quote) · [PP `Booking`](#tbl-pp_booking) · [PP `Return Payout`](#tbl-pp_return_payout)
@@ -1128,7 +1128,7 @@ Shared decisions agreed between Team 12 and Team 11 on 2026-11-27, with later ch
 - **Cancellation window** (A8): before the first stay day — a service rule, no table change.
 - **PMS (their R19)** (B11): skipped; PP mocks the data.
 
-**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, then more reviews, then name, unrated providers fill the gaps (11 Dec); a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../../api-contract/PP-Agreement/CP-PP-Agreement.md).
+**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, then more reviews, then name, unrated providers fill the gaps (11 Dec); a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../../api-contract/CP-PP-Agreement.md).
 
 **Agreed on 22 Dec (Team 11's answers):**
 

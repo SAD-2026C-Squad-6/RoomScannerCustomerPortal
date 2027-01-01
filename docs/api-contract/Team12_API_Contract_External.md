@@ -6,7 +6,7 @@ What **CP** (Customer Portal, Team 12) and **PP** (Provider Portal, Team 11) ask
 - **Read first:** [Shared rules](Team12_API_Shared_Rules.md) (envelope, topics, resends, IDs, money, error codes).
 - Each operation shows its topics and message key, the rules, a typed schema and an example. Schemas and short
   examples show the `data` inside the envelope.
-- The rules both teams agreed, with their item numbers: [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md).
+- The rules both teams agreed, with their item numbers: [CP–PP Agreement](CP-PP-Agreement.md).
 
 | Part | Operations |
 |---|---|

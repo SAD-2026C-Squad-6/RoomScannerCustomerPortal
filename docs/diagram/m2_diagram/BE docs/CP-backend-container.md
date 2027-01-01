@@ -1,7 +1,7 @@
 # Customer Portal — Backend Container Diagram (Milestone 2)
 
 **Team 12 · Milestone 2 (ARCH-D01, ARCH-D05, ARCH-D06)** · Last updated: 2026-12-25
-**Diagram:** [`BE-Container.drawio`](../BE-Container.drawio) · **Traces:** [`Traces/`](../Traces/) · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../../api-contract/PP-Agreement/CP-PP-Agreement.md)
+**Diagram:** [`BE-Container.drawio`](../BE-Container.drawio) · **Traces:** [`Traces/`](../Traces/) · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../../api-contract/CP-PP-Agreement.md)
 
 This page does three things:
 1. **What changed since Milestone 1** and why.
