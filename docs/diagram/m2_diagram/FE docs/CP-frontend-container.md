@@ -109,16 +109,20 @@ The **key** on the sheet:
 
 ## Part 2 — Design choices
 
-### 2.1 Level: Medium, "modularized components"
+### 2.1 Level: Medium, "modularized components", plus headless components
 
-- **Choice:** the frontend targets **Medium** (FE-M01 – M03), on top of the layer rules that apply at every level (FE-L01 – L05). There are no headless components (Ultimo FE-U01/U02 is out of scope, as fixed in the [checklist](../../../archive/Team12_Milestone1_Checklist.md)).
+- **Choice:** the frontend targets **Medium** (FE-M01 – M03), on top of the layer rules that apply at every level (FE-L01 – L05). Sprint 5 adds the Ultimo point FE-U01/U02 (#135): four headless parts, written from scratch with React only (no headless library):
+  - two common elements in `src/headless/`: **HeadlessTable** (rows from a template, the layout, the empty text and "Load more") and **Dialog** (Escape, a click outside, Tab kept inside the window, the focus going back to the button that opened it);
+  - two business components that share the table's template contract `{ item, actions, context }` and its "Load more": **EventList** and **MyReviews**. A page may pass its own `RowTemplate` and `layout`.
+  - Used by: the search results, the events list, My reviews, and the three windows All reviews, Booking details and Delete review.
 - **Why:**
   - Medium groups code **by feature** (one folder per module), which matches how the backend is split, so one feature has one name on both sides;
   - Simplex N-tier groups code by layer across all features, which gets hard to navigate with 13 features;
-  - headless components would cost a lot of time for little visible gain in our scope.
+  - the same list and window behaviour was written again in several modules (three windows each closed with Escape in their own way, and none kept the keyboard focus inside); one headless part fixes it once.
 - **Trade-off:**
   - some code repeats across modules (each has its own hooks and services);
-  - shared pieces must be moved into `src/shared/` deliberately, or they get copied.
+  - shared pieces must be moved into `src/shared/` deliberately, or they get copied;
+  - headless parts add one more layer, and the props contract (`{ item, actions, context }`, `onClose`, `canClose`) must stay stable. Rule: modules import `src/headless/`; headless code never imports a module, a service or the HTTP library.
 
 ### 2.2 Feature modules that mirror the backend
 
