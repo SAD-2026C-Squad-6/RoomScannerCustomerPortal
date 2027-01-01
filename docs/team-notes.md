@@ -151,17 +151,18 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
   - After #192 merges: two lines still say "draft PR #101" (`BE-component-diagrams.md`, end of the notification part; `CP-backend-container.md` §3.3), and the table "What is
     built" in `CP-backend-walkthrough.md` shows 28 Dec.
 - **Design files, frontend (#208, Nhật Anh):** container, booking and payment sheets, with the headless components.
+- **Interview questions (Tài, before 13 Jan):** part 4 of [`M2-contribution-tracker.md`](M2-contribution-tracker.md#4-interview-prep-be-ready-to-explain) only has the cards of Sprint 2. Add those from Sprint 3 on.
+- **Contribution sheet (#209, Tài):** copy the tables of the tracker **without the extra reviews**. "Review" there is only the reviewer of the sprint planning.
 - **For the archive later (Tài):** `team11-test-bookings.md` after the joint test; `docs/diagram/m1_diagram/` after #192 (many documents link to it).
 
 **Documents to tidy up (Tài), one at a time, in this order.** Nothing is deleted: old text goes to `docs/archive/`.
 
-1. [`M2-contribution-tracker.md`](M2-contribution-tracker.md) (8,200 words): table cells with up to 3,200 characters. They have to be short anyway for the contribution sheet (#209).
-2. [`M2-progress-tracker.md`](M2-progress-tracker.md) (3,600): "Last updated" is one line of 2,500 characters, and part 6 repeats these notes.
-3. The joint test is described four times: `139-joint-test.md`, `139-api-test-list.md`, part 6 of the hosting plan (#38) and part 10 of the topics page (#37). One sheet for the day. With Minh.
-4. Four design plans of mid-December (17,500 together: #36, #40, #41, #42), written as proposals, but all built. A short "how it works now" for each. With Minh.
-5. How to run the project: `README.md`, `backend/README.md`, `docker-guide.md` and `full-stack.md` explain partly the same. One start page.
-6. Finished build plans (`79-pr2`, `117-pr3`, `120`, `127`, part 9 of the fake Provider Portal plan): to the archive after the code freeze, because comments in the code name them.
-7. [`CP-PP-Agreement.md`](api-contract/CP-PP-Agreement.md) (4,600): after the submission, because it is part of the final contract.
+1. [`M2-progress-tracker.md`](M2-progress-tracker.md) (3,600): "Last updated" is one line of 2,500 characters, and part 6 repeats these notes.
+2. The joint test is described four times: `139-joint-test.md`, `139-api-test-list.md`, part 6 of the hosting plan (#38) and part 10 of the topics page (#37). One sheet for the day. With Minh.
+3. Four design plans of mid-December (17,500 together: #36, #40, #41, #42), written as proposals, but all built. A short "how it works now" for each. With Minh.
+4. How to run the project: `README.md`, `backend/README.md`, `docker-guide.md` and `full-stack.md` explain partly the same. One start page.
+5. Finished build plans (`79-pr2`, `117-pr3`, `120`, `127`, part 9 of the fake Provider Portal plan): to the archive after the code freeze, because comments in the code name them.
+6. [`CP-PP-Agreement.md`](api-contract/CP-PP-Agreement.md) (4,600): after the submission, because it is part of the final contract.
 
 ---
 
@@ -224,6 +225,7 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 _This sprint, newest first. Everything before 1 Jan is in the [archive](archive/team-notes-december.md)._
 
+- **1 Jan, shorter documents:** these notes and the contribution tracker. The old versions are in `docs/archive/`, the tracker's with a link to every review.
 - **1 Jan, the API contract is final** in both repositories (`3c3851a3` and SharedDocumentation `40f9a56`), checked by Minh. The contract lock checklist is finished and removed.
 - **1 Jan, eight cards Done** after a full Docker check on `dev` (`344da505`) with our own Kafka and the fake Provider Portal: #117, #120, #125, #127, #129, #130, #137 and #161. The evidence is on each card.
 - **1 Jan, eleven PRs merged:** booking outcomes, cancelling and money back (#152), reviewed stays (#154), live notices in the browser (#171, #185), Team 11's 20 cities (#217), the resend button (#195),
