@@ -12,14 +12,14 @@ columns, the number links to the evidence on the card. Longer notes until 31 Dec
 
 | Area | Steps done | In progress | Not started |
 |---|---|---|---|
-| Backend (part 2: 9 rows × 7 steps, 2 not needed) | 59 of 61 | 2 | 0 |
+| Backend (part 2: 9 rows × 7 steps, 2 not needed) | 60 of 61 | 1 | 0 |
 | Frontend (part 3: 13 rows × 6 steps, 1 not needed) | 76 of 77 | 1 | 0 |
 | Infrastructure and integration (part 4: 16 items) | 14 of 16 | 2 | 0 |
 
-- **Works on `dev`, in Docker:** every Simplex and Medium flow except the event suggestions (#132). Minh went through them on empty databases on 1 Jan, also with wrong input and with
+- **Works on `dev`, in Docker:** every Simplex and Medium flow; the event suggestions (#132) still need their run. Minh went through them on empty databases on 1 Jan, also with wrong input and with
   five services stopped one by one: no 500 in 194 requests, and everything recovered ([#203](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/203#issuecomment-8279925196)). A payment on Stripe's test page was checked the same day ([#161](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/161#issuecomment-8278510529)).
-  1,331 backend and 773 frontend tests pass.
-- **Still to build:** event notices over Kafka (#132) and the headless components (#135).
+  1,341 backend and 773 frontend tests pass.
+- **Still to build:** the headless components (#135).
 - **Still to prove:** the joint test with Team 11 (#139). Until then, the partner is our fake Provider Portal.
 - `main` has the state of 28 Dec. Dates and next steps: [who does what now](team-notes.md#1-who-does-what-now).
 
@@ -36,7 +36,7 @@ columns, the number links to the evidence on the card. Longer notes until 31 Dec
 | `search`: cities, search, provider rooms | ✓ contract | ✓ | ✓ #75 | ✓ #72 | ✓ #80 #117 | ✓ | ✓ [#80](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/80#issuecomment-8115318304) [#117](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/117#issuecomment-8278506383) | #110, #149, #217 | A room without a price (#139) |
 | `bookingpayment`: quote, order, Stripe, outcomes, cancelling, My Bookings | ✓ #33 | ✓ | ✓ #75 | ✓ #72 | ✓ #79 #117 #120 #127 | ✓ | ✓ [#79](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/79#issuecomment-8119275556) [#120](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/120#issuecomment-8278506396) [#127](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/127#issuecomment-8278503790) | #114, #150, #151, #176, #152, #154 | |
 | `premium`: purchase, status, end of membership | ✓ #34 | ✓ | ✓ #77 | ✓ #73 | ✓ #84 #124 | ✓ | ✓ [#84](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/84#issuecomment-8119277803) | #112, #179 | |
-| `eventnotification`: events, favourites, admin events, reminder | ✓ #34 | ✓ | ✓ #77 | ✓ #73 | … #132 (✓ #85 #136) | ✓ | … #136 (✓ [#85](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/85#issuecomment-8119277887)) | #113, #177, #192 (in review) | Event notices over Kafka; the reminder's evidence comes after it |
+| `eventnotification`: events, favourites, admin events, reminder | ✓ #34 | ✓ | ✓ #77 | ✓ #73 | ✓ #85 #132 #136 | ✓ | … #132 #136 (✓ [#85](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/85#issuecomment-8119277887)) | #113, #177, #192 | Docker evidence of the reminder and the event notices |
 | `eventnotification`: inbox, emails, live notices | ✓ #35 #42 | ✓ | ✓ #78 | ✓ #74 | ✓ #88 #129 | ✓ | ✓ [#88](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/88#issuecomment-8117520803) [#129](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/129#issuecomment-8142677033) | #111, #101, #190 | |
 | `review`: write, edit, delete, rating statistics | ✓ #36 | ✓ | ✓ #125 | ✓ #125 | ✓ #125 #126 | ✓ | ✓ [#125](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/125#issuecomment-8278506552) | #99, #175, #155 | Runs only with the `reviews` profile, which the full setup switches on |
 | `shared`: errors, Redis, object storage, Kafka, dev user | ✓ #26 | ✓ | ✓ #26 | n/a | ✓ #26 #29 #117 | ✓ | ✓ [#81](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/81#issuecomment-7901091148) [#29](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/29#issuecomment-7998391921) | #63, #67, #141 | |
@@ -85,7 +85,7 @@ The UX findings are numbered in [this comment on #204](https://github.com/SAD-20
 | Kafka topics and message rules with Team 11 | ✓ | #37 (#66) | [`37-kafka-topics-freeze.md`](plans/infra/37-kafka-topics-freeze.md) |
 | Partner (PP) stub inside the backend | ✓ | #72, #121 (#93, #140) | The default, when Kafka is off |
 | Fake Provider Portal | ✓ | [#118](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/118#issuecomment-8128489336), [#119](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/119#issuecomment-8128489809) (#180, #181, #182, #220) | Answers every request and sends its own messages |
-| Partner link over Kafka | … | [#117](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/117#issuecomment-8278506383), #120, #132 (#141, #149, #151, #152, #192) | Everything except the event notices (#132) |
+| Partner link over Kafka | … | [#117](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/117#issuecomment-8278506383), #120, #132 (#141, #149, #151, #152, #192) | All requests and answers are built; the event notices still need their Docker evidence (#132) |
 | Joint test on Team 11's broker | … | #38, #139 (#98, #189, #217) | Waits for their address, our login and a new day |
 
 ---
@@ -103,7 +103,7 @@ Simplex must work for a pass, Medium is needed for "Good", Ultimo earns the bonu
 | Booking (CP-BOOK) | ✓ #79 #89 | n/a | n/a | |
 | Payment and money (CP-MONEY) | ✓ booking confirmed #120 | ✓ Stripe #79 #133, cancelling and money back #120 | ✓ over Kafka #117 #120 | With Team 11 itself: #139 |
 | Premium (CP-SUB) | ✓ #84 #86 #124 | n/a | n/a | |
-| Regional events (CP-EVENT) | ✓ #85 #134 | … list and favourites ✓ #85 #137, suggestions #132 | … reminder ✓ #136, notices over Kafka #132 | #132, PR #192 in review |
+| Regional events (CP-EVENT) | ✓ #85 #134 | ✓ list and favourites #85 #137, suggestions #132 | ✓ reminder #136, notices over Kafka #132 | Docker evidence of #132 and #136 |
 | Reviews and ratings (CP-RATING) | ✓ #125 #137 | ✓ #125 #126 | ✓ shards and rating cache #125 | |
 | Notifications (§9) | ✓ inbox #88 #137 | ✓ emails #88 | ✓ live notices #129 #130 | |
 

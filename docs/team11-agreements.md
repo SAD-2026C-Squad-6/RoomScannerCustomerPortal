@@ -234,8 +234,9 @@ This is everything we still need from you, in one list (1 Jan). What you already
 
 ### Please answer
 
-Questions 1, 5 and 6 are about your Booking service, and question 7 is about your Catalogue service. We kept the old numbers. On 1 Jan we
-read your public code to see what already fits, so for questions 5 and 6 a short "yes" is enough.
+Questions 1, 5, 6 and 8 to 11 are about your Booking service, question 7 is about your Catalogue service, and question 12 is about your
+ratings page. We kept the old numbers. On 1 Jan we read your public code to see what already fits, so for questions 5, 6, 9, 10 and 12 a
+short "yes" is enough.
 
 - **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
   `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
@@ -251,11 +252,28 @@ read your public code to see what already fits, so for questions 5 and 6 a short
   cancellation (`booking.cancel`). Please always send `returnPayout` in it with all four fields: `payoutRef`, `status`, `amount` and
   `failureReason`. While the money is on its way, `status` is `PENDING`, and `payoutRef` and `failureReason` can be `null` (not an empty text).
   Without it we can't use the answer, and the customer keeps seeing "Cancellation requested". **Your booking message and your answer to a
-  cancellation already have every field (1 Jan).** We couldn't find the payout message yet, so please keep this rule for it.
+  cancellation already have every field (1 Jan), and so does the payout message on your branch that isn't merged yet.** Please confirm that it
+  stays like this.
 - **Question 7 (new, 1 Jan), a room without a price.** When you don't know a room's price, your search and your room list send the room with
   `quantityAvailable` and `pricePerNight` as `null`, and your event suggestions can have a `null` price too. Our contract says that they
-  always have a value, and today one `null` makes us refuse the whole answer, with all the other rooms in it. Could you leave such a room
-  out instead?
+  always have a value. We now leave such a room out ourselves, so the other rooms still show. Could you leave it out on your side too?
+- **Question 8 (new, 1 Jan), the guest's name.** Your booking table needs a name for the guest, and your receptionist searches by it. We have
+  no name to send: our customers register with an email, a phone number, a birthday and a country, and neither requirements document asks for
+  a name. Could the name be empty on your side, and the receptionist search by the booking number? If you need a name, please tell us: then
+  we first have to ask the customer for it.
+- **Question 9 (new, 1 Jan), the provider of a paid booking.** Your code needs the `providerId` to find the database of a booking, and our
+  message only had the `quoteId`. We now send `providerId` in `booking.create` too, the same one as in the quote. Is that enough for you?
+- **Question 10 (new, 1 Jan), two error codes that aren't in our contract.**
+  - `INTERNAL`, when something fails on your side: for a booking, a cancellation and an event request we count it as "no answer yet". We send the same
+    message again for about an hour, with the same IDs. Please don't save `INTERNAL` as your answer, or we would only get it again.
+  - `SOLD_OUT`, at the quote: we understand it, and the customer sees that there are not enough rooms. Our contract calls it
+    `INSUFFICIENT_AVAILABILITY`. In your answer to a paid booking, please use only the codes of the contract: we don't guess what happens with the
+    money for another code, so a person has to ask you.
+- **Question 11 (new, 1 Jan), guests per room.** Your document says that we must only offer rooms that fit the guests. Our contract has no number of
+  guests per room, so we only check that there are not more rooms than guests. Is that enough for the demo? If not, we agree on a field
+  `capacity` in the room list first; your code already sends one.
+- **Question 12 (new, 1 Jan), feedback in the ratings.** Your ratings page sorts the feedback options by a field `starGroup` and hides an option without
+  it. We now send it with every option, with your values: `STARS_1_2`, `STAR_3` and `STARS_4_5`. Is that right?
 
 ### Our answer to your question
 
@@ -279,7 +297,7 @@ read your public code to see what already fits, so for questions 5 and 6 a short
 - the table of your `bookingRef` and `quoteId` values for our 42 test bookings;
 - the Stripe test key and the setup link for the returns account (both privately).
 
-**Before Fri 1 Jan, 18:00:** your contract draft.
+**Your contract:** the current version. Ours is final since 1 Jan, and the new points above are marked as open in it.
 
 **Later:** the CA certificate, when your broker moves to TLS.
 
@@ -293,11 +311,10 @@ read your public code to see what already fits, so for questions 5 and 6 a short
 - **Test providers:** the six providers in [part 8](#8-test-data) are loaded with these IDs and prices, and their rooms are on sale.
 - **Cities:** nothing to do. The 20 cities in your code have the same IDs, names and time zones as ours (1 Jan). Every city keeps its
   `timeZone`; if one is missing, we can't use the list.
-- **End of a discount:** `effectiveUntil` in `premiumDiscount` is a date, for example `2027-06-30`. Your code has a date with a time. With a
-  time in UTC we can show the day before, and with another time zone we can't read the room list.
-- **Feedback in the ratings:** your ratings page sorts the feedback options by a field `starGroup` and hides an option without it. That field isn't
-  in our contract, and we don't send it, so the Service, Friendliness and Room tabs would show no options from us. Could you show options without a
-  group too, with the label, count and percent we send? If you need the groups, tell us, and we agree on a new field first.
+- **When a quote has expired:** please compare the end of the quote with `payment.paidAt`, the time the customer paid, as in the contract. Your
+  code compares it with the time we sent the order. The message can reach you later, so an order that was paid in time could be refused.
+- **Pictures:** the addresses in `images` and `logoUrl` are full web addresses that work from another computer. Without Cloudinary your code
+  sends a path on your own machine, and our customers would see no pictures.
 - **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
 - **Booking outcomes and payouts are requests:** `booking.outcome.record` and `payout.status.record` have no `ok` and no `error`. If `ok` is
   `true` or `false`, we ignore the message and send no answer.

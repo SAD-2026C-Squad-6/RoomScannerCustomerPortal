@@ -135,6 +135,7 @@ PP asks on `cp.requests`, we answer on `cp.responses`.
 | One provider | averages, counts, percentages and comments (R1) | |
 | Several providers | 1 and 50 IDs with `scope: ["OVERALL"]`; 51 IDs get `INVALID_REQUEST` (R1, R2) | |
 | No reviews | `count: 0` and `average: null` | |
+| Feedback options | PP's Service, Friendliness and Room tabs show our options under their stars (`starGroup`) | |
 | Comment pages | `commentsCursor`; a broken one gets `INVALID_CURSOR` | |
 | The same request again | the first answer (R2) | |
 
