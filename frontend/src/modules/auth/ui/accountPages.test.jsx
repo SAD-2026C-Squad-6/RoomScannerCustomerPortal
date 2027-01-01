@@ -139,13 +139,18 @@ describe('ResendActivation', () => {
 
   it('shows an answer only under the address it was for', async () => {
     let release
+    let arrived
+    const requestArrived = new Promise((resolve) => (arrived = resolve))
     server.use(http.post(RESEND, async () => {
-      await new Promise((resolve) => (release = resolve))
+      await new Promise((resolve) => {
+        release = resolve
+        arrived()
+      })
       return new HttpResponse(null, { status: 202 })
     }))
     renderAt(<ResendActivation email="first@example.com" />)
     press('Send the activation email again')
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await requestArrived
     fill('Email for the activation link', 'second@example.com')
     release()
 
