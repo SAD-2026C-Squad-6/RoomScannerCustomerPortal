@@ -25,6 +25,9 @@ export function useLogin() {
   const [errorMessage, setErrorMessage] = useState(null)
   const [callingCodeError, setCallingCodeError] = useState(null)
   const [lockout, setLockout] = useState(null) // { message, from, until } · times in ms; until is null when not given
+  // 403 ACCOUNT_NOT_ACTIVATED: offer a new link. null, or the address that was sent ('' for a phone number).
+  // Taken from the submitted sign-in, not from the field: typing in the field afterwards does not change it.
+  const [activationEmail, setActivationEmail] = useState(null)
 
   const login = async ({ identifier, callingCode, password }) => {
     setIsSubmitting(true)
@@ -41,6 +44,8 @@ export function useLogin() {
       setSession(session)
       return session // truthy; the form reads the role from it (an admin goes to /admin, #134)
     } catch (error) {
+      // Kept during the next sign-in, so the form (and its message) does not disappear while it is sent.
+      setActivationEmail(error.code === 'ACCOUNT_NOT_ACTIVATED' ? (identifier.includes('@') ? identifier.trim() : '') : null)
       if (WAIT_MESSAGES[error.code]) {
         setLockout({ message: WAIT_MESSAGES[error.code], ...waitFor(error.retryAfterSeconds) })
       } else if (isPhone && error.details.some(({ field }) => field === 'phone')) {
@@ -56,5 +61,5 @@ export function useLogin() {
     }
   }
 
-  return { login, isSubmitting, errorMessage, callingCodeError, lockout }
+  return { login, isSubmitting, errorMessage, callingCodeError, lockout, activationEmail }
 }

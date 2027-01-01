@@ -34,15 +34,7 @@ Make the random key in PowerShell and paste the result after `CP_REVIEW_CURSOR_K
 $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 ```
 
-**Not everything is on `dev` yet.** These parts start by themselves, or with one more setting, once their PR is merged:
-
-| Part | Card | What to add then |
-|---|---|---|
-| The hotel's answer, cancelling and money back | #120 (PR #152) | nothing; until then a paid booking keeps waiting for approval |
-| Writing a review | #127 (PR #154) | nothing; until then CP can't check the stay and answers `502` |
-| An order when Team 11's quote has no names | #117 (PR #176) | nothing; until then such an order fails |
-| Live notices | #129, #130 | nothing, they are already in the list of `compose.full.yml`; until then a notice shows after a reload |
-| Google sign-in | #128 | its two keys, and `-f compose.google.yml` after `-f compose.full.yml` |
+**Google sign-in isn't on by itself:** it needs its two keys, and `-f compose.google.yml` after `-f compose.full.yml` ([Google setup guide](google-sign-in.md)). Notices about saved events aren't on `dev` yet; they come with #132 (PR #192).
 
 ## 2. Start it with our own Kafka
 

@@ -5,7 +5,7 @@
 | [Shared rules](Team12_API_Shared_Rules.md) | Topics, message envelope, resends, IDs, money, codes, errors. Read this first. |
 | [External](Team12_API_Contract_External.md) | What CP and PP (Provider Portal, Team 11) ask each other. **This is the contract for the partner (TW-S06).** |
 | [Internal](Team12_API_Contract_Internal.md) | CP's own frontend ↔ backend, and Stripe's webhook. |
-| [CP–PP Agreement](PP-Agreement/CP-PP-Agreement.md) | The rules both teams agreed, with item numbers. |
+| [CP–PP Agreement](CP-PP-Agreement.md) | The rules both teams agreed, with item numbers. |
 
 **Owner:** Huỳnh Ngọc Tài · **Reviewers:** Trương Kiếm Minh, Nguyen Vo Truong Toan (Edward), Kim Nhật Anh · **Final
 version due:** Fri 1 Jan 2027, 18:00.

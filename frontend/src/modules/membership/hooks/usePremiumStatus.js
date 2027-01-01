@@ -1,8 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { usePolling } from '../../../shared/hooks/usePolling'
 import { usePremiumPurchaseStore } from '../../../shared/state/premiumPurchaseStore'
-import { membershipService } from '../services/membershipService'
-import { saveMembership } from './useMembership'
+import { readMembership } from './useMembership'
 
 // Hook layer (FE-L03): the result of a Premium purchase (#43 §5.3).
 // state: 'checking' | 'processing' | 'succeeded' | 'failed' | 'cancelled' | 'slow' | 'unknown' | 'error'
@@ -20,8 +19,7 @@ export function usePremiumStatus() {
 
   const { answer, error, hasTimedOut, checkAgain } = usePolling({
     ask: async () => {
-      const membership = await membershipService.getMine()
-      saveMembership(membership) // so Events and the header know at once
+      const membership = await readMembership() // saves it too, so Events and the header know at once
       const { lastPurchase } = membership
       const isThisPurchase = subscriptionId && lastPurchase?.subscriptionId === subscriptionId
       return { membership, purchase: isThisPurchase ? lastPurchase : null }

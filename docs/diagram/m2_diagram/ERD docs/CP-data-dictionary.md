@@ -247,8 +247,8 @@ The definitions follow the [CP contracts](../../../api-contract/README.md) and t
 **Rules:** `minor_unit_exponent BETWEEN 0 AND 3`
 
 #### <a id="tbl-city"></a>`city`
-*Core DB* — Copy of Provider Portal's city list (PP GET /cities, decision B1); PP owns it because providers add branches in new cities. The same city_id is used by events, search and PP branches.  
-**Requirements:** CP-EVENT-S01, M02; CP-SEARCH-S01; PP-ROOM-S01; contract §4 (GET /cities → PP), §5b
+*Core DB* — Copy of Provider Portal's city list (20 cities, decision B1), loaded by our migrations and fetched from PP at every start of the backend; PP owns it because providers add branches in new cities. The same city_id is used by events, search and PP branches.  
+**Requirements:** CP-EVENT-S01, M02; CP-SEARCH-S01; PP-ROOM-S01; contract §4 (`catalogue.cities.list`), §5b
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
@@ -420,7 +420,7 @@ R14–R16 are "0..1" because each notification is about exactly one of the three
 | `event_version` | `bigint` |  | yes | event version shown |
 | `channel` | `text` |  |  | 'IN_APP' | 'EMAIL' |
 | `content_snapshot` | `jsonb` |  |  | Plain text title and body plus kind-specific details (EVENT, including city search link, BOOKING or SUBSCRIPTION). Suggestions remain separate. Use favorite_instance_id and event_version for private delivery checks. Keep correlation data out of the public DTO. |
-| `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `CANCEL_REFUSED:{commandId}` (a refused cancellation, which has no new PP version), `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
+| `dedupe_key` | `text` | UQ |  | Use `{customerId}:{channel}:` followed by `BOOKING:{orderId}:{version}`, `CANCEL_REFUSED:{commandId}` (a refused cancellation, which has no new PP version), `PAYOUT:{orderId}:{version}` (money back; a cancellation can have the same version), `EVENT:{favoriteId}:{eventVersion}`, `PREMIUM_ACTIVATED:{subscriptionId}` or `PREMIUM_EXPIRED:{subscriptionId}`. Use full UUIDs, the PP booking version or the original requested event version, and `IN_APP` or `EMAIL`. Retain the key on retries. |
 | `delivery_status` | `text` |  |  | PENDING / SENT / FAILED / SUPPRESSED; delivery handling, not proof of browser display |
 | `published_at` | `timestamptz` |  | yes | When the notice became visible in the inbox. Set once on IN_APP save, visible on commit. NULL for EMAIL. |
 | `created_at` | `timestamptz` |  |  | now() |
@@ -883,7 +883,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
 | `source_system` | `text` | PK |  | 'PP' | 'GATEWAY' |
-| `source_event_id` | `text` | PK |  | PP outcomeId, or the envelope messageId |
+| `source_event_id` | `text` | PK |  | An outcome: `outcome:{outcomeId}`; a rating request: `rating:{messageId}`; a message set aside: `set-aside:{messageId}` |
 | `payload_hash` | `bytea` |  |  | same id + different hash → QUARANTINED |
 | `payload` | `jsonb` |  |  |  |
 | `status` | `text` |  |  | 'RECEIVED' | 'PROCESSED' | 'QUARANTINED' |
@@ -925,7 +925,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 ## <a id="g-pp"></a>12. Provider Portal tables (Team 11)
 
-**SRS:** The agreed API contract: operations E1–E11, all over Kafka, in [`CP-PP-Agreement.md`](../../../api-contract/PP-Agreement/CP-PP-Agreement.md)  
+**SRS:** The agreed API contract: operations E1–E11, all over Kafka, in [`CP-PP-Agreement.md`](../../../api-contract/CP-PP-Agreement.md)  
 **ERD colour:** each PP table has its component's colour · **Decisions:** [D2](#2-decision-log), [D14](#2-decision-log)
 
 **Tables:** [PP `City`](#tbl-pp_city) · [PP `Branch`](#tbl-pp_branch) · [PP `Provider Account`](#tbl-pp_provider) · [PP `Room Identity`](#tbl-pp_room) · [PP `Discount Package`](#tbl-pp_discount_package) · [PP `Quote`](#tbl-pp_quote) · [PP `Booking`](#tbl-pp_booking) · [PP `Return Payout`](#tbl-pp_return_payout)
@@ -1123,12 +1123,12 @@ Shared decisions agreed between Team 12 and Team 11 on 2026-11-27, with later ch
 - **No escrow** on either side (A1). The payment tables stay Medium: `payment_attempt` + `return_payout`.
 - **Rejected after payment** (A4): `return_payout.booking_ref` stays nullable (R26).
 - **Event timing** (B3): CP owns `event_favorite.notify_at`; PP publishes when CP sends `event.favorited`.
-- **City list** (B1): PP owns it; `city` is CP's synced copy.
+- **City list** (B1): PP owns it; `city` is CP's copy, loaded by our migrations and fetched from PP at every start.
 - **Naming** (A9): camelCase on the wire, snake_case in the database; `kafka_request.operation` added for the per-portal topics.
 - **Cancellation window** (A8): before the first stay day — a service rule, no table change.
 - **PMS (their R19)** (B11): skipped; PP mocks the data.
 
-**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, then more reviews, then name, unrated providers fill the gaps (11 Dec); a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../../api-contract/PP-Agreement/CP-PP-Agreement.md).
+**Also decided (no table change):** top 2 event suggestions = highest `overallRating`, then more reviews, then name, unrated providers fill the gaps (11 Dec); a room matches a date range if one is free every night; a paid quote keeps its price when a package changes; Kafka envelope `source`/`target` = `sea:cp`/`sea:pp`; PP sends `branchId` with each room. The shared summary: [`CP-PP-Agreement.md`](../../../api-contract/CP-PP-Agreement.md).
 
 **Agreed on 22 Dec (Team 11's answers):**
 

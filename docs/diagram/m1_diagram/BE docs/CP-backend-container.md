@@ -1,7 +1,7 @@
 # Customer Portal — Backend Container Diagram (v2)
 
 **Team 12 · Milestone 1 (ARCH-D01, ARCH-D05, ARCH-D06, M1-P02)** · Last updated: 2026-12-02
-**Diagram:** [`CP-diagram.drawio`](../CP-diagram.drawio), sheet **"BE Container v2"** · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../../api-contract/PP-Agreement/CP-PP-Agreement.md)
+**Diagram:** [`CP-diagram.drawio`](../CP-diagram.drawio), sheet **"BE Container v2"** · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../../api-contract/CP-PP-Agreement.md)
 
 This page does two things:
 1. **What changed from v1** (the first backend container draft) and why.

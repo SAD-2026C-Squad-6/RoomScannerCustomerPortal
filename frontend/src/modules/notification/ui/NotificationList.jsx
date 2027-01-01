@@ -1,22 +1,24 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
+import { byHand } from '../../../shared/http/session'
 import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
 import { useNotifications } from '../hooks/useNotifications'
 import { NotificationCard } from './notification-list/NotificationCard'
 
 // The notifications inbox (wireframe §05): All / Unread and the notices, newest first.
 // This component calls the hooks and puts the parts together. The view is in the page's link (?view=unread).
+// onSync(signal): see useNotifications.
 
 const EMPTY = {
   all: 'You have no notifications yet.',
   unread: 'No unread notifications.',
 }
 
-export function NotificationList() {
+export function NotificationList({ onSync }) {
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'unread' ? 'unread' : 'all'
-  const inbox = useNotifications({ view })
+  const inbox = useNotifications({ view, onSync })
   const { cityOf, status: citiesStatus } = useAllCities() // an event notice only has a cityId
   const [isNoticeGone, setIsNoticeGone] = useState(false) // e.g. an event notice after Premium has ended
 
@@ -72,7 +74,7 @@ export function NotificationList() {
           </ul>
           {inbox.errorMessage && <p role="alert" className="m-0 text-center text-danger">{inbox.errorMessage}</p>}
           {inbox.hasMore && (
-            <Button variant="secondary" className="self-center" onClick={inbox.loadMore} disabled={inbox.isLoadingMore}>
+            <Button variant="secondary" className="self-center" onClick={byHand(inbox.loadMore)} disabled={inbox.isLoadingMore}>
               {inbox.isLoadingMore ? 'Loading more notifications…' : 'Load more'}
             </Button>
           )}

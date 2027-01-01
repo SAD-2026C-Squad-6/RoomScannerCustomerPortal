@@ -36,7 +36,7 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | Layer | Component | Does | Used by |
 |---|---|---|---|
 | UI | **SearchResults** | Connects the hooks to the presentation components below; opens the provider page | SearchPage |
-| UI | **SearchBar**, **CitySelect** | City, keyword, check-in, check-out, **Search** button | SearchResults |
+| UI | **SearchBar**, **CitySelect** | City, keyword, check-in, check-out, **Search** button. When the cities can't be loaded, the field says "City list unavailable", and a search still uses the chosen city (#204) | SearchResults |
 | UI | **FilterSidebar**, **CheckboxGroup** | Filter groups and **Apply filters**; folded behind a **Filters** button on small screens | SearchResults |
 | UI | **ProviderGrid**, **ProviderCard**, **ProviderLogo** | Result cards in 1, 2 or 3 columns, in PP's order; **View rooms** opens the provider page with the same search. The rating uses `RatingLabel` | SearchResults |
 | UI | **ResultsLoading**, **ResultsEmpty**, **LoadMore** | The states in §5 | SearchResults |
@@ -54,13 +54,13 @@ states it shows. **Built** means the code is there: the first version from #45, 
 | UI | **Stepper**, **PriceSummary** | One − / + counter · the estimate, then the exact quote | BookingPanel |
 | UI | **BookingTable** | The three groups: Pending and Active, Not Reviewed, Past | MyBookingsPage |
 | UI | **BookingCard** | One booking with the actions of its group | BookingTable |
-| UI | **BookingDetail** | Details modal | BookingCard |
+| UI | **BookingDetail** | Details modal; **Try again** when the booking can't be loaded | BookingCard |
 | Hook | **useBookingForm** | Form values and input rules; no API call | BookingPanel |
 | Hook | **useBookingQuote** | Requests the quote; **writes the booking draft** | BookingPanel |
 | Hook | **useCountdown** | Seconds left of the price hold | BookingPanel |
-| Hook | **useMyBookings** | Loads the groups; will reload on a booking notification once live notices are merged (#130, PR #171) | BookingTable |
+| Hook | **useMyBookings** | Loads the groups, and again when a booking notice arrives | BookingTable |
 | Hook | **useCancelBooking** | Sends the cancellation, keeps the exact error | BookingCard |
-| Hook | **useBookingDetails** | Loads one booking | BookingDetail |
+| Hook | **useBookingDetails** | Loads one booking, and again when a notice about it arrives | BookingDetail |
 | Service | **bookingQuoteService** | `POST /orders` | useBookingQuote |
 | Service | **myBookingsService** | `GET /bookings/me` | useMyBookings |
 | Service | **bookingCancelService** | `POST /orders/{orderId}/cancel` | useCancelBooking |
@@ -321,7 +321,7 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 |---|---|---|
 | Search in Ho Chi Minh City, no filters | 24 providers in two pages: 20 and 4 | Results, next page |
 | Search in Brisbane | `providers: []` | Empty |
-| Open `/search?cityId=VN-VTR` | 1 provider in Viet Tri City | Link of an event notification |
+| Open `/search?cityId=VN-VTR` | 1 provider in Viet Tri | Link of an event notification |
 | Search for `timeout` | `504 PARTNER_TIMEOUT` | Partner unavailable |
 | Open **Harborview Hostel** (Sydney) | Two rooms, 128 reviews | Provider page, next reviews |
 | Tick Kitchen, then open **Mai House** (Ho Chi Minh City) | Only the double room | Filtered, **Show all rooms** |

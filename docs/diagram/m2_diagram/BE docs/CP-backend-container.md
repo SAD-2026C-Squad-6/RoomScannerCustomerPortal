@@ -1,7 +1,7 @@
 # Customer Portal — Backend Container Diagram (Milestone 2)
 
 **Team 12 · Milestone 2 (ARCH-D01, ARCH-D05, ARCH-D06)** · Last updated: 2026-12-25
-**Diagram:** [`BE-Container.drawio`](../BE-Container.drawio) · **Traces:** [`Traces/`](../Traces/) · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../../api-contract/PP-Agreement/CP-PP-Agreement.md)
+**Diagram:** [`BE-Container.drawio`](../BE-Container.drawio) · **Traces:** [`Traces/`](../Traces/) · **Related:** [backend walkthrough](CP-backend-walkthrough.md) · [component diagrams](BE-component-diagrams.md) · [data dictionary](../ERD%20docs/CP-data-dictionary.md) · [data walkthrough](../ERD%20docs/CP-walkthrough.md) · [API contract](../../../api-contract/Team12_API_Contract_External.md) · [CP–PP agreement](../../../api-contract/CP-PP-Agreement.md)
 
 This page does three things:
 1. **What changed since Milestone 1** and why.
@@ -155,7 +155,7 @@ Each step names the box it passes through, so the flow can be followed on the sh
 7. If PP does not answer, **Background jobs** resend the request through the **Partner client** with the same `correlationId`.
 8. Every 5 minutes, **Background jobs** also ask the module to close payments that never got their Stripe page (`FAILED` after 35 minutes, cause `checkout_not_opened`).
 
-*Built so far (28 Dec):* on dev, except step 5 (#120, PR #152). The live push of step 6 is on dev in the backend (PR #101); the pages use it after PR #171.
+*Built so far (1 Jan):* every step is on dev: step 5 since 1 Jan (#120, PR #152), the live push of step 6 in the backend (PR #101) and in the pages (PR #171).
 
 ### 3.3 Event reminder with provider suggestions
 

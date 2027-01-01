@@ -10,14 +10,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Every request to PP, in {@code kafka_request}: saved before it is sent, so it can be sent again after a lost message
- * or a restart (#37 §7). There are two kinds. A question (search, rooms, cities, quote) that stays unanswered is sent
- * again 3 times and then dropped. A booking is kept: it is sent again for about an hour, and a late answer still counts.
+ * or a restart (#37 §7). There are two kinds. A question (search, rooms, cities, quote, may review) that stays
+ * unanswered is sent again 3 times and then dropped. A booking or a cancellation is kept: it is sent again for about an
+ * hour, and a late answer still counts.
  */
 @Repository
 class SavedRequests {
 
     /** The operations that must not get lost (External contract, "Resend and repeats"). */
-    private static final List<String> KEPT = List.of(BookingMessages.CREATE);
+    private static final List<String> KEPT = List.of(BookingMessages.CREATE, BookingMessages.CANCEL);
 
     /** The first send and the 3 resends. */
     private static final int MAX_SENDS = 4;
@@ -28,7 +29,7 @@ class SavedRequests {
     private static final int MAX_SENDS_KEPT = 64;
 
     /** @param message the exact text to send; the key decides its place in the topic */
-    record SavedRequest(UUID requestId, String key, String message) {
+    record SavedRequest(UUID requestId, String operation, String key, String message) {
     }
 
     private final JdbcClient jdbc;
@@ -44,20 +45,20 @@ class SavedRequests {
      * <p>Not allowed inside a transaction: the caller would hold a database connection while it waits for PP.
      */
     @Transactional(propagation = Propagation.NEVER)
-    public SavedRequest save(UUID requestId, String operation, String aggregateType, String message) {
+    public SavedRequest save(UUID requestId, String operation, String aggregateType, String key, String message) {
         // First resend: the 5 s wait, then 1 s.
         return jdbc.sql("""
                 INSERT INTO kafka_request (request_id, topic, reply_topic, operation, aggregate_type, aggregate_key,
                                            payload, attempt_count, last_sent_at, next_retry_at)
                 VALUES (:id, :topic, :replyTopic, :operation, :type, :key, :message::jsonb, 1, now(),
                         now() + interval '6 seconds')
-                RETURNING request_id, aggregate_key AS key, payload::text AS message""")
+                RETURNING request_id, operation, aggregate_key AS key, payload::text AS message""")
                 .param("id", requestId)
                 .param("topic", PartnerTopics.PP_REQUESTS)
                 .param("replyTopic", PartnerTopics.PP_RESPONSES)
                 .param("operation", operation)
                 .param("type", aggregateType)
-                .param("key", requestId.toString())
+                .param("key", key)
                 .param("message", message)
                 .query(SavedRequest.class).single();
     }
@@ -103,6 +104,25 @@ class SavedRequests {
     }
 
     /**
+     * Like {@link #answerKept}, but empty for a repeated answer too. An answer after we gave up, or after
+     * {@link #markUnusable}, is still the first.
+     */
+    public Optional<String> firstAnswerKept(UUID requestId, String operation) {
+        return jdbc.sql("""
+                UPDATE kafka_request SET status = 'REPLIED', replied_at = now(), next_retry_at = NULL, last_error = NULL
+                WHERE request_id = ? AND operation = ? AND status <> 'REPLIED'
+                RETURNING aggregate_key""")
+                .params(requestId, operation).query(String.class).optional();
+    }
+
+    /** The answer was no use: we don't ask again, because PP would repeat it, but {@link #firstAnswerKept} still takes one. */
+    public void markUnusable(UUID requestId) {
+        jdbc.sql("""
+                UPDATE kafka_request SET status = 'FAILED', replied_at = NULL, last_error = 'Answer not usable'
+                WHERE request_id = ?""").param(requestId).update();
+    }
+
+    /**
      * Takes one request that is due, for 30 s: nobody else sends it meanwhile, and if we stop before {@link #sent} or
      * {@link #notSent}, it is due again. Taking it is not a send yet, so it costs no try.
      */
@@ -113,14 +133,14 @@ class SavedRequests {
                                     WHERE status = 'PENDING' AND next_retry_at <= now()
                                       AND attempt_count < CASE WHEN operation IN (:kept) THEN :maxKept ELSE :max END
                                     ORDER BY next_retry_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING request_id, aggregate_key AS key, payload::text AS message""")
+                RETURNING request_id, operation, aggregate_key AS key, payload::text AS message""")
                 .param("kept", KEPT).param("maxKept", MAX_SENDS_KEPT).param("max", MAX_SENDS)
                 .query(SavedRequest.class).optional();
     }
 
     /**
      * Kafka has the message: counts the try and plans the next one. 6 s after the first send (the 5 s wait, then 1 s),
-     * 3 s, 9 s, then the 5 s wait for a question's last send, or a minute between the sends of a booking. Changes
+     * 3 s, 9 s, then the 5 s wait for a question's last send, or a minute between the sends of a kept one. Changes
      * nothing when PP's answer was faster.
      */
     public void sent(UUID requestId) {
@@ -137,7 +157,7 @@ class SavedRequests {
     }
 
     /**
-     * Kafka didn't take the message: it is due again in 5 s. A booking loses no try, so a long outage can't use them
+     * Kafka didn't take the message: it is due again in 5 s. A kept request loses no try, so a long outage can't use them
      * up. A question does: after a while nobody needs its answer any more.
      */
     public void notSent(UUID requestId) {
@@ -159,7 +179,7 @@ class SavedRequests {
                 .param("max", MAX_SENDS).param("kept", KEPT).query(UUID.class).list();
     }
 
-    /** Deletes questions that were answered or dropped a week ago: every search leaves a row. Bookings are kept. */
+    /** Deletes questions that were answered or dropped a week ago: every search leaves a row. Kept ones stay. */
     public int deleteOldQuestions() {
         return jdbc.sql("""
                 DELETE FROM kafka_request
@@ -175,7 +195,7 @@ class SavedRequests {
                                     WHERE status = 'PENDING' AND next_retry_at <= now() AND attempt_count >= :max
                                       AND operation IN (:kept)
                                     ORDER BY next_retry_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING request_id, aggregate_key AS key, payload::text AS message""")
+                RETURNING request_id, operation, aggregate_key AS key, payload::text AS message""")
                 .param("max", MAX_SENDS_KEPT).param("kept", KEPT).query(SavedRequest.class).optional();
     }
 }

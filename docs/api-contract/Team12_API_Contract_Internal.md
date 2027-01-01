@@ -814,7 +814,7 @@ Sells the yearly membership for USD 100. The customer pays on **Stripe's page**,
 | `GET /events/favorites` | active Premium | All the customer's favourites in every city, by `startsAt`, with cancelled and ended events and their `status`. Only `cursor`; no city or date filter. `isFavorite` is always true. |
 | `POST /events/{eventId}/favorite` | active Premium | Saves an **event** (not a city) as a favourite. A second time returns the same favourite. |
 | `DELETE /events/{eventId}/favorite` | signed-in CUSTOMER, also without Premium | Removes the customer's own favourite. **204**, also when there is none. Notifications already sent stay. |
-| `GET /cities` | no sign-in | CP's copy of PP's city list, kept in step over Kafka (`catalogue.cities.list`). Used by the search and to pick an event's city; the same ids go to PP. |
+| `GET /cities` | no sign-in | CP's copy of PP's [city list](Team12_API_Contract_External.md#ep-pp-cities), sorted by name: 20 cities now. It is kept in CP's own database, and CP fetches PP's list over Kafka each time the backend starts. Used by the search and to pick an event's city; the same ids go to PP. |
 
 - **Events are never deleted**, only cancelled, so favourites and sent notifications keep their event. A new
   `startsAt` moves the favourites' notification.
@@ -955,7 +955,7 @@ Sells the yearly membership for USD 100. The customer pays on **Stripe's page**,
 {
   "cities": [
     { "cityId": "VN-HCM", "name": "Ho Chi Minh City", "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
-    { "cityId": "VN-VTR", "name": "Viet Tri City",    "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
+    { "cityId": "VN-VTR", "name": "Viet Tri",         "countryCode": "VN", "timeZone": "Asia/Ho_Chi_Minh" },
     { "cityId": "AU-SYD", "name": "Sydney",           "countryCode": "AU", "timeZone": "Australia/Sydney" },
     { "cityId": "AU-MEL", "name": "Melbourne",        "countryCode": "AU", "timeZone": "Australia/Melbourne" }
   ]
@@ -1820,7 +1820,7 @@ until the sending worker, the reconnect and WSS are tested together; a change is
     },
     {
       "notificationId": "c1e954ac-4831-5592-8966-ea03bc500bc4", "kind": "EVENT",
-      "title": "Hùng King's Temple Festival is coming up", "body": "Two top-rated places to stay in Viet Tri City.",
+      "title": "Hùng King's Temple Festival is coming up", "body": "Two top-rated places to stay in Viet Tri.",
       "createdAt": "2027-02-10T17:00:02Z", "readAt": "2027-02-11T01:00:00Z",
       "event": { "eventId": "2bff4741-5548-5c50-8846-5fd48e114218", "name": "Hùng King's Temple Festival", "cityId": "VN-VTR",
                  "location": "Hùng Temple, Phú Thọ", "startsAt": "2027-04-11T17:00:00Z" },

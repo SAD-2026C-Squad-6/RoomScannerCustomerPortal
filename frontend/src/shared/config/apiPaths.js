@@ -11,6 +11,7 @@ export const API_PATHS = {
     csrf: '/auth/csrf',
     register: '/auth/register',
     activate: '/auth/activate',
+    activationResend: '/auth/activation/resend',
     login: '/auth/login',
     refresh: '/auth/refresh',
     logout: '/auth/logout',

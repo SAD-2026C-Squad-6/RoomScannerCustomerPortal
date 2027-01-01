@@ -1,16 +1,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../../mocks/server'
 import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { MOCK_ACCOUNTS, MOCK_TICKETS, resetAuthMocks } from '../../../mocks/handlers/auth'
 import { useAuthStore } from '../../../shared/state/authStore'
+import { resetResendWaits, useResendWaits } from '../hooks/useResendActivation'
 import { restoreSession } from '../../../shared/http/session'
 import { captureSsoArrival, resumeGoogleRestart, markGoogleRestart } from '../../../shared/http/ssoArrival'
 import { GoogleButton } from './GoogleButton'
 import { readSsoQuery } from '../hooks/useSsoResult'
 import { ActivationStatus, RegisterForm, SsoResult } from '..'
+import { ResendActivation } from './ResendActivation'
 
 // Create account, the emailed link and the Google result page, down to the MSW mocks.
 
@@ -32,9 +34,13 @@ async function fillPersonal(number) {
 beforeEach(() => {
   window.history.replaceState({}, '', 'http://localhost:3000/')
   resetAuthMocks()
+  resetResendWaits()
   useAuthStore.getState().clearSession()
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 describe('RegisterForm', () => {
   async function fillAll({ email = 'new@example.com', number = '412345678' } = {}) {
@@ -64,6 +70,11 @@ describe('RegisterForm', () => {
     await fillAll()
     press('Create account')
     expect((await screen.findByRole('status')).textContent).toContain('new@example.com')
+    // The backend sends one email a minute, counted from the registration: the button opens after that minute.
+    expect(screen.getByRole('button', { name: 'Send again in 60s' }).disabled).toBe(true)
+    expect(screen.queryByLabelText('Email for the activation link')).toBeNull()
+    // Kept for the tab, not in the panel: "Back to sign in" must not open the button early (PR #195 review).
+    expect(useResendWaits.getState().sent['new@example.com']).toBeTruthy()
   })
 
   it('shows a taken email or phone under its field', async () => {
@@ -112,6 +123,76 @@ describe('ActivationStatus', () => {
     cleanup()
     renderAt(<ActivationStatus />)
     expect(screen.getByRole('alert').textContent).toContain('invalid, expired, or already used')
+  })
+
+  it('asks for a new link after a bad one', async () => {
+    renderAt(<ActivationStatus />)
+    fill('Email for the activation link', 'pending@example.com')
+    press('Send the activation email again')
+    expect((await screen.findByRole('status')).textContent).toContain('a new link is on its way')
+    expect(screen.getByRole('button', { name: /^Send again in \d+s$/ }).disabled).toBe(true)
+  })
+})
+
+describe('ResendActivation', () => {
+  const RESEND = `${API_BASE_URL}${API_PATHS.auth.activationResend}`
+
+  it('shows an answer only under the address it was for', async () => {
+    let release
+    let arrived
+    const requestArrived = new Promise((resolve) => (arrived = resolve))
+    server.use(http.post(RESEND, async () => {
+      await new Promise((resolve) => {
+        release = resolve
+        arrived()
+      })
+      return new HttpResponse(null, { status: 202 })
+    }))
+    renderAt(<ResendActivation email="first@example.com" />)
+    press('Send the activation email again')
+    await requestArrived
+    fill('Email for the activation link', 'second@example.com')
+    release()
+
+    await screen.findByRole('button', { name: 'Send the activation email again' }) // the answer has come
+    expect(screen.queryByText(/a new link is on its way/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send the activation email again' }).disabled).toBe(false)
+
+    fill('Email for the activation link', 'First@example.com')
+    expect(screen.getByText(/a new link is on its way/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Send again in (60|59)s$/ }).disabled).toBe(true)
+  })
+
+  it('opens again at once when the wait ended while the form was away', async () => {
+    renderAt(<ResendActivation email="pending@example.com" />)
+    press('Send the activation email again')
+    expect(await screen.findByRole('button', { name: /^Send again in (60|59)s$/ })).toBeTruthy()
+    cleanup()
+
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000)
+    renderAt(<ResendActivation email="pending@example.com" />)
+    // The first render already knows the minute is over, before any tick.
+    expect(screen.getByRole('button', { name: 'Send the activation email again' }).disabled).toBe(false)
+  })
+
+  it('waits for Retry-After after 429, and keeps the old link after 503', async () => {
+    renderAt(<ResendActivation email={MOCK_ACCOUNTS.rateLimited} />)
+    press('Send the activation email again')
+    expect((await screen.findByRole('alert')).textContent).toBe('Too many attempts.')
+    expect(screen.getByRole('button', { name: /^Send again in (30|29)s$/ }).disabled).toBe(true)
+    cleanup()
+    resetResendWaits() // the 429 wait is for the whole browser; start again for the 503 case
+
+    renderAt(<ResendActivation email="mail-down@example.com" />)
+    press('Send the activation email again')
+    expect((await screen.findByRole('alert')).textContent).toContain('Your last link still works')
+    expect(screen.getByRole('button', { name: 'Send the activation email again' }).disabled).toBe(false)
+  })
+
+  it('shows a refused email under its field', async () => {
+    renderAt(<ResendActivation email="not-an-email@x" />)
+    press('Send the activation email again')
+    expect(await screen.findByText('Enter the email you registered with.')).toBeTruthy()
   })
 })
 

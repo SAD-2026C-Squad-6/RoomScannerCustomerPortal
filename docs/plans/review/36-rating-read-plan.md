@@ -189,7 +189,7 @@ Source baseline: `5ad7c639cee79a1cd31650b80b3446b03ada9c12` on fetched origin/ma
 
 - [Internal contract §6b](../../api-contract/Team12_API_Contract_Internal.md): FE response and Booking reviewId.
 - [External contract §6b/catalogue](../../api-contract/Team12_API_Contract_External.md): shared scope/fields, six codes per category, Kafka envelope.
-- [CP–PP agreement K3/E10](../../api-contract/PP-Agreement/CP-PP-Agreement.md): correlation and same-reply obligations.
+- [CP–PP agreement K3/E10](../../api-contract/CP-PP-Agreement.md): correlation and same-reply obligations.
 - [Data dictionary §10](../../diagram/m2_diagram/ERD%20docs/CP-data-dictionary.md): routing, statistics_version, active/archive and locator fields.
 - [CP SRS v1.2](../../milestone%20requirement/CustomerPortalSRS_v1.2.md), [Common v1.1](../../milestone%20requirement/CommonRequirements_v1.1.md): feature/architecture requirements. M2 rubric is the user's supplied assessment text.
 - [E1 — PostgreSQL isolation](https://www.postgresql.org/docs/current/transaction-iso.html): statement versus transaction snapshots.

@@ -3,9 +3,23 @@ import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { membershipService } from '../services/membershipService'
 
-// Writes the membership to Shared state. The Membership module is its only writer (FE-M03).
-export function saveMembership({ membershipTier, activeTo }) {
-  useMembershipStore.getState().setMembership({ isPremium: membershipTier === 'PREMIUM', premiumEndsAt: activeTo })
+let latestAsked = 0
+let latestSaved = 0
+
+// Asks for the membership and writes it to Shared state. The Membership module is its only writer (FE-M03).
+// Several parts of the page ask at the same time. An answer is not saved when a newer one is already in, or when the
+// customer signed out or changed account meanwhile. If the call fails, it throws and nothing changes.
+// signal (optional): once it is aborted, the answer is too late and is not saved.
+export async function readMembership(signal) {
+  const mine = ++latestAsked
+  const { generation } = useAuthStore.getState()
+  const membership = await membershipService.getMine()
+  if (!signal?.aborted && mine > latestSaved && useAuthStore.getState().generation === generation) {
+    latestSaved = mine
+    const { membershipTier, activeTo } = membership
+    useMembershipStore.getState().setMembership({ isPremium: membershipTier === 'PREMIUM', premiumEndsAt: activeTo })
+  }
+  return membership
 }
 
 // Hook layer (FE-L03): the signed-in customer's membership. status: 'guest' | 'loading' | 'success' | 'error'
@@ -19,13 +33,8 @@ export function useMembership() {
   useEffect(() => {
     if (!isCustomer) return undefined
     let ignore = false
-    membershipService
-      .getMine()
-      .then((membership) => {
-        if (ignore || useAuthStore.getState().generation !== generation) return
-        saveMembership(membership)
-        setAnswer({ generation, membership })
-      })
+    readMembership()
+      .then((membership) => !ignore && setAnswer({ generation, membership }))
       .catch(() => !ignore && setAnswer({ generation, failed: true }))
     return () => {
       ignore = true

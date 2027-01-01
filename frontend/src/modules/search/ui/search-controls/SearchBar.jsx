@@ -10,7 +10,7 @@ const INPUT = 'rounded-md border border-slate-300 bg-white p-2 text-base font-no
 
 export function SearchBar({
   cities,
-  citiesLoading,
+  citiesStatus,
   cityId,
   keyword,
   checkIn,
@@ -31,7 +31,7 @@ export function SearchBar({
 
   return (
     <form role="search" onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-      <CitySelect cities={cities} value={cityId} onChange={onCityChange} disabled={citiesLoading} className="sm:w-72" />
+      <CitySelect cities={cities} status={citiesStatus} value={cityId} onChange={onCityChange} className="sm:w-72" />
       <label className={`${FIELD} sm:min-w-60 sm:flex-1`}>
         Hotel name or keyword
         <input
@@ -65,6 +65,11 @@ export function SearchBar({
       <Button type="submit" disabled={isSearching || Boolean(datesError)}>
         Search
       </Button>
+      {citiesStatus === 'error' && (
+        <p role="alert" className="m-0 w-full text-sm text-danger">
+          The cities can&apos;t be loaded. Reload the page.
+        </p>
+      )}
       {datesError && (
         <p role="alert" className="m-0 w-full text-sm text-danger">
           {datesError}

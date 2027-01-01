@@ -228,7 +228,7 @@ Deep dive: [FE container write-up](../../diagram/m1_diagram/FE%20docs/CP-fronten
   - **PP** calculates prices, including the Premium discount; a quote is valid **15 minutes**.
   - **We** calculate rating statistics, and PP only displays them.
 
-Deep dive: [CP-PP agreement](../../api-contract/PP-Agreement/CP-PP-Agreement.md) · [external contract](../../api-contract/Team12_API_Contract_External.md)
+Deep dive: [CP-PP agreement](../../api-contract/CP-PP-Agreement.md) · [external contract](../../api-contract/Team12_API_Contract_External.md)
 
 ---
 

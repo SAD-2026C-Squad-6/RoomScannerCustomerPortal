@@ -2,6 +2,10 @@ package com.roomscanner.cp.shared.partner;
 
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.BookingOutcome;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.PayoutOutcome;
+import com.roomscanner.cp.shared.partner.BookingOutcomes.ReturnPayout;
+import com.roomscanner.cp.shared.partner.SavedBookings.SavedBooking;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -21,9 +25,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -36,10 +41,15 @@ import org.springframework.transaction.support.TransactionTemplate;
  * (Sprint 4). The providers are the seed plan's (#32). The room ids, the package id and the USD prices are Team 11's
  * (their answer B1 of 21 Dec), and the fake Provider Portal (#118) must use the same ones.
  *
- * <p>It keeps quotes and bookings in memory only (after a restart it refuses a booking for an older quote), and does
- * not reduce the rooms left when one is booked. A booking must repeat its quote's customer, tier, room, quantity,
- * guests and dates, or it is refused with
- * {@code 400 INVALID_REQUEST}, so a wrong booking command from #79 fails here and not only at the real Provider Portal.
+ * <p>It keeps quotes and bookings in memory only (after a restart it refuses a booking for an older quote), and does not
+ * reduce the rooms left when one is booked. A booking must repeat its quote's customer, tier, room, quantity, guests and
+ * dates, or it is refused with {@code 400 INVALID_REQUEST}, so a wrong booking command from #79 fails here and not only
+ * at the real Provider Portal.
+ *
+ * <p>It also plays the receptionist and Team 11's payout job (#120): every booking is confirmed after a while, every
+ * cancellation is accepted, and the money comes back a little later. A booking it doesn't know (the seed's, or one from
+ * before a restart) is not cancelled and never confirmed. Only "may this customer review?" also works for those: the
+ * answer comes from CP's own copy ({@link SavedBookings}, #127).
  */
 @Component
 @ConditionalOnProperty(name = "cp.partner.client", havingValue = "stub", matchIfMissing = true)
@@ -50,11 +60,28 @@ class StubPartnerClient implements PartnerClient {
     private static final String PACKAGE_ID = "c0000000-0000-4000-8000-000000000004";
     private static final int PACKAGE_PERCENT = 10;
 
+    /** Team 11's whole list, the same as our city table. Only the first four have stays here. */
     private static final List<City> CITIES = List.of(
             new City("VN-HCM", "Ho Chi Minh City", "VN", "Asia/Ho_Chi_Minh"),
-            new City("VN-VTR", "Viet Tri City", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-VTR", "Viet Tri", "VN", "Asia/Ho_Chi_Minh"),
             new City("AU-SYD", "Sydney", "AU", "Australia/Sydney"),
-            new City("AU-MEL", "Melbourne", "AU", "Australia/Melbourne"));
+            new City("AU-MEL", "Melbourne", "AU", "Australia/Melbourne"),
+            new City("VN-HAN", "Hanoi", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-DAD", "Da Nang", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-HOI", "Hoi An", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-HUE", "Hue", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-NHA", "Nha Trang", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-HLG", "Ha Long", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-DLI", "Da Lat", "VN", "Asia/Ho_Chi_Minh"),
+            new City("VN-PQC", "Phu Quoc", "VN", "Asia/Ho_Chi_Minh"),
+            new City("AU-BNE", "Brisbane", "AU", "Australia/Brisbane"),
+            new City("AU-OOL", "Gold Coast", "AU", "Australia/Brisbane"),
+            new City("AU-CNS", "Cairns", "AU", "Australia/Brisbane"),
+            new City("AU-PER", "Perth", "AU", "Australia/Perth"),
+            new City("AU-ADL", "Adelaide", "AU", "Australia/Adelaide"),
+            new City("AU-CBR", "Canberra", "AU", "Australia/Sydney"),
+            new City("AU-HBA", "Hobart", "AU", "Australia/Hobart"),
+            new City("AU-DRW", "Darwin", "AU", "Australia/Darwin"));
 
     private record StubRoom(String roomId, String name, String roomType, int stock, Money pricePerNight,
             List<String> amenities, boolean discounted) {
@@ -96,23 +123,43 @@ class StubPartnerClient implements PartnerClient {
 
     private static final Logger log = LoggerFactory.getLogger(StubPartnerClient.class);
 
+    /** A booking as PP would have it: {@code version} goes up with every change, and nothing follows a cancellation. */
+    private record Booked(BookingRequest request, BookingConfirmation answer, String status, long version) {
+
+        Booked next(String newStatus) {
+            return "CANCELLED".equals(status) ? this : new Booked(request, answer, newStatus, version + 1);
+        }
+
+        String paymentRef() {
+            return request.payment().paymentRef();
+        }
+    }
+
     private final Clock clock;
     private final BookingReplies replies;
+    private final BookingOutcomes outcomes;
+    private final SavedBookings saved;
     private final PlatformTransactionManager transactions;
+    private final TaskScheduler scheduler;
+    private final Duration confirmAfter;
+    private final Duration payoutAfter;
     private final Map<String, Quote> quotes = new ConcurrentHashMap<>();
     // What each quote was asked for, so a booking can be checked against it.
     private final Map<String, QuoteRequest> quoteRequests = new ConcurrentHashMap<>();
-    private final Map<UUID, BookingConfirmation> bookings = new ConcurrentHashMap<>();
+    private final Map<UUID, Booked> bookings = new ConcurrentHashMap<>();
 
-    @Autowired
-    StubPartnerClient(BookingReplies replies, PlatformTransactionManager transactions) {
-        this(Clock.systemUTC(), replies, transactions);
-    }
-
-    StubPartnerClient(Clock clock, BookingReplies replies, PlatformTransactionManager transactions) {
+    StubPartnerClient(Clock clock, BookingReplies replies, BookingOutcomes outcomes, SavedBookings saved,
+            PlatformTransactionManager transactions, TaskScheduler scheduler,
+            @Value("${cp.partner.stub.confirm-after:10s}") Duration confirmAfter,
+            @Value("${cp.partner.stub.payout-after:5s}") Duration payoutAfter) {
         this.clock = clock;
         this.replies = replies;
+        this.outcomes = outcomes;
+        this.saved = saved;
         this.transactions = transactions;
+        this.scheduler = scheduler;
+        this.confirmAfter = confirmAfter;
+        this.payoutAfter = payoutAfter;
     }
 
     @Override
@@ -226,39 +273,110 @@ class StubPartnerClient implements PartnerClient {
      */
     @Override
     public Optional<UUID> sendBooking(BookingRequest request) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                answer(request);
-            }
-        });
+        afterCommit(() -> answer(request));
         return Optional.empty();
     }
 
     private void answer(BookingRequest request) {
-        // A transaction of its own: the payment's one is already committed here, so joining it would save nothing.
+        UUID order = request.cpOrderId();
+        BookingConfirmation booking;
+        try {
+            booking = book(request);
+        } catch (ApiException refusal) {
+            tell(order, () -> replies.refused(order, refusal.code()));
+            return;
+        }
+        tell(order, () -> replies.accepted(order, booking));
+        later(confirmAfter, () -> confirm(order));
+    }
+
+    private void confirm(UUID order) {
+        Booked booking = bookings.computeIfPresent(order, (id, booked) -> booked.next("CONFIRMED"));
+        if ("CONFIRMED".equals(booking.status())) {
+            tell(order, () -> outcomes.booking(new BookingOutcome(newId("out"), booking.answer().bookingRef(), order,
+                    booking.version(), "CONFIRMED", null, null, booking.paymentRef(), clock.instant())));
+        }
+    }
+
+    @Override
+    public Eligibility reviewEligibility(UUID customerId, String bookingRef) {
+        SavedBooking booking = saved.byRef(bookingRef).orElseThrow(() -> notFound("Unknown booking."));
+        Instant now = clock.instant(); // once, so the reason and the time of the check always agree
+        String reason = whyNotReviewable(booking, customerId, now);
+        return new Eligibility(booking.bookingRef(), customerId, booking.providerId(), reason == null,
+                booking.checkIn(), booking.timeZone(), reason, now);
+    }
+
+    private static String whyNotReviewable(SavedBooking booking, UUID customerId, Instant now) {
+        if (!booking.customerId().equals(customerId)) {
+            return "NOT_OWNER";
+        }
+        if ("CANCELLED".equals(booking.status())) {
+            return "BOOKING_CANCELLED";
+        }
+        if (!"CONFIRMED".equals(booking.status())) {
+            return "NOT_CONFIRMED";
+        }
+        LocalDate today = LocalDate.ofInstant(now, ZoneId.of(booking.timeZone()));
+        return today.isBefore(booking.checkIn()) ? "STAY_NOT_STARTED" : null;
+    }
+
+    /** Answers right after the request is committed, never before. */
+    @Override
+    public Optional<UUID> sendCancel(CancelRequest request) {
+        afterCommit(() -> cancel(request.cpOrderId()));
+        return Optional.empty();
+    }
+
+    private void cancel(UUID order) {
+        Booked booking = bookings.computeIfPresent(order, (id, booked) -> booked.next("CANCELLED"));
+        if (booking == null) {
+            tell(order, () -> replies.cancelRefused(order, "NOT_FOUND"));
+            return;
+        }
+        String bookingRef = booking.answer().bookingRef();
+        Money amount = booking.request().payment().amount();
+        tell(order, () -> replies.cancelled(order, new CancelConfirmation(bookingRef, "CANCELLED", "CUSTOMER",
+                clock.instant(), booking.paymentRef(), booking.version(),
+                new ReturnPayout(null, "PENDING", amount, null))));
+        later(payoutAfter, () -> tell(order, () -> outcomes.payout(new PayoutOutcome(newId("out"), bookingRef, order,
+                booking.version() + 1, booking.paymentRef(),
+                new ReturnPayout(newId("po"), "SUCCEEDED", amount, null), clock.instant()))));
+    }
+
+    private static void afterCommit(Runnable work) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                work.run();
+            }
+        });
+    }
+
+    private void later(Duration delay, Runnable work) {
+        scheduler.schedule(work, clock.instant().plus(delay));
+    }
+
+    private void tell(UUID order, Runnable news) {
+        // A transaction of its own: the caller's one is already committed here, so joining it would save nothing.
         TransactionTemplate separate = new TransactionTemplate(transactions);
         separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         try {
-            separate.executeWithoutResult(open -> {
-                BookingConfirmation booking;
-                try {
-                    booking = book(request);
-                } catch (ApiException refusal) {
-                    replies.refused(request.cpOrderId(), refusal.code());
-                    return;
-                }
-                replies.accepted(request.cpOrderId(), booking);
-            });
+            separate.executeWithoutResult(open -> news.run());
         } catch (RuntimeException e) {
-            // The payment is saved, so whoever reported it must not get an error.
-            log.error("The stub's answer for order {} could not be saved", request.cpOrderId(), e);
+            // The payment or the cancel request is saved, so whoever sent it must not get an error.
+            log.error("The stub's news about order {} could not be saved", order, e);
         }
+    }
+
+    private static String newId(String kind) {
+        return kind + "_dev_" + UUID.randomUUID().toString().substring(0, 8);
     }
 
     /** The same order again returns the same booking. */
     BookingConfirmation book(BookingRequest request) {
-        return bookings.computeIfAbsent(request.cpOrderId(), id -> newBooking(request));
+        return bookings.computeIfAbsent(request.cpOrderId(),
+                id -> new Booked(request, newBooking(request), "PENDING_APPROVAL", 1)).answer();
     }
 
     private BookingConfirmation newBooking(BookingRequest request) {

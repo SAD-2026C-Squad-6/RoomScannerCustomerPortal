@@ -1,18 +1,29 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 7a and 7c, so a customer never sees half a
- * room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0 and 70.5 into 70.
- * What only the order can know (does the quote fit what was asked, does the total add up, are these the paid rooms)
- * stays in the booking module.
+ * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 6c, 7a, 7c and 7d, so a customer never sees half
+ * a room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0, 70.5 into 70
+ * and a date with a time into a date. What only the order can know (does the quote fit what was asked, does the total
+ * add up, are these the paid rooms) stays in the booking module.
  */
 final class AnswerCheck {
 
     /** Every price is in US cents (CP and Team 11 agreed on one currency). */
     private static final String CURRENCY = "USD";
+    /** Capitals are the same id. Jackson also reads the 16 bytes as Base64. */
+    private static final Pattern ID = Pattern.compile("\\p{XDigit}{8}(-\\p{XDigit}{4}){3}-\\p{XDigit}{12}");
+
+    private static final Pattern YEAR_FIRST = Pattern.compile("\\d{4}-");
 
     private AnswerCheck() {
     }
@@ -82,6 +93,34 @@ final class AnswerCheck {
         wholeNumber(data.path("inventory"), "reserved");
     }
 
+    /** The answer to {@code booking.cancel}. Which values fit our booking is up to the booking module. */
+    static void cancellation(JsonNode data) {
+        texts(data, "bookingRef", "bookingStatus", "cancelledBy", "cancelledAt", "originalPaymentRef");
+        wholeNumber(data, "version");
+        JsonNode payout = data.path("returnPayout");
+        require(payout.isObject(), "returnPayout");
+        texts(payout, "status");
+        // May be null, but not left out: this answer counts once, so a value that is missing now would never come.
+        for (String field : List.of("payoutRef", "failureReason")) {
+            require(payout.has(field), "returnPayout." + field);
+            optionalText(payout, field);
+        }
+        money(payout, "amount");
+    }
+
+    /** The answer to {@code booking.eligibility.get} (6c). The review module checks what the values say. */
+    static void eligibility(JsonNode data) {
+        texts(data, "bookingRef", "timeZone");
+        id(data, "customerId");
+        id(data, "providerId");
+        require(ZoneId.getAvailableZoneIds().contains(data.path("timeZone").asString()), "timeZone");
+        time(data, "eligibleFrom", LocalDate::parse);
+        time(data, "checkedAt", Instant::parse);
+        require(data.path("eligible").isBoolean(), "eligible");
+        require(data.has("reason"), "reason"); // null for a yes, but never left out
+        optionalText(data, "reason");
+    }
+
     private static void premiumDiscount(JsonNode discount) {
         texts(discount, "packageId", "name");
         JsonNode value = discount.path("value");
@@ -115,9 +154,29 @@ final class AnswerCheck {
         }
     }
 
+    private static void id(JsonNode parent, String field) {
+        JsonNode value = parent.path(field);
+        require(value.isString() && ID.matcher(value.asString()).matches(), field);
+    }
+
+    /**
+     * Exactly the form that {@code parse} reads: a date without a time, or a moment with its time zone. The year has four
+     * digits, although Java also reads "+10000".
+     */
+    private static void time(JsonNode parent, String field, Function<String, ?> parse) {
+        texts(parent, field);
+        String value = parent.path(field).asString();
+        require(YEAR_FIRST.matcher(value).lookingAt(), field);
+        try {
+            parse.apply(value);
+        } catch (DateTimeException e) {
+            require(false, field);
+        }
+    }
+
     private static void optionalText(JsonNode parent, String field) {
         JsonNode value = parent.path(field);
-        require(isEmpty(value) || value.isString(), field);
+        require(isEmpty(value) || value.isString() && !PartnerInbox.hasZero(value.asString()), field);
     }
 
     private static void textList(JsonNode parent, String field) {
@@ -131,8 +190,9 @@ final class AnswerCheck {
         list.forEach(check);
     }
 
+    /** Without a zero character: we save most answers, and PostgreSQL can't save that one. */
     private static boolean isText(JsonNode value) {
-        return value.isString() && !value.asString().isBlank();
+        return value.isString() && !value.asString().isBlank() && !PartnerInbox.hasZero(value.asString());
     }
 
     private static boolean isEmpty(JsonNode value) {

@@ -6,6 +6,7 @@ import { API_BASE_URL, API_PATHS } from '../../../shared/config/apiPaths'
 import { toProvider } from '../../../shared/config/routes'
 import { server } from '../../../mocks/server'
 import { defaultStayDates } from '../../../shared/format/formatDate'
+import { HomeSearch } from './HomeSearch'
 import { SearchResults } from './SearchResults'
 
 // Goes through every layer: SearchResults (UI) → hooks → searchService → httpClient → MSW mock of GET /search.
@@ -39,6 +40,15 @@ function renderSearch(link = '/search') {
   render(<RouterProvider router={router} />)
   return router
 }
+
+// The search box of the home page; its Search button opens /search.
+function renderHomeSearch() {
+  const router = createMemoryRouter([{ path: '/', element: <HomeSearch /> }, { path: '/search', element: <p>Search page</p> }])
+  render(<RouterProvider router={router} />)
+  return router
+}
+
+const CITIES_FAILED = "The cities can't be loaded. Reload the page."
 
 // Records the query string of every GET /search the page sends, still answering with the normal mock.
 function recordSearches() {
@@ -298,5 +308,44 @@ describe('SearchResults', () => {
     )
     renderSearch()
     expect((await screen.findByRole('alert')).textContent).toContain('Provider Portal is not answering.')
+  })
+
+  // #204: without the list, the City field showed the code VN-HCM.
+  describe.each([
+    ['search page', () => renderSearch()],
+    ['home page', () => renderHomeSearch()],
+  ])('the City field on the %s', (_, open) => {
+    const shownCity = () => screen.getByLabelText('City').selectedOptions[0].textContent
+
+    it('says that the list is loading, then shows the city', async () => {
+      let sendCities
+      server.use(
+        http.get(`${API_BASE_URL}${API_PATHS.search.cities}`, async () => {
+          await new Promise((resolve) => { sendCities = resolve })
+          return undefined
+        }),
+      )
+      open()
+      expect(shownCity()).toBe('Loading cities…')
+      expect(screen.getByLabelText('City').disabled).toBe(true)
+      await waitFor(() => expect(sendCities).toBeTruthy())
+      sendCities()
+      await waitFor(() => expect(shownCity()).toBe('Ho Chi Minh City, Vietnam'))
+      expect(screen.queryByText(CITIES_FAILED)).toBeNull()
+    })
+
+    it('says that the list failed, and still searches in the chosen city', async () => {
+      server.use(
+        http.get(`${API_BASE_URL}${API_PATHS.search.cities}`, () =>
+          HttpResponse.json({ code: 'UPSTREAM_UNAVAILABLE', message: 'Down.' }, { status: 503 })),
+      )
+      const router = open()
+      expect(await screen.findByText(CITIES_FAILED)).toBeTruthy()
+      expect(shownCity()).toBe('City list unavailable')
+      fireEvent.change(screen.getByLabelText('Hotel name or keyword'), { target: { value: 'har' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      await waitFor(() => expect(router.state.location.search).toContain('keyword=har'))
+      expect(router.state.location.search).toContain('cityId=VN-HCM')
+    })
   })
 })

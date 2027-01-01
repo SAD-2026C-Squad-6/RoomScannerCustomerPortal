@@ -155,6 +155,24 @@ export const authHandlers = [
     return HttpResponse.json({ customerId: 'mock-customer-new', status: 'PENDING_ACTIVATION' }, { status: 201 })
   }),
 
+  // POST /auth/activation/resend → 202 for any well-formed email (the answer never says who has an account).
+  // rate-limited@example.com → 429 AUTH_RATE_LIMITED, Retry-After 30; mail-down@example.com → 503 (nothing changed)
+  http.post(url(API_PATHS.auth.activationResend), async ({ request }) => {
+    const { email } = await request.json()
+    if (email === MOCK_ACCOUNTS.rateLimited) {
+      return error(429, 'AUTH_RATE_LIMITED', 'Too many attempts. Try again later.', [], {
+        'Retry-After': String(RATE_LIMIT_SECONDS),
+      })
+    }
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      return error(400, 'VALIDATION_FAILED', 'Some fields are not valid.', [{ field: 'email', issue: 'invalid' }])
+    }
+    if (email === 'mail-down@example.com') {
+      return error(503, 'AUTH_DEPENDENCY_UNAVAILABLE', 'Sending emails is not available right now.')
+    }
+    return new HttpResponse(null, { status: 202 })
+  }),
+
   // GET /auth/activate?token=… → 200 { customerId, status: ACTIVE }
   http.get(url(API_PATHS.auth.activate), ({ request }) => {
     const token = new URL(request.url).searchParams.get('token')

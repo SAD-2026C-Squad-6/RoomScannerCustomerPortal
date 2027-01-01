@@ -20,6 +20,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,6 +48,11 @@ class PartnerAnswerChecksTest {
     private static final String BOOKING = """
             {"bookingRef":"bkg_1","cpOrderId":"457dc4b2-c157-57ca-8516-15ec868bbb99","bookingStatus":"PENDING_APPROVAL",
              "paymentRef":"pi_1","version":1,"inventory":{"reserved":1}}""";
+    private static final String CANCELLATION = """
+            {"bookingRef":"bkg_1","bookingStatus":"CANCELLED","cancelledBy":"CUSTOMER",
+             "cancelledAt":"2027-03-20T02:10:00Z","originalPaymentRef":"pi_1","version":3,
+             "returnPayout":{"payoutRef":null,"status":"PENDING","amount":{"amount":12600,"currency":"USD"},
+                             "failureReason":null}}""";
 
     private static final SearchQuery QUERY = new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
             LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20);
@@ -164,6 +170,7 @@ class PartnerAnswerChecksTest {
             "providerId":"p1",         |
             "timeZone":"Asia/Ho_Chi_Minh", |
             "nights":2                 | "nights":2.5
+            "roomName":"Twin"          | "roomName":"Tw\\u0000in"
             "quantityAvailable":3,     |
             "discountPolicy":null      | "discountPolicy":{"packageId":"d1"}
             "expiresAt":"2027-03-05T04:05:00Z" | "expiresAt":null
@@ -205,11 +212,70 @@ class PartnerAnswerChecksTest {
             {"reserved":1}             | 1
             "bookingRef":"bkg_1"       | "bookingRef":17
             "bookingRef":"bkg_1",      |
+            "bookingRef":"bkg_1"       | "bookingRef":"bkg_\\u0000"
             "paymentRef":"pi_1"        | "paymentRef":" "
             "bookingStatus":"PENDING_APPROVAL" | "bookingStatus":null
             """)
     void aBrokenBookingAnswerIsRefused(String good, String bad) {
         assertThatThrownBy(() -> AnswerCheck.booking(json.readTree(broken(BOOKING, good, bad))))
+                .isInstanceOf(BadPartnerMessageException.class);
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            "version":3         | "version":4
+            "payoutRef":null    | "payoutRef":"tr_1"
+            "status":"PENDING"  | "status":"FAILED"
+            """)
+    void aGoodCancelAnswerIsFine(String good, String other) {
+        AnswerCheck.cancellation(json.readTree(broken(CANCELLATION, good, other)));
+    }
+
+    /**
+     * Null says "nothing to tell". Left out says nothing, and once this answer counts, the complete one is too late
+     * (Minh, #152 review).
+     */
+    @ParameterizedTest(name = "without {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            "payoutRef":null,      | payoutRef
+            ,"failureReason":null  | failureReason
+            """)
+    void aCancelAnswerThatLeavesOutAFieldOfThePayoutIsRefused(String field, String name) {
+        String withoutIt = CANCELLATION.replaceAll("\\s*\n\\s*", "").replace(field, "");
+        assertThatThrownBy(() -> AnswerCheck.cancellation(json.readTree(withoutIt)))
+                .isInstanceOf(BadPartnerMessageException.class).hasMessageContaining("returnPayout." + name);
+    }
+
+    /** Its number may be null until the transfer exists, but the payout itself is always there (7d). */
+    @ParameterizedTest
+    @ValueSource(strings = {"", ",\"returnPayout\":null", ",\"returnPayout\":\"PENDING\""})
+    void aCancelAnswerWithoutThePayoutIsRefused(String returnPayout) {
+        String withoutIt = CANCELLATION.substring(0, CANCELLATION.indexOf(",", CANCELLATION.indexOf("\"version\"")));
+        assertThatThrownBy(() -> AnswerCheck.cancellation(json.readTree(withoutIt + returnPayout + "}")))
+                .isInstanceOf(BadPartnerMessageException.class).hasMessageContaining("returnPayout");
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            "version":3                 | "version":3.9
+            "version":3                 | "version":"3"
+            "version":3,                |
+            "bookingRef":"bkg_1"        | "bookingRef":17
+            "bookingStatus":"CANCELLED" | "bookingStatus":null
+            "cancelledBy":"CUSTOMER",   |
+            "2027-03-20T02:10:00Z"      | 1805508600
+            "originalPaymentRef":"pi_1" | "originalPaymentRef":" "
+            "status":"PENDING"          | "status":1
+            "payoutRef":null            | "payoutRef":7
+            "payoutRef":null            | "payoutRef":"tr_\\u0000"
+            "failureReason":null        | "failureReason":{}
+            "amount":12600              | "amount":12600.9
+            "amount":12600              | "amount":"12600"
+            "currency":"USD"            | "currency":"VND"
+            {"amount":12600,"currency":"USD"} | 12600
+            """)
+    void aBrokenCancelAnswerIsRefused(String good, String bad) {
+        assertThatThrownBy(() -> AnswerCheck.cancellation(json.readTree(broken(CANCELLATION, good, bad))))
                 .isInstanceOf(BadPartnerMessageException.class);
     }
 
@@ -219,7 +285,7 @@ class PartnerAnswerChecksTest {
     }
 
     private void answer(String data) {
-        given(calls.ask(any(), any(), any())).willReturn(json.readTree(data));
+        given(calls.ask(any(), any(), any(), any())).willReturn(json.readTree(data));
     }
 
     /** The good answer with one part changed. {@code bad} is null when the part is left out. */

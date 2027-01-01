@@ -15,6 +15,7 @@ import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.PartnerClient;
 import com.roomscanner.cp.shared.partner.PartnerClient.City;
 import com.roomscanner.cp.shared.partner.PartnerClient.DiscountPolicy;
+import com.roomscanner.cp.shared.partner.PartnerClient.Eligibility;
 import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
 import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
@@ -32,15 +33,18 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.sql.DataSource;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -58,15 +62,17 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.ConfluentKafkaContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** The whole app with Kafka switched on, asking a small pretend Provider Portal over a real broker. */
 @Testcontainers
-@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka"})
+@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka", "cp.search.city-fetch=false"})
 @Import({TestcontainersConfiguration.class, KafkaPartnerClientTest.PretendPp.class})
 class KafkaPartnerClientTest {
 
     private static final SearchQuery QUERY = new SearchQuery("VN-HCM", null, List.of("HOTEL"), List.of(), List.of(),
             LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 18), null, 20);
+    private static final UUID CUSTOMER = UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99");
     private static final String NO_CITIES = "\"ok\":true,\"data\":{\"cities\":[]},\"error\":null";
     private static final String WITHOUT_OK = "\"data\":{\"cities\":[]},\"error\":null";
 
@@ -83,8 +89,9 @@ class KafkaPartnerClientTest {
     @BeforeAll
     static void team11CreatesItsTopics() throws Exception {
         try (Admin admin = Admin.create(java.util.Map.of("bootstrap.servers", BROKER.getBootstrapServers()))) {
-            admin.createTopics(List.of(new NewTopic(PartnerTopics.PP_REQUESTS, 1, (short) 1),
-                    new NewTopic(PartnerTopics.PP_RESPONSES, 1, (short) 1))).all().get(20, TimeUnit.SECONDS);
+            admin.createTopics(List.of(PartnerTopics.PP_REQUESTS, PartnerTopics.PP_RESPONSES,
+                            PartnerTopics.BOOKING_OUTCOME, PartnerTopics.PAYOUT_STATUS).stream()
+                    .map(name -> new NewTopic(name, 1, (short) 1)).toList()).all().get(20, TimeUnit.SECONDS);
         }
     }
 
@@ -188,7 +195,6 @@ class KafkaPartnerClientTest {
 
     @Test
     void aQuoteComesBackWithItsPriceAndRoomsLeft() {
-        UUID customer = UUID.fromString("457dc4b2-c157-57ca-8516-15ec868bbb99");
         pp.answer = request -> ok("""
                 {"quoteId":"q1","roomId":"r1","providerId":"p1","providerName":"Saigon Garden","roomName":"Twin",
                  "roomType":"SINGLE_TWIN","images":["https://x/r.jpg"],"timeZone":"Asia/Ho_Chi_Minh",
@@ -197,7 +203,7 @@ class KafkaPartnerClientTest {
                           "total":{"amount":12600,"currency":"USD"}},
                  "discountPolicy":{"packageId":"d1","version":1},"expiresAt":"2027-03-05T04:05:00Z"}""");
 
-        Quote quote = partner.quote(new QuoteRequest(customer, Tier.PREMIUM, "p1", "r1", 1, 2, 0,
+        Quote quote = partner.quote(new QuoteRequest(CUSTOMER, Tier.PREMIUM, "p1", "r1", 1, 2, 0,
                 LocalDate.of(2027, 4, 12), LocalDate.of(2027, 4, 14)));
 
         assertThat(sentData()).isEqualTo(json.readTree("""
@@ -211,6 +217,108 @@ class KafkaPartnerClientTest {
         assertThat(quote.price().total()).isEqualTo(new Money(12_600, "USD"));
         assertThat(quote.discountPolicy()).isEqualTo(new DiscountPolicy("d1", 1));
         assertThat(quote.expiresAt()).isEqualTo(Instant.parse("2027-03-05T04:05:00Z"));
+    }
+
+    /** All messages about one booking share its key (#37 §5), also when the question is sent again. */
+    @Test
+    void theReviewQuestionIsKeyedByItsBooking() {
+        pp.answer = request -> eligibility("true", "null");
+
+        Eligibility answer = partner.reviewEligibility(CUSTOMER, "bkg_7");
+
+        ConsumerRecord<String, String> sent = pp.received.getFirst();
+        assertThat(json.readTree(sent.value()).path("operation").asString()).isEqualTo("booking.eligibility.get");
+        assertThat(sentData()).isEqualTo(json.readTree("""
+                {"bookingRef":"bkg_7","customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99"}"""));
+        assertThat(sent.key()).isEqualTo("bkg_7");
+        assertThat(jdbc.sql("SELECT aggregate_key FROM kafka_request").query(String.class).single()).isEqualTo("bkg_7");
+        assertThat(answer).isEqualTo(new Eligibility("bkg_7", CUSTOMER,
+                UUID.fromString("9daf4ec4-f022-5c60-857c-7075316d9512"), true, LocalDate.of(2027, 4, 12),
+                "Asia/Ho_Chi_Minh", null, Instant.parse("2027-04-12T03:00:00Z")));
+    }
+
+    @Test
+    void aNoKeepsItsReason() {
+        pp.answer = request -> eligibility("false", "\"STAY_NOT_STARTED\"");
+
+        Eligibility answer = partner.reviewEligibility(CUSTOMER, "bkg_7");
+
+        assertThat(answer.eligible()).isFalse();
+        assertThat(answer.reason()).isEqualTo("STAY_NOT_STARTED");
+    }
+
+    /** Only one real true or false is evidence. Jackson would also turn "true" and 1 into true, and keep the last of two. */
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"true\"", "\"false\"", "\"maybe\"", "1", "0", "{}", "false,\"eligible\":true",
+        "true,\"eligible\":false"})
+    void anAnswerWithoutTrueOrFalseIsUnavailable(String eligible) {
+        pp.answer = request -> eligibility(eligible, "null");
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    @Test
+    void anAnswerWithoutEligibleIsUnavailable() {
+        pp.answer = request -> ok("{\"bookingRef\":\"bkg_7\"}");
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    /** All eight fields of External 6c are evidence. Left out and null must not look the same to the review. */
+    @ParameterizedTest
+    @ValueSource(strings = {"bookingRef", "customerId", "providerId", "eligible", "eligibleFrom", "timeZone", "reason",
+            "checkedAt"})
+    void anAnswerWithoutOneOfItsFieldsIsUnavailable(String field) {
+        pp.answer = request -> eligibilityWhere(data -> data.remove(field));
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    /** Jackson would turn a number into a text, or into a date. */
+    @ParameterizedTest
+    @ValueSource(strings = {"bookingRef", "customerId", "providerId", "eligibleFrom", "timeZone", "reason", "checkedAt"})
+    void anAnswerWithANumberForATextIsUnavailable(String field) {
+        pp.answer = request -> eligibilityWhere(data -> data.put(field, 7));
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    /** Jackson reads all of these, but they are not the ids, the date and the time of the contract (#154 review). */
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            customerId,   RX3EssFXV8qFFhXshou7mQ==
+            providerId,   na9OxPAiXGCFfHB1MW2VEg==
+            customerId,   457dc4b2c15757ca851615ec868bbb99
+            providerId,   not-an-id
+            eligibleFrom, 2027-04-12T19:05:00
+            eligibleFrom, 2027-04-12T03:00:00Z
+            eligibleFrom, 2027-4-12
+            eligibleFrom, 2027-02-30
+            eligibleFrom, +10000-04-12
+            eligibleFrom, -0001-04-12
+            checkedAt,    +10000-04-12T03:00:00Z
+            checkedAt,    2027-04-12T03:00:00
+            checkedAt,    2027-04-12
+            checkedAt,    1807498800
+            """)
+    void anAnswerWithAnIdOrTimeInAnotherFormIsUnavailable(String field, String value) {
+        pp.answer = request -> eligibilityWhere(data -> data.put(field, value));
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
+    /** The same id and the same moment, written in another way the standards allow. */
+    @Test
+    void capitalsAndAnotherTimeZoneStayFine() {
+        pp.answer = request -> eligibilityWhere(data -> data.put("customerId", CUSTOMER.toString().toUpperCase())
+                .put("checkedAt", "2027-04-12T10:00:00.000+07:00"));
+
+        Eligibility answer = partner.reviewEligibility(CUSTOMER, "bkg_7");
+
+        assertThat(answer.customerId()).isEqualTo(CUSTOMER);
+        assertThat(answer.checkedAt()).isEqualTo(Instant.parse("2027-04-12T03:00:00Z"));
+    }
+
+    @Test
+    void anUnknownBookingIs404() {
+        pp.answer = request -> failed("NOT_FOUND", "[]");
+
+        assertError(404, "NOT_FOUND", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
     }
 
     @Test
@@ -320,7 +428,9 @@ class KafkaPartnerClientTest {
                 {"providerName":"Hung Temple Hotel","roomName":"Garden Double","roomType":"DOUBLE",
                  "images":["https://x/r12.jpg"]}"""));
         assertThat(pp.received).extracting(sent -> json.readTree(sent.value()).path("operation").asString())
-                .containsExactly("booking.quote.create", "catalogue.search", "catalogue.search", "catalogue.provider.get");
+                .startsWith("booking.quote.create").endsWith("catalogue.provider.get")
+                // The quote only gives the time zone, so every Vietnamese city is searched. Viet Tri is the last by name.
+                .filteredOn("catalogue.search"::equals).hasSize(10);
     }
 
     @Test
@@ -410,7 +520,11 @@ class KafkaPartnerClientTest {
     }
 
     private ApiException assertError(int status, String code) {
-        ApiException error = catchThrowableOfType(ApiException.class, partner::cities);
+        return assertError(status, code, partner::cities);
+    }
+
+    private static ApiException assertError(int status, String code, ThrowingCallable ask) {
+        ApiException error = catchThrowableOfType(ApiException.class, ask);
         assertThat(error).isNotNull();
         assertThat(error.status().value()).isEqualTo(status);
         assertThat(error.code()).isEqualTo(code);
@@ -433,8 +547,32 @@ class KafkaPartnerClientTest {
         }
     }
 
+    /** Only an IANA name says when the first day starts. PostgreSQL can't even read the one with the zero character. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Asia/Ho_Chi_Minh\u0000", "Asia/Ho_Chi_Minh ", "Mars/Olympus", "+07:00"})
+    void anAnswerWithAnUnknownTimeZoneIsUnavailable(String timeZone) {
+        pp.answer = request -> eligibilityWhere(data -> data.put("timeZone", timeZone));
+        assertError(502, "PARTNER_UNAVAILABLE", () -> partner.reviewEligibility(CUSTOMER, "bkg_7"));
+    }
+
     private static String ok(String data) {
         return "\"ok\":true,\"data\":" + data + ",\"error\":null";
+    }
+
+    private static String eligibility(String eligible, String reason) {
+        return ok("""
+                {"bookingRef":"bkg_7","customerId":"457dc4b2-c157-57ca-8516-15ec868bbb99",
+                 "providerId":"9daf4ec4-f022-5c60-857c-7075316d9512","eligible":%s,"eligibleFrom":"2027-04-12",
+                 "timeZone":"Asia/Ho_Chi_Minh","reason":%s,"checkedAt":"2027-04-12T03:00:00Z"}"""
+                .formatted(eligible, reason));
+    }
+
+    /** A complete "yes", changed in one place. */
+    private String eligibilityWhere(Consumer<ObjectNode> change) {
+        ObjectNode reply = (ObjectNode) json.readTree("{" + eligibility("true", "null") + "}");
+        change.accept((ObjectNode) reply.path("data"));
+        String text = reply.toString();
+        return text.substring(1, text.length() - 1);
     }
 
     private static String failed(String code, String details) {

@@ -29,7 +29,7 @@ class ReviewEligibilityFacadeTest {
     @Test
     void routesOnlyStorableReferencesAndCountsUnicodeCodePoints() {
         String limit = "🏨".repeat(64);
-        for (String invalid : new String[] {null, " ", "a\0b", limit + "a"}) {
+        for (String invalid : new String[] {null, " ", "a\0b", "bkg_7\n", "ab\tcd", "ab\u007f", limit + "a"}) {
             assertThatThrownBy(() -> api.checkReviewEligibility(owner, invalid))
                     .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.code())
                             .isEqualTo("NOT_FOUND"));

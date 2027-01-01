@@ -164,7 +164,7 @@ It talks to the Provider Portal over Kafka and to Stripe over HTTPS.
 | Module entry | **Booking & payment API** (`BookingPaymentApi`) [Java interface · external] | For other modules: Premium pays the USD 100 fee; Review checks whether a booking may be reviewed. External DTOs only | The only door into this module (BE-M03/M04) |
 | Shared support | **Background jobs** | Every 5 minutes: a payment that never got its Stripe page after 35 minutes becomes FAILED (`checkout_not_opened`), and Premium is told once. Every minute: a page that is past its end is checked at Stripe and closed | A crash between "save the attempt" and "open the page" must not leave a payment open for ever |
 
-**Built so far (28 Dec):** on `dev`: orders and My Bookings (PR #114), Stripe (PR #150), `booking.create` over Kafka (#117) and the review check (#125). In review: outcomes, cancellation and payouts (#120, PR #152), and the `reviewId` in My Bookings (#127, PR #154).
+**Built so far (1 Jan):** everything in this part is on `dev`: orders and My Bookings (PR #114), Stripe (PR #150), `booking.create` over Kafka (#117), the review check (#125), outcomes, cancellation and payouts (#120, PR #152), and the `reviewId` in My Bookings (#127, PR #154).
 
 ### 3.3 Design decisions
 

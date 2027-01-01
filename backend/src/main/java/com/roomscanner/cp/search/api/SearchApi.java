@@ -13,6 +13,6 @@ public interface SearchApi {
      */
     ZoneId timeZoneOf(String cityId);
 
-    /** The ids of our cities in this time zone, by name. More than one is normal: both Vietnamese cities share theirs. */
+    /** The ids of our cities in this time zone, by name. More than one is normal: all Vietnamese cities share theirs. */
     List<String> citiesIn(ZoneId timeZone);
 }

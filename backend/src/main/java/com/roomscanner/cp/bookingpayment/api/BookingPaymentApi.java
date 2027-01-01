@@ -20,6 +20,18 @@ public interface BookingPaymentApi {
      */
     PremiumCheckout paySubscription(PaySubscriptionRequest request);
 
-    /** Check the partner's evidence before granting a review. A local booking alone is insufficient. */
+    /**
+     * "Check eligibility": asks PP whether this customer may review this booking (contract 6c). PP decides, because it
+     * owns the bookings, and a yes must also fit our own confirmed booking.
+     *
+     * <p>When the answer is no, {@code reason} is {@code NOT_OWNER}, {@code BOOKING_CANCELLED}, {@code NOT_CONFIRMED} or
+     * {@code STAY_NOT_STARTED}. {@code eligibleFrom} is the first day of the stay, a date in {@code timeZone}.
+     *
+     * <p>Call it with no database transaction open: an answer can take 5 s.
+     *
+     * @throws com.roomscanner.cp.shared.error.ApiException 404 {@code NOT_FOUND} for a booking PP doesn't know, 504
+     *         {@code PARTNER_TIMEOUT} after 5 s, 502 {@code REVIEW_ELIGIBILITY_UNAVAILABLE} when a yes doesn't fit our own
+     *         booking or without the {@code reviews} profile, or another code when PP can't be asked or its answer is no use
+     */
     ReviewEligibility checkReviewEligibility(UUID customerId, String bookingRef);
 }

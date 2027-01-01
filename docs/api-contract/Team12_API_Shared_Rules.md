@@ -80,6 +80,14 @@ is asked.
 }
 ```
 
+- **Longest text:** every text field of the envelope (`messageId`, `correlationId`, …) has at most **512 characters**, and
+  so do `outcomeId` and `payoutRef` inside `data`. An emoji counts as one character (Unicode code points, as in
+  PostgreSQL's `char_length`). No text has a zero character (`U+0000`).
+- **If a field breaks this rule:** in the envelope, CP drops the message without an answer, because it can't trust the IDs
+  it would answer with. In `data` of a booking outcome or a payout status, CP answers `INVALID_REQUEST`.
+- **`ok` belongs only in a response.** A rating request, a booking outcome and a payout status are requests. CP drops one that has
+  `ok: true` or `ok: false`, without an answer.
+
 ## 3. Resends and repeats
 
 **No answer.** The requester waits **5 s**, then resends up to **3 times**, after **1 s, 3 s and 9 s**, with the same
@@ -105,7 +113,7 @@ is asked.
 |---|---|
 | A **change** (quote, booking, cancel, event request) | The saved reply. The receiver keeps the `messageId`, a hash of the body and its reply for at least **7 days**. |
 | A **read** at PP (city list, search, room list, review check) | PP saves nothing and runs it again: current prices and availability, same `correlationId`. |
-| `rating.stats.get` at CP | The saved first reply, so PP resends the same ids only when a reply was lost. After `REVIEW_READ_UNAVAILABLE`, a fresh read needs a new `messageId` and `correlationId`. |
+| `rating.stats.get` at CP | The saved first reply, so PP resends the same ids only when a reply was lost. After `REVIEW_READ_UNAVAILABLE`, a fresh read needs a new `messageId` and `correlationId`. Only a request refused because a field is there twice in `data` may be corrected, under the same ids and the same key. |
 | `booking.outcome` or `payout.status` with the same `outcomeId` and data | `recorded: true, duplicate: true` (the first time `duplicate: false`). Both mean "stop resending". |
 | A change with the same `messageId` but a **different body** | `INVALID_REQUEST`; the first one is kept. |
 | The same `outcomeId` with **different data** | `INVALID_REQUEST`; CP keeps the first one and sets the new one aside for a person to check. |

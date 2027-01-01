@@ -125,6 +125,7 @@ Idempotency-Key: <uuid, new for this attempt>
 | `409 PAYMENT_IN_PROGRESS` | Resend with the stored key (opens the same Stripe page) |
 | `404 ORDER_NOT_FOUND` | "We couldn't find this booking." + **Back to search** |
 | `502 PAYMENT_GATEWAY_UNAVAILABLE` | "The payment service is not responding. Try again." **Try again** resends with the **same** key (#33 §4.4) |
+| `503 AUTH_DEPENDENCY_UNAVAILABLE` (the sign-in service was busy, e.g. while the expired token was renewed) | "Can't reach the payment service. Try again." Nothing was started with the new key, so the key of the open payment is put back: **Try again** opens its Stripe page (Nhật Anh, #86, 29 Dec). Premium the same |
 | `NETWORK_ERROR` / other 5xx | "Can't reach the payment service. Try again." (same key) |
 
 ### 3.2 Payment result — `/payment/result?orderId=…` (wireframe §07 frame 2)
