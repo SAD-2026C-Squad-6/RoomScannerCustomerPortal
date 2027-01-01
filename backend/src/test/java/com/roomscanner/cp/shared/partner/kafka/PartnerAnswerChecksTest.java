@@ -285,7 +285,7 @@ class PartnerAnswerChecksTest {
     }
 
     private void answer(String data) {
-        given(calls.ask(any(), any(), any())).willReturn(json.readTree(data));
+        given(calls.ask(any(), any(), any(), any())).willReturn(json.readTree(data));
     }
 
     /** The good answer with one part changed. {@code bad} is null when the part is left out. */

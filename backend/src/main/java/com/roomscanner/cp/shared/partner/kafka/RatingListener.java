@@ -3,6 +3,7 @@ package com.roomscanner.cp.shared.partner.kafka;
 import com.roomscanner.cp.review.api.*;
 import com.roomscanner.cp.shared.partner.BookingOutcomes;
 import java.util.concurrent.CompletionException;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -34,12 +35,15 @@ class RatingListener {
         PartnerMessage request;
         try {
             request = messages.read(record.value());
+        } catch (FieldTwiceException twice) {
+            refuse(record, twice);
+            return;
         } catch (BadPartnerMessageException malformed) {
             // PartnerMessages supplies fixed validation messages without quoting partner input.
             dropped(record, malformed.getMessage());
             return;
         }
-        if (!"rating.stats.get".equals(request.operation()) || request.ok() != null) {
+        if (!isRatingRequest(request)) {
             dropped(record, "Expected a rating request.");
             return;
         }
@@ -49,13 +53,32 @@ class RatingListener {
         }
 
         String key = record.key();
-        // F3 is still open. The ordered IDs in the body determine the shards, never the batch key.
+        // Agreed with Team 11 (28 Dec): the ordered IDs in the body determine the shards, never the batch key.
         if (request.data().hasNonNull("providerIds") && valid(key) && !request.correlationId().equals(key)) {
             LOG.warn("Nonstandard rating batch key at partition {} offset {}. Using the requested providers.",
                     record.partition(), record.offset());
         }
         String reply = replies.first(request, key,
                 () -> valid(key) ? calculate(request, key) : invalid(request)).orElseGet(() -> invalid(request));
+        publish(record, request, reply);
+    }
+
+    /** Saved like the other replies, but the corrected request may keep its IDs, because nothing was read. */
+    private void refuse(ConsumerRecord<String, String> record, FieldTwiceException twice) {
+        if (!isRatingRequest(twice.envelope())) {
+            dropped(record, "Expected a rating request.");
+            return;
+        }
+        Supplier<String> refusal = () -> messages.failure(twice.envelope(), "INVALID_REQUEST",
+                "A field is there twice.", twice.field(), "is there twice");
+        publish(record, twice.envelope(), replies.firstRefusal(twice, record.key(), refusal).orElseGet(refusal));
+    }
+
+    private static boolean isRatingRequest(PartnerMessage message) {
+        return "rating.stats.get".equals(message.operation()) && message.ok() == null;
+    }
+
+    private void publish(ConsumerRecord<String, String> record, PartnerMessage request, String reply) {
         // K3 gives PP the retry clock. Avoid blocking the single partition with ten producer timeouts.
         try {
             sender.send(PartnerTopics.CP_RESPONSES, request.correlationId(), reply).join();

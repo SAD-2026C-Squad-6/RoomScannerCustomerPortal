@@ -175,6 +175,43 @@ class PartnerMessagesTest {
         assertThat(refused.operation()).isEqualTo("catalogue.search");
     }
 
+    // ---- JSON allows a field twice, and Jackson would silently keep the last one (Minh, #154 review)
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            {"eligible":false,"eligible":true,"reason":null}    | eligible
+            {"eligible":true,"eligible":false,"reason":null}    | eligible
+            {"eligible":true,"eligible":true}                   | eligible
+            {"providers":[{"name":"a"},{"name":"b","name":"c"}]} | providers.name
+            {"a":[[],[{"b":{"c":[1]}},{"b":{"c":1,"c":[]}}]]}   | a.b.c
+            """)
+    void aFieldThatIsThereTwiceIsRefused(String data, String field) {
+        FieldTwiceException refused = catchThrowableOfType(FieldTwiceException.class,
+                () -> messages.read(reply(true, "data", data)));
+        assertThat(refused.field()).isEqualTo(field);
+        assertThat(refused.envelope().data().isNull()).as("nobody can use one of the values").isTrue();
+        assertThat(refused).hasMessage("A field is there twice.").hasNoCause();
+        assertThat(refused.correlationId()).as("its listener can stop waiting").isEqualTo("c");
+        assertThat(refused.operation()).isEqualTo("catalogue.search");
+    }
+
+    /** With two correlationIds nobody knows which request it answers, so it must not close one of them. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"correlationId\":\"other\"", "\"operation\":\"booking.create\"", "\"ok\":false"})
+    void anEnvelopeFieldThatIsThereTwiceNamesNoRequest(String second) {
+        String reply = reply(true, "ok", "true");
+        BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,
+                () -> messages.read(reply.substring(0, reply.length() - 1) + "," + second + "}"));
+        assertThat(refused).hasMessage("A field of the envelope is there twice.").hasNoCause();
+        assertThat(refused.correlationId()).isNull();
+    }
+
+    @Test
+    void theSameNameInDifferentObjectsIsFine() {
+        assertThat(messages.read(reply(true, "data", "{\"ok\":1,\"providers\":[{\"name\":\"a\"},{\"name\":\"a\"}]}")).data()
+                .path("providers").size()).isEqualTo(2);
+    }
+
     @Test
     void aMessageThatIsNotForUsNamesNoRequest() {
         BadPartnerMessageException refused = catchThrowableOfType(BadPartnerMessageException.class,

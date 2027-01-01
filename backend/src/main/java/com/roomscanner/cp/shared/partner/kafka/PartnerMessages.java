@@ -5,10 +5,14 @@ import com.roomscanner.cp.shared.partner.kafka.PartnerMessage.PartnerError;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -68,10 +72,12 @@ public class PartnerMessages {
     }
 
     /**
-     * Reads a message from PP. Unknown extra fields are allowed; a broken envelope is refused, also a reply whose
-     * {@code ok}, {@code data} and {@code error} contradict each other. Null means the same as left out, so an answer with
-     * {@code "ok": null} looks like a request: a listener for answers must refuse it when {@code ok()} is null. What
-     * {@code data} holds is the caller's check too.
+     * Reads a message from PP. Unknown extra fields are allowed; a broken envelope or a field that is there twice is
+     * refused, also a reply whose {@code ok}, {@code data} and {@code error} contradict each other. Null means the same
+     * as left out, so an answer with {@code "ok": null} looks like a request: a listener for answers must refuse it when
+     * {@code ok()} is null. What {@code data} holds is the caller's check too.
+     *
+     * @throws FieldTwiceException when only the content has a field twice, so PP can still get an answer
      */
     public PartnerMessage read(String text) {
         JsonNode message = parse(text);
@@ -83,12 +89,19 @@ public class PartnerMessages {
         }
         String correlationId = text(message, "correlationId");
         String operation = text(message, "operation");
+        PartnerMessage checked;
         try {
-            return checked(message, correlationId, operation);
+            checked = checked(message, correlationId, operation);
         } catch (BadPartnerMessageException e) {
             // From here on we know which request it belongs to, so the listener can still close that one.
             throw new BadPartnerMessageException(e.getMessage(), correlationId, operation);
         }
+        String twice = fieldTwice(text);
+        if (twice != null) {
+            throw new FieldTwiceException(new PartnerMessage(checked.messageId(), correlationId, operation, checked.ok(),
+                    json.nullNode(), checked.error()), twice);
+        }
+        return checked;
     }
 
     private static PartnerMessage checked(JsonNode message, String correlationId, String operation) {
@@ -161,7 +174,68 @@ public class PartnerMessages {
         if (message == null || !message.isObject()) {
             throw new BadPartnerMessageException("The message is not a JSON object.");
         }
+        if (envelopeFields(text) != message.size()) {
+            // Refused without naming a request: with two correlationIds it could be the wrong one.
+            throw new BadPartnerMessageException("A field of the envelope is there twice.");
+        }
         return message;
+    }
+
+    /** How many fields the envelope has in the text. The tree above has each name once. */
+    private int envelopeFields(String text) {
+        int fields = 0;
+        try (JsonParser parser = json.createParser(text)) {
+            parser.nextToken();
+            while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+                fields++;
+                parser.nextToken();
+                parser.skipChildren();
+            }
+        }
+        return fields;
+    }
+
+    /**
+     * The first field that is there twice, or null. JSON allows it, and Jackson keeps the last one without a word:
+     * {@code "eligible": false, "eligible": true} would be a yes. We never choose one of the two.
+     */
+    private String fieldTwice(String text) {
+        try (JsonParser parser = json.createParser(text)) {
+            parser.nextToken();
+            String field = fieldTwice(parser);
+            return field != null && field.startsWith("data.") ? field.substring("data.".length()) : field;
+        }
+    }
+
+    /** Looks at the value the parser stands on, and leaves it at the end of that value. */
+    private static String fieldTwice(JsonParser parser) {
+        if (parser.currentToken() == JsonToken.START_ARRAY) {
+            while (parser.nextToken() != JsonToken.END_ARRAY) {
+                String inside = fieldTwice(parser);
+                if (inside != null) {
+                    return inside;
+                }
+            }
+        } else if (parser.currentToken() == JsonToken.START_OBJECT) {
+            Set<String> names = new HashSet<>();
+            while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+                String name = parser.currentName();
+                if (!names.add(name)) {
+                    return printable(name);
+                }
+                parser.nextToken();
+                String inside = fieldTwice(parser);
+                if (inside != null) {
+                    return printable(name) + "." + inside;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** PP chooses the name, and it goes into our log and our database. */
+    private static String printable(String name) {
+        return name.replaceAll("\\p{Cntrl}", "?");
     }
 
     private static String text(JsonNode parent, String field) {

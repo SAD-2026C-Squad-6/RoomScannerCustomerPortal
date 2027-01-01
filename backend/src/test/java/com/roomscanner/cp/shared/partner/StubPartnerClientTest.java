@@ -2,11 +2,14 @@ package com.roomscanner.cp.shared.partner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.roomscanner.cp.shared.error.ApiException;
 import com.roomscanner.cp.shared.money.Money;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingConfirmation;
 import com.roomscanner.cp.shared.partner.PartnerClient.BookingRequest;
+import com.roomscanner.cp.shared.partner.PartnerClient.Eligibility;
 import com.roomscanner.cp.shared.partner.PartnerClient.PaymentProof;
 import com.roomscanner.cp.shared.partner.PartnerClient.ProviderSummary;
 import com.roomscanner.cp.shared.partner.PartnerClient.Quote;
@@ -14,12 +17,14 @@ import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomSummary;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
+import com.roomscanner.cp.shared.partner.SavedBookings.SavedBooking;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -28,6 +33,7 @@ class StubPartnerClientTest {
 
     private static final LocalDate CHECK_IN = LocalDate.of(2027, 1, 15);
     private static final LocalDate CHECK_OUT = LocalDate.of(2027, 1, 18);
+    private static final UUID CUSTOMER = UUID.fromString("10000000-0000-4000-8000-000000000001");
     private static final String SAIGON = "a0000000-0000-4000-8000-000000000001";
     private static final String BONDI = "a0000000-0000-4000-8000-000000000004";
     private static final String BONDI_ROOM = "b0000000-0000-4000-8000-000000000004";
@@ -141,7 +147,7 @@ class StubPartnerClientTest {
         // 13:30 UTC on 21 Dec: 20:30 on the 21st in Ho Chi Minh City, already 00:30 on the 22nd in Sydney.
         PartnerClient atMidnight =
                 new StubPartnerClient(Clock.fixed(Instant.parse("2026-12-21T13:30:00Z"), ZoneOffset.UTC), null, null,
-                        null, null, null, null);
+                        null, null, null, null, null);
         SearchQuery tonightInHcm = new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
                 LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 22), null, 20);
 
@@ -221,10 +227,75 @@ class StubPartnerClientTest {
         }
     }
 
+    // "May this customer review this booking?" (contract 6c). The stay starts on 15 Jan at the hotel in Sydney.
+
+    @Test
+    void aStartedStayMayBeReviewed() {
+        assertThat(reviewCheck("CONFIRMED", "2027-01-20T09:00:00Z", CUSTOMER)).isEqualTo(new Eligibility("bkg_1",
+                CUSTOMER, UUID.fromString(BONDI), true, CHECK_IN, "Australia/Sydney", null,
+                Instant.parse("2027-01-20T09:00:00Z")));
+    }
+
+    /** Midnight in Sydney (UTC+11) is 13:00 UTC on the day before. */
+    @Test
+    void theHotelsMidnightOpensTheReview() {
+        assertThat(reviewCheck("CONFIRMED", "2027-01-14T12:59:59Z", CUSTOMER).reason()).isEqualTo("STAY_NOT_STARTED");
+        assertThat(reviewCheck("CONFIRMED", "2027-01-14T13:00:00Z", CUSTOMER).eligible()).isTrue();
+    }
+
+    /** Midnight falls between the check and the answer: both must still be about one moment (Minh's #154 recheck). */
+    @Test
+    void theReasonAndTheTimeOfTheCheckAreOfTheSameMoment() {
+        Instant midnight = Instant.parse("2027-01-14T13:00:00Z");
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(midnight.minusNanos(1), midnight);
+
+        Eligibility answer = reviewCheck("CONFIRMED", clock, CUSTOMER);
+
+        assertNotEligible("STAY_NOT_STARTED", answer);
+        assertThat(answer.checkedAt()).isEqualTo(midnight.minusNanos(1));
+    }
+
+    @Test
+    void aBookingThatMayNotBeReviewedSaysWhy() {
+        String afterCheckIn = "2027-01-20T09:00:00Z";
+        String beforeCheckIn = "2027-01-02T09:00:00Z";
+
+        assertNotEligible("NOT_OWNER", reviewCheck("CANCELLED", beforeCheckIn, UUID.randomUUID()));
+        assertNotEligible("BOOKING_CANCELLED", reviewCheck("CANCELLED", beforeCheckIn, CUSTOMER));
+        assertNotEligible("NOT_CONFIRMED", reviewCheck("PENDING_APPROVAL", beforeCheckIn, CUSTOMER));
+        assertNotEligible("NOT_CONFIRMED", reviewCheck("PENDING_APPROVAL", afterCheckIn, CUSTOMER));
+        assertNotEligible("STAY_NOT_STARTED", reviewCheck("CONFIRMED", beforeCheckIn, CUSTOMER));
+    }
+
+    @Test
+    void aBookingNobodyMadeCannotBeReviewed() {
+        assertCode("NOT_FOUND", () -> newStub().reviewEligibility(CUSTOMER, "bkg_1"));
+    }
+
+    private static Eligibility reviewCheck(String status, String now, UUID asking) {
+        return reviewCheck(status, Clock.fixed(Instant.parse(now), ZoneOffset.UTC), asking);
+    }
+
+    private static Eligibility reviewCheck(String status, Clock clock, UUID asking) {
+        SavedBooking booking = new SavedBooking("bkg_1", CUSTOMER, UUID.fromString(BONDI), status, CHECK_IN,
+                "Australia/Sydney");
+        return newStub(clock, ref -> Optional.of(booking).filter(b -> b.bookingRef().equals(ref)))
+                .reviewEligibility(asking, "bkg_1");
+    }
+
+    private static void assertNotEligible(String reason, Eligibility answer) {
+        assertThat(answer.eligible()).isFalse();
+        assertThat(answer.reason()).isEqualTo(reason);
+    }
+
     private static StubPartnerClient newStub() {
+        return newStub(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC), bookingRef -> Optional.empty());
+    }
+
+    private static StubPartnerClient newStub(Clock clock, SavedBookings saved) {
         // Questions only: what the stub does after a payment needs a database and is in StubBookingTest.
-        return new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC), null, null,
-                null, null, null, null);
+        return new StubPartnerClient(clock, null, null, saved, null, null, null, null);
     }
 
     private static BookingConfirmation bookOnceWith(StubPartnerClient stub) {

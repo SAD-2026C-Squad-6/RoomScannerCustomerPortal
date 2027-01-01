@@ -113,7 +113,7 @@ is asked.
 |---|---|
 | A **change** (quote, booking, cancel, event request) | The saved reply. The receiver keeps the `messageId`, a hash of the body and its reply for at least **7 days**. |
 | A **read** at PP (city list, search, room list, review check) | PP saves nothing and runs it again: current prices and availability, same `correlationId`. |
-| `rating.stats.get` at CP | The saved first reply, so PP resends the same ids only when a reply was lost. After `REVIEW_READ_UNAVAILABLE`, a fresh read needs a new `messageId` and `correlationId`. |
+| `rating.stats.get` at CP | The saved first reply, so PP resends the same ids only when a reply was lost. After `REVIEW_READ_UNAVAILABLE`, a fresh read needs a new `messageId` and `correlationId`. Only a request refused because a field is there twice in `data` may be corrected, under the same ids and the same key. |
 | `booking.outcome` or `payout.status` with the same `outcomeId` and data | `recorded: true, duplicate: true` (the first time `duplicate: false`). Both mean "stop resending". |
 | A change with the same `messageId` but a **different body** | `INVALID_REQUEST`; the first one is kept. |
 | The same `outcomeId` with **different data** | `INVALID_REQUEST`; CP keeps the first one and sets the new one aside for a person to check. |

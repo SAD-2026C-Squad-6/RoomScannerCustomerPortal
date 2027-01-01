@@ -130,11 +130,13 @@ itself at that moment, so a paid booking is still recorded. How it works:
 pay: the booking waits for approval and is confirmed 10 seconds later. Cancel it, and the money is back after 5 more seconds.
 `CP_PARTNER_STUB_CONFIRM_AFTER` and `CP_PARTNER_STUB_PAYOUT_AFTER` change the two waits, e.g. `60s`. The stub forgets its
 quotes and bookings when the backend stops: pay before you restart it, and don't expect a decision on an older booking.
-Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice. If the backend stops right after a
-payment or a cancel request, before the stub has answered, that order or request keeps waiting for good: the stub saves no
-message, so there is nothing to send again and the step for `UNKNOWN` below doesn't help. Book again. This can't happen with
-Kafka (below), where the message is saved together with the payment or the request, so the joint test and the demo always run
-with Kafka.
+Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice. "May this customer review this
+booking?" does work for the seed's bookings, because the stub reads our own database for it. It needs the `reviews` profile (`docs/setup/reviews.md`).
+
+If the backend stops right after a payment or a cancel request, before the stub has answered, that order or request keeps
+waiting for good: the stub saves no message, so there is nothing to send again and the step for `UNKNOWN` below doesn't help.
+Book again. This can't happen with Kafka (below), where the message is saved together with the payment or the request, so the
+joint test and the demo always run with Kafka.
 
 **With the local broker.** Our messages really go over Kafka, and the fake Provider Portal answers them
 ([what it can do](../docs/setup/docker-guide.md#the-fake-provider-portal-118)).
@@ -162,8 +164,8 @@ after 45 seconds: Kafka first waits for the old one. While Kafka itself is down,
 A cancellation goes the same way, as `booking.cancel`. PP's decisions come on `booking.outcome`, the money on `payout.status`,
 and we answer both on `cp.responses`. A message that doesn't fit our booking changes nothing: it is set aside in the table
 `inbox_message` under the id `set-aside:<messageId>`, with status `QUARANTINED` and the reason in `last_error`, and the log
-has an error. A payout that comes before we know its booking waits there with status `RECEIVED`; the customer sees it once the
-booking is known.
+has an error. If a field was there twice, `payload` has the whole message as it came. A payout that comes before we know its
+booking waits there with status `RECEIVED`; the customer sees it once the booking is known.
 
 **When an order becomes `UNKNOWN`,** the customer has paid, but we don't know if PP booked the rooms. The log says so, with the
 reason. `kafka_request` shows which of the two happened:

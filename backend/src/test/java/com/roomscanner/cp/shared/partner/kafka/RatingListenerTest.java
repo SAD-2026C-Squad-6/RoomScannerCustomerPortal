@@ -10,6 +10,8 @@ import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -98,6 +100,14 @@ class RatingListenerTest {
         return reply.value();
     }
 
+    /** For a message whose correlation ID isn't the usual one. */
+    String send(String key, String wire) throws Exception {
+        sender.send(PartnerTopics.CP_REQUESTS, key, wire).get(10, TimeUnit.SECONDS);
+        var reply = partner.replies.poll(20, TimeUnit.SECONDS);
+        assertThat(reply).isNotNull();
+        return reply.value();
+    }
+
     @Test
     void lostReplyIsReplayedAndOnlyNewIdsReadAgain() throws Exception {
         when(ratings.getOverallRatings(List.of(ID)))
@@ -159,6 +169,142 @@ class RatingListenerTest {
         when(ratings.getRatingStats(new RatingStatsQuery(ID, null, null, null)))
                 .thenReturn(new RatingStatsDto(ID, new RatingSummaryDto(null, 0), null, 0, List.of(), null));
         assertThat(roundTrip(ID.toString(), "7", single)).contains("\"comments\":[]", "\"commentsCursor\":null");
+    }
+
+    /** The envelope is fine, so PP gets an answer instead of silence, and the corrected request may keep its IDs. */
+    @Test
+    void aFieldThatIsThereTwiceIsRefusedAndCanBeCorrected() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String single = "{\"providerId\":\"" + provider + "\"}";
+        String twice = single.replace("{", "{\"providerId\":\"" + ID + "\",");
+        String refused = roundTrip(provider.toString(), "twice", twice);
+        assertThat(json.readTree(refused).at("/error/code").asString()).isEqualTo("INVALID_REQUEST");
+        assertThat(json.readTree(refused).at("/error/details/0/field").asString()).isEqualTo("providerId");
+        assertThat(roundTrip(provider.toString(), "twice", twice)).isEqualTo(refused);
+
+        var query = new RatingStatsQuery(provider, null, null, null);
+        when(ratings.getRatingStats(query)).thenReturn(new RatingStatsDto(provider,
+                new RatingSummaryDto(null, 0), null, 0, List.of(), null));
+        String corrected = roundTrip(provider.toString(), "twice", single);
+        assertThat(corrected).contains("\"ok\":true");
+        // Each of the two keeps its own answer, whichever PP sends again.
+        assertThat(roundTrip(provider.toString(), "twice", twice)).isEqualTo(refused);
+        assertThat(roundTrip(provider.toString(), "twice", single)).isEqualTo(corrected);
+        verify(ratings).getRatingStats(query);
+    }
+
+    /** A resend by hand can have a new sentAt. Another field that is there twice is another mistake, so it is named. */
+    @Test
+    void aRefusalIsSavedForTheFieldThatIsThereTwice() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String key = provider.toString();
+        String twice = "{\"providerId\":\"" + key + "\",\"providerId\":\"" + key + "\"}";
+        String refused = roundTrip(key, "named", twice);
+        sender.send(PartnerTopics.CP_REQUESTS, key,
+                request("named", twice).replace("2026-12-25T00:00:00Z", "2026-12-25T00:01:00Z")).get(10, TimeUnit.SECONDS);
+        var later = partner.replies.poll(20, TimeUnit.SECONDS);
+        assertThat(later).isNotNull();
+        assertThat(later.value()).isEqualTo(refused);
+
+        String other = roundTrip(key, "named", "{\"providerId\":\"" + key + "\",\"scope\":null,\"scope\":null}");
+        assertThat(json.readTree(other).at("/error/code").asString()).isEqualTo("INVALID_REQUEST");
+        assertThat(json.readTree(other).at("/error/details/0/field").asString()).isEqualTo("scope");
+        verify(ratings, never()).getRatingStats(new RatingStatsQuery(provider, null, null, null));
+    }
+
+    /** The correction may keep the message ID, but then with the same correlation ID and key, like every resend. */
+    @Test
+    void aCorrectionWithAnotherCorrelationIsRefusedAndTheRealOneStillCounts() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String key = provider.toString();
+        String single = "{\"providerId\":\"" + key + "\"}";
+        String twice = single.replace("{", "{\"providerId\":\"" + ID + "\",");
+        var query = new RatingStatsQuery(provider, null, null, null);
+        when(ratings.getRatingStats(query)).thenReturn(new RatingStatsDto(provider,
+                new RatingSummaryDto(null, 0), null, 0, List.of(), null));
+        String refused = roundTrip(key, "moved", twice);
+
+        String moved = send(key, request("moved", single).replace("cmoved", "another"));
+        assertThat(json.readTree(moved).at("/error/code").asString()).isEqualTo("INVALID_REQUEST");
+        assertThat(json.readTree(moved).path("correlationId").asString()).isEqualTo("another");
+        verify(ratings, never()).getRatingStats(query);
+
+        String corrected = roundTrip(key, "moved", single);
+        assertThat(corrected).contains("\"ok\":true");
+        assertThat(roundTrip(key, "moved", twice)).isEqualTo(refused);
+        assertThat(roundTrip(key, "moved", single)).isEqualTo(corrected);
+        verify(ratings).getRatingStats(query);
+    }
+
+    @Test
+    void aCorrectionWithAnotherKeyIsRefusedAndTheRealOneStillCounts() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String batch = BATCH.replace(ID.toString(), provider.toString());
+        String twice = batch.replace("}", ",\"scope\":[\"OVERALL\"]}");
+        when(ratings.getOverallRatings(List.of(provider))).thenReturn(List.of(new ProviderRatingDto(provider,
+                new RatingSummaryDto(null, 0))));
+        String refused = roundTrip("crouted", "routed", twice);
+        assertThat(json.readTree(refused).at("/error/details/0/field").asString()).isEqualTo("scope");
+
+        assertThat(roundTrip("another-key", "routed", batch)).contains("INVALID_REQUEST");
+        verify(ratings, never()).getOverallRatings(List.of(provider));
+
+        String corrected = roundTrip("crouted", "routed", batch);
+        assertThat(corrected).contains("\"ok\":true");
+        assertThat(roundTrip("crouted", "routed", twice)).isEqualTo(refused);
+        assertThat(roundTrip("crouted", "routed", batch)).isEqualTo(corrected);
+        verify(ratings).getOverallRatings(List.of(provider));
+    }
+
+    /** The other way round: a broken message with another key must not take the ID from a request we have answered. */
+    @Test
+    void aBrokenRequestWithAnotherKeyDoesNotTakeTheIdOfAnAnsweredOne() throws Exception {
+        UUID provider = UUID.randomUUID();
+        String batch = BATCH.replace(ID.toString(), provider.toString());
+        String twice = batch.replace("}", ",\"scope\":[\"OVERALL\"]}");
+        when(ratings.getOverallRatings(List.of(provider))).thenReturn(List.of(new ProviderRatingDto(provider,
+                new RatingSummaryDto(null, 0))));
+        String answered = roundTrip("ctaken", "taken", batch);
+
+        assertThat(roundTrip("another-key", "taken", twice)).contains("INVALID_REQUEST");
+        assertThat(roundTrip("another-key", "taken", batch)).contains("INVALID_REQUEST");
+
+        assertThat(roundTrip("ctaken", "taken", batch)).isEqualTo(answered);
+        String refused = roundTrip("ctaken", "taken", twice);
+        assertThat(json.readTree(refused).at("/error/details/0/field").asString()).isEqualTo("scope");
+        assertThat(roundTrip("ctaken", "taken", twice)).isEqualTo(refused);
+        verify(ratings).getOverallRatings(List.of(provider));
+    }
+
+    /** A reply saved before #127 has no row for its IDs. It still counts, whatever comes first after the update (Minh, 30 Dec). */
+    @ParameterizedTest
+    @CsvSource({"another, cold, false", "cold, another-key, false", "another, cold, true", "cold, another-key, true"})
+    void aReplyFromBeforeTheUpdateStaysTheAnswer(String correlation, String key, boolean isTwice) throws Exception {
+        UUID provider = UUID.randomUUID();
+        String batch = BATCH.replace(ID.toString(), provider.toString());
+        when(ratings.getOverallRatings(List.of(provider))).thenReturn(List.of(new ProviderRatingDto(provider,
+                new RatingSummaryDto(null, 0))));
+        core.update("DELETE FROM inbox_message WHERE source_event_id LIKE 'rating%:old'");
+        String saved = roundTrip("cold", "old", batch);
+        assertThat(core.update("DELETE FROM inbox_message WHERE source_event_id = 'rating-ids:old'")).isOne();
+
+        String wrong = request("old", isTwice ? batch.replace("}", ",\"scope\":[\"OVERALL\"]}") : batch);
+        assertThat(send(key, wrong.replace("\"cold\"", "\"" + correlation + "\""))).contains("INVALID_REQUEST");
+
+        assertThat(roundTrip("cold", "old", batch)).isEqualTo(saved);
+        verify(ratings).getOverallRatings(List.of(provider));
+    }
+
+    /** The field's name is in the reply we save, and PostgreSQL can't save a zero character. */
+    @Test
+    void aRefusalIsSavedWhateverTheNameOfTheField() throws Exception {
+        int id = 0;
+        for (String name : List.of("zero\\u0000", "x".repeat(5000))) {
+            String twice = "{\"" + name + "\":1,\"" + name + "\":1}";
+            String refused = roundTrip(ID.toString(), "name" + ++id, twice);
+            assertThat(refused).contains("INVALID_REQUEST");
+            assertThat(roundTrip(ID.toString(), "name" + id, twice)).isEqualTo(refused);
+        }
     }
 
     @Test

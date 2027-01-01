@@ -65,6 +65,14 @@ class OutcomeMessages {
         PartnerMessage message;
         try {
             message = messages.read(news.value());
+        } catch (FieldTwiceException e) {
+            if (isAnswer(e.envelope())) {
+                return;
+            }
+            UnfitOutcomeException problem = new UnfitOutcomeException(e.field(), "is there twice");
+            inbox.setAsideAsItCame(e.envelope().messageId(), news.value(), problem.getMessage());
+            answer(e.envelope(), refusal(e.envelope(), problem));
+            return;
         } catch (BadPartnerMessageException e) {
             log.warn("Ignored a message about a booking outcome: {}", e.getMessage()); // no envelope to answer to
             return;
@@ -78,11 +86,19 @@ class OutcomeMessages {
         } catch (UnfitOutcomeException e) {
             // The transaction above is rolled back, so nothing of this message was applied.
             inbox.setAside(message, e.getMessage());
-            log.error("PP's message {} ({}) doesn't fit and is set aside, please check it with PP: {}",
-                    message.messageId(), message.operation(), e.getMessage());
-            answer = messages.failure(message, "INVALID_REQUEST", "The message does not fit: " + e.getMessage() + ".",
-                    e.field(), e.issue());
+            answer = refusal(message, e);
         }
+        answer(message, answer);
+    }
+
+    private String refusal(PartnerMessage message, UnfitOutcomeException e) {
+        log.error("PP's message {} ({}) doesn't fit and is set aside, please check it with PP: {}",
+                message.messageId(), message.operation(), e.getMessage());
+        return messages.failure(message, "INVALID_REQUEST", "The message does not fit: " + e.getMessage() + ".",
+                e.field(), e.issue());
+    }
+
+    private void answer(PartnerMessage message, String answer) {
         sender.send(PartnerTopics.CP_RESPONSES, message.correlationId(), answer).whenComplete((sent, failure) -> {
             if (failure != null) {
                 log.warn("The answer to PP's message {} could not be sent; PP will ask again", message.messageId());
