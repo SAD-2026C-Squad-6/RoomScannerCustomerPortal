@@ -39,7 +39,7 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 - [~] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature (every Sprint 3 card has it except #87; the full check on 1 Jan closed eight more cards, 4 are in Staging)
 - [x] **Seed data** loads on a fresh start (up to 2 points lost per team without it): #32 plan, #30 loader, #138 reviews; checked in Docker on empty databases (27 Dec)
 - [x] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (final on 1 Jan, 17:15: `3c3851a3` here, `40f9a56` there; some answers of Team 11 are still open and are added when they come)
-- [ ] **Updated design materials:** the final component diagrams match the code (team notes, "Diagram updates")
+- [ ] **Updated design materials:** the final component diagrams match the code (team notes, part 5)
 - [~] **Teamwork records:** stand-up minutes, sprint review/retro minutes, the board
 - [ ] **Contribution declaration** (§3 copied into the xlsx), with **GitHub contribution proof** and each member's full name next to their GitHub username (missing it: 3 points)
 - [ ] **Project Charter** included again in the final ZIP
