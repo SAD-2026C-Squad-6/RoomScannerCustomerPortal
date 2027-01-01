@@ -28,7 +28,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * transactions), so every row they add is removed again after each test.
  */
 @SpringBootTest(properties = {"cp.dev-customer.enabled=false", "cp.payment.timers=false",
-        "cp.stripe.webhook-secret=" + PaymentTestBase.WEBHOOK_SECRET})
+        "cp.notifications.delivery-timer=false", "cp.stripe.webhook-secret=" + PaymentTestBase.WEBHOOK_SECRET})
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 @Import({TestcontainersConfiguration.class, PaymentTestBase.FakeStripe.class})
@@ -79,6 +79,12 @@ public abstract class PaymentTestBase {
     void removeOurRows() {
         jdbc.update("DELETE FROM notification WHERE subscription_id IN "
                 + "(SELECT subscription_id FROM payment_attempt WHERE gateway_payment_ref LIKE 'pi_t_%')");
+        jdbc.update("DELETE FROM core_outbox WHERE aggregate_key IN (SELECT notification_id::text FROM notification "
+                + "JOIN booking_order USING (order_id) WHERE quote_id LIKE 'qte_t_%')");
+        jdbc.update("DELETE FROM notification WHERE order_id IN "
+                + "(SELECT order_id FROM booking_order WHERE quote_id LIKE 'qte_t_%')");
+        jdbc.update("DELETE FROM return_payout WHERE payment_id IN (SELECT payment_id FROM payment_attempt "
+                + "JOIN booking_order USING (order_id) WHERE quote_id LIKE 'qte_t_%')");
         jdbc.update("DELETE FROM inbox_message");
         jdbc.update("DELETE FROM booking_command WHERE order_id IN "
                 + "(SELECT order_id FROM booking_order WHERE quote_id LIKE 'qte_t_%')");

@@ -20,7 +20,7 @@ services:
       CP_PASSPORT_KEY: ${CP_PASSPORT_KEY:-}
       CP_ACTIVATION_KEY: ${CP_ACTIVATION_KEY:-}
       CP_NOTIFICATIONS_ACTIVATION_ENABLED: ${CP_NOTIFICATIONS_ACTIVATION_ENABLED:-false}
-      CP_FRONTEND_URL: ${CP_BROWSER_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}   # where Stripe sends the browser back to, and for links in emails
+      CP_FRONTEND_URL: ${CP_FRONTEND_URL:-${CP_BROWSER_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}}   # where Stripe sends the browser back to, and the links in emails
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}           # Stripe test key (#79); empty: payments answer 502
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       CORE_DB_HOST: core-db

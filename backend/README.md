@@ -126,11 +126,15 @@ itself at that moment, so a paid booking is still recorded. How it works:
 
 ## Try a booking over Kafka
 
-**Without Kafka.** Nothing to set up: our stub answers for the Provider Portal (PP). Book a room, pay, and the booking waits
-for approval. The stub forgets its quotes when the backend stops, so pay before you restart it. If the backend stops right after
-a payment, before the stub has answered, that order keeps waiting for good: the stub saves no message, so there is nothing to
-send again and the step for `UNKNOWN` below doesn't help. Book again. This can't happen with Kafka (below), where the message is
-saved together with the payment, so the joint test and the demo always run with Kafka.
+**Without Kafka.** Nothing to set up: our stub answers for the Provider Portal (PP) and plays its receptionist. Book a room and
+pay: the booking waits for approval and is confirmed 10 seconds later. Cancel it, and the money is back after 5 more seconds.
+`CP_PARTNER_STUB_CONFIRM_AFTER` and `CP_PARTNER_STUB_PAYOUT_AFTER` change the two waits, e.g. `60s`. The stub forgets its
+quotes and bookings when the backend stops: pay before you restart it, and don't expect a decision on an older booking.
+Cancelling a booking of the seed is refused, which is how you see the "not cancelled" notice. If the backend stops right after a
+payment or a cancel request, before the stub has answered, that order or request keeps waiting for good: the stub saves no
+message, so there is nothing to send again and the step for `UNKNOWN` below doesn't help. Book again. This can't happen with
+Kafka (below), where the message is saved together with the payment or the request, so the joint test and the demo always run
+with Kafka.
 
 **With the local broker.** Our messages really go over Kafka, and the fake Provider Portal answers them
 ([what it can do](../docs/setup/docker-guide.md#the-fake-provider-portal-118)).
@@ -155,6 +159,12 @@ A paid booking is sent within a second. Without an answer it is sent again after
 times in all, always as the same message. If you killed the backend instead of stopping it with Ctrl+C, it reads answers only
 after 45 seconds: Kafka first waits for the old one. While Kafka itself is down, a booking waits and loses no try.
 
+A cancellation goes the same way, as `booking.cancel`. PP's decisions come on `booking.outcome`, the money on `payout.status`,
+and we answer both on `cp.responses`. A message that doesn't fit our booking changes nothing: it is set aside in the table
+`inbox_message` under the id `set-aside:<messageId>`, with status `QUARANTINED` and the reason in `last_error`, and the log
+has an error. A payout that comes before we know its booking waits there with status `RECEIVED`; the customer sees it once the
+booking is known.
+
 **When an order becomes `UNKNOWN`,** the customer has paid, but we don't know if PP booked the rooms. The log says so, with the
 reason. `kafka_request` shows which of the two happened:
 
@@ -172,7 +182,18 @@ WHERE operation = 'booking.create' AND aggregate_key = '<order id>' AND status I
   AND EXISTS (SELECT 1 FROM booking_order WHERE order_id = aggregate_key::uuid AND status = 'UNKNOWN');
 ```
 
-How it works: [117-pr3-booking-command-plan.md](../docs/plans/backend/117-pr3-booking-command-plan.md) §3.
+**When a cancellation stays "requested",** the log says why: PP never answered, or its answer was no use. Ask PP first here too,
+then send the customer's open request once more:
+
+```sql
+UPDATE kafka_request SET status = 'PENDING', next_retry_at = now(), attempt_count = 63
+WHERE operation = 'booking.cancel' AND status = 'FAILED'
+  AND request_id = (SELECT request_id FROM booking_command
+                    WHERE order_id = '<order id>' AND kind = 'CANCEL' AND status = 'UNKNOWN');
+```
+
+How it works: [117-pr3-booking-command-plan.md](../docs/plans/backend/117-pr3-booking-command-plan.md) §3 and
+[120-booking-outcomes-plan.md](../docs/plans/backend/120-booking-outcomes-plan.md).
 
 ## Build and test
 

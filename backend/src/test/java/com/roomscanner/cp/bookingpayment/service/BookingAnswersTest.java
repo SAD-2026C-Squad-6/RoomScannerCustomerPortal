@@ -174,7 +174,7 @@ class BookingAnswersTest extends PaymentTestBase {
 
     @ParameterizedTest
     @ValueSource(strings = {"another order", "no order", "another payment", "no payment", "no number", "blank number",
-            "number too long", "version 0", "version 2", "version 99", "already confirmed", "no status", "no rooms",
+            "number too long", "number with a tab", "version 0", "version 2", "version 99", "already confirmed", "no status", "no rooms",
             "too few rooms", "too many rooms"})
     void anAnswerThatDoesNotFitAcceptsNothing(String problem) {
         pay("pi_t_1");
@@ -185,7 +185,8 @@ class BookingAnswersTest extends PaymentTestBase {
             case "no payment" -> new BookingConfirmation("bkg_t_1", order, "PENDING_APPROVAL", null, 1, rooms());
             case "no number" -> answer(null, 1);
             case "blank number" -> answer(" ", 1);
-            case "number too long" -> answer("b".repeat(65), 1);
+            case "number too long" -> answer("🏨".repeat(65), 1);
+            case "number with a tab" -> answer("bkg\tt_1", 1);
             case "version 0" -> answer("bkg_t_1", 0);
             case "version 2" -> answer("bkg_t_1", 2);
             case "version 99" -> answer("bkg_t_1", 99);
@@ -201,7 +202,7 @@ class BookingAnswersTest extends PaymentTestBase {
 
         assertThat(state()).isEqualTo("UNKNOWN / UNKNOWN");
         assertThat(mirror()).isNull();
-        replies.accepted(order, answer("b".repeat(64), 1));
+        replies.accepted(order, answer("🏨".repeat(64), 1));
         assertThat(state()).as("a good answer afterwards").isEqualTo("ACCEPTED / ACCEPTED");
         assertThat(mirror()).as("so a later outcome with version 2 is newer").endsWith(" PENDING_APPROVAL 1 pi_t_1");
     }

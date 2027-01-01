@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * The real {@link PartnerClient}: asks Team 11's Provider Portal over Kafka ({@code cp.partner.client=kafka}). The
- * bodies are those of {@code Team12_API_Contract_External.md} §4, 7a and 7c.
+ * bodies are those of {@code Team12_API_Contract_External.md} §4, 7a, 7c and 7d.
  */
 @Component
 @ConditionalOnProperty(name = "cp.partner.client", havingValue = "kafka")
@@ -78,6 +78,11 @@ class KafkaPartnerClient implements PartnerClient {
 
     @Override
     public Optional<UUID> sendBooking(BookingRequest request) {
+        return Optional.of(bookings.save(request));
+    }
+
+    @Override
+    public Optional<UUID> sendCancel(CancelRequest request) {
         return Optional.of(bookings.save(request));
     }
 

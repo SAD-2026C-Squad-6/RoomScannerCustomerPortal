@@ -135,8 +135,8 @@ class PartnerCalls {
             onUnusable(new BadPartnerMessageException("ok is missing.", reply.correlationId(), reply.operation()));
             return;
         }
-        if (BookingMessages.CREATE.equals(reply.operation())) {
-            bookings.onReply(id, reply); // nobody waits for this one
+        if (BookingMessages.OPERATIONS.contains(reply.operation())) {
+            bookings.onReply(id, reply); // nobody waits for these
             return;
         }
         // First the customer, then the table: if the database fails here, Kafka gives us the reply again.
@@ -157,8 +157,8 @@ class PartnerCalls {
         } catch (IllegalArgumentException notOurs) {
             return;
         }
-        if (BookingMessages.CREATE.equals(e.operation())) {
-            bookings.onUnusable(id); // nobody waits for this one
+        if (BookingMessages.OPERATIONS.contains(e.operation())) {
+            bookings.onUnusable(id, e.operation()); // nobody waits for these
             return;
         }
         Waiting customer = waiting.get(id);

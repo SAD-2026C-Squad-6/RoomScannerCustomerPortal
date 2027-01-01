@@ -1,13 +1,14 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
+import java.util.List;
 import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 7a and 7c, so a customer never sees half a
- * room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0 and 70.5 into 70.
- * What only the order can know (does the quote fit what was asked, does the total add up, are these the paid rooms)
- * stays in the booking module.
+ * Checks PP's answers against {@code Team12_API_Contract_External.md} §4, 7a, 7c and 7d, so a customer never sees half
+ * a room or a wrong price. It reads the JSON itself: Jackson would quietly turn a missing number into 0 and 70.5 into
+ * 70. What only the order can know (does the quote fit what was asked, does the total add up, are these the paid
+ * rooms) stays in the booking module.
  */
 final class AnswerCheck {
 
@@ -82,6 +83,21 @@ final class AnswerCheck {
         wholeNumber(data.path("inventory"), "reserved");
     }
 
+    /** The answer to {@code booking.cancel}. Which values fit our booking is up to the booking module. */
+    static void cancellation(JsonNode data) {
+        texts(data, "bookingRef", "bookingStatus", "cancelledBy", "cancelledAt", "originalPaymentRef");
+        wholeNumber(data, "version");
+        JsonNode payout = data.path("returnPayout");
+        require(payout.isObject(), "returnPayout");
+        texts(payout, "status");
+        // May be null, but not left out: this answer counts once, so a value that is missing now would never come.
+        for (String field : List.of("payoutRef", "failureReason")) {
+            require(payout.has(field), "returnPayout." + field);
+            optionalText(payout, field);
+        }
+        money(payout, "amount");
+    }
+
     private static void premiumDiscount(JsonNode discount) {
         texts(discount, "packageId", "name");
         JsonNode value = discount.path("value");
@@ -117,7 +133,7 @@ final class AnswerCheck {
 
     private static void optionalText(JsonNode parent, String field) {
         JsonNode value = parent.path(field);
-        require(isEmpty(value) || value.isString(), field);
+        require(isEmpty(value) || value.isString() && !PartnerInbox.hasZero(value.asString()), field);
     }
 
     private static void textList(JsonNode parent, String field) {
@@ -131,8 +147,9 @@ final class AnswerCheck {
         list.forEach(check);
     }
 
+    /** Without a zero character: we save most answers, and PostgreSQL can't save that one. */
     private static boolean isText(JsonNode value) {
-        return value.isString() && !value.asString().isBlank();
+        return value.isString() && !value.asString().isBlank() && !PartnerInbox.hasZero(value.asString());
     }
 
     private static boolean isEmpty(JsonNode value) {

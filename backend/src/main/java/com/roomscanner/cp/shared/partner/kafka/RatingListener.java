@@ -1,6 +1,7 @@
 package com.roomscanner.cp.shared.partner.kafka;
 
 import com.roomscanner.cp.review.api.*;
+import com.roomscanner.cp.shared.partner.BookingOutcomes;
 import java.util.concurrent.CompletionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,7 +70,7 @@ class RatingListener {
     }
 
     private boolean valid(String value) {
-        return value != null && !value.isBlank() && value.length() <= 512 && value.indexOf(0) < 0;
+        return value != null && !value.isBlank() && !BookingOutcomes.isTooLong(value) && value.indexOf(0) < 0;
     }
 
     private String calculate(PartnerMessage request, String key) {

@@ -11,25 +11,36 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class FakePartner implements PartnerClient {
 
     public final List<BookingRequest> bookings = new CopyOnWriteArrayList<>();
-    /** What {@code sendBooking} returns: the saved message's id, as with Kafka. */
+    public final List<CancelRequest> cancels = new CopyOnWriteArrayList<>();
+    /** What {@code sendBooking} and {@code sendCancel} return: the saved message's id, as with Kafka. */
     public volatile UUID savedMessage;
     public volatile boolean broken;
 
     public void reset() {
         bookings.clear();
+        cancels.clear();
         savedMessage = null;
         broken = false;
     }
 
     @Override
     public Optional<UUID> sendBooking(BookingRequest request) {
+        return save(request, bookings);
+    }
+
+    @Override
+    public Optional<UUID> sendCancel(CancelRequest request) {
+        return save(request, cancels);
+    }
+
+    private <T> Optional<UUID> save(T request, List<T> saved) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new AssertionError("the booking must be saved together with its payment");
+            throw new AssertionError("the message must be saved together with what it belongs to");
         }
         if (broken) {
             throw new IllegalStateException("the message could not be saved");
         }
-        bookings.add(request);
+        saved.add(request);
         return Optional.ofNullable(savedMessage);
     }
 

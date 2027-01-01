@@ -1,7 +1,6 @@
 package com.roomscanner.cp.eventnotification.service;
 
 import com.roomscanner.cp.eventnotification.api.BookingNotice;
-import com.roomscanner.cp.eventnotification.api.PayoutStatus;
 import com.roomscanner.cp.shared.money.Money;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -44,10 +43,21 @@ final class NotificationTexts {
         return new Text(eventName + " is coming up", body);
     }
 
-    /** One text per booking outcome. A cancelled or rejected paid booking also says the money is coming back. */
+    /** The partner did not cancel the booking the customer wanted to cancel. */
+    static Text cancellationRefused(String hotel) {
+        return new Text("Your booking was not cancelled",
+                hotel + " could not cancel your booking any more, so it stays as it is.");
+    }
+
+    /** One text per booking outcome. A cancelled or rejected paid booking also says what happens to the money. */
     static Text booking(BookingNotice notice) {
         String hotel = notice.hotelName();
-        String moneyBack = notice.returnPayoutStatus() == PayoutStatus.PENDING ? " Your money is on its way back." : "";
+        String moneyBack = switch (notice.returnPayoutStatus()) {
+            case null -> "";
+            case PENDING -> " Your money is on its way back.";
+            case SUCCEEDED -> " Your money has been returned.";
+            case FAILED -> " Returning your money failed. Our team will look into it.";
+        };
         return switch (notice.type()) {
             case CONFIRMED -> new Text("Your booking is confirmed", hotel + " confirmed your booking from "
                     + DATE.format(notice.checkIn()) + " to " + DATE.format(notice.checkOut()) + ".");

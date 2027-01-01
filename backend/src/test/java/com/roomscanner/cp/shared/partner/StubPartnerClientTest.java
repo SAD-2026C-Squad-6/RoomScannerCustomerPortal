@@ -140,7 +140,8 @@ class StubPartnerClientTest {
     void aValidQueryInAnotherCityGivesNoRoomsEvenWhenTheProviderIsAlreadyOnTheNextDay() {
         // 13:30 UTC on 21 Dec: 20:30 on the 21st in Ho Chi Minh City, already 00:30 on the 22nd in Sydney.
         PartnerClient atMidnight =
-                new StubPartnerClient(Clock.fixed(Instant.parse("2026-12-21T13:30:00Z"), ZoneOffset.UTC), null, null);
+                new StubPartnerClient(Clock.fixed(Instant.parse("2026-12-21T13:30:00Z"), ZoneOffset.UTC), null, null,
+                        null, null, null, null);
         SearchQuery tonightInHcm = new SearchQuery("VN-HCM", null, List.of(), List.of(), List.of(),
                 LocalDate.of(2026, 12, 21), LocalDate.of(2026, 12, 22), null, 20);
 
@@ -221,7 +222,9 @@ class StubPartnerClientTest {
     }
 
     private static StubPartnerClient newStub() {
-        return new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC), null, null);
+        // Questions only: what the stub does after a payment needs a database and is in StubBookingTest.
+        return new StubPartnerClient(Clock.fixed(Instant.parse("2027-01-01T00:00:00Z"), ZoneOffset.UTC), null, null,
+                null, null, null, null);
     }
 
     private static BookingConfirmation bookOnceWith(StubPartnerClient stub) {
