@@ -175,3 +175,19 @@ describe('Delete', () => {
     await waitFor(() => expect(dialog()).toBeNull())
   })
 })
+
+describe('a page can change how the reviews look (headless business component)', () => {
+  // The page's own template: a short line, with the same Edit action.
+  const ReviewLine = ({ item, actions }) => (
+    <p>
+      {`${item.overall} stars`} <button type="button" onClick={() => actions.onEdit(item)}>Change</button>
+    </p>
+  )
+
+  it('uses the template the page gives, with the same data and actions', async () => {
+    render(<><MyReviews RowTemplate={ReviewLine} /><Path /></>, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
+    expect(screen.queryAllByRole('article')).toHaveLength(0) // no ReviewCard
+    expect(screen.getByRole('status').textContent).toMatch(/^\/reviews\/.+\/edit$/)
+  })
+})
