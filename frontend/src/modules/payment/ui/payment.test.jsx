@@ -146,6 +146,34 @@ describe('PaymentCheckout', () => {
     await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledTimes(2))
     expect(keyOf(MOCK_ORDER_IDS.success)).toBe(key)
   })
+
+  // Nhật Anh's finding on #86 (29 Dec): the sign-in service was busy, so the new key started nothing.
+  it("keeps the open payment's key after 503 AUTH_DEPENDENCY_UNAVAILABLE, so Try again goes back to it", async () => {
+    saveDraft(MOCK_ORDER_IDS.success)
+    renderAt('/payment')
+    press('Pay with Stripe')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledTimes(1))
+    const key = keyOf(MOCK_ORDER_IDS.success)
+    cleanup()
+
+    const sent = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST') sent.push(request.headers.get('Idempotency-Key'))
+    })
+    server.use(
+      http.post(`${API_BASE_URL}/payments`, () =>
+        HttpResponse.json({ code: 'AUTH_DEPENDENCY_UNAVAILABLE', message: 'Busy.' }, { status: 503 }), { once: true }),
+    )
+    renderAt('/payment')
+    press('Pay with Stripe')
+    expect(await screen.findByText("Can't reach the payment service. Try again.")).toBeTruthy()
+    expect(keyOf(MOCK_ORDER_IDS.success)).toBe(key)
+
+    press('Try again')
+    await vi.waitFor(() => expect(goToStripe).toHaveBeenCalledTimes(2))
+    expect(sent.at(-1)).toBe(key) // the same Stripe page, not a new purchase
+    server.events.removeAllListeners()
+  })
 })
 
 // The page that starts the Premium payment by itself (?resume=true) is not the customer trying again (contract §2).
