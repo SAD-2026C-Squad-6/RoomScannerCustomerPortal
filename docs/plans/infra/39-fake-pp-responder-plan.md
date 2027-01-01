@@ -206,6 +206,9 @@ On `event.favorited` it publishes `event.notification` on `cp.events` straight a
 - the `eventId`, `cityId` and `event` block **echoed** from the request;
 - the **top 2 providers** in that city from the fixtures: highest `overallRating`, then most reviews, then name.
   Unrated providers fill the gaps with `overallRating: null`;
+  The ratings in `fixtures/providers.json` are those of CP's test reviews (seed data, plan 32), so search, the details
+  page and the suggestions show the same numbers: Saigon River Boutique 4.0 (24 reviews), Ben Thanh Guesthouse 4.3 (4),
+  Harborview Hostel 3.7 (3), Bondi Coast Suites 4.3 (3), Yarra Laneway Inn no rating yet (0);
 - each with its **lowest base (undiscounted)** nightly price and that room's `roomName` and `roomType`;
 - `searchPath: "/search?cityId=<cityId>"`;
 - an **empty `providers` list** when the city has no providers. The seed data gives every city providers (§8), so
