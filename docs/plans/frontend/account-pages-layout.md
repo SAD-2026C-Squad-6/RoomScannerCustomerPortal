@@ -131,7 +131,9 @@ The pages above do not change.
 | Layer | Component | Does |
 |---|---|---|
 | UI | **RegisterForm** *(exists)* | After success it shows **CheckEmailPanel** (frame 5). Email, phone (**PhoneInput**), country (**CountrySelect**), birthday, password + rule hint, repeat password, passport (optional), **Create account**, **Continue with Google**, "Already have an account? Sign in" |
-| UI | **CheckEmailPanel** | "Check your email. We sent an activation link to [email]." + **Back to sign in** |
+| UI | **CheckEmailPanel** | "Check your email. We sent an activation link to [email]." + **ResendActivation** (opens after 60 s) + **Back to sign in** |
+| UI | **ResendActivation** | "Send the activation email again" (`POST /auth/activation/resend`, §4.5). On the sign-in page after `403 ACCOUNT_NOT_ACTIVATED`, on an invalid activation link, and in **CheckEmailPanel** |
+| Hook | **useResendActivation** | Sends it; after `202` the button waits a minute (the backend sends one email a minute); `429` waits `Retry-After` |
 | UI | **ActivationStatus** *(exists)* | **Activate account** button (off while the call runs) → "Your account is active. Sign in now." + **Sign in** · or the error (§3.3). Differs from wireframe §01 frame 2 (spinner on open): an email scanner or a second render must not use up the link |
 | UI (shared) | **PhoneInput** | Calling code + number; used by register, login, Google result, profile |
 | UI (shared) | **CallingCodeSelect** | The calling code picker of **PhoneInput** and the sign-in form: every region with a code (245, from libphonenumber's metadata, the same source the backend checks with), shown by country name and sorted by it ("Vietnam +84"; the names come from the browser, `Intl.DisplayNames`), so typing the first letters finds the country. A fixed width keeps long names from pushing the number field away; in a narrow form (a phone) the number goes under it. Regions that share a code each have an entry ("Canada +1", "United States +1"); a saved `+1` shows as US. A saved code that isn't listed stays selectable. `shared/config/callingCodes.js` |
@@ -175,7 +177,7 @@ The form checks the same rules as the backend before sending, so most mistakes s
 | `400 VALIDATION_FAILED` + `details` | Each `details[].field` → the message under that field |
 | `409 DUPLICATE_EMAIL` | Under Email: "This email is already registered." + **Sign in** link |
 | `409 DUPLICATE_PHONE` | Under Phone: "This phone number is already registered." If both are taken, the email error comes first |
-| Activate: `400 ACTIVATION_TOKEN_INVALID` | "This activation link is invalid, expired, or already used. If you have already activated your account, sign in." + **Sign in**. Links last 24 h and work once. No **Resend** button yet: the backend has `POST /auth/activation/resend` since 28 Dec (#159), the button is still to do |
+| Activate: `400 ACTIVATION_TOKEN_INVALID` | "This activation link is invalid, expired, or already used. If you have already activated your account, sign in." + **Sign in**. Links last 24 h and work once. Under it: **ResendActivation** with an empty email field (§4.5) |
 | Activate: `503` or no answer | "We couldn't confirm the activation. It may have worked: try signing in." Never says it failed |
 | Register or activate: `429 AUTH_RATE_LIMITED` (#82, before anything is checked or used) | **LockoutBanner** "Too many attempts. Try again in [m:ss]." from `Retry-After`; the form or the link is kept and the button turns on again at 0:00. Nothing is sent by itself |
 
@@ -214,12 +216,41 @@ Email or phone: an identifier with only digits is a phone number, so the form sh
 | Response | Banner |
 |---|---|
 | `401 INVALID_CREDENTIALS` | "Email/phone or password is incorrect." (also for an unknown account, so the page never says which accounts exist) |
-| `403 ACCOUNT_NOT_ACTIVATED` (only after the right password) | "Your account is not activated. Check your email for the activation link." |
+| `403 ACCOUNT_NOT_ACTIVATED` (only after the right password) | "Your account is not activated. Check your email for the activation link." Under the form: **ResendActivation**, with the email filled in when the customer signed in with an email (§4.5) |
 | `423 ACCOUNT_LOCKED` (CP-LOGIN-M02) | **LockoutBanner**; the countdown length comes from the `Retry-After` header, which the HTTP library already parses into `ApiError.retryAfterSeconds` (seconds or a date; missing → "Please try again later.", no timer). 5 wrong passwords in 60 s lock the account for **15 minutes**; `Retry-After` is the time left. The countdown runs from a deadline (right after a tab comes back too); at 0:00 **Sign in** turns on again but nothing is sent by itself |
 | `429 LOGIN_RATE_LIMITED` (proposed in #40; added to the Internal contract by the contract sync, PR #59) | Too many attempts from this network, before any account is checked: "Too many sign-in attempts. Try again in [m:ss]." The same **LockoutBanner** countdown from `Retry-After`; it is not an account lock and does not count as a wrong password |
 | `503 AUTH_DEPENDENCY_UNAVAILABLE` | "Can't sign in right now. Try again in a moment." (not counted as a wrong password) |
 | `400 VALIDATION_FAILED` (`phone`) | Under the calling-code field: "Phone login needs country code." when none was chosen, else "Check the country code and phone number." (a code the backend doesn't know, or more than 12 digits) |
 | `NETWORK_ERROR` / 5xx | "Can't reach RoomScanner. Try again." |
+
+### 4.5 Send the activation email again (`POST /auth/activation/resend`, #87)
+
+The backend always answers `202`, so the page never says whether the email has an account. It sends one email a minute per
+account, the first minute counted from the registration.
+
+| Answer | Shown |
+|---|---|
+| `202` | "If this email has an account waiting for activation, a new link is on its way. It works for 24 hours, and the older links stop working." The button shows "Send again in 60s" for a minute |
+| `429 AUTH_RATE_LIMITED` | "Too many attempts." The button counts down `Retry-After` |
+| `400 VALIDATION_FAILED` | Under the email field: "Enter the email you registered with." |
+| `503 AUTH_DEPENDENCY_UNAVAILABLE` | "We can't send emails right now. Your last link still works. Try again later." |
+| No answer | "Can't reach RoomScanner. Try again." |
+
+**The waits are kept for the tab, outside the form** (`useResendWaits`), so taking the form away and back (another
+sign-in, a new address) never ends them early:
+- after a `429`, every address waits: the limit counts per browser, not per account;
+- after a `202`, only that address waits its minute (the backend may answer `202` again in that minute without sending).
+- after **registering**, that address waits its first minute too (`useRegister` records it), also when the customer goes
+  **Back to sign in** and is told the account is not activated.
+
+The remaining time is counted from the clock when the form opens, so a wait that ended while the form was away shows
+as over at once. An answer (sent, refused email, error) is shown only while the field holds the address it was for;
+another address in the field shows none, and the `429` wait stays for every address.
+
+On the sign-in page the form gets the address that was **submitted** with the refused sign-in, not what is in the field
+later. It stays during the next sign-in, and is only replaced when another address is refused.
+
+Mocks: any well-formed email → `202`; `rate-limited@example.com` → `429`, `Retry-After: 30`; `mail-down@example.com` → `503`.
 
 ### 4.4 Google result page (`/auth/sso/result`, #41)
 
@@ -387,4 +418,4 @@ JPEG/PNG only). The codes are no longer "proposed"; they reach the Internal cont
 | 9 | Too many sign-in attempts from one network | `429 LOGIN_RATE_LIMITED` with `Retry-After`, 20 per minute per source: proposed in #40 (PR #49), in the Internal contract since the contract sync (PR #59; a proposed staging limit) (§4.3) |
 | 10 | Errors on the Google result page | Only `?error=SSO_FAILED`, `SSO_UNAVAILABLE` or `SSO_ACCOUNT_CONFLICT`; the page removes the whole query first and rejects anything else; a reload or a wrong ticket means "start Google sign-in again"; an account switch is asked first. Every answer of the two ticket calls is in §4.4 (#41, PR #50) |
 
-Still open, outside this card: a button for `POST /auth/activation/resend` (the backend is ready since 28 Dec, #159).
+The button for `POST /auth/activation/resend` is §4.5 (#87, 28 Dec).

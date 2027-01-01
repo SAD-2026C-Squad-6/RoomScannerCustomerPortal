@@ -9,7 +9,8 @@ export function waitFor(retryAfterSeconds) {
 
 // Seconds until `until`, counted down every second from `from` (times in ms); 0 without a deadline.
 export function useSecondsLeft({ from, until } = {}) {
-  const [now, setNow] = useState(0)
+  // The clock when the page opened: a wait that is already over must not show its full length until the first tick.
+  const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
     if (!until) return undefined

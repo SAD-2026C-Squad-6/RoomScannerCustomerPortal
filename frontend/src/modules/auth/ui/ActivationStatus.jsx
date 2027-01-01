@@ -5,6 +5,7 @@ import { useActivate } from '../hooks/useActivate'
 import { useSecondsLeft } from '../hooks/useSecondsLeft'
 import { AuthShell } from './AuthShell'
 import { LockoutBanner } from './LockoutBanner'
+import { ResendActivation } from './ResendActivation'
 
 // UI layer (FE-L02), wireframe §01 frame 2: the page behind the emailed link (CP-REG-S03).
 
@@ -30,6 +31,7 @@ export function ActivationStatus() {
           <>
             <p role={status === 'active' ? 'status' : 'alert'} className="m-0">{MESSAGES[status]}</p>
             <Link to={ROUTES.login} className={buttonClass()}>Sign in</Link>
+            {status === 'invalid' && <ResendActivation />}
           </>
         )}
       </div>
