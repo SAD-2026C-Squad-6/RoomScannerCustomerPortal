@@ -232,6 +232,17 @@ class KafkaEventTest {
         assertThat(notice.getValue().providers()).extracting("name").containsExactly("Viet Tri Riverside Hotel");
     }
 
+    /** PostgreSQL can't save a zero character: without this check the whole notice would be lost. */
+    @Test
+    void aSuggestionWithAZeroCharacterIsSkipped() {
+        pp.answer = request -> TWO_HOTELS.replace("Muong Thanh Hotel", "Muong\\u0000Thanh Hotel");
+        sender.send(due(3));
+
+        ArgumentCaptor<EventSuggestionNotice> notice = ArgumentCaptor.forClass(EventSuggestionNotice.class);
+        verify(notifications, timeout(15_000)).notifyEventSuggestion(notice.capture());
+        assertThat(notice.getValue().providers()).extracting("name").containsExactly("Viet Tri Riverside Hotel");
+    }
+
     private DueFavorite due(long version) {
         return new DueFavorite(favorite, customer, event, "VN-VTR", startsAt, endsAt, EventStatus.PUBLISHED, version,
                 version);

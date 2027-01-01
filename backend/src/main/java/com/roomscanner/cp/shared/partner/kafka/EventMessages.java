@@ -143,6 +143,10 @@ class EventMessages implements EventFavoritedSender {
     private List<SuggestedProvider> providers(JsonNode data) {
         List<SuggestedProvider> providers = new ArrayList<>();
         for (JsonNode provider : data == null ? List.<JsonNode>of() : data.path("providers").values()) {
+            if (provider.toString().contains("\\u0000")) {
+                log.warn("Skipped a suggested place to stay with a zero character"); // PostgreSQL can't save it
+                continue;
+            }
             try {
                 providers.add(json.treeToValue(provider, SuggestedProvider.class));
             } catch (JacksonException e) {

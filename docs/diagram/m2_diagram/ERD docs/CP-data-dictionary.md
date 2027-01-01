@@ -906,7 +906,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `reply_topic` | `text` |  |  | e.g. 'pp.responses' |
 | `operation` | `text` |  |  | e.g. 'booking.create' (one request channel per portal; this says what was asked) |
 | `aggregate_type` | `text` |  |  | 'CATALOGUE' | 'QUOTE' | 'BOOKING' | 'BOOKING_ORDER'; 'EVENT_FAVORITE' (#132: `aggregate_key` = favourite ID / event version) |
-| `aggregate_key` | `text` |  |  | For EVENT_FAVORITE, persist `<favorite UUID>:<scheduled_event_version>` with the request before sending. On reply resolve by correlationId and compare both original values. Keep this key out of the PP payload. |
+| `aggregate_key` | `text` |  |  | For EVENT_FAVORITE, persist `<favorite UUID>/<scheduled_event_version>` with the request before sending. On reply resolve by correlationId and compare both original values. Keep this key out of the PP payload. |
 | `payload` | `jsonb` |  |  | the whole message as sent, with its `messageId` |
 | `status` | `text` |  |  | 'PENDING' (default) | 'REPLIED' | 'FAILED' |
 | `attempt_count` | `integer` |  |  | default 0 |
