@@ -18,8 +18,8 @@ gets ✓ when its PR is merged into `dev`; "Docker" only gets ✓ when the card 
 | Frontend (§3, 13 module rows × 6 steps) | 66 of 78 | 5 | 7 |
 | Infrastructure and integration (§4, 15 items) | 12 of 15 | 3 | 0 |
 
-**Due (Sprint 4, 22 – 31 Dec):** PRs open by Mon 28 Dec, joint test with Team 11 by Thu 31 Dec, M2 API contract final
-Fri 1 Jan, 18:00. Who does what: `docs/M2-contribution-tracker.md` §3 "Sprint 4".
+**Due (Sprint 5, 1 – 6 Jan):** own work finished by Mon 4 Jan, code freeze Wed 6 Jan, lab test Fri 8 Jan. The M2 API contract is final (1 Jan). Left from
+Sprint 4: #132, #87 and the joint test with Team 11 (#139). Who does what: `docs/M2-contribution-tracker.md` §3 "Sprint 5".
 
 **Where we are:** on `dev`, and since 28 Dec also on `main` (PR #186), the backend has working endpoints for accounts and sessions (#82), profile and avatar (#83),
 Premium (#84), events and favourites (#85), search (#80), orders and My Bookings (#79 part 1), Stripe payments (#79 part 2),
@@ -104,24 +104,24 @@ is still open, with its card.
 
 | Feature (SRS) | Simplex | Medium | Ultimo |
 |---|---|---|---|
-| Registration (CP-REG) | ✓ BE #82, FE #87, new activation email ✓ (PR #159) · open: its button on the page (Edward), one real activation email in Mailtrap | ✓ validation in #82 / #87 | S4: Google sign-in (U01, U02) |
-| Login and session (CP-LOGIN) | ✓ BE #82, FE #87 | ✓ lockout, logout in #82 | ✓ refresh cookie in #82 · S4: Google sign-in |
+| Registration (CP-REG) | ✓ BE #82, FE #87, new activation email ✓ (PR #159), its button ✓ (PR #195) · open: one real activation email in Mailtrap | ✓ validation in #82 / #87 | ✓ Google sign-in #128 (U01, U02; PR #100) |
+| Login and session (CP-LOGIN) | ✓ BE #82, FE #87 | ✓ lockout, logout in #82 | ✓ refresh cookie in #82, Google sign-in #128 |
 | Profile (CP-PROFILE) | ✓ BE #83, FE #87 | ✓ avatar in #83 / #87 | n/a (U01, U02 left out of our scope in M1) |
-| Search (CP-SEARCH) | ✓ BE #80, FE #89 | ✓ FE #89, filters and paging in #80 | S4: search over Kafka ✓ #117 (PR #149) |
+| Search (CP-SEARCH) | ✓ BE #80, FE #89 | ✓ FE #89, filters and paging in #80 | ✓ search over Kafka #117 (PR #149); with Team 11 itself: #139 |
 | Booking (CP-BOOK) | ✓ FE #89, BE #79 (PR #114) | n/a (the SRS has only S01, S02) | n/a |
-| Payment and money (CP-MONEY) | S4: booking confirmed (S01, needs PP outcomes) | Stripe payment (M01): BE ✓ on `dev` (PR #150), page ✓ (#133, PR #178) · S4: cancel and return payouts (M02, M03) | S4: with the partner link |
-| Premium (CP-SUB) | ✓ BE #84, FE #86 · Stripe: BE ✓ on `dev` (PR #150) · S4: notice and email when it ends ✓ #124 (PR #179) | n/a (the SRS has only S01, S02) | n/a |
-| Regional events (CP-EVENT) | ✓ admin events API #85 · admin page ✓ #134 (PR #194) | ✓ BE list and favourites #85, FE #137 · S4: suggestions (M02, M03, need Kafka) | 2-month reminder ✓ #136 (PR #177; sends once #132 is there) · S4: event notices over Kafka #132 (PR #192, in review) |
+| Payment and money (CP-MONEY) | ✓ booking confirmed (S01) #120 (PR #152) | ✓ Stripe payment (M01): BE PR #150, page #133 (PR #178) · ✓ cancel and return payouts (M02, M03) #120 (PR #152) | ✓ over Kafka with the fake PP (1 Jan); with Team 11 itself: #139 |
+| Premium (CP-SUB) | ✓ BE #84, FE #86 · Stripe: BE ✓ (PR #150) · notice and email when it ends ✓ #124 (PR #179) | n/a (the SRS has only S01, S02) | n/a |
+| Regional events (CP-EVENT) | ✓ admin events API #85 · admin page ✓ #134 (PR #194) | ✓ BE list and favourites #85, FE #137 · open: suggestions (M02, M03) #132 | 2-month reminder ✓ #136 (PR #177; sends once #132 is there) · S4: event notices over Kafka #132 (PR #192, in review) |
 | Reviews and ratings (CP-RATING) | ✓ BE #125, FE #137 · a new review ✓ [#137](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/137#issuecomment-8278508630) (1 Jan) | ✓ BE #125: subcategories, rating stats (M01 – M03); over Kafka: ✓ #126 (PR #155) | ✓ #125: shards + rating cache (U01, U02) |
-| Notifications (§9) | FE ✓ #137 · inbox ✓ #88 (PR #111) | emails ✓ #88 (PR #111), two real ones arrived in Mailtrap | S4: live notices over WebSocket |
+| Notifications (§9) | FE ✓ #137 · inbox ✓ #88 (PR #111) | emails ✓ #88 (PR #111), two real ones arrived in Mailtrap | ✓ live notices over WebSocket #129, #130 (1 Jan) |
 
 ---
 
 ## 6. Waiting on someone
 
 - **Team 11** (everything agreed: `docs/team11-agreements.md`; open points in its part 10): answered 21 Dec and, for their Catalogue side, 28 Dec; their Booking side agreed to "no REST" on 30 Dec. **Everything we still
-  need from them is in one list:** [part 10](team11-agreements.md#10-still-open). Most urgent: access to their Tailscale network, the broker address and our login (#139), and their contract draft before Fri 1 Jan.
+  need from them is in one list:** [part 10](team11-agreements.md#10-still-open). Most urgent: access to their Tailscale network, the broker address and our login (#139), and their current contract.
 - **Minh (27 Dec):** approved #111, #116, #163, #149, #151, #169 and #170, all merged. **28 Dec: Minh checked #176, #152, #154, #66, #171 and #185 again.** #176 and #66 are merged. **In the evening Minh looked at all six open PRs,** and Tài fixed the one point on #152 the same evening. Minh confirmed it and found one more case, a zero character in the message, which Tài fixed on 29 Dec. **29 Dec:** Minh confirmed that too and found one new point in each PR, both fixed by Tài. **30 Dec:** two more small points in #152 and one in #154, fixed by Tài the same day and confirmed by Minh, with one new point in each PR, fixed the same evening and confirmed that night. **31 Dec:** Tài fixed one more rare case in each. Minh verified both fixes and approved #152 and #154. Minh agrees with the Sprint 5 plan, and Minh's PRs #211 (Google sign-in evidence), #212 (account table checks) and #213 (first UX findings) are merged. Minh also approved #215 and #216 (merged 30 Dec). Minh approved #171 and #185 on 30 Dec and approved #171 again after Tài’s fix on 31 Dec. All four are merged since 1 Jan, and so are Minh's #218 and #219. Minh approved #195 (merged 1 Jan); #197 is with Edward.
 - **Tài's lead check (27 Dec):** #142, #160, #165 and #166 are merged too, and so are #167, #168, #99, #156, #155, #173, #174, #175, #177, #178, #179, #180 and #172. #159, #181, #182, #184, #187, #188, #189, #101, #193, #66, #176, #100, #191, #183, #190, #198, #194, #196, #200, #199, #202 and #201 followed on 28 Dec, and #214, #215 and #216 on 30 Dec.
 - **Edward (1 Jan):** approved #217 (merged), and #220 (ratings) and #221 (payment key) are merged. Next: #197 with `dev` merged in, Tài's one point on #192 (event notices), the findings of #204 and #135.
-- **Still to come in Sprint 4:** event suggestions (#132, PR #192) and the joint test (#139): see the contribution tracker §3 "Sprint 4".
+- **Left from Sprint 4:** event suggestions (#132, PR #192) and the joint test (#139): see the contribution tracker §3 "Sprint 4".

@@ -2,7 +2,7 @@
 
 Status: **backend side accepted by Tài on 13 December 2026**: the `notification.published_at` column is accepted (to be added to the data dictionary and ERD), and the booking outcome, notification row and outbox row are saved in one transaction (§4, step 3). Revised 14 December following [Nhật Anh’s frontend feedback](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/51#issuecomment-7687827829) and [#62](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/62). Save-time publication, the adapter and recovery changes await team review. Assignee: Minh. Reviewers: Tai (backend) and Nhat Anh (socket client and notifications page, #46). Depends on notification interface #35 and the [security plan #40](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/blob/docs/40-security-plan/docs/security/40-security-plan.md).
 
-> **State on 28 Dec 2026:** the backend is draft PR #101 (#129), the browser side PR #171 (#130). Neither is on `dev` yet; until then a notice shows after a reload.
+> **State on 1 Jan 2027:** built and on `dev`: the backend since 28 Dec (#129, PR #101), the browser side since 1 Jan (#130, PRs #171 and #185). How to switch it on: [live-notifications.md](../../setup/live-notifications.md).
 
 This is design preparation with Tai's backend decisions recorded above; frontend review and contract synchronization are pending. Scope: endpoint, wire messages, authentication and how `NotificationPusher` targets one customer. The selected system remains FE Medium, Spring Boot BE Medium modular monolith, with selected Kafka/SSO/event features. This plan cannot establish implementation, runtime evidence or marks for the entire Milestone 2 submission.
 

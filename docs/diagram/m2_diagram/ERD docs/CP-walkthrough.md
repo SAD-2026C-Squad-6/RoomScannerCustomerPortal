@@ -16,7 +16,7 @@ How to read it:
 | All 24 core tables | On `dev`, created by the migrations |
 | The 8 tables on each review shard | On `dev`, created by the migrations of the shards |
 
-The code that records booking outcomes and returned money (#120) is still in review.
+The code that records booking outcomes and returned money (#120) is on `dev` too, since 1 Jan.
 
 ---
 

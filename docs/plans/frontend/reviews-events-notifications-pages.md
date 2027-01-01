@@ -307,7 +307,7 @@ call fails, the bell keeps the number it had. After a failed membership check it
 
 ### 5.3 Live messages (`useLiveNotifications`, contract 9a.1)
 
-Built with card #130. The rules follow `docs/security/42-websocket-plan.md` §5.
+Built with card #130. The rules follow `docs/plans/security/42-websocket-plan.md` §5.
 
 1. After sign in, open `/ws/notifications` and send `{ "type": "auth", "accessToken": "…" }` as the first message.
    The token is never in the URL. Guests and admins get no connection.

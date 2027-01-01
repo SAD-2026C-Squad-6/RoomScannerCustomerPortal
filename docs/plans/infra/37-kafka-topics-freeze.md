@@ -1,6 +1,6 @@
 # Kafka with Team 11: broker, topics and message rules (#37)
 
-**Card:** #37 · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Updated:** 30 Dec 2026
+**Card:** #37 · **Owner:** Ngọc Tài · **Reviewer:** Kiếm Minh · **Updated:** 1 Jan 2027
 
 **Status: agreed.** Team 11 answered our questions in writing on 21 Dec, we replied on 24 Dec, and they answered the last Kafka
 details in chat on 28 Dec. Three points still wait for their Booking service ([§9](#9-what-changed-and-what-is-still-open)). Nothing has been tested on their broker yet.
@@ -250,7 +250,7 @@ same way with #132.
 
 | Row | Saved under |
 |---|---|
-| An outcome or payout that we used, or that waits for its booking | `outcome:<outcomeId>` (**pending:** comes with PR #152) |
+| An outcome or payout that we used, or that waits for its booking | `outcome:<outcomeId>` |
 | A rating request, with the exact answer we sent | `rating:<messageId>` |
 | A message we can't use, set aside for a person | `set-aside:<messageId>` |
 
@@ -331,6 +331,7 @@ the hosting plan §6.
 - [x] Agreement in plain words for Team 11: `team11-agreements.md` (26 Dec).
 - [x] Hosting record with Team 11's answers (#38 §8, PR #98).
 - [x] Backend: settings and start-up checks, `cp.events`, saved requests and resends (#117), rating answers (#126, PR #155).
-- [ ] Outcomes, payouts and cancelling: PR #152. The review check (`booking.eligibility.get`): PR #154. Event requests: #132.
+- [x] Outcomes, payouts and cancelling (PR #152) and the review check `booking.eligibility.get` (PR #154), both on `dev` since 1 Jan.
+- [ ] Event requests: #132 (PR #192).
 - [x] Data dictionary §11: a booking message is saved only in `kafka_request`, not also in `core_outbox` (28 Dec).
 - [ ] The joint test (§10), and the contact who can restart the broker (Tài and Minh, #139).

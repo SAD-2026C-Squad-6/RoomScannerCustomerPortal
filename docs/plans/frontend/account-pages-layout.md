@@ -73,7 +73,7 @@ The layout does not call the backend itself. Each value has one writer (FE-M03):
 |---|---|---|---|
 | Signed in, role | **useLogin** / **useSsoResult** (Auth) | sign in | `POST /auth/login`, `/auth/sso/*` |
 | Membership tier | **useMembership** (Membership) | after sign in, on app start, after a Premium purchase | `GET /subscriptions/me` |
-| Unread count | **useUnreadCount** (Notification) | after sign in; each live notice comes with #130 (PR #171) | `GET /notifications?unreadOnly=true`, later `WS /ws/notifications` |
+| Unread count | **useUnreadCount** (Notification) | after sign in, and with each live notice (#130) | `GET /notifications?unreadOnly=true`, `WS /ws/notifications` |
 | Email and avatar for the header | **useProfileSummary** (Profile) into `profileStore` (`email`, `avatarUrl` only) | after a CUSTOMER signs in or the app starts signed in; after an avatar upload; once again when the avatar image fails to load | `GET /customers/me` |
 
 **`profileStore` is a fifth global store, on purpose:** the header shows the avatar on every page. The M1 FE container

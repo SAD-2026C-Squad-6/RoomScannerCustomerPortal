@@ -50,7 +50,7 @@ How to start our side: [full setup, part 3](full-stack.md#3-start-it-with-team-1
 **Needs from Team 11:** part 1 works, their Catalogue service is running, and the six test providers are loaded
 ([list](../team11-agreements.md#8-test-data)). No payment and no test bookings are needed.
 
-**How to call:** start the stack from the branch of PR #217. Open the link in a browser or use PowerShell:
+**How to call:** start the stack from `dev` (PR #217 is merged). Open the link in a browser or use PowerShell:
 
 ```powershell
 $api = 'http://localhost:5173/api'

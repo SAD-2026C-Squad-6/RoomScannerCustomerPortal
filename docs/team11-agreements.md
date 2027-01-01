@@ -1,6 +1,6 @@
 # What Team 11 and Team 12 agreed
 
-**Updated:** 31 Dec 2026 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+**Updated:** 1 Jan 2027 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
 
 This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec, our replies of 24 Dec and your answers of
 28 and 30 Dec, in one place. You don't need those files any more.
@@ -295,6 +295,9 @@ read your public code to see what already fits, so for questions 5 and 6 a short
   `timeZone`; if one is missing, we can't use the list.
 - **End of a discount:** `effectiveUntil` in `premiumDiscount` is a date, for example `2027-06-30`. Your code has a date with a time. With a
   time in UTC we can show the day before, and with another time zone we can't read the room list.
+- **Feedback in the ratings:** your ratings page sorts the feedback options by a field `starGroup` and hides an option without it. That field isn't
+  in our contract, and we don't send it, so the Service, Friendliness and Room tabs would show no options from us. Could you show options without a
+  group too, with the label, count and percent we send? If you need the groups, tell us, and we agree on a new field first.
 - **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
 - **Booking outcomes and payouts are requests:** `booking.outcome.record` and `payout.status.record` have no `ok` and no `error`. If `ok` is
   `true` or `false`, we ignore the message and send no answer.
