@@ -230,12 +230,12 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-This is everything we still need from you, in one list (1 Jan). What you already answered is in [part 11](#11-answered).
+This is everything we still need from you, in one list (2 Jan). What you already answered is in [part 11](#11-answered).
 
 ### Please answer
 
 Questions 1, 5, 6 and 8 to 11 are about your Booking service, question 7 is about your Catalogue service, and question 12 is about your
-ratings page. We kept the old numbers. On 1 Jan we read your public code to see what already fits, so for questions 5, 6, 9, 10 and 12 a
+ratings page. We kept the old numbers. On 1 Jan we read your public code to see what already fits, so for questions 5, 6, 8, 9, 10 and 12 a
 short "yes" is enough.
 
 - **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
@@ -257,10 +257,10 @@ short "yes" is enough.
 - **Question 7 (new, 1 Jan), a room without a price.** When you don't know a room's price, your search and your room list send the room with
   `quantityAvailable` and `pricePerNight` as `null`, and your event suggestions can have a `null` price too. Our contract says that they
   always have a value. We now leave such a room out ourselves, so the other rooms still show. Could you leave it out on your side too?
-- **Question 8 (new, 1 Jan), the guest's name.** Your booking table needs a name for the guest, and your receptionist searches by it. We have
-  no name to send: our customers register with an email, a phone number, a birthday and a country, and neither requirements document asks for
-  a name. Could the name be empty on your side, and the receptionist search by the booking number? If you need a name, please tell us: then
-  we first have to ask the customer for it.
+- **Question 8 (new, 1 Jan, changed on 2 Jan), the guest's name.** Your booking table needs a name for the guest, and your receptionist searches
+  by it. We now ask the customer for it in the booking form, and send it as `guestName` in `booking.create`. It is always there: 1 to 100
+  characters, with letters of any language, for example `"guestName": "Trần Thị Lan"`. It can be another person than the customer. Is that right?
+  Our 42 test bookings have no names, so please use `Guest` for them.
 - **Question 9 (new, 1 Jan), the provider of a paid booking.** Your code needs the `providerId` to find the database of a booking, and our
   message only had the `quoteId`. We now send `providerId` in `booking.create` too, the same one as in the quote. Is that enough for you?
 - **Question 10 (new, 1 Jan), two error codes that aren't in our contract.**

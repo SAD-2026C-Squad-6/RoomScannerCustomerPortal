@@ -26,7 +26,7 @@ Everything else in this file is agreed. These points are marked **Open** where t
 | [`booking.outcome.record` and `payout.status.record`](#ep-booking-outcome) | Every field always there, `null` when empty |
 | [`booking.cancel`](#ep-booking-cancel) | `returnPayout` with all four fields in every ok reply, `null` when empty |
 | [`catalogue.search`](#ep-search), [`catalogue.provider.get`](#ep-provider-rooms) and [`event.notification`](#ep-event-suggestions) | A room whose price PP doesn't know at the moment is left out, never sent without a price or quantity |
-| [`booking.create`](#ep-booking-create) | New on 1 Jan: `providerId` in the request, so PP finds its database |
+| [`booking.create`](#ep-booking-create) | New on 1 Jan: `providerId` in the request, so PP finds its database. New on 2 Jan: `guestName`, which PP's booking needs |
 | [`rating.stats.get`](#ep-rating-stats) | New on 1 Jan: `starGroup` in every feedback option, as PP's ratings page reads it |
 | [Error codes](Team12_API_Shared_Rules.md#8-error-codes-in-partner-replies) | New on 1 Jan: `INTERNAL`, a fault on PP's side, which isn't an answer |
 
@@ -748,6 +748,7 @@ code as `rejectionReason`:
   "quoteId": "string",              // quote from 7a; PP reserves at that price
   "customerId": "string",
   "membershipTier": "STANDARD|PREMIUM",
+  "guestName": "string",             // OPEN with Team 11: who checks in, as the customer typed it; 1 to 100 characters, never blank
   "providerId": "string",            // OPEN with Team 11: the provider of the quote
   "roomId": "string",
   "quantity": "integer",             // enforce quantity <= adults + children (CP-BOOK-S02)
@@ -788,7 +789,7 @@ code as `rejectionReason`:
   "operation": "booking.create", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-05T04:00:00Z",
   "data": {
     "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "quoteId": "e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
-    "membershipTier": "PREMIUM", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
+    "membershipTier": "PREMIUM", "guestName": "Trần Thị Lan", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
     "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "quantity": 1, "adults": 2, "children": 0,
     "checkIn": "2027-04-12", "checkOut": "2027-04-14",
     "payment": { "paymentRef": "pi_01HQd90X",

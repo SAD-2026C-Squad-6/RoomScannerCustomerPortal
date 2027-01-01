@@ -1241,6 +1241,8 @@ CP asks PP for the quote ([7a](Team12_API_Contract_External.md#ep-booking-quote)
 **draft order**, so the customer sees the exact price before paying. A draft reserves no rooms.
 
 - The customer and the membership tier come from the access token and the Premium module, never from the request.
+- **`guestName`** is the person who checks in, often but not always the customer. CP sends it to PP with the booking
+  (7c), where the receptionist sees it and searches by it. To change it, the customer requests a new order.
 - **After `expiresAt`** the frontend stops offering payment and reads the order ([7j](#ep-order-get)). An expired
   draft can still have a payment under way; if that succeeds, the order goes on to the booking (7c) and its outcome
   (7e).
@@ -1260,7 +1262,9 @@ CP asks PP for the quote ([7a](Team12_API_Contract_External.md#ep-booking-quote)
   "checkOut": "date",                  // after checkIn
   "quantity": "integer",               // >= 1, and quantity <= adults + children (CP-BOOK-S02)
   "adults": "integer",                 // >= 1
-  "children": "integer"                // >= 0
+  "children": "integer",               // >= 0
+  "guestName": "string"                // not blank, at most 100 characters, with at least one letter and on one line;
+                                       // saved without the spaces around it
 }
 // Response 201 — Order
 {
@@ -1301,7 +1305,7 @@ CP asks PP for the quote ([7a](Team12_API_Contract_External.md#ep-booking-quote)
 
 ```json
 // Request
-{ "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1, "adults": 2, "children": 0 }
+{ "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512", "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "checkIn": "2027-04-12", "checkOut": "2027-04-14", "quantity": 1, "adults": 2, "children": 0, "guestName": "Trần Thị Lan" }
 ```
 
 ```json

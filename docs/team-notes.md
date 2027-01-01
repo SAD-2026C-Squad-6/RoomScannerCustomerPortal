@@ -33,23 +33,22 @@ interview **Wed 13 Jan, 18:00**
 | Who | What, in this order | By | Part |
 |---|---|---|---|
 | **Ngọc Tài** | 1. Send Team 11 the open points and agree a new day for the joint test | now | [2](#2-team-11-and-the-joint-test) |
-| | 2. Decide with Team 11 about the guest's name (question 8 of the open list) | before the joint test | [2](#2-team-11-and-the-joint-test) |
-| | 3. Merge #224 (catalogue) and #225 (fits Team 11's code) after Edward's review | 2 Jan | [3](#3-open-prs-and-code) |
-| | 4. Design files, backend (#207) | 4 Jan | [5](#5-design-files-and-documents) |
-| | 5. Minutes (#13), two stand-up records (#2), the next iteration on the board, the day of the retro | 4 Jan | [6](#6-board-minutes-and-release) |
-| | 6. Tidy up the long documents, one at a time | – | [5](#5-design-files-and-documents) |
+| | 2. Merge #224 (catalogue), #225 (fits Team 11's code) and then #227 (the guest's name) after the reviews | 2 Jan | [3](#3-open-prs-and-code) |
+| | 3. Design files, backend (#207) | 4 Jan | [5](#5-design-files-and-documents) |
+| | 4. Minutes (#13), two stand-up records (#2), the next iteration on the board, the day of the retro | 4 Jan | [6](#6-board-minutes-and-release) |
+| | 5. Tidy up the long documents, one at a time | – | [5](#5-design-files-and-documents) |
 | **Kiếm Minh** | 1. Approve PR #197: the last point is done and `dev` is merged in | 2 Jan | [3](#3-open-prs-and-code) |
 | | 2. #203: only the event suggestions are left, possible now that #192 is merged | 4 Jan | [3](#3-open-prs-and-code) |
 | | 3. Last pass of UX check 2 (#205), after #135 | 4 Jan | [4](#4-ux-checks) |
 | | 4. With Edward: confirm the joint browser check of the Google sign-in (#128) | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 5. With Tài: the joint test (#139) and the minutes (#13) | new day | [2](#2-team-11-and-the-joint-test) |
 | **Edward** | 1. Headless components (#135), with the three dialogs | 2 Jan | [4](#4-ux-checks) |
-| | 2. Review #222 (UX check 1, docs only), #224 and #225 | 2 Jan | [3](#3-open-prs-and-code) |
+| | 2. Review #222 (UX check 1, docs only), #224, #225 and the backend of #227 | 2 Jan | [3](#3-open-prs-and-code) |
 | | 3. Docker evidence for the event notices (#132), now in Staging | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 4. The 11 findings of UX check 1, number 1 first | 4 Jan | [4](#4-ux-checks) |
 | | 5. Small: the two CI points, the missing tests | 4 Jan | [3](#3-open-prs-and-code) |
 | **Nhật Anh** | 1. UX check 1 (#204): PR #222, and once more after #135 | 4 Jan | [4](#4-ux-checks) |
-| | 2. Review #135; help with the three dialogs | 2 Jan | [4](#4-ux-checks) |
+| | 2. Review #135 and the booking form of #227; help with the three dialogs | 2 Jan | [4](#4-ux-checks) |
 | | 3. Demo script (#206), with the Stripe test cards | 4 Jan | [7](#7-good-to-know) |
 | | 4. Design files, frontend (#208) | 4 Jan | [5](#5-design-files-and-documents) |
 | | 5. Docker evidence for the event reminder (#136), possible now that #192 is merged | 4 Jan | [6](#6-board-minutes-and-release) |
@@ -89,7 +88,7 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
   | A paid booking needs the `providerId` | We send it now (#225) | Question 9 |
   | Their ratings page hides options without `starGroup` ([Minh](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/131#issuecomment-8278713972)) | We send it now (#225) | Question 12 |
   | A room without a price is sent with `null` | We leave it out (#224) | Question 7 |
-  | **Their booking table needs the guest's name, and we never ask for one** | **Open.** If they can't leave it empty, we need a name field | Question 8 |
+  | Their booking table needs the guest's name | The booking form asks for it, and we send `guestName` (#227) | Question 8 |
   | A quote expires by the time we sent the order, not by `paidAt` | Nothing to do, we send `paidAt` | In the check list |
   | They expect us to offer only rooms that fit the guests | We only check rooms against guests | Question 11 |
   | Pictures are paths on their machine without Cloudinary | – | In the check list |
@@ -108,6 +107,8 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 - **#222, UX check 1 (Nhật Anh, #204):** Edward reviews it.
 - **#224, catalogue (Tài, #139):** a room without a price or a city that the database refuses no longer stops the whole answer. Edward reviews it.
 - **#225, fits Team 11's code (Tài, #139):** the four points of the table in part 2. Edward reviews it. After #224 or this one, the other may need `dev` merged in.
+- **#227, the guest's name (Tài, #139):** a new field in the booking form, a new column `booking_order.guest_name`, and `guestName` in `booking.create`. It contains #225, so
+  #225 goes first. Edward reviews the backend, Nhật Anh the form.
 
 **Code still to do**
 
@@ -155,7 +156,7 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 - **Design files, backend (#207, Tài):**
   - [Minh's five points](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/207#issuecomment-8251949461): how a payment is recovered without the webhook, how ratings are read and cached, names in two traces, details of events and live notices, old
-    labels and dates, and the PNG export. All 32 tables and 268 columns match.
+    labels and dates, and the PNG export. All 32 tables and 269 columns match.
   - On the sheets: the container and component sheets and the six traces still show 25 Dec (how to change them: [`m2_diagram/README.md`](diagram/m2_diagram/README.md) §5). Messages to the Provider Portal
     are saved in `kafka_request`, not `core_outbox`; the review check goes to `ReviewEligibilityService`; cancelling is `CancelService`; the Event module doesn't read the
     membership store.

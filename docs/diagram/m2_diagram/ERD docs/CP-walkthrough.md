@@ -124,6 +124,7 @@ When the year is over, an hourly job finds the row and tells her once: → **not
 **2. CP creates the order:** → **booking_order**, `status = DRAFT`, holding:
 - links to **customer**, `provider_id` (*pp_provider*), `room_id` (*pp_room*), `quote_id` (*pp_quote*, unique, so one quote serves one order), `discount_package_id` (*pp_discount_package*, when one applied)
 - dates, the property's time zone (from the quote), quantity, adults and children (the database checks rooms ≤ people)
+- `guest_name`: who checks in, as she typed it in the booking form
 - `membership_at_quote`
 - `subtotal_minor`, `discount_minor`, `total_minor` in USD cents (the database checks total = subtotal − discount)
 - `room_snapshot`: hotel name, room name and photos as they were at order time
