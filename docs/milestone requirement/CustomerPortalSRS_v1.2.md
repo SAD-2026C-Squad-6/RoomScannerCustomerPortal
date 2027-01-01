@@ -2,7 +2,7 @@
 
 > **Auto-converted from `CustomerPortalSRS_v1.2.pdf`** for AI/text access (14 pages). The PDF remains the source of truth; tables/layout are flattened to text here.
 >
-> **Changes since v1.0** (the old version is in `Old SRS/CustomerPortalSRS_v1.0.md`):
+> **Changes since v1.0** (the old version is in `docs/archive/old-srs/CustomerPortalSRS_v1.0.md`):
 > - **Bonus for Milestone 1** (extra marks when designed, no deduction when missing): escrow payment (CP-MONEY-U04), the 2-month favourited-event notification (CP-EVENT-U03), and full-text search (CP-SEARCH-M01). Team 12 designs CP-EVENT-U03 and CP-SEARCH-M01; escrow stays out of scope.
 > - No other requirement text changed.
 

@@ -13,12 +13,3 @@ export function lowestPricePerNight(provider) {
   if (prices.length === 0) return null
   return prices.reduce((lowest, price) => (price.amount < lowest.amount ? price : lowest))
 }
-
-export function initialsOf(name = '') {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join('')
-}

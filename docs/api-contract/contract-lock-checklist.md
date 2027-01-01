@@ -7,11 +7,12 @@ Tick each line when it is in the contract. Owner: Tài; reviewer: Minh.
 
 Files: External and Internal (`docs/api-contract/`; the old Endpoints copy is in the archive since 27 Dec), the CP–PP Agreement, Minh's Account-Profile addendum, the data dictionary, and the design docs #33, #34, #35.
 
-## Where we are (28 Dec)
+## Where we are (30 Dec)
 
 **Lock 1 (#70), lock 2 (#116) and the clean-up (#163) are merged since 27 Dec.** Team 11's Catalogue side answered on 28 Dec: the empty
-room list, ratings of several providers, and no REST are agreed and written in. **Left:** three answers of their Booking side
-(names in the quote, no REST for outcomes, every field in a refused review check), comparing their draft with ours, and the
+room list, ratings of several providers, and no REST are agreed and written in. On 30 Dec their Booking side agreed to no REST too.
+**Left:** three answers of their Booking side (names in the quote, every field in a refused review check, every field of the
+booking and payout messages), comparing their draft with ours, and the
 last copy to `SharedDocumentation` (the first one is from 29 Dec). The rest of this part is the state of 23 Dec:
 
 - **Lock 1 is done and pushed** (`33be57c` on PR #70); the reply to Minh is posted. Waiting for Minh's approval.

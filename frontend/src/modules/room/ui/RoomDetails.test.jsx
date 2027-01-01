@@ -57,6 +57,21 @@ describe('RoomDetails', () => {
     expect(screen.getByAltText('Single/Twin Bed, photo 2 of 3').src).toBe(second.querySelector('img').src)
   })
 
+  it("says so when a photo can't be loaded, and still shows the others", async () => {
+    renderRoom('mock-hv-twin')
+    fireEvent.error(await screen.findByAltText('Single/Twin Bed, photo 1 of 3'))
+    expect(screen.getByText("This photo can't be loaded")).toBeTruthy()
+    expect(screen.queryByAltText('Single/Twin Bed, photo 1 of 3')).toBeNull()
+
+    const second = screen.getByRole('button', { name: 'Show photo 2' })
+    fireEvent.click(second)
+    expect(screen.getByAltText('Single/Twin Bed, photo 2 of 3')).toBeTruthy()
+    expect(screen.queryByText("This photo can't be loaded")).toBeNull()
+
+    fireEvent.error(second.querySelector('img')) // the small one: an empty box, the button stays
+    expect(second.querySelector('img')).toBeNull()
+  })
+
   it('has no small photos for a single photo, and says when there are none', async () => {
     const query = SEARCH.replace('AU-SYD', 'VN-HCM')
     renderRoom('mock-mai-house-1', { providerId: 'mock-mai-house', query })
