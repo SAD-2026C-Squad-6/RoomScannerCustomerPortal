@@ -66,7 +66,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /** The whole app with Kafka switched on, asking a small pretend Provider Portal over a real broker. */
 @Testcontainers
-@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka"})
+@SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka", "cp.search.city-fetch=false"})
 @Import({TestcontainersConfiguration.class, KafkaPartnerClientTest.PretendPp.class})
 class KafkaPartnerClientTest {
 
@@ -428,7 +428,9 @@ class KafkaPartnerClientTest {
                 {"providerName":"Hung Temple Hotel","roomName":"Garden Double","roomType":"DOUBLE",
                  "images":["https://x/r12.jpg"]}"""));
         assertThat(pp.received).extracting(sent -> json.readTree(sent.value()).path("operation").asString())
-                .containsExactly("booking.quote.create", "catalogue.search", "catalogue.search", "catalogue.provider.get");
+                .startsWith("booking.quote.create").endsWith("catalogue.provider.get")
+                // The quote only gives the time zone, so every Vietnamese city is searched. Viet Tri is the last by name.
+                .filteredOn("catalogue.search"::equals).hasSize(10);
     }
 
     @Test

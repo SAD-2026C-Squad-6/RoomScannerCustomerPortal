@@ -50,6 +50,11 @@ class StubPartnerClientTest {
     }
 
     @Test
+    void aCityWithoutStaysIsEmptyAndNotAnError() {
+        assertThat(names(query("VN-HAN", null, List.of(), 20, null))).isEmpty();
+    }
+
+    @Test
     void roomFiltersKeepAnyMatchAndPutTheBestScoreFirst() {
         // Saigon River matches "single" and "wifi" (2 points), Ben Thanh only "wifi" (1 point).
         assertThat(names(query("VN-HCM", "single bed free wifi", List.of(), 20, null)))

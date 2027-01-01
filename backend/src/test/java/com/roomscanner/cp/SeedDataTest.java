@@ -25,7 +25,7 @@ class SeedDataTest {
     private static final Map<String, Integer> EXPECTED_ROWS = Map.ofEntries(
             entry("country", 249),
             entry("currency", 3),
-            entry("city", 4),
+            entry("city", 20),
             entry("account", 8),
             entry("customer", 7),
             entry("sso_identity", 1),

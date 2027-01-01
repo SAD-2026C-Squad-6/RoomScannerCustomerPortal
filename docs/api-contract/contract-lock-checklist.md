@@ -24,7 +24,8 @@ last copy to `SharedDocumentation` (the first one is from 29 Dec). The rest of t
 
 **Decided by Tài, 23 Dec** (all as recommended):
 1. `cancellationStatus` in 7f too, and #114 fixed (done).
-2. `GET /cities`: CP keeps its own copy, synced from PP over Kafka later; the contract says so.
+2. `GET /cities`: CP keeps its own copy, synced from PP over Kafka later; the contract says so. **Settled 30 Dec:** Team 11's
+   20 cities are in our migrations, and the backend fetches their list once at every start (PR #217).
 3. Search: one code for "fix your input": CP answers `400 VALIDATION_FAILED` also when PP says `INVALID_REQUEST`
    (small change in #110, Nhật Anh).
 4. `GET /events/favorites` keeps listing cancelled and ended events with their status; written down.

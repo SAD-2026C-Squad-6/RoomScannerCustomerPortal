@@ -46,7 +46,7 @@ In the `dev` profile, Flyway also loads the test data in
 [src/main/resources/db/seed/core/](src/main/resources/db/seed/core/): accounts, bookings, events, notifications.
 The `test-data` profile loads the same data without the rest of `dev`, for the joint test and the demo
 ([the full setup](../docs/setup/full-stack.md)). Any other profile loads only the tables and the lists that every profile needs: countries, currencies and cities
-(migration `V202612181500__reference_data.sql`).
+(migrations `V202612181500__reference_data.sql` and `V202612301200__city_list.sql`).
 
 ```bash
 SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
@@ -63,6 +63,9 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
   ([seed/review-shard/](src/main/resources/db/seed/review-shard/)). How to start it: [reviews setup](../docs/setup/reviews.md).
 - **Changing a seed file:** give every row a fixed id and end every `INSERT` with `ON CONFLICT DO NOTHING`. Then change the
   numbers in `SeedDataTest` too (`ReviewSeedTest` for the reviews).
+- **Cities with the real partner** (`CP_PARTNER_CLIENT=kafka`): the backend also asks PP for its list once at every start, and
+  takes over new cities, names and time zones. See the result in the log: look for `CityListFetch`. Without an answer it
+  tries 5 times in about 5 minutes and keeps our copy.
 - **Adding a country, currency or city:** write a new migration. Never change `V202612181500__reference_data.sql`: Flyway
   refuses to start on a database where an applied migration has changed.
 

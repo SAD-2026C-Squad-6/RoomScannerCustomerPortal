@@ -321,7 +321,7 @@ Turn on with `VITE_USE_MOCKS=true`. To see each state:
 |---|---|---|
 | Search in Ho Chi Minh City, no filters | 24 providers in two pages: 20 and 4 | Results, next page |
 | Search in Brisbane | `providers: []` | Empty |
-| Open `/search?cityId=VN-VTR` | 1 provider in Viet Tri City | Link of an event notification |
+| Open `/search?cityId=VN-VTR` | 1 provider in Viet Tri | Link of an event notification |
 | Search for `timeout` | `504 PARTNER_TIMEOUT` | Partner unavailable |
 | Open **Harborview Hostel** (Sydney) | Two rooms, 128 reviews | Provider page, next reviews |
 | Tick Kitchen, then open **Mai House** (Ho Chi Minh City) | Only the double room | Filtered, **Show all rooms** |

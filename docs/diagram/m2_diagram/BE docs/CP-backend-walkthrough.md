@@ -42,8 +42,8 @@ How to read it:
 
 - **Countries, currencies, rating categories and feedback options** are loaded at setup (Flyway migrations and seed data). Rating categories and feedback options are copied onto both **review shards**, so a review never needs the core database to check them.
 - **Cities:**
-  1. The **Search module** asks PP for its city list: **Search → Partner client → Message broker → Provider Portal**, `catalogue.cities.list` · Kafka.
-  2. Search keeps the copy in `city`, with each city's time zone.
+  1. PP owns the list. Our migrations load its 20 cities into `city`, with each city's time zone, so there is a list from the first start.
+  2. Each time the backend starts, the **Search module** asks PP for the current list: **Search → Partner client → Message broker → Provider Portal**, `catalogue.cities.list` · Kafka. New cities, names and time zones go into `city`; nothing is deleted.
   3. `GET /cities` (**RH → Search**) serves this copy. Events, search and the reminder time all use the same city IDs.
 
 ---

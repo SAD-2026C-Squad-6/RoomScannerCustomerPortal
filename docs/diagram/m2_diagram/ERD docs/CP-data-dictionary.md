@@ -247,8 +247,8 @@ The definitions follow the [CP contracts](../../../api-contract/README.md) and t
 **Rules:** `minor_unit_exponent BETWEEN 0 AND 3`
 
 #### <a id="tbl-city"></a>`city`
-*Core DB* — Copy of Provider Portal's city list (PP GET /cities, decision B1); PP owns it because providers add branches in new cities. The same city_id is used by events, search and PP branches.  
-**Requirements:** CP-EVENT-S01, M02; CP-SEARCH-S01; PP-ROOM-S01; contract §4 (GET /cities → PP), §5b
+*Core DB* — Copy of Provider Portal's city list (20 cities, decision B1), loaded by our migrations and fetched from PP at every start of the backend; PP owns it because providers add branches in new cities. The same city_id is used by events, search and PP branches.  
+**Requirements:** CP-EVENT-S01, M02; CP-SEARCH-S01; PP-ROOM-S01; contract §4 (`catalogue.cities.list`), §5b
 
 | Column | Type | Key | Null | Notes |
 |---|---|---|---|---|
@@ -1123,7 +1123,7 @@ Shared decisions agreed between Team 12 and Team 11 on 2026-11-27, with later ch
 - **No escrow** on either side (A1). The payment tables stay Medium: `payment_attempt` + `return_payout`.
 - **Rejected after payment** (A4): `return_payout.booking_ref` stays nullable (R26).
 - **Event timing** (B3): CP owns `event_favorite.notify_at`; PP publishes when CP sends `event.favorited`.
-- **City list** (B1): PP owns it; `city` is CP's synced copy.
+- **City list** (B1): PP owns it; `city` is CP's copy, loaded by our migrations and fetched from PP at every start.
 - **Naming** (A9): camelCase on the wire, snake_case in the database; `kafka_request.operation` added for the per-portal topics.
 - **Cancellation window** (A8): before the first stay day — a service rule, no table change.
 - **PMS (their R19)** (B11): skipped; PP mocks the data.

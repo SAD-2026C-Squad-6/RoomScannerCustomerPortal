@@ -47,7 +47,7 @@ class CpBackendApplicationTests {
         // No profile, as in Docker: the migrations run, the seed files (#30) don't.
         assertThat(count("country")).isEqualTo(249);
         assertThat(count("currency")).isEqualTo(3);
-        assertThat(count("city")).isEqualTo(4);
+        assertThat(count("city")).isEqualTo(20);
         for (String table : List.of("account", "premium_subscription", "regional_event", "booking_order", "notification")) {
             assertThat(count(table)).as(table).isZero();
         }
