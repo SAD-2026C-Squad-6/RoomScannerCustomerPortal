@@ -137,7 +137,7 @@ class BookingMessages {
     /** Stops asking about one request whose last send got no answer either. False when there is none (left). */
     @Transactional
     public boolean giveUpOne() {
-        Optional<SavedRequest> unanswered = requests.giveUpKept();
+        Optional<SavedRequest> unanswered = requests.giveUpKept(CREATE, CANCEL);
         unanswered.ifPresent(request -> {
             UUID order = UUID.fromString(request.key());
             if (CANCEL.equals(request.operation())) {

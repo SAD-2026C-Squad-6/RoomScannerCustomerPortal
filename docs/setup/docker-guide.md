@@ -377,7 +377,7 @@ curl http://127.0.0.1:8099/fake/state           # the modes and what it has save
   `slow` (7 s, past CP's 5 s wait), `silent`, `drop-first` (answers only the resend) or `lose-first-reply`;
   also `replyTwice=true` and `emptyResults=on`. At start-up: `FAKE_PP_REPLY` and friends in `infra/.env`.
 - **CP reads outcomes and return payouts once PR #152 is merged.** Until then a paid booking keeps waiting for approval, and
-  the fake keeps sending. `event.notification` is read with #132.
+  the fake keeps sending. `event.notification` is read since #132: a due favourite (Premium customer) gets its notice a few seconds later.
 - **What it sends by itself (#119):** 10 s after `booking.create` the receptionist confirms (`booking.outcome`,
   version 2). With `?receptionist=reject` it cancels instead, and the return payout follows on `payout.status`
   (PENDING, then SUCCEEDED 5 s later; `?payout=fail` makes it FAILED). A customer's cancel and a refused paid order

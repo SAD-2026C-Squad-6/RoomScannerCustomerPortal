@@ -112,18 +112,47 @@ class SavedRequestsTest {
             assertThat(requests.takeDue()).as("not due yet").isEmpty();
             makeDue(id);
         }
-        assertThat(requests.giveUpKept()).as("send 5 of 64").isEmpty();
+        assertThat(requests.giveUpKept(BookingMessages.CREATE)).as("send 5 of 64").isEmpty();
 
         sentTimes(id, 63);
         assertThat(requests.takeDue()).as("send 64").isPresent();
         requests.sent(id);
-        assertThat(requests.giveUpKept()).as("the last send waits a minute too").isEmpty();
+        assertThat(requests.giveUpKept(BookingMessages.CREATE)).as("the last send waits a minute too").isEmpty();
         makeDue(id);
         assertThat(requests.takeDue()).as("no send 65").isEmpty();
         assertThat(requests.giveUp()).as("questions only").isEmpty();
-        assertThat(requests.giveUpKept()).hasValueSatisfying(it -> assertThat(it.key()).isEqualTo("order-1"));
+        assertThat(requests.giveUpKept(BookingMessages.CREATE)).hasValueSatisfying(it -> assertThat(it.key()).isEqualTo("order-1"));
         assertThat(status(id)).isEqualTo("FAILED");
-        assertThat(requests.giveUpKept()).isEmpty();
+        assertThat(requests.giveUpKept(BookingMessages.CREATE)).isEmpty();
+    }
+
+    /** event.favorited (#132): kept for an hour like a booking, sent under its eventId, answered by the favourite. */
+    @Test
+    void anEventRequestGoesOutUnderItsEventIdAndIsKeptForAnHour() {
+        UUID id = UUID.randomUUID();
+        SavedRequest first = requests.saveKeptForSending(id, EventMessages.FAVORITED, "EVENT_FAVORITE", "fav-1/3",
+                "{\"operation\":\"event.favorited\",\"data\":{\"eventId\":\"event-9\",\"cityId\":\"VN-VTR\"}}");
+        assertThat(first.key()).as("the Kafka key of contract 5c").isEqualTo("event-9");
+        assertThat(secondsToNextStep(id)).as("counted as the first send").isEqualTo(6);
+
+        makeDue(id);
+        assertThat(requests.takeDue()).contains(first);
+        sentTimes(id, 64);
+        makeDue(id);
+        assertThat(requests.giveUp()).as("not a question").isEmpty();
+        assertThat(requests.giveUpKept(BookingMessages.CREATE)).as("not a booking").isEmpty();
+        assertThat(requests.giveUpKept(EventMessages.FAVORITED))
+                .hasValueSatisfying(it -> assertThat(it.key()).isEqualTo("fav-1/3"));
+        assertThat(requests.answerKept(id, EventMessages.FAVORITED)).as("a late answer still counts").contains("fav-1/3");
+    }
+
+    @Test
+    void anEventRequestTheBrokerDidNotTakeIsForgotten() {
+        UUID id = UUID.randomUUID();
+        requests.saveKeptForSending(id, EventMessages.FAVORITED, "EVENT_FAVORITE", "fav-1/3",
+                "{\"data\":{\"eventId\":\"event-9\"}}");
+        requests.forget(id);
+        assertThat(jdbc.sql("SELECT count(*) FROM kafka_request").query(Long.class).single()).isZero();
     }
 
     /** The backend stopped between taking the last send and doing it: after the restart it is still to be sent. */
@@ -137,12 +166,12 @@ class SavedRequestsTest {
 
         makeDue(id);
 
-        assertThat(requests.giveUpKept()).as("send 64 was never made").isEmpty();
+        assertThat(requests.giveUpKept(BookingMessages.CREATE)).as("send 64 was never made").isEmpty();
         assertThat(requests.takeDue()).as("the same message, with the same ids").contains(taken);
         requests.sent(id);
         makeDue(id);
         assertThat(requests.takeDue()).isEmpty();
-        assertThat(requests.giveUpKept()).isPresent();
+        assertThat(requests.giveUpKept(BookingMessages.CREATE)).isPresent();
     }
 
     @Test
@@ -198,7 +227,7 @@ class SavedRequestsTest {
         UUID late = saveBooking("order-2");
         sentTimes(late, 64);
         makeDue(late);
-        assertThat(requests.giveUpKept()).isPresent();
+        assertThat(requests.giveUpKept(BookingMessages.CREATE)).isPresent();
         assertThat(requests.answerKept(late, "booking.create")).contains("order-2");
         assertThat(status(late)).isEqualTo("REPLIED");
     }
@@ -217,7 +246,7 @@ class SavedRequestsTest {
 
         sentTimes(id, 64);
         makeDue(id);
-        assertThat(requests.giveUpKept()).hasValueSatisfying(it ->
+        assertThat(requests.giveUpKept(BookingMessages.CANCEL)).hasValueSatisfying(it ->
                 assertThat(it.operation()).isEqualTo("booking.cancel"));
         assertThat(requests.firstAnswerKept(id, "booking.create")).as("another operation").isEmpty();
         assertThat(requests.firstAnswerKept(id, "booking.cancel")).as("a late answer").contains("order-1");

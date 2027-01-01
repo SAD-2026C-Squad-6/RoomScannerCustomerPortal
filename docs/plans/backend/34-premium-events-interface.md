@@ -369,7 +369,9 @@ interface EventFavoritedSender {
 - `notified_at` means: Kafka has stored our request. PP's answer, and with it the notice, comes later.
 - `markNotified` does nothing when an edit cleared the claim during the sending, so the reminder for the new time still
   goes out.
-- Without a sender (before #132) the job claims nothing and the reminders wait.
+- Without a sender (Kafka off) the job claims nothing and the reminders wait. The sender is `EventMessages` (#132):
+  it saves the request in `kafka_request` (kept, sent again for about an hour), waits for the broker and closes the
+  request when PP's `event.notification` comes on `cp.events`, which it hands to `NotificationApi.notifyEventSuggestion`.
 - A customer whose Premium has ended gets no reminder. The favourite stays unsent, so it goes out if they buy Premium
   again before the event is over. Until then the job claims it again every 5 minutes, on purpose.
 - `cp.events.reminders=false` switches the job off.

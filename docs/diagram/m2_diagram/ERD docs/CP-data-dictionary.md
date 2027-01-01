@@ -905,12 +905,12 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `topic` | `text` |  |  | e.g. 'pp.requests' |
 | `reply_topic` | `text` |  |  | e.g. 'pp.responses' |
 | `operation` | `text` |  |  | e.g. 'booking.create' (one request channel per portal; this says what was asked) |
-| `aggregate_type` | `text` |  |  | 'CATALOGUE' | 'QUOTE' | 'BOOKING' | 'BOOKING_ORDER'; 'EVENT_FAVORITE' comes with #132 |
-| `aggregate_key` | `text` |  |  | For EVENT_FAVORITE, persist `<favorite UUID>:<scheduled_event_version>` with the request before sending. On reply resolve by correlationId and compare both original values. Keep this key out of the PP payload. |
+| `aggregate_type` | `text` |  |  | 'CATALOGUE' | 'QUOTE' | 'BOOKING' | 'BOOKING_ORDER'; 'EVENT_FAVORITE' (#132: `aggregate_key` = favourite ID / event version) |
+| `aggregate_key` | `text` |  |  | For EVENT_FAVORITE, persist `<favorite UUID>/<scheduled_event_version>` with the request before sending. On reply resolve by correlationId and compare both original values. Keep this key out of the PP payload. |
 | `payload` | `jsonb` |  |  | the whole message as sent, with its `messageId` |
 | `status` | `text` |  |  | 'PENDING' (default) | 'REPLIED' | 'FAILED' |
 | `attempt_count` | `integer` |  |  | default 0 |
-| `next_retry_at` | `timestamptz` |  | yes | 5 s wait, then resends after 1 s / 3 s / 9 s; bookings (and cancellations with PR #152, event requests with #132) then every 60 s for up to an hour |
+| `next_retry_at` | `timestamptz` |  | yes | 5 s wait, then resends after 1 s / 3 s / 9 s; bookings (and cancellations with PR #152, event requests since #132) then every 60 s for up to an hour |
 | `last_sent_at` | `timestamptz` |  | yes |  |
 | `replied_at` | `timestamptz` |  | yes |  |
 | `last_error` | `text` |  | yes |  |

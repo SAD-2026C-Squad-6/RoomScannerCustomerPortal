@@ -104,11 +104,11 @@ When the year is over, an hourly job finds the row and tells her once: → **not
 - → **event_favorite**: her **customer** ID, the **regional_event** ID, and `notify_at`: "now" if the event is ongoing or the 2-month mark has passed, otherwise 00:00 city time on the day before the 2-month mark (start date − 2 calendar months − 1 day, so 12 April → 11 February as in the SRS example). Also `scheduled_event_version`, the event version that date was calculated from.
 - If the admin later moves the date, unsent favourites get a new `notify_at` and `scheduled_event_version`.
 
-**When notify_at arrives** (steps 1 and 2 are built; the rest comes with #132)**:**
+**When notify_at arrives** (steps 1–3 and the answer of step 4 are built: #136 and #132)**:**
 1. A scheduler finds the favourite (not yet sent, time has come) and claims it for 5 minutes (→ **event_favorite** `claimed_until`), so no second scheduler sends it too.
 2. CP checks that Liv is still Premium, still has the favourite, and that the event is still published with the same version.
 3. CP sends `event.favorited` to PP (→ **kafka_request**, operation `event.favorited`, with the favourite and the event version in `aggregate_key`) asking for the two top-rated hotels in Viet Tri. Once Kafka has stored it, **event_favorite** gets `notified_at`, so it isn't sent again.
-4. PP publishes `event.notification` on CP's event topic (`cp.events`). It first lands in → **inbox_message**, which records each PP message once. A repeated message ID is ignored.
+4. PP publishes `event.notification` on CP's event topic (`cp.events`). CP finds its request by the `correlationId` (→ **kafka_request**, now `REPLIED`); the favourite and the version come from its `aggregate_key`. While PP is silent, the same message is sent again for about an hour. A repeated answer finds the notice already there (its dedupe key is the favourite and the event version), so Liv gets one.
 5. → **notification**, `kind = EVENT`, linked to the **regional_event**, with `favorite_instance_id` pointing to the **event_favorite**.
 6. → **notification_suggestion**: two rows (rank 1 and 2), each with a hotel's `provider_id` (→ *pp_provider*), name, logo, rating, nightly price in USD, and the name and type of the room that price is for (`room_name`, `room_type`).
 7. → **core_outbox**: the live push to her browser, delivered after the transaction is saved.
