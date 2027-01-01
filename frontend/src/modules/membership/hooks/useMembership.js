@@ -9,11 +9,12 @@ let latestSaved = 0
 // Asks for the membership and writes it to Shared state. The Membership module is its only writer (FE-M03).
 // Several parts of the page ask at the same time. An answer is not saved when a newer one is already in, or when the
 // customer signed out or changed account meanwhile. If the call fails, it throws and nothing changes.
-export async function readMembership() {
+// signal (optional): once it is aborted, the answer is too late and is not saved.
+export async function readMembership(signal) {
   const mine = ++latestAsked
   const { generation } = useAuthStore.getState()
   const membership = await membershipService.getMine()
-  if (mine > latestSaved && useAuthStore.getState().generation === generation) {
+  if (!signal?.aborted && mine > latestSaved && useAuthStore.getState().generation === generation) {
     latestSaved = mine
     const { membershipTier, activeTo } = membership
     useMembershipStore.getState().setMembership({ isPremium: membershipTier === 'PREMIUM', premiumEndsAt: activeTo })

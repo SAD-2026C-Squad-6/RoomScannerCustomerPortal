@@ -3,18 +3,21 @@ import { connectNotificationSocket } from '../../../shared/socket/socketClient'
 import { useAuthStore, useSession } from '../../../shared/state/authStore'
 import { useMembershipStore } from '../../../shared/state/membershipStore'
 import { useNotificationStore } from '../../../shared/state/notificationStore'
-import { checkMembership, hideEvents, maySee } from './eventAccess'
-import { loadPage, noticesToShow } from './loadPage'
+import { checkMembership, hideEvents, isCheckingMembership, maySee } from './eventAccess'
+import { loadPage, noticesToShow, renewIfOld } from './loadPage'
 import { onReturn } from './onReturn'
 import { refreshUnreadCount } from './refreshUnreadCount'
 
 // Hook layer (FE-L03): live notices for a signed-in customer (Internal contract §9a.1). Use it once, in the layout.
 // It keeps the connection open, puts each new notice in the store, and gives back the ones to show as a toast.
-//   onSync()  reads the membership again and gives back whether that worked. Called after connecting and on return to
-//             the page. Must be the same function on every render: a new one would open a new connection.
+//   onSync(signal)  reads the membership again and gives back whether that worked. Once the signal is aborted, it must
+//                   not save its answer. Called after connecting, on return to the page, and every 60 seconds
+//                   while Premium is active. Must be the same function on every render: a new one would open a new
+//                   connection.
 
 const MOST_TOASTS = 3
 const MOST_HELD = 100 // the server's queue is as long; anything older is in the inbox
+const CHECK_EVERY = 60_000 // the membership, in ms
 
 export function useLiveNotifications({ onSync }) {
   const { isSignedIn, role } = useSession()
@@ -41,8 +44,13 @@ export function useLiveNotifications({ onSync }) {
 
     const show = (notification) => {
       if (!maySee(notification)) return
-      useNotificationStore.getState().addPushed(notification) // the bell goes up at once
-      if (shown.has(notification.notificationId)) return
+      const { addPushed, merge } = useNotificationStore.getState()
+      // Sent a second time: it is in the list, but the bell doesn't count it again.
+      if (shown.has(notification.notificationId)) {
+        merge([notification])
+        return
+      }
+      addPushed(notification) // the bell goes up at once
       shown.add(notification.notificationId)
       setToasts((current) => [notification, ...current].slice(0, MOST_TOASTS))
     }
@@ -70,7 +78,22 @@ export function useLiveNotifications({ onSync }) {
       held = null
       waiting.forEach(show)
       if (waiting.length > 0) refreshUnreadCount()
+      // Only the event notices can still be missing: the live notices above don't wait for them.
+      const newest = page && (await renewIfOld(page, loadPage).catch(() => page))
+      if (newest === page || !isCurrent() || mine !== latestLoad) return
+      useNotificationStore.getState().merge(noticesToShow(newest))
     }
+
+    // Premium can end while the page stays open. Only the membership is read, not the inbox, and a slow inbox doesn't
+    // hold it back. When it says that Premium has ended, stopWatchingPremium below takes the event notices away. After a
+    // failed check the timer pauses, so it never asks a busy service again and again: the next check comes after
+    // connecting, on return to the page, or from the inbox.
+    const checkPremium = () => {
+      const { isMembershipKnown } = useNotificationStore.getState()
+      if (!isMembershipKnown || !useMembershipStore.getState().isPremium) return
+      if (document.visibilityState === 'visible' && !isCheckingMembership()) checkMembership(onSync)
+    }
+    const timer = setInterval(checkPremium, CHECK_EVERY)
 
     const close = connectNotificationSocket({
       onReady: () => {
@@ -78,6 +101,10 @@ export function useLiveNotifications({ onSync }) {
         refreshUnreadCount()
       },
       onNotification: handleNotification,
+      // Without a token the membership can't be checked, so this counts as a failed check. It also pauses the timer.
+      onPause: () => {
+        if (isCurrent()) checkMembership(async () => false)
+      },
     })
 
     // The bell asks for its number by itself then (useUnreadCount).
@@ -92,6 +119,7 @@ export function useLiveNotifications({ onSync }) {
     return () => {
       isOver = true
       close()
+      clearInterval(timer)
       stopWatchingReturn()
       stopWatchingPremium()
       stopWatchingEvents()

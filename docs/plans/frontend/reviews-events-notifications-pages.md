@@ -303,7 +303,7 @@ with each **Mark as read**. After both, the page also asks for the exact number.
 one never raises the number again.
 
 The bell asks for it after sign in, when the inbox opens, and when the customer comes back to the page (§5.3). If the
-call fails, the bell keeps the number it had.
+call fails, the bell keeps the number it had. After a failed membership check it waits until a check works (§5.3).
 
 ### 5.3 Live messages (`useLiveNotifications`, contract 9a.1)
 
@@ -326,18 +326,26 @@ notice arrives late.
 
 **Event notices need a confirmed Premium.** They are only added and shown when the last membership check worked and says
 Premium. This is checked when a notice goes into the list, not when it arrives. When several membership answers are on
-their way, an older one never replaces a newer one.
-- The check runs after connecting, on return to the page, and each time the inbox loads its first page.
+their way, an older one never replaces a newer one. When a newer check has failed, the answer of an older one isn't saved
+either, so the header doesn't change.
+- The check runs after connecting, on return to the page, each time the inbox loads its first page, and every 60 seconds
+  while Premium is active and the tab is visible.
 - When Premium ends or a check fails, the event notices that still wait are thrown away too, also if Premium starts again
   before the list is in. A fresh list can bring them back.
 - A list that was asked for before that moment never brings them back, also when it waited for the membership answer. This
   is checked when the list goes into the store. Event notices from a newer list stay.
+- If a newer check has said Premium again by then, the live connection asks for its list once more, so the event notices
+  aren't missing. Live notices don't wait for it. The timer itself never asks for the list.
+- An open inbox tab is loaded once more, from its first page, in two cases: a check works again after a failed one, with or
+  without Premium, or Premium starts while the checks work. This also counts while the tab is still loading: the answer
+  that is on its way is dropped then. The same goes for an older page: **Load more** brings it.
 
 **The toast** shows the label, title, text and link. An event toast also shows the hotels with their rating.
 - It closes after 8 s, with **Close**, or when its link is followed. It stays while the mouse or the keyboard focus is on
   it; after that, the 8 s start again.
 - At most 3 show at once, on a phone only the newest.
-- Each notice gives one toast. Notices missed while offline are in the list, without a toast.
+- Each notice gives one toast. If the server sends it a second time, the bell doesn't go up again. Notices missed while
+  offline are in the list, without a toast.
 
 | When | Then |
 |---|---|
@@ -346,11 +354,12 @@ their way, an older one never replaces a newer one.
 | The connection lived for 60 s after `auth.ok` | The next wait starts at 1 s again, and the token may be renewed again |
 | The customer comes back to the page: the tab is shown again, or the window gets the focus (two windows side by side) | Reload the newest notices, the unread number and the membership. Switching tabs fires both events: they count as one return |
 | A booking notice comes in, live or with a reload | My bookings loads again. Open booking details load again when the notice is about that booking |
-| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. Only a request that the customer sends by hand (**Try again**, **Save**) may ask the busy service again, after `429` once `Retry-After` is over; the live connection itself never does (`refreshNow` in `session.js`, for all requests) |
+| Every 60 s, while the tab is visible and the customer has Premium | Check only the membership, not the list. A list that is still loading doesn't hold the check back; only a membership check that is still running does. A check without an answer after 10 s has failed, and a later answer is ignored and not saved, so the header and the bell stay as they are. After a failed check this pauses until a check works again: after connecting, on return to the page, or when the inbox opens |
+| Closed with `4401` (token expired or not valid) | Get a new token **once** and connect again. If another request already renewed it, use that one. If the service is busy (`429`, `503`), never ask again by ourselves (contract §2): wait until another request gets a new token, then connect. Only a request that the customer sends by hand (**Try again**, **Save**) may ask the busy service again, after `429` once `Retry-After` is over; the live connection itself never does (`refreshNow` in `session.js`, for all requests). Until then the membership can't be checked, so it counts as a failed check |
 | `4401` again before the 60 s | Stop until the next sign in or page load. The inbox and the bell still work |
 | Closed with `4403` (wrong role), `1008` or `1009` (message not allowed) | Stop |
 | Premium ended | Take the event notices, the event toasts and the old unread number away, and ask for the unread number |
-| The membership check failed | Take the same away, but don't ask for the unread number: it would still count the event notices that were just taken away. An unread number that was asked for before that moment is dropped too. The event notices come back with the next check that works, the number the next time the bell asks (§5.2) |
+| The membership check failed | Take the same away, but don't ask for the unread number until a check works: it would still count the hidden event notices. An unread number that was asked for before that moment is dropped too. A new booking notice still shows and adds 1 to the bell. Until a check works, the bell counts only these new notices: reading an older one doesn't lower it. That number stays, also when another check fails or Premium ends before a check works again. The event notices and the number come back with the next check that works; an open inbox tab is then loaded once more, from its first page |
 | Sign out, or another account | Close the socket and the toasts, clear the store, ignore late answers from the old session. An open inbox starts again from the first page of the new customer |
 
 **Safety:** comments, event texts and notices come from users or partners. They are shown as plain text, never as HTML
@@ -396,7 +405,7 @@ Tests: `reviews.test.js`, `events.test.js` and `notifications.test.js` check the
 - **Membership after `403 PREMIUM_REQUIRED`:** reload it, then show the upgrade message (PR #57).
 - **Live notices:** wait for `auth.ok`, then load the list and merge (PR #51).
 - **No reload of the list every 60 seconds** in the first version: it reloads on reconnect and on return to the page.
-  Checking only the *membership* every 60 seconds (contract 9a.1) is not built. *Open with Kiếm Minh.*
+  Only the *membership* is checked every 60 seconds, for Premium customers (contract §9a.1; card #130, 27 Dec).
 
 **Differences from the wireframe or the team notes**
 - **Wireframe fixes carried to Milestone 2** (review on card #20), all included here:

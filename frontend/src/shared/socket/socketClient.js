@@ -7,6 +7,7 @@ import { useAuthStore } from '../state/authStore'
 //
 //   onReady()                    the server accepted the token; again after every reconnect
 //   onNotification(notification)  a new notice
+//   onPause()                    no valid token, and the service for a new one is busy: waits for one, then onReady() again
 // Gives back a function that closes the connection for good.
 
 const LONGEST_WAIT_MS = 30_000
@@ -34,7 +35,7 @@ function readMessage(data) {
   }
 }
 
-export function connectNotificationSocket({ onReady, onNotification }) {
+export function connectNotificationSocket({ onReady, onNotification, onPause }) {
   const { generation } = useAuthStore.getState() // the session this connection is for
   let socket = null
   let sentToken = null
@@ -98,7 +99,9 @@ export function connectNotificationSocket({ onReady, onNotification }) {
     } catch {
       // The session has ended: refreshOnce signed the customer out, and the caller closes this connection.
       // Or the service is busy (429, 503): the session is kept, but we never ask again by ourselves (contract §2).
-      if (!isClosedByUs) openWithNextToken()
+      if (isClosedByUs) return
+      openWithNextToken()
+      onPause()
     }
   }
 
