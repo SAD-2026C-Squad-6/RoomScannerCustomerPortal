@@ -173,7 +173,7 @@ questions file and our replies are in `docs/archive/team11/`. The question numbe
     - The names in the quote don't block it any more: without them CP reads them from Team 11's search and room list (PR #176, merged 28 Dec).
 - [x] **Tài, done 27 Dec:** Team 11 has the agreements note, the payment replies and the booking list.
 - [x] **Tài, 30 Dec:** the six payment points are in part 5 of `docs/team11-agreements.md`, and the payment replies are in `docs/archive/team11/`.
-- [ ] **Tài, more files for the archive later:** `team11-test-bookings.md` after the joint test; `contract-lock-checklist.md` after Fri 1 Jan; `docs/diagram/m1_diagram/` after #192 merges
+- [ ] **Tài, more files for the archive later:** `team11-test-bookings.md` after the joint test; `docs/diagram/m1_diagram/` after #192 merges
   (many documents link to it); `79-pr2-stripe-plan.md` and `117-pr3-booking-command-plan.md` after the code freeze (the README and a code comment link to them).
 - [x] **Tài, 28 Dec (PR #66):** `37-kafka-topics-freeze.md` links the agreements note, no longer the old questions file.
 
@@ -213,9 +213,9 @@ line extended (13 Dec paging, the open list).
   notification examples). Then Minh approves.
 - [x] **Tài, done 29 Dec (`cdfaca2` in SharedDocumentation; again after #152):** copy `README.md`, `Team12_API_Shared_Rules.md`, `Team12_API_Contract_External.md`, `…_Internal.md` and
   `CP-PP-Agreement.md` into `SharedDocumentation/API Contract/Team12/`, and take the old Endpoints copy and agreement notes out there.
-- [ ] **Full checklist for lock 1 and lock 2 (recheck of 22 Dec):** `docs/api-contract/contract-lock-checklist.md`.
-  Every gap found there (Minh's #70 points, Team 11's answers, built code the contract doesn't describe, open
-  markers) is ticked off in that file.
+- [x] **Full checklist for lock 1 and lock 2 (recheck of 22 Dec), finished and removed 1 Jan (Tài):** the last two code points
+  (`cancellationStatus` on a booking notice, and the "cancellation refused" notice) came with #152. One point is left and is now in
+  "Ask Team 11 for their current contract" below: compare it with ours. The old file is in the Git history: `git show 42e3a0db:docs/api-contract/contract-lock-checklist.md`.
 - [ ] **Lock 2 (Tài + Minh):** when Team 11 answers, add their answers (the `event.notification` reply, topic permissions,
   duplicate and retry rules from #37, rating proposals, base URLs), then freeze. Nothing new after that except a Team 11
   answer.
@@ -274,7 +274,8 @@ line extended (13 Dec paging, the open list).
 - [ ] **Edward, [first UX check of #204](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/204#issuecomment-8272255319) (Nhật Anh):** 12 findings, 11 for Edward. Most important: pressing Enter twice on **Cancel event** cancels the event for good. Number 11 is fixed in PR #223.
 - [ ] **Minh (#205), [retest of 31 Dec](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/205#issuecomment-8251953108):** three dialogs still lose the keyboard focus (#135), and the last pass comes after #135, #171 and #185.
 - [x] **Tài (#131), 1 Jan, after #152, #154 and #217:** all five contract files copied to SharedDocumentation from the last version on `dev`, both commits are on the card ([Minh's check](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/131#issuecomment-8274576381)).
-- [ ] **Tài (#131):** ask Team 11 for their current contract: the one in SharedDocumentation is still v2.1 of 3 Dec.
+- [ ] **Tài (#131):** ask Team 11 for their current contract: the one in SharedDocumentation is still v2.1 of 3 Dec. **Then compare it with ours, line by line**
+  (the last point of the contract lock; on 1 Jan only their public code was compared).
 - [ ] **Tài (#13):** the real dates and the people present for the Sprint 2 follow-up and the Sprint 4 review. [Minh's input](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/13#issuecomment-8251956674) is on the card.
 
 ### After the merges of 26 Dec
@@ -634,7 +635,7 @@ The folders `backend`, `frontend`, `data`, `infra`, `review` and `security` are 
      keeps blocking a new one (PR #112).
   9. **Done 23 Dec (`d7ee35b`):** ~~7j lists `cancellationStatus`, but `OrderDetail` (`GET /orders/{id}`)
      doesn't return it.~~ Now in 7f and 7j; Edward re-approves, Minh reviews. Add it from the latest CANCEL command, and to the 7f booking summary if Tài agrees to add it
-     there (`docs/api-contract/contract-lock-checklist.md`, decision 1).
+     there (decision 1 of the contract lock).
   10. #79 part 2 (Stripe), test from Minh's #70 review: paid at minute 29, webhook at minute 36 → no second payment for
      the order.
 - [ ] **Tài (data dictionary, from the PR #105 and #103 reviews):** the §8 sentence is fixed (25 Dec, Milestone 2
