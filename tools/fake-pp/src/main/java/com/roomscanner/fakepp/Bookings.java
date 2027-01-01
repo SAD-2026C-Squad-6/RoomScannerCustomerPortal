@@ -38,9 +38,9 @@ class Bookings {
     record Payment(String paymentRef, Money amount, Instant paidAt) {
     }
 
-    record CreateRequest(String cpOrderId, String quoteId, String customerId, String membershipTier, String roomId,
-            Integer quantity, Integer adults, Integer children, LocalDate checkIn, LocalDate checkOut,
-            Payment payment) {
+    record CreateRequest(String cpOrderId, String quoteId, String customerId, String membershipTier,
+            String providerId, String roomId, Integer quantity, Integer adults, Integer children,
+            LocalDate checkIn, LocalDate checkOut, Payment payment) {
     }
 
     record Inventory(int reserved) {
@@ -336,11 +336,12 @@ class Bookings {
         return Optional.ofNullable(seedQuotes.get(quoteId)).or(() -> catalogue.savedQuote(quoteId));
     }
 
-    /** The booking repeats what was quoted: customer, tier, room, quantity, guests and dates. The first field that differs. */
+    /** The booking repeats what was quoted: customer, tier, provider, room, quantity, guests and dates. The first field that differs. */
     private static Optional<String> differentFromQuote(CreateRequest booking, QuoteRequest quoted) {
         Map<String, Boolean> same = new java.util.LinkedHashMap<>();
         same.put("customerId", Objects.equals(booking.customerId(), quoted.customerId()));
         same.put("membershipTier", Objects.equals(booking.membershipTier(), quoted.membershipTier()));
+        same.put("providerId", Objects.equals(booking.providerId(), quoted.providerId()));
         same.put("roomId", Objects.equals(booking.roomId(), quoted.roomId()));
         same.put("quantity", Objects.equals(booking.quantity(), quoted.quantity()));
         same.put("adults", Objects.equals(booking.adults(), quoted.adults()));

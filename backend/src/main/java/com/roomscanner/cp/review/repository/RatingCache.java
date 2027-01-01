@@ -52,8 +52,10 @@ public class RatingCache {
         var groups = List.of("LOW","MID","HIGH");
         for (int i=0; i<6; i++) {
             var row = stats.feedback().get(i);
-            String code = category + "_" + groups.get(i / 2) + "_" + (1 + i % 2);
-            if (!code.equals(row.optionCode()) || row.label().isBlank() || row.count() < 0 || row.count() > count
+            String group = groups.get(i / 2);
+            String code = category + "_" + group + "_" + (1 + i % 2);
+            if (!code.equals(row.optionCode()) || !RatingRepository.starGroup(group).equals(row.starGroup())
+                    || row.label().isBlank() || row.count() < 0 || row.count() > count
                     || row.percent().compareTo(RatingRepository.percent(row.count(), count)) != 0) return false;
         }
         return true;

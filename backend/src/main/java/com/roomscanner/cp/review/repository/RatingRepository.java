@@ -47,15 +47,16 @@ public class RatingRepository {
                 rs -> { scores.put(rs.getString(1), new RatingSummaryDto(mean(rs.getLong(2), rs.getLong(3)), rs.getLong(3))); }, id);
         Map<String, List<FeedbackStatsDto>> feedback = new HashMap<>();
         db.query("""
-                SELECT o.category_code,o.option_code,o.label,count(f.review_id)
+                SELECT o.category_code,o.option_code,o.star_group,o.label,count(f.review_id)
                 FROM feedback_option o LEFT JOIN review_feedback f ON f.provider_id=?
                     AND (o.category_code,o.star_group,o.slot)=(f.category_code,f.star_group,f.slot)
                 GROUP BY o.category_code,o.option_code,o.label,o.star_group,o.slot
                 ORDER BY o.category_code,CASE o.star_group WHEN 'LOW' THEN 1 WHEN 'MID' THEN 2 ELSE 3 END,o.slot
                 """, rs -> {
-            long count = rs.getLong(4);
+            long count = rs.getLong(5);
             feedback.computeIfAbsent(rs.getString(1), key -> new ArrayList<>()).add(new FeedbackStatsDto(
-                    rs.getString(2), rs.getString(3), count, percent(count, overall.count())));
+                    rs.getString(2), starGroup(rs.getString(3)), rs.getString(4), count,
+                    percent(count, overall.count())));
         }, id);
         var categories = new SubcategoriesDto(category("SERVICE", scores, feedback, overall.count()),
                 category("FRIENDLINESS", scores, feedback, overall.count()),
@@ -74,6 +75,16 @@ public class RatingRepository {
 
     private BigDecimal mean(long sum, long count) {
         return count == 0 ? null : BigDecimal.valueOf(sum).divide(BigDecimal.valueOf(count), 1, RoundingMode.HALF_UP);
+    }
+
+    /** Our LOW, MID and HIGH as Team 11's ratings page names them. */
+    static String starGroup(String group) {
+        return switch (group) {
+            case "LOW" -> "STARS_1_2";
+            case "MID" -> "STAR_3";
+            case "HIGH" -> "STARS_4_5";
+            default -> throw new IllegalArgumentException("Unknown star group " + group);
+        };
     }
 
     static BigDecimal percent(long count, long total) {

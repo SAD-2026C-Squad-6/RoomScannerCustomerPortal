@@ -101,8 +101,10 @@ public interface PartnerClient {
             LocalDate eligibleFrom, String timeZone, String reason, Instant checkedAt) {
     }
 
-    record BookingRequest(UUID cpOrderId, String quoteId, UUID customerId, Tier membershipTier, String roomId,
-            int quantity, int adults, int children, LocalDate checkIn, LocalDate checkOut, PaymentProof payment) {
+    /** {@code providerId} is a contract change of 1 Jan: PP finds the database of the booking with it. */
+    record BookingRequest(UUID cpOrderId, String quoteId, UUID customerId, Tier membershipTier, String providerId,
+            String roomId, int quantity, int adults, int children, LocalDate checkIn, LocalDate checkOut,
+            PaymentProof payment) {
     }
 
     record PaymentProof(String paymentRef, Money amount, Instant paidAt) {

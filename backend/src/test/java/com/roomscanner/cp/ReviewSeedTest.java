@@ -35,6 +35,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The review test data (#138) on two empty shards. The expected numbers are in the seed-data plan
@@ -71,6 +72,9 @@ class ReviewSeedTest {
 
     @Autowired
     JdbcTemplate core;
+
+    @Autowired
+    ObjectMapper json;
 
     @Autowired
     ShardDirectory shards;
@@ -163,6 +167,18 @@ class ReviewSeedTest {
                 .flatMap(c -> List.of(c.service(), c.friendliness(), c.room()).stream())
                 .flatMap(category -> category.feedback().stream())
                 .filter(option -> option.count() > 0).map(FeedbackStatsDto::optionCode).distinct()).hasSize(18);
+    }
+
+    /** Team 11's ratings page puts each option under its stars, and hides one that names no group (contract 6b). */
+    @Test
+    void everyOptionNamesTheStarsItBelongsTo() {
+        for (int read : List.of(1, 2)) { // the second time from the cache
+            assertThat(json.valueToTree(stats(1, null)).at("/subcategories/room/feedback").valueStream()
+                    .map(option -> option.path("optionCode").asString() + " " + option.path("starGroup").asString()))
+                    .as("read " + read)
+                    .containsExactly("ROOM_LOW_1 STARS_1_2", "ROOM_LOW_2 STARS_1_2", "ROOM_MID_1 STAR_3",
+                            "ROOM_MID_2 STAR_3", "ROOM_HIGH_1 STARS_4_5", "ROOM_HIGH_2 STARS_4_5");
+        }
     }
 
     @Test
