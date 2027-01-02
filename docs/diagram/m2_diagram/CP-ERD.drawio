@@ -1589,7 +1589,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 27 Dec 2026&lt;/b&gt;">
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 2 Jan 2027&lt;/b&gt;">
           <mxGeometry x="-80" y="1485" width="288" height="26" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-dev" value="On dev">
@@ -1597,18 +1597,6 @@
         </mxCell>
         <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#455a64;" vertex="1" parent="1" id="status-key-dev-t" value="merged and running">
           <mxGeometry x="285" y="1485" width="165" height="26" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="PR open / partly merged">
-          <mxGeometry x="464" y="1485" width="224" height="26" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="code exists, not all merged">
-          <mxGeometry x="694" y="1485" width="240" height="26" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=16;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-plan" value="Planned">
-          <mxGeometry x="948" y="1485" width="80" height="26" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#455a64;" vertex="1" parent="1" id="status-key-plan-t" value="Sprint 4 card, not merged">
-          <mxGeometry x="1034" y="1485" width="224" height="26" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-A2z5_mqX9E26THlMYi4Z-529" value="On dev">
           <mxGeometry x="2127.0" y="346" width="91" height="18" as="geometry" />

@@ -1,6 +1,6 @@
 # Customer Portal: walkthrough with tables
 
-**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-12-25 (Milestone 2) · **Companion to:** [`CP-ERD.drawio`](../CP-ERD.drawio), [`Shared-ERD.drawio`](../Shared-ERD.drawio), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`docs/api-contract/`](../../../api-contract/)
+**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2027-01-02 (Milestone 2) · **Companion to:** [`CP-ERD.drawio`](../CP-ERD.drawio), [`Shared-ERD.drawio`](../Shared-ERD.drawio), [`CP-data-dictionary.md`](CP-data-dictionary.md), [`docs/api-contract/`](../../../api-contract/)
 **Same story, other views:** [backend walkthrough](../BE%20docs/CP-backend-walkthrough.md) (modules and components) · [frontend walkthrough](../FE%20docs/CP-frontend-walkthrough.md) (screens, hooks and services). The section numbers match: §6 is booking in all three.
 
 This file follows one customer, Liv, through the app from sign-up to review, and names **every table each step reads or writes**. Use it next to the ERD to see why each table exists.
@@ -11,12 +11,12 @@ How to read it:
 - "→" means "a row is written here".
 - **What is built:** the story describes the finished system. The table shows which tables exist so far.
 
-| Tables | State on 27 Dec 2026 |
+| Tables | State on 2 Jan 2027 |
 |---|---|
 | All 24 core tables | On `dev`, created by the migrations |
 | The 8 tables on each review shard | On `dev`, created by the migrations of the shards |
 
-The code that records booking outcomes and returned money (#120) is on `dev` too, since 1 Jan.
+The code that uses them is on `dev` too.
 
 ---
 
@@ -130,7 +130,7 @@ When the year is over, an hourly job finds the row and tells her once: → **not
 
 **3. She pays on Stripe's checkout page:** → **payment_attempt** (`PENDING`) linked to the order, with the client's `Idempotency-Key` and `amount_minor = total_minor`. It saves Stripe's `checkout_session_id` and `checkout_expires_at` (the order's `quote_expires_at`), so CP can give a retry the same page and close it at expiry. An attempt that never got a page is closed by a check that runs every 5 minutes.
 - **Card declined:** the attempt stays open, and she can try another card on the same page. If the page closes unpaid, `status = FAILED` and `failure_reason` keeps the exact cause; paying again is a new row with a new key.
-- **Success:** Stripe's signed webhook sets `SUCCEEDED`, with `gateway_payment_ref`. The order becomes `PAID` and its fields are frozen. The browser coming back from Stripe is never taken as proof.
+- **Success:** Stripe's signed webhook sets `SUCCEEDED`, with `gateway_payment_ref`, and the order goes on to step 4. If the webhook is lost, the backend asks Stripe itself: when she opens the page again, or when the page's time is up. The browser coming back from Stripe is never taken as proof.
 
 **4. CP sends the booking to PP:**
 - → **booking_command**, `kind = CREATE`, `status = SENT`, written in the transaction that records the payment; the order becomes `SENT` too. Only one CREATE per order is allowed.
@@ -159,7 +159,7 @@ When the year is over, an hourly job finds the row and tells her once: → **not
 ## 7. Cancellation and getting the money back
 
 **Liv cancels:**
-- → **booking_command**, `kind = CANCEL` (PR #152). Only one open cancel per order is allowed.
+- → **booking_command**, `kind = CANCEL`. Only one open cancel per order is allowed.
 - Sent to PP via **kafka_request**, with the `booking_ref`, our `order_id` (as `cpOrderId`) and the customer id.
 - If PP refuses because the first stay day has started, **booking_command** becomes `REJECTED` with `failure_code = CANCELLATION_CLOSED`, and **booking_mirror** stays as it was. → **notification** tells her the cancellation was refused.
 - PP cancels *pp_booking*; **booking_mirror** becomes `CANCELLED`, with `cancelled_at` and `cancelled_by = CUSTOMER`.
@@ -179,7 +179,7 @@ Nothing is written here. The three groups are worked out each time from:
 - **booking_order**: dates, total, `room_snapshot` (hotel and room name)
 - **booking_mirror**: status
 - **return_payout**: payout status
-- **review_locator**: "has she reviewed this yet?"
+- **review** on the review shards: "has she reviewed this yet?"
 
 The groups:
 - **Pending & Active:** paid, not cancelled, before check-out.

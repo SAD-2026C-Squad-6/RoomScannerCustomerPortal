@@ -57,7 +57,7 @@ Read these first to see the whole system working, then go into the detail. All t
 | 4 | Becoming Premium | premium_subscription, payment_attempt | Premium → Booking & payment → Stripe | Membership → Payment → Stripe |
 | 5 | Regional events | regional_event, event_favorite, notification | Events & notifications, reminder | Event, Admin, Notification |
 | 6 | Booking and paying | booking_order … booking_mirror | Booking & payment components | Booking + Payment components |
-| 7 | Cancellation | booking_command, return_payout | Order service (cancel part), Outcome service · PR #152 | BookingCard, useCancelBooking |
+| 7 | Cancellation | booking_command, return_payout | Order service (`CancelService`), Outcome service | BookingCard, useCancelBooking |
 | 8 | My bookings | (read only) | Booking read service + Review | BookingTable, BookingDetail |
 | 9 | Writing a review | bucket map, review shards, review_locator | Review, shards, eligibility | Rating module |
 | 10 | Ratings shown on PP (and on our provider page) | Cache Redis key | rating.stats.get, cache-aside | The same stats via `GET /providers/{providerId}/rating-stats` |

@@ -1,6 +1,6 @@
 # Customer Portal: backend walkthrough
 
-**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2026-12-25 (Milestone 2) · **Companion to:** [`BE-Container.drawio`](../BE-Container.drawio), [`BE-Booking-Payment.drawio`](../BE-Booking-Payment.drawio), [`BE-Events-Notifications.drawio`](../BE-Events-Notifications.drawio) · [traces](../Traces/) · [container write-up](CP-backend-container.md) · [component diagrams](BE-component-diagrams.md)
+**Owner:** Huỳnh Ngọc Tài · **Last updated:** 2027-01-02 (Milestone 2) · **Companion to:** [`BE-Container.drawio`](../BE-Container.drawio), [`BE-Booking-Payment.drawio`](../BE-Booking-Payment.drawio), [`BE-Events-Notifications.drawio`](../BE-Events-Notifications.drawio) · [traces](../Traces/) · [container write-up](CP-backend-container.md) · [component diagrams](BE-component-diagrams.md)
 **Same story, other views:** [data walkthrough](../ERD%20docs/CP-walkthrough.md) (the tables) · [frontend walkthrough](../FE%20docs/CP-frontend-walkthrough.md) (the screens). The section numbers match: §6 is booking in all three.
 
 ## The system in one picture
@@ -21,20 +21,7 @@ How to read it:
 - **Bold** = a box on a sheet. `code` = an endpoint, Kafka operation, table or Redis key.
 - "→" = calls or sends to. Steps inside the application are in-process method calls. The protocol is named when a step leaves the application.
 - Every request from the frontend starts the same way: **Frontend → Request handling → Security** (checks the JWE access token, that the session is still valid, and the role) **→ the module**. This is written "**RH → Sec →**" below.
-- **What is built:** the story describes the finished system. The table shows how far each part is.
-
-| Section | State on 28 Dec 2026 |
-|---|---|
-| §0 Reference data | On `dev` |
-| §1 Sign-up, login · §2 Profile | On `dev`, with real emails (Mailtrap) and Google sign-in (#128, PR #100); a real Google login isn't tried yet |
-| §3 Search | On `dev`, over Kafka or with the stub |
-| §4 Premium | On `dev`, with Stripe and the expiry job |
-| §5 Events | Events, favourites and the reminder on `dev`. Its Kafka messages: #132 (`EventMessages`) |
-| §6 Booking and paying · §8 My bookings | Orders, Stripe, `booking.create` over Kafka and the lists on `dev`. Outcomes are PR #152 (#120), the review mark in the list PR #154 (#127) |
-| §7 Cancellation | PR #152 (#120) |
-| §9 Reviews · §10 Ratings | On `dev`, with the ratings for PP. Asking PP whether a customer may review is PR #154 (#127) |
-| §11 Notifications | On `dev`, with the live socket (#129, PR #101); the pages use it after PR #171 (#130) |
-| §12 Kafka | Setup and client on `dev`; joint test with Team 11 #139 |
+- **What is built (2 Jan 2027):** every step in this story is on `dev`. Our own fake Provider Portal answers over Kafka, or a stub without Kafka. Two things are still open: the joint test with Team 11's system (#139), and the browser check of a real Google sign-in (#128).
 
 ---
 
@@ -52,7 +39,7 @@ How to read it:
 
 **Liv registers with email and password:** `POST /auth/register` → **RH → Sec** (a public endpoint: no token, but a CSRF token and a request limit per source) **→ Account module**.
 1. **Account → Core database:** in one transaction it writes `account` (PENDING_ACTIVATION), `customer` and `activation_token` (only a hash of the link).
-2. **Account → Email & file clients → Mailtrap:** the activation email · SMTP / TLS.
+2. **Account → Email & file clients → Mailtrap:** the activation email · SMTP / TLS. With `CP_NOTIFICATIONS_ACTIVATION_ENABLED=true` it first waits in the queue of **Events & notifications**, so a failed try is repeated.
 
 **She clicks the link:** `GET /auth/activate` → **Account** consumes the token, and the account becomes ACTIVE.
 
@@ -93,7 +80,7 @@ CP has no room data of its own. It asks PP and passes the answer on.
 3. PP replies on `pp.responses`. The **Partner client** matches the reply by `correlationId`, marks the row REPLIED, and hands the data back to Search. Search returns it with a `nextCursor` for lazy loading.
 4. **Opening a provider:** `GET /providers/{id}/rooms` → **Search → Partner client** → `catalogue.provider.get`. Each room carries its Premium discount (`premiumDiscount`), so there is no separate discount call. Prices are in USD cents, and amenities are the four agreed codes: `FREE_WIFI`, `KITCHEN`, `WASHING_MACHINE`, `PETS_ALLOWED`.
    The same page also shows the provider's ratings: `GET /providers/{providerId}/rating-stats` → **RH → Sec → Review module** → **Cache Redis**, or on a miss that provider's **review shard**. This is our own data, with the same logic and response as §10, so there's no Kafka.
-5. **If PP doesn't answer within 5 s:** Liv sees "partner unavailable" straight away, because she is waiting on the screen. (Bookings and event requests instead wait 5 s, then resend after 1, 3 and 9 s with the **same** `messageId` and `correlationId`. A booking or a cancellation is then tried every 60 s for up to an hour.)
+5. **If PP doesn't answer within 5 s:** Liv sees "partner unavailable" straight away, because she is waiting on the screen. (Bookings, cancellations and event requests instead wait 5 s, then resend after 1, 3 and 9 s with the **same** `messageId` and `correlationId`, and then every 60 s for up to an hour.)
 
 ---
 
@@ -102,7 +89,7 @@ CP has no room data of its own. It asks PP and passes the answer on.
 1. `POST /subscriptions` (Idempotency-Key) → **RH → Sec → Premium module** → `premium_subscription` PENDING_PAYMENT. The key is stored as `purchase_key`, so a double-click doesn't create two purchases.
 2. **Premium → Booking & payment API** "Pay subscription" → **Payment service** → `payment_attempt` (PENDING) → **Stripe adapter → Stripe** "Checkout session · HTTPS / REST", with `metadata.purpose = PREMIUM`.
 3. Premium returns `checkoutUrl`, and the browser pays on Stripe's page.
-4. **Stripe → Request handling** "Signed webhook · HTTPS" → **Stripe webhook controller** (checks the signature) → **Payment internal API → Payment service**: the attempt is SUCCEEDED.
+4. **Stripe → Request handling** "Signed webhook · HTTPS" → **Stripe webhook controller** (checks the signature) → **Payment internal APIs → Payment service**: the attempt is SUCCEEDED.
 5. **Payment service → Premium module** "Activate Premium" (`PremiumApi.activate`), in the same transaction: `premium_subscription` PAID, with `payment_ref`, `starts_at` (now) and `ends_at` (one year later). Premium also asks Events & notifications to tell Liv.
    - If the page expires unpaid, `PremiumApi.recordFailure` keeps the cause in `failure_reason`. A declined card alone changes nothing: she can try another card.
 6. `/premium/result` reads `GET /subscriptions/me` → **Premium**.
@@ -118,7 +105,7 @@ Inside **Events & notifications** ([sheet](../BE-Events-Notifications.drawio)).
 
 **The admin creates the festival:**
 - `POST /admin/events` → **RH → Sec** (ADMIN role) **→ Admin event controller → Event internal API → Event service → Event repositories → Core database** (`regional_event`, `version = 1`).
-- **Listing for the admin page (#134):** `GET /admin/events` takes the same path and returns every event that hasn't ended, cancelled ones too, 20 a page.
+- **Listing for the admin page:** `GET /admin/events` takes the same path and returns every event that hasn't ended, cancelled ones too, 20 a page.
 - **Editing:** `PUT /admin/events/{eventId}` carries the version; a stale version gets 409. With a new start date, the **Event service** works out a new `notify_at` for the favourites that were not notified yet.
 
 **Liv favourites it:** `POST /events/{eventId}/favorite` → **RH → Sec → Event controller → Event internal API → Event service**.
@@ -129,14 +116,16 @@ Inside **Events & notifications** ([sheet](../BE-Events-Notifications.drawio)).
 **On 11 Feb at 00:00 in Việt Trì:**
 1. **Background jobs → Reminder scheduler** "Run reminders". It claims the favourite for 5 minutes (`event_favorite.claimed_until`), so no second scheduler sends it too.
 2. **Reminder scheduler → Event API** "Due favourites": only favourites that may still be notified (still Premium, still favourited, the event still PUBLISHED and not over, the version unchanged).
-3. **Reminder scheduler → Partner client** "Send event.favorited" **→ Message broker → Provider Portal**: `event.favorited` on `pp.requests` · Kafka. Once the broker has stored it, `event_favorite.notified_at` is set.
+3. **Reminder scheduler → Partner client** "Send event.favorited" **→ Message broker → Provider Portal**: `event.favorited` on `pp.requests` · Kafka. The **Partner client** reads the event's name and place from the **Event API** and saves the message in `kafka_request` first. Once the **broker** has stored it, `event_favorite.notified_at` is set. That isn't PP's answer yet: until PP answers, the same message is sent again for up to an hour.
 4. PP publishes `event.notification` (the top 2 hotels) on `cp.events`.
-   - **Message broker → Partner client**: the dedicated consumer reads it, and the inbox records the `messageId` once.
-   - **Partner client → Event suggestion handler → Notification API → Notification service**.
+   - **Message broker → Partner client**: the dedicated consumer reads it and finds our `kafka_request` row by `correlationId`.
+   - **Partner client → Notification API → Notification service** "event.notification", in the same transaction that closes the request.
 5. **Notification service → Event API** "Event still valid?", then **→ Notification repository**. In one transaction it saves:
    - `notification` (kind EVENT, IN_APP);
-   - 2 × `notification_suggestion` (hotel, room, rating, nightly price);
+   - 0 to 2 × `notification_suggestion` (hotel, room, rating, nightly price); one we can't use is skipped;
    - the delivery work in `core_outbox`.
+
+   The favourite and the event version are the key, so a repeated or late answer gives no second notice.
 6. After the commit, the 5-second timer runs **Notification delivery**. It asks **Push eligibility** "May push?" once more, then **→ Request handling → Frontend** "Live notices · WSS".
 
 **Why it's built this way:** [component diagrams E2 – E6](BE-component-diagrams.md#43-design-decisions).
@@ -149,35 +138,37 @@ Inside **Booking & payment** ([sheet](../BE-Booking-Payment.drawio)).
 
 **1. Quote and draft order:** `POST /orders` → **RH → Sec → Order controller → Booking internal APIs → Order service**.
 - **Order service → Premium module** "Membership tier": the membership tier comes from Premium, never from the request.
-- **Order service → Partner client** "Quote / booking requests" → `booking.quote.create` (with the `providerId` from search) · Kafka → **Provider Portal**. The request **waits** for the correlated reply: the quote, the property's time zone, and an expiry 15 minutes away.
+- **Order service → Partner client** "Quote / cancel / eligibility" → `booking.quote.create` (with the `providerId` from search) · Kafka → **Provider Portal**. The request **waits** for the correlated reply: the quote, the property's time zone, and an expiry 15 minutes away.
+- **Order service → Search module** "City list": only when PP's quote has no names. The room is then looked up in the cities of the quote's time zone.
 - **Order service → Booking repositories → Core database:** `booking_order` DRAFT, with the totals (USD cents) and `room_snapshot`.
 - The response is `orderId` + total + `expiresAt`.
 
-**2. Open Stripe's page:** `POST /payments` (Idempotency-Key) → **RH → Sec → Payment controller → Payment internal API → Payment service**.
-- **Payment service → Booking internal APIs** "Order to pay": reads the DRAFT order's exact total.
-- **Payment service → Payment repository**: `payment_attempt` PENDING, with the key.
+**2. Open Stripe's page:** `POST /payments` (Idempotency-Key) → **RH → Sec → Payment controller → Payment internal APIs → Payment service**.
+- **Payment service → Payment repository**: locks the DRAFT order, reads its exact total, and saves `payment_attempt` with the key.
 - **Payment service → Stripe adapter → Stripe** "Checkout session · HTTPS / REST". The same key gets the same page.
-- The response is PENDING + `checkoutUrl`. At `expiresAt`, the **Stripe adapter** closes the page if it's still unpaid. **Background jobs** also check every minute for pages past their end, and every 5 minutes for attempts that never got a page (closed after 35 minutes).
+- The response is PENDING + `checkoutUrl`. **Background jobs** look every minute for pages whose time is up (`expiresAt`) and close them through the **Stripe adapter**, and every 5 minutes for attempts that never got a page (given up after 35 minutes).
 
-**3. The result comes only from the webhook:** **Stripe → Request handling** "Signed webhook · HTTPS" → **Stripe webhook controller**, which checks `Stripe-Signature` and applies each event id once.
-- From there → **Payment internal API → Payment service**.
+**3. The result comes from Stripe, normally by webhook:** **Stripe → Request handling** "Signed webhook · HTTPS" → **Stripe webhook controller**, which checks `Stripe-Signature` and applies each event id once.
+- From there → **Payment internal APIs → Payment service** (`PaymentResults`, the one place that settles a payment).
 - **Card declined:** nothing is settled yet, and Liv can try another card on the same page. If the page expires unpaid, the attempt becomes FAILED with the exact cause in `failure_reason`. For a lost, stolen or fraud card we show only `card_declined`.
 - **Success:** `checkout.session.completed` → `payment_attempt` SUCCEEDED, with `gateway_payment_ref` (the Stripe PaymentIntent id).
+- **The webhook is lost:** we ask Stripe ourselves, when Liv opens the payment page again or when the every-minute job closes the page. If Stripe says it was paid, the payment is settled the same way. The browser coming back from Stripe is never proof.
 
-**4. Send the booking:** **Payment service → Booking internal APIs** "paid → book" **→ Order service**. In one transaction it writes:
-- `booking_order` PAID;
-- `booking_command` CREATE / QUEUED (the database refuses this without a successful payment);
-- the message to PP in `kafka_request`.
+**4. Send the booking:** in the same transaction as the payment result, the **Payment service** writes:
+- **→ Booking repositories** "Order sent, booking command": `booking_order` SENT, and `booking_command` CREATE / SENT (the database allows one CREATE per order);
+- **→ Partner client** "booking.create after payment": the message to PP in `kafka_request`.
+
+`booking_command` is the business record (what we asked, and how it ended); `kafka_request` is the message with its resends.
 
 Then the **Partner client** (its timer runs every second) sends `booking.create` (with `paymentRef`) · Kafka → **Provider Portal**. Without a reply it sends the same message again, for about an hour, and PP treats it as the same booking. Only after that, or when we can't use the answer, does the command become UNKNOWN.
 
-**5. PP accepts:** the reply `PENDING_APPROVAL` + `booking_ref` → **Partner client → Order service** (`BookingAnswers`) → `booking_mirror` (`partner_version = 1`); the command and the order become ACCEPTED.
+**5. PP accepts:** the reply `PENDING_APPROVAL` + `booking_ref` → **Partner client → Partner message APIs → Outcome service** (`BookingReplies`, `BookingAnswers`) → `booking_mirror` (`partner_version = 1`); the command and the order become ACCEPTED.
 
 **6. The result page:** meanwhile, the frontend asks `GET /orders/{orderId}` → **Order controller → Booking internal APIs → Booking read service**. One query reads the order with its latest payment attempt and the cause.
 
 **7. The receptionist approves:**
 1. PP sends `booking.outcome.record` on `booking.outcome` → **Message broker → Partner client**, which drops a repeated `outcomeId` (`inbox_message`).
-2. **Partner client → Booking outcome handler** "booking.outcome.record" **→ Booking internal APIs → Outcome service** (in the code `OutcomeMessages` → `BookingOutcomes` ← `OutcomeService`, PR #152).
+2. **Partner client → Partner message APIs → Outcome service** "Answers, outcomes" (in the code `OutcomeMessages` → `BookingOutcomes` ← `OutcomeService`).
 3. The Outcome service applies it only if the version is newer: `booking_mirror` CONFIRMED.
 4. **Outcome service → Events & notifications module** "Notify outcome": a BOOKING notice, a live push and a confirmation email (§11).
 5. CP answers on `cp.responses`.
@@ -193,12 +184,12 @@ Then the **Partner client** (its timer runs every second) sends `booking.create`
 
 ## 7. Cancellation and getting the money back
 
-**Liv cancels:** `POST /orders/{orderId}/cancel` → **RH → Sec → Order controller → Booking internal APIs → Order service** (its cancel part, `CancelService`, PR #152).
+**Liv cancels:** `POST /orders/{orderId}/cancel` → **RH → Sec → Order controller → Booking internal APIs → Order service** (`CancelService`).
 1. The cancellation window is checked: before the first stay day, in the **property's** time zone. Too late gets an error.
-2. `booking_command` CANCEL (only one open cancel per order) and `core_outbox` are written in one transaction. The response is 202 REQUESTED.
+2. `booking_command` CANCEL (only one open cancel per order) and the message in `kafka_request` are written in one transaction. The response is 202 REQUESTED.
 3. **Partner client** → `booking.cancel` (`bookingRef`, `cpOrderId`, `customerId`) · Kafka → **Provider Portal**. If PP still refuses (`CANCELLATION_CLOSED`), the command becomes REJECTED, the booking stays as it was, and Liv gets a notice.
 
-**PP's two messages** (`booking.outcome.record`, then `payout.status.record`) → **Partner client** (inbox) **→ Booking outcome handler → Outcome service**:
+**PP's two messages** (`booking.outcome.record`, then `payout.status.record`) → **Partner client** (inbox) **→ Partner message APIs → Outcome service**:
 - `booking_mirror` CANCELLED (`cancelled_by = CUSTOMER`);
 - `return_payout` PENDING;
 - then a notice.
@@ -215,7 +206,7 @@ CP never refunds through Stripe. The provider sends the money back as a return p
 
 `GET /bookings/me` → **RH → Sec → Booking controller → Booking internal APIs → Booking read service**:
 - one SQL query in the **Booking repositories** reads `booking_order`, `booking_mirror`, `payment_attempt` and `return_payout`;
-- **Booking read service → Review module** "Own-review status": which bookings already have her review (`review_locator`);
+- **Booking read service → Review module** "Own-review status": which bookings already have her review, read on the **review shards**. If Review can't answer, the page gets 503 instead of a wrong list;
 - returns the three groups, already sorted: *Pending & Active*, *Not Reviewed*, *Past*.
 
 Nothing is written.
@@ -225,7 +216,7 @@ Nothing is written.
 ## 9. Writing a review
 
 `POST /reviews` → **RH → Sec → Review module**.
-1. **Review → Booking & payment API** "Check eligibility" **→ Order service** (`ReviewEligibilityService`) **→ Partner client** → `booking.eligibility.get` · Kafka → **Provider Portal**. PP answers with the eligible flag, `eligibleFrom` and `timeZone`. Reviews are allowed from the first stay day.
+1. **Review → Booking & payment API** "Check eligibility" **→ Order service** "Eligibility" (`ReviewEligibilityService`) **→ Partner client** → `booking.eligibility.get` · Kafka → **Provider Portal**. PP answers with the eligible flag, `eligibleFrom` and `timeZone`. Reviews are allowed from the first stay day.
 2. **Review → Review shards** "Relevant shard · SQL (JDBC)": `provider_id` gives one of 128 buckets, and `review_bucket_map` in the core database says which shard holds it (`review_shard`). In one shard transaction it writes:
    - `provider_review_state` (on the hotel's first review; `statistics_version` goes up);
    - `review` (with PP's answer saved as `eligibility_snapshot`);
@@ -244,9 +235,11 @@ Nothing is written.
 
 Here PP asks CP:
 1. **Provider Portal → Message broker** → `rating.stats.get` on `cp.requests` **→ Partner client → Review module**.
-2. **Review** reads the hotel's current `statistics_version`, then **→ Cache Redis** "Cache-aside" with the key `rating:{provider_id}:{statistics_version}`.
-   - **Hit:** done.
+   - If the same request comes again, the **Partner client** sends the reply saved in `inbox_message`; nothing is calculated.
+2. **Review → Review shards:** the hotel's current `statistics_version`, then **→ Cache Redis** "Cache-aside" with the key `rating:{provider_id}:{statistics_version}`.
+   - **Hit:** the statistics are done.
    - **Miss:** **Review → Review shards**, reading **only that hotel's shard** (CP-RATING-U02). It computes the Overall and subcategory averages and the percentage per feedback phrase, and stores the result for 60 s.
+   - **Comments** are never cached: they are read on the shard each time.
 3. **Review → Partner client** → the answer on `cp.responses`, with the same `correlationId` (CP-RATING-U01).
 
 A new or edited review changes `statistics_version`, so the old cache entry is never read again.
@@ -258,7 +251,7 @@ A new or edited review changes `statistics_version`, so the old cache entry is n
 ## 11. Notifications inbox
 
 Inside **Events & notifications**.
-- **Every notice comes through the Notification API:** from **Booking & payment** ("Booking outcomes"), **Premium** ("Premium notices") and the **Event suggestion handler**. The notice is saved in the caller's transaction, so a rolled-back booking never leaves a notice.
+- **Every notice comes through the Notification API:** from **Booking & payment** ("Booking outcomes"), **Premium** ("Premium notices") and the **Partner client** ("event.notification"). The notice is saved in the caller's transaction, so a rolled-back booking never leaves a notice.
 - **Notification service:** checks the notice, removes duplicates (one key per channel), and saves the `notification` and its `core_outbox` row together.
 - **After the commit**, every 5 seconds, **Background jobs → Notification API** "Send due notices" **→ Notification delivery**:
   - **→ Request handling → Frontend** "Live notices · WSS" (for an event notice, **Push eligibility** is asked first);
@@ -277,8 +270,8 @@ These boxes keep CP reliable when PP, Stripe or the mail server are slow or down
 
 | Box | What it does | Tables / keys | Used in |
 |---|---|---|---|
-| **Partner client** [Spring Kafka] | The only Kafka adapter: adds the `correlationId`, matches replies, ignores a repeated `messageId` / `outcomeId`, and runs the dedicated `cp.events` consumer | `kafka_request`, `inbox_message` | §0, §3, §5 – §7, §9, §10 |
-| **Background jobs** [Spring @Scheduled workers] | Timers only; the modules do the work. Sends due notices every 5 s; sends saved Kafka requests and repeats unanswered ones (5 s wait, then 1 s / 3 s / 9 s; a booking or cancellation then every 60 s for up to an hour); runs due reminders every 10 s, Premium expiry every hour, the check of ended Stripe pages every minute and the payment clean-up every 5 minutes; delivers `review_outbox` | `core_outbox`, `kafka_request`, `event_favorite.notify_at`, `review_outbox` | §4 – §7, §9, §11 |
+| **Partner client** [Spring Kafka] | The only Kafka adapter: adds the `correlationId`, matches replies, ignores a repeated `messageId` / `outcomeId`, answers PP's rating requests, and runs the dedicated `cp.events` consumer | `kafka_request`, `inbox_message` | §0, §3, §5 – §7, §9, §10 |
+| **Background jobs** [Spring @Scheduled workers] | Timers only; the modules do the work. Sends due notices every 5 s; sends saved Kafka requests and repeats unanswered ones (5 s wait, then 1 s / 3 s / 9 s; a booking, a cancellation or an event request then every 60 s for up to an hour); runs due reminders every 10 s, Premium expiry every hour, the check of ended Stripe pages every minute and the payment clean-up every 5 minutes; delivers `review_outbox` every 15 s | `core_outbox`, `kafka_request`, `event_favorite.notify_at`, `review_outbox` | §4 – §7, §9, §11 |
 | **Email & file clients** [Spring Mail · AWS S3 SDK] | Sends emails to Mailtrap and stores avatars in RustFS | — | §1, §2, §11 |
 | **Auth Redis** | Ended tokens, login lockout, request limits per source, Google sign-in state and tickets | `revoked:{jti}`, `login-fail:{account_id}`, `login-lock:{account_id}`, `login-source:{source}` (also `register-`, `activate-`, `refresh-`), `sso-state:{state}`, `sso-ticket:{ticket}` | §1 |
 | **Cache Redis** | Rating statistics, 60 s, versioned keys | `rating:{provider_id}:{statistics_version}` | §10 |
@@ -294,9 +287,9 @@ These boxes keep CP reliable when PP, Stripe or the mail server are slow or down
 | Request handling · Security | every section; Security in detail in §1 |
 | Account module | §1, §2, §11 |
 | Premium module | §4, §5, §6 |
-| Search module | §0, §3, §5 |
-| Booking & payment: Order and Booking controllers · Payment controller · Stripe webhook controller · Booking outcome handler · Booking internal APIs · Payment internal API · Booking & payment API · Order service · Booking read service · Payment service · Outcome service · Stripe adapter · Booking repositories · Payment repository | §4, §6, §7, §8, §9 |
-| Events & notifications: Admin event controller · Event controller · Notification controller · Event suggestion handler · Event internal API · Notification internal API · Event API · Notification API · Event service · Reminder scheduler · Notification service · Notification delivery · Push eligibility · Event repositories · Notification repository | §4, §5, §6, §11 |
+| Search module | §0, §3, §5, §6 |
+| Booking & payment: Order and Booking controllers · Payment controller · Stripe webhook controller · Partner message APIs · Booking internal APIs · Payment internal APIs · Booking & payment API · Order service · Booking read service · Payment service · Outcome service · Stripe adapter · Booking repositories · Payment repository | §4, §6, §7, §8, §9 |
+| Events & notifications: Admin event controller · Event controller · Notification controller · Event internal API · Notification internal API · Event API · Notification API · Event service · Reminder scheduler · Notification service · Notification delivery · Push eligibility · Event repositories · Notification repository | §4, §5, §6, §11 |
 | Review module | §8, §9, §10 |
 | Partner client · Background jobs · Email & file clients | §0 – §12 (see §12) |
 | Core database · Review shards · Auth Redis · Cache Redis · RustFS | §1 – §12 |
@@ -307,4 +300,5 @@ These boxes keep CP reliable when PP, Stripe or the mail server are slow or down
 - The components have the names from the code, and the new boxes are in the story: Booking read service, Notification delivery, Push eligibility, Event API.
 - The refresh token is in an HttpOnly cookie, and every request checks the session with Account.
 - All prices are in USD, and there are four amenity codes.
+- On 2 Jan 2027 the story was checked against the code again (#207): the boxes "Booking outcome handler" and "Event suggestion handler" are gone, and a lost webhook is recovered (§6).
 - The Milestone 1 version is in [m1_diagram](../../m1_diagram/BE%20docs/CP-backend-walkthrough.md).

@@ -1,12 +1,12 @@
 # RoomScanner Customer Portal — Data Model & Data Dictionary
 
-**Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 28 Dec 2026 · Diagrams: [`CP-ERD.drawio`](../CP-ERD.drawio) (our tables) and [`Shared-ERD.drawio`](../Shared-ERD.drawio) (our tables and the Provider Portal's)
+**Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 2 Jan 2027 · Diagrams: [`CP-ERD.drawio`](../CP-ERD.drawio) (our tables) and [`Shared-ERD.drawio`](../Shared-ERD.drawio) (our tables and the Provider Portal's)
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
 The definitions follow the [CP contracts](../../../api-contract/README.md) and the database migrations on `dev`. See the [partner notes](../../../archive/api-contract/PP-agreement-notes.md) for earlier decisions, and the [Milestone 1 version](../../m1_diagram/ERD%20docs/CP-data-dictionary.md) for how the model looked then.
 
 **Dictionary scope** · 24 core and 8 review-shard tables (**32 CP tables**, **268 CP columns**), 8 Provider Portal reference boxes and 71 relationships in the appendix. Each review-shard table is counted once.
 
-**What exists on 28 Dec 2026** · all 32 tables are on `dev`. The 24 core tables are created by the migrations in [`db/migration/core`](../../../../backend/src/main/resources/db/migration/core/), the 8 review-shard tables by those in [`db/migration/review-shard`](../../../../backend/src/main/resources/db/migration/review-shard/). [§13](#13-decisions-with-pp-and-open-items) lists what changed since Milestone 1.
+**What exists on 2 Jan 2027** · all 32 tables are on `dev`. The 24 core tables are created by the migrations in [`db/migration/core`](../../../../backend/src/main/resources/db/migration/core/), the 8 review-shard tables by those in [`db/migration/review-shard`](../../../../backend/src/main/resources/db/migration/review-shard/). [§13](#13-decisions-with-pp-and-open-items) lists what changed since Milestone 1.
 
 ## Contents
 1. [How to read this document](#1-how-to-read-this-document)
@@ -481,7 +481,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 **Rules**
 
-- **Booking flow (contract §7).** 1) PP quote → `booking_order` (DRAFT) · 2) `payment_attempt` SUCCEEDED → order PAID · 3) `booking_command` CREATE (+ `kafka_request`), order SENT, in the same transaction → PP reply creates `booking_mirror` (PENDING_APPROVAL) · 4) PP outcomes (via `inbox_message`) update `booking_mirror` / `return_payout` only when their version is newer; a REJECTED outcome (paid order refused, no `booking_ref`) sets the order REJECTED and creates a `return_payout` with no `booking_ref` · 5) each outcome creates a `notification` (real-time + confirmation email).
+- **Booking flow (contract §7).** 1) PP quote → `booking_order` (DRAFT) · 2) `payment_attempt` SUCCEEDED · 3) in the same transaction: order SENT, `booking_command` CREATE and its `kafka_request` → PP reply creates `booking_mirror` (PENDING_APPROVAL) · 4) PP outcomes (via `inbox_message`) update `booking_mirror` / `return_payout` only when their version is newer; a REJECTED outcome (paid order refused, no `booking_ref`) sets the order REJECTED and creates a `return_payout` with no `booking_ref` · 5) each outcome creates a `notification` (real-time + confirmation email).
 - **Booking display groups (CP-BOOK-S02).** Derived, not stored. **Pending & Active** = paid, not cancelled, today < check_out · **Not Reviewed** = confirmed, stay started, no ACTIVE `review_locator` row · **Past** = reviewed and today > check_out; cancelled and rejected orders are also shown here (team decision — the SRS groups do not cover them).
 
 **Tables in this group**
@@ -512,7 +512,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `total_minor` | `bigint` |  |  | amount charged |
 | `currency` | `char(3)` | FK |  | → currency; 'USD' |
 | `room_snapshot` | `jsonb` |  |  | provider name + room name/type/images at order time (shown by GET /bookings/me) |
-| `status` | `text` |  |  | 'DRAFT' (default) | 'PAID' | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
+| `status` | `text` |  |  | 'DRAFT' (default) | 'PAID' (not used: a paid order is 'SENT' at once) | 'SENT' | 'UNKNOWN' | 'ACCEPTED' | 'REJECTED' |
 | `created_at` | `timestamptz` |  |  | now() |
 | `updated_at` | `timestamptz` |  |  | now() |
 
@@ -623,7 +623,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 `review_shard`, `review_bucket_map` and `review_locator` are in the **core DB**; every other table here exists on **each review shard**.
 
-**Status on 27 Dec 2026:** all 11 tables, the review service and the answers to PP's rating requests are on `dev`.
+**Status on 2 Jan 2027:** all 11 tables, the review service and the answers to PP's rating requests are on `dev`.
 
 **Not in tables:** the **Cache Redis** keeps rating statistics under `rating:{provider_id}:{statistics_version}` (60 s TTL, BE-M08).
 
@@ -834,7 +834,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 
 **Tables:** [`core_outbox`](#tbl-core_outbox) · [`inbox_message`](#tbl-inbox_message) · [`kafka_request`](#tbl-kafka_request)
 
-**Status on 27 Dec 2026:** all three tables and the Kafka client are on `dev`. Which client runs is a setting: Kafka, or a stub that answers for PP.
+**Status on 2 Jan 2027:** all three tables and the Kafka client are on `dev`. Which client runs is a setting: Kafka, or a stub that answers for PP.
 
 **Not drawn in the ERD:** `core_outbox`, `inbox_message` and `review_outbox` refer to rows by `aggregate_type` + `aggregate_key`, so they can point at any table and have no fixed parent.
 
@@ -910,7 +910,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `payload` | `jsonb` |  |  | the whole message as sent, with its `messageId` |
 | `status` | `text` |  |  | 'PENDING' (default) | 'REPLIED' | 'FAILED' |
 | `attempt_count` | `integer` |  |  | default 0 |
-| `next_retry_at` | `timestamptz` |  | yes | 5 s wait, then resends after 1 s / 3 s / 9 s; bookings (and cancellations with PR #152, event requests since #132) then every 60 s for up to an hour |
+| `next_retry_at` | `timestamptz` |  | yes | 5 s wait, then resends after 1 s / 3 s / 9 s; bookings, cancellations and event requests then every 60 s for up to an hour |
 | `last_sent_at` | `timestamptz` |  | yes |  |
 | `replied_at` | `timestamptz` |  | yes |  |
 | `last_error` | `text` |  | yes |  |
@@ -1149,7 +1149,7 @@ Shared decisions agreed between Team 12 and Team 11 on 2026-11-27, with later ch
 | 25 Dec | This document checked against the migrations: `varchar(64)` for `quote_id` and `booking_ref`, the stricter checks on accounts, tokens, orders and Premium, the refused-cancellation key |
 | 25–27 Dec | `review_locator.created_at` and its index for "my reviews"; the identity checks have names; `event_favorite.claimed_until`, so only one reminder scheduler sends each reminder |
 
-**Still open:** Team 11's broker address for the joint test (by 31 Dec). It doesn't change a table. One small question on our side: an unpaid Premium purchase may today have `starts_at` without `ends_at`; both the table and this document allow it.
+**Still open:** Team 11's broker address for the joint test (#139). It doesn't change a table. One small question on our side: an unpaid Premium purchase may today have `starts_at` without `ends_at`; both the table and this document allow it.
 
 
 ---
