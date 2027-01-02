@@ -4,7 +4,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="ZUXxJxXVoxx3JHvYyZTR-1" parent="1" style="rounded=1;arcSize=3;dashed=1;fillColor=none;strokeColor=#990000;fontColor=#1168BD;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;html=1;fontSize=10;strokeWidth=2;" value="&lt;b&gt;Modules using Shared state&lt;/b&gt; (except Event; Provider also reads the session)" vertex="1">
+        <mxCell id="ZUXxJxXVoxx3JHvYyZTR-1" parent="1" style="rounded=1;arcSize=3;dashed=1;fillColor=none;strokeColor=#990000;fontColor=#1168BD;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;html=1;fontSize=10;strokeWidth=2;" value="&lt;b&gt;Modules using Shared state&lt;/b&gt; (not Event; also Provider)" vertex="1">
           <mxGeometry height="315" width="1300" x="555" y="980" as="geometry" />
         </mxCell>
         <mxCell id="ZUXxJxXVoxx3JHvYyZTR-2" parent="1" style="rounded=1;arcSize=2;dashed=1;dashPattern=8 6;fillColor=none;strokeColor=#1168BD;fontColor=#1168BD;align=left;verticalAlign=top;spacingLeft=16;spacingTop=12;html=1;strokeWidth=2;" value="&lt;font style=&quot;font-size:12px&quot;&gt;&lt;b&gt;Customer Portal frontend&lt;/b&gt; [Container: React 19 · Vite 8 · Tailwind CSS 4]&lt;br&gt;Web application, container boundary. In Docker, nginx serves the built files.&lt;/font&gt;" vertex="1">

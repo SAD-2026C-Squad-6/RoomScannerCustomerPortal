@@ -194,7 +194,7 @@ The **Notes** on the sheet:
 2. The booking goes to the Provider Portal only after a successful payment.
 3. When a payment fails, the page shows the exact cause, and "Try again" starts a new payment for the same order.
 4. All amounts are in USD.
-5. PaymentCheckout, PaymentResult and usePaymentStatus also read the draft from Shared state for the summary, and "Cancel booking" on the result page clears it. This is a note and not a line, to keep the sheet readable.
+5. PaymentCheckout, PaymentResult and usePaymentStatus also read the draft from Shared state, and "Cancel booking" on the result page clears it. This is a note and not a line, to keep the sheet readable.
 
 ### 4.3 Design decisions
 
