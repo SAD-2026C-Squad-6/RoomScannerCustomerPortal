@@ -194,6 +194,7 @@ The **Notes** on the sheet:
 2. The booking goes to the Provider Portal only after a successful payment.
 3. When a payment fails, the page shows the exact cause, and "Try again" starts a new payment for the same order.
 4. All amounts are in USD.
+5. PaymentCheckout, PaymentResult and usePaymentStatus also read the draft from Shared state for the summary, and "Cancel booking" on the result page clears it. This is a note and not a line, to keep the sheet readable.
 
 ### 4.3 Design decisions
 
@@ -296,7 +297,7 @@ The key: solid arrows are the main calls and the browser redirects. Dashed arrow
 | ARCH-D05: responsibilities, technology, protocols | Every box is name / [kind: technology] / job; "REST, HTTPS / JSON with token", "Browser goes to Stripe" |
 | ARCH-D06: consistent | Names match the FE Container and the backend sheets; each sheet has a title and key |
 | FE-L01 – L04: UI, hook and service layers | The UI / HOOK / SERVICE bands; no UI box calls a service or the HTTP library |
-| FE-L05: global state in its own layer | Shared state (Zustand) in `src/shared`, reached only by hooks |
+| FE-L05: global state in its own layer | Shared state (Zustand) in `src/shared`; each store is read through its own hook |
 | FE-S02: config outside the layers | URL configs "API paths and routes" |
 | FE-S03: one REST helper used by every service | HTTP library (Axios); every service → "Uses transport" |
 | FE-M01: configurable common UI | "Common UI and helpers" on both sheets, used by all UI components |
