@@ -34,7 +34,7 @@
             <mxGeometry height="100" width="320" x="1090" y="830" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;b&gt;usePaymentCheckout&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Starts the payment, sends the browser to Stripe,&lt;br&gt;explains each error" tooltip="Without an orderId it buys Premium. The idempotency key is saved before the call, so a lost answer can be asked for again with the same key." id="nb7toHiC28z2bHq_XqvR-9">
+        <object label="&lt;b&gt;usePaymentCheckout&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Starts the payment, sends the browser to Stripe,&lt;br&gt;explains each error" tooltip="Without an orderId it buys Premium. The idempotency key is saved before the call, so a lost answer can be asked for again with the same key. When the backend refused the payment before it began, the old key counts again." id="nb7toHiC28z2bHq_XqvR-9">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="100" width="320" x="1090" y="1010" as="geometry" />
           </mxCell>
@@ -45,7 +45,7 @@
         <mxCell id="nb7toHiC28z2bHq_XqvR-11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" value="&lt;b&gt;PaymentResult&lt;/b&gt;&lt;br&gt;[UI: React (JSX), Tailwind CSS]&lt;br&gt;Paid, processing, failed with the cause&lt;br&gt;With OrderSummary and CheckoutError" vertex="1">
           <mxGeometry height="100" width="320" x="1450" y="830" as="geometry" />
         </mxCell>
-        <object label="&lt;b&gt;usePaymentStatus&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Asks for the order until it is settled" tooltip="Reads the orderId from the URL and asks again with usePolling. Coming back from Stripe is never proof of payment; only the backend's answer counts." id="nb7toHiC28z2bHq_XqvR-12">
+        <object label="&lt;b&gt;usePaymentStatus&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Asks for the order until it is settled" tooltip="Reads the orderId from the URL and asks again with usePolling. After the back arrow on Stripe&#x27;s page (cancelled=true) it asks once only. Coming back from Stripe is never proof of payment; only the backend&#x27;s answer counts." id="nb7toHiC28z2bHq_XqvR-12">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="100" width="320" x="1450" y="1010" as="geometry" />
           </mxCell>
@@ -71,7 +71,7 @@
         <mxCell id="nb7toHiC28z2bHq_XqvR-19" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;strokeColor=#6B6B6B;fontColor=#ffffff;fontSize=12;" value="&lt;b&gt;Customer Portal backend&lt;/b&gt;&lt;br&gt;[Container: Spring Boot 4.2 / Java 25]&lt;br&gt;REST API" vertex="1">
           <mxGeometry height="100" width="300" x="1320" y="1570" as="geometry" />
         </mxCell>
-        <mxCell id="nb7toHiC28z2bHq_XqvR-20" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#999999;fontColor=#2C2C2A;fontSize=11;spacing=8;" value="Notes: (1) The Premium result page belongs to Membership. (2) The booking goes to the Provider Portal only after a successful payment. (3) When a payment fails, the page shows the exact cause and Try again starts a new payment for the same order. (4) All amounts are in USD." vertex="1">
+        <mxCell id="nb7toHiC28z2bHq_XqvR-20" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#999999;fontColor=#2C2C2A;fontSize=11;spacing=8;" value="Notes: (1) The Premium result page belongs to Membership. (2) The booking goes to the Provider Portal only after a successful payment. (3) When a payment fails, the page shows the exact cause and Try again starts a new payment for the same order. (4) All amounts are in USD. (5) PaymentCheckout, PaymentResult and usePaymentStatus also read the draft from Shared state. “Cancel booking” on the result page clears it." vertex="1">
           <mxGeometry height="132" width="290" x="1860" y="1360" as="geometry" />
         </mxCell>
         <mxCell id="nb7toHiC28z2bHq_XqvR-21" edge="1" parent="1" source="nb7toHiC28z2bHq_XqvR-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#2C2C2A;fontSize=11;fontColor=#2E6295;" target="nb7toHiC28z2bHq_XqvR-8" value="Composes">
@@ -156,7 +156,7 @@
         <mxCell id="fep-title" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=24;fontStyle=1;spacing=0;connectable=0;fontColor=#172B4D;" value="RoomScanner | Customer Portal frontend — component diagram: Payment module (Milestone 2)" vertex="1">
           <mxGeometry height="40" width="1430" x="750" y="658" as="geometry" />
         </mxCell>
-        <mxCell id="fep-key" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Arial;fontSize=13;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="&lt;b&gt;Key:&lt;/b&gt; Dark blue = Payment module components and the Membership module · Pale blue = Pages · Light blue = shared parts (src/shared) · Yellow = external system · Grey = Customer Portal backend · Dashed outlines = frontend and module boundaries · Solid arrows = main calls and the browser redirects · Dashed arrows = supporting calls (UI kit, configuration, clearing the draft) and the backend ↔ Stripe calls. A tag on a service shows the state of the backend endpoint it calls; until that endpoint is merged, the pages run on mock data." vertex="1">
+        <mxCell id="fep-key" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Arial;fontSize=13;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="&lt;b&gt;Key:&lt;/b&gt; Dark blue = Payment module components and the Membership module · Pale blue = Pages · Light blue = shared parts (src/shared) · Yellow = external system · Grey = Customer Portal backend · Dashed outlines = frontend and module boundaries · Solid arrows = main calls and the browser redirects · Dashed arrows = supporting calls (UI kit, configuration, clearing the draft) and the backend ↔ Stripe calls. A tag on a service shows the state of the backend endpoint it calls." vertex="1">
           <mxGeometry height="60" width="1430" x="750" y="1700" as="geometry" />
         </mxCell>
         <object label="&lt;b&gt;paymentAttempt&lt;/b&gt;&lt;br&gt;[Browser sessionStorage]&lt;br&gt;Keeps the idempotency key&lt;br&gt;of each payment" tooltip="The same key opens the same Stripe page, so nothing is paid twice. Cleared when the session changes." id="m2-attempt">
@@ -194,7 +194,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=12;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 25 Dec 2026&lt;/b&gt;">
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=12;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 2 Jan 2027&lt;/b&gt;">
           <mxGeometry x="750" y="1785" width="198" height="19" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-dev" value="On dev">
@@ -203,35 +203,23 @@
         <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-dev-t" value="merged and running">
           <mxGeometry x="1008" y="1785" width="118" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="PR open / partly merged">
-          <mxGeometry x="1140" y="1785" width="159" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="code exists, not all merged">
-          <mxGeometry x="1305" y="1785" width="170" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-plan" value="Planned">
-          <mxGeometry x="1489" y="1785" width="61" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-plan-t" value="Sprint 4 card, not merged">
-          <mxGeometry x="1556" y="1785" width="159" height="19" as="geometry" />
-        </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-2" value="Module on dev">
           <mxGeometry x="1690.0" y="728.5" width="98" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-10" value="Backend: #79">
-          <mxGeometry x="1163.5" y="1282.5" width="91" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-10" value="Backend on dev">
+          <mxGeometry x="1160.0" y="1282.5" width="98" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-13" value="Backend: PR #114">
-          <mxGeometry x="1642.0" y="1282.5" width="116" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-13" value="Backend on dev">
+          <mxGeometry x="1660.0" y="1282.5" width="98" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-7" value="USD price: PR #148">
-          <mxGeometry x="840.0" y="1102.5" width="128" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-7" value="On dev">
+          <mxGeometry x="914.0" y="1102.5" width="54" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-18" value="Sprint 4 · #79">
-          <mxGeometry x="988.0" y="1662.5" width="104" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-18" value="On dev">
+          <mxGeometry x="1013.0" y="1662.5" width="54" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-19" value="Part on dev">
-          <mxGeometry x="1523.0" y="1662.5" width="85" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-19" value="On dev">
+          <mxGeometry x="1554.0" y="1662.5" width="54" height="19" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-nb7toHiC28z2bHq_XqvR-14" value="On dev">
           <mxGeometry x="2084.0" y="818.5" width="54" height="19" as="geometry" />

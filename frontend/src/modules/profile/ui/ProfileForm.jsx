@@ -1,4 +1,5 @@
 import { Button, CountrySelect, ErrorBox, FormField, Panel, PhoneInput } from '../../../shared/ui'
+import { byHand } from '../../../shared/http/session'
 import { useProfile } from '../hooks/useProfile'
 
 // UI layer (FE-L02), wireframe §04: only phone and country can be changed.
@@ -8,7 +9,7 @@ const ReadOnly = ({ label, value }) => (
 )
 
 export function ProfileForm() {
-  const { profile, form, loadFailed, reload, change, hasChanges, save, cancel, dismiss, status, errors, errorMessage } = useProfile()
+  const { profile, form, loadFailed, reload, change, hasChanges, save, cancel, dismiss, status, errors, errorMessage, isBlocked } = useProfile()
 
   return (
     <Panel aria-label="Personal details">
@@ -32,18 +33,28 @@ export function ProfileForm() {
             </div>
           )}
           <ReadOnly label="Email" value={profile.email} />
-          <PhoneInput value={form.phone} onChange={(phone) => change({ phone })} error={errors.phone} />
+          <PhoneInput value={form.phone} onChange={(phone) => change({ phone })} error={errors.phone} disabled={isBlocked} />
           <CountrySelect
             value={form.countryOfResidence}
             onChange={(countryOfResidence) => change({ countryOfResidence })}
             error={errors.countryOfResidence}
+            disabled={isBlocked}
           />
           <ReadOnly label="Birthday" value={profile.birthday} />
           <ReadOnly label="Passport number" value={profile.passportNumberMasked ?? 'Not provided'} />
-          {errorMessage && <p role="alert" className="m-0 text-danger">{errorMessage}</p>}
+          {errorMessage && (
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-danger">
+              {errorMessage}
+              {['unknown', 'checking'].includes(status) && (
+                <Button variant="secondary" size="sm" onClick={byHand(reload)} disabled={status === 'checking'}>
+                  {status === 'checking' ? 'Reloading…' : 'Reload profile'}
+                </Button>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-3 border-t border-slate-200 pt-5">
-            <Button type="submit" disabled={!hasChanges || status === 'saving'}>{status === 'saving' ? 'Saving…' : 'Save changes'}</Button>
-            <Button variant="secondary" disabled={!hasChanges || status === 'saving'} onClick={cancel}>Cancel</Button>
+            <Button type="submit" disabled={!hasChanges || isBlocked}>{status === 'saving' ? 'Saving…' : 'Save changes'}</Button>
+            <Button variant="secondary" disabled={!hasChanges || isBlocked} onClick={cancel}>Cancel</Button>
           </div>
         </form>
       )}

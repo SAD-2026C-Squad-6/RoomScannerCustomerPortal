@@ -108,6 +108,18 @@ describe('httpClient', () => {
     expect(useAuthStore.getState()).toMatchObject({ accessToken: 'old' })
   })
 
+  it('marks the request as not applied when its 401 was followed by a failed refresh', async () => {
+    server.use(
+      http.put(url('/private'), () => HttpResponse.json({ code: 'ACCESS_TOKEN_EXPIRED', message: 'expired' }, { status: 401 })),
+      http.post(url('/auth/refresh'), () =>
+        HttpResponse.json({ code: 'AUTH_DEPENDENCY_UNAVAILABLE', message: 'try later' }, { status: 503 }),
+      ),
+    )
+
+    // A 503 from the refresh, but the write itself was refused before it changed anything.
+    await expect(httpClient.put('/private', {})).rejects.toMatchObject({ status: 503, notApplied: true })
+  })
+
   it('does not refresh for a 401 from an /auth/ call (e.g. a used Google sign-in ticket)', async () => {
     let refreshCalls = 0
     server.use(

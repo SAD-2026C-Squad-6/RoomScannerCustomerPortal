@@ -194,7 +194,8 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
   merged back. The text of [#186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186) can be reused; correct its "Not in this release" list.
 - **Minutes (#13, Tài and Minh):** the reviews of Sprint 2 and Sprint 4 are missing, with their real dates and who was there ([Minh's input](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/13#issuecomment-8251956674)). Ideas for Sprint 2: late PRs, two review
   rounds on most plans, approvals lost by pushes; keep reviewing together and these notes; open PRs earlier and keep them small.
-- **Stand-ups (#2, Tài):** 28 Dec – 3 Jan needs two records, each uploaded within 24 hours.
+- **Stand-ups (#2, Tài):** Thu 31 Dec is written (meeting #11). Sun 3 Jan (meeting #12) is prepared as a draft on Tài's machine: finish it after the
+  meeting, commit it the same day, and link it on the card. Then one more between 4 and 6 Jan.
 - **Board (Tài):** the last iteration ends on Sat 2 Jan. Add the next one in the board's settings, then give it to #209 and #210.
 - **Retro with the lecturer (Tài):** agree the day, in the week of 4 Jan.
 - **After the sprint (Tài):** delete merged branches, also `Tai-review-docs`, and remove the local work folders of merged PRs (`git worktree remove`).
