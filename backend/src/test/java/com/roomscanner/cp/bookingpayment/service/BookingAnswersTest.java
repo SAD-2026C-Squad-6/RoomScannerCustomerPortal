@@ -59,8 +59,8 @@ class BookingAnswersTest extends PaymentTestBase {
 
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM booking_order WHERE order_id = ?", order);
         assertThat(partner.bookings).containsExactly(new BookingRequest(order, (String) row.get("quote_id"), LIV,
-                Tier.STANDARD, (String) row.get("room_id"), (int) row.get("quantity"), (int) row.get("adults"),
-                (int) row.get("children"), date(row, "check_in"), date(row, "check_out"),
+                Tier.STANDARD, (String) row.get("provider_id"), (String) row.get("room_id"), (int) row.get("quantity"),
+                (int) row.get("adults"), (int) row.get("children"), date(row, "check_in"), date(row, "check_out"),
                 new PaymentProof("pi_t_1", TOTAL, PAID_AT)));
         assertThat(state()).isEqualTo("SENT / SENT");
         assertThat(jdbc.queryForObject("SELECT request_id FROM booking_command WHERE order_id = ?", UUID.class, order))

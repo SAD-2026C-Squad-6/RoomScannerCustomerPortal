@@ -33,26 +33,26 @@ interview **Wed 13 Jan, 18:00**
 | Who | What, in this order | By | Part |
 |---|---|---|---|
 | **Ngọc Tài** | 1. Send Team 11 the open points and agree a new day for the joint test | now | [2](#2-team-11-and-the-joint-test) |
-| | 2. Read PR #222 (UX check 1) and Minh's result on #203; approve #192 after its fix | 2 Jan | [3](#3-open-prs-and-code) |
-| | 3. Small PR for the catalogue (a room without a price, Edward's three points) | 4 Jan | [3](#3-open-prs-and-code) |
+| | 2. Decide with Team 11 about the guest's name (question 8 of the open list) | before the joint test | [2](#2-team-11-and-the-joint-test) |
+| | 3. Merge #224 (catalogue) and #225 (fits Team 11's code) after Edward's review | 2 Jan | [3](#3-open-prs-and-code) |
 | | 4. Design files, backend (#207) | 4 Jan | [5](#5-design-files-and-documents) |
 | | 5. Minutes (#13), two stand-up records (#2), the next iteration on the board, the day of the retro | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 6. Tidy up the long documents, one at a time | – | [5](#5-design-files-and-documents) |
-| **Kiếm Minh** | 1. Check PR #197 after Edward's last fix | 2 Jan | [3](#3-open-prs-and-code) |
-| | 2. #203: the full Docker run is done; only the event suggestions are left, after #192 | 4 Jan | [3](#3-open-prs-and-code) |
+| **Kiếm Minh** | 1. Approve PR #197: the last point is done and `dev` is merged in | 2 Jan | [3](#3-open-prs-and-code) |
+| | 2. #203: only the event suggestions are left, possible now that #192 is merged | 4 Jan | [3](#3-open-prs-and-code) |
 | | 3. Last pass of UX check 2 (#205), after #135 | 4 Jan | [4](#4-ux-checks) |
 | | 4. With Edward: confirm the joint browser check of the Google sign-in (#128) | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 5. With Tài: the joint test (#139) and the minutes (#13) | new day | [2](#2-team-11-and-the-joint-test) |
-| **Edward** | 1. PR #197: Minh's last point, and merge `dev` in | 2 Jan | [3](#3-open-prs-and-code) |
-| | 2. PR #192: Tài's one point, and merge `dev` in | 2 Jan | [3](#3-open-prs-and-code) |
-| | 3. Headless components (#135), with the three dialogs | 2 Jan | [4](#4-ux-checks) |
+| **Edward** | 1. Headless components (#135), with the three dialogs | 2 Jan | [4](#4-ux-checks) |
+| | 2. Review #222 (UX check 1, docs only), #224 and #225 | 2 Jan | [3](#3-open-prs-and-code) |
+| | 3. Docker evidence for the event notices (#132), now in Staging | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 4. The 11 findings of UX check 1, number 1 first | 4 Jan | [4](#4-ux-checks) |
 | | 5. Small: the two CI points, the missing tests | 4 Jan | [3](#3-open-prs-and-code) |
 | **Nhật Anh** | 1. UX check 1 (#204): PR #222, and once more after #135 | 4 Jan | [4](#4-ux-checks) |
 | | 2. Review #135; help with the three dialogs | 2 Jan | [4](#4-ux-checks) |
 | | 3. Demo script (#206), with the Stripe test cards | 4 Jan | [7](#7-good-to-know) |
 | | 4. Design files, frontend (#208) | 4 Jan | [5](#5-design-files-and-documents) |
-| | 5. Docker evidence for the event reminder (#136), after #192 | 4 Jan | [6](#6-board-minutes-and-release) |
+| | 5. Docker evidence for the event reminder (#136), possible now that #192 is merged | 4 Jan | [6](#6-board-minutes-and-release) |
 | **Everyone** | Keep your own cells in the two trackers up to date when your card moves | – | [rules](team-rules.md) |
 
 ---
@@ -64,7 +64,7 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 - **Tài, send part 10 as one message** (#131). It has all open questions, what they send us, and what they check before the test.
 - **Tài, their current contract** (#131): the one in SharedDocumentation is v2.1 of 3 Dec. Ask for the current one and compare it with ours, line by line. On 1 Jan
-  only their public code was compared: the event suggestions in detail and their rating request are still to do.
+  only their public code was compared, by reading; nothing of it was run.
 - **After each answer of theirs:** change the contract in both repositories and write both commits on #131. Our version is final since 1 Jan (`3c3851a3` here,
   `40f9a56` in SharedDocumentation); the open points are in [one table](api-contract/Team12_API_Contract_External.md#open-points).
 - **Tài and Minh, a new day for the joint test** (#139). It was planned for Thu 31 Dec; no result is on the card. Steps: [`139-joint-test.md`](setup/139-joint-test.md),
@@ -80,8 +80,20 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 - **When their booking numbers come (Tài, Nhật Anh):** write a small script that changes them in the loaded data, in the core database and on both review shards
   together (`review_locator.booking_ref` points at the booking). Don't change the seed files: a new load shifts all dates. Without the numbers, cancelling
   and reviewing the 42 test bookings can't be tested.
-- **Ratings on their page** (Minh, 1 Jan, [#131](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/131#issuecomment-8278713972)): they group the feedback options by a
-  field `starGroup` that isn't in the contract, and hide options without it. It is in part 10. In the test, open their Service, Friendliness and Room tabs.
+- **Where their code and ours don't fit** (read on 1 Jan, their `dev` `e54833a2` and two open branches):
+
+  | Problem | Our side | Their side |
+  |---|---|---|
+  | Their booking answers `INTERNAL` for a fault of its own, which isn't in the contract | We send the same message again, like after no answer (#225) | Question 10 |
+  | The quote says `SOLD_OUT`, the contract `INSUFFICIENT_AVAILABILITY` | We understand both (#225) | Question 10 |
+  | A paid booking needs the `providerId` | We send it now (#225) | Question 9 |
+  | Their ratings page hides options without `starGroup` ([Minh](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/131#issuecomment-8278713972)) | We send it now (#225) | Question 12 |
+  | A room without a price is sent with `null` | We leave it out (#224) | Question 7 |
+  | **Their booking table needs the guest's name, and we never ask for one** | **Open.** If they can't leave it empty, we need a name field | Question 8 |
+  | A quote expires by the time we sent the order, not by `paidAt` | Nothing to do, we send `paidAt` | In the check list |
+  | They expect us to offer only rooms that fit the guests | We only check rooms against guests | Question 11 |
+  | Pictures are paths on their machine without Cloudinary | – | In the check list |
+  | Quote and booking requests aren't connected on any branch | – | Under "Please send us" |
 - **Decide (Tài, Edward), the rating on the result cards:** Team 11 sends none in the search, because the ratings are ours, so every card says "no ratings yet" against their
   system. Proposal: our backend fills it in from our own reviews.
 - **Decide (Tài, Minh), the SRS's redundant rating service:** the interface table says that rating requests go on through a second service when the first one fails. No card has it.
@@ -92,22 +104,17 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 **Pull requests**
 
-- **#192, event notices over Kafka (Edward, #132):** [Tài's point](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/192#pullrequestreview-6528089220): a zero character in a hotel or room name must skip only
-  that hotel, not the whole notice. Merge `dev` in with the same push; the review has the tested solution for `BookingMessages` and `SavedRequests`. After the merge, an
-  unanswered cancellation must still be given up. Small: the dictionary shows `:` in `aggregate_key`, the code uses `/`. Then Tài approves.
-- **#197, profile follow-ups (Edward, #87):** [Minh's last point](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/197#pullrequestreview-6581074906): `onClick={byHand(reload)}` from `shared/http/session` on **Reload
-  profile**, the first automatic read stays as it is, and try the retry by hand. Merge `dev` in (`httpClient.js`).
-- **#222, UX check 1 (Nhật Anh, #204):** Tài reads it.
+- **#197, profile follow-ups (Edward, #87):** ready. Minh's last point is done and `dev` is merged in (1 Jan); Minh approves.
+- **#222, UX check 1 (Nhật Anh, #204):** Edward reviews it.
+- **#224, catalogue (Tài, #139):** a room without a price or a city that the database refuses no longer stops the whole answer. Edward reviews it.
+- **#225, fits Team 11's code (Tài, #139):** the four points of the table in part 2. Edward reviews it. After #224 or this one, the other may need `dev` merged in.
 
 **Code still to do**
 
-- **Tài, small PR for the catalogue (#139):** a room without a price is skipped instead of the whole answer being refused (`AnswerCheck`); and [Edward's three points on #217](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/217#pullrequestreview-6577441498):
-  a changed city that the database refuses must not stop the list, a city that is there twice counts once, and one line that a changed time zone doesn't move
-  planned reminders.
 - **Tài, small clean-up PR:** old plan paths (`docs/backend/…` instead of `docs/plans/backend/…`) in 13 Java files, `infra/docker-compose.yml` and the fake Provider Portal; and more time for
   `KafkaPartnerClientTest.anAnswerThatComesAfterTheCustomerLeftClosesTheRequest`, which failed once on a busy machine.
-- **#203, backend check:** Minh's [full Docker run of 1 Jan](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/203#issuecomment-8279925196) passed: no 500 in 194 requests, and five services recovered after a stop. Left: the event
-  suggestions after #192 (Minh), and Tài reads the result.
+- **#203, backend check:** Minh's [full Docker run of 1 Jan](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/203#issuecomment-8279925196) passed and is reviewed. Left: the event
+  suggestions, now that #192 is merged (Minh).
 - **Edward (#31), two points on the CI:** after a `dev` → `main` merge the run on `main` skips all test jobs (set `base: ${{ github.ref }}`); and a missing `package.json` or `mvnw`
   skips its job instead of failing it.
 - **Edward, tests that are still missing** (#87, #86): `useAvatarUpload` with the file name, `useRegister`, a signed-in customer who opens `/login`, and a second customer on the
@@ -152,12 +159,12 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
   - On the sheets: the container and component sheets and the six traces still show 25 Dec (how to change them: [`m2_diagram/README.md`](diagram/m2_diagram/README.md) §5). Messages to the Provider Portal
     are saved in `kafka_request`, not `core_outbox`; the review check goes to `ReviewEligibilityService`; cancelling is `CancelService`; the Event module doesn't read the
     membership store.
-  - After #192 merges: two lines still say "draft PR #101" (`BE-component-diagrams.md`, end of the notification part; `CP-backend-container.md` §3.3), and the table "What is
+  - Now that #192 is merged: two lines still say "draft PR #101" (`BE-component-diagrams.md`, end of the notification part; `CP-backend-container.md` §3.3), and the table "What is
     built" in `CP-backend-walkthrough.md` shows 28 Dec.
 - **Design files, frontend (#208, Nhật Anh):** container, booking and payment sheets, with the headless components.
 - **Interview questions (Tài, before 13 Jan):** part 4 of [`M2-contribution-tracker.md`](M2-contribution-tracker.md#4-interview-prep-be-ready-to-explain) only has the cards of Sprint 2. Add those from Sprint 3 on.
 - **Contribution sheet (#209, Tài):** copy the tables of the tracker **without the extra reviews**. "Review" there is only the reviewer of the sprint planning.
-- **For the archive later (Tài):** `team11-test-bookings.md` after the joint test; `docs/diagram/m1_diagram/` after #192 (many documents link to it).
+- **For the archive later (Tài):** `team11-test-bookings.md` after the joint test; `docs/diagram/m1_diagram/` can go now (many documents link to it).
 
 **Documents to tidy up (Tài), one at a time, in this order.** Nothing is deleted: old text goes to `docs/archive/`.
 
@@ -171,15 +178,15 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 ## 6. Board, minutes and release
 
-- **Cards in Staging (4).** Each needs its Docker evidence and all boxes ticked before Done (TW-U02):
+- **Cards in Staging (5).** Each needs its Docker evidence and all boxes ticked before Done (TW-U02):
   - **#37:** Tài, waits for Team 11's last answers.
   - **#87:** Edward, waits for #197.
   - **#128:** Minh and Edward confirm the joint browser check. Minh's own run is [on the card](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/128#issuecomment-8156962837).
-  - **#136:** Nhật Anh, waits for #192: no reminder goes out before that, and none is lost.
+  - **#132 and #136:** Edward and Nhật Anh. #192 is merged, so one run can show both: a due reminder, the request to the fake Provider Portal, and the notice in the browser.
 - **Three Done cards have one open box each** (a Done card with an open box counts as invalid, under 10% is allowed): #31 (the two CI points above), #35 (skipped Deployment), #36 (skipped
   the last stop in Review).
 - **One real activation email** should arrive in Mailtrap once (card #82). So far only a booking and a Premium email were tried.
-- **Release `dev` → `main` for the rest of Sprint 4:** everything is in except #192, and #197 if it is ready. A teammate opens the PR, Tài approves, nothing goes into `dev` in between, then `main` is
+- **Release `dev` → `main` for the rest of Sprint 4:** everything is in, and #197 if it is ready. A teammate opens the PR, Tài approves, nothing goes into `dev` in between, then `main` is
   merged back. The text of [#186](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/pull/186) can be reused; correct its "Not in this release" list.
 - **Minutes (#13, Tài and Minh):** the reviews of Sprint 2 and Sprint 4 are missing, with their real dates and who was there ([Minh's input](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/13#issuecomment-8251956674)). Ideas for Sprint 2: late PRs, two review
   rounds on most plans, approvals lost by pushes; keep reviewing together and these notes; open PRs earlier and keep them small.
@@ -229,6 +236,7 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 _This sprint, newest first. Everything before 1 Jan is in the [archive](archive/team-notes-december.md)._
 
+- **1 Jan, event notices over Kafka (#192) merged:** a due favourite asks Team 11 for places to stay, and the answer becomes a notice. Tested with `dev`: 1,341 backend tests.
 - **1 Jan, shorter documents:** these notes, the contribution tracker and the progress tracker. The old versions are in `docs/archive/`; the contribution tracker's has a link to every review.
 - **1 Jan, the API contract is final** in both repositories (`3c3851a3` and SharedDocumentation `40f9a56`), checked by Minh. The contract lock checklist is finished and removed.
 - **1 Jan, eight cards Done** after a full Docker check on `dev` (`344da505`) with our own Kafka and the fake Provider Portal: #117, #120, #125, #127, #129, #130, #137 and #161. The evidence is on each card.

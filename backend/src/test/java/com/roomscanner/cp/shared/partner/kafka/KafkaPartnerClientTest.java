@@ -327,6 +327,8 @@ class KafkaPartnerClientTest {
         assertError(404, "NOT_FOUND");
         pp.answer = request -> failed("INSUFFICIENT_AVAILABILITY", "[]");
         assertError(409, "INSUFFICIENT_AVAILABILITY");
+        pp.answer = request -> failed("SOLD_OUT", "[]"); // Team 11's own name for it at the quote
+        assertError(409, "INSUFFICIENT_AVAILABILITY");
         pp.answer = request -> failed("INVALID_REQUEST", "[{\"field\":\"checkIn\",\"issue\":\"past\"}]");
         assertThat(assertError(400, "VALIDATION_FAILED").details()).containsExactly(new FieldIssue("checkIn", "past"));
         pp.answer = request -> failed("SOMETHING_ELSE", "null");

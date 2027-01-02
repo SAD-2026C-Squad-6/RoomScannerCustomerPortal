@@ -189,7 +189,7 @@ class StubBookingTest {
     }
 
     private static BookingRequest booking() {
-        return new BookingRequest(UUID.randomUUID(), "unknown", LIV, Tier.STANDARD, "r1", 1, 2, 0, CHECK_IN,
-                CHECK_IN.plusDays(1), new PaymentProof("pi_1", new Money(12_600, "USD"), Instant.now()));
+        return new BookingRequest(UUID.randomUUID(), "unknown", LIV, Tier.STANDARD, "p1", "r1", 1, 2, 0,
+                CHECK_IN, CHECK_IN.plusDays(1), new PaymentProof("pi_1", new Money(12_600, "USD"), Instant.now()));
     }
 }

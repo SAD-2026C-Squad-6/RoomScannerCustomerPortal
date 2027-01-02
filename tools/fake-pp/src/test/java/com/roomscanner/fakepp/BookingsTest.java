@@ -103,11 +103,11 @@ class BookingsTest {
     @Test
     void b2PaidInTimeIsAcceptedThoughItArrivesLaterAndB4GetsItsBookingAgain() {
         CreateRequest b2 = new CreateRequest("40000000-0000-4000-8000-000000000002", "qte_seed_b02", LIV, "STANDARD",
-                YARRA_DOUBLE, 1, 2, 0, D.plusDays(40), D.plusDays(42),
+                YARRA, YARRA_DOUBLE, 1, 2, 0, D.plusDays(40), D.plusDays(42),
                 new Payment("pi_seed_b02", new Money(24_600, "USD"),
                         D.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().plusSeconds(5 * 60)));
         CreateRequest b4 = new CreateRequest("40000000-0000-4000-8000-000000000004", "qte_seed_b04", LIV, "STANDARD",
-                "b0000000-0000-4000-8000-000000000001", 1, 2, 0, D.plusDays(25), D.plusDays(27),
+                "a0000000-0000-4000-8000-000000000001", "b0000000-0000-4000-8000-000000000001", 1, 2, 0, D.plusDays(25), D.plusDays(27),
                 new Payment("pi_seed_b04", new Money(14_000, "USD"), TestData.NOW));
 
         assertThat(bookings.create(b2).bookingStatus()).isEqualTo("PENDING_APPROVAL");
@@ -121,20 +121,29 @@ class BookingsTest {
 
         assertCode(() -> bookings.create(create("late", quote, 1, late)), "QUOTE_EXPIRED");
         assertCode(() -> bookings.create(new CreateRequest("wrong-amount", quote.quoteId(), LIV, "STANDARD",
-                YARRA_DOUBLE, 1, 2, 0, quote.request().checkIn(), quote.request().checkOut(),
+                YARRA, YARRA_DOUBLE, 1, 2, 0, quote.request().checkIn(), quote.request().checkOut(),
                 new Payment("pi_x", new Money(1, "USD"), TestData.NOW))), "AMOUNT_MISMATCH");
         assertThatThrownBy(() -> bookings.create(create("other-quantity", quote, 2, TestData.NOW)))
                 .isInstanceOfSatisfying(PartnerFailure.class, e -> assertThat(e.details())
                         .containsExactly(new PartnerFailure.Detail("quantity", "does_not_match_quote")));
+        // Team 11 finds the database of a booking by its provider, so it must be there, and the right one (1 Jan).
+        for (String providerId : new String[] {null, TestData.SAIGON_RIVER}) {
+            assertThatThrownBy(() -> bookings.create(new CreateRequest("provider-" + providerId, quote.quoteId(), LIV,
+                    "STANDARD", providerId, YARRA_DOUBLE, 1, 2, 0, quote.request().checkIn(),
+                    quote.request().checkOut(), new Payment("pi_x", new Money(1, "USD"), TestData.NOW))))
+                    .isInstanceOfSatisfying(PartnerFailure.class, e -> assertThat(e.details())
+                            .containsExactly(new PartnerFailure.Detail("providerId", "does_not_match_quote")));
+        }
         assertThatThrownBy(() -> bookings.create(new CreateRequest("no-payment", quote.quoteId(), LIV, "STANDARD",
-                YARRA_DOUBLE, 1, 2, 0, quote.request().checkIn(), quote.request().checkOut(), null)))
+                YARRA, YARRA_DOUBLE, 1, 2, 0, quote.request().checkIn(), quote.request().checkOut(), null)))
                 .isInstanceOfSatisfying(PartnerFailure.class, e -> assertThat(e.details())
                         .containsExactly(new PartnerFailure.Detail("payment", "required")));
-        assertCode(() -> bookings.create(new CreateRequest("no-quote", "qte_nope", LIV, "STANDARD", YARRA_DOUBLE, 1,
-                2, 0, D, D.plusDays(1), new Payment("pi_x", new Money(1, "USD"), TestData.NOW))), "NOT_FOUND");
+        assertCode(() -> bookings.create(new CreateRequest("no-quote", "qte_nope", LIV, "STANDARD", YARRA, YARRA_DOUBLE,
+                1, 2, 0, D, D.plusDays(1), new Payment("pi_x", new Money(1, "USD"), TestData.NOW))), "NOT_FOUND");
         // B5 was refused before; its resend is refused the same way.
         assertCode(() -> bookings.create(new CreateRequest("40000000-0000-4000-8000-000000000005", "qte_seed_b05",
-                LIV, "STANDARD", "b0000000-0000-4000-8000-000000000012", 1, 1, 0, D.plusDays(10), D.plusDays(11),
+                LIV, "STANDARD", "a0000000-0000-4000-8000-000000000012", "b0000000-0000-4000-8000-000000000012",
+                1, 1, 0, D.plusDays(10), D.plusDays(11),
                 new Payment("pi_seed_b05", new Money(2_900, "USD"), TestData.NOW))), "INSUFFICIENT_AVAILABILITY");
         // The same order again gets the same refusal, even with the right time now.
         assertCode(() -> bookings.create(create("late", quote, 1, TestData.NOW)), "QUOTE_EXPIRED");
@@ -232,8 +241,8 @@ class BookingsTest {
 
     private static CreateRequest create(String orderId, QuoteWithRequest quote, int quantity, Instant paidAt) {
         QuoteRequest q = quote.request();
-        return new CreateRequest(orderId, quote.quoteId(), q.customerId(), q.membershipTier(), q.roomId(), quantity,
-                q.adults(), q.children(), q.checkIn(), q.checkOut(),
+        return new CreateRequest(orderId, quote.quoteId(), q.customerId(), q.membershipTier(), q.providerId(),
+                q.roomId(), quantity, q.adults(), q.children(), q.checkIn(), q.checkOut(),
                 new Payment("pi_" + orderId, quote.quote().price().total(), paidAt));
     }
 
