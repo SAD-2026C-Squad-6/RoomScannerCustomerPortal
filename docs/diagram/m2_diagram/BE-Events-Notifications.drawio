@@ -13,67 +13,67 @@
         <mxCell id="mWCeiZZH70e0Gcm9D66V-43" parent="1" style="rounded=0;html=1;strokeWidth=1;dashed=0;dashPattern=6 5;connectable=0;fillColor=#F3F8FC;strokeColor=none;" value="" vertex="1">
           <mxGeometry height="1170" width="740" x="3830.0" y="2496" as="geometry" />
         </mxCell>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Customer Portal frontend&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[React 19 · Vite · Tailwind CSS]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Customer and admin screens&lt;/div&gt;&lt;/div&gt;" tooltip="Customer Portal frontend: Customer and admin screens&#10;&#10;Customer Portal frontend [React · Vite]&#10;Customer and admin screens" id="mWCeiZZH70e0Gcm9D66V-44">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Customer Portal frontend&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[React 19 · Vite · Tailwind CSS]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Customer and admin screens&lt;/div&gt;&lt;/div&gt;" tooltip="Customer and admin screens: events, favourites, the notice bell and inbox, and the admin event pages." id="mWCeiZZH70e0Gcm9D66V-44">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#f5f5f5;strokeColor=#6B6B6B;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="2614" y="2036" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Request handling&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Web MVC · WebSocket]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;REST routing and live push&lt;/div&gt;&lt;/div&gt;" tooltip="Routes the REST calls to the controllers. NotificationSocket (/ws/notifications) implements NotificationPusher: the browser proves its session within 5 seconds after the socket opens, no token in the URL, and the socket asks Push eligibility again right before it sends an event notice. Draft PR #101, card #129. On dev, NotificationLoggingPusher only writes the notice to the log." id="mWCeiZZH70e0Gcm9D66V-45">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Request handling&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Web MVC · WebSocket]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;REST routing and live push&lt;/div&gt;&lt;/div&gt;" tooltip="Routes the REST calls to the controllers. NotificationSocket (/ws/notifications) implements NotificationPusher: the browser proves its session within 5 seconds after the socket opens, no token in the URL, and the socket asks Push eligibility again right before it sends an event notice. It runs with the live-notifications profile; without it InboxOnlyPusher leaves the notice in the inbox." id="mWCeiZZH70e0Gcm9D66V-45">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="2614" y="2256" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Search module&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Boot module · SearchApi]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Gives the city’s time zone&lt;/div&gt;&lt;/div&gt;" tooltip="SearchApi.timeZoneOf(cityId). PR #110." id="mWCeiZZH70e0Gcm9D66V-46">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Search module&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Boot module · SearchApi]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Gives the city’s time zone&lt;/div&gt;&lt;/div&gt;" tooltip="SearchApi.timeZoneOf(cityId)." id="mWCeiZZH70e0Gcm9D66V-46">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="4650.0" y="3436" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Premium module&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Boot module · PremiumApi]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Checks Premium;&lt;br&gt;asks for Premium notices&lt;/div&gt;&lt;/div&gt;" tooltip="PremiumApi.isActivePremium is asked by Event service and Notification service. Premium calls NotificationApi when Premium starts, and the daily expiry job (#124) when it ends." id="mWCeiZZH70e0Gcm9D66V-47">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Premium module&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Boot module · PremiumApi]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Checks Premium;&lt;br&gt;asks for Premium notices&lt;/div&gt;&lt;/div&gt;" tooltip="PremiumApi.isActivePremium is asked by Event service, and by Notification service for the inbox. Premium calls NotificationApi when Premium starts, and its hourly expiry job when it has ended." id="mWCeiZZH70e0Gcm9D66V-47">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="120" width="320" x="4650.0" y="3016" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Booking &amp;amp; payment module&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Boot module]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Reports booking outcomes&lt;br&gt;and payouts&lt;/div&gt;&lt;/div&gt;" tooltip="Calls NotificationApi.notifyBookingOutcome in the same transaction that saves the PP outcome (planned, #120)." id="mWCeiZZH70e0Gcm9D66V-48">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Booking &amp;amp; payment module&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Boot module]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Reports booking outcomes&lt;br&gt;and payouts&lt;/div&gt;&lt;/div&gt;" tooltip="Calls NotificationApi in the same transaction that saves what PP sent: notifyBookingOutcome for a confirmed, rejected or cancelled booking and for a payout, notifyCancellationRefused when PP refuses to cancel." id="mWCeiZZH70e0Gcm9D66V-48">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="3170" y="3786" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Background jobs&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring @Scheduled workers]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Run due notices&lt;br&gt;and reminders&lt;/div&gt;&lt;/div&gt;" tooltip="NotificationDeliveryTimer calls NotificationApi.deliverPending every 5 seconds (PR #111). The Reminder scheduler gets its own timer with #136." id="mWCeiZZH70e0Gcm9D66V-49">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Background jobs&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring @Scheduled workers]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Run due notices&lt;br&gt;and reminders&lt;/div&gt;&lt;/div&gt;" tooltip="NotificationDeliveryTimer calls NotificationApi.deliverPending every 5 seconds. The Reminder scheduler has its own timer, every 10 seconds." id="mWCeiZZH70e0Gcm9D66V-49">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#e1d5e7;strokeColor=#8A5BBE;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="3730.0" y="3786" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Partner client&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Kafka]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Correlation, resends and&lt;br&gt;the cp.events consumer&lt;/div&gt;&lt;/div&gt;" tooltip="The only part that talks to Kafka. Matches each answer to its request by correlationId and ignores repeated messages. The Kafka setup is in PR #141 (#117); event messages come with #132." id="mWCeiZZH70e0Gcm9D66V-50">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Partner client&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Kafka · EventFavoritedSender]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Correlation, resends and&lt;br&gt;the cp.events consumer&lt;/div&gt;&lt;/div&gt;" tooltip="The only part that talks to Kafka. EventMessages implements this module's interface EventFavoritedSender and listens on cp.events. It matches each answer to its saved request by correlationId and ignores repeated messages." id="mWCeiZZH70e0Gcm9D66V-50">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#e1d5e7;strokeColor=#8A5BBE;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="128" width="320" x="4650.0" y="2536" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Message broker&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Apache Kafka]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Topics pp.requests and cp.events&lt;/div&gt;&lt;/div&gt;" tooltip="event.favorited goes out on pp.requests. event.notification comes back on cp.events, the one topic CP creates." id="mWCeiZZH70e0Gcm9D66V-51">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Message broker&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Apache Kafka]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Topics pp.requests and cp.events&lt;/div&gt;&lt;/div&gt;" tooltip="event.favorited goes out on pp.requests. event.notification comes back on cp.events, the one topic CP creates. A local broker in development, Team 11's broker for the joint test and demo." id="mWCeiZZH70e0Gcm9D66V-51">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#f5f5f5;strokeColor=#6B6B6B;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="4650.0" y="2256" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Provider Portal&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Partner subsystem · Team 11]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Gets the event and city;&lt;br&gt;returns the top 2 providers&lt;/div&gt;&lt;/div&gt;" tooltip="Team 11's system. It answers straight away and runs no scheduler of its own." id="mWCeiZZH70e0Gcm9D66V-52">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Provider Portal&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Partner subsystem · Team 11]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Gets the event and city;&lt;br&gt;returns the top 2 providers&lt;/div&gt;&lt;/div&gt;" tooltip="Team 11's system. It answers straight away and runs no scheduler of its own. Until the joint test (#139) our own fake Provider Portal answers on the same topics." id="mWCeiZZH70e0Gcm9D66V-52">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#f5f5f5;strokeColor=#6B6B6B;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="4650.0" y="2036" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Email &amp;amp; file clients&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Mail · EmailSender]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Sends the notice emails&lt;/div&gt;&lt;/div&gt;" tooltip="EmailSender: MailtrapEmailSender in PR #111. On dev the email is only written to the log." id="mWCeiZZH70e0Gcm9D66V-53">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Email &amp;amp; file clients&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Mail · EmailSender]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Sends the notice emails&lt;/div&gt;&lt;/div&gt;" tooltip="EmailSender: MailtrapEmailSender. Without a Mailtrap login the email is only written to the log." id="mWCeiZZH70e0Gcm9D66V-53">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#e1d5e7;strokeColor=#8A5BBE;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="1950" y="3360" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Mailtrap&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[SMTP sandbox]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Booking-confirmed and&lt;br&gt;Premium-ended emails&lt;/div&gt;&lt;/div&gt;" tooltip="Mailtrap: Booking-confirmed and&#10;Premium-expiry emails&#10;&#10;Mailtrap [SMTP sandbox]&#10;Booking-confirmed and&#10;Premium-expiry emails" id="mWCeiZZH70e0Gcm9D66V-54">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Mailtrap&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[SMTP sandbox]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Booking-confirmed and&lt;br&gt;Premium-ended emails&lt;/div&gt;&lt;/div&gt;" tooltip="Test inbox for the booking-confirmed and Premium-ended emails. Emails never reach a real customer." id="mWCeiZZH70e0Gcm9D66V-54">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#f5f5f5;strokeColor=#6B6B6B;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="1950" y="3600" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Core database&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[PostgreSQL 17]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Events, favourites, notices,&lt;br&gt;and the outbox of notices to send&lt;/div&gt;&lt;/div&gt;" tooltip="Core database: Events, favourites, notices, suggestions&#10;and durable integration / delivery work&#10;&#10;Core database [PostgreSQL]&#10;Events, favourites, notices, suggestions&#10;and durable integration / delivery work" id="mWCeiZZH70e0Gcm9D66V-55">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Core database&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[PostgreSQL 17]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Events, favourites, notices,&lt;br&gt;and the outbox of notices to send&lt;/div&gt;&lt;/div&gt;" tooltip="regional_event and event_favorite; notification with its suggestions; core_outbox with the notices and emails still to send. The Partner client keeps event.favorited in kafka_request." id="mWCeiZZH70e0Gcm9D66V-55">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;shape=cylinder3;size=18;boundedLbl=1;backgroundOutline=1;spacing=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#20344b;strokeWidth=1.5;rounded=0;arcSize=8;" vertex="1">
             <mxGeometry height="160" width="480" x="3314.0" y="4036" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Admin event controller&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @RestController]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Create and update events&lt;br&gt;Admin role, version check&lt;/div&gt;&lt;/div&gt;" tooltip="POST /admin/events and PUT /admin/events/{eventId}. Admin only. The version sent by the browser must match, otherwise 409 VERSION_CONFLICT." id="mWCeiZZH70e0Gcm9D66V-56">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Admin event controller&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @RestController]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;List, create and update events&lt;br&gt;Admin role, version check&lt;/div&gt;&lt;/div&gt;" tooltip="GET and POST /admin/events, PUT /admin/events/{eventId}. Admin only. The version sent by the browser must match, otherwise 409 VERSION_CONFLICT." id="mWCeiZZH70e0Gcm9D66V-56">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#60BCEB;strokeColor=#2B83B3;fontColor=#102A43;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="288" x="3870.0" y="2536" as="geometry" />
           </mxCell>
@@ -83,14 +83,9 @@
             <mxGeometry height="112" width="288" x="4270.0" y="2536" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Notification controller&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @RestController]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Inbox, unread count, mark read&lt;br&gt;Current customer only&lt;/div&gt;&lt;/div&gt;" tooltip="GET /notifications and POST /notifications/{notificationId}/read. PR #111." id="mWCeiZZH70e0Gcm9D66V-58">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Notification controller&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @RestController]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Inbox, unread count, mark read&lt;br&gt;Current customer only&lt;/div&gt;&lt;/div&gt;" tooltip="GET /notifications and POST /notifications/{notificationId}/read." id="mWCeiZZH70e0Gcm9D66V-58">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#60BCEB;strokeColor=#2B83B3;fontColor=#102A43;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="288" x="2550" y="2536" as="geometry" />
-          </mxCell>
-        </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Event suggestion handler&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @Component]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Takes event.notification&lt;br&gt;from the Partner client&lt;/div&gt;&lt;/div&gt;" tooltip="Planned (#132). Receives the two providers and calls NotificationApi.notifyEventSuggestion. An empty list is a normal answer." id="mWCeiZZH70e0Gcm9D66V-59">
-          <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#60BCEB;strokeColor=#2B83B3;fontColor=#102A43;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
-            <mxGeometry height="112" width="288" x="2950" y="2536" as="geometry" />
           </mxCell>
         </object>
         <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Event internal API&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#183519&quot;&gt;[Java interface · internal]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Browse, favourite, manage events&lt;/div&gt;&lt;/div&gt;" tooltip="EventInternalApi. Used only by the two event controllers." id="mWCeiZZH70e0Gcm9D66V-60">
@@ -103,7 +98,7 @@
             <mxGeometry height="104" width="320" x="2734" y="2776" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Notification API&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#183519&quot;&gt;[Java interface · external]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Notify a customer; send due notices&lt;br&gt;External DTOs only&lt;/div&gt;&lt;/div&gt;" tooltip="NotificationApi: notifyBookingOutcome, notifyEventSuggestion, notifyPremiumActivated, notifyPremiumExpired, deliverPending. The notice is saved in the caller’s transaction, so a rolled-back booking never leaves a notice. Calling twice for the same thing creates one notice. dev has a stub; the real one is in PR #111." id="mWCeiZZH70e0Gcm9D66V-62">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Notification API&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#183519&quot;&gt;[Java interface · external]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Notify a customer; send due notices&lt;br&gt;External DTOs only&lt;/div&gt;&lt;/div&gt;" tooltip="NotificationApi: notifyBookingOutcome, notifyCancellationRefused, notifyEventSuggestion, notifyPremiumActivated, notifyPremiumExpired, deliverPending. The notice is saved in the caller’s transaction, so a rolled-back booking never leaves a notice. Calling twice for the same thing creates one notice." id="mWCeiZZH70e0Gcm9D66V-62">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#D5E8D4;strokeColor=#6A9955;fontColor=#183519;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="3390" y="3386" as="geometry" />
           </mxCell>
@@ -118,12 +113,12 @@
             <mxGeometry height="120" width="320" x="2734" y="3016" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Reminder scheduler&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @Service]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Asks PP for places to stay&lt;br&gt;when a reminder is due&lt;/div&gt;&lt;/div&gt;" tooltip="ReminderScheduler (planned, #136; sending over Kafka #132). Reads due favourites through EventApi, sends event.favorited, then marks the favourite as notified. It never reads the event tables itself." id="mWCeiZZH70e0Gcm9D66V-65">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Reminder scheduler&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @Component]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Asks PP for places to stay&lt;br&gt;when a reminder is due&lt;/div&gt;&lt;/div&gt;" tooltip="ReminderScheduler. Every 10 seconds: reads due favourites through EventApi, checks each one again, sends event.favorited through EventFavoritedSender, then marks the favourite as notified. If Kafka is off, the reminders wait; if a send fails, the favourite is tried again later. It never reads the event tables itself." id="mWCeiZZH70e0Gcm9D66V-65">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#60BCEB;strokeColor=#2B83B3;fontColor=#102A43;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="320" x="4054.0" y="3256" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Notification delivery&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @Service]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Sends due notices; retries after&lt;br&gt;1, 5, 15 and 60 seconds&lt;/div&gt;&lt;/div&gt;" tooltip="NotificationDelivery takes due core_outbox rows one by one, each in its own short transaction. The fifth failure marks the notice FAILED. The inbox row always stays." id="mWCeiZZH70e0Gcm9D66V-66">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Notification delivery&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#102A43&quot;&gt;[Spring @Component]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Sends due notices; retries after&lt;br&gt;1, 5, 15 and 60 seconds&lt;/div&gt;&lt;/div&gt;" tooltip="NotificationDelivery takes due core_outbox rows one by one, each in its own short transaction. The fifth failure marks the notice FAILED. The inbox row always stays." id="mWCeiZZH70e0Gcm9D66V-66">
           <mxCell parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fillColor=#60BCEB;strokeColor=#2B83B3;fontColor=#102A43;strokeWidth=1.5;rounded=1;arcSize=8;" vertex="1">
             <mxGeometry height="112" width="288" x="2550" y="3256" as="geometry" />
           </mxCell>
@@ -170,7 +165,7 @@
         <mxCell id="mWCeiZZH70e0Gcm9D66V-78" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="DIAGRAM KEY&lt;br&gt;Bright blue: this module's components · Green: Java interfaces&lt;br&gt;Pale blue: other CP containers · Purple: shared support (as on the container diagram)&lt;br&gt;Grey: frontend, partner, Kafka and external systems · Cylinder: database&lt;br&gt;Solid arrows: calls / message flow · Dashed arrows: persistence&lt;br&gt;Arrows point from caller or sender; replies use the same call.&lt;br&gt;Line jumps: crossings, not joins · Internal calls run in-process." vertex="1">
           <mxGeometry height="156" width="820" x="2090" y="3806" as="geometry" />
         </mxCell>
-        <mxCell id="mWCeiZZH70e0Gcm9D66V-79" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="KAFKA MESSAGES (planned, #132)&lt;br&gt;event.favorited: CP asks PP, on topic pp.requests&lt;br&gt;event.notification: PP answers with the 2 best-rated providers, on topic cp.events&lt;br&gt;Same correlationId in both. The Partner client owns matching and resends." vertex="1">
+        <mxCell id="mWCeiZZH70e0Gcm9D66V-79" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="KAFKA MESSAGES&lt;br&gt;event.favorited: CP asks PP, on topic pp.requests; saved in kafka_request first&lt;br&gt;event.notification: PP answers with the 2 best-rated providers, on topic cp.events&lt;br&gt;Same correlationId in both. One notice per favourite and event version, with 0 to 2 suggestions." vertex="1">
           <mxGeometry height="110" width="1080" x="2090" y="4016" as="geometry" />
         </mxCell>
         <mxCell id="mWCeiZZH70e0Gcm9D66V-80" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="Reminder time (CP-EVENT-U03): 00:00 city time, start − 2 months − 1 day;&lt;br&gt;immediately if the favourite is already inside two months.&lt;br&gt;Full responsibilities and line descriptions are in the hover text." vertex="1">
@@ -262,7 +257,7 @@
         <mxCell id="mWCeiZZH70e0Gcm9D66V-94" connectable="0" parent="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" value="Active Premium?&lt;br&gt;PremiumApi" vertex="1">
           <mxGeometry height="52" width="151" x="4407.0" y="2996" as="geometry" />
         </mxCell>
-        <object label="" tooltip="Planned (#132, #136). Sent once per due favourite, over Kafka through the Partner client." id="mWCeiZZH70e0Gcm9D66V-99">
+        <object label="" tooltip="EventFavoritedSender.send: the request is saved in kafka_request, sent, and counts as sent once the broker has stored it. If PP doesn't answer, it is resent with the same messageId for about an hour." id="mWCeiZZH70e0Gcm9D66V-99">
           <mxCell edge="1" parent="1" source="mWCeiZZH70e0Gcm9D66V-65" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.5;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitX=1.0;exitY=0.5;entryX=1.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;" target="mWCeiZZH70e0Gcm9D66V-50">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -341,19 +336,34 @@
         <mxCell id="mWCeiZZH70e0Gcm9D66V-116" connectable="0" parent="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" value="Event still valid?" vertex="1">
           <mxGeometry height="30" width="170" x="3110" y="3010" as="geometry" />
         </mxCell>
-        <object label="" tooltip="Planned (#132). The Partner client hands every event.notification to this handler." id="mWCeiZZH70e0Gcm9D66V-117">
-          <mxCell edge="1" parent="1" source="mWCeiZZH70e0Gcm9D66V-50" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.5;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitX=0.0;exitY=0.5;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;" target="mWCeiZZH70e0Gcm9D66V-59">
+        <object label="" tooltip="PP's answer on cp.events. EventMessages finds our request by correlationId and calls NotificationApi.notifyEventSuggestion, in one transaction. The favourite and the event version are the key, so a repeated answer gives no second notice. A suggestion that can't be used is skipped; with none left the notice still goes out." id="mWCeiZZH70e0Gcm9D66V-117">
+          <mxCell edge="1" parent="1" source="mWCeiZZH70e0Gcm9D66V-50" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.5;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitX=0.0;exitY=0.5;entryX=0;entryY=0.3036;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;" target="mWCeiZZH70e0Gcm9D66V-62">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
-                <mxPoint x="4590.0" y="2600" />
-                <mxPoint x="4590.0" y="2476" />
-                <mxPoint x="3094" y="2476" />
+                <mxPoint x="4590" y="2600" />
+                <mxPoint x="4590" y="2476" />
+                <mxPoint x="3366" y="2476" />
+                <mxPoint x="3366" y="3420" />
               </Array>
             </mxGeometry>
           </mxCell>
         </object>
-        <mxCell id="mWCeiZZH70e0Gcm9D66V-118" connectable="0" parent="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" value="event.notification&lt;br&gt;Top 2 providers" vertex="1">
-          <mxGeometry height="52" width="143" x="3490.1" y="2486" as="geometry" />
+        <mxCell id="mWCeiZZH70e0Gcm9D66V-118" connectable="0" parent="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" value="event.notification&lt;br&gt;up to 2 suggestions" vertex="1">
+          <mxGeometry height="52" width="170" x="3480.1" y="2486" as="geometry" />
+        </mxCell>
+        <object label="" tooltip="EventApi.findNotifiable: the event's name and place for event.favorited, and one more check that nothing changed meanwhile" id="m2-pcl-ea">
+          <mxCell edge="1" parent="1" source="mWCeiZZH70e0Gcm9D66V-50" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.5;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitX=0;exitY=0.75;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;" target="m2-event-api">
+            <mxGeometry relative="1" as="geometry">
+              <Array as="points">
+                <mxPoint x="4600" y="2632" />
+                <mxPoint x="4600" y="2740" />
+                <mxPoint x="3550" y="2740" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </object>
+        <mxCell style="edgeLabel;html=1;align=left;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" vertex="1" parent="1" id="m2-pcl-ea-t" value="Event name, place">
+          <mxGeometry x="3640" y="2706" width="170" height="30" as="geometry" />
         </mxCell>
         <object label="" tooltip="Consume CP events&#10;Kafka" id="mWCeiZZH70e0Gcm9D66V-119">
           <mxCell edge="1" parent="1" source="mWCeiZZH70e0Gcm9D66V-51" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.5;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitX=0.25;exitY=1.0;entryX=0.25;entryY=0.0;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;" target="mWCeiZZH70e0Gcm9D66V-50">
@@ -384,7 +394,7 @@
         <mxCell id="mWCeiZZH70e0Gcm9D66V-124" connectable="0" parent="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" value="Send due notices" vertex="1">
           <mxGeometry height="30" width="198" x="2606" y="3151" as="geometry" />
         </mxCell>
-        <object label="" tooltip="NotificationPusher.push: an interface in this module’s api package, implemented by the WebSocket in Request handling (#129)" id="mWCeiZZH70e0Gcm9D66V-127">
+        <object label="" tooltip="NotificationPusher.pushToCustomer: an interface in this module’s api package, implemented by the WebSocket in Request handling" id="mWCeiZZH70e0Gcm9D66V-127">
           <mxCell edge="1" parent="1" source="mWCeiZZH70e0Gcm9D66V-66" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.5;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitX=0.0;exitY=0.5;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;" target="mWCeiZZH70e0Gcm9D66V-45">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -430,7 +440,7 @@
         <mxCell id="mWCeiZZH70e0Gcm9D66V-134" connectable="0" parent="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" value="Premium notices&lt;br&gt;External DTO" vertex="1">
           <mxGeometry height="52" width="140" x="3560" y="3110" as="geometry" />
         </mxCell>
-        <object label="" tooltip="NotificationApi.notifyBookingOutcome (planned, #120)" id="mWCeiZZH70e0Gcm9D66V-135">
+        <object label="" tooltip="NotificationApi.notifyBookingOutcome and notifyCancellationRefused" id="mWCeiZZH70e0Gcm9D66V-135">
           <mxCell edge="1" parent="1" source="mWCeiZZH70e0Gcm9D66V-48" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.5;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitX=0.5;exitY=0.0;entryX=0.25;entryY=1.0;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;" target="mWCeiZZH70e0Gcm9D66V-62">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -443,7 +453,7 @@
         <mxCell id="mWCeiZZH70e0Gcm9D66V-136" connectable="0" parent="1" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" value="Booking&lt;br&gt;outcomes&lt;br&gt;External DTO" vertex="1">
           <mxGeometry height="74" width="118" x="3480" y="3560" as="geometry" />
         </mxCell>
-        <object label="" tooltip="NotificationApi.deliverPending (PR #111)" id="mWCeiZZH70e0Gcm9D66V-137">
+        <object label="" tooltip="NotificationApi.deliverPending" id="mWCeiZZH70e0Gcm9D66V-137">
           <mxCell edge="1" parent="1" source="mWCeiZZH70e0Gcm9D66V-49" style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.5;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;exitX=0.25;exitY=0;entryX=0.75;entryY=1;" target="mWCeiZZH70e0Gcm9D66V-62">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -533,7 +543,7 @@
         <mxCell id="mWCeiZZH70e0Gcm9D66V-layer2" value="DATA ACCESS" style="text;html=1;whiteSpace=wrap;align=right;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontStyle=1;spacing=0;connectable=0;fontColor=#5B6B7B;" vertex="1" parent="1">
           <mxGeometry x="2285" y="3557" width="170" height="30" as="geometry" />
         </mxCell>
-        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Account module&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Boot module · AccountApi]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Gives the customer’s&lt;br&gt;email address&lt;/div&gt;&lt;/div&gt;" tooltip="AccountApi.emailOf(customerId). The address is asked for at the moment of sending; it is never stored in this module and never logged." id="m2-account">
+        <object label="&lt;div style=&quot;font-family:Arial;text-align:center;line-height:1.22&quot;&gt;&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Account module&lt;/div&gt;&lt;div style=&quot;font-size:14px;margin-top:5px;color:#20344b&quot;&gt;[Spring Boot module · AccountApi]&lt;/div&gt;&lt;div style=&quot;font-size:17px;margin-top:8px&quot;&gt;Gives the customer’s&lt;br&gt;email address&lt;/div&gt;&lt;/div&gt;" tooltip="AccountApi.emailOf(customerId). The address is asked for at the moment of sending; it is never stored in this module and never logged. Account's activation emails also wait in this module's outbox (ActivationQueueApi); Account writes and sends them (ActivationMailApi)." id="m2-account">
           <mxCell style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;spacing=12;fontColor=#20344b;strokeWidth=1.5;rounded=1;arcSize=8;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
             <mxGeometry x="1950" y="3120" width="320.0" height="112.0" as="geometry" />
           </mxCell>
@@ -556,19 +566,6 @@
         <mxCell style="edgeLabel;html=1;align=left;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" vertex="1" parent="1" id="m2-pe-ea-t" value="Ask again&lt;br&gt;before push">
           <mxGeometry x="3242" y="3318" width="100" height="48" as="geometry" />
         </mxCell>
-        <object label="" tooltip="NotificationApi.notifyEventSuggestion (planned, #132)" id="m2-sh-na">
-          <mxCell style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.8;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;exitX=1;exitY=0.5;entryX=0;entryY=0.3036;" edge="1" source="mWCeiZZH70e0Gcm9D66V-59" target="mWCeiZZH70e0Gcm9D66V-62" parent="1">
-            <mxGeometry relative="1" as="geometry">
-              <Array as="points">
-                <mxPoint x="3366" y="2592" />
-                <mxPoint x="3366" y="3420" />
-              </Array>
-            </mxGeometry>
-          </mxCell>
-        </object>
-        <mxCell style="edgeLabel;html=1;align=left;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" vertex="1" parent="1" id="m2-sh-na-t" value="Event suggestion">
-          <mxGeometry x="3376" y="2640" width="150" height="30" as="geometry" />
-        </mxCell>
         <object label="" tooltip="Event service implements EventApi" id="m2-ea-es">
           <mxCell style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.8;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;exitX=1;exitY=0.357;entryX=0;entryY=0.5;" edge="1" source="m2-event-api" target="mWCeiZZH70e0Gcm9D66V-63" parent="1">
             <mxGeometry relative="1" as="geometry">
@@ -582,7 +579,7 @@
         <mxCell style="edgeLabel;html=1;align=left;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" vertex="1" parent="1" id="m2-ea-es-t" value="Implemented by&lt;br&gt;Event service">
           <mxGeometry x="3908" y="2960" width="150" height="48" as="geometry" />
         </mxCell>
-        <object label="" tooltip="EventApi.claimDueFavorites, then markNotified (planned, #136)" id="m2-rs-ea">
+        <object label="" tooltip="EventApi.claimDueFavorites, findNotifiable right before sending, then markNotified" id="m2-rs-ea">
           <mxCell style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.8;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;exitX=0;exitY=0.25;entryX=1;entryY=0.6786;" edge="1" source="mWCeiZZH70e0Gcm9D66V-65" target="m2-event-api" parent="1">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -595,7 +592,7 @@
         <mxCell style="edgeLabel;html=1;align=left;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" vertex="1" parent="1" id="m2-rs-ea-t" value="Due favourites,&lt;br&gt;mark as sent">
           <mxGeometry x="3738" y="3180" width="130" height="48" as="geometry" />
         </mxCell>
-        <object label="" tooltip="Planned timer (#136)" id="m2-bj-rs">
+        <object label="" tooltip="Every 10 seconds" id="m2-bj-rs">
           <mxCell style="edgeStyle=none;rounded=0;html=1;endArrow=block;endFill=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;jumpStyle=arc;strokeWidth=1.8;jumpSize=8;endSize=7;dashed=0;dashPattern=5 4;exitPerimeter=0;entryPerimeter=0;strokeColor=#374151;exitX=0.5;exitY=0;entryX=0;entryY=0.75;" edge="1" source="mWCeiZZH70e0Gcm9D66V-49" target="mWCeiZZH70e0Gcm9D66V-65" parent="1">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -644,7 +641,7 @@
         <mxCell style="edgeLabel;html=1;align=left;verticalAlign=middle;resizable=1;points=[];fontFamily=Arial;whiteSpace=wrap;fontSize=17;labelBackgroundColor=none;spacing=2;fontColor=#374151;" vertex="1" parent="1" id="m2-pe-nr-t" value="Read notice">
           <mxGeometry x="2990" y="3440" width="110" height="30" as="geometry" />
         </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 25 Dec 2026&lt;/b&gt;">
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 2 Jan 2027&lt;/b&gt;">
           <mxGeometry x="2090" y="4236" width="270" height="26" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-dev" value="On dev">
@@ -653,101 +650,92 @@
         <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#455a64;" vertex="1" parent="1" id="status-key-dev-t" value="merged and running">
           <mxGeometry x="2434" y="4236" width="156" height="26" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="PR open / partly merged">
-          <mxGeometry x="2604" y="4236" width="211" height="26" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="Fake PP">
+          <mxGeometry x="2604" y="4236" width="84" height="26" as="geometry" />
         </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="code exists, not all merged">
-          <mxGeometry x="2821" y="4236" width="226" height="26" as="geometry" />
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="our fake Provider Portal answers; Team 11’s system joins at the joint test (#139)">
+          <mxGeometry x="2694" y="4236" width="660" height="26" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=15;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-plan" value="Planned">
-          <mxGeometry x="3061" y="4236" width="76" height="26" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-44" value="On dev">
+          <mxGeometry x="2857" y="2018.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontColor=#455a64;" vertex="1" parent="1" id="status-key-plan-t" value="Sprint 4 card, not merged">
-          <mxGeometry x="3143" y="4236" width="211" height="26" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-45" value="On dev">
+          <mxGeometry x="2741.5" y="2238.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-44" value="Pages: #134, #137">
-          <mxGeometry x="2771.0" y="2018.0" width="151" height="24" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-45" value="Draft PR #101">
-          <mxGeometry x="2714.5" y="2238.0" width="119" height="24" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-46" value="PR #110">
-          <mxGeometry x="4886.0" y="3418.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-46" value="On dev">
+          <mxGeometry x="4893" y="3418.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-47" value="On dev">
-          <mxGeometry x="4893.0" y="2998.0" width="65" height="24" as="geometry" />
+          <mxGeometry x="4893" y="2998.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-48" value="Sprint 4 · #120">
-          <mxGeometry x="3343.0" y="3892.0" width="135" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-48" value="On dev">
+          <mxGeometry x="3413" y="3892.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-49" value="PR #111 · #136">
-          <mxGeometry x="3911.0" y="3892.0" width="127" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-49" value="On dev">
+          <mxGeometry x="3973" y="3892.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-50" value="Stub on dev · #132">
-          <mxGeometry x="4730.5" y="2658.0" width="159" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-50" value="On dev">
+          <mxGeometry x="4777.5" y="2658.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-51" value="PR #141">
-          <mxGeometry x="4774.0" y="2362.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-51" value="Local broker">
+          <mxGeometry x="4758" y="2362.0" width="104" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-52" value="Stub on dev">
-          <mxGeometry x="4854.0" y="2018.0" width="104" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-52" value="Fake PP">
+          <mxGeometry x="4882" y="2018.0" width="76" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-53" value="PR #111">
-          <mxGeometry x="2186.0" y="3342.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-53" value="On dev">
+          <mxGeometry x="2193" y="3342.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-54" value="PR #111">
-          <mxGeometry x="2186.0" y="3706.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-54" value="On dev">
+          <mxGeometry x="2193" y="3706.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-55" value="On dev">
           <mxGeometry x="3521.5" y="4190.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-m2-account" value="On dev">
-          <mxGeometry x="2193.0" y="3102.0" width="65" height="24" as="geometry" />
+          <mxGeometry x="2193" y="3102.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-56" value="On dev">
-          <mxGeometry x="4081.0" y="2642.0" width="65" height="24" as="geometry" />
+          <mxGeometry x="4081" y="2642.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-57" value="On dev">
-          <mxGeometry x="4481.0" y="2642.0" width="65" height="24" as="geometry" />
+          <mxGeometry x="4481" y="2642.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-60" value="On dev">
-          <mxGeometry x="4297.0" y="2874.0" width="65" height="24" as="geometry" />
+          <mxGeometry x="4297" y="2874.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-63" value="On dev">
-          <mxGeometry x="4297.0" y="3130.0" width="65" height="24" as="geometry" />
+          <mxGeometry x="4297" y="3130.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-65" value="Sprint 4 · #136">
-          <mxGeometry x="4227.0" y="3362.0" width="135" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-65" value="On dev">
+          <mxGeometry x="4297" y="3362.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-68" value="On dev">
-          <mxGeometry x="4297.0" y="3498.0" width="65" height="24" as="geometry" />
+          <mxGeometry x="4297" y="3498.0" width="65" height="24" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-m2-event-api" value="On dev">
-          <mxGeometry x="3633.0" y="2758.0" width="65" height="24" as="geometry" />
+          <mxGeometry x="3633" y="2758.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-58" value="PR #111">
-          <mxGeometry x="2754.0" y="2642.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-58" value="On dev">
+          <mxGeometry x="2761" y="2642.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-59" value="Sprint 4 · #132">
-          <mxGeometry x="3091.0" y="2642.0" width="135" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-61" value="On dev">
+          <mxGeometry x="2977" y="2874.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-61" value="PR #111">
-          <mxGeometry x="2970.0" y="2874.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-62" value="On dev">
+          <mxGeometry x="3633" y="3368.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-62" value="PR #111">
-          <mxGeometry x="3626.0" y="3368.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-64" value="On dev">
+          <mxGeometry x="2977" y="2998.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-64" value="PR #111">
-          <mxGeometry x="2970.0" y="2998.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-66" value="On dev">
+          <mxGeometry x="2761" y="3238.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-66" value="PR #111">
-          <mxGeometry x="2754.0" y="3238.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-67" value="On dev">
+          <mxGeometry x="3161" y="3238.0" width="65" height="24" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-67" value="PR #111">
-          <mxGeometry x="3154.0" y="3238.0" width="72" height="24" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-69" value="PR #111">
-          <mxGeometry x="2970.0" y="3622.0" width="72" height="24" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=14;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-mWCeiZZH70e0Gcm9D66V-69" value="On dev">
+          <mxGeometry x="2977" y="3622.0" width="65" height="24" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

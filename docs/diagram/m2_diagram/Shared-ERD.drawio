@@ -8512,7 +8512,7 @@
             <mxPoint x="0" y="0" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Customer Portal build status on 27 Dec 2026&lt;/b&gt;">
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Customer Portal build status on 2 Jan 2027&lt;/b&gt;">
           <mxGeometry x="5490" y="10470" width="430" height="30" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=17;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-dev" value="Built">
@@ -8520,18 +8520,6 @@
         </mxCell>
         <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#455a64;" vertex="1" parent="1" id="status-key-dev-t" value="table exists and is in use">
           <mxGeometry x="6012" y="10470" width="300" height="30" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=17;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="In review">
-          <mxGeometry x="6322" y="10470" width="114" height="30" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="table is written, not merged yet">
-          <mxGeometry x="6444" y="10470" width="300" height="30" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=17;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-plan" value="Planned">
-          <mxGeometry x="6754" y="10470" width="94" height="30" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#455a64;" vertex="1" parent="1" id="status-key-plan-t" value="comes with the Kafka link">
-          <mxGeometry x="6856" y="10470" width="300" height="30" as="geometry" />
         </mxCell>
         <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontColor=#455a64;" vertex="1" parent="1" id="status-pp" value="The Provider Portal half is Team 11's own design, shown as it was on 4 Dec 2026.">
           <mxGeometry x="7176" y="10470" width="800" height="30" as="geometry" />
