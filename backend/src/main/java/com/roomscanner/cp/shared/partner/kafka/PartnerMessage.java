@@ -15,4 +15,12 @@ public record PartnerMessage(String messageId, String correlationId, String oper
     public boolean isFailure() {
         return Boolean.FALSE.equals(ok);
     }
+
+    /**
+     * INTERNAL: something broke on PP's side. That is no answer, because PP decided nothing and saved nothing, so a
+     * request that must not get lost stays open and is sent again (Shared rules, part 3).
+     */
+    boolean isFault() {
+        return isFailure() && "INTERNAL".equals(error.code());
+    }
 }

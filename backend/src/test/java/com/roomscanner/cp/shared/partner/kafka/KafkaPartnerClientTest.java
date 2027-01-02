@@ -327,6 +327,8 @@ class KafkaPartnerClientTest {
         assertError(404, "NOT_FOUND");
         pp.answer = request -> failed("INSUFFICIENT_AVAILABILITY", "[]");
         assertError(409, "INSUFFICIENT_AVAILABILITY");
+        pp.answer = request -> failed("SOLD_OUT", "[]"); // Team 11's own name for it at the quote
+        assertError(409, "INSUFFICIENT_AVAILABILITY");
         pp.answer = request -> failed("INVALID_REQUEST", "[{\"field\":\"checkIn\",\"issue\":\"past\"}]");
         assertThat(assertError(400, "VALIDATION_FAILED").details()).containsExactly(new FieldIssue("checkIn", "past"));
         pp.answer = request -> failed("SOMETHING_ELSE", "null");
@@ -419,7 +421,7 @@ class KafkaPartnerClientTest {
                 .param("id", customer).update();
 
         var order = orders.create(customer, new CreateOrderRequest(provider, "r12", LocalDate.of(2027, 4, 12),
-                LocalDate.of(2027, 4, 14), 1, 2, 0));
+                LocalDate.of(2027, 4, 14), 1, 2, 0, "Lan Tran"));
 
         assertThat(order.providerName()).isEqualTo("Hung Temple Hotel");
         assertThat(order.roomName()).isEqualTo("Garden Double");

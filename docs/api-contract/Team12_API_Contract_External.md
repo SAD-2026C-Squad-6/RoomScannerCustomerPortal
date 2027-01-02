@@ -15,18 +15,15 @@ What **CP** (Customer Portal, Team 12) and **PP** (Provider Portal, Team 11) ask
 | [§6 Reviews and ratings](#6-reviews-and-ratings) | [`rating.stats.get`](#ep-rating-stats) · [`booking.eligibility.get`](#ep-review-eligibility) |
 | [§7 Booking and payment](#7-booking-and-payment) | [`booking.quote.create`](#ep-booking-quote) · [payment](#ep-payments) · [`booking.create`](#ep-booking-create) · [`booking.cancel`](#ep-booking-cancel) · [`booking.outcome.record`, `payout.status.record`](#ep-booking-outcome) |
 
-### <a id="open-points"></a>Still open with Team 11
+### <a id="open-points"></a>Open points with Team 11
 
-Everything else in this file is agreed. These points are marked **Open** where they appear.
+**No field in this file is open any more** (2 Jan). The last questions were settled by PP's public code: it already fits, or CP handles the
+difference, as written at each operation. PP doesn't answer two operations yet, and has to build these points into them:
 
-| Where | What we asked for |
+| Where | What PP still has to build |
 |---|---|
-| [`booking.quote.create`](#ep-booking-quote) | The provider and room names, the room type and images in the quote |
-| [`booking.eligibility.get`](#ep-review-eligibility) | Every field also when the answer is "not eligible" |
-| [`booking.outcome.record` and `payout.status.record`](#ep-booking-outcome) | Every field always there, `null` when empty |
-| [`booking.cancel`](#ep-booking-cancel) | `returnPayout` with all four fields in every ok reply, `null` when empty |
-| [`catalogue.search`](#ep-search), [`catalogue.provider.get`](#ep-provider-rooms) and [`event.notification`](#ep-event-suggestions) | A room whose price PP doesn't know at the moment is left out, never sent without a price or quantity |
-| [`catalogue.provider.get`](#ep-provider-rooms) | `premiumDiscount.effectiveUntil` as a date, without a time |
+| [`booking.quote.create`](#ep-booking-quote) | The answer itself, with the package's `version` in `discountPolicy` |
+| [`booking.create`](#ep-booking-create) | The answer itself, with `providerId` and `guestName`, and the end of the quote compared with `payment.paidAt` |
 
 ---
 
@@ -51,7 +48,8 @@ Finds the providers with free rooms in a city, page by page. CP's own `GET /sear
   again at the quote (7a) and the booking (7c), so a number shown in search never causes a double booking.
 - **No room or guest count here:** the customer picks a room first; the numbers go into the quote (7a).
 - PP leaves private provider and account data out of the results (PP-SEARCH-S02).
-- **Open:** `quantityAvailable` and `pricePerNight` always have a value. PP leaves out a room whose price it doesn't know.
+- **A room without a price:** `quantityAvailable` and `pricePerNight` are `null` while PP doesn't know the price. CP doesn't show such a
+  room, nor a provider that has no other.
 
 Example: "single bed free wifi" with `providerTypes: ["HOMESTAY"]` in `VN-HCM` returns only Ho Chi Minh City
 homestays. Those with single beds and Wi-Fi come first, those with only one of the two follow.
@@ -87,8 +85,8 @@ homestays. Those with single beds and Wi-Fi come first, those with only one of t
       "roomTypes": ["string"],                       // room types it offers, e.g. ["SINGLE_TWIN","DOUBLE"] (PP-SEARCH-S02)
       "roomSummaries": [
         { "roomId": "string", "roomType": "string",
-          "quantityAvailable": "integer",            // rooms free on every night of the stay
-          "pricePerNight": {} /* Money */ }
+          "quantityAvailable": "integer|null",       // rooms free on every night of the stay; null when the price isn't known
+          "pricePerNight": {} /* Money, or null */ }
       ]
     }
   ],
@@ -145,7 +143,7 @@ Shows a provider's free rooms when the customer opens it, with prices, images, a
 
 - **Another city or provider type** than the provider's own gives an empty `rooms` list, not an error.
 - **`NOT_FOUND`:** the provider doesn't exist, or it has no room on sale at the moment.
-- **Open:** a room whose price PP doesn't know is left out, as in search. `effectiveUntil` is a date without a time.
+- **A room without a price** has `null` in both fields, and CP doesn't show it, as in search.
 
 **Schema**
 
@@ -163,8 +161,8 @@ Shows a provider's free rooms when the customer opens it, with prices, images, a
 // PP → CP: the data of an ok reply (pp.responses)
 {
   "rooms": [
-    { "roomId": "string", "branchId": "string", "name": "string", "quantityAvailable": "integer",
-      "pricePerNight": {} /* Money */, "images": ["string"],
+    { "roomId": "string", "branchId": "string", "name": "string", "quantityAvailable": "integer|null",
+      "pricePerNight": {} /* Money, or null */, "images": ["string"],
       "amenities": ["string"],    // the 4 amenity codes (same codes as the search filter)
       "premiumDiscount": {        // the room's Premium package (5d) — display only; null when none is set
         "packageId": "string", "name": "string",
@@ -273,7 +271,8 @@ scheduler and publishes straight away.
 **Which providers (PP decides).** The highest `overallRating` in the city, then the most reviews, then the name. If
 fewer than two have ratings, unrated providers fill the places. The price is each provider's lowest **base** nightly
 price, without discount, with the name and type of that room; discounts are checked at booking.
-**Open:** a room whose price PP doesn't know doesn't count here, so the price is never `null`.
+A room whose price PP doesn't know doesn't count. If a provider has no other, `pricePerNight`, `roomName` and `roomType` are `null`,
+and CP leaves this provider out of the notice.
 
 **The answer.** `event.notification` is the only one, with no separate acknowledgement on `pp.responses`. It repeats
 the request's `correlationId`.
@@ -304,8 +303,8 @@ empty. PP may send the same link as `searchPath`. CP keeps the events and favour
     { "providerId": "string", "name": "string", "logoUrl": "string",
       "type": "RESORT|HOTEL|MOTEL_HOSTEL|HOMESTAY",
       "overallRating": "number|null",   // null = no ratings yet (CP shows "no ratings yet")
-      "pricePerNight": {} /* Money */,  // the lowest base (undiscounted) nightly price
-      "roomName": "string", "roomType": "BUNK|SINGLE_TWIN|DOUBLE" }   // the room the price is for
+      "pricePerNight": {} /* Money, or null */,  // the lowest base (undiscounted) nightly price
+      "roomName": "string|null", "roomType": "BUNK|SINGLE_TWIN|DOUBLE|null" }   // the room the price is for
   ],                                    // 0–2 providers; empty when the city has none
   "searchPath": "string|null"   // optional, PP's SRS: "/search?cityId={cityId}"; CP builds the same link itself
 }
@@ -409,6 +408,8 @@ and version numbers stay private. There is no live push.
 
 - **Only active reviews count.** Averages and percentages are rounded once, half-up to one decimal (4.25 → 4.3). PP
   shows the numbers exactly as sent.
+- **`starGroup`** says which stars an option belongs to: `STARS_1_2` (codes with `LOW`), `STAR_3` (`MID`) or
+  `STARS_4_5` (`HIGH`). PP's ratings page groups the options by it.
 - `percent` = reviews with this code ÷ reviews with that subcategory × 100. Reviews without a code still count, and a
   customer can pick two, so the options can add up to more than 100 %. All six codes of a subcategory are listed,
   zeros included.
@@ -461,10 +462,10 @@ the correction with the first ones.
   "subcategories": {
     "service": {
       "average": "number|null", "count": "integer",
-      "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ]  // all 6 codes of the subcategory
+      "feedback": [ { "optionCode": "string", "starGroup": "STARS_1_2|STAR_3|STARS_4_5", "label": "string", "count": "integer", "percent": "number" } ]  // all 6 codes of the subcategory
     },
-    "friendliness": { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ] }, // all 6 codes, or whole category null when not selected
-    "room":         { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "label": "string", "count": "integer", "percent": "number" } ] } // all 6 codes, or whole category null when not selected
+    "friendliness": { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "starGroup": "STARS_1_2|STAR_3|STARS_4_5", "label": "string", "count": "integer", "percent": "number" } ] }, // all 6 codes, or whole category null when not selected
+    "room":         { "average": "number|null", "count": "integer", "feedback": [ { "optionCode": "string", "starGroup": "STARS_1_2|STAR_3|STARS_4_5", "label": "string", "count": "integer", "percent": "number" } ] } // all 6 codes, or whole category null when not selected
   },
   "totalReviews": "integer",            // reviews with no preset selected are still counted
   "comments": [                         // newest first, up to `commentsLimit` per page — PP displays CP's comments (PP-RATING-S01)
@@ -517,28 +518,28 @@ Every category, no reviews yet (all feedback codes are listed):
   "overall": {"average": null, "count": 0},
   "subcategories": {
     "service": { "average": null, "count": 0, "feedback": [
-      { "optionCode": "SERVICE_LOW_1", "label": "Service was slow", "count": 0, "percent": 0 },
-      { "optionCode": "SERVICE_LOW_2", "label": "Services were unreliable", "count": 0, "percent": 0 },
-      { "optionCode": "SERVICE_MID_1", "label": "Service was adequate", "count": 0, "percent": 0 },
-      { "optionCode": "SERVICE_MID_2", "label": "Service could be more consistent", "count": 0, "percent": 0 },
-      { "optionCode": "SERVICE_HIGH_1", "label": "The food is delicious", "count": 0, "percent": 0 },
-      { "optionCode": "SERVICE_HIGH_2", "label": "The services are highly convenient and efficient", "count": 0, "percent": 0 }
+      { "optionCode": "SERVICE_LOW_1", "starGroup": "STARS_1_2", "label": "Service was slow", "count": 0, "percent": 0 },
+      { "optionCode": "SERVICE_LOW_2", "starGroup": "STARS_1_2", "label": "Services were unreliable", "count": 0, "percent": 0 },
+      { "optionCode": "SERVICE_MID_1", "starGroup": "STAR_3", "label": "Service was adequate", "count": 0, "percent": 0 },
+      { "optionCode": "SERVICE_MID_2", "starGroup": "STAR_3", "label": "Service could be more consistent", "count": 0, "percent": 0 },
+      { "optionCode": "SERVICE_HIGH_1", "starGroup": "STARS_4_5", "label": "The food is delicious", "count": 0, "percent": 0 },
+      { "optionCode": "SERVICE_HIGH_2", "starGroup": "STARS_4_5", "label": "The services are highly convenient and efficient", "count": 0, "percent": 0 }
     ] },
     "friendliness": { "average": null, "count": 0, "feedback": [
-      { "optionCode": "FRIENDLINESS_LOW_1", "label": "Staff were unwelcoming", "count": 0, "percent": 0 },
-      { "optionCode": "FRIENDLINESS_LOW_2", "label": "Staff were unhelpful", "count": 0, "percent": 0 },
-      { "optionCode": "FRIENDLINESS_MID_1", "label": "Staff were polite", "count": 0, "percent": 0 },
-      { "optionCode": "FRIENDLINESS_MID_2", "label": "Help was available when requested", "count": 0, "percent": 0 },
-      { "optionCode": "FRIENDLINESS_HIGH_1", "label": "Staff were welcoming", "count": 0, "percent": 0 },
-      { "optionCode": "FRIENDLINESS_HIGH_2", "label": "Staff went out of their way to help", "count": 0, "percent": 0 }
+      { "optionCode": "FRIENDLINESS_LOW_1", "starGroup": "STARS_1_2", "label": "Staff were unwelcoming", "count": 0, "percent": 0 },
+      { "optionCode": "FRIENDLINESS_LOW_2", "starGroup": "STARS_1_2", "label": "Staff were unhelpful", "count": 0, "percent": 0 },
+      { "optionCode": "FRIENDLINESS_MID_1", "starGroup": "STAR_3", "label": "Staff were polite", "count": 0, "percent": 0 },
+      { "optionCode": "FRIENDLINESS_MID_2", "starGroup": "STAR_3", "label": "Help was available when requested", "count": 0, "percent": 0 },
+      { "optionCode": "FRIENDLINESS_HIGH_1", "starGroup": "STARS_4_5", "label": "Staff were welcoming", "count": 0, "percent": 0 },
+      { "optionCode": "FRIENDLINESS_HIGH_2", "starGroup": "STARS_4_5", "label": "Staff went out of their way to help", "count": 0, "percent": 0 }
     ] },
     "room": { "average": null, "count": 0, "feedback": [
-      { "optionCode": "ROOM_LOW_1", "label": "Room cleanliness needs improvement", "count": 0, "percent": 0 },
-      { "optionCode": "ROOM_LOW_2", "label": "Room facilities were poorly maintained", "count": 0, "percent": 0 },
-      { "optionCode": "ROOM_MID_1", "label": "Room met basic needs", "count": 0, "percent": 0 },
-      { "optionCode": "ROOM_MID_2", "label": "Room comfort was adequate", "count": 0, "percent": 0 },
-      { "optionCode": "ROOM_HIGH_1", "label": "Room was clean and comfortable", "count": 0, "percent": 0 },
-      { "optionCode": "ROOM_HIGH_2", "label": "Room facilities were well maintained", "count": 0, "percent": 0 }
+      { "optionCode": "ROOM_LOW_1", "starGroup": "STARS_1_2", "label": "Room cleanliness needs improvement", "count": 0, "percent": 0 },
+      { "optionCode": "ROOM_LOW_2", "starGroup": "STARS_1_2", "label": "Room facilities were poorly maintained", "count": 0, "percent": 0 },
+      { "optionCode": "ROOM_MID_1", "starGroup": "STAR_3", "label": "Room met basic needs", "count": 0, "percent": 0 },
+      { "optionCode": "ROOM_MID_2", "starGroup": "STAR_3", "label": "Room comfort was adequate", "count": 0, "percent": 0 },
+      { "optionCode": "ROOM_HIGH_1", "starGroup": "STARS_4_5", "label": "Room was clean and comfortable", "count": 0, "percent": 0 },
+      { "optionCode": "ROOM_HIGH_2", "starGroup": "STARS_4_5", "label": "Room facilities were well maintained", "count": 0, "percent": 0 }
     ] }
   },
   "totalReviews": 0,
@@ -560,7 +561,7 @@ that the first stay day has started. CP keeps the answer with the review as evid
 
 - The first stay day starts at **midnight in the property's time zone**. A cancelled booking can't be reviewed.
 - An unknown `bookingRef` → `NOT_FOUND`.
-- **Open:** CP needs every field also when `eligible` is false, as in the second example. If one is missing, CP can't
+- **Every field is always there,** also when `eligible` is false, as in the second example. If one is missing, CP can't
   check the answer and refuses the review. PP gets no error for that; what CP's own page shows is in
   [Internal 6a](Team12_API_Contract_Internal.md#ep-reviews).
 
@@ -630,10 +631,10 @@ charges exactly `total` and sends the `quoteId` with the booking, so the paid an
 
 - A quote that was paid before `expiresAt` is honoured, even if the booking arrives later.
 - CP stores `timeZone` with the order: it decides until when the customer can cancel.
-- PP finds its booking database from `providerId` here, and later from `quoteId` and `bookingRef`.
-- **Open:** `providerName`, `roomName`, `roomType` and `images`. CP keeps a copy of the room with the order, so My
-  Bookings still shows it if the room changes later. Without them in the quote, CP has to ask PP's search and room list
-  first: two or more extra messages for each order.
+- PP finds its booking database from `providerId` here and in the booking (7c), and later from `bookingRef`.
+- **`providerName`, `roomName`, `roomType` and `images` are optional.** CP keeps a copy of the room with the order, so My
+  Bookings still shows it if the room changes later. PP's quote doesn't have them, so CP reads them from PP's search and
+  room list. The quoted room must be in both for the same dates.
 
 **Schema**
 
@@ -655,10 +656,10 @@ charges exactly `total` and sends the `quoteId` with the booking, so the paid an
   "quoteId": "string",
   "roomId": "string",
   "providerId": "string",
-  "providerName": "string",               // OPEN with Team 11: the provider and room as shown,
-  "roomName": "string",                   //   because CP keeps a copy of the room with the order (My Bookings shows it
-  "roomType": "BUNK|SINGLE_TWIN|DOUBLE",  //   even if the room changes later). Without them CP asks the search and
-  "images": ["string"],                   //   the room list first
+  "providerName": "string",               // optional, like the next three: the provider and room as shown.
+  "roomName": "string",                   //   CP reads what is missing from the search and the room list
+  "roomType": "BUNK|SINGLE_TWIN|DOUBLE",
+  "images": ["string"],
   "timeZone": "string",                   // IANA zone of the property (its branch); CP stores it with the order
   "nights": "integer",
   "quantityAvailable": "integer",         // the same name as in search and the room list
@@ -725,6 +726,9 @@ PP-BOOK-S01, S02, PP-MONEY-M01
 Sent only after a successful payment. PP reserves the rooms as `PENDING_APPROVAL`, with no automatic expiry; only the
 receptionist approves. The same `cpOrderId` again is the same booking, never a second one.
 
+**`providerId`** is the one of the quote: PP finds the database of the booking with it. **`guestName`** is the person who checks in,
+often but not always the customer.
+
 **Refused after payment.** PP creates no booking and reports `REJECTED` through 7e, with `bookingRef: null` and the
 code as `rejectionReason`:
 
@@ -742,6 +746,8 @@ code as `rejectionReason`:
   "quoteId": "string",              // quote from 7a; PP reserves at that price
   "customerId": "string",
   "membershipTier": "STANDARD|PREMIUM",
+  "guestName": "string",             // who checks in, as the customer typed it; 1 to 100 characters, never blank
+  "providerId": "string",            // the provider of the quote
   "roomId": "string",
   "quantity": "integer",             // enforce quantity <= adults + children (CP-BOOK-S02)
   "adults": "integer",
@@ -781,7 +787,8 @@ code as `rejectionReason`:
   "operation": "booking.create", "source": "sea:cp", "target": "sea:pp", "sentAt": "2027-03-05T04:00:00Z",
   "data": {
     "cpOrderId": "89105267-fc78-5eed-98e4-85e09ed719ae", "quoteId": "e17a2c4b-8d3f-4e6a-9b1c-2d3e4f5a6b7c", "customerId": "457dc4b2-c157-57ca-8516-15ec868bbb99",
-    "membershipTier": "PREMIUM", "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "quantity": 1, "adults": 2, "children": 0,
+    "membershipTier": "PREMIUM", "guestName": "Trần Thị Lan", "providerId": "9daf4ec4-f022-5c60-857c-7075316d9512",
+    "roomId": "5b1e7c2a-3d4f-4a6b-9c8d-0e1f2a3b4c5d", "quantity": 1, "adults": 2, "children": 0,
     "checkIn": "2027-04-12", "checkOut": "2027-04-14",
     "payment": { "paymentRef": "pi_01HQd90X",
                  "amount": { "amount": 12600, "currency": "USD" }, "paidAt": "2027-03-05T03:59:12Z" }
@@ -813,8 +820,6 @@ code as `rejectionReason`:
 ### <a id="ep-booking-cancel"></a>7d. `booking.cancel`: the customer cancels
 
 **CP asks PP** · `pp.requests` → `pp.responses` · key `cpOrderId` · **SRS** CP-MONEY-M02, M03, U03 / PP-MONEY-M02, M03
-
-**Open:** `returnPayout` with all four fields in every ok reply ([list](#open-points)).
 
 Possible until the first stay day starts in the property's time zone; after that PP answers `CANCELLATION_CLOSED`. The
 cancellation and the return payout are reported **separately**: a cancelled booking can have a pending, failed or

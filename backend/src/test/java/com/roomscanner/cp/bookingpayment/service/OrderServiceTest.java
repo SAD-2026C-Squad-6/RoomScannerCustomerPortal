@@ -92,6 +92,7 @@ class OrderServiceTest {
 
         BookingOrder saved = savedOrder();
         assertThat(saved.getCustomerId()).isEqualTo(CUSTOMER);
+        assertThat(saved.getGuestName()).as("without the spaces around it").isEqualTo("Lan Tran");
         assertThat(saved.getStatus()).isEqualTo("DRAFT");
         assertThat(saved.getQuoteId()).isEqualTo("qte_1");
         assertThat(saved.getQuoteExpiresAt()).isEqualTo(EXPIRES);
@@ -252,7 +253,7 @@ class OrderServiceTest {
 
     @Test
     void checkOutMustBeAfterCheckIn() {
-        var request = new CreateOrderRequest(PROVIDER, ROOM, CHECK_IN, CHECK_IN, 1, 2, 0);
+        var request = new CreateOrderRequest(PROVIDER, ROOM, CHECK_IN, CHECK_IN, 1, 2, 0, "Lan Tran");
 
         assertValidationFailed(request, "checkOut");
     }
@@ -459,7 +460,7 @@ class OrderServiceTest {
     }
 
     private static CreateOrderRequest request(int quantity, int adults, int children) {
-        return new CreateOrderRequest(PROVIDER, ROOM, CHECK_IN, CHECK_OUT, quantity, adults, children);
+        return new CreateOrderRequest(PROVIDER, ROOM, CHECK_IN, CHECK_OUT, quantity, adults, children, " Lan Tran ");
     }
 
     private static Quote standardQuote() {

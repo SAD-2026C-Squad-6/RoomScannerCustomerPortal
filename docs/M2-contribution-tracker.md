@@ -38,7 +38,7 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 - [~] **Implementation** in GitHub: frontend + backend in one repo (`frontend/`, `backend/`, `infra/`)
 - [~] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature (every Sprint 3 card has it except #87; the full check on 1 Jan closed eight more cards, 4 are in Staging)
 - [x] **Seed data** loads on a fresh start (up to 2 points lost per team without it): #32 plan, #30 loader, #138 reviews; checked in Docker on empty databases (27 Dec)
-- [x] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (final on 1 Jan, 17:15: `3c3851a3` here, `40f9a56` there; some answers of Team 11 are still open and are added when they come)
+- [x] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (final on 1 Jan, 17:15: `3c3851a3` here, `40f9a56` there; no field is open any more since 2 Jan, and that version is on PR #227)
 - [ ] **Updated design materials:** the final component diagrams match the code (team notes, part 5)
 - [~] **Teamwork records:** stand-up minutes, sprint review/retro minutes, the board
 - [ ] **Contribution declaration** (§3 copied into the xlsx), with **GitHub contribution proof** and each member's full name next to their GitHub username (missing it: 3 points)
@@ -60,7 +60,7 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
   - topics frozen (#37);
   - fake PP responder: plan #39, built in #118 and #119 (28 Dec);
   - end-to-end test with Team 11: open (#139), planned for 31 Dec, needs a new day.
-- [~] **Ultimo features:** Google SSO ✓ (#128, its joint browser check is open), sharded reviews + rating cache ✓ (#125), live notifications ✓ (#129, #130), the 2-month event reminder (#136, sends once #132 is merged)
+- [~] **Ultimo features:** Google SSO ✓ (#128, its joint browser check is open), sharded reviews + rating cache ✓ (#125), live notifications ✓ (#129, #130), the 2-month event reminder ✓ (#136 and #132, their Docker evidence is open)
 - [ ] **Presentation (3):** demo data checked, no crashes during the demo (M2-P04); everyone can answer technical questions on any part
 
 ### 2.3 Teamwork (TW requirements)
@@ -211,7 +211,7 @@ Goal, owners and load: [sprint planning #4](meeting-minutes/sprint%20planning%20
 | #129 | WebSocket live notices, backend (PR #101; tests PR #190; evidence PR #193) | 28 Dec | | **Do** ✓ 28 Dec | | Review ✓ 28 Dec |
 | #130 | WebSocket live notices, frontend (PRs #171, #185) | 28 Dec | Extra review ✓ 28 Dec | Review ✓ 31 Dec | | **Do** ✓ 1 Jan |
 | #131 | M2 API contract final: contract lock 2 (PR #116), clean-up (PR #163), final version on 1 Jan; Team 11's last answers are open | 31 Dec | **Do** … PRs ✓ 27 Dec, final version ✓ 1 Jan | Review … PRs ✓ 27 Dec | | |
-| #132 | Event notices over Kafka (PR #192, in review) | 28 Dec | Review … | | **Do** … | |
+| #132 | Event notices over Kafka (PR #192) | 28 Dec | Review ✓ 1 Jan | | **Do** ✓ 1 Jan | |
 | #133 | Booking payment pages on the real backend (PRs #178, #183) | 28 Dec | Extra review ✓ 28 Dec | | **Do** ✓ 28 Dec | Review ✓ 28 Dec |
 | #134 | Admin events page (PR #194; follow-up PR #214, with #145) | 28 Dec | Extra review ✓ 28 Dec · follow-up ✓ 30 Dec | | **Do** ✓ 28 Dec · follow-up ✓ 30 Dec | Review ✓ 28 Dec · follow-up ✓ 30 Dec |
 | #136 | 2-month reminder scheduler (PR #177) | 28 Dec | | | Review ✓ 27 Dec | **Do** ✓ 27 Dec |

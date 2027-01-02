@@ -208,13 +208,14 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
 
 ### 4.1 Booking step — `BookingPanel`, then `/payment`
 
-1. The customer chooses dates, rooms, adults and children. **useBookingForm** checks: check-out after check-in, at
-   least 1 room and 1 adult, rooms ≤ adults + children, rooms ≤ rooms left. The panel shows an estimate.
+1. The customer chooses dates, rooms, adults and children, and types the name of the guest who checks in.
+   **useBookingForm** checks: check-out after check-in, at least 1 room and 1 adult, rooms ≤ adults + children,
+   rooms ≤ rooms left, a name with a letter (this one only after the click). The panel shows an estimate.
 2. **Request booking** → `bookingQuoteService.createDraftOrder(stay)`:
 
 ```
 POST /orders
-{ providerId, roomId, checkIn, checkOut, quantity, adults, children }
+{ providerId, roomId, checkIn, checkOut, quantity, adults, children, guestName }
 → 201 { orderId, status: "DRAFT", providerName, roomName, checkIn, checkOut, nights, quantity, adults, children,
         timeZone, membershipAtQuote, price: { subtotal, discount, total }, expiresAt, … }
 → 400 VALIDATION_FAILED · 409 INSUFFICIENT_AVAILABILITY · 502 PARTNER_UNAVAILABLE · 504 PARTNER_TIMEOUT

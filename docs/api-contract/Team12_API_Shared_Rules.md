@@ -104,6 +104,8 @@ is asked.
 - **Event requests:** the only answer is `event.notification` on `cp.events`, and it can come after the hour. PP needs
   CP's ratings to rank the providers and retries those every 5 minutes, then every hour. CP accepts a late
   notification and uses it.
+- **`INTERNAL` counts as no answer** for these messages: PP had a fault and decided nothing. The requester keeps sending the
+  same message as above.
 - **A customer waiting on the screen** (search, room list, quote): CP stops waiting after the first 5 s and answers
   the browser `504 PARTNER_TIMEOUT`. This is CP's own choice and doesn't change what PP does.
 
@@ -228,6 +230,7 @@ specific code fits, it is used instead of `INVALID_REQUEST`. The codes CP sends 
 | `CANCELLATION_CLOSED` | 7d | The first stay day has started in the property's time zone. |
 | `NOT_FOUND` | lookups, 7e | Unknown provider, room, quote or booking; from CP in 7e, an unknown `cpOrderId`. A provider without reviews is not "not found": it gets empty statistics (6b). |
 | `INVALID_REQUEST` | any | A field is missing or wrong (`details[]` names it); a change with a repeated `messageId` or `outcomeId` but different content; an event request for a city PP doesn't know. |
+| `INTERNAL` | requests to PP | A fault on PP's side. Nothing was decided or saved, so CP sends a booking, a cancellation or an event request again ([part 3](#3-resends-and-repeats)). For a search, a room list, a quote or a review check, the customer sees that the partner isn't available and can try again. |
 | `INVALID_PROVIDER_ID` | 6b | The provider id isn't a UUID. |
 | `INVALID_SCOPE` | 6b | `scope` is an empty list or has an unknown value; with `providerIds`, anything other than `["OVERALL"]`. |
 | `INVALID_COMMENTS_LIMIT` | 6b | `commentsLimit` is outside 1–20. |

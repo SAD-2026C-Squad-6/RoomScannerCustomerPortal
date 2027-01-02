@@ -9,6 +9,8 @@ import com.roomscanner.cp.shared.partner.kafka.SavedRequests.SavedRequest;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,8 @@ class BookingMessages {
     static final String CANCEL = "booking.cancel";
     static final Set<String> OPERATIONS = Set.of(CREATE, CANCEL);
     private static final String UNUSABLE = "PP's answer does not fit the contract";
+
+    private static final Logger log = LoggerFactory.getLogger(BookingMessages.class);
 
     private final SavedRequests requests;
     private final PartnerMessages messages;
@@ -60,10 +64,15 @@ class BookingMessages {
 
     /**
      * Applies PP's answer and closes the request, both or neither. If that fails, Kafka gives us the answer again; if it
-     * keeps failing, the request is still open and our next resend makes PP repeat its answer.
+     * keeps failing, the request is still open and our next resend makes PP repeat its answer. INTERNAL is no answer: PP
+     * decided nothing, so the request stays open too.
      */
     @Transactional
     public void onReply(UUID requestId, PartnerMessage reply) {
+        if (reply.isFault()) {
+            log.warn("PP had a fault of its own at {} {}; the same message is sent again", reply.operation(), requestId);
+            return;
+        }
         if (CANCEL.equals(reply.operation())) {
             onCancelReply(requestId, reply);
         } else {

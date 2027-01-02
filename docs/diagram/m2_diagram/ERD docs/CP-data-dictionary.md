@@ -1,10 +1,10 @@
 # RoomScanner Customer Portal — Data Model & Data Dictionary
 
-**Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 28 Dec 2026 · Diagrams: [`CP-ERD.drawio`](../CP-ERD.drawio) (our tables) and [`Shared-ERD.drawio`](../Shared-ERD.drawio) (our tables and the Provider Portal's)
+**Team 12 · Milestone 2 update to M1-D01 / M1-P01** · Updated 2 Jan 2027 · Diagrams: [`CP-ERD.drawio`](../CP-ERD.drawio) (our tables) and [`Shared-ERD.drawio`](../Shared-ERD.drawio) (our tables and the Provider Portal's)
 **Owner:** Huỳnh Ngọc Tài · **Authors:** Huỳnh Ngọc Tài, Trương Kiếm Minh · **Reviewers:** each other (Ngọc Tài ↔ Kiếm Minh), per board issue #3
 The definitions follow the [CP contracts](../../../api-contract/README.md) and the database migrations on `dev`. See the [partner notes](../../../archive/api-contract/PP-agreement-notes.md) for earlier decisions, and the [Milestone 1 version](../../m1_diagram/ERD%20docs/CP-data-dictionary.md) for how the model looked then.
 
-**Dictionary scope** · 24 core and 8 review-shard tables (**32 CP tables**, **268 CP columns**), 8 Provider Portal reference boxes and 71 relationships in the appendix. Each review-shard table is counted once.
+**Dictionary scope** · 24 core and 8 review-shard tables (**32 CP tables**, **269 CP columns**), 8 Provider Portal reference boxes and 71 relationships in the appendix. Each review-shard table is counted once.
 
 **What exists on 28 Dec 2026** · all 32 tables are on `dev`. The 24 core tables are created by the migrations in [`db/migration/core`](../../../../backend/src/main/resources/db/migration/core/), the 8 review-shard tables by those in [`db/migration/review-shard`](../../../../backend/src/main/resources/db/migration/review-shard/). [§13](#13-decisions-with-pp-and-open-items) lists what changed since Milestone 1.
 
@@ -504,6 +504,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `quantity` | `integer` |  |  | rooms |
 | `adults` | `integer` |  |  |  |
 | `children` | `integer` |  |  |  |
+| `guest_name` | `varchar(100)` |  |  | who checks in, asked in the booking form; default 'Guest' (orders from before 2 Jan); sent to PP as `guestName` (7c) |
 | `membership_at_quote` | `text` |  |  | 'STANDARD' | 'PREMIUM' — fixed at quote time |
 | `discount_package_id` | `text` | REF | yes | PP discount package applied |
 | `discount_package_version` | `integer` |  | yes |  |
@@ -516,7 +517,7 @@ For IN_APP, publish on save. Recheck eligibility before sending after commit. A 
 | `created_at` | `timestamptz` |  |  | now() |
 | `updated_at` | `timestamptz` |  |  | now() |
 
-**Rules:** `check_out > check_in` · `quantity > 0 AND quantity <= adults + children` · `total_minor = subtotal_minor - discount_minor AND total_minor > 0` · `adults >= 1 AND children >= 0` · `discount_package_id` and `discount_package_version` are both set or both empty
+**Rules:** `check_out > check_in` · `quantity > 0 AND quantity <= adults + children` · `total_minor = subtotal_minor - discount_minor AND total_minor > 0` · `adults >= 1 AND children >= 0` · `guest_name` is not blank · `discount_package_id` and `discount_package_version` are both set or both empty
 
 **Indexes:** `(customer_id, created_at DESC)`
 
@@ -1090,6 +1091,7 @@ PP owns these; they are not our tables. The shared ERD shows Team 11's real tabl
 | `quantity` | `integer` |  |  | ≤ adults + children (PP-BOOK-S02) |
 | `adults` | `integer` |  |  |  |
 | `children` | `integer` |  |  |  |
+| `guestName` | `string` |  |  | our `booking_order.guest_name` · E8 |
 | `checkIn` | `date` |  |  |  |
 | `checkOut` | `date` |  |  |  |
 | `bookingStatus` | `string` |  |  | 'PENDING_APPROVAL' | 'CONFIRMED' | 'CANCELLED' |
@@ -1148,6 +1150,7 @@ Shared decisions agreed between Team 12 and Team 11 on 2026-11-27, with later ch
 | 22 Dec | USD prices, four amenities, Kafka for every call |
 | 25 Dec | This document checked against the migrations: `varchar(64)` for `quote_id` and `booking_ref`, the stricter checks on accounts, tokens, orders and Premium, the refused-cancellation key |
 | 25–27 Dec | `review_locator.created_at` and its index for "my reviews"; the identity checks have names; `event_favorite.claimed_until`, so only one reminder scheduler sends each reminder |
+| 2 Jan | `booking_order.guest_name`: PP's booking needs the guest's name. Not on `customer`, because the SRS fixes the fields of a registration (CP-REG-S01) |
 
 **Still open:** Team 11's broker address for the joint test (by 31 Dec). It doesn't change a table. One small question on our side: an unpaid Premium purchase may today have `starts_at` without `ends_at`; both the table and this document allow it.
 

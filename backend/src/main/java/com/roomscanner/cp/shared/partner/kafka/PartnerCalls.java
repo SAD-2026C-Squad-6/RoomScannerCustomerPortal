@@ -180,7 +180,8 @@ class PartnerCalls {
     private static ApiException refusal(String operation, PartnerError error) {
         return switch (error.code()) {
             case "NOT_FOUND" -> new ApiException(HttpStatus.NOT_FOUND, CommonErrorCodes.NOT_FOUND, error.message());
-            case "INSUFFICIENT_AVAILABILITY" ->
+            // SOLD_OUT is PP's own name for it at the quote (their code, 1 Jan).
+            case "INSUFFICIENT_AVAILABILITY", "SOLD_OUT" ->
                     new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_AVAILABILITY", error.message());
             // One code for "fix your input", whether CP or PP found the problem.
             case "INVALID_REQUEST" -> new ApiException(HttpStatus.BAD_REQUEST, CommonErrorCodes.VALIDATION_FAILED,
