@@ -206,7 +206,7 @@ class KafkaBookingTest {
     private UUID payForABooking() {
         LocalDate checkIn = LocalDate.now().plusDays(30);
         UUID id = orders.create(LIV, new CreateOrderRequest("p1", "r1", checkIn, checkIn.plusDays(2), 1, 2, 0,
-                "Lan Tran")).orderId();
+                "Lan Tran", null)).orderId();
         payments.payOrder(LIV, id.toString(), UUID.randomUUID());
         return id;
     }

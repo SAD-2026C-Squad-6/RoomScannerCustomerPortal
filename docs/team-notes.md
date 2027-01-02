@@ -33,7 +33,7 @@ interview **Wed 13 Jan, 18:00**
 | Who | What, in this order | By | Part |
 |---|---|---|---|
 | **Ngọc Tài** | 1. Send Team 11 the short list (part 10) and agree a new day for the joint test | now | [2](#2-team-11-and-the-joint-test) |
-| | 2. Merge #224 (catalogue), #225 (fits Team 11's code) and then #227 (the guest's name) after the reviews | 2 Jan | [3](#3-open-prs-and-code) |
+| | 2. Merge #224 (catalogue), #225 (fits Team 11's code), #227 (the guest's name) and then #229 (the city of the order) after the reviews | 2 Jan | [3](#3-open-prs-and-code) |
 | | 3. Design files, backend (#207) | 4 Jan | [5](#5-design-files-and-documents) |
 | | 4. Minutes (#13), two stand-up records (#2), the next iteration on the board, the day of the retro | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 5. Tidy up the long documents, one at a time | – | [5](#5-design-files-and-documents) |
@@ -43,12 +43,12 @@ interview **Wed 13 Jan, 18:00**
 | | 4. With Edward: confirm the joint browser check of the Google sign-in (#128) | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 5. With Tài: the joint test (#139) and the minutes (#13) | new day | [2](#2-team-11-and-the-joint-test) |
 | **Edward** | 1. Headless components (#135), with the three dialogs | 2 Jan | [4](#4-ux-checks) |
-| | 2. Review #222 (UX check 1, docs only), #224, #225 and the backend of #227 | 2 Jan | [3](#3-open-prs-and-code) |
+| | 2. Review #222 (UX check 1, docs only), #224, #225 and the backend of #227 and #229 | 2 Jan | [3](#3-open-prs-and-code) |
 | | 3. Docker evidence for the event notices (#132), now in Staging | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 4. The 11 findings of UX check 1, number 1 first | 4 Jan | [4](#4-ux-checks) |
 | | 5. Small: the two CI points, the missing tests | 4 Jan | [3](#3-open-prs-and-code) |
 | **Nhật Anh** | 1. UX check 1 (#204): PR #222, and once more after #135 | 4 Jan | [4](#4-ux-checks) |
-| | 2. Review #135 and the booking form of #227; help with the three dialogs | 2 Jan | [4](#4-ux-checks) |
+| | 2. Review #135 and the frontend of #227 and #229; help with the three dialogs | 2 Jan | [4](#4-ux-checks) |
 | | 3. Demo script (#206), with the Stripe test cards | 4 Jan | [7](#7-good-to-know) |
 | | 4. Design files, frontend (#208) | 4 Jan | [5](#5-design-files-and-documents) |
 | | 5. Docker evidence for the event reminder (#136), possible now that #192 is merged | 4 Jan | [6](#6-board-minutes-and-release) |
@@ -92,7 +92,7 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
   | Their booking table needs the guest's name | The booking form asks for it, and we send `guestName` (#227) | Use it when `booking.create` is connected |
   | A quote expires by the time we sent the order, not by `paidAt` | Nothing to do, we send `paidAt` | Compare with `paidAt`, in part 10 |
   | Their saved quote has no `version` of the discount package, and we refuse a discount without it | Nothing to do | Send `discountPolicy` with `packageId` and `version`, in part 10 |
-  | The quote has no names and no pictures | We read them from their search and room list (#176) | Nothing |
+  | The quote has no names and no pictures | We read them from their search and room list (#176), first in the customer's city (#229) | Nothing |
   | They expect us to offer only rooms that fit the guests | We only check rooms against guests, as their quote does | Nothing |
   | Pictures are paths on their machine without Cloudinary | – | In the check list of part 10 |
   | Quote and booking requests aren't connected on any branch | – | The day, in part 10 |
@@ -111,7 +111,11 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 - **#224, catalogue (Tài, #139):** a room without a price or a city that the database refuses no longer stops the whole answer. Edward reviews it.
 - **#225, fits Team 11's code (Tài, #139):** the four points of the table in part 2. Edward reviews it. After #224 or this one, the other may need `dev` merged in.
 - **#227, the guest's name (Tài, #139):** a new field in the booking form, a new column `booking_order.guest_name`, and `guestName` in `booking.create`. It contains #225, so
-  #225 goes first. Edward reviews the backend, Nhật Anh the form.
+  #225 goes first. Edward reviews the backend. Nhật Anh checked the form (2 Jan): fine. Optional, not in the PR: the typed name is empty again after signing in, or after coming
+  back from the payment page.
+- **#228, design files, frontend (Nhật Anh, #208):** three sheets, three traces and the write-ups. Edward reviews it. The headless components follow after #226.
+- **#229, the city of the order (Tài, #139):** the room page sends the city of the search, so the backend finds the names of the hotel and the room with 2 questions to Team 11
+  instead of up to 11. It contains #227. Edward reviews the backend, Nhật Anh the frontend.
 
 **Code still to do**
 
@@ -228,7 +232,8 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 **Limits we know and accept**
 
 - A city that Team 11 adds while our backend runs shows up after our next restart.
-- A quote without names costs more calls: we search Team 11's cities one by one, and stop after 5 seconds.
+- Team 11's quote has no names, so every order costs two more questions: a search in the customer's city, and the room list. If the room isn't in that city, we search the others one
+  by one, and stop after 5 seconds (#229).
 - An answer that comes after the hour of resends while our database is down is lost. The order is already marked `UNKNOWN`, and the backend README shows how to send the message again.
 - With the partner stub instead of Kafka, a stop between saving the payment and the stub's answer leaves the order waiting for good. The joint test and the demo use Kafka.
 - The clean-up job takes the 50 oldest overdue payments each minute, so 50 that fail every time would hold up newer ones.

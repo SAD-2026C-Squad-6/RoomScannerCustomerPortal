@@ -73,7 +73,7 @@ class OrderService implements OrderInternalApi {
                 request.quantity(), request.adults(), request.children(), request.checkIn(), request.checkOut()));
         refuseIf(brokenRule(quote, request, tier), quote);
         // After the checks: a quote we refuse anyway isn't worth more questions to PP.
-        quote = names.complete(quote, request.checkIn(), request.checkOut());
+        quote = names.complete(quote, request.cityId(), request.checkIn(), request.checkOut());
         refuseIf(RoomNames.missingIn(quote) ? "the provider or room names are missing" : null, quote);
 
         Price price = quote.price();

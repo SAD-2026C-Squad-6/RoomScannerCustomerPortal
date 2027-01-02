@@ -95,8 +95,8 @@ The Rating module (#46) keeps the review form and My reviews.
 | Hook | **useRoomDetails** | Finds the room with `roomId` in the provider's room list | RoomDetails |
 | Service | **roomService** | `GET /providers/{providerId}/rooms` | useRoomDetails |
 
-RoomDetailPage gives `RoomDetails` a function, `renderBookingPanel({ room, checkIn, checkOut })`, that draws
-`BookingPanel` with the room's price, the rooms left and the searched dates. The two modules never import each other
+RoomDetailPage gives `RoomDetails` a function, `renderBookingPanel({ room, cityId, checkIn, checkOut })`, that draws
+`BookingPanel` with the room's price, the rooms left and the searched city and dates. The two modules never import each other
 (FE-M02), and the panel only appears for a room that was found.
 
 ### 2.5 Shared parts
@@ -215,7 +215,7 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
 
 ```
 POST /orders
-{ providerId, roomId, checkIn, checkOut, quantity, adults, children, guestName }
+{ providerId, roomId, checkIn, checkOut, quantity, adults, children, guestName, cityId }   // the city of the search
 → 201 { orderId, status: "DRAFT", providerName, roomName, checkIn, checkOut, nights, quantity, adults, children,
         timeZone, membershipAtQuote, price: { subtotal, discount, total }, expiresAt, … }
 → 400 VALIDATION_FAILED · 409 INSUFFICIENT_AVAILABILITY · 502 PARTNER_UNAVAILABLE · 504 PARTNER_TIMEOUT

@@ -13,19 +13,19 @@ import { Stepper } from './booking-request/Stepper'
 // dates · rooms / adults / children · guest name · price · "Request booking" → price held + "Continue to payment".
 //
 // The page gives it what only the Room module knows, as props: the ids from the URL and, when it has them,
-// `pricePerNight` (Money), the searched dates and `maxRooms` (rooms left on those dates). This module never imports the Room module.
+// `pricePerNight` (Money), the searched city and dates, and `maxRooms` (rooms left on those dates). This module never imports the Room module.
 
 const FIELD = 'flex flex-1 flex-col gap-1 text-xs font-semibold'
 const DATE_INPUT = 'rounded-md border border-slate-300 p-2 text-sm font-normal'
 const NAME_LIMIT = 100 // contract 7g
 
-export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRooms = Infinity, checkIn, checkOut }) {
+export function BookingPanel({ providerId, roomId, pricePerNight = null, maxRooms = Infinity, cityId, checkIn, checkOut }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { isSignedIn } = useSession()
   const roomLink = location.pathname + location.search // this page, with the search in the link
   const form = useBookingForm({ maxRooms, checkIn, checkOut })
-  const quote = useBookingQuote({ providerId, roomId, roomLink, values: form.values })
+  const quote = useBookingQuote({ providerId, roomId, cityId, roomLink, values: form.values })
   const guestNameInput = useRef(null)
   const secondsLeft = useCountdown(quote.order?.expiresAt)
   const hasHold = quote.order && secondsLeft > 0

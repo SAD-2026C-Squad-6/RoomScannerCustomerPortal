@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -30,6 +31,10 @@ import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 
 /** The names Team 11's quote may not have, looked up in its search and room list. */
@@ -56,7 +61,7 @@ class RoomNamesTest {
     @Test
     void aQuoteWithItsNamesAsksNothing() {
         Quote quote = quote("Saigon Garden", "Deluxe Twin", "SINGLE_TWIN", List.of());
-        assertThat(names.complete(quote, IN, OUT)).isSameAs(quote);
+        assertThat(names.complete(quote, null, IN, OUT)).isSameAs(quote);
         verifyNoInteractions(partner, search);
     }
 
@@ -67,7 +72,7 @@ class RoomNamesTest {
         given(partner.providerRooms("p1", query("VN-HCM", null))).willReturn(new RoomList(
                 List.of(room("r9", "Bunk"), room("r1", "Deluxe Twin")), null));
 
-        Quote found = names.complete(quote(null, null, null, null), IN, OUT);
+        Quote found = names.complete(quote(null, null, null, null), null, IN, OUT);
 
         assertThat(found).isEqualTo(quote("Saigon Garden", "Deluxe Twin", "TYPE-r1", List.of("https://x/r1.jpg")));
         verify(partner, times(1)).search(any());
@@ -81,7 +86,48 @@ class RoomNamesTest {
         given(partner.providerRooms("p1", query("VN-VTR", null)))
                 .willReturn(new RoomList(List.of(room("r1", "Double")), null));
 
-        assertThat(names.complete(quote(null, null, null, null), IN, OUT).providerName()).isEqualTo("Hung Temple");
+        assertThat(names.complete(quote(null, null, null, null), null, IN, OUT).providerName())
+                .isEqualTo("Hung Temple");
+    }
+
+    /** The room page knows the city, so the other cities of the time zone don't cost the customer any time. */
+    @Test
+    void theCityTheCustomerSearchedInIsAskedFirst() {
+        given(partner.search(query("VN-VTR", null)))
+                .willReturn(new SearchResult(List.of(provider("p1", "Hung Temple", "r1")), null));
+        given(partner.providerRooms("p1", query("VN-VTR", null)))
+                .willReturn(new RoomList(List.of(room("r1", "Double")), null));
+
+        assertThat(names.complete(quote(null, null, null, null), "VN-VTR", IN, OUT))
+                .isEqualTo(quote("Hung Temple", "Double", "TYPE-r1", List.of("https://x/r1.jpg")));
+        verify(partner, times(1)).search(any());
+    }
+
+    /** The link can be old or changed by hand. The room is still found, and no city is asked twice. */
+    @Test
+    void theOtherCitiesAreAskedWhenTheRoomIsNotInThatCity() {
+        given(partner.search(query("VN-HCM", null)))
+                .willReturn(new SearchResult(List.of(provider("p1", "Saigon Garden", "r1")), null));
+        given(partner.providerRooms("p1", query("VN-HCM", null)))
+                .willReturn(new RoomList(List.of(room("r1", "Twin")), null));
+
+        assertThat(names.complete(quote(null, null, null, null), "VN-VTR", IN, OUT).providerName())
+                .isEqualTo("Saigon Garden");
+        verify(partner, times(1)).search(query("VN-VTR", null));
+        verify(partner, times(2)).search(any());
+    }
+
+    /** Only a city in the time zone of the quote can have the room. Anything else from the browser isn't sent to PP. */
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "AU-SYD", "vn-vtr", "nowhere"})
+    void aCityThatDoesNotFitTheQuoteIsNotAsked(String cityId) {
+        names.complete(quote(null, null, null, null), cityId, IN, OUT);
+
+        InOrder asked = inOrder(partner);
+        asked.verify(partner).search(query("VN-HCM", null));
+        asked.verify(partner).search(query("VN-VTR", null));
+        verify(partner, times(2)).search(any());
     }
 
     /** A provider can have a branch in each city. Only the city that has this room counts. */
@@ -94,7 +140,7 @@ class RoomNamesTest {
         given(partner.providerRooms("p1", query("VN-VTR", null)))
                 .willReturn(new RoomList(List.of(room("r1", "Sea View Double")), null));
 
-        assertThat(names.complete(quote(null, null, null, null), IN, OUT))
+        assertThat(names.complete(quote(null, null, null, null), null, IN, OUT))
                 .isEqualTo(quote("Saigon Garden", "Sea View Double", "TYPE-r1", List.of("https://x/r1.jpg")));
         verify(partner, never()).providerRooms("p1", query("VN-HCM", null));
     }
@@ -106,7 +152,7 @@ class RoomNamesTest {
             now = now.plusSeconds(3);
             return new SearchResult(List.of(), "after " + now);
         });
-        assertThatThrownBy(() -> names.complete(quote(null, null, null, null), IN, OUT))
+        assertThatThrownBy(() -> names.complete(quote(null, null, null, null), null, IN, OUT))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
                     assertThat(e.status()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT);
                     assertThat(e.code()).isEqualTo("PARTNER_TIMEOUT");
@@ -123,7 +169,8 @@ class RoomNamesTest {
         given(partner.providerRooms("p1", query("VN-HCM", null)))
                 .willReturn(new RoomList(List.of(room("r1", "Twin")), null));
 
-        assertThat(names.complete(quote(null, null, null, null), IN, OUT).providerName()).isEqualTo("Saigon Garden");
+        assertThat(names.complete(quote(null, null, null, null), null, IN, OUT).providerName())
+                .isEqualTo("Saigon Garden");
     }
 
     /** Team 11 limits the size of a page, not the number of providers in a city (Minh's review of #176). */
@@ -139,7 +186,8 @@ class RoomNamesTest {
         given(partner.providerRooms("p1", query("VN-HCM", null)))
                 .willReturn(new RoomList(List.of(room("r1", "Twin")), null));
 
-        assertThat(names.complete(quote(null, null, null, null), IN, OUT).providerName()).isEqualTo("Saigon Garden");
+        assertThat(names.complete(quote(null, null, null, null), null, IN, OUT).providerName())
+                .isEqualTo("Saigon Garden");
         verify(partner, times(6)).search(any());
     }
 
@@ -152,7 +200,7 @@ class RoomNamesTest {
             given(partner.search(query(city, "b"))).willReturn(new SearchResult(List.of(), "a"));
         }
         Quote quote = quote(null, null, null, null);
-        assertThat(names.complete(quote, IN, OUT)).isEqualTo(quote);
+        assertThat(names.complete(quote, null, IN, OUT)).isEqualTo(quote);
         verify(partner, times(6)).search(any()); // three pages in each of the two cities
     }
 
@@ -164,7 +212,7 @@ class RoomNamesTest {
         given(partner.providerRooms("p1", query("VN-HCM", null)))
                 .willReturn(new RoomList(List.of(room("r1", "From the list")), null));
 
-        assertThat(names.complete(quote("From the quote", " ", "DOUBLE", null), IN, OUT))
+        assertThat(names.complete(quote("From the quote", " ", "DOUBLE", null), null, IN, OUT))
                 .isEqualTo(quote("From the quote", "From the list", "DOUBLE", List.of("https://x/r1.jpg")));
     }
 
@@ -176,7 +224,7 @@ class RoomNamesTest {
         given(partner.providerRooms(any(), any())).willThrow(
                 new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT", "Too slow."));
 
-        assertThat(names.complete(quote(null, "Deluxe Twin", null, List.of()), IN, OUT))
+        assertThat(names.complete(quote(null, "Deluxe Twin", null, List.of()), null, IN, OUT))
                 .isEqualTo(quote("Saigon Garden", "Deluxe Twin", "TYPE-r1", List.of()));
         verify(partner, never()).providerRooms(any(), any());
     }
@@ -188,7 +236,7 @@ class RoomNamesTest {
         given(partner.providerRooms("p1", query("VN-HCM", null)))
                 .willReturn(new RoomList(List.of(room("r1", "From the list")), null));
 
-        assertThat(names.complete(quote("Saigon Garden", "Deluxe Twin", "DOUBLE", null), IN, OUT))
+        assertThat(names.complete(quote("Saigon Garden", "Deluxe Twin", "DOUBLE", null), null, IN, OUT))
                 .isEqualTo(quote("Saigon Garden", "Deluxe Twin", "DOUBLE", List.of("https://x/r1.jpg")));
     }
 
@@ -199,7 +247,7 @@ class RoomNamesTest {
         given(partner.providerRooms("p1", query("VN-HCM", null)))
                 .willReturn(new RoomList(List.of(room("r9", "Bunk")), null));
 
-        Quote found = names.complete(quote(null, null, null, null), IN, OUT);
+        Quote found = names.complete(quote(null, null, null, null), null, IN, OUT);
         assertThat(found.roomName()).isNull();
         assertThat(found.roomType()).isNull();
         assertThat(found.images()).isNull();
@@ -210,7 +258,7 @@ class RoomNamesTest {
     void aPartnerThatIsTooSlowIsATimeout() {
         given(partner.search(any())).willThrow(
                 new ApiException(HttpStatus.GATEWAY_TIMEOUT, "PARTNER_TIMEOUT", "Too slow."));
-        assertThatThrownBy(() -> names.complete(quote(null, null, null, null), IN, OUT))
+        assertThatThrownBy(() -> names.complete(quote(null, null, null, null), null, IN, OUT))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("PARTNER_TIMEOUT"));
     }
 
@@ -220,8 +268,8 @@ class RoomNamesTest {
         Quote quote = quote(null, null, null, null);
         given(partner.search(any())).willThrow(
                 new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "No."), new IllegalStateException("broken"));
-        assertThat(names.complete(quote, IN, OUT)).isEqualTo(quote);
-        assertThat(names.complete(quote, IN, OUT)).isEqualTo(quote);
+        assertThat(names.complete(quote, null, IN, OUT)).isEqualTo(quote);
+        assertThat(names.complete(quote, null, IN, OUT)).isEqualTo(quote);
         verify(partner, never()).providerRooms(any(), eq(query("VN-HCM", null)));
     }
 
