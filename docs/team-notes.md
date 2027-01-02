@@ -10,7 +10,7 @@ finished in December, with all review details, is in the [archive](archive/team-
 - **Done:** delete the point and write one line in part 8. At the end of the sprint, part 8 goes to the archive.
 - A rule or decision that stays true goes into `team-rules.md`, not here.
 
-**Last updated:** 1 Jan 2027
+**Last updated:** 2 Jan 2027
 
 **Dates:** headless components merged **Sat 2 Jan** · own work done **Mon 4 Jan** · code freeze **Wed 6 Jan** · lab test **Fri 8 Jan** · submission and
 interview **Wed 13 Jan, 18:00**
@@ -32,7 +32,7 @@ interview **Wed 13 Jan, 18:00**
 
 | Who | What, in this order | By | Part |
 |---|---|---|---|
-| **Ngọc Tài** | 1. Send Team 11 the open points and agree a new day for the joint test | now | [2](#2-team-11-and-the-joint-test) |
+| **Ngọc Tài** | 1. Send Team 11 the short list (part 10) and agree a new day for the joint test | now | [2](#2-team-11-and-the-joint-test) |
 | | 2. Merge #224 (catalogue), #225 (fits Team 11's code) and then #227 (the guest's name) after the reviews | 2 Jan | [3](#3-open-prs-and-code) |
 | | 3. Design files, backend (#207) | 4 Jan | [5](#5-design-files-and-documents) |
 | | 4. Minutes (#13), two stand-up records (#2), the next iteration on the board, the day of the retro | 4 Jan | [6](#6-board-minutes-and-release) |
@@ -61,16 +61,17 @@ interview **Wed 13 Jan, 18:00**
 Everything we agreed with Team 11, and **everything we still need from them, is in one file: [`team11-agreements.md`](team11-agreements.md#10-still-open)**
 (part 10 is the open list). New questions and reminders for them go there. This part is only what **we** have to do.
 
-- **Tài, send part 10 as one message** (#131). It has all open questions, what they send us, and what they check before the test.
-- **Tài, their current contract** (#131): the one in SharedDocumentation is v2.1 of 3 Dec. Ask for the current one and compare it with ours, line by line. On 1 Jan
-  only their public code was compared, by reading; nothing of it was run.
+- **Tài, send part 10 as one message** (#131). Since 2 Jan it only has what their code can't tell us: six points to answer or send, three to build, and the checks before the
+  test. What their code already answers is in part 11.
+- **Their contract** (#131): the one in SharedDocumentation is v2.1 of 3 Dec, and their code is newer. So we compare with their public code, by reading; nothing of it was run.
+  Look again before the joint test, above all when the quote and the booking are connected.
 - **After each answer of theirs:** change the contract in both repositories and write both commits on #131. Our version is final since 1 Jan (`3c3851a3` here,
-  `40f9a56` in SharedDocumentation); the open points are in [one table](api-contract/Team12_API_Contract_External.md#open-points).
+  `40f9a56` in SharedDocumentation); no field is open any more; what they still have to build is in [one table](api-contract/Team12_API_Contract_External.md#open-points).
 - **Tài and Minh, a new day for the joint test** (#139). It was planned for Thu 31 Dec; no result is on the card. Steps: [`139-joint-test.md`](setup/139-joint-test.md),
   APIs: [`139-api-test-list.md`](setup/139-api-test-list.md). **Possible now:** connection, cities, search, room list, ratings, event suggestions (with #192) and the review check.
-  **Not yet:** a whole booking, because their quote and booking answers aren't connected (their document, 1 Jan).
+  **Not yet:** a whole booking, because their quote and booking answers aren't connected on any branch (2 Jan).
 - **Tài, before that day:**
-  - Join their Tailscale network. From inside our backend container, check that the broker's address works and that the broker gives the same address back
+  - Their Tailscale network is joined. From inside our backend container, check that the broker's address works and that the broker gives the same address back
     (rows 1 and 2 of §10 in [`37-kafka-topics-freeze.md`](plans/infra/37-kafka-topics-freeze.md)).
   - Put their login into `infra/.env`, try it, and add the commands for `test.cp-pp` to `139-joint-test.md`, part 2, step 3. If they switch to TLS, mount their
     certificate; a real `SASL_SSL` connection was never tried.
@@ -79,20 +80,22 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 - **When their booking numbers come (Tài, Nhật Anh):** write a small script that changes them in the loaded data, in the core database and on both review shards
   together (`review_locator.booking_ref` points at the booking). Don't change the seed files: a new load shifts all dates. Without the numbers, cancelling
   and reviewing the 42 test bookings can't be tested.
-- **Where their code and ours don't fit** (read on 1 Jan, their `dev` `e54833a2` and two open branches):
+- **Where their code and ours didn't fit** (read on 1 and 2 Jan: their `dev` `14de7b51` and the open branches). The last column says what they still have to do:
 
   | Problem | Our side | Their side |
   |---|---|---|
-  | Their booking answers `INTERNAL` for a fault of its own, which isn't in the contract | We send the same message again, like after no answer (#225) | Question 10 |
-  | The quote says `SOLD_OUT`, the contract `INSUFFICIENT_AVAILABILITY` | We understand both (#225) | Question 10 |
-  | A paid booking needs the `providerId` | We send it now (#225) | Question 9 |
-  | Their ratings page hides options without `starGroup` ([Minh](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/131#issuecomment-8278713972)) | We send it now (#225) | Question 12 |
-  | A room without a price is sent with `null` | We leave it out (#224) | Question 7 |
-  | Their booking table needs the guest's name | The booking form asks for it, and we send `guestName` (#227) | Question 8 |
-  | A quote expires by the time we sent the order, not by `paidAt` | Nothing to do, we send `paidAt` | In the check list |
-  | They expect us to offer only rooms that fit the guests | We only check rooms against guests | Question 11 |
-  | Pictures are paths on their machine without Cloudinary | – | In the check list |
-  | Quote and booking requests aren't connected on any branch | – | Under "Please send us" |
+  | Their booking answers `INTERNAL` for a fault of its own, which isn't in the contract | We send the same message again, like after no answer (#225) | Nothing |
+  | The quote says `SOLD_OUT`, the contract `INSUFFICIENT_AVAILABILITY` | We understand both (#225) | Nothing |
+  | A paid booking needs the `providerId` | We send it now (#225) | Use it when `booking.create` is connected |
+  | Their ratings page hides options without `starGroup` ([Minh](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/131#issuecomment-8278713972)) | We send it now (#225) | Nothing |
+  | A room without a price is sent with `null` | We leave it out (#224) | Nothing |
+  | Their booking table needs the guest's name | The booking form asks for it, and we send `guestName` (#227) | Use it when `booking.create` is connected |
+  | A quote expires by the time we sent the order, not by `paidAt` | Nothing to do, we send `paidAt` | Compare with `paidAt`, in part 10 |
+  | Their saved quote has no `version` of the discount package, and we refuse a discount without it | Nothing to do | Send `discountPolicy` with `packageId` and `version`, in part 10 |
+  | The quote has no names and no pictures | We read them from their search and room list (#176) | Nothing |
+  | They expect us to offer only rooms that fit the guests | We only check rooms against guests, as their quote does | Nothing |
+  | Pictures are paths on their machine without Cloudinary | – | In the check list of part 10 |
+  | Quote and booking requests aren't connected on any branch | – | The day, in part 10 |
 - **Decide (Tài, Edward), the rating on the result cards:** Team 11 sends none in the search, because the ratings are ours, so every card says "no ratings yet" against their
   system. Proposal: our backend fills it in from our own reviews.
 - **Decide (Tài, Minh), the SRS's redundant rating service:** the interface table says that rating requests go on through a second service when the first one fails. No card has it.

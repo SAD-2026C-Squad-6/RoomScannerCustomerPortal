@@ -1,6 +1,6 @@
 # What Team 11 and Team 12 agreed
 
-**Updated:** 1 Jan 2027 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
+**Updated:** 2 Jan 2027 · **"You"** = Team 11 (Provider Portal), **"we"** = Team 12 (Customer Portal)
 
 This is the result of our questions of 16 Dec, your answers of 21 Dec, your chat of 22 Dec, our replies of 24 Dec and your answers of
 28 and 30 Dec, in one place. You don't need those files any more.
@@ -21,8 +21,8 @@ Your payment document of 26 Dec is in here too: its six points are in [part 5](#
 | [7. Ratings](#7-ratings) | Statistics, comments, errors |
 | [8. Test data](#8-test-data) | Providers, rooms, prices, bookings |
 | [9. Contracts](#9-contracts) | Deadline and what you update |
-| [10. Still open](#10-still-open) | Everything we still need from you, in one list: four questions, what to send us, what to check before the joint test, and new rules for your contract |
-| [11. Answered](#11-answered) | The questions you already answered, and where the answer is |
+| [10. Still open](#10-still-open) | Everything we still need from you, in one list: what to answer or send us, what to build, what to check before the joint test, and new rules for your contract |
+| [11. Answered](#11-answered) | The questions that are settled, by your answer or by your public code |
 
 ---
 
@@ -230,89 +230,45 @@ reference → your two values. We then use your values in our test data.
 
 ## 10. Still open
 
-This is everything we still need from you, in one list (2 Jan). What you already answered is in [part 11](#11-answered).
+This is everything we still need from you, in one list (2 Jan). The earlier questions are in [part 11](#11-answered): you answered them, or your public
+code did.
 
-### Please answer
+### Please answer or send us
 
-Questions 1, 5, 6 and 8 to 11 are about your Booking service, question 7 is about your Catalogue service, and question 12 is about your
-ratings page. We kept the old numbers. On 1 Jan we read your public code to see what already fits, so for questions 5, 6, 8, 9, 10 and 12 a
-short "yes" is enough.
+1. **Day of the joint test:** which day and time, which part first, and who can restart the broker during the test?
+2. **Broker address:** what is its address in your Tailscale network? `KAFKA_PUBLIC_HOST` must be that address, not `localhost`.
+3. **Login:** our password for the user `sea-cp` (privately). Your broker only allows a consumer group that starts with the username, and ours is
+   `sea-cp`.
+4. **Quote and booking:** when will `booking.quote.create` and `booking.create` be connected? We can't test a booking before that.
+5. **Test data:** are the six test providers and our 42 test bookings loaded? Please send us your `bookingRef` and `quoteId` for each booking.
+6. **Stripe:** the test key and the setup link for the returns account (both privately).
 
-- **Question 1, names in the quote.** Could your quote answer (`booking.quote.create`) also return `providerName`, `roomName`,
-  `roomType` and `images` (web addresses, an empty list if there are none)? We keep a copy of the room with the order, so My
-  Bookings still shows it if the room changes later. If you can't add them, please tell us: we then read them from your search
-  (`catalogue.search`) and your room list (`catalogue.provider.get`), so the quoted room must be in both for the same dates.
-- **Question 5, the review check when the answer is "no".** When a customer may not review (`eligible: false`), could you still send
-  every field: `bookingRef`, `customerId`, `providerId`, `eligibleFrom`, `timeZone`, `reason` and `checkedAt`? We check your answer
-  with them. If one is missing, we can't use the answer, and the customer sees an error instead of the reason. **Your code already sends
-  all of them (1 Jan).** Please confirm that it stays like this.
-- **Question 6 (new, 28 Dec), the booking and payout messages.** Could you always send every field of both messages, with `null` when
-  there is no value? For example `cancelledBy` and `rejectionReason` are `null` in a confirmed booking. If a field is missing, we
-  answer `INVALID_REQUEST`, and the customer's booking doesn't change. **Added on 29 Dec:** the same for your answer to a
-  cancellation (`booking.cancel`). Please always send `returnPayout` in it with all four fields: `payoutRef`, `status`, `amount` and
-  `failureReason`. While the money is on its way, `status` is `PENDING`, and `payoutRef` and `failureReason` can be `null` (not an empty text).
-  Without it we can't use the answer, and the customer keeps seeing "Cancellation requested". **Your booking message and your answer to a
-  cancellation already have every field (1 Jan), and so does the payout message on your branch that isn't merged yet.** Please confirm that it
-  stays like this.
-- **Question 7 (new, 1 Jan), a room without a price.** When you don't know a room's price, your search and your room list send the room with
-  `quantityAvailable` and `pricePerNight` as `null`, and your event suggestions can have a `null` price too. Our contract says that they
-  always have a value. We now leave such a room out ourselves, so the other rooms still show. Could you leave it out on your side too?
-- **Question 8 (new, 1 Jan, changed on 2 Jan), the guest's name.** Your booking table needs a name for the guest, and your receptionist searches
-  by it. We now ask the customer for it in the booking form, and send it as `guestName` in `booking.create`. It is always there: 1 to 100
-  characters, with letters of any language, for example `"guestName": "Trần Thị Lan"`. It can be another person than the customer. Is that right?
-  Our 42 test bookings have no names, so please use `Guest` for them.
-- **Question 9 (new, 1 Jan), the provider of a paid booking.** Your code needs the `providerId` to find the database of a booking, and our
-  message only had the `quoteId`. We now send `providerId` in `booking.create` too, the same one as in the quote. Is that enough for you?
-- **Question 10 (new, 1 Jan), two error codes that aren't in our contract.**
-  - `INTERNAL`, when something fails on your side: for a booking, a cancellation and an event request we count it as "no answer yet". We send the same
-    message again for about an hour, with the same IDs. Please don't save `INTERNAL` as your answer, or we would only get it again.
-  - `SOLD_OUT`, at the quote: we understand it, and the customer sees that there are not enough rooms. Our contract calls it
-    `INSUFFICIENT_AVAILABILITY`. In your answer to a paid booking, please use only the codes of the contract: we don't guess what happens with the
-    money for another code, so a person has to ask you.
-- **Question 11 (new, 1 Jan), guests per room.** Your document says that we must only offer rooms that fit the guests. Our contract has no number of
-  guests per room, so we only check that there are not more rooms than guests. Is that enough for the demo? If not, we agree on a field
-  `capacity` in the room list first; your code already sends one.
-- **Question 12 (new, 1 Jan), feedback in the ratings.** Your ratings page sorts the feedback options by a field `starGroup` and hides an option without
-  it. We now send it with every option, with your values: `STARS_1_2`, `STAR_3` and `STARS_4_5`. Is that right?
+### Please build these into the two missing requests
+
+- **Provider and guest:** `booking.create` now always has `providerId` and `guestName`, so you can find the database and fill in the guest's name.
+  `guestName` has 1 to 100 characters, with letters of any language, for example `"guestName": "Trần Thị Lan"`, and can be another person than the
+  customer. Our 42 test bookings have no names, so please use `Guest` for them.
+- **When a quote has expired:** compare the end of the quote with `payment.paidAt`, the time the customer paid, as in the contract, and not with the time we
+  sent the order. The message can reach you later, so an order that was paid in time could be refused.
+- **Premium discount:** the quote needs `discountPolicy` with `packageId` **and** `version`. Your saved quote has no version yet, and we can't use the
+  quote without it.
 
 ### Our answer to your question
 
 - **Cancelling a booking that is already cancelled:** yes, your way is fine. You answer with the existing cancellation, with its own
   `cancelledBy` and `version`, and nothing changes. `cancelledBy` is `CUSTOMER` or `RECEPTIONIST`, as in the contract.
 
-### Please send us
-
-**For the connection test:**
-
-- access to your Tailscale network (an invitation, or the broker machine shared with us), and the broker's address there;
-- our username and password (privately). Please name the user `sea-cp`: your broker only allows a consumer group that starts with the
-  username, and ours is `sea-cp`;
-- the day and time when your side is ready, and which part you want to test first;
-- who can restart the broker during the test.
-
-**For bookings and payments:**
-
-- the day when your answers to `booking.quote.create` and `booking.create` are connected. Your document says "not connected yet", and we can't
-  test a booking without them;
-- the table of your `bookingRef` and `quoteId` values for our 42 test bookings;
-- the Stripe test key and the setup link for the returns account (both privately).
-
-**Your contract:** the current version. Ours is final since 1 Jan, and the new points above are marked as open in it.
-
 **Later:** the CA certificate, when your broker moves to TLS.
 
 ### Please check before the joint test
 
 - **Broker address:** the address your broker gives back to clients (`advertised.listeners`) is its Tailscale address, not `localhost` or
-  a Docker name. Otherwise we can log in, but not send or read. In your setup this is `KAFKA_PUBLIC_HOST`, which is `localhost` if nobody
-  sets it.
+  a Docker name. Otherwise we can log in, but not send or read. In your setup `KAFKA_PUBLIC_HOST` is `localhost` if nobody sets it.
 - **Topics:** the six topics you create and `test.cp-pp` exist, and our login has the permissions from [part 2](#2-topics), also the
   one to create `cp.events`. Your setup script doesn't create `test.cp-pp` yet.
 - **Test providers:** the six providers in [part 8](#8-test-data) are loaded with these IDs and prices, and their rooms are on sale.
 - **Cities:** nothing to do. The 20 cities in your code have the same IDs, names and time zones as ours (1 Jan). Every city keeps its
   `timeZone`; if one is missing, we can't use the list.
-- **When a quote has expired:** please compare the end of the quote with `payment.paidAt`, the time the customer paid, as in the contract. Your
-  code compares it with the time we sent the order. The message can reach you later, so an order that was paid in time could be refused.
 - **Pictures:** the addresses in `images` and `logoUrl` are full web addresses that work from another computer. Without Cloudinary your code
   sends a path on your own machine, and our customers would see no pictures.
 - **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
@@ -335,6 +291,7 @@ short "yes" is enough.
 ## 11. Answered
 
 You answered these on 28 Dec, and question 4 for your Booking service on 30 Dec. Nothing is left to do for them; each answer is also written in the part it belongs to.
+We kept the old numbers.
 
 | Question | Your answer | Part |
 |---|---|---|
@@ -343,4 +300,18 @@ You answered these on 28 Dec, and question 4 for your Booking service on 30 Dec.
 | **4. No REST.** No `X-Service-Auth` header, no REST fallback for rating statistics, and booking outcomes and payouts only over Kafka? | Yes, for your Catalogue service (28 Dec) and your Booking service (30 Dec) | [1](#1-connection) |
 | **How we reach your broker** for the joint test and the demo | Over Tailscale | [1](#1-connection) |
 
-**Also done:** we sent you the list of test bookings on 27 Dec.
+**Answered by your public code (read on 1 and 2 Jan).** You don't have to answer these any more. If one of them changes, please tell us.
+
+| Question | What we read, and what we do |
+|---|---|
+| **1. Names in the quote** | Your Booking service doesn't store them. We read the provider, the room and the pictures from your search and your room list, so the quoted room must be in both for the same dates |
+| **5. The review check when the answer is "no"** | You send every field, also when `eligible` is `false` |
+| **6. Booking and payout messages** | You send every field, `null` when it is empty, also `returnPayout` in your answer to a cancellation. The payout message is on a branch that isn't merged yet |
+| **7. A room without a price** | You send `quantityAvailable` and `pricePerNight` as `null`. We don't show such a room, and we leave out an event suggestion without a price |
+| **8. The guest's name** | Your booking needs it, so we ask for it in the booking form and send `guestName` |
+| **9. The provider of a paid booking** | You find the database with the `providerId`, so we send it in `booking.create` |
+| **10. `INTERNAL` and `SOLD_OUT`** | You don't save `INTERNAL` as an answer, so we can send the same message again. We understand `SOLD_OUT` at the quote. For a refused paid booking you already send the codes of the contract |
+| **11. Guests per room** | Your quote only checks that there are not more rooms than guests, as we do. We don't use `capacity` from your room list |
+| **12. Feedback in the ratings** | We send `starGroup` with every option, with your values: `STARS_1_2`, `STAR_3` and `STARS_4_5` |
+
+**Also done:** we sent you the list of test bookings on 27 Dec. You gave us access to your Tailscale network.
