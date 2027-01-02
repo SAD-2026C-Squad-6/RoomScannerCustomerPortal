@@ -1,6 +1,6 @@
 # Customer Portal: frontend walkthrough
 
-**Diagrams first drawn by:** Edward, Nhật Anh · **Last updated:** 2026-12-25 (Milestone 2, from the code) · **Companion to:** [`FE-Container.drawio`](../FE-Container.drawio), [`FE-Booking.drawio`](../FE-Booking.drawio), [`FE-Payment.drawio`](../FE-Payment.drawio) · [traces](../Traces/) · [container write-up](CP-frontend-container.md) · [component diagrams](FE-component-diagrams.md)
+**Diagrams first drawn by:** Edward, Nhật Anh · **Last updated:** 2027-01-02 (Milestone 2, from the code) · **Companion to:** [`FE-Container.drawio`](../FE-Container.drawio), [`FE-Booking.drawio`](../FE-Booking.drawio), [`FE-Payment.drawio`](../FE-Payment.drawio) · [traces](../Traces/) · [container write-up](CP-frontend-container.md) · [component diagrams](FE-component-diagrams.md)
 **Same story, other views:** [data walkthrough](../ERD%20docs/CP-walkthrough.md) (the tables) · [backend walkthrough](../BE%20docs/CP-backend-walkthrough.md) (the backend boxes). The section numbers match: §6 is booking in all three.
 
 ## The system in one picture
@@ -23,7 +23,7 @@ How to read it:
 - **Bold** = a box on a sheet. `code` = an endpoint or a state key.
 - "→ backend" = **service → HTTP library → Customer Portal backend** "HTTPS / JSON, JWE token, refresh cookie", unless it says *redirect* or *socket*.
 - 🟪 marks a read or write in **Shared state**.
-- **What is built (1 Jan):** every page is on `dev` and works with the real backend, also the live notices (#130), cancelling a booking (#120) and writing a new review (#127).
+- **What is built (2 Jan):** every page is on `dev` and works with the real backend.
 
 ---
 
@@ -35,7 +35,7 @@ How to read it:
 4. 🟪 **Shared state** starts empty. In the background, the app gets a CSRF token (`GET /auth/csrf`) and tries `POST /auth/refresh`: if the refresh cookie is still good, the session is back. The booking draft and the Premium purchase come back from `sessionStorage`.
 5. Reference lists are fetched when a form needs them:
    - `GET /countries` for the registration form (Auth);
-   - `GET /cities` for the search and admin event city pickers (Search, Admin).
+   - `GET /cities` for the city pickers and city names (Home, Search, Event, Notification, Admin).
 
 ---
 
@@ -45,12 +45,12 @@ How to read it:
 
 **Liv registers:** the register form → `POST /auth/register` → backend. The page says "check your email".
 
-**She clicks the activation link:** the activate page → `GET /auth/activate?token=…` → backend → "account active, please sign in".
+**She clicks the activation link:** the activate page → `GET /auth/activate?token=…` → backend → "account active, please sign in". If the link is too old, she asks for a new one: `POST /auth/activation/resend`.
 
 **She logs in:** the login form → `POST /auth/login` → backend → the access token (900 s) and the role in the answer, and the refresh token in an HttpOnly cookie that our code can't read.
 - 🟪 **Auth** writes the session.
 - **Security config** reads the session and the role, and the customer pages open.
-- **Socket client** opens the WebSocket (§11, planned).
+- **Socket client** opens the WebSocket (§11).
 - **Wrong password five times in 60 s:** the backend answers 423, and the form shows how long to wait (the login is locked for 15 minutes).
 
 **Or with Google (browser redirects):**
@@ -78,7 +78,7 @@ How to read it:
 **Profile module:**
 - **Loading and editing:** `GET /customers/me` → the profile form (contact info, country, avatar). Saving → `PUT /customers/me`.
 - **Avatar:** choose an image → `POST /customers/me/avatar` (multipart) → the new avatar URL.
-- 🟪 **Profile** writes the name and avatar, so the header shows a new avatar at once. The Premium badge in the header comes from **Membership**. The profile endpoint doesn't carry the tier: **Membership** loads it from `GET /subscriptions/me` after login and when the app starts, and again after a Premium purchase or an expiry notice.
+- 🟪 **Profile** writes the email and avatar, so the header shows a new avatar at once. The Premium badge in the header comes from **Membership**. The profile endpoint doesn't carry the tier: **Membership** loads it from `GET /subscriptions/me` after login and when the app starts, again after a Premium purchase, and every 60 s while Premium is active, so the badge goes away when Premium ends.
 
 ---
 
@@ -113,13 +113,13 @@ How to read it:
 - **cancelling** → the same `PUT` with `status: "CANCELLED"`, after a second press. Events are never deleted.
 
 **Liv browses and favourites** (**Event module**):
-1. 🟪 **Event** asks for the events. The backend checks Premium on every call: a Standard customer gets `403` and sees "Upgrade to Premium" on the same page.
+1. **Event** asks for the events. The backend checks Premium on every call: a Standard customer gets `403` and sees "Upgrade to Premium" on the same page.
 2. `GET /events` (city and date filters) → the list → the detail page.
 3. ♥ → `POST /events/{id}/favorite` → backend → saved, with the reminder time. Un-♥ → `DELETE /events/{id}/favorite`.
 
 **Two months before the event:** the backend gets PP's top 2 hotels in that city.
 1. **Customer Portal backend → Socket client** "Pushes notices through WebSocket".
-2. **Socket client → Notification module** "Live notices": the bell count goes up.
+2. **Socket client → Notification module** "Live notices": the bell count goes up, and the notice shows at the top right.
 3. 🟪 **Notification** writes the notice.
 4. Clicking a suggestion opens the hotel in the **Provider module**.
 
@@ -150,7 +150,7 @@ Sheets [Booking](../FE-Booking.drawio) and [Payment](../FE-Payment.drawio).
 - **paymentStatusService** → `GET /orders/{orderId}`, asked again every 2 s for 30 s, then every 5 s, for at most 2 min; then "Check again". It pauses while the tab is hidden.
 - **SUCCEEDED:** the success screen (**Common UI**). 🟪 **usePaymentStatus** "Clears the draft when paid", and the key is forgotten. The order is now *Pending* in "my bookings".
 - **FAILED:** shows the exact cause (`failureReason`) and keeps the draft (note 3). "Try again" → a new `POST /payments` with a **new** key.
-- **`cancelled=true`:** no polling. "Back to payment" resends with the **same** key, which reopens the same Stripe page.
+- **`cancelled=true`:** it asks only once, and "Check again" asks again. "Back to payment" resends with the **same** key, which reopens the same Stripe page.
 
 **4. What the frontend doesn't see:** the backend sends the booking to PP only after Stripe's webhook (note 2). The frontend just reads the result.
 
@@ -175,7 +175,7 @@ On "my bookings" (**Booking module**, group *My Bookings → Booking Card*):
 **Booking module**, group *My Bookings*:
 1. **Pages** "Composes" **BookingTable** "Uses" **useMyBookings** "Call API services" → **myBookingsService** → `GET /bookings/me` → the three groups, already sorted by the backend: *Pending & Active*, *Not Reviewed*, *Past*.
 2. **BookingTable** "Renders" one **BookingCard** per booking: its status and actions (cancel, write a review).
-3. **BookingCard** "Opens" **BookingDetail**, a window. **BookingDetail** "Uses" **useBookingDetails** → **bookingDetailService** → `GET /orders/{orderId}`: the full booking, with its payment status.
+3. **BookingCard** "Opens" **BookingDetail**, a window. **BookingDetail** "Uses" **useBookingDetails** → **bookingDetailService** → `GET /orders/{orderId}`: the full booking, with its payment status. 🟪 When a notice about this booking arrives while the window is open, it loads again.
 
 ---
 
@@ -197,27 +197,27 @@ On "my bookings" (**Booking module**, group *My Bookings → Booking Card*):
 
 The Provider Portal reads our statistics straight from the backend (over Kafka, `rating.stats.get`), with no frontend involved.
 
-Our own provider page shows **the same numbers** (§3). The **Provider** module calls `GET /providers/{providerId}/rating-stats` over REST with Liv's access token, and get the same response the Provider Portal gets.
+Our own provider page shows **the same numbers** (§3). The **Provider** module calls `GET /providers/{providerId}/rating-stats` over REST with Liv's access token, and gets the same response as the Provider Portal.
 
 ---
 
 ## 11. Notifications inbox
 
 **Live:**
-1. After login, the **Socket client** connects to `WS /ws/notifications` and proves the session right after it opens (🟪 "Read session"). No token goes in the URL.
+1. After login, the **Socket client** connects to `WS /ws/notifications` and sends the access token in the first message (🟪 "Read session"). No token goes in the URL.
 2. **Customer Portal backend → Socket client** "Pushes notices through WebSocket".
-3. **Socket client → Notification module** "Live notices": the bell count goes up. 🟪 **Notification** writes the notice.
-
-This part is planned (#130). Until then the bell shows the unread count from `GET /notifications?unreadOnly=true`.
+3. **Socket client → Notification module** "Live notices": the bell count goes up, and the notice shows at the top right for a few seconds. 🟪 **Notification** writes the notice.
+4. After each connect, and when Liv comes back to the tab, the module also loads the newest notices and the unread count (`GET /notifications`).
+5. Event notices are only for Premium. 🟪 **Notification** reads the membership, and removes the event notices when Premium has ended.
 
 **The list:**
 - **Notification module:** the bell opens the list → `GET /notifications` (unread filter, cursor). 🟪 The unread count is written for the bell.
 - Opening a notice → `POST /notifications/{id}/read`.
 
-**If the socket drops:** pushes sent meanwhile are lost. On reconnect, the module reloads `GET /notifications`, so the list is complete again.
+**If the socket drops:** pushes sent meanwhile are lost. The **Socket client** connects again by itself. On reconnect, the module reloads `GET /notifications`, so the list is complete again.
 
 **Who reacts to notices:**
-- **Booking** reloads "my bookings" on booking notices (§6, §7);
+- **Booking** reloads "my bookings" and the open details window on booking notices (§6, §7, §8);
 - event suggestions link to the **Provider** module (§5).
 
 ---
@@ -262,5 +262,5 @@ This part is planned (#130). Until then the bell shows the unread count from `GE
 - The access token is kept in memory and the refresh token in an HttpOnly cookie. After a reload the app signs in again with the cookie.
 - The booking draft and the Premium purchase survive a reload, and the payment key is kept so that "Back to payment" never pays twice.
 - All prices are in USD, and there are four amenity filters.
-- The home page is a new module (PR #147).
+- The home page is a new module.
 - The Milestone 1 version is in [m1_diagram](../../m1_diagram/FE%20docs/CP-frontend-walkthrough.md).

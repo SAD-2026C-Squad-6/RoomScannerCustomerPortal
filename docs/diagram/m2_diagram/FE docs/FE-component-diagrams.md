@@ -1,6 +1,6 @@
 # Customer Portal — Frontend Component Diagrams: design and trade-offs
 
-**Team 12 · Milestone 2 (ARCH-D03 – D06; FE-L01 – L05, FE-M01 – M03)** · Last updated: 2026-12-25
+**Team 12 · Milestone 2 (ARCH-D03 – D06; FE-L01 – L05, FE-M01 – M03)** · Last updated: 2027-01-02
 **Sheets:** [`FE-Booking.drawio`](../FE-Booking.drawio) · [`FE-Payment.drawio`](../FE-Payment.drawio) · **First drawn by:** Edward (Payment), Nhật Anh (Booking); updated from the code for Milestone 2. The Milestone 1 version is in [m1_diagram](../../m1_diagram/FE%20docs/FE-component-diagrams.md).
 **Related:** [frontend walkthrough](CP-frontend-walkthrough.md) (read first: the story) · [frontend container write-up](CP-frontend-container.md) · [backend component diagrams](../BE%20docs/BE-component-diagrams.md) · [API contract — internal](../../../api-contract/Team12_API_Contract_Internal.md)
 
@@ -52,7 +52,7 @@ ARCH-D03: *"for modularized components, select two related business-domain compo
 - **Pages compose the module.** The pale-blue *Pages* box [Related component group] shows where the module is used. Pages also put modules together: a module never imports another module.
 - **Other containers are abstract (ARCH-D04):** the Customer Portal backend [Container: Spring Boot 4.2 / Java 25] "REST API", and Stripe [External payment sandbox] "Hosted checkout page".
 - **Every box:** Name / [kind: technology] / what it does. Every line has a purpose label. Lines that leave the frontend name the protocol: "REST, HTTPS / JSON with token" and "Browser goes to Stripe (checkoutUrl)" (ARCH-D05).
-- **Tags:** both modules are on `dev`. The tag on a service shows the state of the **backend endpoint** it calls; until that endpoint is merged, the page runs on mock data.
+- **Tags:** both modules are on `dev`. The tag on a service shows the state of the **backend endpoint** it calls: all of them are on `dev` too (2 January 2027).
 - **One title and key per sheet,** with the same names as the container and backend sheets (ARCH-D06).
 
 ---
@@ -84,8 +84,8 @@ The sheet groups the components **by page**. The thick pink dashed boxes are com
 | **My Bookings · Booking Card** | UI | **BookingCard** | One booking: status, payout and actions | — |
 | | UI | **BookingDetail** | Window with the full booking ("Opens" from BookingCard) | — |
 | | Hook | **useCancelBooking** | Sends the cancel request; keeps the error | — |
-| | Hook | **useBookingDetails** | Loads one booking's details | — |
-| | Service | **bookingCancelService** | Ask to cancel | `POST /orders/{orderId}/cancel` (202 REQUESTED) · #120 |
+| | Hook | **useBookingDetails** | Loads one booking's details; loads again when a notice about this booking arrives ("Read booking notices" ← Shared state) | — |
+| | Service | **bookingCancelService** | Ask to cancel | `POST /orders/{orderId}/cancel` (202 REQUESTED) · on `dev` |
 | | Service | **bookingDetailService** | One booking | `GET /orders/{orderId}` · on `dev` |
 
 All UI components use the **Common UI and helpers** box (Button, Label, ErrorBox, dates and money).
@@ -136,6 +136,7 @@ All four services → **HTTP library** "Uses transport" (the dots show lines mer
 **FB6 — The detail window loads fresh data**
 - **Choice:** BookingDetail → `useBookingDetails` → `GET /orders/{orderId}`, instead of reusing the row from the list.
 - **Why:** it shows the latest status, the payment status and the exact failure cause, which the list doesn't carry. The same endpoint also serves the payment result page.
+- **While it is open:** a notice about this booking loads it again, so the window never shows an old status.
 - **Trade-off:** one more request each time the window opens.
 
 **FB7 — Cancel keeps its error**
@@ -158,7 +159,7 @@ All four services → **HTTP library** "Uses transport" (the dots show lines mer
 | BookingTable → BookingCard | Renders |
 | BookingTable → useMyBookings | Uses |
 | useMyBookings → myBookingsService | Call API services |
-| useMyBookings → Shared state | Read booking notices |
+| useMyBookings / useBookingDetails → Shared state | Read booking notices |
 | BookingCard → BookingDetail | Opens |
 | BookingCard → useCancelBooking · BookingDetail → useBookingDetails | Uses |
 | useCancelBooking → bookingCancelService · useBookingDetails → bookingDetailService | Call API services |
@@ -181,7 +182,7 @@ Pay for something, either a booking or the Premium plan, on Stripe's hosted chec
 | UI | **PaymentCheckout** [React (JSX), Tailwind CSS] | What you pay and the pay button; one checkout for a booking and for Premium. With `OrderSummary` and `CheckoutError` | — |
 | UI | **PaymentResult** [React (JSX), Tailwind CSS] | Paid, processing, or failed with the cause; "Try again" starts a new payment | — |
 | Hook | **usePaymentCheckout** [React hooks] | Starts the payment, sends the browser to Stripe, explains each error. Without an `orderId` it buys Premium | — |
-| Hook | **usePaymentStatus** [React hooks] | Reads `orderId` from the URL and asks for the order until it is settled; clears the draft when it is paid | — |
+| Hook | **usePaymentStatus** [React hooks] | Reads `orderId` from the URL and asks for the order until it is settled (only once after `cancelled=true`); clears the draft when it is paid | — |
 | Service | **paymentCheckoutService** [JavaScript] | Asks for the checkout session, then sends the browser to Stripe | `POST /payments` (booking) · `POST /subscriptions` (Premium), with an Idempotency-Key · on `dev` |
 | Service | **paymentAttempt** [Browser sessionStorage] | Keeps the Idempotency-Key of each payment | — |
 | Service | **paymentStatusService** [JavaScript] | Gets the order with its payment status | `GET /orders/{orderId}` · on `dev` |
@@ -216,7 +217,7 @@ The **Notes** on the sheet:
   - every 2 s for 30 s, then every 5 s, for at most 2 min;
   - then it stops and shows "Check again";
   - it pauses while the tab is hidden;
-  - with `cancelled=true` it doesn't ask at all.
+  - with `cancelled=true` it asks only once, because nobody is paying; "Check again" asks again.
 - **Why:** only Stripe's signed webhook settles a payment, on the backend. A return link can be faked or arrive before the webhook.
 - **Trade-off:** the customer sees "processing" for a few seconds, and polling adds requests (capped by the schedule).
 
@@ -226,11 +227,11 @@ The **Notes** on the sheet:
   - "Try again" after FAILED uses a **new** key;
   - when the answer was lost (the network failed), "Try again" sends the **same** key.
 - **How:** `paymentAttempt` saves the key in `sessionStorage` **before** the call, so a lost answer can be asked for again.
-- **Why:** a double click or retry never charges twice. A new key while a page is still open gets `409 PAYMENT_IN_PROGRESS`; the hook then goes on with the old key.
+- **Why:** a double click or retry never charges twice. A new key while a page is still open gets `409 PAYMENT_IN_PROGRESS`; the hook then goes on with the old key. When the backend refuses a request before anything started (a 4xx, or 503 `AUTH_DEPENDENCY_UNAVAILABLE`), the new key is dropped and the old one counts again.
 - **Trade-off:** the key must be kept as long as the payment can be tried again, and forgotten when it is paid or the account changes.
 
-**FP5 — The draft is cleared only on success, and kept on failure**
-- **Choice:** `usePaymentStatus` clears the booking draft from Shared state when the payment SUCCEEDS (note 3).
+**FP5 — The draft is cleared on success, and kept on failure**
+- **Choice:** `usePaymentStatus` clears the booking draft from Shared state when the payment SUCCEEDS (note 3). It is also cleared when the customer presses "Cancel booking" after leaving Stripe's page, and when the account changes.
 - **Why:** after a failure, the draft is still there, so "Try again" works without a new quote, while the quote is still valid.
 - **Trade-off:**
   - if the quote's `expiresAt` passes, "Try again" no longer works (the backend closes the Stripe page at that time). The page says "This price hold has expired" and links back to the room.
@@ -282,7 +283,7 @@ The key: solid arrows are the main calls and the browser redirects. Dashed arrow
    - on failure it shows the exact cause and keeps the draft (note 3).
 5. **Booking (my bookings):**
    - the booking appears in *Pending*;
-   - when PP confirms, a notice arrives (live with #130), useMyBookings reloads, and the status changes.
+   - when PP confirms, a live notice arrives, useMyBookings reloads, and the status changes.
 
 ---
 
@@ -335,4 +336,5 @@ This means a retry never charges twice (FP4).
 
 - **Booking:** new `useCountdown`, the Common UI box and the "Read session" line; the services show the real endpoints.
 - **Payment:** `PaymentPage` → `PaymentCheckout` (the page itself is now part of *Pages*); new `paymentAttempt`; the pages read the plan from Membership (before, Membership called the hook); new lines "Try again" and "Returns the browser to the result page".
+- **Booking, January:** `useBookingDetails` also reads the booking notices from Shared state.
 - **Both:** Tailwind CSS on the UI components, prices in USD, and a tag for the state of each backend endpoint.

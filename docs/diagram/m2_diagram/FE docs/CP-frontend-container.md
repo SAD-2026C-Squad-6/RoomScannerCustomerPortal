@@ -1,6 +1,6 @@
 # Customer Portal — Frontend Container Diagram
 
-**Team 12 · Milestone 2 (ARCH-D01, ARCH-D05, ARCH-D06; FE-L01 – L05, FE-M01 – M03)** · Last updated: 2026-12-25
+**Team 12 · Milestone 2 (ARCH-D01, ARCH-D05, ARCH-D06; FE-L01 – L05, FE-M01 – M03)** · Last updated: 2027-01-02
 **Diagram:** [`FE-Container.drawio`](../FE-Container.drawio) · **Traces:** [`Traces/`](../Traces/) · **First drawn by:** Edward, Nhật Anh; updated from the code for Milestone 2. The Milestone 1 version is in [m1_diagram](../../m1_diagram/FE%20docs/CP-frontend-container.md).
 **Related:** [frontend walkthrough](CP-frontend-walkthrough.md) (read first: the story) · [frontend component diagrams](FE-component-diagrams.md) · [backend container](../BE%20docs/CP-backend-container.md) · [API contract — internal](../../../api-contract/Team12_API_Contract_Internal.md)
 
@@ -31,7 +31,7 @@ Each choice uses the same three parts:
 
 The frontend is one **React 19 · Vite 8** single-page application, styled with **Tailwind CSS 4**. In Docker, nginx serves the built files. Inside it are four kinds of boxes. Outside it are the backend and two external systems.
 
-Each box has a tag for its state on 25 December 2026: **On dev**, **PR open / partly merged**, or **Planned** (a Sprint 4 card). A page whose backend is not merged yet runs on mock data.
+Each box has a tag for its state on 2 January 2027. Every box is **On dev**, and every page works with the real backend.
 
 ### 1.1 The app shell
 
@@ -47,19 +47,19 @@ Each box has a tag for its state on 25 December 2026: **On dev**, **PR open / pa
 
 | Module | On the sheet | Backend module it talks to | Main endpoints (contract) |
 |---|---|---|---|
-| **Auth** | Register, activate, login, Google sign-in, sign-out | Account (+ Security) | `POST /auth/register`, `GET /auth/activate`, `GET /countries`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/csrf`; Google: `GET /auth/sso/google` (browser redirect), `POST /auth/sso/session`, `POST /auth/sso/register` |
-| **Profile** | Profile form, avatar upload | Account | `GET /customers/me`, `PUT /customers/me`, `POST /customers/me/avatar` |
+| **Auth** | Register, activate, login, Google sign-in, sign-out | Account (+ Security) | `POST /auth/register`, `GET /auth/activate`, `POST /auth/activation/resend`, `GET /countries`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/csrf`; Google: `GET /auth/sso/google` (browser redirect), `POST /auth/sso/session`, `POST /auth/sso/register` |
+| **Profile** | Profile form, avatar upload | Account | `GET /customers/me`, `PUT /customers/me`, `POST /customers/me/avatar`, `GET /countries` |
 | **Search** | City, dates, filters, provider results | Search | `GET /search`, `GET /cities` |
 | **Provider** | Rooms, rating grid, reviews | Search (+ Review) | `GET /providers/{id}/rooms` (rooms with their Premium discount; from PP) · `GET /providers/{providerId}/rating-stats` (rating stats and the newest comments; our own data, from the Review module) |
 | **Room** | Room details, gallery, amenities | Search | The room data from `GET /providers/{id}/rooms` |
 | **Booking** | Booking panel, My Bookings, details, cancel request | Booking & payment | `POST /orders`, `GET /bookings/me`, `GET /orders/{orderId}`, `POST /orders/{orderId}/cancel` |
 | **Payment** | Order summary, go to Stripe, booking payment result | Booking & payment (+ Premium) | `POST /payments`, `GET /orders/{orderId}`; for Premium `POST /subscriptions` |
 | **Membership** | Plans, my membership, Premium result, badge | Premium | `GET /subscriptions/me` |
-| **Event** (#137) | Browse events, favourites | Events & notifications | `GET /events`, `GET /events/favorites`, `POST /events/{id}/favorite`, `DELETE /events/{id}/favorite` |
-| **Notification** (list #137) | Bell with unread count, notification list | Events & notifications | `GET /notifications`, `POST /notifications/{id}/read`, and live pushes from `WS /ws/notifications` (via the Socket client) |
-| **Rating** (#137) | Review form, my reviews | Review | `POST /reviews`, `GET /reviews/me`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`. The rating stats (`GET /providers/{providerId}/rating-stats`) are called by the Provider module |
-| **Admin** (#134) | List, create, edit and cancel events | Events & notifications | `GET /admin/events`, `POST /admin/events`, `PUT /admin/events/{id}`, `GET /cities` |
-| **Home** (#144) | Hero, featured stays, how it works, Premium band | — | None of its own: it reads the session and the membership from Shared state, and the page adds the search box from the Search module |
+| **Event** | Browse events, favourites | Events & notifications | `GET /events`, `GET /events/favorites`, `POST /events/{id}/favorite`, `DELETE /events/{id}/favorite`, `GET /cities` |
+| **Notification** | Bell with unread count, live notices, notification list | Events & notifications | `GET /notifications`, `POST /notifications/{id}/read`, `GET /cities`, and live pushes from `WS /ws/notifications` (via the Socket client) |
+| **Rating** | Review form, my reviews | Review (+ Booking & payment) | `POST /reviews`, `GET /reviews/me`, `PUT /reviews/{id}`, `DELETE /reviews/{id}`, and `GET /bookings/me` for the stays to review. The rating stats (`GET /providers/{providerId}/rating-stats`) are called by the Provider module |
+| **Admin** | List, create, edit and cancel events | Events & notifications | `GET /admin/events`, `POST /admin/events`, `PUT /admin/events/{id}`, `GET /cities` |
+| **Home** | Hero, featured stays, how it works, Premium band | Search | `GET /cities`, `GET /search` (the featured stays). It also reads the session and the membership from Shared state, and the page adds the search box from the Search module |
 
 Three lines link modules to each other: **Search → Provider** "Open provider", **Provider → Room** "Open room", and **Membership → Payment** "Premium checkout". They show where the customer goes next. In the code, **a module never imports another module**: the pages put modules together and pass what is needed.
 
@@ -67,28 +67,28 @@ Three lines link modules to each other: **Search → Provider** "Open provider",
 
 | Box [kind] | Does | Requirement |
 |---|---|---|
-| **Common UI and helpers** [shared/ui · hooks · format] | Fields, buttons, the result panel, polling, dates and money. The new theme is PR #146 | FE-M01 |
+| **Common UI and helpers** [shared/ui · hooks · format] | Fields, buttons, the result panel, polling, dates and money | FE-M01 |
 | **URL configs** [Supporting module: shared/config] | API paths, page routes and fixed lists such as the four amenities ("Reads API paths") | FE-S02: configuration kept outside the layers |
 | **HTTP library** [Axios: httpClient, session] | Sends HTTPS / JSON with the token, refreshes the token once when it has expired, and sends the CSRF token; the only way modules reach the backend's REST API ("Uses transport") | FE-S03 shared REST helper; FE-L04 |
-| **Socket client** [Infrastructure component] | Will keep the WebSocket to the backend and hand each pushed notice to the Notification module ("Live notices"). The code exists; the app opens the socket with #130 | Live notifications (CP-EVENT-M03) |
+| **Socket client** [Infrastructure component] | Keeps one WebSocket to the backend and hands each pushed notice to the Notification module ("Live notices") | Live notifications (CP-EVENT-M03) |
 | **Shared state** [6 stores: Zustand] | Auth, profile, membership, notices, booking draft, Premium purchase | FE-L05 |
 
 **Who reads and writes Shared state** (the table on the sheet):
 
 | Reader / writer | Reads | Writes |
 |---|---|---|
-| Auth | The profile name | The session; fills the profile name |
-| Profile | The session | The profile and the avatar |
+| Auth | The email and the avatar (for the header) | The session |
+| Profile | The session | The email and the avatar |
 | Membership | The session, the Premium purchase | The membership |
-| Notification | The session | The unread count and the notices |
+| Notification | The session, the membership (event notices are only for Premium) | The unread count and the notices |
 | Booking | The session, booking notices | The booking draft |
-| Payment | The booking draft | Clears the draft after a successful payment; writes the Premium purchase |
-| Home (PR #147) | The session, the membership | — |
+| Payment | The booking draft | Clears the draft after a successful payment or "Cancel booking"; writes the Premium purchase |
+| Home | The session, the membership | — |
 | Event | Nothing: the backend answers `403` without Premium, and the page then shows the upgrade card | — |
 | Provider | The session | — |
 | App shell, Security config | The session and the role | — |
 | HTTP library | The access token | The new access token after a refresh |
-| Socket client (planned) | The session | — |
+| Socket client | The session | — |
 
 Each customer store empties itself when somebody signs in, signs out or changes account, so the next customer on the same tab never sees the old data.
 
@@ -166,7 +166,7 @@ The **key** on the sheet:
 
 ### 2.5 Shared state in Zustand, as its own layer
 
-- **Choice:** **Shared state** is six small Zustand stores, holding only what several modules need: the session, the profile name and avatar, the membership, the notices, the booking draft and the Premium purchase. Everything else stays local in hooks. Each store has one writing module.
+- **Choice:** **Shared state** is six small Zustand stores, holding only what several modules need: the session, the email and avatar, the membership, the notices, the booking draft and the Premium purchase. Everything else stays local in hooks. Each store has one writing module.
 - **Why:**
   - FE-L05 asks for global state in a separate layer, reached through hooks;
   - Zustand is small and needs no providers or reducers;
@@ -181,7 +181,7 @@ The **key** on the sheet:
 
 ### 2.6 Common UI package
 
-- **Choice:** the common components (`Button`, `FormField`, `Label`, `ErrorBox`, `ResultStatePanel`, `Spinner` and others) are configurable and live in `src/shared/ui` (FE-M01). Shared hooks (`usePolling`, `useCountries`) and formats (dates, money, payment failures) sit next to them. Each module packages its own UI, hook and service files separately (FE-M02).
+- **Choice:** the common components (`Button`, `FormField`, `Label`, `ErrorBox`, `ResultStatePanel`, `Spinner` and others) are configurable and live in `src/shared/ui` (FE-M01). Shared hooks (`usePolling`, `useCountries`, `useAllCities`) and formats (dates, money, payment failures) sit next to them. Each module packages its own UI, hook and service files separately (FE-M02).
 - **Why:**
   - one look everywhere;
   - a style change is made once.
@@ -201,9 +201,9 @@ The **key** on the sheet:
 ### 2.8 Live notifications over WebSocket; the inbox is the source of truth
 
 - **Choice:**
-  - the **Socket client** will keep one WebSocket open to `WS /ws/notifications` (#130);
-  - it proves the session right after the socket opens; no token goes in the URL;
-  - it hands each pushed notice to the **Notification module**, which updates the bell and the list;
+  - the **Socket client** keeps one WebSocket open to `WS /ws/notifications` while a customer is signed in;
+  - it sends the access token in the first message; no token goes in the URL, because a URL can end up in a log;
+  - it hands each pushed notice to the **Notification module**, which updates the bell and the list and shows it at the top right for a few seconds;
   - the list itself comes from `GET /notifications`.
 - **Why:**
   - the SRS asks for real-time in-app notifications (CP-EVENT-M03, CP-MONEY-M02);
@@ -212,7 +212,8 @@ The **key** on the sheet:
   - the backend → frontend arrow is the lecturer's feedback from squad meeting #1.
 - **Trade-off:**
   - a socket can drop, and a push sent while it's down is lost;
-  - so on every reconnect the module reloads `GET /notifications`.
+  - so the client connects again by itself, waiting longer after each failure (1 s up to 30 s), and on every reconnect the module reloads `GET /notifications`;
+  - event notices are only for Premium, so the membership is read again after connecting and every 60 s while Premium is active.
 
 ### 2.9 Stripe and Google by browser redirect
 
@@ -235,7 +236,7 @@ The **key** on the sheet:
   - the customer leaves our app for a moment;
   - the result isn't known when the browser comes back, so the result page asks again: every 2 s for 30 s, then every 5 s, for at most 2 min, then a "Check again" button;
   - it pauses while the tab is hidden;
-  - with `cancelled=true` it doesn't ask at all, and "Back to payment" opens the same Stripe page again;
+  - with `cancelled=true` it asks only once, because nobody is paying. "Check again" asks again, and "Back to payment" opens the same Stripe page;
   - the result page addresses are fixed in the contract: `/payment/result?orderId=…`, `/premium/result` and `/auth/sso/result`.
 
 ### 2.10 Reading the arrows
@@ -279,7 +280,7 @@ Each step names the boxes it passes. "→ backend" always means **HTTP library �
 
 ### 3.3 Buying Premium
 
-**Membership → Payment** "Premium checkout": the same path as 3.2 steps 4 – 6, with `POST /subscriptions` instead of `POST /payments`. Stripe returns the browser to `/premium/result`, which belongs to Membership (note 1 on the FE Payment sheet) and reads `GET /subscriptions/me`. **Membership → Shared state** writes the membership, and the badge and the event pages change at once.
+**Membership → Payment** "Premium checkout": the same path as 3.2 steps 4 – 6, with `POST /subscriptions` instead of `POST /payments`. Stripe returns the browser to `/premium/result`, which belongs to Membership (note 1 on the FE Payment sheet) and reads `GET /subscriptions/me`. **Membership → Shared state** writes the membership, so the badge changes at once, and the event pages now show the events.
 
 ### 3.4 Favouriting an event → live suggestion
 
@@ -351,7 +352,7 @@ Three of them are browser redirects, which are new requests. The key says arrows
 ## Changes since Milestone 1
 
 **On the sheet:**
-- New **Home module** (PR #147), and a tag with the build state on every box.
+- New **Home module**, and a tag with the build state on every box.
 - **Security config** reads "session and role"; Premium is no longer a guard (§2.7).
 - **Shared state** is 6 stores (it was 4 topics), and the "who reads / writes" table follows the code.
 - **Common UI** covers `shared/ui`, `shared/hooks` and `shared/format`.
@@ -363,6 +364,6 @@ Three of them are browser redirects, which are new requests. The key says arrows
 |---|---|
 | Rating stats on the provider page | `GET /providers/{providerId}/rating-stats` with the customer's token: our own data, no Kafka |
 | Where are the tokens kept? | Access token in memory, refresh token in an HttpOnly cookie. After a reload the app gets a new access token with the cookie |
-| Does the booking draft survive a reload? | Yes, it is in `sessionStorage`. It is cleared after a successful payment and when the account changes |
+| Does the booking draft survive a reload? | Yes, it is in `sessionStorage`. It is cleared after a successful payment, after "Cancel booking" on the result page, and when the account changes |
 | Who keeps the Idempotency-Key? | `usePaymentCheckout` makes it, and `paymentAttempt` keeps it in `sessionStorage`. "Back to payment" sends the same key; "Try again" after a failed payment sends a new one |
 | How does the search load more results? | `useProviderSearch` asks for the next page with `nextCursor` when the customer scrolls near the end of the list |
