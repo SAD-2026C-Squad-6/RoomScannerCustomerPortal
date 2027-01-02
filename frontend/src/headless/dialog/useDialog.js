@@ -45,7 +45,8 @@ export function useDialog({ onClose, canClose = true }) {
       }
       const first = items[0]
       const last = items[items.length - 1]
-      const isInside = panel.contains(document.activeElement)
+      // The panel itself can hold the focus (tabIndex -1, e.g. after a click on its text): that is not "on an item".
+      const isInside = document.activeElement !== panel && panel.contains(document.activeElement)
       // Shift+Tab on the first item goes to the last one; Tab on the last item goes back to the first one.
       if (event.shiftKey && (document.activeElement === first || !isInside)) {
         event.preventDefault() // stop the browser's own move, which would leave the window

@@ -68,6 +68,20 @@ describe('DialogUI', () => {
     expect(document.activeElement).toBe(remove) // before the first one, round to the last
   })
 
+  it('keeps the focus inside when the window itself has it, as after a click on its text', () => {
+    render(<Window />)
+    const dialog = screen.getByRole('dialog')
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    const remove = screen.getByRole('button', { name: 'Delete' })
+
+    dialog.focus()
+    press('Tab', true)
+    expect(document.activeElement).toBe(remove) // Shift+Tab goes to the last item, not out of the window
+    dialog.focus()
+    press('Tab')
+    expect(document.activeElement).toBe(cancel)
+  })
+
   it('gives the focus back to the button that opened it', () => {
     render(<Page />)
     const open = screen.getByRole('button', { name: 'Open' })
