@@ -1,6 +1,6 @@
 # Team 12 — Milestone 2 checklist and contribution tracker
 
-_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Fri 1 Jan 2027._
+_Working file for the CP team. Updated by Tài at each sprint review and whenever a PR merges; anyone can fix their own row. Last updated: Sat 2 Jan 2027._
 
 **Why this file exists**
 - **Checklist (§2):** everything M2 is marked on, so nothing is missed before 13 Jan.
@@ -36,10 +36,10 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
 
 ### 2.1 Deliverables (M2-D01, M2-D02, TW-E01 to E03, penalties P1 to P3)
 - [~] **Implementation** in GitHub: frontend + backend in one repo (`frontend/`, `backend/`, `infra/`)
-- [~] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature (every Sprint 3 card has it except #87; the full check on 1 Jan closed eight more cards, 4 are in Staging)
+- [~] **Deployment evidence:** the whole stack runs in Docker (`docker compose up`), with screenshots or a recording per feature (every Sprint 3 card has it except #87; the full check on 1 Jan closed eight more cards, 6 are in Staging)
 - [x] **Seed data** loads on a fresh start (up to 2 points lost per team without it): #32 plan, #30 loader, #138 reviews; checked in Docker on empty databases (27 Dec)
 - [x] **API contract** up to date in `SharedDocumentation` and our `docs/api-contract/` (final on 1 Jan, 17:15: `3c3851a3` here, `40f9a56` there; no field is open any more since 2 Jan, and that version is on PR #227)
-- [ ] **Updated design materials:** the final component diagrams match the code (team notes, part 5)
+- [~] **Updated design materials:** the final component diagrams match the code (frontend ✓ 2 Jan without the headless components, PR #228; backend in review, PR #230)
 - [~] **Teamwork records:** stand-up minutes, sprint review/retro minutes, the board
 - [ ] **Contribution declaration** (§3 copied into the xlsx), with **GitHub contribution proof** and each member's full name next to their GitHub username (missing it: 3 points)
 - [ ] **Project Charter** included again in the final ZIP
@@ -52,7 +52,7 @@ _Working file for the CP team. Updated by Tài at each sprint review and wheneve
   - each module has controller → service → repository;
   - presentation never touches another module's data;
   - modules call each other only through interfaces + DTOs (Sprint 2 design cards #33 to #36, #40 to #42); checked by a test in every build since 27 Dec (#102).
-- [~] **Backend (6):** no crashes in the Simplex/Medium flows; SOLID; clean code (backend check #203 is running)
+- [~] **Backend (6):** no crashes in the Simplex/Medium flows; SOLID; clean code (backend check #203 ✓ 2 Jan)
 - [~] **API (2):** expose only the fields Team 11 uses; consistent names; contract kept in sync
 - [~] **Deployment (2), aiming for "Sufficient":** everything in Docker on 1–2 machines (ours ✓ 1 Jan); both portals call each other (open, #139)
 - [~] **Kafka integration (Ultimo):**
@@ -181,7 +181,7 @@ Sprint 2 (#29, #30, #37, #38, #44) keep their rows above.
 | #84 | Premium subscriptions (PR #112) | 19 Dec | Review ✓ 23 Dec | | **Do** ✓ 23 Dec | |
 | #85 | Events, favourites and admin events (PR #113) | 20 Dec | Review ✓ 24 Dec | | **Do** ✓ 24 Dec | Extra review ✓ 24 Dec |
 | #86 | Payment and Premium pages (PR #109; follow-ups PRs #196, #221) | 20 Dec | Extra review ✓ 22 Dec · follow-up ✓ 28 Dec | | **Do** ✓ 22 Dec · follow-up ✓ 1 Jan | Review ✓ 21 Dec · follow-up ✓ 1 Jan |
-| #87 | Account pages, layout and cookie sessions (PR #108; follow-ups PRs #115, #191, #200, #195 resend button; PR #197 profile, in review) | 20 Dec | Extra review ✓ 21 Dec · follow-up ✓ 1 Jan | Review … (#195 ✓ 1 Jan) | **Do** ✓ 22 Dec · follow-up … (#195 ✓ 1 Jan) | Review ✓ 21 Dec · follow-up ✓ 28 Dec |
+| #87 | Account pages, layout and cookie sessions (PR #108; follow-ups PRs #115, #191, #200, #195 resend button, #197 profile) | 20 Dec | Extra review ✓ 21 Dec · follow-up ✓ 1 Jan | Review ✓ 2 Jan | **Do** ✓ 22 Dec · follow-up ✓ 2 Jan | Review ✓ 21 Dec · follow-up ✓ 28 Dec |
 | #88 | Notifications core: inbox, mark as read, Mailtrap emails (PR #111) | 20 Dec | Extra review ✓ 24 Dec | Review ✓ 27 Dec | | **Do** ✓ 27 Dec |
 | #89 | Search, booking and My Bookings pages (PR #94; follow-up PR #187) | 20 Dec | Extra review ✓ 20 Dec · follow-up ✓ 28 Dec | | Review ✓ 20 Dec | **Do** ✓ 21 Dec · follow-up ✓ 28 Dec |
 | – | Contract lock 1: consistent contract files, questions for Team 11 (PR #70, no card) | 17 Dec | **Do** ✓ 27 Dec | Extra review ✓ 26 Dec | | |
@@ -234,13 +234,13 @@ crash, and every card is Done with its Deployment evidence. Still open from earl
 
 | Card | Task | Target | Ngọc Tài | Kiếm Minh | Edward | Nhật Anh |
 |---|---|---|---|---|---|---|
-| #135 | Headless components: two common elements and two business components (moved from Sprint 4) | 2 Jan | | | **Do** — | Review — |
-| #203 | Backend check: every Simplex and Medium flow, also with wrong input and a service down (first part PR #212) | 4 Jan | Review … first part ✓ 29 Dec | **Do** … first part ✓ 29 Dec | | |
+| #135 | Headless components: two common elements and two business components (moved from Sprint 4; PR #226) | 2 Jan | Extra review ✓ 1 Jan | | **Do** ✓ 2 Jan | Review ✓ 2 Jan |
+| #203 | Backend check: every Simplex and Medium flow, also with wrong input and a service down (first part PR #212) | 4 Jan | Review ✓ 2 Jan | **Do** ✓ 2 Jan | | |
 | #204 | UX check 1: account, payment, Premium, homepage and admin pages (PR #222, in review; City field PR #223) | 4 Jan | Extra review ✓ 1 Jan | | Review — | **Do** … City field ✓ 1 Jan |
 | #205 | UX check 2: search, booking, reviews, events and notifications pages (PRs #213, #219; fixes PRs #216, #220) | 4 Jan | Extra review ✓ 1 Jan | **Do** … retest ✓ 1 Jan | Fix ✓ 1 Jan ⚠ | Review … retest ✓ 1 Jan · fixes ✓ 30 Dec ⚠ |
 | #206 | Demo script, walked through on the test data | 4 Jan | | | Review — | **Do** — |
-| #207 | Final design files: backend, data models and dictionary | 4 Jan | **Do** — | Review — | | |
-| #208 | Final design files: frontend | 4 Jan | | | Review — | **Do** — |
+| #207 | Final design files: backend, data models and dictionary (PR #230, in review) | 4 Jan | **Do** … | Review … | | |
+| #208 | Final design files: frontend (PR #228; the headless components follow) | 4 Jan | Extra review ✓ 2 Jan | | Review — | **Do** … first part ✓ 2 Jan |
 | #209 | Submission files 1: contribution sheet, Project Charter, squad ZIP | 11 Jan, ZIP 13 Jan | **Do** — | | | Review — |
 | #210 | Submission files 2: GitHub proof of all four members, with full names | 12 Jan, after 18:00 | Review — | | | **Do** — |
 

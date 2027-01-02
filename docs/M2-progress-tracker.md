@@ -1,7 +1,7 @@
 # Team 12 — Milestone 2 progress tracker (by module)
 
 _What is built, module by module. **Who** did each card is in [`M2-contribution-tracker.md`](M2-contribution-tracker.md), **what comes next** in [`team-notes.md`](team-notes.md).
-Updated by Tài after every merge and when a card reaches Done. Last updated: Fri 1 Jan 2027._
+Updated by Tài after every merge and when a card reaches Done. Last updated: Sat 2 Jan 2027._
 
 **Legend:** ✓ done (merged into `dev`) · … in progress · — not started · n/a not needed. A number is the card, so a cell changes when its card moves. In the Docker
 columns, the number links to the evidence on the card. Longer notes until 31 Dec are in the [archive](archive/M2-progress-tracker-december.md).
@@ -16,10 +16,10 @@ columns, the number links to the evidence on the card. Longer notes until 31 Dec
 | Frontend (part 3: 13 rows × 6 steps, 1 not needed) | 76 of 77 | 1 | 0 |
 | Infrastructure and integration (part 4: 16 items) | 14 of 16 | 2 | 0 |
 
-- **Works on `dev`, in Docker:** every Simplex and Medium flow; the event suggestions (#132) still need their run. Minh went through them on empty databases on 1 Jan, also with wrong input and with
+- **Works on `dev`, in Docker:** every Simplex and Medium flow, since 2 Jan also the event suggestions over Kafka ([#203](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/203#issuecomment-8300587046)). Minh went through them on empty databases on 1 Jan, also with wrong input and with
   five services stopped one by one: no 500 in 194 requests, and everything recovered ([#203](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/203#issuecomment-8279925196)). A payment on Stripe's test page was checked the same day ([#161](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/161#issuecomment-8278510529)).
-  1,341 backend and 773 frontend tests pass.
-- **Still to build:** the headless components (#135).
+  1,341 backend and 809 frontend tests pass.
+- **Built on 2 Jan:** the headless components (#135, PR #226). Their Docker evidence is open.
 - **Still to prove:** the joint test with Team 11 (#139). Until then, the partner is our fake Provider Portal.
 - `main` has the state of 28 Dec. Dates and next steps: [who does what now](team-notes.md#1-who-does-what-now).
 
@@ -51,16 +51,16 @@ columns, the number links to the evidence on the card. Longer notes until 31 Dec
 |---|---|---|---|---|---|---|---|---|
 | Layout, app shell and homepage | ✓ #44 | ✓ #27 | ✓ #87 #144 | ✓ #87 | ✓ #87 #145 | ✓ [#87](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/87#issuecomment-8119363088) | #108, #146, #147, #202 | UX findings 3, 6 and 12 |
 | `auth`: register, activate, sign in, Google | ✓ #44 | ✓ #44 | ✓ #87 #128 | ✓ #87 | ✓ #87 | ✓ [#87](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/87#issuecomment-8119363088) [#128](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/128#issuecomment-8156962837) | #108, #115, #100, #195 | UX findings 2 and 4 |
-| `profile` | ✓ #44 | ✓ #44 | ✓ #87 | ✓ #87 | ✓ #87 | ✓ [#87](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/87#issuecomment-8119363088) | #108, #197 (in review) | #197, UX finding 2 |
-| `search` | ✓ #45 | ✓ #45 | ✓ #89 | ✓ #89 | ✓ #89 | ✓ [#89](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/89#issuecomment-8115318723) | #61, #94, #223 | |
-| `provider`: provider page, room list | ✓ #45 | ✓ #45 | ✓ #89 | ✓ #89 | ✓ #89 | ✓ [#89](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/89#issuecomment-8115318723) | #61, #94, #165, #187 | |
+| `profile` | ✓ #44 | ✓ #44 | ✓ #87 | ✓ #87 | ✓ #87 | ✓ [#87](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/87#issuecomment-8119363088) | #108, #197 | UX finding 2 |
+| `search` | ✓ #45 | ✓ #45 | ✓ #89 | ✓ #89 | ✓ #89 | ✓ [#89](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/89#issuecomment-8115318723) | #61, #94, #223, #226 | |
+| `provider`: provider page, room list | ✓ #45 | ✓ #45 | ✓ #89 | ✓ #89 | ✓ #89 | ✓ [#89](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/89#issuecomment-8115318723) | #61, #94, #165, #187, #226 | |
 | `room`: room detail | ✓ #45 | ✓ #45 | ✓ #89 | ✓ #89 | ✓ #89 | ✓ [#89](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/89#issuecomment-8115318723) | #61, #216 | |
-| `booking`: booking step, My Bookings | ✓ #45 | ✓ #45 | ✓ #89 | ✓ #89 | ✓ #89 | ✓ [#89](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/89#issuecomment-8115318723) [#120](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/120#issuecomment-8278506396) | #61, #172, #216 | Focus in the details dialog (#135) |
+| `booking`: booking step, My Bookings | ✓ #45 | ✓ #45 | ✓ #89 | ✓ #89 | ✓ #89 | ✓ [#89](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/89#issuecomment-8115318723) [#120](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/120#issuecomment-8278506396) | #61, #172, #216, #226 | |
 | `payment`: booking payment, result page | ✓ #43 | ✓ #43 | ✓ #86 | ✓ #133 | … #204 | ✓ [#133](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/133#issuecomment-8126751765) | #109, #178, #183, #196, #221 | Checked at both sizes, PR #222 is in review; UX findings 7 and 10 |
 | `membership`: Premium purchase and status | ✓ #43 | ✓ #43 | ✓ #86 | ✓ #86 | ✓ #86 | ✓ [#86](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/86#issuecomment-8119278001) | #109, #148, #202 | UX finding 10 |
-| `event`: events list, favourites | ✓ #46 | ✓ #46 | ✓ #137 | ✓ #137 | ✓ #137 | ✓ [#137](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/137#issuecomment-8278508630) | #162, #174, #216 | |
+| `event`: events list, favourites | ✓ #46 | ✓ #46 | ✓ #137 | ✓ #137 | ✓ #137 | ✓ [#137](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/137#issuecomment-8278508630) | #162, #174, #216, #226 | |
 | `notification`: inbox, live notices | ✓ #46 | ✓ #46 | ✓ #137 | ✓ #137 #130 | ✓ #137 | ✓ [#137](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/137#issuecomment-8278508630) [#130](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/130#issuecomment-8278508617) | #162, #171, #185 | |
-| `rating`: write a review, my reviews, hotel ratings | ✓ #46 | ✓ #46 | ✓ #137 | ✓ #137 | ✓ #137 | ✓ [#137](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/137#issuecomment-8278508630) | #162, #174 | Focus in two dialogs (#135) |
+| `rating`: write a review, my reviews, hotel ratings | ✓ #46 | ✓ #46 | ✓ #137 | ✓ #137 | ✓ #137 | ✓ [#137](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/137#issuecomment-8278508630) | #162, #174, #226 | |
 | `admin`: admin events page | n/a | ✓ #134 | ✓ #134 | ✓ #134 | ✓ #134 | ✓ [#134](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/134#issuecomment-8146779342) | #194, #214 | UX findings 1, 2, 5, 8 and 9; **number 1 first** |
 
 The UX findings are numbered in [this comment on #204](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/204#issuecomment-8272255319). `admin` was built without a page plan.
@@ -85,7 +85,7 @@ The UX findings are numbered in [this comment on #204](https://github.com/SAD-20
 | Kafka topics and message rules with Team 11 | ✓ | #37 (#66) | [`37-kafka-topics-freeze.md`](plans/infra/37-kafka-topics-freeze.md) |
 | Partner (PP) stub inside the backend | ✓ | #72, #121 (#93, #140) | The default, when Kafka is off |
 | Fake Provider Portal | ✓ | [#118](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/118#issuecomment-8128489336), [#119](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/119#issuecomment-8128489809) (#180, #181, #182, #220) | Answers every request and sends its own messages |
-| Partner link over Kafka | … | [#117](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/117#issuecomment-8278506383), #120, #132 (#141, #149, #151, #152, #192) | All requests and answers are built; the event notices still need their Docker evidence (#132) |
+| Partner link over Kafka | … | [#117](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/117#issuecomment-8278506383), #120, #132 (#141, #149, #151, #152, #192) | All requests and answers are built; the event notices ran in Docker on 2 Jan (#203), the evidence still has to go on #132 |
 | Joint test on Team 11's broker | … | #38, #139 (#98, #189, #217) | Waits for their address, our login and a new day |
 
 ---
@@ -107,4 +107,4 @@ Simplex must work for a pass, Medium is needed for "Good", Ultimo earns the bonu
 | Reviews and ratings (CP-RATING) | ✓ #125 #137 | ✓ #125 #126 | ✓ shards and rating cache #125 | |
 | Notifications (§9) | ✓ inbox #88 #137 | ✓ emails #88 | ✓ live notices #129 #130 | |
 
-"n/a" for Booking and Premium: the SRS has only Simplex requirements there. Headless components (FE-U01, FE-U02) are a frontend Ultimo point: #135, not started.
+"n/a" for Booking and Premium: the SRS has only Simplex requirements there. Headless components (FE-U01, FE-U02) are a frontend Ultimo point: #135, built in PR #226 (2 Jan).

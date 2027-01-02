@@ -271,11 +271,6 @@ code did.
 - **Pictures:** the addresses in `images` and `logoUrl` are full web addresses that work from another computer. Without Cloudinary your code
   sends a path on your own machine, and our customers would see no pictures.
 - **Test bookings:** all 42 are loaded with exactly the dates in our list, also the stays in the past.
-- **Booking outcomes and payouts are requests:** `booking.outcome.record` and `payout.status.record` have no `ok` and no `error`. If `ok` is
-  `true` or `false`, we ignore the message and send no answer.
-- **A failed payout says why:** when `status` is `FAILED`, `failureReason` is never `null` or empty, in the payout message and in your answer
-  to a cancellation. Without the reason we can't use the message. `SUCCEEDED` always has a `payoutRef`, and `failureReason` is `null`
-  unless the status is `FAILED`.
 
 ### New rules, please add them to your contract too
 
@@ -305,11 +300,11 @@ We kept the old numbers.
 |---|---|
 | **1. Names in the quote** | Your Booking service doesn't store them. We read the provider, the room and the pictures from your search and your room list, so the quoted room must be in both for the same dates |
 | **5. The review check when the answer is "no"** | You send every field, also when `eligible` is `false` |
-| **6. Booking and payout messages** | You send every field, `null` when it is empty, also `returnPayout` in your answer to a cancellation. The payout message is on a branch that isn't merged yet |
+| **6. Booking and payout messages** | You send every field, `null` when it is empty, also `returnPayout` in your answer to a cancellation. Both messages have no `ok` and no `error`, as we need it. A failed payout always says why, and a successful one has its `payoutRef` |
 | **7. A room without a price** | You send `quantityAvailable` and `pricePerNight` as `null`. We don't show such a room, and we leave out an event suggestion without a price |
 | **8. The guest's name** | Your booking needs it, so we ask for it in the booking form and send `guestName` |
 | **9. The provider of a paid booking** | You find the database with the `providerId`, so we send it in `booking.create` |
-| **10. `INTERNAL` and `SOLD_OUT`** | You don't save `INTERNAL` as an answer, so we can send the same message again. We understand `SOLD_OUT` at the quote. For a refused paid booking you already send the codes of the contract |
+| **10. `INTERNAL` and `SOLD_OUT`** | You don't save `INTERNAL` as an answer, so we can send the same message again. We understand `SOLD_OUT` at the quote. For a refused paid booking you send the three codes of the contract, and the money goes back |
 | **11. Guests per room** | Your quote only checks that there are not more rooms than guests, as we do. We don't use `capacity` from your room list |
 | **12. Feedback in the ratings** | We send `starGroup` with every option, with your values: `STARS_1_2`, `STAR_3` and `STARS_4_5` |
 
