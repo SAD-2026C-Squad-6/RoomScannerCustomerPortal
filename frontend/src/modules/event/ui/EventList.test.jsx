@@ -176,3 +176,24 @@ describe('when something goes wrong', () => {
     expect(cardNames()).toEqual([])
   })
 })
+
+describe('a page can change how the events look (headless business component)', () => {
+  // The page's own template: one line per event, with the same Favorite action as the cards.
+  function EventLine({ item, actions }) {
+    return (
+      <p>
+        {item.name}{' '}
+        <button type="button" onClick={() => actions.onChange(item.eventId, true)}>{`Save ${item.name}`}</button>
+      </p>
+    )
+  }
+
+  it('uses the template and layout the page gives, with the same data and actions', async () => {
+    const router = createMemoryRouter([{ path: '/events', element: <EventList RowTemplate={EventLine} layout="list" /> }], { initialEntries: ['/events'] })
+    render(<RouterProvider router={router} />)
+
+    expect(await screen.findByRole('button', { name: `Save ${JAZZ.name}` })).toBeTruthy()
+    expect(screen.queryAllByRole('article')).toHaveLength(0) // no EventCard
+    expect(screen.getByRole('list', { name: 'Events' }).className).toContain('flex-col')
+  })
+})
