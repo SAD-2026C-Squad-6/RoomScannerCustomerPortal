@@ -67,6 +67,8 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
   Look again before the joint test, above all when the quote and the booking are connected.
 - **After each answer of theirs:** change the contract in both repositories and write both commits on #131. Our version is final since 1 Jan (`3c3851a3` here,
   `40f9a56` in SharedDocumentation); no field is open any more; what they still have to build is in [one table](api-contract/Team12_API_Contract_External.md#open-points).
+- **Tài, "Waiting to be merged" for Team 11:** the External contract in SharedDocumentation starts with the seven changes that touch them (only there, not in our copy).
+  After a merge, take its rows off: #224 = 5 and 6, #225 = 1 (`providerId`), 2, 3 and 4, #227 = 1 (`guestName`), #229 = 7.
 - **Tài and Minh, a new day for the joint test** (#139). It was planned for Thu 31 Dec; no result is on the card. Tài arranges the day with Team 11 directly, so it isn't
   in part 10. Steps: [`139-joint-test.md`](setup/139-joint-test.md), APIs: [`139-api-test-list.md`](setup/139-api-test-list.md). **Possible now:** connection, cities, search,
   room list, ratings, event suggestions (with #192) and the review check.

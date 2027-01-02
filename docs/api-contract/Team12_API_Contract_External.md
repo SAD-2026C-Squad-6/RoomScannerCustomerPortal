@@ -212,6 +212,7 @@ PP answers with its city list. It owns the list, because its providers add branc
 CP keeps a copy in its own database and serves it to its frontend (`GET /cities`). The copy starts with the 20 cities below.
 CP asks for the list once, each time its backend starts, and takes over what PP changed: new cities, names and time zones. A
 city that PP no longer lists stays in the copy, because events can use it. Without an answer, CP keeps using its copy.
+A city that CP can't use is skipped, and the others count: one that is listed twice, or whose ID, country or time zone doesn't fit.
 
 **The list (PP, 30 Dec): 20 cities.** The names are only for display. PP's list came without time zones, so CP filled them
 in. When PP's answer has another one, PP's counts.
@@ -634,7 +635,23 @@ charges exactly `total` and sends the `quoteId` with the booking, so the paid an
 - PP finds its booking database from `providerId` here and in the booking (7c), and later from `bookingRef`.
 - **`providerName`, `roomName`, `roomType` and `images` are optional.** CP keeps a copy of the room with the order, so My
   Bookings still shows it if the room changes later. PP's quote doesn't have them, so CP reads them from PP's search and
-  room list. The quoted room must be in both for the same dates.
+  room list, first in the city the customer searched in: usually one search and one room list for each order. The quoted room
+  must be in both for the same dates.
+
+**Mapping to PP's code** (names as in PP's public code on 1 Jan)
+
+| Contract | PP's code |
+|---|---|
+| `membershipTier`: `PREMIUM` or `STANDARD` | `premium`: `true` or `false` |
+| `quantity` | `roomQuantity` |
+| `price.subtotal` | `nightlyRate` × nights × `roomQuantity` |
+| `price.discount` | `discountAmount`, 0 without a package |
+| `price.total` | `totalAmount` |
+| `discountPolicy` | `null` when `packageId` is `null` |
+| `discountPolicy.packageId` | `packageId` |
+| `discountPolicy.version` | `version` of the discount package at that moment. The saved quote doesn't have it yet |
+| `timeZone` | `timeZone` of the room |
+| Error `INSUFFICIENT_AVAILABILITY` | `SOLD_OUT`. CP understands both names here |
 
 **Schema**
 
@@ -729,6 +746,17 @@ receptionist approves. The same `cpOrderId` again is the same booking, never a s
 **`providerId`** is the one of the quote: PP finds the database of the booking with it. **`guestName`** is the person who checks in,
 often but not always the customer.
 
+**Mapping to PP's code** (names as in PP's public code on 1 Jan)
+
+| Contract (`data`) | PP's order |
+|---|---|
+| `cpOrderId`, `quoteId`, `providerId`, `guestName` | the same names |
+| `customerId` | `guestId` |
+| `payment.paymentRef` | `paymentReference` |
+| `payment.amount` | `paid` |
+| `payment.paidAt` | `orderedAt`. Please take `paidAt`, not the `sentAt` of the message: it can reach PP later than the customer paid |
+| `roomId`, `quantity`, `adults`, `children`, `checkIn`, `checkOut`, `membershipTier` | not needed again, PP reads them from its quote |
+
 **Refused after payment.** PP creates no booking and reports `REJECTED` through 7e, with `bookingRef: null` and the
 code as `rejectionReason`:
 
@@ -736,6 +764,16 @@ code as `rejectionReason`:
 |---|---|
 | `INSUFFICIENT_AVAILABILITY`, `AMOUNT_MISMATCH`, `QUOTE_EXPIRED` | PP sends a return payout |
 | `NOT_FOUND`, `INVALID_REQUEST` | The two teams return it by hand. CP checks the provider, room and quote before the payment, so this shouldn't happen. |
+
+PP has more reasons of its own. They are sent as the nearest code, as PP's code for refused orders already does (on a branch, 2 Jan):
+
+| PP's reason | Code for CP |
+|---|---|
+| `SOLD_OUT`, `OFF_SALE` | `INSUFFICIENT_AVAILABILITY` |
+| `WRONG_AMOUNT` | `AMOUNT_MISMATCH` |
+| `QUOTE_EXPIRED`, `STAY_OVER`, `QUOTE_USED` | `QUOTE_EXPIRED` |
+
+CP doesn't know PP's own names here, also not `SOLD_OUT`: after a payment, please send only the codes on the right.
 
 **Schema**
 
