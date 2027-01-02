@@ -299,7 +299,7 @@ All fields and rules: [External contract](../../api-contract/Team12_API_Contract
 **Still open with Team 11** (part 10 of the [agreements note](../../team11-agreements.md#10-still-open)):
 
 - when their answers to the quote and the paid booking are connected;
-- the broker's address, our login, the certificate for TLS, and who can restart the broker.
+- the broker's address, our login, and the certificate for TLS.
 
 ---
 

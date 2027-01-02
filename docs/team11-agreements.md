@@ -235,13 +235,12 @@ code did.
 
 ### Please answer or send us
 
-1. **Day of the joint test:** which day and time, which part first, and who can restart the broker during the test?
-2. **Broker address:** what is its address in your Tailscale network? `KAFKA_PUBLIC_HOST` must be that address, not `localhost`.
-3. **Login:** our password for the user `sea-cp` (privately). Your broker only allows a consumer group that starts with the username, and ours is
+1. **Broker address:** what is its address in your Tailscale network? `KAFKA_PUBLIC_HOST` must be that address, not `localhost`.
+2. **Login:** our password for the user `sea-cp` (privately). Your broker only allows a consumer group that starts with the username, and ours is
    `sea-cp`.
-4. **Quote and booking:** when will `booking.quote.create` and `booking.create` be connected? We can't test a booking before that.
-5. **Test data:** are the six test providers and our 42 test bookings loaded? Please send us your `bookingRef` and `quoteId` for each booking.
-6. **Stripe:** the test key and the setup link for the returns account (both privately).
+3. **Quote and booking:** when will `booking.quote.create` and `booking.create` be connected? We can't test a booking before that.
+4. **Test data:** are the six test providers and our 42 test bookings loaded? Please send us your `bookingRef` and `quoteId` for each booking.
+5. **Stripe:** the test key and the setup link for the returns account (both privately).
 
 ### Please build these into the two missing requests
 

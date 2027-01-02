@@ -34,7 +34,7 @@ interview **Wed 13 Jan, 18:00**
 |---|---|---|---|
 | **Ngọc Tài** | 1. Send Team 11 the short list (part 10) and agree a new day for the joint test | now | [2](#2-team-11-and-the-joint-test) |
 | | 2. Merge #224 (catalogue), #225 (fits Team 11's code), #227 (the guest's name) and then #229 (the city of the order) after the reviews | 2 Jan | [3](#3-open-prs-and-code) |
-| | 3. Design files, backend (#207) | 4 Jan | [5](#5-design-files-and-documents) |
+| | 3. Design files, backend (#207): PR #230 is open | 4 Jan | [5](#5-design-files-and-documents) |
 | | 4. Minutes (#13), two stand-up records (#2), the next iteration on the board, the day of the retro | 4 Jan | [6](#6-board-minutes-and-release) |
 | | 5. Tidy up the long documents, one at a time | – | [5](#5-design-files-and-documents) |
 | **Kiếm Minh** | 1. Approve PR #197: the last point is done and `dev` is merged in | 2 Jan | [3](#3-open-prs-and-code) |
@@ -61,14 +61,15 @@ interview **Wed 13 Jan, 18:00**
 Everything we agreed with Team 11, and **everything we still need from them, is in one file: [`team11-agreements.md`](team11-agreements.md#10-still-open)**
 (part 10 is the open list). New questions and reminders for them go there. This part is only what **we** have to do.
 
-- **Tài, send part 10 as one message** (#131). Since 2 Jan it only has what their code can't tell us: six points to answer or send, three to build, and the checks before the
+- **Tài, send part 10 as one message** (#131). Since 2 Jan it only has what their code can't tell us: five points to answer or send, three to build, and the checks before the
   test. What their code already answers is in part 11.
 - **Their contract** (#131): the one in SharedDocumentation is v2.1 of 3 Dec, and their code is newer. So we compare with their public code, by reading; nothing of it was run.
   Look again before the joint test, above all when the quote and the booking are connected.
 - **After each answer of theirs:** change the contract in both repositories and write both commits on #131. Our version is final since 1 Jan (`3c3851a3` here,
   `40f9a56` in SharedDocumentation); no field is open any more; what they still have to build is in [one table](api-contract/Team12_API_Contract_External.md#open-points).
-- **Tài and Minh, a new day for the joint test** (#139). It was planned for Thu 31 Dec; no result is on the card. Steps: [`139-joint-test.md`](setup/139-joint-test.md),
-  APIs: [`139-api-test-list.md`](setup/139-api-test-list.md). **Possible now:** connection, cities, search, room list, ratings, event suggestions (with #192) and the review check.
+- **Tài and Minh, a new day for the joint test** (#139). It was planned for Thu 31 Dec; no result is on the card. Tài arranges the day with Team 11 directly, so it isn't
+  in part 10. Steps: [`139-joint-test.md`](setup/139-joint-test.md), APIs: [`139-api-test-list.md`](setup/139-api-test-list.md). **Possible now:** connection, cities, search,
+  room list, ratings, event suggestions (with #192) and the review check.
   **Not yet:** a whole booking, because their quote and booking answers aren't connected on any branch (2 Jan).
 - **Tài, before that day:**
   - Their Tailscale network is joined. From inside our backend container, check that the broker's address works and that the broker gives the same address back
@@ -116,6 +117,7 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 - **#228, design files, frontend (Nhật Anh, #208):** three sheets, three traces and the write-ups. Edward reviews it. The headless components follow after #226.
 - **#229, the city of the order (Tài, #139):** the room page sends the city of the search, so the backend finds the names of the hotel and the room with 2 questions to Team 11
   instead of up to 11. It contains #227. Edward reviews the backend, Nhật Anh the frontend.
+- **#230, design files, backend (Tài, #207):** three sheets, three traces, two data models and the write-ups. Minh reviews it. What is left: part 5.
 
 **Code still to do**
 
@@ -161,14 +163,10 @@ Everything we agreed with Team 11, and **everything we still need from them, is 
 
 ## 5. Design files and documents
 
-- **Design files, backend (#207, Tài):**
-  - [Minh's five points](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/207#issuecomment-8251949461): how a payment is recovered without the webhook, how ratings are read and cached, names in two traces, details of events and live notices, old
-    labels and dates, and the PNG export. All 32 tables and 269 columns match.
-  - On the sheets: the container and component sheets and the six traces still show 25 Dec (how to change them: [`m2_diagram/README.md`](diagram/m2_diagram/README.md) §5). Messages to the Provider Portal
-    are saved in `kafka_request`, not `core_outbox`; the review check goes to `ReviewEligibilityService`; cancelling is `CancelService`; the Event module doesn't read the
-    membership store.
-  - Now that #192 is merged: two lines still say "draft PR #101" (`BE-component-diagrams.md`, end of the notification part; `CP-backend-container.md` §3.3), and the table "What is
-    built" in `CP-backend-walkthrough.md` shows 28 Dec.
+- **Design files, backend (#207, Tài), PR #230:**
+  - The three sheets, three traces, two data models and the write-ups match the code of 2 Jan, and [Minh's five points](https://github.com/SAD-2026C-Squad-6/RoomScannerCustomerPortal/issues/207#issuecomment-8251949461) are in. Minh compares it once more.
+  - After #228 is merged: the label table and the date at the top of [`m2_diagram/README.md`](diagram/m2_diagram/README.md). #228 changes the same lines.
+  - More updates follow when a later change touches the sheets: redraw what changed, and take the "On dev" labels off.
 - **Design files, frontend (#208, Nhật Anh):** container, booking and payment sheets, with the headless components.
 - **Interview questions (Tài, before 13 Jan):** part 4 of [`M2-contribution-tracker.md`](M2-contribution-tracker.md#4-interview-prep-be-ready-to-explain) only has the cards of Sprint 2. Add those from Sprint 3 on.
 - **Contribution sheet (#209, Tài):** copy the tables of the tracker **without the extra reviews**. "Review" there is only the reviewer of the sprint planning.
