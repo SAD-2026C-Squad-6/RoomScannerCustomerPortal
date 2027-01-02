@@ -4,15 +4,14 @@
 
 These are the Milestone 1 diagrams brought up to date with what the team has agreed and built since. The versions we submitted for Milestone 1 are kept unchanged in [`m1_diagram/`](../m1_diagram/README.md).
 
-Every sheet shows the **whole design**, including the parts we have not built yet. A small label on a box says how far it is:
+Every sheet shows the **whole design**. Everything on the sheets is built; a small label on a box says where it runs:
 
 | Label | Meaning |
 |---|---|
-| Green, "On dev" | Merged and working on the `dev` branch |
-| Amber, "PR open" or "Draft PR" with its number | Written, but not merged or only partly merged |
-| Grey with a dashed border, "Planned" with a card number | Agreed, but not built yet |
+| Green, "On dev" | Merged and working on the `dev` branch (Kafka: "Local broker", our own one in Docker) |
+| Amber, "Fake PP" | Our side is on `dev` and runs with our fake Provider Portal. Team 11's own system joins at the joint test (#139) |
 
-The labels show the state on **2 Jan 2027** on the frontend sheets, on **25 Dec 2026** on the backend sheets, and on **27 Dec 2026** on the two data models. The shared data model uses "Built", "In review" and "Planned" instead, because Team 11 reads it too.
+The labels show the state on **2 Jan 2027** on every sheet. The shared data model says "Built" instead of "On dev", because Team 11 reads it too. The headless components (#135, merged on 2 Jan) aren't on the frontend sheets yet; they follow with #208.
 
 ## 1. The diagrams
 
@@ -100,7 +99,7 @@ Each of our documents also lists what changed since Milestone 1.
 
 When a card is merged:
 
-1. Open the sheet, change the label on the box from amber or grey to green "On dev", and update the date in the legend.
+1. Open the sheet, change the label on the box to green "On dev", and update the date in the legend.
 2. If the box is on a container sheet, update the status line at the top of the traces that use it, and export the PNG again (File → Export as → PNG, zoom 150 %).
 3. Update the build-status table in the matching document.
 
