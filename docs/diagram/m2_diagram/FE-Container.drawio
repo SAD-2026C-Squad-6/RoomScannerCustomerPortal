@@ -4,7 +4,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="ZUXxJxXVoxx3JHvYyZTR-1" parent="1" style="rounded=1;arcSize=3;dashed=1;fillColor=none;strokeColor=#990000;fontColor=#1168BD;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;html=1;fontSize=10;strokeWidth=2;" value="&lt;b&gt;Modules using Shared state&lt;/b&gt; (Provider also reads the session)" vertex="1">
+        <mxCell id="ZUXxJxXVoxx3JHvYyZTR-1" parent="1" style="rounded=1;arcSize=3;dashed=1;fillColor=none;strokeColor=#990000;fontColor=#1168BD;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;html=1;fontSize=10;strokeWidth=2;" value="&lt;b&gt;Modules using Shared state&lt;/b&gt; (except Event; Provider also reads the session)" vertex="1">
           <mxGeometry height="315" width="1300" x="555" y="980" as="geometry" />
         </mxCell>
         <mxCell id="ZUXxJxXVoxx3JHvYyZTR-2" parent="1" style="rounded=1;arcSize=2;dashed=1;dashPattern=8 6;fillColor=none;strokeColor=#1168BD;fontColor=#1168BD;align=left;verticalAlign=top;spacingLeft=16;spacingTop=12;html=1;strokeWidth=2;" value="&lt;font style=&quot;font-size:12px&quot;&gt;&lt;b&gt;Customer Portal frontend&lt;/b&gt; [Container: React 19 · Vite 8 · Tailwind CSS 4]&lt;br&gt;Web application, container boundary. In Docker, nginx serves the built files.&lt;/font&gt;" vertex="1">
@@ -25,7 +25,7 @@
             <mxGeometry height="90" width="220" x="1405" y="670" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;b&gt;Pages&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Page group: src/pages]&lt;/font&gt;&lt;br&gt;Route-level screens" tooltip="18 pages on dev, HomePage with PR #147. A page only puts modules together. The events, reviews, notifications and admin pages are still placeholders (#134, #137)." id="ZUXxJxXVoxx3JHvYyZTR-6">
+        <object label="&lt;b&gt;Pages&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Page group: src/pages]&lt;/font&gt;&lt;br&gt;Route-level screens" tooltip="21 pages. A page only puts modules together. It also connects modules that may not import each other: the events, event details and notifications pages give a module the function that reads the membership again." id="ZUXxJxXVoxx3JHvYyZTR-6">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="90" width="240" x="975" y="660" as="geometry" />
           </mxCell>
@@ -38,7 +38,7 @@
         <mxCell id="ZUXxJxXVoxx3JHvYyZTR-8" parent="1" style="rounded=1;arcSize=3;dashed=1;fillColor=none;strokeColor=#2E6295;fontColor=#2E6295;align=left;verticalAlign=top;spacingLeft=16;spacingTop=10;html=1;strokeWidth=2;" value="&lt;b&gt;MODULES&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;src/modules/, one folder per feature&lt;/font&gt;" vertex="1">
           <mxGeometry height="510" width="1330" x="545" y="800" as="geometry" />
         </mxCell>
-        <object label="&lt;b&gt;Auth module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Register, activate, login,&lt;br&gt;Google sign-in, sign-out" tooltip="Works with the real backend. The Google button and the result page exist; the backend part comes with #128." id="ZUXxJxXVoxx3JHvYyZTR-9">
+        <object label="&lt;b&gt;Auth module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Register, activate, login,&lt;br&gt;Google sign-in, sign-out" tooltip="Google sign-in, the sign-in result page and a new activation link (POST /auth/activation/resend) work with the real backend." id="ZUXxJxXVoxx3JHvYyZTR-9">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="100" width="230" x="565" y="1150" as="geometry" />
           </mxCell>
@@ -66,12 +66,12 @@
         <mxCell id="ZUXxJxXVoxx3JHvYyZTR-14" parent="1" style="rounded=1;arcSize=3;dashed=1;fillColor=none;strokeColor=#2E6295;fontColor=#2E6295;align=left;verticalAlign=top;spacingLeft=16;spacingTop=10;html=1;strokeWidth=2;" value="&lt;b&gt;SHARED&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;src/shared/, used by all modules&lt;/font&gt;" vertex="1">
           <mxGeometry height="190" width="1350" x="535" y="1350" as="geometry" />
         </mxCell>
-        <object label="&lt;b&gt;Common UI and helpers&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[shared/ui · hooks · format]&lt;/font&gt;&lt;br&gt;Fields, buttons, result panel,&lt;br&gt;polling, dates and money" tooltip="shared/ui: BackLink, Button, CountrySelect, ErrorBox, FormField, Label, PhoneInput, RatingLabel, ResultStatePanel, Spinner. shared/hooks: usePolling, useCountries. shared/format: formatDate, formatMoney, paymentFailure. PR #146 adds the ivory and gold theme with ArchFrame, BrandMark, PageHeader, Panel and RatingStars." id="ZUXxJxXVoxx3JHvYyZTR-15">
+        <object label="&lt;b&gt;Common UI and helpers&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[shared/ui · hooks · format]&lt;/font&gt;&lt;br&gt;Fields, buttons, result panel,&lt;br&gt;polling, dates and money" tooltip="shared/ui: ArchFrame, BackLink, BrandMark, Button, CallingCodeSelect, CountrySelect, ErrorBox, FormField, Label, PageHeader, Panel, PhoneInput, RatingLabel, RatingStars, ResultStatePanel, Spinner. shared/hooks: useAllCities, useCountries, usePolling. shared/format: formatDate, formatMoney, initials, paymentFailure." id="ZUXxJxXVoxx3JHvYyZTR-15">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="90" width="210" x="565" y="1420" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;b&gt;URL configs&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Supporting module: shared/config]&lt;/font&gt;&lt;br&gt;API paths, routes, lists" tooltip="apiPaths, routes, amenities, callingCodes." id="ZUXxJxXVoxx3JHvYyZTR-16">
+        <object label="&lt;b&gt;URL configs&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Supporting module: shared/config]&lt;/font&gt;&lt;br&gt;API paths, routes, lists" tooltip="apiPaths, routes, amenities, callingCodes, providerTypes." id="ZUXxJxXVoxx3JHvYyZTR-16">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6B4FC;strokeColor=#8A5BBE;fontColor=#2C2C2A;fontSize=12;" vertex="1">
             <mxGeometry height="90" width="200" x="795" y="1420" as="geometry" />
           </mxCell>
@@ -81,7 +81,7 @@
             <mxGeometry height="90" width="200" x="1025" y="1420" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;b&gt;Socket client&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Infrastructure component]&lt;/font&gt;&lt;br&gt;Live notices" tooltip="connectNotificationSocket exists on dev but the app does not open it yet (#130). It will prove the session right after the socket opens, with no token in the URL, and reload the inbox after every reconnect." id="ZUXxJxXVoxx3JHvYyZTR-18">
+        <object label="&lt;b&gt;Socket client&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Infrastructure component]&lt;/font&gt;&lt;br&gt;Live notices" tooltip="connectNotificationSocket. The access token goes in the first message, never in the URL. It answers pings and connects again after a drop. When the token has expired (close code 4401), it asks the HTTP library for a new one first. After every connect, the Notification module loads the inbox again." id="ZUXxJxXVoxx3JHvYyZTR-18">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="90" width="220" x="1515" y="1420" as="geometry" />
           </mxCell>
@@ -204,7 +204,7 @@
             <mxGeometry height="100" width="230" x="1188" y="1150" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;b&gt;Admin module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Create and manage events" tooltip="Placeholder on dev. The page is #134; its backend (PR #113) is merged." id="ZUXxJxXVoxx3JHvYyZTR-41">
+        <object label="&lt;b&gt;Admin module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Create and manage events" tooltip="Lists, creates, edits and cancels events (GET, POST and PUT /admin/events). Only for the ADMIN role." id="ZUXxJxXVoxx3JHvYyZTR-41">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="100" width="210" x="565" y="850" as="geometry" />
           </mxCell>
@@ -217,7 +217,7 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <object label="&lt;b&gt;Notification module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Bell with unread count,&lt;br&gt;notification list" tooltip="The bell is on dev. The list is a placeholder (#137), and live notices come with #130." id="ZUXxJxXVoxx3JHvYyZTR-44">
+        <object label="&lt;b&gt;Notification module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Bell with unread count,&lt;br&gt;live notices, notification list" tooltip="The app shell shows the bell and the pop-up notices. useLiveNotifications keeps the socket open for a signed-in customer, and checks the membership every 60 seconds while Premium is active, so event notices disappear when Premium ends." id="ZUXxJxXVoxx3JHvYyZTR-44">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="100" width="230" x="1510" y="1150" as="geometry" />
           </mxCell>
@@ -257,7 +257,7 @@
             <mxGeometry height="100" width="230" x="1585" y="1005" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;b&gt;Event module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Browse events, favourites" tooltip="Placeholder on dev. The page is #137; its backend (PR #113) is merged. It will read the Premium status." id="ZUXxJxXVoxx3JHvYyZTR-50">
+        <object label="&lt;b&gt;Event module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Browse events, favourites" tooltip="GET /events, GET /events/favorites, and add or remove a favourite. It does not read the membership: without Premium the backend answers 403, and the page shows the Premium offer." id="ZUXxJxXVoxx3JHvYyZTR-50">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="100" width="230" x="875" y="1005" as="geometry" />
           </mxCell>
@@ -267,7 +267,7 @@
             <mxGeometry height="100" width="220" x="1385" y="850" as="geometry" />
           </mxCell>
         </object>
-        <object label="&lt;b&gt;Rating module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Review form, my reviews,&lt;br&gt;rating stats" tooltip="Placeholder on dev. The pages are #137, the backend is draft PR #99 (#125)." id="ZUXxJxXVoxx3JHvYyZTR-52">
+        <object label="&lt;b&gt;Rating module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Review form, my reviews" tooltip="Write, edit and delete a review. The rating stats on the provider page belong to the Provider module." id="ZUXxJxXVoxx3JHvYyZTR-52">
           <mxCell parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1">
             <mxGeometry height="100" width="210" x="1645" y="850" as="geometry" />
           </mxCell>
@@ -346,7 +346,7 @@
             <mxPoint x="0" y="0" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ZUXxJxXVoxx3JHvYyZTR-66" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#2E6295;fontColor=#2C2C2A;fontSize=10;spacing=8;" value="&lt;b&gt;Shared state: who reads / writes&lt;/b&gt;&lt;table style=&quot;font-size:10px;margin-top:6px&quot; cellpadding=&quot;1&quot;&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Auth&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes the session; reads and fills the profile name&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Profile&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes profile and avatar; reads the session&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Membership&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes membership; reads session, Premium purchase&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Notification&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes unread count; reads the session&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Booking&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes the draft; reads session, notices&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Payment&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads and clears the draft; writes Premium purchase&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Home (PR #147)&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads session, membership&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Event (planned)&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads membership&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Provider&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads the session&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;App shell, guards&lt;/b&gt;&lt;/td&gt;&lt;td&gt;read session and role&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;HTTP library&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads the token, saves the new one&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Socket (planned)&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads the session&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" vertex="1">
+        <mxCell id="ZUXxJxXVoxx3JHvYyZTR-66" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#2E6295;fontColor=#2C2C2A;fontSize=10;spacing=8;" value="&lt;b&gt;Shared state: who reads / writes&lt;/b&gt;&lt;table style=&quot;font-size:10px;margin-top:6px&quot; cellpadding=&quot;1&quot;&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Auth&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes the session; reads email and avatar&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Profile&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes email and avatar; reads the session&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Membership&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes membership; reads session, Premium purchase&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Notification&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes notices, unread count; reads session, membership&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Booking&lt;/b&gt;&lt;/td&gt;&lt;td&gt;writes the draft; reads session, notices&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Payment&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads and clears the draft; writes Premium purchase&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Home&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads session, membership&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Provider&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads the session&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;App shell, guards&lt;/b&gt;&lt;/td&gt;&lt;td&gt;read session and role&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;HTTP library&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads the token, saves the new one&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td style=&quot;width:98px&quot;&gt;&lt;b&gt;Socket client&lt;/b&gt;&lt;/td&gt;&lt;td&gt;reads the session&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" vertex="1">
           <mxGeometry height="250" width="370" x="1945" y="700" as="geometry" />
         </mxCell>
         <mxCell id="ZUXxJxXVoxx3JHvYyZTR-67" edge="1" parent="1" source="ZUXxJxXVoxx3JHvYyZTR-1" style="rounded=0;endArrow=block;endFill=1;html=1;fontSize=10;strokeColor=#2C2C2A;exitX=0.627;exitY=0.992;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;exitPerimeter=0;" target="ZUXxJxXVoxx3JHvYyZTR-19" value="Read/write (see table)">
@@ -359,7 +359,7 @@
             <mxPoint x="0" y="-70" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ZUXxJxXVoxx3JHvYyZTR-69" edge="1" parent="1" source="ZUXxJxXVoxx3JHvYyZTR-18" style="endArrow=block;endFill=1;html=1;fontSize=10;strokeColor=#2C2C2A;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="Read session&lt;br&gt;(planned)" target="ZUXxJxXVoxx3JHvYyZTR-19">
+        <mxCell id="ZUXxJxXVoxx3JHvYyZTR-69" edge="1" parent="1" source="ZUXxJxXVoxx3JHvYyZTR-18" style="endArrow=block;endFill=1;html=1;fontSize=10;strokeColor=#2C2C2A;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="Read session" target="ZUXxJxXVoxx3JHvYyZTR-19">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="0" y="-62" as="offset" />
           </mxGeometry>
@@ -379,12 +379,12 @@
         <mxCell id="fec-key" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Arial;fontSize=13;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="&lt;b&gt;Key:&lt;/b&gt; Blue = frontend modules and components · Purple = supporting modules (routes, guards, URLs) · Grey = Customer Portal backend · Yellow = external systems · Blue dashed = boundaries · Red dashed = modules that use Shared state · Dashed arrows = configuration and route guards · Arrows show calls, browser redirects and replies; the label is the purpose. A module never imports another module: the pages put modules together." vertex="1">
           <mxGeometry height="76" width="880" x="425" y="1770" as="geometry" />
         </mxCell>
-        <object label="&lt;b&gt;Home module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Hero, featured stays,&lt;br&gt;how it works, Premium band" tooltip="PR #147. Reads the session and the membership to greet a guest, a customer or a Premium member. The search box in the hero comes from the Search module; the page puts the two together." id="m2-home">
+        <object label="&lt;b&gt;Home module&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;[Feature module: React]&lt;/font&gt;&lt;br&gt;Hero, featured stays,&lt;br&gt;how it works, Premium band" tooltip="Reads the session and the membership to greet a guest, a customer or a Premium member, and loads the cities and the featured stays (GET /cities, GET /search). The search box in the hero comes from the Search module; the page puts the two together." id="m2-home">
           <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
             <mxGeometry x="1188" y="1005" width="230.0" height="100.0" as="geometry" />
           </mxCell>
         </object>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=12;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 25 Dec 2026&lt;/b&gt;">
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=12;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 2 Jan 2027&lt;/b&gt;">
           <mxGeometry x="425" y="1960" width="198" height="19" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-dev" value="On dev">
@@ -392,18 +392,6 @@
         </mxCell>
         <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-dev-t" value="merged and running">
           <mxGeometry x="683" y="1960" width="118" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="PR open / partly merged">
-          <mxGeometry x="815" y="1960" width="159" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="code exists, not all merged">
-          <mxGeometry x="980" y="1960" width="170" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-plan" value="Planned">
-          <mxGeometry x="1164" y="1960" width="61" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-plan-t" value="Sprint 4 card, not merged">
-          <mxGeometry x="1231" y="1960" width="159" height="19" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-3" value="On dev">
           <mxGeometry x="792.0" y="499.5" width="51" height="17" as="geometry" />
@@ -417,8 +405,8 @@
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-5" value="On dev">
           <mxGeometry x="1562.0" y="659.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-6" value="Part on dev">
-          <mxGeometry x="1124.0" y="649.5" width="79" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-6" value="On dev">
+          <mxGeometry x="1152.0" y="649.5" width="51" height="17" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-9" value="On dev">
           <mxGeometry x="732.0" y="1139.5" width="51" height="17" as="geometry" />
@@ -438,29 +426,29 @@
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-40" value="On dev">
           <mxGeometry x="1355.0" y="1139.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-41" value="Sprint 4 · #134">
-          <mxGeometry x="661.0" y="943.5" width="102" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-41" value="On dev">
+          <mxGeometry x="712.0" y="943.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-44" value="Bell on dev · #137">
-          <mxGeometry x="1610.0" y="1139.5" width="118" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-44" value="On dev">
+          <mxGeometry x="1677.0" y="1139.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-49" value="On dev · USD PR #148">
-          <mxGeometry x="1673.0" y="994.5" width="130" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-49" value="On dev">
+          <mxGeometry x="1752.0" y="994.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-50" value="Sprint 4 · #137">
-          <mxGeometry x="991.0" y="994.5" width="102" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-50" value="On dev">
+          <mxGeometry x="1042.0" y="994.5" width="51" height="17" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-51" value="On dev">
           <mxGeometry x="1542.0" y="839.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-52" value="Sprint 4 · #137">
-          <mxGeometry x="1741.0" y="839.5" width="102" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-52" value="On dev">
+          <mxGeometry x="1792.0" y="839.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-m2-home" value="PR #147">
-          <mxGeometry x="1349.0" y="994.5" width="57" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-m2-home" value="On dev">
+          <mxGeometry x="1355.0" y="994.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-15" value="On dev · theme PR #146">
-          <mxGeometry x="599.5" y="1503.5" width="141" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-15" value="On dev">
+          <mxGeometry x="644.5" y="1503.5" width="51" height="17" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-16" value="On dev">
           <mxGeometry x="932.0" y="1503.5" width="51" height="17" as="geometry" />
@@ -468,20 +456,20 @@
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-17" value="On dev">
           <mxGeometry x="1037.0" y="1503.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-18" value="#130">
-          <mxGeometry x="1527.0" y="1503.5" width="40" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-18" value="On dev">
+          <mxGeometry x="1527.0" y="1503.5" width="51" height="17" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-19" value="On dev">
           <mxGeometry x="1277.0" y="1503.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-28" value="Part on dev">
-          <mxGeometry x="1694.0" y="1629.5" width="79" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-28" value="On dev">
+          <mxGeometry x="1722.0" y="1629.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-55" value="Sprint 4 · #128">
-          <mxGeometry x="1414.0" y="1933.5" width="102" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-55" value="On dev">
+          <mxGeometry x="1439.5" y="1933.5" width="51" height="17" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-60" value="Sprint 4 · #79">
-          <mxGeometry x="1687.0" y="1933.5" width="96" height="17" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=10;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-ZUXxJxXVoxx3JHvYyZTR-60" value="On dev">
+          <mxGeometry x="1709.5" y="1933.5" width="51" height="17" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
