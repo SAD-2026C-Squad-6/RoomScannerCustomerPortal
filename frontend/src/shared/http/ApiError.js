@@ -3,13 +3,16 @@
 // (e.g. 423 ACCOUNT_LOCKED), how many seconds to wait. Pages only ever handle this shape.
 
 export class ApiError extends Error {
-  constructor({ status, code, message, details = [], retryAfterSeconds = null }) {
+  // notApplied: the request was refused before it could change anything, even if the status says 5xx (for example
+  // a 401 for an expired token whose refresh then failed). Callers may then say "try again" without reading first.
+  constructor({ status, code, message, details = [], retryAfterSeconds = null, notApplied = false }) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.details = details
     this.retryAfterSeconds = retryAfterSeconds // null when the server did not say
+    this.notApplied = notApplied
   }
 }
 

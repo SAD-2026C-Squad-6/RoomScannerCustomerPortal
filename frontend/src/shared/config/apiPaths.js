@@ -1,6 +1,8 @@
 // URL configs (FE-S02): every backend path lives here, so services never hard-code a URL.
 // Paths follow docs/api-contract/Team12_API_Contract_Internal.md.
 
+// Keep it the same-origin `/api` (the Vite proxy in dev, nginx in Docker). The refresh token cookie and the CSRF
+// cookie are only sent and readable on the same origin: another host here breaks sign-in after a reload and every write.
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api'
 export const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL ?? ''
 
