@@ -99,7 +99,7 @@
         <mxCell id="cfNm4QitRylIuWD2bale-29" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;useCancelBooking&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Sends the cancel request,&lt;br&gt;keeps the error" vertex="1">
           <mxGeometry height="90" width="210" x="1225" y="1490" as="geometry" />
         </mxCell>
-        <mxCell id="cfNm4QitRylIuWD2bale-30" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;useBookingDetails&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Loads one booking" vertex="1">
+        <mxCell id="cfNm4QitRylIuWD2bale-30" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;useBookingDetails&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Loads one booking; again when&lt;br&gt;a notice about it arrives" vertex="1">
           <mxGeometry height="90" width="210" x="1495" y="1490" as="geometry" />
         </mxCell>
         <mxCell id="cfNm4QitRylIuWD2bale-31" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#438DD5;strokeColor=#2E6295;fontColor=#ffffff;fontSize=11;" value="&lt;b&gt;bookingCancelService&lt;/b&gt;&lt;br&gt;[API service: JavaScript]&lt;br&gt;POST /orders/{orderId}/cancel" vertex="1">
@@ -260,7 +260,7 @@
         <mxCell id="feb-title" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=24;fontStyle=1;spacing=0;connectable=0;fontColor=#172B4D;" value="RoomScanner | Customer Portal frontend — component diagram: Booking module (Milestone 2)" vertex="1">
           <mxGeometry height="40" width="1740" x="550" y="588" as="geometry" />
         </mxCell>
-        <mxCell id="feb-key" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Arial;fontSize=13;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="&lt;b&gt;Key:&lt;/b&gt; Dark blue = Booking module components · Pale blue = Pages · Light blue = shared parts (src/shared) · Grey = Customer Portal backend · Thin dashed = boundaries (frontend, module, shared) · Thick pink dashed = component groups (one per page) · Thick blue dashed = sub-groups · Dots = lines that merge · Arrows show calls; the label is the purpose. A tag on a service shows the state of the backend endpoint it calls; until that endpoint is merged, the pages run on mock data." vertex="1">
+        <mxCell id="feb-key" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontFamily=Arial;fontSize=13;fontStyle=0;spacing=0;connectable=0;fontColor=#172B4D;" value="&lt;b&gt;Key:&lt;/b&gt; Dark blue = Booking module components · Pale blue = Pages · Light blue = shared parts (src/shared) · Grey = Customer Portal backend · Thin dashed = boundaries (frontend, module, shared) · Thick pink dashed = component groups (one per page) · Thick blue dashed = sub-groups · Dots = lines that merge · Arrows show calls; the label is the purpose. A tag on a service shows the state of the backend endpoint it calls." vertex="1">
           <mxGeometry height="60" width="1450" x="550" y="1905" as="geometry" />
         </mxCell>
         <object label="&lt;b&gt;useCountdown&lt;/b&gt;&lt;br&gt;[Hook: React hooks]&lt;br&gt;Time left on&lt;br&gt;the price" tooltip="Counts down to expiresAt, when PP stops holding the price." id="m2-countdown">
@@ -287,7 +287,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=12;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 25 Dec 2026&lt;/b&gt;">
+        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=12;fontColor=#263238;" vertex="1" parent="1" id="status-title" value="&lt;b&gt;Build status on 2 Jan 2027&lt;/b&gt;">
           <mxGeometry x="550" y="1985" width="198" height="19" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-dev" value="On dev">
@@ -296,41 +296,39 @@
         <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-dev-t" value="merged and running">
           <mxGeometry x="808" y="1985" width="118" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-pr" value="PR open / partly merged">
-          <mxGeometry x="940" y="1985" width="159" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-pr-t" value="code exists, not all merged">
-          <mxGeometry x="1105" y="1985" width="170" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-key-plan" value="Planned">
-          <mxGeometry x="1289" y="1985" width="61" height="19" as="geometry" />
-        </mxCell>
-        <mxCell style="text;html=1;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=11;fontColor=#455a64;" vertex="1" parent="1" id="status-key-plan-t" value="Sprint 4 card, not merged">
-          <mxGeometry x="1356" y="1985" width="159" height="19" as="geometry" />
-        </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-3" value="Module on dev">
           <mxGeometry x="1655.0" y="688.5" width="98" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-23" value="Backend: PR #114">
-          <mxGeometry x="1196.5" y="1144.5" width="116" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-23" value="Backend on dev">
+          <mxGeometry x="1205.5" y="1144.5" width="98" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-26" value="Backend: PR #114">
-          <mxGeometry x="1009.0" y="1712.5" width="116" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-26" value="Backend on dev">
+          <mxGeometry x="1027.0" y="1712.5" width="98" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-31" value="Backend: #120">
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-31" value="Backend on dev">
           <mxGeometry x="1337.0" y="1712.5" width="98" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-32" value="Backend: PR #114">
-          <mxGeometry x="1609.0" y="1712.5" width="116" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-32" value="Backend on dev">
+          <mxGeometry x="1627.0" y="1712.5" width="98" height="19" as="geometry" />
         </mxCell>
-        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-37" value="Part on dev">
-          <mxGeometry x="2117.5" y="2012.5" width="85" height="19" as="geometry" />
+        <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-37" value="On dev">
+          <mxGeometry x="2133.0" y="2012.5" width="54" height="19" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-33" value="On dev">
           <mxGeometry x="2184.0" y="728.5" width="54" height="19" as="geometry" />
         </mxCell>
         <mxCell style="rounded=1;arcSize=50;whiteSpace=nowrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;dashed=0;fontColor=#263238;fontFamily=Arial;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1" id="status-cfNm4QitRylIuWD2bale-2" value="On dev">
           <mxGeometry x="689.0" y="766.5" width="54" height="19" as="geometry" />
+        </mxCell>
+        <mxCell id="m3-dot" parent="1" style="shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="1775" y="1205" as="geometry" />
+        </mxCell>
+        <mxCell id="m3-e-det" edge="1" parent="1" source="cfNm4QitRylIuWD2bale-30" target="m3-dot" style="edgeStyle=none;rounded=0;html=1;endArrow=none;strokeColor=#2C2C2A;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" value="">
+          <mxGeometry relative="1" x="0.2" as="geometry">
+            <Array as="points">
+              <mxPoint x="1785" y="1535" />
+            </Array>
+          </mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>

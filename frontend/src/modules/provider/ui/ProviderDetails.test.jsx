@@ -207,6 +207,8 @@ describe('ProviderDetails', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'All reviews' }))
     expect(dialog.getByText('Showing 20 of 128 reviews, newest first')).toBeTruthy()
     expect(dialog.getAllByRole('listitem')).toHaveLength(20)
+    // The list is a named Tab stop, so the keyboard can still scroll it once Load more is gone.
+    expect(dialog.getByRole('region', { name: 'All reviews' }).tabIndex).toBe(0)
 
     fireEvent.click(dialog.getByRole('button', { name: 'Load more reviews' }))
     expect(await dialog.findByText('Showing 40 of 128 reviews, newest first')).toBeTruthy()

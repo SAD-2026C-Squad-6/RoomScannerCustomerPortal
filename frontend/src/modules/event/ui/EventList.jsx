@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { HeadlessTableUI } from '../../../headless'
 import { useAllCities } from '../../../shared/hooks/useAllCities'
 import { byHand } from '../../../shared/http/session'
-import { Button, ErrorBox, PageHeader } from '../../../shared/ui'
+import { ErrorBox, PageHeader } from '../../../shared/ui'
 import { useEventFilters } from '../hooks/useEventFilters'
 import { useEvents } from '../hooks/useEvents'
 import { EventCard } from './event-list/EventCard'
@@ -10,7 +11,8 @@ import { EventFilters } from './event-list/EventFilters'
 import { UpgradePrompt } from './event-parts/UpgradePrompt'
 
 // The regional events page (wireframe §09): the filters and the cards, or the upgrade message without Premium.
-// This component calls the hooks and puts the parts together.
+// This component calls the hooks and puts the parts together. The list itself is the headless table (FE-U01): a page
+// can pass its own RowTemplate and layout to show the same events, filters and Load more with another look.
 // onPremiumRequired(): the backend said 403 PREMIUM_REQUIRED; the page then reloads the membership.
 
 const EMPTY = {
@@ -18,7 +20,20 @@ const EMPTY = {
   favorites: 'You have no Favourite events yet.',
 }
 
-export function EventList({ onPremiumRequired }) {
+// The default template: how ONE event looks in the list. The headless table calls it once per event.
+//   item = the event · actions = the three Favourite functions · context = { cityOf, listQuery }
+export function EventRow({ item, actions, context }) {
+  return (
+    <EventCard
+      event={item}
+      cityName={context.cityOf(item.cityId)?.name}
+      listQuery={context.listQuery}
+      favoriteActions={actions}
+    />
+  )
+}
+
+export function EventList({ onPremiumRequired, RowTemplate = EventRow, layout = 'grid' }) {
   const { view, cityId, from, fromDate, today, setFilter } = useEventFilters()
   const { search: listQuery } = useLocation() // "?cityId=AU-SYD": the details page needs it for the way back
   const { cities, cityOf } = useAllCities()
@@ -65,29 +80,23 @@ export function EventList({ onPremiumRequired }) {
           {list.status === 'loading' && <p role="status" className="m-0 text-gray-600">Loading events…</p>}
           {list.status === 'error' && <ErrorBox message={list.errorMessage} onRetry={list.reload} />}
           {list.status === 'success' && (
-            <>
-              {list.events.length === 0 && !list.hasMore && (
-                <p className="m-0 rounded-2xl border border-dashed border-slate-300 p-6 text-center text-gray-600">{EMPTY[view]}</p>
-              )}
-              <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
-                {list.events.map((event) => (
-                  <li key={event.eventId} className="flex">
-                    <EventCard
-                      event={event}
-                      cityName={cityOf(event.cityId)?.name}
-                      listQuery={listQuery}
-                      favoriteActions={favoriteActions}
-                    />
-                  </li>
-                ))}
-              </ul>
-              {list.errorMessage && <p role="alert" className="m-0 text-center text-danger">{list.errorMessage}</p>}
-              {list.hasMore && (
-                <Button variant="secondary" className="self-center" onClick={byHand(list.loadMore)} disabled={list.isLoadingMore}>
-                  {list.isLoadingMore ? 'Loading more events…' : 'Load more'}
-                </Button>
-              )}
-            </>
+            <HeadlessTableUI
+              label="Events"
+              data={list.events}
+              getKey={(event) => event.eventId}
+              RowTemplate={RowTemplate}
+              rowContext={{ cityOf, listQuery }}
+              rowActions={favoriteActions}
+              layout={layout}
+              emptyText={EMPTY[view]}
+              loadMore={{
+                hasMore: list.hasMore,
+                isLoading: list.isLoadingMore,
+                onLoadMore: byHand(list.loadMore), // a click by the customer, so a refused request may be tried again
+                loadingText: 'Loading more events…',
+                errorMessage: list.errorMessage,
+              }}
+            />
           )}
         </>
       )}
