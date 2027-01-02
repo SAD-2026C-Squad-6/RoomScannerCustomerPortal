@@ -26,6 +26,7 @@ function renderPanel(props = {}) {
 }
 
 const signIn = () => useAuthStore.getState().setSession({ accessToken: 't', role: 'CUSTOMER' })
+const enterGuestName = (name = 'Trần Thị Lan') => fireEvent.change(screen.getByLabelText('Guest name'), { target: { value: name } })
 
 describe('BookingPanel', () => {
   beforeEach(() => {
@@ -100,6 +101,7 @@ describe('BookingPanel', () => {
   it('requests the quote, shows the held price, saves the draft and continues to payment', async () => {
     signIn()
     renderPanel()
+    enterGuestName()
     fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
 
     expect(await screen.findByText('Price held for 15:00')).toBeTruthy()
@@ -117,6 +119,7 @@ describe('BookingPanel', () => {
   it('shows the time left every second, but tells a screen reader only once until when', async () => {
     signIn()
     renderPanel()
+    enterGuestName()
     fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
     const timer = await screen.findByRole('timer')
     expect(timer.textContent).toBe('Price held for 15:00')
@@ -133,6 +136,7 @@ describe('BookingPanel', () => {
   it('has an empty status from the start, and writes the start and the end of the hold into that same one', async () => {
     signIn()
     renderPanel()
+    enterGuestName()
     const holdStatus = () => document.querySelector('p[role="status"]') // the counters (rooms, adults) are an <output>, also a status
     const status = holdStatus()
     expect(status.textContent).toBe('')
@@ -158,6 +162,7 @@ describe('BookingPanel', () => {
   it('empties the status while a new price is asked for, so the new hold is read out too', async () => {
     signIn()
     renderPanel()
+    enterGuestName()
     const status = document.querySelector('p[role="status"]')
     const request = screen.getByRole('button', { name: 'Request booking' })
     fireEvent.click(request)
@@ -173,15 +178,66 @@ describe('BookingPanel', () => {
   it('drops the held price when the form changes afterwards', async () => {
     signIn()
     renderPanel()
+    enterGuestName()
     fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
     await screen.findByText('Price held for 15:00')
     fireEvent.click(screen.getByRole('button', { name: 'Increase adults' }))
     expect(screen.queryByText('Price held for 15:00')).toBeNull()
   })
 
+  // Team 11's receptionist sees the name and searches by it, and it can be somebody else than the customer.
+  it.each(['', '   ', '12345'])('asks for the name of the guest before it requests anything (%j)', async (name) => {
+    const requests = vi.fn()
+    server.events.on('request:start', requests)
+    signIn()
+    renderPanel()
+    enterGuestName('Lan')
+    enterGuestName(name)
+    expect(screen.queryByText('Enter the name of the guest who checks in.')).toBeNull() // not before the click
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    const input = screen.getByLabelText('Guest name')
+    expect(screen.getByText('Enter the name of the guest who checks in.').id).toBe(input.getAttribute('aria-describedby'))
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(input)
+    expect(screen.getByRole('button', { name: 'Request booking' }).disabled).toBe(false)
+    expect(requests).not.toHaveBeenCalled()
+    server.events.removeAllListeners('request:start')
+
+    enterGuestName('Lan')
+    expect(screen.queryByText('Enter the name of the guest who checks in.')).toBeNull()
+  })
+
+  it('sends the name of the guest without the spaces around it', async () => {
+    let sent
+    server.use(
+      http.post(`${API_BASE_URL}${API_PATHS.orders.create}`, async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ code: 'PARTNER_TIMEOUT', message: 'x', details: [] }, { status: 504 })
+      }),
+    )
+    signIn()
+    renderPanel()
+    enterGuestName('  Trần Thị Lan ')
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    await screen.findByRole('alert')
+    expect(sent.guestName).toBe('Trần Thị Lan')
+  })
+
+  it('drops the held price when the name of the guest changes, as the order has the old one', async () => {
+    signIn()
+    renderPanel()
+    enterGuestName()
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    await screen.findByText('Price held for 15:00')
+    enterGuestName('Liv Parker')
+    expect(screen.queryByText('Price held for 15:00')).toBeNull()
+  })
+
   it('shows the "no longer available" error from the backend', async () => {
     signIn()
     renderPanel({ providerId: 'mock-bondi-coast-suites', roomId: 'mock-bc-double' })
+    enterGuestName()
     fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('These rooms are no longer available for your dates.'))
     expect(screen.queryByText(/Price held/)).toBeNull()
@@ -195,6 +251,7 @@ describe('BookingPanel', () => {
     )
     signIn()
     renderPanel()
+    enterGuestName()
     fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The hotel cannot be reached right now. Please try again in a moment.'))
   })

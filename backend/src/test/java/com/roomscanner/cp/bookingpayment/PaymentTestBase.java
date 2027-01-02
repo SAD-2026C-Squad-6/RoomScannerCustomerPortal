@@ -106,9 +106,9 @@ public abstract class PaymentTestBase {
         jdbc.update("""
                 INSERT INTO booking_order (order_id, customer_id, provider_id, room_id, quote_id, quote_expires_at,
                        check_in, check_out, property_time_zone, quantity, adults, children, membership_at_quote,
-                       subtotal_minor, discount_minor, total_minor, currency, room_snapshot, status)
+                       subtotal_minor, discount_minor, total_minor, currency, room_snapshot, status, guest_name)
                 SELECT ?, customer_id, provider_id, room_id, ?, ?, check_in, check_out, property_time_zone, quantity,
-                       adults, children, 'STANDARD', 12600, 0, 12600, 'USD', room_snapshot, 'DRAFT'
+                       adults, children, 'STANDARD', 12600, 0, 12600, 'USD', room_snapshot, 'DRAFT', 'Trần Thị Lan'
                   FROM booking_order WHERE order_id = '40000000-0000-4000-8000-000000000001'
                 """, id, "qte_t_" + id.toString().substring(0, 20), utc(Instant.now().plus(quoteLeft)));
         return id;

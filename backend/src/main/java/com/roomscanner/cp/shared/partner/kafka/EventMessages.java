@@ -119,6 +119,10 @@ class EventMessages implements EventFavoritedSender {
                     PartnerTopics.CP_EVENTS);
             return;
         }
+        if (answer.isFault()) {
+            log.warn("PP had a fault of its own at {} {}; the same message is sent again", FAVORITED, id);
+            return;
+        }
         transaction.executeWithoutResult(status -> apply(id, answer));
     }
 

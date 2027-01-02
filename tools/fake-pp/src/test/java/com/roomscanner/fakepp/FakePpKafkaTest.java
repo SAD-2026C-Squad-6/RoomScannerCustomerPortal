@@ -132,7 +132,9 @@ class FakePpKafkaTest {
         String orderId = "40000000-0000-4000-8000-000000000004";
         String data = """
                 {"cpOrderId":"%s","quoteId":"qte_seed_b04","customerId":"10000000-0000-4000-8000-000000000001",
-                 "membershipTier":"STANDARD","roomId":"b0000000-0000-4000-8000-000000000001","quantity":1,
+                 "membershipTier":"STANDARD","guestName":"Liv Parker",
+                 "providerId":"a0000000-0000-4000-8000-000000000001",
+                 "roomId":"b0000000-0000-4000-8000-000000000001","quantity":1,
                  "adults":2,"children":0,"checkIn":"2027-02-04","checkOut":"2027-02-06",
                  "payment":{"paymentRef":"pi_seed_b04","amount":{"amount":14000,"currency":"USD"},
                             "paidAt":"2027-01-09T00:05:00Z"}}""".formatted(orderId);

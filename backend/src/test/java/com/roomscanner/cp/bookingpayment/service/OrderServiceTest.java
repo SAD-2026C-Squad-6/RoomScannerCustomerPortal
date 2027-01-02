@@ -27,6 +27,7 @@ import com.roomscanner.cp.shared.partner.PartnerClient.QuoteRequest;
 import com.roomscanner.cp.shared.partner.PartnerClient.Room;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomList;
 import com.roomscanner.cp.shared.partner.PartnerClient.RoomSummary;
+import com.roomscanner.cp.shared.partner.PartnerClient.SearchQuery;
 import com.roomscanner.cp.shared.partner.PartnerClient.SearchResult;
 import com.roomscanner.cp.shared.partner.PartnerClient.Tier;
 import com.roomscanner.cp.shared.partner.PartnerClient;
@@ -92,6 +93,7 @@ class OrderServiceTest {
 
         BookingOrder saved = savedOrder();
         assertThat(saved.getCustomerId()).isEqualTo(CUSTOMER);
+        assertThat(saved.getGuestName()).as("without the spaces around it").isEqualTo("Lan Tran");
         assertThat(saved.getStatus()).isEqualTo("DRAFT");
         assertThat(saved.getQuoteId()).isEqualTo("qte_1");
         assertThat(saved.getQuoteExpiresAt()).isEqualTo(EXPIRES);
@@ -136,6 +138,20 @@ class OrderServiceTest {
         assertThat(json.readTree(savedOrder().getRoomSnapshot())).isEqualTo(json.readTree("""
                 {"providerName":"Bondi Coast Suites","roomName":"Double Bed","roomType":"DOUBLE",
                  "images":["https://img/1.jpg"]}"""));
+    }
+
+    @Test
+    void theNamesAreLookedUpInTheCityOfTheRequest() {
+        given(partner.quote(any())).willReturn(withoutNames(aud(49_000)));
+        given(search.citiesIn(any())).willReturn(List.of("AU-CBR", "AU-SYD"));
+        given(partner.search(any())).willReturn(bondiInTheSearch());
+        given(partner.providerRooms(any(), any())).willReturn(bondiRooms());
+
+        service.create(CUSTOMER, request(1, 2, 0)); // in AU-SYD
+
+        ArgumentCaptor<SearchQuery> asked = ArgumentCaptor.forClass(SearchQuery.class);
+        verify(partner).search(asked.capture());
+        assertThat(asked.getValue().cityId()).isEqualTo("AU-SYD");
     }
 
     /** Looking up the names can take seconds. A quote that runs out meanwhile must not become an order (#176 review). */
@@ -252,7 +268,7 @@ class OrderServiceTest {
 
     @Test
     void checkOutMustBeAfterCheckIn() {
-        var request = new CreateOrderRequest(PROVIDER, ROOM, CHECK_IN, CHECK_IN, 1, 2, 0);
+        var request = new CreateOrderRequest(PROVIDER, ROOM, CHECK_IN, CHECK_IN, 1, 2, 0, "Lan Tran", null);
 
         assertValidationFailed(request, "checkOut");
     }
@@ -459,7 +475,8 @@ class OrderServiceTest {
     }
 
     private static CreateOrderRequest request(int quantity, int adults, int children) {
-        return new CreateOrderRequest(PROVIDER, ROOM, CHECK_IN, CHECK_OUT, quantity, adults, children);
+        return new CreateOrderRequest(PROVIDER, ROOM, CHECK_IN, CHECK_OUT, quantity, adults, children, " Lan Tran ",
+                "AU-SYD");
     }
 
     private static Quote standardQuote() {

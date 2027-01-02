@@ -327,6 +327,8 @@ class KafkaPartnerClientTest {
         assertError(404, "NOT_FOUND");
         pp.answer = request -> failed("INSUFFICIENT_AVAILABILITY", "[]");
         assertError(409, "INSUFFICIENT_AVAILABILITY");
+        pp.answer = request -> failed("SOLD_OUT", "[]"); // Team 11's own name for it at the quote
+        assertError(409, "INSUFFICIENT_AVAILABILITY");
         pp.answer = request -> failed("INVALID_REQUEST", "[{\"field\":\"checkIn\",\"issue\":\"past\"}]");
         assertThat(assertError(400, "VALIDATION_FAILED").details()).containsExactly(new FieldIssue("checkIn", "past"));
         pp.answer = request -> failed("SOMETHING_ELSE", "null");
@@ -390,16 +392,22 @@ class KafkaPartnerClientTest {
         assertThat(pp.received.get(1).key()).isEqualTo(pp.received.get(0).key());
     }
 
-    /** Team 11's own contract has no names in the quote. The customer can still order, and the order shows them. */
-    @Test
-    void anOrderWorksWhenTheQuoteHasNoNames() {
+    /**
+     * Team 11's own contract has no names in the quote. The customer can still order, and the order shows them. The
+     * quote only gives the time zone, so without the city of the customer's search every Vietnamese city is searched:
+     * ten of them, and Viet Tri is the last by name.
+     */
+    @ParameterizedTest
+    @CsvSource({", 10", "VN-VTR, 1"})
+    void anOrderWorksWhenTheQuoteHasNoNames(String searchedCity, int searches) {
         String provider = "a0000000-0000-4000-8000-000000000012";
         pp.answer = request -> switch (request.path("operation").asString()) {
             case "booking.quote.create" -> ok("""
-                    {"quoteId":"17-q1","roomId":"r12","providerId":"%s","timeZone":"Asia/Ho_Chi_Minh","nights":2,
+                    {"quoteId":"17-q%d","roomId":"r12","providerId":"%s","timeZone":"Asia/Ho_Chi_Minh","nights":2,
                      "quantityAvailable":3,"price":{"subtotal":{"amount":5800,"currency":"USD"},
                      "discount":{"amount":0,"currency":"USD"},"total":{"amount":5800,"currency":"USD"}},
-                     "discountPolicy":null,"expiresAt":"%s"}""".formatted(provider, Instant.now().plusSeconds(900)));
+                     "discountPolicy":null,"expiresAt":"%s"}"""
+                    .formatted(searches, provider, Instant.now().plusSeconds(900)));
             case "catalogue.search" -> "VN-VTR".equals(request.path("data").path("cityId").asString()) ? ok("""
                     {"providers":[{"providerId":"%s","name":"Hung Temple Hotel","logoUrl":null,"type":"HOTEL",
                       "overallRating":null,"amenities":[],"roomTypes":["DOUBLE"],"roomSummaries":[{"roomId":"r12",
@@ -413,13 +421,14 @@ class KafkaPartnerClientTest {
         UUID customer = jdbc.sql("""
                 INSERT INTO account (email_normalized, calling_code, national_number, password_hash, auth_method, role,
                                      status, activated_at)
-                VALUES ('no-names@example.com', '+84', '901234599', '$argon2id$test-only', 'LOCAL', 'CUSTOMER', 'ACTIVE', now())
-                RETURNING account_id""").query(UUID.class).single();
+                VALUES (:email, '+84', :number, '$argon2id$test-only', 'LOCAL', 'CUSTOMER', 'ACTIVE', now())
+                RETURNING account_id""").param("email", "no-names-" + searches + "@example.com")
+                .param("number", String.valueOf(901_234_500 + searches)).query(UUID.class).single();
         jdbc.sql("INSERT INTO customer (customer_id, residence_country_code, birthday) VALUES (:id, 'VN', '2000-01-01')")
                 .param("id", customer).update();
 
         var order = orders.create(customer, new CreateOrderRequest(provider, "r12", LocalDate.of(2027, 4, 12),
-                LocalDate.of(2027, 4, 14), 1, 2, 0));
+                LocalDate.of(2027, 4, 14), 1, 2, 0, "Lan Tran", searchedCity));
 
         assertThat(order.providerName()).isEqualTo("Hung Temple Hotel");
         assertThat(order.roomName()).isEqualTo("Garden Double");
@@ -429,8 +438,7 @@ class KafkaPartnerClientTest {
                  "images":["https://x/r12.jpg"]}"""));
         assertThat(pp.received).extracting(sent -> json.readTree(sent.value()).path("operation").asString())
                 .startsWith("booking.quote.create").endsWith("catalogue.provider.get")
-                // The quote only gives the time zone, so every Vietnamese city is searched. Viet Tri is the last by name.
-                .filteredOn("catalogue.search"::equals).hasSize(10);
+                .filteredOn("catalogue.search"::equals).hasSize(searches);
     }
 
     @Test

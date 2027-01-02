@@ -87,7 +87,7 @@ class Catalogue {
             Integer adults, Integer children, LocalDate checkIn, LocalDate checkOut) {
     }
 
-    /** The contract's quote (7a), with the names and images CP copies into the order (still open with Team 11). */
+    /** The contract's quote (7a), with the names and images CP copies into the order. Team 11's own quote has none. */
     record Quote(String quoteId, String roomId, String providerId, String providerName, String roomName,
             String roomType, List<String> images, String timeZone, int nights, int quantityAvailable, Price price, DiscountPolicy discountPolicy, Instant expiresAt) {
     }

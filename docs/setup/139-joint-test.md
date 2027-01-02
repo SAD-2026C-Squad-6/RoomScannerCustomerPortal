@@ -10,7 +10,7 @@ Use the [agreement](../team11-agreements.md), [external contract](../api-contrac
 |---|---|
 | Connection | PP shares the Tailscale machine, advertised address on 9092, CP login privately, group permissions, temporary topic and an operator. This check can run before seeding or enabling payments. |
 | Booking | PP's `booking.quote.create` and `booking.create` must be connected first ("not connected yet" in their document, 1 Jan). Confirm agreement questions 1 and 6 (question 4, Kafka only, was answered on 30 Dec). Verify quote names or the search fallback (#176), Kafka outcomes and explicit nulls. `dev` has #152 (cancellations and payouts) since 1 Jan. For a new payment, confirm the shared Stripe **test** account, the return account and a local listener for that same account. For returns use the immediate-funds test card in the payment points. Point the listener to the actual backend host port. A temporary CP account cannot prove the joint return flow. |
-| Ratings and reviews | Enable `reviews` with both shards. Ratings (#126) can run independently. To write a review, use a build with #154 (on `dev` since 1 Jan), PP's reference mapping and the complete denial fields in question 5. |
+| Ratings and reviews | Enable `reviews` with both shards. Ratings (#126) can run independently. To write a review, use a build with #154 (on `dev` since 1 Jan), and PP's reference mapping. |
 | Events and live notices | Check #132 is in the running build for the event exchange. Browser delivery (#101, #130) is on `dev` since 1 Jan. Record Kafka receipt, REST inbox and live UI separately. |
 | Restart | Agree the time and machine owner first. Only the PP operator restarts their broker. Keep its volume. |
 

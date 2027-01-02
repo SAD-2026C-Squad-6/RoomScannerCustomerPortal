@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -55,15 +56,16 @@ class RoomNames {
     /**
      * The quote with its missing names filled in. What can't be found stays missing, and the caller refuses the quote.
      * Only 504 PARTNER_TIMEOUT is passed on: the customer can try that again.
+     *
+     * @param searchedCity the city the customer searched in, asked first; null when the browser didn't send it
      */
-    Quote complete(Quote quote, LocalDate checkIn, LocalDate checkOut) {
+    Quote complete(Quote quote, String searchedCity, LocalDate checkIn, LocalDate checkOut) {
         if (!missingIn(quote)) {
             return quote;
         }
         try {
             Instant stopAt = clock.instant().plus(MAX_WAIT);
-            // The quote doesn't name its city, only the time zone, and all Vietnamese cities have the same one.
-            for (String city : search.citiesIn(ZoneId.of(quote.timeZone()))) {
+            for (String city : citiesOf(quote, searchedCity)) {
                 String cursor = null;
                 Set<String> asked = new HashSet<>();
                 do {
@@ -87,6 +89,19 @@ class RoomNames {
             log.warn("Could not look up the names for quote {}", quote.quoteId(), e);
         }
         return quote;
+    }
+
+    /**
+     * The quote doesn't name its city, only the time zone, and all Vietnamese cities have the same one. The city of the
+     * customer's search is nearly always the right one. It comes from the browser, so it only counts when it is one of
+     * these cities.
+     */
+    private List<String> citiesOf(Quote quote, String searchedCity) {
+        List<String> cities = new ArrayList<>(search.citiesIn(ZoneId.of(quote.timeZone())));
+        if (cities.remove(searchedCity)) {
+            cities.addFirst(searchedCity);
+        }
+        return cities;
     }
 
     /** PP's room list, or nothing when the quote already has what only that list knows. */

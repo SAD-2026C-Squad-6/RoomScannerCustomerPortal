@@ -63,7 +63,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Testcontainers
 @SpringBootTest(properties = {"cp.kafka.enabled=true", "cp.partner.client=kafka", "cp.payment.timers=false",
-        "cp.events.reminders=false"})
+        "cp.events.reminders=false", "cp.search.city-fetch=false"})
 @ActiveProfiles("dev")
 @Import({TestcontainersConfiguration.class, KafkaEventTest.PretendPp.class})
 class KafkaEventTest {
@@ -219,6 +219,19 @@ class KafkaEventTest {
         pp.reply(UUID.randomUUID().toString(), TWO_HOTELS);
         pp.reply("not-a-uuid", TWO_HOTELS);
         verify(notifications, after(3_000).never()).notifyEventSuggestion(any());
+    }
+
+    /** INTERNAL is a fault on PP's side, not an answer: the same request goes out again, and the notice still comes. */
+    @Test
+    void aFaultOnTeam11sSideIsNotAnAnswerSoTheRequestIsSentAgain() {
+        pp.answer = request -> pp.received.size() == 1 ? """
+                "ok":false,"data":null,"error":{"code":"INTERNAL","message":"Try again later.","details":[]}""" : TWO_HOTELS;
+
+        sender.send(due(3));
+
+        verify(notifications, timeout(20_000)).notifyEventSuggestion(any());
+        assertThat(pp.received).hasSize(2);
+        assertThat(pp.received.get(1).value()).isEqualTo(pp.received.get(0).value());
     }
 
     /** A suggestion that can't be read is skipped; the notice still goes out (also with no providers). */

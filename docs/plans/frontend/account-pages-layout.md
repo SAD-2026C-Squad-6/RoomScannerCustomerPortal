@@ -338,7 +338,8 @@ Axios would turn the form data into JSON text. With `multipart/form-data` the br
 | Avatar `413 FILE_TOO_LARGE` | "The image must be 5 MiB or smaller." |
 | Avatar `422 INVALID_IMAGE` | "This image can't be used. Try another one." (broken, animated, or too many pixels) |
 | `503 PROFILE_DEPENDENCY_UNAVAILABLE`, another 5xx, or no answer | The change may be saved already, so `GET /customers/me` first (PR #97 review). Only the fields that were **sent** are compared; the others come from this read, so a new Save can't put back a value changed elsewhere. Sent fields there → "Profile saved". Not there → "Can't save right now. Try again.", the form keeps what was typed for them, and the next Save sends only those. That read fails too → "We can't tell if your change was saved. Reload your profile to check." with **Reload profile** ("Reloading…" while it runs). Save and Cancel stay off, also in the submit handler, until a read **works**. The phone and country fields are locked too while the save is open, so a read can't drop what was typed after it. A late answer is ignored once the page is closed or another account signed in |
-| `401 ACCESS_TOKEN_EXPIRED`, then the refresh fails (`503`, no answer) | The save was refused before anything changed (`ApiError.notApplied`), so no read: "Can't save right now. Try again." and Save stays on |
+| `401 ACCESS_TOKEN_EXPIRED`, then the refresh is refused (`503 AUTH_DEPENDENCY_UNAVAILABLE`, `429 AUTH_RATE_LIMITED`) | The session stays, and the save was refused before anything changed (`ApiError.notApplied`), so no read: "Can't save right now. Try again." and Save stays on |
+| `401 ACCESS_TOKEN_EXPIRED`, then the refresh gets no answer | The refresh cookie may already be replaced, so `session.js` clears the session and the customer signs in again |
 
 ---
 

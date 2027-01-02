@@ -13,7 +13,7 @@ const SEARCH = 'cityId=AU-SYD&checkIn=2099-01-15&checkOut=2099-01-18'
 const PROVIDER = { name: 'Harborview Hostel', subtitle: 'Motel/Hostel · Sydney, Australia' }
 
 // Stands in for the booking panel: shows what it is given.
-const panel = ({ room, checkIn, checkOut }) => <p>{`Panel ${room.pricePerNight.amount} ${checkIn} ${checkOut}`}</p>
+const panel = ({ room, cityId, checkIn, checkOut }) => <p>{`Panel ${room.pricePerNight.amount} ${cityId} ${checkIn} ${checkOut}`}</p>
 
 function renderRoom(roomId, { providerId = 'mock-harborview-hostel', query = SEARCH, state = PROVIDER } = {}) {
   const router = createMemoryRouter(
@@ -26,12 +26,12 @@ function renderRoom(roomId, { providerId = 'mock-harborview-hostel', query = SEA
 describe('RoomDetails', () => {
   afterEach(cleanup)
 
-  it('shows the room and its provider, and gives the room and the dates to the booking panel', async () => {
+  it('shows the room and its provider, and gives the room, the city and the dates to the booking panel', async () => {
     renderRoom('mock-hv-twin')
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Single/Twin Bed')
     expect(screen.getByText('Harborview Hostel · Motel/Hostel · Sydney, Australia')).toBeTruthy()
     expect(screen.getByText('5 rooms left')).toBeTruthy()
-    expect(screen.getByText('Panel 7800 2099-01-15 2099-01-18')).toBeTruthy()
+    expect(screen.getByText('Panel 7800 AU-SYD 2099-01-15 2099-01-18')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Back to Provider/ }).getAttribute('href')).toBe(
       `${toProvider('mock-harborview-hostel')}?${SEARCH}`,
     )

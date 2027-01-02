@@ -95,8 +95,8 @@ The Rating module (#46) keeps the review form and My reviews.
 | Hook | **useRoomDetails** | Finds the room with `roomId` in the provider's room list | RoomDetails |
 | Service | **roomService** | `GET /providers/{providerId}/rooms` | useRoomDetails |
 
-RoomDetailPage gives `RoomDetails` a function, `renderBookingPanel({ room, checkIn, checkOut })`, that draws
-`BookingPanel` with the room's price, the rooms left and the searched dates. The two modules never import each other
+RoomDetailPage gives `RoomDetails` a function, `renderBookingPanel({ room, cityId, checkIn, checkOut })`, that draws
+`BookingPanel` with the room's price, the rooms left and the searched city and dates. The two modules never import each other
 (FE-M02), and the panel only appears for a room that was found.
 
 ### 2.5 Shared parts
@@ -208,13 +208,14 @@ GET /providers/{providerId}/rating-stats?commentsCursor=…
 
 ### 4.1 Booking step — `BookingPanel`, then `/payment`
 
-1. The customer chooses dates, rooms, adults and children. **useBookingForm** checks: check-out after check-in, at
-   least 1 room and 1 adult, rooms ≤ adults + children, rooms ≤ rooms left. The panel shows an estimate.
+1. The customer chooses dates, rooms, adults and children, and types the name of the guest who checks in.
+   **useBookingForm** checks: check-out after check-in, at least 1 room and 1 adult, rooms ≤ adults + children,
+   rooms ≤ rooms left, a name with a letter (this one only after the click). The panel shows an estimate.
 2. **Request booking** → `bookingQuoteService.createDraftOrder(stay)`:
 
 ```
 POST /orders
-{ providerId, roomId, checkIn, checkOut, quantity, adults, children }
+{ providerId, roomId, checkIn, checkOut, quantity, adults, children, guestName, cityId }   // the city of the search
 → 201 { orderId, status: "DRAFT", providerName, roomName, checkIn, checkOut, nights, quantity, adults, children,
         timeZone, membershipAtQuote, price: { subtotal, discount, total }, expiresAt, … }
 → 400 VALIDATION_FAILED · 409 INSUFFICIENT_AVAILABILITY · 502 PARTNER_UNAVAILABLE · 504 PARTNER_TIMEOUT

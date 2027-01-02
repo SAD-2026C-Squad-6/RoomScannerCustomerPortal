@@ -55,13 +55,14 @@ function myBookings() {
 export const bookingHandlers = [
   http.post(url(API_PATHS.orders.create), async ({ request }) => {
     const body = await request.json()
-    const { providerId, roomId, checkIn, checkOut, quantity, adults, children } = body
+    const { providerId, roomId, checkIn, checkOut, quantity, adults, children, guestName } = body
 
     const nights = nightsBetween(checkIn, checkOut)
     if (!(nights > 0)) return error(400, 'VALIDATION_FAILED', 'checkOut must be after checkIn.', [{ field: 'checkOut', issue: 'must_be_after_checkIn' }])
     if (quantity > adults + children) {
       return error(400, 'VALIDATION_FAILED', 'quantity must not exceed adults + children.', [{ field: 'quantity', issue: 'exceeds_guests' }])
     }
+    if (!guestName?.trim()) return error(400, 'VALIDATION_FAILED', 'guestName is required.', [{ field: 'guestName', issue: 'required' }])
 
     const found = findRoom(providerId, roomId)
     if (!found) return error(404, 'NOT_FOUND', 'Unknown provider or room.')

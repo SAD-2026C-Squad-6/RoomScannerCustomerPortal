@@ -13,7 +13,8 @@ const MESSAGES = {
 
 const signatureOf = (values) => JSON.stringify(values)
 
-export function useBookingQuote({ providerId, roomId, roomLink, values }) {
+// cityId: the city of the search. The backend looks up the names of the hotel and the room there first.
+export function useBookingQuote({ providerId, roomId, cityId, roomLink, values }) {
   const setDraft = useBookingDraftStore((state) => state.setDraft)
   const [isRequesting, setIsRequesting] = useState(false)
   // The answer belongs to the form values it was asked for. If the customer changes the form afterwards,
@@ -32,6 +33,8 @@ export function useBookingQuote({ providerId, roomId, roomLink, values }) {
         quantity: values.rooms,
         adults: values.adults,
         children: values.children,
+        guestName: values.guestName.trim(),
+        cityId,
       })
       setDraft({
         orderId: order.orderId,

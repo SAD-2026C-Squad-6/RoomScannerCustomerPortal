@@ -404,6 +404,7 @@ class StubPartnerClient implements PartnerClient {
     private static boolean matchesQuote(BookingRequest booking, QuoteRequest quoted) {
         return booking.customerId().equals(quoted.customerId())
                 && booking.membershipTier() == quoted.membershipTier()
+                && booking.providerId().equals(quoted.providerId())
                 && booking.roomId().equals(quoted.roomId())
                 && booking.quantity() == quoted.quantity()
                 && booking.adults() == quoted.adults()

@@ -59,8 +59,10 @@ command, reviews (`reviewId` and the Not Reviewed group: #127, `127-reviews-in-m
    unknown time zone; a quote id that is blank, longer than 64 characters or already saved.
 5. **Names** (`RoomNames`): when the quote has all four fields of §2, nothing happens. Otherwise CP asks PP for them,
    with the dates of the order: the search gives the provider name and the room type, the room list gives the room name
-   and the images. The quote has no city, only a time zone, so CP searches each of our cities in that time zone (two for
-   Vietnam) until a result has this provider **and** this room. Only missing fields are filled in. Limits: CP reads
+   and the images. The quote has no city, only a time zone, so CP searches our cities in that time zone (ten for
+   Vietnam) until a result has this provider **and** this room. The city of the customer's search (`cityId` in the request,
+   optional) goes first, so normally one search and one room list are enough. It comes from the browser, so it only counts when it
+   is one of these cities. Only missing fields are filled in. Limits: CP reads
    every page of a city (50 providers each) until a cursor comes back, and makes no new call after 5 seconds → 504 `PARTNER_TIMEOUT`. The room list isn't asked when the quote
    has the room name and the images. Names still missing → 502
    `PARTNER_UNAVAILABLE`, nothing saved, a warning in the log.

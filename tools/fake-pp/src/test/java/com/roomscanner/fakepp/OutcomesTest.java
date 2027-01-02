@@ -23,6 +23,7 @@ class OutcomesTest {
 
     private static final LocalDate D = LocalDate.parse("2027-01-10");
     private static final String LIV = "10000000-0000-4000-8000-000000000001";
+    private static final String GUEST = "Liv Parker";
     private static final String B7_ORDER = "40000000-0000-4000-8000-000000000007";
     private static final String YARRA = "a0000000-0000-4000-8000-000000000005";
     private static final String YARRA_DOUBLE = "b0000000-0000-4000-8000-000000000005";
@@ -117,8 +118,8 @@ class OutcomesTest {
     @Test
     void aRefusalWithMoneyBackIsRejectedThenPaidBack() throws Exception {
         Quote quote = quote(1);
-        CreateRequest late = new CreateRequest("order-4", quote.quoteId(), LIV, "STANDARD", YARRA_DOUBLE, 1, 2, 0,
-                D.plusDays(10), D.plusDays(12), new Payment("pi_4", quote.price().total(),
+        CreateRequest late = new CreateRequest("order-4", quote.quoteId(), LIV, "STANDARD", GUEST, YARRA, YARRA_DOUBLE,
+                1, 2, 0, D.plusDays(10), D.plusDays(12), new Payment("pi_4", quote.price().total(),
                         quote.expiresAt().plusSeconds(1)));
 
         assertThatThrownBy(() -> bookings.create(late)).isInstanceOf(PartnerFailure.class);
@@ -207,8 +208,8 @@ class OutcomesTest {
     private Booking book(String orderId, LocalDate in) {
         Quote quote = catalogue.quote(new QuoteRequest(LIV, "STANDARD", YARRA, YARRA_DOUBLE, 1, 2, 0, in,
                 in.plusDays(2)));
-        CreateRequest request = new CreateRequest(orderId, quote.quoteId(), LIV, "STANDARD", YARRA_DOUBLE, 1, 2, 0, in,
-                in.plusDays(2), new Payment("pi_" + orderId, quote.price().total(), TestData.NOW));
+        CreateRequest request = new CreateRequest(orderId, quote.quoteId(), LIV, "STANDARD", GUEST, YARRA, YARRA_DOUBLE,
+                1, 2, 0, in, in.plusDays(2), new Payment("pi_" + orderId, quote.price().total(), TestData.NOW));
         return bookings.find(bookings.create(request).bookingRef()).orElseThrow();
     }
 
@@ -241,8 +242,8 @@ class OutcomesTest {
 
     private CreateRequest create(String orderId, int quantity) {
         Quote quote = quote(quantity);
-        return new CreateRequest(orderId, quote.quoteId(), LIV, "STANDARD", YARRA_DOUBLE, quantity, 2, 0,
-                D.plusDays(10), D.plusDays(12), new Payment("pi_" + orderId, quote.price().total(),
+        return new CreateRequest(orderId, quote.quoteId(), LIV, "STANDARD", GUEST, YARRA, YARRA_DOUBLE, quantity, 2,
+                0, D.plusDays(10), D.plusDays(12), new Payment("pi_" + orderId, quote.price().total(),
                         TestData.NOW));
     }
 

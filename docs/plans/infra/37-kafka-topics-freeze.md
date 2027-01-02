@@ -298,10 +298,8 @@ All fields and rules: [External contract](../../api-contract/Team12_API_Contract
 
 **Still open with Team 11** (part 10 of the [agreements note](../../team11-agreements.md#10-still-open)):
 
-- from their Booking service: `providerName`, `roomName`, `roomType` and `images` in a quote answer (question 1),
-  which fields come back when a customer may not review (question 5), and every field in the two outcome messages
-  (question 6);
-- access to their Tailscale network, the broker's address, our login, the certificate for TLS, and who can restart the broker.
+- when their answers to the quote and the paid booking are connected;
+- the broker's address, our login, and the certificate for TLS.
 
 ---
 

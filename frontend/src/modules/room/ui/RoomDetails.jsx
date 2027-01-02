@@ -9,7 +9,7 @@ import { RoomInfo } from './room-info/RoomInfo'
 // This component loads the room and puts the parts together.
 //
 // The panel belongs to the Booking module, which this module never imports. The page passes a function that draws it,
-// and it is called once the room is loaded: renderBookingPanel({ room, checkIn, checkOut }).
+// and it is called once the room is loaded: renderBookingPanel({ room, cityId, checkIn, checkOut }).
 
 const TWO_COLUMNS = 'grid items-start gap-6 md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]'
 
@@ -44,7 +44,7 @@ export function RoomDetails({ providerId, roomId, renderBookingPanel }) {
             <RoomGallery images={room.images} roomName={room.name} />
             <RoomInfo room={room} providerLine={[provider?.name, provider?.subtitle].filter(Boolean).join(' · ')} />
           </div>
-          {renderBookingPanel({ room, checkIn: search.get('checkIn'), checkOut: search.get('checkOut') })}
+          {renderBookingPanel({ room, cityId: search.get('cityId'), checkIn: search.get('checkIn'), checkOut: search.get('checkOut') })}
         </div>
       )}
     </section>

@@ -10,6 +10,8 @@ import com.roomscanner.cp.shared.security.SeedBrowser;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -91,6 +93,10 @@ class OrderFlowTest {
                 .andExpect(jsonPath("$.price.total.currency").value("USD"));
 
         assertThat(draftsOf(A1)).isEqualTo(before + 1);
+        assertThat(jdbc.queryForObject("""
+                SELECT guest_name FROM booking_order
+                WHERE customer_id = ?::uuid AND status = 'DRAFT' AND quote_id LIKE 'qte_dev_%'
+                """, String.class, A1)).isEqualTo("Trần Thị Lan");
     }
 
     @Test
@@ -128,6 +134,23 @@ class OrderFlowTest {
                 .andExpect(jsonPath("$.details[0].field").value("quantity"));
     }
 
+    /** Team 11's receptionist needs a name, and a zero character can't be saved. */
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"\"", "\"   \"", "\"12345\"", "\"Lan\\u0000Tran\"", "\"Lan\\nTran\"", "TOO_LONG"})
+    void anOrderNeedsTheNameOfAGuest(String name) throws Exception {
+        int before = draftsOf(A1);
+        String json = "TOO_LONG".equals(name) ? '"' + "a".repeat(101) + '"' : name;
+
+        mvc.perform(liv().post("/orders").content(order(HARBORVIEW, HARBORVIEW_ROOM, 1, 2)
+                        .replace("\"Trần Thị Lan\"", json)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details.length()").value(1))
+                .andExpect(jsonPath("$.details[0].field").value("guestName"));
+
+        assertThat(draftsOf(A1)).isEqualTo(before);
+    }
+
     @Test
     void nobodySignedInIs401EvenWithAValidCsrfToken() throws Exception {
         mvc.perform(SeedBrowser.anonymous(mvc).post("/orders").content(order(HARBORVIEW, HARBORVIEW_ROOM, 1, 2)))
@@ -151,7 +174,7 @@ class OrderFlowTest {
         LocalDate checkIn = LocalDate.now().plusDays(30);
         return """
                 {"providerId":"%s","roomId":"%s","checkIn":"%s","checkOut":"%s",
-                 "quantity":%d,"adults":%d,"children":0}
+                 "quantity":%d,"adults":%d,"children":0,"guestName":"Trần Thị Lan"}
                 """.formatted(providerId, roomId, checkIn, checkIn.plusDays(2), quantity, adults);
     }
 

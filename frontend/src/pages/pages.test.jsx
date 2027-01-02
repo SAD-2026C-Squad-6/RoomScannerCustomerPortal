@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { server } from '../mocks/server'
+import { API_BASE_URL, API_PATHS } from '../shared/config/apiPaths'
 import { ROUTES, toProvider, toRoom } from '../shared/config/routes'
 import { useAuthStore } from '../shared/state/authStore'
 import { LoginPage } from './LoginPage'
@@ -27,6 +30,25 @@ describe('pages that compose two modules', () => {
     // 2 rooms are left: the counter stops at 2.
     fireEvent.click(screen.getByRole('button', { name: 'Increase rooms' }))
     expect(screen.getByRole('button', { name: 'Increase rooms' }).disabled).toBe(true)
+  })
+
+  // Team 11's quote has no names, and the backend looks them up in this city first.
+  it('room detail: the order has the city of the search in the link', async () => {
+    let sent
+    server.use(
+      http.post(`${API_BASE_URL}${API_PATHS.orders.create}`, async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ code: 'PARTNER_TIMEOUT', message: 'x', details: [] }, { status: 504 })
+      }),
+    )
+    useAuthStore.getState().setSession({ accessToken: 't', role: 'CUSTOMER' })
+    const link = `${toRoom('mock-harborview-hostel', 'mock-hv-twin')}?cityId=AU-SYD&checkIn=2099-01-15&checkOut=2099-01-18`
+    renderAt(ROUTES.room, <RoomDetailPage />, link)
+    fireEvent.change(await screen.findByLabelText('Guest name'), { target: { value: 'Lan Tran' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Request booking' }))
+    await screen.findByRole('alert')
+    expect(sent.cityId).toBe('AU-SYD')
+    useAuthStore.getState().clearSession()
   })
 
   it('room detail: shows a price with cents, and the total for 3 nights', async () => {
