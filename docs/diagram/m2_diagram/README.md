@@ -1,6 +1,6 @@
 # Design docs: what to read, in what order
 
-**Team 12 · Customer Portal · Milestone 2** · Last updated: 2026-12-27
+**Team 12 · Customer Portal · Milestone 2** · Last updated: 2027-01-02
 
 These are the Milestone 1 diagrams brought up to date with what the team has agreed and built since. The versions we submitted for Milestone 1 are kept unchanged in [`m1_diagram/`](../m1_diagram/README.md).
 
@@ -12,7 +12,7 @@ Every sheet shows the **whole design**, including the parts we have not built ye
 | Amber, "PR open" or "Draft PR" with its number | Written, but not merged or only partly merged |
 | Grey with a dashed border, "Planned" with a card number | Agreed, but not built yet |
 
-The labels show the state on **25 Dec 2026**, on the two data models on **27 Dec 2026**. The shared data model uses "Built", "In review" and "Planned" instead, because Team 11 reads it too.
+The labels show the state on **2 Jan 2027** on the frontend sheets, on **25 Dec 2026** on the backend sheets, and on **27 Dec 2026** on the two data models. The shared data model uses "Built", "In review" and "Planned" instead, because Team 11 reads it too.
 
 ## 1. The diagrams
 
