@@ -189,14 +189,14 @@ Then the **Partner client** (its timer runs every second) sends `booking.create`
 2. `booking_command` CANCEL (only one open cancel per order) and the message in `kafka_request` are written in one transaction. The response is 202 REQUESTED.
 3. **Partner client** → `booking.cancel` (`bookingRef`, `cpOrderId`, `customerId`) · Kafka → **Provider Portal**. If PP still refuses (`CANCELLATION_CLOSED`), the command becomes REJECTED, the booking stays as it was, and Liv gets a notice.
 
-**PP's two messages** (`booking.outcome.record`, then `payout.status.record`) → **Partner client** (inbox) **→ Partner message APIs → Outcome service**:
-- `booking_mirror` CANCELLED (`cancelled_by = CUSTOMER`);
-- `return_payout` PENDING;
-- then a notice.
+**PP's answer is one reply**, to `booking.cancel`. It carries the cancellation and the first news about the money: **Partner client** (inbox) **→ Partner message APIs → Outcome service** (`BookingReplies` → `BookingAnswers` → `OutcomeService`). In one transaction:
+- `booking_mirror` becomes CANCELLED (`cancelled_by = CUSTOMER`), and the cancel command ACCEPTED;
+- `return_payout` is saved with the status from the reply: usually PENDING, but it can already be SUCCEEDED or FAILED;
+- then one notice, which also says what happens to the money.
 
-Later outcomes set the payout to SUCCEEDED (with `payout_ref`) or FAILED, again only if the version is newer.
+**If the payout changes later,** PP sends `payout.status.record`: SUCCEEDED (with `payout_ref`) or FAILED (with the cause). A failed payout that PP tries again goes back to PENDING.
 
-**A receptionist cancels instead:** the same outcome path, with `cancelled_by = RECEPTIONIST`.
+**A receptionist cancels instead:** there is no reply, but two separate messages: `booking.outcome.record` (`cancelled_by = RECEPTIONIST`) and `payout.status.record`. They use two topics, so either one can arrive first. CP keeps the last version of the booking and of the payout separately, and only applies a newer one.
 
 CP never refunds through Stripe. The provider sends the money back as a return payout, and CP keeps the copy and tells Liv.
 
